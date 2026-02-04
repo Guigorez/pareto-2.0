@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+asyncpg
+alembic
+pydantic-settings
+polars
+structlog
+python-multipart
+python-jose[cryptography]
+passlib[bcrypt]
+sqlmodel
+pyodbc
+python-dotenv
+psycopg2-binary
+pandas
+prophet

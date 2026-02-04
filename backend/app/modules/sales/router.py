@@ -1,0 +1,121 @@
+from datetime import date, timedelta
+from typing import List, Optional
+import json
+
+from fastapi import APIRouter, Depends, Query, BackgroundTasks
+from sqlmodel import Session, select, desc
+
+from app.core.database import get_session
+from app.modules.sales.integrations.erp_repository import get_sales_by_period, get_product_performance
+from app.modules.sales.schemas import SaleBase, DashboardResponse
+from app.modules.sales.services import SalesAnalyticsService
+from app.modules.sales.sync_service import SyncService
+from app.modules.sales.models import Sale
+from app.modules.sales.forecasting import generate_february_forecast
+
+router = APIRouter()
+
+
+def get_default_date_range() -> tuple[date, date]:
+    """Retorna início e fim do mês atual como padrão."""
+    today = date.today()
+    first_day = today.replace(day=1)
+    # Get last day of month
+    if first_day.month == 12:
+        next_month = first_day.replace(year=first_day.year + 1, month=1, day=1)
+    else:
+        next_month = first_day.replace(month=first_day.month + 1, day=1)
+    last_day = next_month - timedelta(days=1)
+    return first_day, last_day
+
+
+
+@router.get("/", response_model=List[SaleBase])
+def list_sales_paginated(
+    start_date: Optional[date] = Query(None, description="Data inicial (YYYY-MM-DD)"),
+    end_date: Optional[date] = Query(None, description="Data final (YYYY-MM-DD)"),
+    offset: int = 0,
+    limit: int = 50,
+    session: Session = Depends(get_session)
+):
+    """
+    Retorna lista de vendas do banco local (Sincronizado).
+    Ordenado por data decrescente.
+    """
+    query = select(Sale).order_by(desc(Sale.issue_date))
+    
+    if start_date and end_date:
+        query = query.where(Sale.issue_date >= start_date, Sale.issue_date <= end_date)
+        
+    sales_local = session.exec(query.offset(offset).limit(limit)).all()
+    
+    # Map Local Model to Schema
+    # Sale(erp_order_id) -> SaleBase(order_id)
+    # Sale(issue_date) -> SaleBase(date)
+    # Sale(items) -> needs count
+    results = []
+    
+    for sale in sales_local:
+        # Calculate items count from JSON or default
+        items_count = 0
+        try:
+            if isinstance(sale.items, str):
+                 items_list = json.loads(sale.items)
+                 items_count = len(items_list)
+            elif isinstance(sale.items, list):
+                 items_count = len(sale.items)
+        except:
+            pass
+
+        results.append(SaleBase(
+            order_id=sale.erp_order_id,
+            date=sale.issue_date,  # Pydantic handles date -> datetime conversion usually, or need to be careful
+            channel=sale.channel,
+            status=sale.status,
+            total_value=sale.total_value,
+            items_count=items_count
+        ))
+        
+    return results
+
+
+@router.get("/dashboard", response_model=DashboardResponse)
+async def get_sales_dashboard(
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    session: Session = Depends(get_session)
+):
+    """
+    Retorna KPIs e métricas do Dashboard de Vendas com DADOS REAIS.
+    Se datas não fornecidas, assume últimos 30 dias.
+    """
+    if not end_date:
+        end_date = date.today()
+    if not start_date:
+        start_date = end_date - timedelta(days=30)
+        
+    sales_data = get_sales_by_period(session, start_date, end_date)
+    top_products_data = get_product_performance(session, start_date, end_date, limit=5)
+    
+    return SalesAnalyticsService.get_dashboard_metrics(sales_data, top_products_data)
+
+
+@router.get("/forecast")
+async def get_sales_forecast(session: Session = Depends(get_session)):
+    """
+    Retorna previsão de vendas usando Facebook Prophet.
+    """
+    return generate_february_forecast(session)
+
+
+@router.post("/sync/{year}")
+async def sync_sales(
+    year: int,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session)
+):
+    """
+    Dispara sincronização de vendas históricas em background.
+    """
+    background_tasks.add_task(SyncService.sync_historical_sales, session, year)
+    return {"message": f"Sincronização de vendas de {year} iniciada em background."}
