@@ -11,6 +11,7 @@ import numpy as np
 from sqlmodel import Session, select
 from datetime import date, timedelta, datetime
 from app.modules.sales.models import Sale
+from app.modules.sales.insights_service import generate_sales_insights
 
 # --- Flag para disponibilidade do Prophet ---
 PROPHET_AVAILABLE = False
@@ -242,6 +243,12 @@ def generate_february_forecast(session: Session) -> dict:
     
     total_projected = realized_feb + predicted_remainder
     
+    # 8. Meta (Hardcoded para teste ou vindo de algum lugar)
+    target_feb = 100000.0 # Meta de 100k para Fev
+    
+    # 9. Gerar Insights
+    insights = generate_sales_insights(last_date, total_projected, target_feb)
+    
     return {
         "history": history_list,
         "forecast": forecast_list,
@@ -249,7 +256,9 @@ def generate_february_forecast(session: Session) -> dict:
             "current_date": last_date.strftime("%Y-%m-%d"),
             "realized_feb": round(float(realized_feb), 2),
             "predicted_remainder": round(float(predicted_remainder), 2),
-            "month_total_projected": round(float(total_projected), 2)
+            "month_total_projected": round(float(total_projected), 2),
+            "target_month": target_feb
         },
+        "insights": insights,
         "method": method  # "prophet" ou "naive_weighted_average"
     }
