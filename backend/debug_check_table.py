@@ -1,5 +1,7 @@
-from app.core.database import engine
 from sqlalchemy import text
+
+from app.core.database import engine
+
 
 def check_table():
     print("Checking if 'sales' table exists...")
@@ -14,6 +16,7 @@ def check_table():
                 print("Table does NOT exist.")
     except Exception as e:
         print(f"Error: {e}")
+
 
 if __name__ == "__main__":
     check_table()

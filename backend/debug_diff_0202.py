@@ -1,11 +1,14 @@
 from datetime import date
-from app.core.database import erp_engine
-from sqlmodel import Session
+
 from sqlalchemy import text
+from sqlmodel import Session
+
+from app.core.database import erp_engine
+
 
 def debug_sales_0202():
     target_date = date(2026, 2, 2)
-    
+
     # Query details for 2026-02-02
     query = text("""
         SELECT
@@ -22,32 +25,36 @@ def debug_sales_0202():
         GROUP BY p.PEDIDO, p.DATA, p.STATUS
         ORDER BY p.DATA ASC
     """)
-    
+
     print(f"=== Detailed Sales Analysis for {target_date} ===")
-    
+
     with Session(erp_engine) as session:
-        result = session.execute(query, {
-            "target_date": target_date.strftime("%Y-%m-%d")
-        })
-        
+        result = session.execute(
+            query, {"target_date": target_date.strftime("%Y-%m-%d")}
+        )
+
         rows = list(result.mappings())
-        
+
         total_qty = 0
         total_orders = 0
         cancelled_qty = 0
-        
-        print(f"{'Order ID':<10} | {'Time':<8} | {'Status':<15} | {'Qty':<5} | {'Value'}")
+
+        print(
+            f"{'Order ID':<10} | {'Time':<8} | {'Status':<15} | {'Qty':<5} | {'Value'}"
+        )
         print("-" * 60)
-        
+
         for row in rows:
-            status = row['status'] or 'NULL'
-            time_str = row['date'].strftime("%H:%M")
-            qty = row['total_quantity']
-            
-            is_cancelled = 'Cancel' in status
-            
-            print(f"{row['order_id']:<10} | {time_str:<8} | {status:<15} | {qty:<5} | R$ {row['total_value']:.2f}")
-            
+            status = row["status"] or "NULL"
+            time_str = row["date"].strftime("%H:%M")
+            qty = row["total_quantity"]
+
+            is_cancelled = "Cancel" in status
+
+            print(
+                f"{row['order_id']:<10} | {time_str:<8} | {status:<15} | {qty:<5} | R$ {row['total_value']:.2f}"
+            )
+
             if not is_cancelled:
                 total_qty += qty
                 total_orders += 1
@@ -59,6 +66,7 @@ def debug_sales_0202():
         print(f"Total Active Quantity: {total_qty}")
         print(f"Total Cancelled Quantity: {cancelled_qty}")
         print(f"Grand Total Quantity (Active + Cancelled): {total_qty + cancelled_qty}")
+
 
 if __name__ == "__main__":
     debug_sales_0202()

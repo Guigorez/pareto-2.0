@@ -1,12 +1,17 @@
 from typing import Sequence
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.modules.finance.models import Transaction
 from app.modules.finance.schemas import TransactionCreate
 
+
 class FinanceService:
     @staticmethod
-    async def create_transaction(session: AsyncSession, data: TransactionCreate) -> Transaction:
+    async def create_transaction(
+        session: AsyncSession, data: TransactionCreate
+    ) -> Transaction:
         transaction = Transaction(**data.model_dump())
         session.add(transaction)
         await session.commit()

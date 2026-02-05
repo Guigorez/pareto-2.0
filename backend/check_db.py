@@ -1,10 +1,12 @@
 import os
-from sqlalchemy import create_engine, text
 from urllib.parse import quote_plus
+
 from dotenv import load_dotenv
+from sqlalchemy import create_engine, text
 
 # Carrega as variáveis do arquivo .env
 load_dotenv()
+
 
 def check_db():
     server = os.getenv("DB_SERVER")
@@ -13,7 +15,7 @@ def check_db():
     db = os.getenv("DB_NAME")
     driver = os.getenv("DB_DRIVER")
 
-    print(f"=== Iniciando Verificação de Banco de Dados ===")
+    print("=== Iniciando Verificação de Banco de Dados ===")
     print(f"Servidor: {server}")
     print(f"Usuário: {user}")
     print(f"Banco: {db}")
@@ -37,23 +39,24 @@ def check_db():
     try:
         # Criando o engine do SQLAlchemy
         engine = create_engine(url)
-        
+
         # Tentando conectar e executar a query
         with engine.connect() as connection:
             print("\n✅ Conexão bem sucedida!")
-            
+
             print("\nListando nomes dos bancos de dados (sys.databases):")
             result = connection.execute(text("SELECT name FROM sys.databases;"))
-            
+
             for row in result:
                 print(f"  - {row[0]}")
-                
+
     except Exception as e:
         print("\n❌ Falha na conexão!")
-        print(f"\nErro detalhado para debug:")
+        print("\nErro detalhado para debug:")
         print("-" * 30)
         print(str(e))
         print("-" * 30)
+
 
 if __name__ == "__main__":
     check_db()

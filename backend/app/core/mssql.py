@@ -1,5 +1,7 @@
 import pyodbc
+
 from app.core.config import settings
+
 
 def get_mssql_connection():
     """
@@ -13,7 +15,7 @@ def get_mssql_connection():
         f"UID={settings.DB_USER};"
         f"PWD={settings.DB_PASSWORD}"
     )
-    
+
     # Se usuário for vazio, assume Trusted_Connection (Windows Auth)
     if not settings.DB_USER:
         conn_str = (
@@ -28,6 +30,7 @@ def get_mssql_connection():
     except Exception as e:
         print(f"Erro ao conectar ao SQL Server: {e}")
         raise e
+
 
 # Exemplo de uso para o Service do ERP
 def fetch_aton_data(query: str, params: tuple = ()):

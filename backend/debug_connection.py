@@ -1,6 +1,7 @@
-from app.core.database import engine
 from sqlalchemy import text
-import sys
+
+from app.core.database import engine
+
 
 def debug_conn():
     print("Testing connection...")
@@ -11,7 +12,9 @@ def debug_conn():
     except Exception as e:
         print(f"Connection Failed: {e}")
         import traceback
+
         traceback.print_exc()
+
 
 if __name__ == "__main__":
     debug_conn()

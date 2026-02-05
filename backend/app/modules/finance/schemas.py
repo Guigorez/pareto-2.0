@@ -1,8 +1,11 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
+
 from pydantic import BaseModel, ConfigDict
+
 from app.modules.finance.models import TransactionKind, TransactionStatus
+
 
 class TransactionBase(BaseModel):
     title: str
@@ -12,8 +15,10 @@ class TransactionBase(BaseModel):
     due_date: date
     payment_date: Optional[date] = None
 
+
 class TransactionCreate(TransactionBase):
     pass
+
 
 class TransactionResponse(TransactionBase):
     id: int

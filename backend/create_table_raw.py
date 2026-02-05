@@ -1,5 +1,7 @@
-from app.core.database import engine
 from sqlalchemy import text
+
+from app.core.database import engine
+
 
 def create_table_raw():
     print("Creating table 'dbo.sales' via Raw SQL (Autocommit)...")
@@ -32,7 +34,9 @@ def create_table_raw():
     except Exception as e:
         print(f"Error: {e}")
         import traceback
+
         traceback.print_exc()
+
 
 if __name__ == "__main__":
     create_table_raw()

@@ -1,8 +1,11 @@
-from sqlmodel import Session, text
-from app.core.database import engine
 import sys
 
-sys.stdout.reconfigure(encoding='utf-8')
+from sqlmodel import Session, text
+
+from app.core.database import engine
+
+sys.stdout.reconfigure(encoding="utf-8")
+
 
 def check_products():
     print("--- VERIFICANDO PRODUTOS VENDIDOS HOJE ---")
@@ -10,7 +13,7 @@ def check_products():
         # Check DB
         db = session.execute(text("SELECT DB_NAME()")).scalar()
         print(f"Banco: {db}")
-        
+
         # Check Recent Products Sold
         q = text("""
             SELECT TOP 5 
@@ -25,6 +28,7 @@ def check_products():
         print("\nTop 5 Produtos vendidos em 03/02/2026:")
         for row in session.execute(q).fetchall():
             print(f"  - {row[0]}: R$ {row[1]}")
+
 
 if __name__ == "__main__":
     check_products()

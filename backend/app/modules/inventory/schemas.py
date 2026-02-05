@@ -7,6 +7,7 @@ class InventoryItem(BaseModel):
     """
     Modelo de resposta para item de estoque lido do ERP legado.
     """
+
     material_id: int
     product_name: str
     sku: Optional[str] = None

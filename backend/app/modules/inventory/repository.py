@@ -3,17 +3,19 @@ from typing import List
 from sqlalchemy import text
 from sqlmodel import Session
 
+from app.core.database import erp_engine
 from app.modules.inventory.schemas import InventoryItem
 
-
-from app.core.database import erp_engine
 
 def get_legacy_inventory(session: Session, limit: int = 100) -> List[InventoryItem]:
     # We ignore the passed 'session' (App DB) and use erp_engine
     with Session(erp_engine) as erp_session:
         return _get_legacy_inventory_internal(erp_session, limit)
 
-def _get_legacy_inventory_internal(session: Session, limit: int = 100) -> List[InventoryItem]:
+
+def _get_legacy_inventory_internal(
+    session: Session, limit: int = 100
+) -> List[InventoryItem]:
     """
     Recupera o estoque do banco legado via Raw SQL.
     """
@@ -32,11 +34,11 @@ def _get_legacy_inventory_internal(session: Session, limit: int = 100) -> List[I
         GROUP BY e.MATERIAL_ID
         ORDER BY SUM(e.ESTOQUE) DESC
     """)
-    
+
     # Use execute() for raw SQL in SQLAlchemy 2.0+ / SQLModel
     # Note: SQL Server requires simple parameter binding for TOP
     result = session.execute(query, {"limit": limit})
-    
+
     inventory_items = []
     for row in result.mappings():
         item = InventoryItem(
@@ -47,8 +49,8 @@ def _get_legacy_inventory_internal(session: Session, limit: int = 100) -> List[I
             quantity=float(row["quantity"] or 0),
             reserved=float(row["reserved"] or 0),
             cost_price=float(row["cost_price"] or 0),
-            sales_period=0  # Placeholder para V1
+            sales_period=0,  # Placeholder para V1
         )
         inventory_items.append(item)
-    
+
     return inventory_items

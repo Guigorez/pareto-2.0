@@ -1,5 +1,7 @@
 import pyodbc
+
 from app.core.config import settings
+
 
 def create_table_pyodbc():
     conn_str = (
@@ -31,6 +33,7 @@ def create_table_pyodbc():
         print("Table created successfully (or already existed).")
     except Exception as e:
         print(f"Error: {e}")
+
 
 if __name__ == "__main__":
     create_table_pyodbc()

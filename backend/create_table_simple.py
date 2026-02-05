@@ -1,5 +1,7 @@
 import pyodbc
+
 from app.core.config import settings
+
 
 def create_table_simple():
     conn_str = (
@@ -19,7 +21,7 @@ def create_table_simple():
             cursor.execute("DROP TABLE dbo.sales")
         except:
             pass
-            
+
         print("Creating table 'dbo.sales'...")
         sql = """
         CREATE TABLE dbo.sales (
@@ -37,6 +39,7 @@ def create_table_simple():
         print("Table created successfully!")
     except Exception as e:
         print(f"Error: {e}")
+
 
 if __name__ == "__main__":
     create_table_simple()

@@ -1,10 +1,12 @@
 from pydantic_settings import BaseSettings
-from typing import ClassVar
+
 
 class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
-    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/pareto_db"
-    
+    DATABASE_URL: str = (
+        "postgresql+asyncpg://postgres:postgres@localhost:5432/pareto_db"
+    )
+
     # SQL Server (AtonERP)
     DB_SERVER: str = "localhost"
     DB_NAME: str = "AmbarAnimoShop"
@@ -12,13 +14,13 @@ class Settings(BaseSettings):
     DB_PASSWORD: str = ""
     DB_DRIVER: str = "ODBC Driver 17 for SQL Server"
 
-    SECRET_KEY: str = "supersecretkeyneedschange" # Em produção, usar .env
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7 # 7 days
-
+    SECRET_KEY: str = "supersecretkeyneedschange"  # Em produção, usar .env
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
     class Config:
         env_file = ".env"
-        env_file_encoding = 'utf-8'
-        extra = 'ignore'
+        env_file_encoding = "utf-8"
+        extra = "ignore"
+
 
 settings = Settings()

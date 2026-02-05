@@ -1,6 +1,8 @@
 from sqlmodel import Session
+
 from app.core.database import engine
 from app.modules.inventory.repository import get_legacy_inventory
+
 
 def verify():
     print("Verifying Inventory Module...")
@@ -14,7 +16,9 @@ def verify():
     except Exception as e:
         print(f"❌ Error: {e}")
         import traceback
+
         traceback.print_exc()
+
 
 if __name__ == "__main__":
     verify()

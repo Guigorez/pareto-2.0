@@ -1,19 +1,14 @@
-import os
-import sys
 from logging.config import fileConfig
-
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
 
 from alembic import context
 
 # Import Base and Settings
-from app.core.database import Base, engine as db_engine, sqlite_url
-from app.core.config import settings
+from app.core.database import Base, sqlite_url
+from app.core.database import engine as db_engine
+from app.modules.auth import models  # noqa
 
 # Import Models to register in metadata
 from app.modules.finance import models  # noqa
-from app.modules.auth import models  # noqa
 from app.modules.sales import models  # noqa
 
 # this is the Alembic Config object, which provides
@@ -29,6 +24,7 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 target_metadata = Base.metadata
 
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
@@ -41,7 +37,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = sqlite_url # Use the constructed SQL Server URL
+    url = sqlite_url  # Use the constructed SQL Server URL
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -64,14 +60,12 @@ def run_migrations_online() -> None:
     # Since database.py already handles the complex ODBC connection string, let's use that logic
     # But Alembic usually wants its own connection logic.
     # We can use the connection string from database.py
-    
+
     # We can pass the engine directly if using connect()
     connectable = db_engine
 
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
+        context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():
             context.run_migrations()
@@ -81,4 +75,3 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
-

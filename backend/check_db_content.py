@@ -1,8 +1,11 @@
-from sqlmodel import Session, text
-from app.core.database import engine
 import sys
 
-sys.stdout.reconfigure(encoding='utf-8')
+from sqlmodel import Session, text
+
+from app.core.database import engine
+
+sys.stdout.reconfigure(encoding="utf-8")
+
 
 def search_products():
     print("Searching for product names...")
@@ -15,7 +18,9 @@ def search_products():
             # Search Key Terms
             terms = ["Boxe", "Saco", "Luminária"]
             for term in terms:
-                query = text(f"SELECT COUNT(*) FROM dbo.MATERIAIS WITH (NOLOCK) WHERE DESCRICAO LIKE '%{term}%'")
+                query = text(
+                    f"SELECT COUNT(*) FROM dbo.MATERIAIS WITH (NOLOCK) WHERE DESCRICAO LIKE '%{term}%'"
+                )
                 count = session.execute(query).scalar()
                 print(f"Products with '{term}': {count}")
 
@@ -33,6 +38,7 @@ def search_products():
 
     except Exception as e:
         print(f"Error: {e}")
+
 
 if __name__ == "__main__":
     search_products()

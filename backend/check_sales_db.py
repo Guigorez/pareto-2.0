@@ -1,8 +1,11 @@
-from sqlmodel import Session, text
-from app.core.database import engine
 import sys
 
-sys.stdout.reconfigure(encoding='utf-8')
+from sqlmodel import Session, text
+
+from app.core.database import engine
+
+sys.stdout.reconfigure(encoding="utf-8")
+
 
 def check_sales_tables():
     print("Checking Sales Tables in Current DB...")
@@ -13,7 +16,9 @@ def check_sales_tables():
 
         try:
             # Check Table Existence/Count
-            query = text("SELECT COUNT(*) FROM dbo.PEDIDO_MATERIAIS_CLIENTE WITH (NOLOCK)")
+            query = text(
+                "SELECT COUNT(*) FROM dbo.PEDIDO_MATERIAIS_CLIENTE WITH (NOLOCK)"
+            )
             count = session.execute(query).scalar()
             print(f"Orders in table: {count}")
 
@@ -32,12 +37,15 @@ def check_sales_tables():
             print(f"Sales Today (2026-02-03): {result[0]} orders, Total: {result[1]}")
 
             # Check Max Date
-            query_max = text("SELECT MAX(DATA) FROM dbo.PEDIDO_MATERIAIS_CLIENTE WITH (NOLOCK)")
+            query_max = text(
+                "SELECT MAX(DATA) FROM dbo.PEDIDO_MATERIAIS_CLIENTE WITH (NOLOCK)"
+            )
             max_date = session.execute(query_max).scalar()
             print(f"Latest Sale in DB: {max_date}")
 
         except Exception as e:
             print(f"Error accessing Sales table: {e}")
+
 
 if __name__ == "__main__":
     check_sales_tables()

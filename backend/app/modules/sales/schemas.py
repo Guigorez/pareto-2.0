@@ -9,6 +9,7 @@ class SaleBase(BaseModel):
     """
     Modelo base para representar uma venda do ERP legado.
     """
+
     order_id: int
     date: datetime
     channel: str
@@ -23,6 +24,7 @@ class SalesFilter(BaseModel):
     """
     Filtros para busca de vendas.
     """
+
     start_date: Optional[date] = None
     end_date: Optional[date] = None
 
@@ -31,6 +33,7 @@ class SaleAnalyticsItem(BaseModel):
     """
     Representa uma linha bruta de venda para análise no Polars.
     """
+
     id: UUID
     date: date
     channel: str

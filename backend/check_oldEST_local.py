@@ -1,6 +1,8 @@
 from sqlmodel import Session, select
+
 from app.core.database import engine
 from app.modules.sales.models import Sale
+
 
 def check_local():
     with Session(engine) as session:
@@ -9,6 +11,7 @@ def check_local():
             print(f"Oldest Local: Order {sale.erp_order_id}, Date {sale.issue_date}")
         else:
             print("No local sales.")
+
 
 if __name__ == "__main__":
     check_local()

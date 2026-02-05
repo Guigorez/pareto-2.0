@@ -1,17 +1,21 @@
+import json
 from datetime import date, timedelta
 from typing import List, Optional
-import json
 
-from fastapi import APIRouter, Depends, Query, BackgroundTasks
-from sqlmodel import Session, select, desc
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from sqlmodel import Session, desc, select
 
 from app.core.database import get_session
-from app.modules.sales.integrations.erp_repository import get_sales_by_period, get_product_performance
-from app.modules.sales.schemas import SaleBase, DashboardResponse
+from app.modules.sales.analytics_service import AnalyticsService
+from app.modules.sales.forecasting import generate_february_forecast
+from app.modules.sales.integrations.erp_repository import (
+    get_product_performance,
+    get_sales_by_period,
+)
+from app.modules.sales.models import Sale
+from app.modules.sales.schemas import DashboardResponse, ProductPerformance, SaleBase
 from app.modules.sales.services import SalesAnalyticsService
 from app.modules.sales.sync_service import SyncService
-from app.modules.sales.models import Sale
-from app.modules.sales.forecasting import generate_february_forecast
 
 router = APIRouter()
 
@@ -29,53 +33,54 @@ def get_default_date_range() -> tuple[date, date]:
     return first_day, last_day
 
 
-
 @router.get("/", response_model=List[SaleBase])
 def list_sales_paginated(
     start_date: Optional[date] = Query(None, description="Data inicial (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(None, description="Data final (YYYY-MM-DD)"),
     offset: int = 0,
     limit: int = 50,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_session),
 ):
     """
     Retorna lista de vendas do banco local (Sincronizado).
     Ordenado por data decrescente.
     """
     query = select(Sale).order_by(desc(Sale.issue_date))
-    
+
     if start_date and end_date:
         query = query.where(Sale.issue_date >= start_date, Sale.issue_date <= end_date)
-        
+
     sales_local = session.exec(query.offset(offset).limit(limit)).all()
-    
+
     # Map Local Model to Schema
     # Sale(erp_order_id) -> SaleBase(order_id)
     # Sale(issue_date) -> SaleBase(date)
     # Sale(items) -> needs count
     results = []
-    
+
     for sale in sales_local:
         # Calculate items count from JSON or default
         items_count = 0
         try:
             if isinstance(sale.items, str):
-                 items_list = json.loads(sale.items)
-                 items_count = len(items_list)
+                items_list = json.loads(sale.items)
+                items_count = len(items_list)
             elif isinstance(sale.items, list):
-                 items_count = len(sale.items)
+                items_count = len(sale.items)
         except:
             pass
 
-        results.append(SaleBase(
-            order_id=sale.erp_order_id,
-            date=sale.issue_date,  # Pydantic handles date -> datetime conversion usually, or need to be careful
-            channel=sale.channel,
-            status=sale.status,
-            total_value=sale.total_value,
-            items_count=items_count
-        ))
-        
+        results.append(
+            SaleBase(
+                order_id=sale.erp_order_id,
+                date=sale.issue_date,  # Pydantic handles date -> datetime conversion usually, or need to be careful
+                channel=sale.channel,
+                status=sale.status,
+                total_value=sale.total_value,
+                items_count=items_count,
+            )
+        )
+
     return results
 
 
@@ -83,7 +88,7 @@ def list_sales_paginated(
 async def get_sales_dashboard(
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_session),
 ):
     """
     Retorna KPIs e métricas do Dashboard de Vendas com DADOS REAIS.
@@ -93,10 +98,10 @@ async def get_sales_dashboard(
         end_date = date.today()
     if not start_date:
         start_date = end_date - timedelta(days=30)
-        
+
     sales_data = get_sales_by_period(session, start_date, end_date)
     top_products_data = get_product_performance(session, start_date, end_date, limit=5)
-    
+
     return SalesAnalyticsService.get_dashboard_metrics(sales_data, top_products_data)
 
 
@@ -112,10 +117,30 @@ async def get_sales_forecast(session: Session = Depends(get_session)):
 async def sync_sales(
     year: int,
     background_tasks: BackgroundTasks,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_session),
 ):
     """
     Dispara sincronização de vendas históricas em background.
     """
     background_tasks.add_task(SyncService.sync_historical_sales, session, year)
     return {"message": f"Sincronização de vendas de {year} iniciada em background."}
+
+
+@router.get("/analytics/top-products", response_model=List[ProductPerformance])
+def get_analytics_top_products(
+    top_n: int = 10,
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    session: Session = Depends(get_session),
+):
+    """
+    Retorna Top N produtos (Pareto) agregados do banco local.
+    """
+    if not start_date or not end_date:
+        start, end = get_default_date_range()
+        if not start_date:
+            start_date = start
+        if not end_date:
+            end_date = end
+
+    return AnalyticsService.get_top_products(session, start_date, end_date, top_n)
