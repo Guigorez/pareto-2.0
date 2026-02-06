@@ -2,11 +2,11 @@
 node_modules/
 venv/
 env/
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+# .env
+# .env.local
+# .env.development.local
+# .env.test.local
+# .env.production.local
 
 # Next.js
 .next/
@@ -38,9 +38,9 @@ wheels/
 
 # Data & Databases
 postgres_data/
-*.sqlite
-*.sqlite3
-*.db
+# *.sqlite
+# *.sqlite3
+# *.db
 
 # Logs
 npm-debug.log*
