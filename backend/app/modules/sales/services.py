@@ -69,20 +69,25 @@ class SalesAnalyticsService:
         channels_map = {}
         for sale in sales_data:
             # Limpar nome do marketplace (Remover sufixo redundante)
+            # Limpar nome do marketplace (Remover sufixo redundante)
             c_name = sale.channel.replace(" ANIMO SHOP", "").strip()
             if c_name not in channels_map:
-                channels_map[c_name] = 0.0
-            channels_map[c_name] += sale.total_value
+                channels_map[c_name] = {"revenue": 0.0, "volume": 0}
+            channels_map[c_name]["revenue"] += sale.total_value
+            channels_map[c_name]["volume"] += getattr(sale, "items_count", 1) # Fallback to 1 if items_count unknown
 
-        sorted_channels = sorted(channels_map.items(), key=lambda x: x[1], reverse=True)
+        sorted_channels = sorted(channels_map.items(), key=lambda x: x[1]["revenue"], reverse=True)
 
         channel_performance = []
-        for c_name, c_revenue in sorted_channels:
+        for c_name, data in sorted_channels:
+            c_revenue = data["revenue"]
+            c_volume = data["volume"]
             share = (c_revenue / total_revenue) * 100 if total_revenue > 0 else 0
             channel_performance.append(
                 ChannelPerformance(
                     channel_name=c_name,
                     revenue=round(c_revenue, 2),
+                    volume=c_volume,
                     share_percent=round(share, 2),
                 )
             )

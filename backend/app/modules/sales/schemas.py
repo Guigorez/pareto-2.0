@@ -62,6 +62,7 @@ class ProductPerformance(BaseModel):
 class ChannelPerformance(BaseModel):
     channel_name: str
     revenue: float
+    volume: int
     share_percent: float
 
 

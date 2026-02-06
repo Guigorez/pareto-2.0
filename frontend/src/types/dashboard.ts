@@ -17,6 +17,7 @@ export interface ProductPerformance {
 export interface ChannelPerformance {
     channel_name: string
     revenue: number
+    volume: number
     share_percent: number
 }
 
