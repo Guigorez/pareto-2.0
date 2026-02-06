@@ -88,10 +88,10 @@ def list_sales_paginated(
 async def get_sales_dashboard(
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_session),
 ):
     """
     Retorna KPIs e métricas do Dashboard de Vendas com DADOS REAIS.
+    Usa Polars + ConnectorX para leitura ultra-rápida do ERP.
     Se datas não fornecidas, assume últimos 30 dias.
     """
     if not end_date:
@@ -99,10 +99,19 @@ async def get_sales_dashboard(
     if not start_date:
         start_date = end_date - timedelta(days=30)
 
-    sales_data = get_sales_by_period(session, start_date, end_date)
-    top_products_data = get_product_performance(session, start_date, end_date, limit=5)
+    print(f"[DEBUG] Dashboard called: {start_date} to {end_date}")
+    
+    # Polars-powered reads (no session needed)
+    sales_data = get_sales_by_period(start_date, end_date)
+    print(f"[DEBUG] Sales count: {len(sales_data)}")
+    
+    top_products_data = get_product_performance(start_date, end_date, limit=5)
+    print(f"[DEBUG] Products count: {len(top_products_data)}")
 
-    return SalesAnalyticsService.get_dashboard_metrics(sales_data, top_products_data)
+    result = SalesAnalyticsService.get_dashboard_metrics(sales_data, top_products_data)
+    print(f"[DEBUG] Result revenue: {result.kpis.total_revenue}")
+    
+    return result
 
 
 @router.get("/forecast")

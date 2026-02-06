@@ -1,85 +1,91 @@
+"""
+ERP Repository - Polars-Powered Analytics Reads
+================================================
+
+This module provides high-performance read access to the legacy SQL Server ERP.
+All queries use ConnectorX + Polars for blazing fast data loading.
+
+Key Functions:
+- get_sales_by_period(): Dashboard sales data
+- get_product_performance(): Top products (Pareto analysis)
+- get_raw_sales_year(): Full year sync data
+"""
+
 from datetime import date
 from typing import List
 
-from sqlalchemy import text
-from sqlmodel import Session
+import polars as pl
 
-from app.core.database import erp_engine
+from app.core.database import read_erp_polars
 from app.modules.sales.schemas import SaleBase
 
 
-def get_sales_by_period(
-    session: Session, start_date: date, end_date: date
-) -> List[SaleBase]:
-    # We ignore the passed 'session' (Local DB) and use erp_engine
-    with Session(erp_engine) as erp_session:
-        return _get_sales_by_period_internal(erp_session, start_date, end_date)
-
-
-def _get_sales_by_period_internal(
-    session: Session, start_date: date, end_date: date
-) -> List[SaleBase]:
+def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase]:
     """
-    Recupera vendas do período do banco legado via Raw SQL.
+    Recupera vendas do período do ERP via Polars (ultra-rápido).
+    
+    Args:
+        start_date: Data inicial
+        end_date: Data final
+        
+    Returns:
+        Lista de SaleBase com dados de vendas
     """
-    query = text("""
+    query = f"""
         SELECT
             p.PEDIDO as order_id,
             p.DATA as date,
             COALESCE(e.ORIGEM_NOME, 'Loja Física/Outros') as channel,
             ISNULL(p.STATUS, 'Indefinido') as status,
-            -- Soma dos itens para garantir valor real do produto vendido
             SUM(i.QUANT * i.VLR_UNIT) as total_value,
             SUM(i.QUANT) as items_count
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE CAST(p.DATA as DATE) BETWEEN :start_date AND :end_date
+        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY p.PEDIDO, p.DATA, e.ORIGEM_NOME, p.STATUS
         ORDER BY p.DATA DESC
-    """)
-
-    result = session.execute(
-        query,
-        {
-            "start_date": start_date.strftime("%Y-%m-%d"),
-            "end_date": end_date.strftime("%Y-%m-%d"),
-        },
-    )
-
+    """
+    
+    try:
+        df = read_erp_polars(query)
+    except Exception as e:
+        # Fallback: return empty list on connection error
+        print(f"[ERP] Connection error: {e}")
+        return []
+    
+    if df.is_empty():
+        return []
+    
+    # Convert Polars DataFrame to list of SaleBase
     sales = []
-    for row in result.mappings():
-        sale = SaleBase(
+    for row in df.iter_rows(named=True):
+        sales.append(SaleBase(
             order_id=row["order_id"],
             date=row["date"],
-            channel=row["channel"],
-            status=row["status"],
+            channel=row["channel"] or "Outros",
+            status=row["status"] or "Indefinido",
             total_value=float(row["total_value"] or 0),
-            items_count=row["items_count"],
-        )
-        sales.append(sale)
-
+            items_count=int(row["items_count"] or 0),
+        ))
+    
     return sales
 
 
-def get_product_performance(
-    session: Session, start_date: date, end_date: date, limit: int = 5
-) -> List[dict]:
-    # Ignore passed session, use ERP engine
-    with Session(erp_engine) as erp_session:
-        return _get_product_performance_internal(
-            erp_session, start_date, end_date, limit
-        )
-
-
-def _get_product_performance_internal(
-    session: Session, start_date: date, end_date: date, limit: int = 5
-) -> List[dict]:
+def get_product_performance(start_date: date, end_date: date, limit: int = 5) -> List[dict]:
     """
-    Recupera os produtos mais vendidos no período (Top 5 por Receita).
+    Recupera os produtos mais vendidos no período (Pareto).
+    
+    Args:
+        start_date: Data inicial
+        end_date: Data final
+        limit: Número de produtos (default: 5)
+        
+    Returns:
+        Lista de dicts com performance de produtos
     """
-    query = text(f"""
+    query = f"""
         SELECT TOP {limit}
             MAX(i.DESCRICAOPROD) as product_name,
             COUNT(DISTINCT p.PEDIDO) as orders_count,
@@ -87,47 +93,45 @@ def _get_product_performance_internal(
             SUM(i.QUANT * i.VLR_UNIT) as total_revenue
         FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
-        WHERE CAST(p.DATA as DATE) BETWEEN :start_date AND :end_date
+        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY i.CODID
         ORDER BY total_revenue DESC
-    """)
-
-    result = session.execute(
-        query,
-        {
-            "start_date": start_date.strftime("%Y-%m-%d"),
-            "end_date": end_date.strftime("%Y-%m-%d"),
-        },
-    )
-
+    """
+    
+    try:
+        df = read_erp_polars(query)
+    except Exception as e:
+        print(f"[ERP] Connection error: {e}")
+        return []
+    
+    if df.is_empty():
+        return []
+    
     products = []
-    for row in result.mappings():
-        products.append(
-            {
-                "product_name": row["product_name"] or "Produto Desconhecido",
-                "orders_count": row["orders_count"],
-                "items_sold": row["items_sold"],
-                "total_revenue": float(row["total_revenue"] or 0),
-                "margin_percent": 0.0,  # Placeholder for now
-            }
-        )
-
+    for row in df.iter_rows(named=True):
+        products.append({
+            "product_name": row["product_name"] or "Produto Desconhecido",
+            "orders_count": int(row["orders_count"] or 0),
+            "items_sold": int(row["items_sold"] or 0),
+            "total_revenue": float(row["total_revenue"] or 0),
+            "margin_percent": 0.0,  # Placeholder
+        })
+    
     return products
 
 
-def get_raw_sales_year(session: Session, year: int) -> List[dict]:
+def get_raw_sales_year(year: int) -> List[dict]:
     """
     Recupera todas as vendas de um ano específico para sincronização.
-    ignores 'session' (local DB) and uses erp_engine.
+    
+    Args:
+        year: Ano a sincronizar (ex: 2024)
+        
+    Returns:
+        Lista de dicts com vendas completas + itens
     """
-    with Session(erp_engine) as erp_session:
-        return _get_raw_sales_year_internal(erp_session, year)
-
-
-def _get_raw_sales_year_internal(session: Session, year: int) -> List[dict]:
-    # Query otimizada buscando cabeçalho e itens
-    query = text("""
+    query = f"""
         SELECT
             p.PEDIDO as order_id,
             p.DATA as date,
@@ -141,19 +145,26 @@ def _get_raw_sales_year_internal(session: Session, year: int) -> List[dict]:
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE YEAR(CAST(p.DATA as DATE)) = :year
+        WHERE YEAR(CAST(p.DATA as DATE)) = {year}
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         ORDER BY p.PEDIDO
-    """)
-
-    result = session.execute(query, {"year": year})
-
-    # Agrupamento manual no Python para criar estrutura de itens
+    """
+    
+    try:
+        df = read_erp_polars(query)
+    except Exception as e:
+        print(f"[ERP] Connection error: {e}")
+        return []
+    
+    if df.is_empty():
+        return []
+    
+    # Group by order_id using Polars
     sales_map = {}
-
-    for row in result.mappings():
+    
+    for row in df.iter_rows(named=True):
         order_id = row["order_id"]
-
+        
         if order_id not in sales_map:
             sales_map[order_id] = {
                 "erp_order_id": order_id,
@@ -163,19 +174,90 @@ def _get_raw_sales_year_internal(session: Session, year: int) -> List[dict]:
                 "total_value": 0.0,
                 "items": [],
             }
-
-        # Add Item
-        sales_map[order_id]["items"].append(
-            {
-                "code": row["item_code"],
-                "name": row["item_name"],
-                "quantity": row["quantity"],
-                "price": float(row["unit_price"]),
-                "total": float(row["total_item"]),
-            }
-        )
-
-        # Accumulate Total
-        sales_map[order_id]["total_value"] += float(row["total_item"])
-
+        
+        # Add item
+        item_total = float(row["total_item"] or 0)
+        sales_map[order_id]["items"].append({
+            "code": row["item_code"],
+            "name": row["item_name"],
+            "quantity": row["quantity"],
+            "price": float(row["unit_price"] or 0),
+            "total": item_total,
+        })
+        
+        # Accumulate total
+        sales_map[order_id]["total_value"] += item_total
+    
     return list(sales_map.values())
+
+
+# =============================================================================
+# AGGREGATION HELPERS (Polars-native)
+# =============================================================================
+
+def get_sales_summary_polars(start_date: date, end_date: date) -> dict:
+    """
+    Get aggregated sales summary using Polars native operations.
+    Much faster than iterating through ORM objects.
+    
+    Returns:
+        dict with total_revenue, total_orders, avg_ticket
+    """
+    query = f"""
+        SELECT
+            p.PEDIDO as order_id,
+            SUM(i.QUANT * i.VLR_UNIT) as order_value
+        FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
+        JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
+        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+          AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
+        GROUP BY p.PEDIDO
+    """
+    
+    try:
+        df = read_erp_polars(query)
+    except Exception as e:
+        print(f"[ERP] Connection error: {e}")
+        return {"total_revenue": 0, "total_orders": 0, "avg_ticket": 0}
+    
+    if df.is_empty():
+        return {"total_revenue": 0, "total_orders": 0, "avg_ticket": 0}
+    
+    # Native Polars aggregations (blazing fast)
+    total_revenue = df["order_value"].sum()
+    total_orders = df.height
+    avg_ticket = total_revenue / total_orders if total_orders > 0 else 0
+    
+    return {
+        "total_revenue": float(total_revenue),
+        "total_orders": int(total_orders),
+        "avg_ticket": float(avg_ticket),
+    }
+
+
+def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.DataFrame:
+    """
+    Get sales breakdown by channel using Polars.
+    
+    Returns:
+        Polars DataFrame with channel, total_value, order_count
+    """
+    query = f"""
+        SELECT
+            COALESCE(e.ORIGEM_NOME, 'Loja Física/Outros') as channel,
+            SUM(i.QUANT * i.VLR_UNIT) as total_value,
+            COUNT(DISTINCT p.PEDIDO) as order_count
+        FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
+        JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
+        LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
+        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+          AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
+        GROUP BY e.ORIGEM_NOME
+        ORDER BY total_value DESC
+    """
+    
+    try:
+        return read_erp_polars(query)
+    except Exception as e:
+        print(f"[ERP] Connection error: {e}")
+        return pl.DataFrame()

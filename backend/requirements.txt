@@ -1,17 +1,35 @@
+# Web Framework
 fastapi
 uvicorn[standard]
-sqlalchemy
+
+# Database - Async CRUD
+sqlalchemy[asyncio]
 asyncpg
-alembic
-pydantic-settings
+aiosqlite
+aioodbc
+
+# Database - Fast Analytics (Polars + ConnectorX)
 polars
-structlog
-python-multipart
+connectorx
+
+# Migrations
+alembic
+
+# Validation & Settings
+pydantic-settings
+
+# Auth & Security
 python-jose[cryptography]
 passlib[bcrypt]
-sqlmodel
+
+# SQL Server (Legacy ERP)
 pyodbc
+
+# Utilities
 python-dotenv
-psycopg2-binary
-pandas
+python-multipart
+structlog
+
+# Forecasting
 prophet
+

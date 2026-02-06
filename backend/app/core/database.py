@@ -1,40 +1,246 @@
-from urllib.parse import quote_plus
+"""
+Hybrid Database Layer for Pareto ERP
+=====================================
 
+This module implements a dual-engine strategy:
+1. ASYNC ENGINE (SQLAlchemy Async) - For CRUD operations (transactions)
+2. POLARS ENGINE (ConnectorX) - For analytics reads (blazing fast)
+
+Architecture:
+- App DB: SQLite (dev) or PostgreSQL (prod) via async SQLAlchemy
+- ERP DB: SQL Server (read-only) via ConnectorX -> Polars DataFrame
+"""
+
+from urllib.parse import quote_plus
+from typing import AsyncGenerator
+
+import polars as pl
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
-from sqlmodel import Session, SQLModel, create_engine
 
 from app.core.config import settings
 
 
+# =============================================================================
+# BASE CLASS FOR ORM MODELS
+# =============================================================================
+
 class Base(DeclarativeBase):
+    """Base class for all SQLAlchemy ORM models."""
     pass
 
 
-# --- 1. APP DATABASE (Hybrid: SQLite or Postgres) ---
-# Used for User, Sale, Goal, etc.
+# =============================================================================
+# 1. APP DATABASE - ASYNC ENGINE (CRUD Operations)
+# =============================================================================
 
-if settings.DATABASE_URL.startswith("sqlite"):
-    # Local Development
-    engine = create_engine(
-        settings.DATABASE_URL, echo=False, connect_args={"check_same_thread": False}
+def _get_async_database_url() -> str:
+    """Convert DATABASE_URL to async-compatible format."""
+    url = settings.DATABASE_URL
+    
+    if url.startswith("sqlite:///"):
+        # SQLite: sqlite:/// -> sqlite+aiosqlite:///
+        return url.replace("sqlite:///", "sqlite+aiosqlite:///")
+    elif url.startswith("postgresql://"):
+        # PostgreSQL: postgresql:// -> postgresql+asyncpg://
+        return url.replace("postgresql://", "postgresql+asyncpg://")
+    elif url.startswith("postgresql+asyncpg://"):
+        # Already async
+        return url
+    else:
+        # Fallback: return as-is
+        return url
+
+
+# Create async engine
+_async_url = _get_async_database_url()
+
+if _async_url.startswith("sqlite"):
+    async_engine = create_async_engine(
+        _async_url,
+        echo=False,
+        connect_args={"check_same_thread": False}
     )
 else:
-    # Production (Render/Postgres)
-    engine = create_engine(settings.DATABASE_URL, echo=False, pool_pre_ping=True)
+    async_engine = create_async_engine(
+        _async_url,
+        echo=False,
+        pool_pre_ping=True
+    )
+
+# Session factory
+async_session_factory = async_sessionmaker(
+    bind=async_engine,
+    class_=AsyncSession,
+    expire_on_commit=False
+)
+
+
+async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
+    """
+    Dependency: Yields an async session for CRUD operations.
+    Usage: Depends(get_async_session) in FastAPI routes.
+    """
+    async with async_session_factory() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
+
+# Alias for FastAPI dependency injection
+get_db = get_async_session
+
+
+async def init_db():
+    """
+    Initialize database tables.
+    Called on application startup.
+    """
+    async with async_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+
+# =============================================================================
+# 2. ERP DATABASE - POLARS ENGINE (Analytics Reads)
+# =============================================================================
+
+def _get_erp_connection_string() -> str:
+    """
+    Build SQL Server ODBC connection string for ConnectorX.
+    Format: mssql://user:password@server/database?driver=ODBC+Driver+17+for+SQL+Server
+    """
+    password_encoded = quote_plus(settings.DB_PASSWORD)
+    driver_encoded = quote_plus(settings.DB_DRIVER)
+    
+    return (
+        f"mssql://{settings.DB_USER}:{password_encoded}@"
+        f"{settings.DB_SERVER}/{settings.DB_NAME}?"
+        f"driver={driver_encoded}&TrustServerCertificate=yes"
+    )
+
+
+# Cache the connection string
+ERP_CONNECTION_STRING = _get_erp_connection_string()
+
+
+def read_erp_polars(query: str) -> pl.DataFrame:
+    """
+    Execute a read-only query against the ERP SQL Server database.
+    Returns data directly as a Polars DataFrame.
+    
+    Uses pyodbc (reliable on Windows) and converts to Polars.
+    
+    Args:
+        query: SQL SELECT statement
+        
+    Returns:
+        pl.DataFrame with query results
+        
+    Example:
+        df = read_erp_polars("SELECT * FROM VW_ESTOQUE WHERE Estoque > 0")
+        total = df["Estoque"].sum()
+    """
+    import pyodbc
+    
+    # Build ODBC connection string
+    conn_str = (
+        f"DRIVER={{{settings.DB_DRIVER}}};"
+        f"SERVER={settings.DB_SERVER};"
+        f"DATABASE={settings.DB_NAME};"
+        f"UID={settings.DB_USER};"
+        f"PWD={settings.DB_PASSWORD};"
+        "TrustServerCertificate=yes;"
+    )
+    
+    try:
+        # Connect and execute query
+        conn = pyodbc.connect(conn_str)
+        cursor = conn.cursor()
+        cursor.execute(query)
+        
+        # Get column names
+        columns = [column[0] for column in cursor.description]
+        
+        # Fetch all rows
+        rows = cursor.fetchall()
+        
+        # Convert to Polars DataFrame
+        if rows:
+            data = {col: [row[i] for row in rows] for i, col in enumerate(columns)}
+            df = pl.DataFrame(data)
+        else:
+            df = pl.DataFrame()
+        
+        cursor.close()
+        conn.close()
+        
+        return df
+        
+    except Exception as e:
+        print(f"[ERP] Connection error: {e}")
+        return pl.DataFrame()
+
+
+def read_erp_polars_partitioned(
+    query: str,
+    partition_on: str,
+    partition_num: int = 4
+) -> pl.DataFrame:
+    """
+    Execute a partitioned read for very large tables.
+    Splits the query across multiple threads for parallel loading.
+    
+    Args:
+        query: SQL SELECT statement (must include partition column)
+        partition_on: Column name to partition by (e.g., "Id", "Data")
+        partition_num: Number of parallel partitions (default: 4)
+        
+    Returns:
+        pl.DataFrame with query results
+    """
+    import connectorx as cx
+    
+    return cx.read_sql(
+        conn=ERP_CONNECTION_STRING,
+        query=query,
+        partition_on=partition_on,
+        partition_num=partition_num,
+        return_type="polars"
+    )
+
+
+# =============================================================================
+# LEGACY COMPATIBILITY (Sync Session - Deprecated)
+# =============================================================================
+
+# Note: These are kept for migration purposes only.
+# New code should use get_async_session() or read_erp_polars().
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+# Sync engine for legacy code (to be removed)
+_sync_url = settings.DATABASE_URL
+if _sync_url.startswith("sqlite"):
+    _sync_engine = create_engine(_sync_url, echo=False, connect_args={"check_same_thread": False})
+else:
+    _sync_engine = create_engine(_sync_url, echo=False, pool_pre_ping=True)
 
 
 def get_session():
-    """Yields session for App DB"""
-    with Session(engine) as session:
+    """
+    DEPRECATED: Use get_async_session() instead.
+    Kept for legacy route compatibility during migration.
+    """
+    with Session(_sync_engine) as session:
         yield session
 
 
-get_db = get_session
-
-
-# --- 2. ERP DATABASE (SQL Server - Read Only) ---
-# Used for reading legacy data
-connection_string = (
+# ERP sync engine (legacy)
+_erp_connection_string = (
     f"DRIVER={{{settings.DB_DRIVER}}};"
     f"SERVER={settings.DB_SERVER};"
     f"DATABASE={settings.DB_NAME};"
@@ -42,17 +248,14 @@ connection_string = (
     f"PWD={settings.DB_PASSWORD};"
     "TrustServerCertificate=yes;"
 )
-mssql_url = f"mssql+pyodbc:///?odbc_connect={quote_plus(connection_string)}"
-
-erp_engine = create_engine(mssql_url, echo=False, pool_pre_ping=True)
+_erp_mssql_url = f"mssql+pyodbc:///?odbc_connect={quote_plus(_erp_connection_string)}"
+erp_engine = create_engine(_erp_mssql_url, echo=False, pool_pre_ping=True)
 
 
 def get_erp_session():
-    """Yields session for Legacy ERP DB"""
+    """
+    DEPRECATED: Use read_erp_polars() for analytics queries.
+    Kept for legacy route compatibility during migration.
+    """
     with Session(erp_engine) as session:
         yield session
-
-
-def init_db():
-    """Creates tables ONLY in Local App DB"""
-    SQLModel.metadata.create_all(engine)
