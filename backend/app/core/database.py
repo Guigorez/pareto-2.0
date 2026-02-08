@@ -220,7 +220,7 @@ def read_erp_polars_partitioned(
 # New code should use get_async_session() or read_erp_polars().
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+from sqlmodel import Session as SQLModelSession
 
 # Sync engine for legacy code (to be removed)
 _sync_url = settings.DATABASE_URL
@@ -229,13 +229,16 @@ if _sync_url.startswith("sqlite"):
 else:
     _sync_engine = create_engine(_sync_url, echo=False, pool_pre_ping=True)
 
+# Also expose as `engine` for SQLModel compatibility
+engine = _sync_engine
+
 
 def get_session():
     """
     DEPRECATED: Use get_async_session() instead.
     Kept for legacy route compatibility during migration.
     """
-    with Session(_sync_engine) as session:
+    with SQLModelSession(_sync_engine) as session:
         yield session
 
 

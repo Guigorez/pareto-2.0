@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { cn } from "@/lib/utils"
 import { Loader2, TrendingUp } from "lucide-react"
 import { Area, ComposedChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from "recharts"
-import { parseISO, getDate } from "date-fns"
+import { parseISO, getDate, format } from "date-fns"
+import { ptBR } from "date-fns/locale"
 
 export function SalesForecastChart() {
     const { data, isLoading, error } = useSalesForecast()
@@ -20,33 +21,59 @@ export function SalesForecastChart() {
 
     if (error || !data) return null
 
-    // Filtro para Fevereiro 2026 (Mês alvo da projeção)
-    const targetMonth = 1; // Fevereiro
-    const targetYear = 2026;
+    // Filtro dinâmico para o mês atual
+    const now = new Date();
+    const targetMonth = now.getMonth();
+    const targetYear = now.getFullYear();
 
     const filterTargetMonth = (item: any) => {
         const d = parseISO(item.date);
         return d.getMonth() === targetMonth && d.getFullYear() === targetYear;
     };
 
-    const combinedData = [
-        ...(data.history || []).filter(filterTargetMonth).map((item: any) => ({
-            day: getDate(parseISO(item.date)),
-            date: item.date,
-            realizado: item.value,
-            previsao: null,
-            lower: null,
-            upper: null
-        })),
-        ...(data.forecast || []).filter(filterTargetMonth).map((item: any) => ({
-            day: getDate(parseISO(item.date)),
-            date: item.date,
-            realizado: null,
-            previsao: item.value,
-            lower: item.lower,
-            upper: item.upper
-        }))
-    ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+
+    // Consolidar dados por data para evitar duplicatas no eixo X
+    const dataMap = new Map();
+
+    // 1. Processar Histórico (Realizado)
+    (data.history || []).filter(filterTargetMonth).forEach((item: any) => {
+        const dateKey = item.date;
+        if (!dataMap.has(dateKey)) {
+            dataMap.set(dateKey, {
+                day: getDate(parseISO(dateKey)),
+                date: dateKey,
+                realizado: null,
+                previsao: null,
+                lower: null,
+                upper: null
+            });
+        }
+        const entry = dataMap.get(dateKey);
+        entry.realizado = item.value;
+    });
+
+    // 2. Processar Previsão
+    (data.forecast || []).filter(filterTargetMonth).forEach((item: any) => {
+        const dateKey = item.date;
+        if (!dataMap.has(dateKey)) {
+            dataMap.set(dateKey, {
+                day: getDate(parseISO(dateKey)),
+                date: dateKey,
+                realizado: null,
+                previsao: null,
+                lower: null,
+                upper: null
+            });
+        }
+        const entry = dataMap.get(dateKey);
+        entry.previsao = item.value;
+        entry.lower = item.lower;
+        entry.upper = item.upper;
+    });
+
+    // 3. Converter para array e ordenar
+    const combinedData = Array.from(dataMap.values())
+        .sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
     const today = new Date().getDate()
 
@@ -101,7 +128,7 @@ export function SalesForecastChart() {
                                     name === 'realizado' ? 'Venda Real' :
                                         name === 'previsao' ? 'Previsão' : name
                                 ]}
-                                labelFormatter={(label) => `Dia ${String(label).padStart(2, '0')} de Fevereiro`}
+                                labelFormatter={(label) => `Dia ${String(label).padStart(2, '0')} de ${format(now, 'MMMM', { locale: ptBR })}`}
                             />
 
                             {/* Área de Previsão */}
@@ -137,7 +164,7 @@ export function SalesForecastChart() {
                             />
 
                             {/* Linha de Hoje */}
-                            {new Date().getMonth() === 1 && new Date().getFullYear() === 2026 && (
+                            {now.getMonth() === targetMonth && now.getFullYear() === targetYear && (
                                 <ReferenceLine x={today} stroke="#ef4444" strokeDasharray="3 3" label={{ position: 'top', value: 'Hoje', fill: '#ef4444', fontSize: 11, fontWeight: 'bold' }} />
                             )}
                         </ComposedChart>

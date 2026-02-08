@@ -221,6 +221,8 @@ export function GoalPriceSimulator({
                                 </DialogTitle>
                                 <p className="text-[10px] text-muted-foreground mt-1">
                                     Estratégia comercial: Semana {weekNumber}
+                                    <span className="mx-1">•</span>
+                                    <span className="font-medium text-slate-500">Volume fixo: {volumeGoal} un</span>
                                 </p>
                             </div>
                             <div className={cn(

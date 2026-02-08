@@ -29,6 +29,7 @@ export function Header() {
             let pageName = 'Vendas'
             if (sub === 'refunds') pageName = 'Reembolsos'
             if (sub === 'goals') pageName = 'Metas'
+            if (sub === 'weekly') pageName = 'Metas Semanal'
             if (sub === 'inventory') pageName = 'Estoque'
             if (sub === 'competition') pageName = 'Concorrência'
 

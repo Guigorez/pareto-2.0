@@ -68,4 +68,4 @@ class AnalyticsService:
         results.sort(key=lambda x: x["total_revenue"], reverse=True)
 
         # 4. Return Top N
-        return [ProductPerformance(**p) for p in results[:top_n]]
+        return [ProductPerformance(**{**p, "margin_percent": p.get("margin_percent", 0.0)}) for p in results[:top_n]]

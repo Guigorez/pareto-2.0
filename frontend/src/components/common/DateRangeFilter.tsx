@@ -3,7 +3,7 @@
 import React from "react"
 import { CalendarIcon } from "lucide-react"
 import { DateRange } from "react-day-picker"
-import { addDays, format, startOfMonth, endOfMonth, subDays } from "date-fns"
+import { addDays, format, startOfMonth, endOfMonth, subDays, isSameDay, parseISO } from "date-fns"
 import { ptBR } from "date-fns/locale"
 
 import { cn } from "@/lib/utils"
@@ -21,10 +21,26 @@ export function DateRangeFilter() {
     const pathname = usePathname()
     const searchParams = useSearchParams()
 
-    const [date, setDate] = React.useState<DateRange | undefined>({
-        from: new Date(),
-        to: new Date(),
+    const [date, setDate] = React.useState<DateRange | undefined>(() => {
+        const start = searchParams.get('start_date')
+        const end = searchParams.get('end_date')
+        return {
+            from: start ? parseISO(start) : new Date(),
+            to: end ? parseISO(end) : new Date(),
+        }
     })
+
+    // Sync state with URL params
+    React.useEffect(() => {
+        const start = searchParams.get('start_date')
+        const end = searchParams.get('end_date')
+        if (start && end) {
+            setDate({
+                from: parseISO(start),
+                to: parseISO(end)
+            })
+        }
+    }, [searchParams])
 
     // Presets handlers
     const setToday = () => updateParams(new Date(), new Date())
@@ -40,7 +56,6 @@ export function DateRangeFilter() {
     }
 
     const updateParams = (from?: Date, to?: Date) => {
-        setDate({ from, to })
         const params = new URLSearchParams(searchParams.toString())
         if (from) params.set("start_date", format(from, "yyyy-MM-dd"))
         if (to) params.set("end_date", format(to, "yyyy-MM-dd"))
@@ -48,74 +63,111 @@ export function DateRangeFilter() {
         router.push(`${pathname}?${params.toString()}`)
     }
 
+    // Active state checkers
+    const isToday = React.useMemo(() => {
+        if (!date?.from || !date?.to) return false
+        const today = new Date()
+        return isSameDay(date.from, today) && isSameDay(date.to, today)
+    }, [date])
+
+    const isYesterday = React.useMemo(() => {
+        if (!date?.from || !date?.to) return false
+        const yesterday = subDays(new Date(), 1)
+        return isSameDay(date.from, yesterday) && isSameDay(date.to, yesterday)
+    }, [date])
+
+    const isCurrentMonth = React.useMemo(() => {
+        if (!date?.from || !date?.to) return false
+        const now = new Date()
+        return isSameDay(date.from, startOfMonth(now)) && isSameDay(date.to, endOfMonth(now))
+    }, [date])
+
     return (
         <div className="flex items-center gap-2">
-            <div className="flex items-center bg-white rounded-md border p-1 shadow-sm">
+            <div className="flex items-center bg-[#f1efea] rounded-md border border-slate-200/50 p-1">
                 <Button
                     variant="ghost"
                     size="sm"
                     onClick={setToday}
-                    className="h-7 text-xs font-medium text-gray-600 px-2 hover:bg-slate-50 hover:text-emerald-600"
+                    className={cn(
+                        "h-7 text-xs font-medium px-3 transition-all duration-200 rounded-sm",
+                        isToday
+                            ? "bg-white text-primary rounded-sm shadow-none"
+                            : "text-slate-500 hover:text-primary hover:bg-transparent"
+                    )}
                 >
                     Hoje
                 </Button>
-                <div className="h-4 w-px bg-slate-200" />
+                {!isToday && !isYesterday && <div className="h-3 w-px bg-slate-200 mx-0.5" />}
                 <Button
                     variant="ghost"
                     size="sm"
                     onClick={setYesterday}
-                    className="h-7 text-xs font-medium text-gray-600 px-2 hover:bg-slate-50 hover:text-emerald-600"
+                    className={cn(
+                        "h-7 text-xs font-medium px-3 transition-all duration-200 rounded-sm",
+                        isYesterday
+                            ? "bg-white text-primary rounded-sm shadow-none"
+                            : "text-slate-500 hover:text-primary hover:bg-transparent"
+                    )}
                 >
                     Ontem
                 </Button>
-                <div className="h-4 w-px bg-slate-200" />
+                {!isYesterday && !isCurrentMonth && <div className="h-3 w-px bg-slate-200 mx-0.5" />}
                 <Button
                     variant="ghost"
                     size="sm"
                     onClick={setMonth}
-                    className="h-7 text-xs font-medium text-gray-600 px-2 hover:bg-slate-50 hover:text-emerald-600"
+                    className={cn(
+                        "h-7 text-xs font-medium px-3 transition-all duration-200 rounded-sm",
+                        isCurrentMonth
+                            ? "bg-white text-primary rounded-sm shadow-none"
+                            : "text-slate-500 hover:text-primary hover:bg-transparent"
+                    )}
                 >
                     Mês Atual
                 </Button>
             </div>
 
-            <Popover>
-                <PopoverTrigger asChild>
-                    <Button
-                        id="date"
-                        variant={"outline"}
-                        className={cn(
-                            "h-9 w-[260px] justify-start text-left font-normal",
-                            !date && "text-muted-foreground"
-                        )}
-                    >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {date?.from ? (
-                            date.to ? (
-                                <>
-                                    {format(date.from, "dd/MM/y", { locale: ptBR })} -{" "}
-                                    {format(date.to, "dd/MM/y", { locale: ptBR })}
-                                </>
+            <div className="flex items-center bg-[#f1efea] rounded-md border border-slate-200/50 p-1">
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button
+                            id="date"
+                            className={cn(
+                                "h-7 w-fit min-w-[140px] justify-start text-left font-medium bg-white text-primary hover:bg-white/90 transition-colors px-3 rounded-sm shadow-none",
+                                !date && "text-muted-foreground"
+                            )}
+                        >
+                            <CalendarIcon className="mr-2 h-3.5 w-3.5 text-primary/70" />
+                            {date?.from ? (
+                                <span className="text-primary font-medium text-[11px]">
+                                    {date.to ? (
+                                        <>
+                                            {format(date.from, "dd/MM", { locale: ptBR })} -{" "}
+                                            {format(date.to, "dd/MM/yy", { locale: ptBR })}
+                                        </>
+                                    ) : (
+                                        format(date.from, "dd/MM/yy", { locale: ptBR })
+                                    )}
+                                </span>
                             ) : (
-                                format(date.from, "dd/MM/y", { locale: ptBR })
-                            )
-                        ) : (
-                            <span>Selecione um período</span>
-                        )}
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="end">
-                    <Calendar
-                        initialFocus
-                        mode="range"
-                        defaultMonth={date?.from}
-                        selected={date}
-                        onSelect={(newDate) => updateParams(newDate?.from, newDate?.to)}
-                        numberOfMonths={2}
-                        locale={ptBR}
-                    />
-                </PopoverContent>
-            </Popover>
+                                <span className="text-slate-400 text-xs">Selecione um período</span>
+                            )}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="end">
+                        <Calendar
+                            initialFocus
+                            mode="range"
+                            defaultMonth={date?.from}
+                            selected={date}
+                            onSelect={(newDate) => updateParams(newDate?.from, newDate?.to)}
+                            numberOfMonths={2}
+                            locale={ptBR}
+                        />
+                    </PopoverContent>
+                </Popover>
+            </div>
         </div>
     )
 }

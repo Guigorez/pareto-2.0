@@ -19,7 +19,9 @@ export function SalesNav() {
         <div className="border-b border-gray-200">
             <nav className="-mb-px flex space-x-8" aria-label="Tabs">
                 {tabs.map((tab) => {
-                    const isActive = pathname === tab.href
+                    const isActive = tab.href === "/sales"
+                        ? pathname === "/sales"
+                        : pathname.startsWith(tab.href)
                     return (
                         <Link
                             key={tab.name}

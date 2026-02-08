@@ -49,13 +49,17 @@
 @layer base {
   :root {
     /* --- LIGHT MODE (Estilo Clean) --- */
-    --background: hsl(0 0% 100%);
+    --background: hsl(48 16% 97.1%);
+    /* #faf9f5 */
     --foreground: hsl(240 10% 3.9%);
-    --card: hsl(0 0% 100%);
+    --card: hsl(48 16% 97.1%);
+    /* #faf9f5 */
     --card-foreground: hsl(240 10% 3.9%);
-    --popover: hsl(0 0% 100%);
+    --popover: hsl(48 16% 97.1%);
+    /* #faf9f5 */
     --popover-foreground: hsl(240 10% 3.9%);
-    --primary: hsl(243 75% 59%);
+    --primary: hsl(205 100% 37.1%);
+    /* #006dbd */
     --primary-foreground: hsl(0 0% 98%);
     --secondary: hsl(240 4.8% 95.9%);
     --secondary-foreground: hsl(240 5.9% 10%);
@@ -67,7 +71,7 @@
     --destructive-foreground: hsl(0 0% 98%);
     --border: hsl(240 5.9% 90%);
     --input: hsl(240 5.9% 90%);
-    --ring: hsl(243 75% 59%);
+    --ring: hsl(205 100% 37.1%);
     --radius: 0.75rem;
 
     --chart-1: hsl(243 75% 59%);
@@ -76,7 +80,8 @@
     --chart-4: hsl(280 65% 60%);
     --chart-5: hsl(200 70% 50%);
 
-    --sidebar: hsl(0 0% 100%);
+    --sidebar: hsl(48 16% 97.1%);
+    /* #faf9f5 */
     --sidebar-foreground: hsl(240 5.3% 26.1%);
     --sidebar-primary: hsl(240 5.9% 10%);
     --sidebar-primary-foreground: hsl(0 0% 98%);
@@ -133,5 +138,26 @@
   body {
     @apply bg-background text-foreground;
     font-size: 11px;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(240 5% 85%) transparent;
+  }
+
+  /* Custom Scrollbar for Chrome/Safari */
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: hsl(240 5% 85%);
+    border-radius: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(240 5% 75%);
   }
 }

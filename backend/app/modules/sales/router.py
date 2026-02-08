@@ -7,13 +7,17 @@ from sqlmodel import Session, desc, select
 
 from app.core.database import get_session
 from app.modules.sales.analytics_service import AnalyticsService
-from app.modules.sales.forecasting import generate_february_forecast
+from app.modules.sales.forecasting import generate_current_month_forecast
 from app.modules.sales.integrations.erp_repository import (
     get_product_performance,
     get_sales_by_period,
 )
 from app.modules.sales.models import Sale
-from app.modules.sales.schemas import DashboardResponse, ProductPerformance, SaleBase
+from app.modules.sales.schemas import (
+    DashboardResponse,
+    ProductPerformance,
+    SaleBase,
+)
 from app.modules.sales.services import SalesAnalyticsService
 from app.modules.sales.sync_service import SyncService
 
@@ -85,7 +89,7 @@ def list_sales_paginated(
 
 
 @router.get("/dashboard", response_model=DashboardResponse)
-async def get_sales_dashboard(
+def get_sales_dashboard(
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
 ):
@@ -97,29 +101,41 @@ async def get_sales_dashboard(
     if not end_date:
         end_date = date.today()
     if not start_date:
-        start_date = end_date - timedelta(days=30)
+        start_date = end_date
 
     print(f"[DEBUG] Dashboard called: {start_date} to {end_date}")
     
-    # Polars-powered reads (no session needed)
-    sales_data = get_sales_by_period(start_date, end_date)
-    print(f"[DEBUG] Sales count: {len(sales_data)}")
+    try:
+        # Polars-powered reads (no session needed)
+        sales_data = get_sales_by_period(start_date, end_date)
+        print(f"[DEBUG] Sales count: {len(sales_data)}")
+        
+        top_products_data = get_product_performance(start_date, end_date, limit=5)
+        print(f"[DEBUG] Products count: {len(top_products_data)}")
     
-    top_products_data = get_product_performance(start_date, end_date, limit=5)
-    print(f"[DEBUG] Products count: {len(top_products_data)}")
-
-    result = SalesAnalyticsService.get_dashboard_metrics(sales_data, top_products_data)
-    print(f"[DEBUG] Result revenue: {result.kpis.total_revenue}")
-    
-    return result
+        result = SalesAnalyticsService.get_dashboard_metrics(sales_data, top_products_data)
+        print(f"[DEBUG] Result revenue: {result.kpis.total_revenue}")
+        
+        return result
+    except Exception as e:
+        print(f"[ERROR] Dashboard failed: {e}")
+        import traceback
+        traceback.print_exc()
+        raise e
 
 
 @router.get("/forecast")
-async def get_sales_forecast(session: Session = Depends(get_session)):
+def get_sales_forecast(session: Session = Depends(get_session)):
     """
     Retorna previsão de vendas usando Facebook Prophet.
     """
-    return generate_february_forecast(session)
+    try:
+        return generate_current_month_forecast(session)
+    except Exception as e:
+        import traceback
+        print(f"[FORECAST ERROR] {e}")
+        traceback.print_exc()
+        raise
 
 
 @router.post("/sync/{year}")

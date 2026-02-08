@@ -121,6 +121,34 @@ def get_product_performance(start_date: date, end_date: date, limit: int = 5) ->
     return products
 
 
+def get_daily_sales_for_forecast() -> pl.DataFrame:
+    """
+    Recupera vendas diárias agregadas para o forecast.
+    Busca TODOS os dados históricos do ERP para alimentar o modelo de previsão.
+    
+    Returns:
+        Polars DataFrame com colunas: date, total_value
+    """
+    query = """
+        SELECT
+            CAST(p.DATA as DATE) as date,
+            SUM(i.QUANT * i.VLR_UNIT) as total_value
+        FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
+        JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
+        WHERE ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
+          AND p.DATA IS NOT NULL
+        GROUP BY CAST(p.DATA as DATE)
+        ORDER BY date
+    """
+    
+    try:
+        df = read_erp_polars(query)
+        return df
+    except Exception as e:
+        print(f"[ERP] Connection error in get_daily_sales_for_forecast: {e}")
+        return pl.DataFrame()
+
+
 def get_raw_sales_year(year: int) -> List[dict]:
     """
     Recupera todas as vendas de um ano específico para sincronização.
