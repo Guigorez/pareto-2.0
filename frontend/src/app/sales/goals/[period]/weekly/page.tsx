@@ -157,7 +157,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
         return (
             <div className="flex items-center justify-center h-96">
                 <div className="text-center space-y-3">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
+                    <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
                     <p className="text-muted-foreground text-sm">Carregando produtos...</p>
                 </div>
             </div>

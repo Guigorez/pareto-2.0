@@ -3,18 +3,24 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-    ShoppingCart,
-    RotateCcw,
-    Target,
-    Zap,
+    LayoutGrid,
+    Handshake,
+    CheckSquare,
     Package,
-    Search,
+    BarChart2,
+    Database,
+    Settings,
+    Headphones,
+    MoreHorizontal,
+    Plus,
+    ChevronRight,
     ChevronsUpDown,
-    Menu,
-    ChevronLeft
+    PanelLeft,
+    Network,
+    ArrowUp,
+    Check
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { useSidebar } from "@/providers/SidebarProvider"
 import {
@@ -23,26 +29,15 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { Button } from "@/components/ui/button"
 
-const menuGroups = [
-    {
-        title: "COMERCIAL",
-        items: [
-            { label: "Vendas", href: "/sales", icon: ShoppingCart },
-            { label: "Reembolsos", href: "/sales/refunds", icon: RotateCcw },
-            { label: "Metas", href: "/sales/goals", icon: Target },
-            { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap, badge: "NEW" },
-            { label: "Estoque (WMS)", href: "/sales/inventory", icon: Package },
-            { label: "Concorrência", href: "/sales/competition", icon: Search, badge: "WORK" },
-        ]
-    },
-    {
-        title: "LOGÍSTICA",
-        items: [
-            { label: "Importação", href: "/purchases", icon: Package, badge: "BETA" },
-        ]
-    }
+// Navigation Items Mapping
+const mainNavItems = [
+    { label: "Dashboard", href: "/", icon: LayoutGrid },
+    { label: "Vendas", href: "/sales", icon: Handshake },
+    { label: "Metas", href: "/sales/goals", icon: BarChart2 },
+    { label: "Importação", href: "/purchases", icon: Package },
+    { label: "Tarefas", href: "/tasks", icon: CheckSquare },
+    { label: "Estoque", href: "/sales/inventory", icon: Database },
 ]
 
 export function Sidebar() {
@@ -50,109 +45,180 @@ export function Sidebar() {
     const { isCollapsed, toggleSidebar } = useSidebar()
 
     const isActive = (href: string) => {
-        if (href === '/sales') {
-            return pathname.startsWith('/sales') && !['/sales/refunds', '/sales/goals', '/sales/inventory', '/sales/competition'].some(p => pathname.includes(p))
-        }
-        return pathname.includes(href)
+        return pathname === href
     }
 
     return (
         <aside className={cn(
-            "fixed left-0 top-0 z-40 h-screen border-r border-border bg-sidebar hidden md:flex flex-col justify-between transition-all duration-300",
-            isCollapsed ? "w-20" : "w-48"
+            "fixed left-0 inset-y-0 z-40 transition-all duration-300 flex flex-col border-r",
+            isCollapsed ? "w-20" : "w-[280px]",
+            "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"
         )}>
-            {/* Header / Logo */}
-            <div className={cn(
-                "flex h-16 items-center border-b border-border bg-sidebar transition-all px-4",
-                isCollapsed ? "justify-center" : "justify-between"
-            )}>
-                {!isCollapsed && <span className="text-xl font-bold tracking-tight text-foreground">ANIMO</span>}
-                <Button variant="ghost" size="icon" onClick={toggleSidebar} className="h-8 w-8">
-                    {isCollapsed ? <Menu className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-                </Button>
+            {/* Header Section 1: Logo (Matches Primary Header height: 64px) */}
+            <div className="h-16 flex items-center justify-between px-4 border-b border-slate-100 dark:border-slate-700">
+                <div className="flex items-center gap-3">
+                    <Link href="/">
+                        <div className="w-10 h-10 bg-[#1e2952] rounded-lg flex items-center justify-center text-white shrink-0 hover:scale-105 transition-transform cursor-pointer">
+                            <svg fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M12 2V22M2 12H22M4.929 4.929L19.071 19.071M4.929 19.071L19.071 4.929" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5"></path>
+                            </svg>
+                        </div>
+                    </Link>
+                    {!isCollapsed && (
+                        <div className="flex flex-col">
+                            <span className="text-sm font-bold text-slate-900 dark:text-white leading-tight">Pareto</span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium tracking-wide">ERP 2.0</span>
+                        </div>
+                    )}
+                </div>
+                <button onClick={toggleSidebar} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700">
+                    <PanelLeft className={cn("h-5 w-5 transition-transform duration-300", isCollapsed ? "rotate-180" : "")} />
+                </button>
             </div>
 
-            {/* Scrollable Menu Area */}
-            <div className="flex-1 overflow-y-auto py-6 px-3 space-y-6">
-                {menuGroups.map((group, groupIndex) => (
-                    <div key={groupIndex}>
-                        {!isCollapsed && group.title && (
-                            <h3 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                {group.title}
-                            </h3>
-                        )}
-                        <div className="space-y-1">
-                            {group.items.map((item) => {
-                                const active = isActive(item.href)
-
-                                return (
-                                    <TooltipProvider key={item.href} delayDuration={0}>
-                                        <Tooltip>
-                                            <TooltipTrigger asChild>
-                                                <Link
-                                                    href={item.href}
-                                                    className={cn(
-                                                        "flex items-center rounded-md py-2 transition-colors",
-                                                        isCollapsed ? "justify-center px-0" : "justify-between px-3",
-                                                        active
-                                                            ? "bg-primary text-primary-foreground shadow-sm"
-                                                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                                                    )}
-                                                >
-                                                    <div className="flex items-center gap-3">
-                                                        <item.icon className={cn("h-4 w-4", active ? "text-primary-foreground" : "text-muted-foreground")} />
-                                                        {!isCollapsed && <span>{item.label}</span>}
-                                                    </div>
-                                                    {!isCollapsed && item.badge && (
-                                                        <Badge
-                                                            variant="secondary"
-                                                            className={cn(
-                                                                "h-5 px-1.5 text-[10px] font-semibold tracking-wide",
-                                                                item.badge === "NEW"
-                                                                    ? "bg-blue-500/20 text-blue-400 hover:bg-blue-500/20"
-                                                                    : "bg-red-500/20 text-red-400 hover:bg-red-500/20"
-                                                            )}
-                                                        >
-                                                            {item.badge}
-                                                        </Badge>
-                                                    )}
-                                                </Link>
-                                            </TooltipTrigger>
-                                            {isCollapsed && (
-                                                <TooltipContent side="right">
-                                                    {item.label}
-                                                </TooltipContent>
-                                            )}
-                                        </Tooltip>
-                                    </TooltipProvider>
-                                )
-                            })}
+            {/* Header Section 2: Workspace (Matches Secondary Header height: 56px) */}
+            <div className="h-14 flex items-center px-4 border-b border-slate-100 dark:border-slate-700">
+                {!isCollapsed ? (
+                    <button className="w-full bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2 flex items-center justify-between group hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
+                        <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 bg-slate-100 dark:bg-slate-700 rounded flex items-center justify-center text-slate-600 dark:text-slate-300">
+                                <Network className="h-3.5 w-3.5" />
+                            </div>
+                            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Mesh</span>
+                        </div>
+                        <ChevronsUpDown className="h-4 w-4 text-slate-400" />
+                    </button>
+                ) : (
+                    <div className="w-full flex justify-center">
+                        <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded flex items-center justify-center text-slate-600 dark:text-slate-300">
+                            <Network className="h-4 w-4" />
                         </div>
                     </div>
-                ))}
+                )}
             </div>
 
-            {/* Footer / User Profile */}
-            <div className="border-t border-border p-4 bg-sidebar">
-                <div className={cn(
-                    "flex items-center cursor-pointer hover:bg-muted p-2 rounded-md transition-colors group",
-                    isCollapsed ? "justify-center" : "justify-between"
-                )}>
-                    <div className="flex items-center gap-3">
-                        <Avatar className="h-9 w-9 border border-border">
-                            <AvatarImage src="https://github.com/shadcn.png" alt="Animo Shop" />
-                            <AvatarFallback>AN</AvatarFallback>
-                        </Avatar>
-                        {!isCollapsed && (
-                            <div className="flex flex-col">
-                                <span className="text-sm font-medium text-foreground leading-none">Animo Shop</span>
-                                <span className="text-xs text-muted-foreground mt-1 group-hover:text-foreground">Trocar Empresa</span>
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto px-2 pt-4 space-y-1 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
+
+                {/* Main Navigation */}
+                <nav className="space-y-1 mb-4">
+                    {mainNavItems.map((item) => (
+                        <NavItem
+                            key={item.href}
+                            item={item}
+                            isActive={isActive(item.href)}
+                            isCollapsed={isCollapsed}
+                        />
+                    ))}
+                </nav>
+
+                {/* Divider */}
+                {!isCollapsed && <div className="h-px bg-slate-100 dark:bg-slate-700 mx-2 mt-4 mb-4"></div>}
+
+                {/* Settings & Help */}
+                <nav className="space-y-0.5 mb-4">
+                    <NavItem
+                        item={{ label: "Settings", href: "/settings", icon: Settings }}
+                        isActive={isActive("/settings")}
+                        isCollapsed={isCollapsed}
+                    />
+                    <NavItem
+                        item={{ label: "Help Center", href: "/help", icon: Headphones }}
+                        isActive={isActive("/help")}
+                        isCollapsed={isCollapsed}
+                    />
+                </nav>
+
+            </div>
+
+            {/* Footer Section */}
+            <div className="p-4 pt-2">
+                {/* Storage Widget */}
+                {!isCollapsed && (
+                    <div className="bg-slate-50 dark:bg-slate-700/50 rounded-xl p-4 mb-4 border border-slate-100 dark:border-slate-800">
+                        <div className="flex justify-between items-end mb-2">
+                            <span className="text-sm font-semibold text-slate-900 dark:text-white">Cloud Storage</span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">90%</span>
+                        </div>
+                        <div className="w-full bg-slate-200 dark:bg-slate-600 rounded-full h-1.5 mb-2">
+                            <div className="bg-orange-500 h-1.5 rounded-full" style={{ width: "90%" }}></div>
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">1.8 GB of 2 GB used</p>
+                        <button className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg p-2 py-1.5 flex items-center justify-between shadow-sm hover:shadow-md transition-all">
+                            <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                Upgrade Storage <span className="text-slate-400 font-normal ml-0.5">(up to 25GB)</span>
+                            </span>
+                            <div className="w-4 h-4 bg-blue-600 rounded-full flex items-center justify-center">
+                                <ArrowUp className="h-2.5 w-2.5 text-white" />
                             </div>
-                        )}
+                        </button>
                     </div>
-                    {!isCollapsed && <ChevronsUpDown className="h-4 w-4 text-muted-foreground" />}
+                )}
+
+                {/* User Profile */}
+                <div className={cn(
+                    "flex items-center gap-3 group cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 p-2 rounded-xl transition-colors",
+                    isCollapsed ? "justify-center p-0 hover:bg-transparent" : "-mx-2"
+                )}>
+                    <div className="w-10 h-10 rounded-full bg-slate-200 overflow-hidden shrink-0 border border-slate-100 dark:border-slate-600">
+                        <Avatar className="h-full w-full">
+                            <AvatarImage src="https://github.com/shadcn.png" className="object-cover" />
+                            <AvatarFallback>JW</AvatarFallback>
+                        </Avatar>
+                    </div>
+                    {!isCollapsed && (
+                        <>
+                            <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1">
+                                    <span className="text-sm font-bold text-slate-900 dark:text-white truncate">Guilherme</span>
+                                    <Check className="h-3 w-3 text-blue-500" />
+                                </div>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">gui@pareto.io</p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+                        </>
+                    )}
                 </div>
             </div>
         </aside>
+    )
+}
+
+function NavItem({ item, isActive, isCollapsed }: { item: any, isActive: boolean, isCollapsed: boolean }) {
+    return (
+        <TooltipProvider delayDuration={0}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Link
+                        href={item.href}
+                        className={cn(
+                            "flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors group",
+                            isCollapsed ? "justify-center px-2" : "",
+                            isActive
+                                ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white"
+                                : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        )}
+                    >
+                        <item.icon className={cn(
+                            "h-5 w-5 shrink-0 transition-colors",
+                            isActive ? "text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400"
+                        )} />
+
+                        {!isCollapsed && (
+                            <span className="truncate">{item.label}</span>
+                        )}
+
+                        {!isCollapsed && item.href === "/settings" || item.href === "/help" ? (
+                            <ChevronRight className="ml-auto h-4 w-4 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        ) : null}
+                    </Link>
+                </TooltipTrigger>
+                {isCollapsed && (
+                    <TooltipContent side="right" className="bg-slate-900 text-white border-0 font-medium">
+                        {item.label}
+                    </TooltipContent>
+                )}
+            </Tooltip>
+        </TooltipProvider>
     )
 }

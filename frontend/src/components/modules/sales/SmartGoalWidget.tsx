@@ -16,7 +16,7 @@ export function SmartGoalWidget({ className }: SmartGoalWidgetProps) {
     if (isLoading) {
         return (
             <Card className={cn("bg-slate-900 text-white border-0 shadow-xl flex items-center justify-center min-h-[300px]", className)}>
-                <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+                <Loader2 className="h-8 w-8 text-indigo-400" />
             </Card>
         )
     }

@@ -1,108 +1,72 @@
 'use client'
 
-import { Bell, Search, Menu } from "lucide-react"
-import { ModeToggle } from "@/components/mode-toggle"
+import { Bell, Search, PanelLeft, Share2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { usePathname } from "next/navigation"
-import { Badge } from "@/components/ui/badge"
-import {
-    Breadcrumb,
-    BreadcrumbItem,
-    BreadcrumbLink,
-    BreadcrumbList,
-    BreadcrumbPage,
-    BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import { useSidebar } from "@/providers/SidebarProvider"
 import { cn } from "@/lib/utils"
 
 export function Header() {
     const pathname = usePathname()
-    const { isCollapsed, setMobileOpen } = useSidebar()
+    const { isCollapsed, toggleSidebar, setMobileOpen } = useSidebar()
 
-    // Breadcrumb logic
-    const getBreadcrumb = () => {
-        if (pathname.includes('/sales')) {
-            const sub = pathname.split('/').pop()
-            let pageName = 'Vendas'
-            if (sub === 'refunds') pageName = 'Reembolsos'
-            if (sub === 'goals') pageName = 'Metas'
-            if (sub === 'weekly') pageName = 'Metas Semanal'
-            if (sub === 'inventory') pageName = 'Estoque'
-            if (sub === 'competition') pageName = 'Concorrência'
-
-            return (
-                <Breadcrumb>
-                    <BreadcrumbList>
-                        <BreadcrumbItem>
-                            <BreadcrumbLink>Comercial</BreadcrumbLink>
-                        </BreadcrumbItem>
-                        <BreadcrumbSeparator />
-                        <BreadcrumbItem>
-                            <BreadcrumbPage>{pageName}</BreadcrumbPage>
-                        </BreadcrumbItem>
-                    </BreadcrumbList>
-                </Breadcrumb>
-            )
-        }
-        return <span className="text-sm font-bold text-foreground tracking-wide">DASHBOARD</span>
+    // Get page title based on pathname
+    const getPageTitle = () => {
+        if (pathname === '/') return 'Dashboard'
+        if (pathname === '/sales') return 'Deals'
+        if (pathname.includes('/sales/refunds')) return 'Refunds'
+        if (pathname.includes('/sales/goals')) return 'Reports'
+        if (pathname.includes('/sales/inventory')) return 'Inventory'
+        if (pathname.includes('/sales/competition')) return 'Competition'
+        if (pathname.includes('/purchases')) return 'Purchases'
+        if (pathname.includes('/notes')) return 'Notes'
+        if (pathname.includes('/emails')) return 'Emails'
+        if (pathname.includes('/workflows')) return 'Workflows'
+        if (pathname.includes('/settings')) return 'Settings'
+        return 'Dashboard'
     }
 
     return (
         <header className={cn(
-            "fixed top-0 right-0 z-30 h-16 border-b border-border bg-card flex items-center justify-between px-6 transition-all duration-300 left-0",
-            isCollapsed ? "md:left-20" : "md:left-64"
+            "fixed top-0 right-0 z-30 h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-2 transition-all duration-300 left-0",
+            isCollapsed ? "md:left-20" : "md:left-[280px]"
         )}>
-            {/* Left: Breadcrumb */}
+            {/* Left Box: Title */}
             <div className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(true)}>
-                    <Menu className="h-5 w-5" />
+                {/* Mobile Menu Trigger */}
+                <Button variant="ghost" size="icon" className="md:hidden text-slate-500" onClick={() => setMobileOpen(true)}>
+                    <PanelLeft className="h-5 w-5" />
                 </Button>
-                {getBreadcrumb()}
+
+                {/* Vertical Divider for Desktop when collapsed? Or just spacing */}
+                <div className="flex items-center gap-4">
+                    {/* We can add a sidebar toggle here if desired, but user image shows just title next to sidebar area */}
+                    <span className="text-lg font-semibold text-slate-900 dark:text-white">{getPageTitle()}</span>
+                </div>
             </div>
 
-            {/* Center: Search */}
-            <div className="hidden md:flex flex-1 max-w-xl mx-8">
-                <div className="relative w-full">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            {/* Right Box: Actions & Search */}
+            <div className="flex items-center gap-3">
+                {/* Notification Bell */}
+                <button className="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                    <Bell className="h-4 w-4" />
+                </button>
+
+                {/* Search Bar */}
+                <div className="relative hidden md:block w-64">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <Input
-                        placeholder="Buscar no sistema..."
-                        className="w-full bg-background border-border pl-9 focus-visible:ring-primary"
+                        placeholder="Search something"
+                        className="w-full bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 pl-9 h-9 rounded-lg text-sm placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-slate-300"
                     />
                 </div>
-            </div>
 
-            {/* Right: Actions & Profile */}
-            <div className="flex items-center gap-4">
-                <div className="hidden md:flex items-center gap-3">
-                    <div className="bg-emerald-500/20 flex items-center justify-center gap-2 px-3 py-1 rounded-full border border-emerald-500/30 shadow-sm">
-                        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        <span className="text-xs font-semibold text-emerald-500 tracking-wide uppercase">Sincronizado</span>
-                    </div>
-
-                    <div className="h-6 w-px bg-border" />
-
-                    {/* Theme Toggle */}
-                    <ModeToggle />
-
-                    <button className="relative p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-full transition-colors duration-200">
-                        <Bell size={20} />
-                        <span className="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full border-2 border-card" />
-                    </button>
-                </div>
-
-                <div className="flex items-center gap-3 pl-2">
-                    <div className="hidden md:flex flex-col items-end">
-                        <span className="text-sm font-medium text-foreground">Animo Shop</span>
-                        <span className="text-xs text-muted-foreground">Admin</span>
-                    </div>
-                    <Avatar className="h-8 w-8 border border-border">
-                        <AvatarImage src="https://github.com/shadcn.png" />
-                        <AvatarFallback>GU</AvatarFallback>
-                    </Avatar>
-                </div>
+                {/* Share Button */}
+                <Button variant="outline" className="h-9 px-4 text-sm font-medium border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2 hover:bg-slate-50 dark:hover:bg-slate-800">
+                    <Share2 className="h-4 w-4" />
+                    Share
+                </Button>
             </div>
         </header>
     )

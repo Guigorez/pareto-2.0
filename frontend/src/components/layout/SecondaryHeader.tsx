@@ -1,0 +1,249 @@
+'use client'
+
+import {
+    Sparkles,
+    Filter,
+    ArrowUpDown,
+    Layers,
+    LayoutList,
+    Kanban as KanbanIcon,
+    Calendar as TimelineIcon,
+    Plus,
+    ChevronDown,
+    Settings2,
+    Check
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { DateRangeFilter } from "@/components/common/DateRangeFilter"
+import { FilterPopover } from "@/components/modules/tasks/FilterPopover"
+import { LabelManager } from "@/components/modules/tasks/LabelManager"
+
+
+export function SecondaryHeader() {
+    const pathname = usePathname()
+    const router = useRouter()
+    const searchParams = useSearchParams()
+
+    const isDashboard = pathname === '/'
+    const isSales = pathname === '/sales'
+    const isTasks = pathname.startsWith('/tasks')
+
+    const activeTab = searchParams.get('tab') || 'operacao'
+
+    const handleTabChange = (tab: string) => {
+        const params = new URLSearchParams(searchParams.toString())
+        params.set('tab', tab)
+        router.push(`${pathname}?${params.toString()}`)
+    }
+
+    // Clean header for Sales
+    if (isSales) {
+        return (
+            <div className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 sticky top-16 z-20 mt-16">
+                <div className="flex items-center gap-8 h-full">
+                    <div className="h-full flex items-center gap-8">
+                        <button
+                            onClick={() => handleTabChange('operacao')}
+                            className={cn(
+                                "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                activeTab === 'operacao'
+                                    ? "text-primary border-b-2 border-primary"
+                                    : "text-slate-400 hover:text-slate-600"
+                            )}
+                        >
+                            Operacional
+                        </button>
+                        <button
+                            onClick={() => handleTabChange('estrategia')}
+                            className={cn(
+                                "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                activeTab === 'estrategia'
+                                    ? "text-primary border-b-2 border-primary"
+                                    : "text-slate-400 hover:text-slate-600"
+                            )}
+                        >
+                            Estratégico
+                        </button>
+                    </div>
+
+                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 mx-1" />
+                    <DateRangeFilter />
+                </div>
+
+                <div className="flex items-center gap-4">
+                    {/* Secondary actions removed per request */}
+                </div>
+            </div>
+        )
+    }
+
+    // Clean header for Tasks
+    if (isTasks) {
+        const taskTab = searchParams.get('tab') || 'kanban'
+        return (
+            <div className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 sticky top-16 z-20 mt-16">
+                <div className="flex items-center gap-8 h-full">
+                    <div className="h-full flex items-center gap-8">
+                        <button
+                            onClick={() => handleTabChange('kanban')}
+                            className={cn(
+                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
+                                taskTab === 'kanban'
+                                    ? "text-primary border-b-2 border-primary"
+                                    : "text-slate-400 hover:text-slate-600"
+                            )}
+                        >
+                            <KanbanIcon className="h-4 w-4" />
+                            Kanban
+                        </button>
+                        <button
+                            onClick={() => handleTabChange('timeline')}
+                            className={cn(
+                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
+                                taskTab === 'timeline'
+                                    ? "text-primary border-b-2 border-primary"
+                                    : "text-slate-400 hover:text-slate-600"
+                            )}
+                        >
+                            <TimelineIcon className="h-4 w-4" />
+                            Cronograma
+                        </button>
+                        <button
+                            onClick={() => handleTabChange('spreadsheet')}
+                            className={cn(
+                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
+                                taskTab === 'spreadsheet'
+                                    ? "text-primary border-b-2 border-primary"
+                                    : "text-slate-400 hover:text-slate-600"
+                            )}
+                        >
+                            <Layers className="h-4 w-4" />
+                            Planilha
+                        </button>
+                    </div>
+
+                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 mx-1" />
+
+                    <div className="flex items-center gap-3">
+                        <FilterPopover />
+                        <LabelManager />
+                        <Button variant="outline" className="h-8 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm px-3">
+                            <ArrowUpDown className="h-4 w-4" />
+                            Ordenar
+                        </Button>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-4">
+                    <Button className="h-9 bg-[#276ba1] hover:bg-blue-700 text-white rounded-lg gap-2 text-sm font-medium shadow-sm border-0">
+                        <Sparkles className="h-4 w-4" />
+                        Perguntar à IA
+                    </Button>
+
+                    <div className="flex items-center border border-slate-900 dark:border-slate-600 rounded-lg overflow-hidden bg-slate-900 dark:bg-slate-700 text-white shadow-sm h-9">
+                        <button className="flex items-center gap-2 px-3 h-full text-sm font-medium hover:bg-slate-800 dark:hover:bg-slate-600 border-r border-slate-700">
+                            <Plus className="h-4 w-4" />
+                            Novo Card
+                        </button>
+                        <button className="px-2 h-full hover:bg-slate-800 dark:hover:bg-slate-600">
+                            <ChevronDown className="h-4 w-4" />
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )
+    }
+
+
+    return (
+        <div className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 sticky top-16 z-20 mt-16">
+            {/* Left Actions */}
+            <div className="flex items-center gap-3">
+                <Button className="h-9 bg-[#276ba1] hover:bg-blue-700 text-white rounded-lg gap-2 text-sm font-medium shadow-sm border-0">
+                    <Sparkles className="h-4 w-4" />
+                    Ask AI
+                </Button>
+
+                {isDashboard ? (
+                    <Button variant="outline" className="h-9 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm">
+                        <Settings2 className="h-4 w-4" />
+                        Customize Widget
+                    </Button>
+                ) : (
+                    <>
+                        <Button variant="outline" className="h-9 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm px-3">
+                            <Filter className="h-4 w-4" />
+                            Filter
+                        </Button>
+                        <Button variant="outline" className="h-9 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm px-3">
+                            <ArrowUpDown className="h-4 w-4" />
+                            Sort
+                        </Button>
+                        <Button variant="outline" className="h-9 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm px-3">
+                            <Layers className="h-4 w-4" />
+                            Group
+                            <ChevronDown className="h-3 w-3 opacity-50" />
+                        </Button>
+                    </>
+                )}
+            </div>
+
+            {/* Right Actions */}
+            <div className="flex items-center gap-4">
+                {isDashboard ? (
+                    <>
+                        <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 px-2.5 py-1 rounded">
+                            <Check className="h-4 w-4" />
+                            Last updated now
+                        </div>
+                        <div className="flex items-center border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800 shadow-sm h-9">
+                            <button className="flex items-center gap-2 px-3 h-full text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 border-r border-slate-200 dark:border-slate-700">
+                                Imports
+                            </button>
+                            <button className="px-2 h-full hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500">
+                                <ChevronDown className="h-4 w-4" />
+                            </button>
+                        </div>
+                        <div className="flex items-center border border-slate-900 dark:border-slate-600 rounded-lg overflow-hidden bg-slate-900 dark:bg-slate-700 text-white shadow-sm h-9">
+                            <button className="flex items-center gap-2 px-3 h-full text-sm font-medium hover:bg-slate-800 dark:hover:bg-slate-600 border-r border-slate-700">
+                                Exports
+                            </button>
+                            <button className="px-2 h-full hover:bg-slate-800 dark:hover:bg-slate-600">
+                                <ChevronDown className="h-4 w-4" />
+                            </button>
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <div className="flex items-center border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800 shadow-sm h-9">
+                            <button className="flex items-center gap-2 px-3 h-full text-xs font-semibold text-slate-500 hover:text-slate-900 border-r border-slate-200 transition-colors">
+                                <LayoutList className="h-4 w-4" />
+                                List
+                            </button>
+                            <button className="flex items-center gap-2 px-3 h-full text-xs font-semibold bg-slate-50 text-blue-800 border-r border-slate-200 shadow-inner">
+                                <KanbanIcon className="h-4 w-4" />
+                                Kanban
+                            </button>
+                            <button className="flex items-center gap-2 px-3 h-full text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors">
+                                <TimelineIcon className="h-4 w-4" />
+                                Timeline
+                            </button>
+                        </div>
+
+                        <div className="flex items-center border border-slate-900 dark:border-slate-600 rounded-lg overflow-hidden bg-slate-900 dark:bg-slate-700 text-white shadow-sm h-9">
+                            <button className="flex items-center gap-2 px-3 h-full text-sm font-medium hover:bg-slate-800 dark:hover:bg-slate-600 border-r border-slate-700">
+                                <Plus className="h-4 w-4" />
+                                Add New
+                            </button>
+                            <button className="px-2 h-full hover:bg-slate-800 dark:hover:bg-slate-600">
+                                <ChevronDown className="h-4 w-4" />
+                            </button>
+                        </div>
+                    </>
+                )}
+            </div>
+        </div>
+    )
+}

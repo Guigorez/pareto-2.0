@@ -9,9 +9,9 @@ import { SalesForecastChart } from "@/components/modules/sales/SalesForecastChar
 import { InsightsList } from "@/components/modules/sales/InsightsList"
 import { ParetoChart } from "@/components/modules/sales/ParetoChart"
 import { Loader2, AlertCircle, ListOrdered, TrendingUp, BarChart3, LayoutGrid } from "lucide-react"
-import { DateRangeFilter } from "@/components/common/DateRangeFilter"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
+import { SmartGoalWidget } from "@/components/modules/sales/SmartGoalWidget"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 
 export default function SalesPage() {
@@ -28,7 +28,7 @@ export default function SalesPage() {
     if (isLoading) {
         return (
             <div className="flex h-screen items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+                <Loader2 className="h-8 w-8 text-emerald-600" />
             </div>
         )
     }
@@ -47,30 +47,14 @@ export default function SalesPage() {
         )
     }
 
+    const activeTab = searchParams.get('tab') || 'operacao'
+
     return (
-        <div className="space-y-4 p-2 lg:p-4">
-            {/* Page Header */}
+        <div className="space-y-2 py-1 lg:py-2">
+            {/* Page Header - Tabs moved to SecondaryHeader */}
+            <Tabs value={activeTab} className="space-y-4">
 
-
-            <Tabs defaultValue="operacao" className="space-y-6">
-                <div className="border-b border-slate-200 dark:border-slate-800">
-                    <TabsList className="bg-transparent h-auto p-0 gap-8 justify-start border-none shadow-none">
-                        <TabsTrigger
-                            value="operacao"
-                            className="relative bg-transparent !border-none data-[state=active]:!border-b-2 data-[state=active]:!border-primary data-[state=active]:bg-transparent data-[state=active]:!shadow-none data-[state=active]:text-primary rounded-none pb-4 pt-2 px-0 text-sm font-medium text-slate-400 hover:text-slate-600 transition-all duration-300 !ring-0 !outline-none focus:!ring-0 focus:!outline-none focus-visible:!ring-0 focus-visible:!outline-none focus-visible:ring-offset-0"
-                        >
-                            Operacional
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="estrategia"
-                            className="relative bg-transparent !border-none data-[state=active]:!border-b-2 data-[state=active]:!border-primary data-[state=active]:bg-transparent data-[state=active]:!shadow-none data-[state=active]:text-primary rounded-none pb-4 pt-2 px-0 text-sm font-medium text-slate-400 hover:text-slate-600 transition-all duration-300 !ring-0 !outline-none focus:!ring-0 focus:!outline-none focus-visible:!ring-0 focus-visible:!outline-none focus-visible:ring-offset-0"
-                        >
-                            Estratégico
-                        </TabsTrigger>
-                    </TabsList>
-                </div>
-
-                <TabsContent value="operacao" className="space-y-6 animate-in fade-in-50 duration-500">
+                <TabsContent value="operacao" className="space-y-4 animate-in fade-in-50 duration-500">
                     {/* KPIs Operacionais */}
                     <KPICards data={data.kpis} />
 
@@ -87,7 +71,6 @@ export default function SalesPage() {
                                             : 'Período Selecionado'}
                                     </span>
                                 </h2>
-                                <DateRangeFilter />
                             </div>
                             <div className="overflow-x-auto">
                                 <ProductRankingTable products={data.top_products} />
@@ -102,9 +85,14 @@ export default function SalesPage() {
                     </div>
                 </TabsContent>
 
-                <TabsContent value="estrategia" className="space-y-6 animate-in fade-in-50 duration-500">
+                <TabsContent value="estrategia" className="space-y-4 animate-in fade-in-50 duration-500">
+                    {/* Resumo de Metas */}
+                    <div className="grid grid-cols-1">
+                        <SmartGoalWidget />
+                    </div>
+
                     {/* Row 1: Forecast & Insights */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                         {/* Coluna 1 e 2: Previsão */}
                         <div className="col-span-1 lg:col-span-2">
                             <SalesForecastChart />

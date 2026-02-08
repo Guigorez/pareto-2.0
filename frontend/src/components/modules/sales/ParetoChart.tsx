@@ -14,7 +14,7 @@ export function ParetoChart({ data, isLoading }: ParetoChartProps) {
     if (isLoading) {
         return (
             <Card className="col-span-1 h-full min-h-[400px] flex items-center justify-center border-0 shadow-sm">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <Loader2 className="h-8 w-8 text-primary" />
             </Card>
         )
     }
@@ -92,7 +92,7 @@ export function ParetoChart({ data, isLoading }: ParetoChartProps) {
                                 <LabelList
                                     dataKey="value"
                                     position="right"
-                                    formatter={(val: number) => formatCurrency(val)}
+                                    formatter={(val: any) => formatCurrency(Number(val))}
                                     style={{ fontSize: '10px', fill: '#64748B', fontWeight: 600 }}
                                 />
                             </Bar>
