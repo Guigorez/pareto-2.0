@@ -1,0 +1,308 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { CalendarEvent } from './types'
+import { X, Calendar, Clock, Type, FileText, Repeat, MoreHorizontal, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogClose,
+} from "@/components/ui/dialog"
+import { cn } from '@/lib/utils'
+
+interface CalendarEventModalProps {
+    isOpen: boolean
+    onClose: () => void
+    onSave: (event: CalendarEvent) => void
+    initialDate?: Date
+    event?: CalendarEvent
+    onDelete?: (eventId: string) => void
+}
+
+export function CalendarEventModal({
+    isOpen,
+    onClose,
+    onSave,
+    initialDate,
+    event,
+    onDelete
+}: CalendarEventModalProps) {
+    const [title, setTitle] = useState('')
+    const [description, setDescription] = useState('')
+    const [type, setType] = useState<CalendarEvent['type']>('meeting')
+    const [startDate, setStartDate] = useState('')
+    const [startTime, setStartTime] = useState('')
+    const [endDate, setEndDate] = useState('')
+    const [endTime, setEndTime] = useState('')
+    const [recurrence, setRecurrence] = useState<string>('none')
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+
+    useEffect(() => {
+        if (event) {
+            setTitle(event.title)
+            setDescription(event.description || '')
+            setType(event.type)
+            const start = new Date(event.startDate)
+            const end = new Date(event.endDate)
+            setStartDate(start.toISOString().split('T')[0])
+            setStartTime(start.toTimeString().slice(0, 5))
+            setEndDate(end.toISOString().split('T')[0])
+            setEndTime(end.toTimeString().slice(0, 5))
+            setRecurrence(event.recurrence || 'none')
+        } else if (initialDate) {
+            const dateStr = initialDate.toISOString().split('T')[0]
+            const timeStr = initialDate.toTimeString().slice(0, 5)
+            setStartDate(dateStr)
+            setStartTime(timeStr)
+            setEndDate(dateStr)
+            // Default to 1 hour later
+            const endHour = (initialDate.getHours() + 1) % 24
+            setEndTime(`${endHour.toString().padStart(2, '0')}:00`)
+            setRecurrence('none')
+        }
+    }, [event, initialDate])
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault()
+
+        if (!title.trim() || !startDate || !startTime || !endDate || !endTime) return
+
+        const newEvent: CalendarEvent = {
+            id: event?.id || `event-${Date.now()}`,
+            title: title.trim(),
+            description: description.trim() || undefined,
+            type,
+            startDate: `${startDate}T${startTime}:00`,
+            endDate: `${endDate}T${endTime}:00`,
+            recurrence: recurrence !== 'none' ? recurrence : undefined
+        }
+
+        onSave(newEvent)
+        resetForm()
+        onClose()
+    }
+
+    const resetForm = () => {
+        setTitle('')
+        setDescription('')
+        setType('meeting')
+        setStartDate('')
+        setStartTime('')
+        setEndDate('')
+        setEndTime('')
+        setRecurrence('none')
+    }
+
+    const typeOptions: { value: CalendarEvent['type']; label: string; color: string }[] = [
+        { value: 'meeting', label: 'Reunião', color: 'bg-blue-100 text-blue-700 border-blue-200' },
+        { value: 'reminder', label: 'Lembrete', color: 'bg-purple-100 text-purple-700 border-purple-200' },
+        { value: 'other', label: 'Outro', color: 'bg-slate-100 text-slate-700 border-slate-200' }
+    ]
+
+    return (
+        <>
+            <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader className="border-b pb-4 mb-4">
+                        <DialogTitle className="text-lg font-semibold">
+                            {event ? 'Editar Evento' : 'Novo Evento'}
+                        </DialogTitle>
+                        {event && (
+                            <div className="absolute top-4 right-12">
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <button className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-slate-500 outline-none">
+                                            <MoreHorizontal className="h-5 w-5" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" sideOffset={5} className="w-48">
+                                        <DropdownMenuItem
+                                            onClick={() => setIsDeleteDialogOpen(true)}
+                                            className="text-red-600 focus:text-red-600 focus:bg-red-50 dark:focus:bg-red-900/10 cursor-pointer flex items-center w-full"
+                                        >
+                                            <Trash2 className="h-4 w-4 mr-2" />
+                                            Excluir Evento
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </div>
+                        )}
+                    </DialogHeader>
+
+                    {/* Form */}
+                    <form id="calendar-event-form" onSubmit={handleSubmit} className="space-y-4">
+                        {/* Title */}
+                        <div>
+                            <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                                <Type className="h-4 w-4" />
+                                Título
+                            </label>
+                            <Input
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                                placeholder="Nome do evento..."
+                                className="w-full"
+                                autoFocus
+                            />
+                        </div>
+
+                        {/* Type */}
+                        <div>
+                            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">
+                                Tipo
+                            </label>
+                            <div className="flex gap-2">
+                                {typeOptions.map(opt => (
+                                    <button
+                                        key={opt.value}
+                                        type="button"
+                                        onClick={() => setType(opt.value)}
+                                        className={cn(
+                                            "px-3 py-1.5 text-xs font-medium rounded-full border transition-all",
+                                            type === opt.value
+                                                ? opt.color
+                                                : "bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                                        )}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Date/Time */}
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                                    <Calendar className="h-4 w-4" />
+                                    Início
+                                </label>
+                                <div className="space-y-2">
+                                    <Input
+                                        type="date"
+                                        value={startDate}
+                                        onChange={(e) => setStartDate(e.target.value)}
+                                        className="w-full"
+                                    />
+                                    <Input
+                                        type="time"
+                                        value={startTime}
+                                        onChange={(e) => setStartTime(e.target.value)}
+                                        className="w-full"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                                    <Clock className="h-4 w-4" />
+                                    Fim
+                                </label>
+                                <div className="space-y-2">
+                                    <Input
+                                        type="date"
+                                        value={endDate}
+                                        onChange={(e) => setEndDate(e.target.value)}
+                                        className="w-full"
+                                    />
+                                    <Input
+                                        type="time"
+                                        value={endTime}
+                                        onChange={(e) => setEndTime(e.target.value)}
+                                        className="w-full"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Recurrence */}
+                        <div>
+                            <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                                <Repeat className="h-4 w-4" />
+                                Recorrência
+                            </label>
+                            <Select value={recurrence} onValueChange={setRecurrence}>
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Selecione a recorrência" />
+                                </SelectTrigger>
+                                <SelectContent position="popper" sideOffset={5}>
+                                    <SelectItem value="none">Não se repete</SelectItem>
+                                    <SelectItem value="daily">Diariamente</SelectItem>
+                                    <SelectItem value="weekly">Semanalmente</SelectItem>
+                                    <SelectItem value="monthly">Mensalmente</SelectItem>
+                                    <SelectItem value="yearly">Anualmente</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        {/* Description */}
+                        <div>
+                            <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                                <FileText className="h-4 w-4" />
+                                Descrição (opcional)
+                            </label>
+                            <textarea
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                placeholder="Detalhes do evento..."
+                                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                                rows={3}
+                            />
+                        </div>
+                    </form>
+
+                    <DialogFooter className="mt-6">
+                        <Button type="button" variant="ghost" onClick={onClose}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="calendar-event-form" className="bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                            {event ? 'Salvar' : 'Criar Evento'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Confirmation Dialog */}
+            <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Excluir Evento</DialogTitle>
+                        <DialogDescription>
+                            Tem certeza que deseja remover este evento?
+                            Esta ação não pode ser desfeita.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button variant="outline">Cancelar</Button>
+                        </DialogClose>
+                        <Button
+                            variant="destructive"
+                            onClick={() => {
+                                if (event && onDelete) {
+                                    onDelete(event.id)
+                                    setIsDeleteDialogOpen(false)
+                                    onClose()
+                                }
+                            }}
+                        >
+                            Excluir
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
+    )
+}

@@ -99,8 +99,15 @@ async def init_db():
     Initialize database tables.
     Called on application startup.
     """
+    # Import SQLModel models to register them with metadata
+    from sqlmodel import SQLModel
+    from app.modules.tasks.models import Task, CalendarEvent  # noqa: F401
+    
     async with async_engine.begin() as conn:
+        # Create DeclarativeBase tables
         await conn.run_sync(Base.metadata.create_all)
+        # Create SQLModel tables (for tasks module)
+        await conn.run_sync(SQLModel.metadata.create_all)
 
 
 # =============================================================================

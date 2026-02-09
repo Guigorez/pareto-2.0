@@ -61,6 +61,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.finance.router import router as finance_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.sales.router import router as sales_router
+from app.modules.tasks.router import router as tasks_router
 
 app.include_router(
     finance_router, prefix=f"{settings.API_V1_STR}/finance", tags=["Finance"]
@@ -69,4 +70,7 @@ app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["S
 app.include_router(auth_router, prefix=settings.API_V1_STR, tags=["Authentication"])
 app.include_router(
     inventory_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory"]
+)
+app.include_router(
+    tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"]
 )

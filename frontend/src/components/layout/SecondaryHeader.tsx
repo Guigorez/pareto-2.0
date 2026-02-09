@@ -19,6 +19,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { DateRangeFilter } from "@/components/common/DateRangeFilter"
 import { FilterPopover } from "@/components/modules/tasks/FilterPopover"
 import { LabelManager } from "@/components/modules/tasks/LabelManager"
+import { useSidebar } from "@/providers/SidebarProvider"
 
 
 export function SecondaryHeader() {
@@ -29,6 +30,7 @@ export function SecondaryHeader() {
     const isDashboard = pathname === '/'
     const isSales = pathname === '/sales'
     const isTasks = pathname.startsWith('/tasks')
+    const { isCollapsed } = useSidebar()
 
     const activeTab = searchParams.get('tab') || 'operacao'
 
@@ -41,7 +43,10 @@ export function SecondaryHeader() {
     // Clean header for Sales
     if (isSales) {
         return (
-            <div className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 sticky top-16 z-20 mt-16">
+            <div className={cn(
+                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
+                isCollapsed ? "md:left-20" : "md:left-[280px]"
+            )}>
                 <div className="flex items-center gap-8 h-full">
                     <div className="h-full flex items-center gap-8">
                         <button
@@ -81,11 +86,26 @@ export function SecondaryHeader() {
 
     // Clean header for Tasks
     if (isTasks) {
-        const taskTab = searchParams.get('tab') || 'kanban'
+        const taskTab = searchParams.get('tab') || 'tarefa'
         return (
-            <div className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 sticky top-16 z-20 mt-16">
+            <div className={cn(
+                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
+                isCollapsed ? "md:left-20" : "md:left-[280px]"
+            )}>
                 <div className="flex items-center gap-8 h-full">
                     <div className="h-full flex items-center gap-8">
+                        <button
+                            onClick={() => handleTabChange('tarefa')}
+                            className={cn(
+                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
+                                taskTab === 'tarefa'
+                                    ? "text-primary border-b-2 border-primary"
+                                    : "text-slate-400 hover:text-slate-600"
+                            )}
+                        >
+                            <Layers className="h-4 w-4" />
+                            Tarefa
+                        </button>
                         <button
                             onClick={() => handleTabChange('kanban')}
                             className={cn(
@@ -110,47 +130,20 @@ export function SecondaryHeader() {
                             <TimelineIcon className="h-4 w-4" />
                             Cronograma
                         </button>
-                        <button
-                            onClick={() => handleTabChange('spreadsheet')}
-                            className={cn(
-                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
-                                taskTab === 'spreadsheet'
-                                    ? "text-primary border-b-2 border-primary"
-                                    : "text-slate-400 hover:text-slate-600"
-                            )}
-                        >
-                            <Layers className="h-4 w-4" />
-                            Planilha
-                        </button>
-                    </div>
-
-                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 mx-1" />
-
-                    <div className="flex items-center gap-3">
-                        <FilterPopover />
-                        <LabelManager />
-                        <Button variant="outline" className="h-8 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm px-3">
-                            <ArrowUpDown className="h-4 w-4" />
-                            Ordenar
-                        </Button>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <Button className="h-9 bg-[#276ba1] hover:bg-blue-700 text-white rounded-lg gap-2 text-sm font-medium shadow-sm border-0">
-                        <Sparkles className="h-4 w-4" />
-                        Perguntar à IA
-                    </Button>
-
-                    <div className="flex items-center border border-slate-900 dark:border-slate-600 rounded-lg overflow-hidden bg-slate-900 dark:bg-slate-700 text-white shadow-sm h-9">
-                        <button className="flex items-center gap-2 px-3 h-full text-sm font-medium hover:bg-slate-800 dark:hover:bg-slate-600 border-r border-slate-700">
-                            <Plus className="h-4 w-4" />
-                            Novo Card
-                        </button>
-                        <button className="px-2 h-full hover:bg-slate-800 dark:hover:bg-slate-600">
-                            <ChevronDown className="h-4 w-4" />
-                        </button>
-                    </div>
+                <div className="flex items-center gap-3">
+                    {taskTab !== 'timeline' && (
+                        <>
+                            <FilterPopover />
+                            <LabelManager />
+                            <Button variant="outline" className="h-8 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm px-3">
+                                <ArrowUpDown className="h-4 w-4" />
+                                Ordenar
+                            </Button>
+                        </>
+                    )}
                 </div>
             </div>
         )
@@ -158,7 +151,10 @@ export function SecondaryHeader() {
 
 
     return (
-        <div className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 sticky top-16 z-20 mt-16">
+        <div className={cn(
+            "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
+            isCollapsed ? "md:left-20" : "md:left-[280px]"
+        )}>
             {/* Left Actions */}
             <div className="flex items-center gap-3">
                 <Button className="h-9 bg-[#276ba1] hover:bg-blue-700 text-white rounded-lg gap-2 text-sm font-medium shadow-sm border-0">

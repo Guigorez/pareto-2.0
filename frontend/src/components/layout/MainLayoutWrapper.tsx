@@ -16,7 +16,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
             <Sidebar />
             <MobileSidebar />
             <div className={cn(
-                "flex-1 flex flex-col transition-all duration-300",
+                "flex-1 flex flex-col transition-all duration-300 pt-[120px]",
                 isCollapsed ? "md:ml-20" : "md:ml-[280px]"
             )}>
                 <Header />

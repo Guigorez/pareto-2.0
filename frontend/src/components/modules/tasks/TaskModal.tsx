@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { toast } from "sonner"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -34,8 +35,18 @@ import {
     Trash2,
     Check,
     RotateCw,
-    Circle
+    Circle,
+    Repeat,
+    Copy,
+    Link
 } from "lucide-react"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+    DropdownMenuSeparator
+} from "@/components/ui/dropdown-menu"
 import { Task, CURRENT_USER, Subtask, Attachment, User, Comment, TaskStatus } from './types'
 import { format, parseISO, formatDistanceToNow } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -64,9 +75,10 @@ interface TaskModalProps {
     isOpen: boolean
     onClose: () => void
     onUpdate?: (updatedTask: Task) => void
+    onDelete?: (taskId: string) => void
 }
 
-export function TaskModal({ task, isOpen, onClose, onUpdate }: TaskModalProps) {
+export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskModalProps) {
     const [currentTask, setCurrentTask] = useState<Task | null>(task)
     const [activeTab, setActiveTab] = useState<'subtasks' | 'comments' | 'activities'>('subtasks')
     const [newComment, setNewComment] = useState('')
@@ -158,7 +170,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate }: TaskModalProps) {
             id: `attach_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
             name: file.name,
             url: URL.createObjectURL(file),
-            type: file.type.startsWith('image/') ? 'image' : 'document'
+            type: file.type.startsWith('image/') ? 'image' : 'file'
         }))
 
         handleUpdate('attachments', [...(currentTask.attachments || []), ...newAttachments])
@@ -226,7 +238,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate }: TaskModalProps) {
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-[1400px] w-full max-h-[95vh] overflow-hidden flex flex-col p-0 gap-0 bg-white dark:bg-slate-900 border-none shadow-2xl rounded-2xl">
+            <DialogContent className="sm:max-w-[1100px] w-full max-h-[95vh] overflow-hidden flex flex-col p-0 gap-0 bg-white dark:bg-slate-900 border-none shadow-2xl rounded-2xl">
                 <DialogTitle className="sr-only">{currentTask.title}</DialogTitle>
 
                 {/* Header / Nav */}
@@ -287,9 +299,29 @@ export function TaskModal({ task, isOpen, onClose, onUpdate }: TaskModalProps) {
                                 </div>
                             </PopoverContent>
                         </Popover>
-                        <button className="p-2 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-800 rounded-lg transition-colors border border-transparent hover:border-gray-200 dark:hover:border-slate-700">
-                            <MoreHorizontal className="h-5 w-5" />
-                        </button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button className="p-2 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-800 rounded-lg transition-colors border border-transparent hover:border-gray-200 dark:hover:border-slate-700 outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                                    <MoreHorizontal className="h-5 w-5" />
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                                <DropdownMenuItem onClick={() => {
+                                    navigator.clipboard.writeText(window.location.href)
+                                    // Toast here would be nice
+                                }}>
+                                    <Copy className="h-4 w-4 mr-2" />
+                                    Copiar Link
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50 dark:focus:bg-red-900/10" onClick={() => {
+                                    // Handle delete
+                                }}>
+                                    <Trash2 className="h-4 w-4 mr-2" />
+                                    Excluir Tarefa
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                         <button onClick={onClose} className="p-2 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-800 rounded-lg transition-colors border border-transparent hover:border-gray-200 dark:hover:border-slate-700">
                             <X className="h-5 w-5" />
                         </button>
@@ -340,7 +372,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate }: TaskModalProps) {
                         </div>
 
                         {/* Fields Grid */}
-                        <div className="grid grid-cols-[200px_1fr] gap-y-8 items-start mb-16 text-sm">
+                        <div className="grid grid-cols-[160px_1fr] gap-y-8 items-start mb-16 text-sm">
 
                             {/* Status */}
                             <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 mt-1.5 font-medium">
@@ -358,7 +390,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate }: TaskModalProps) {
                                             <span className="font-medium text-gray-900 dark:text-gray-100">{getStatusLabel(currentTask.status)}</span>
                                         </div>
                                     </SelectTrigger>
-                                    <SelectContent>
+                                    <SelectContent position="popper">
                                         <SelectItem value="todo">A Fazer</SelectItem>
                                         <SelectItem value="in_progress">Em Progresso</SelectItem>
                                         <SelectItem value="review">Em Revisão</SelectItem>
@@ -388,6 +420,39 @@ export function TaskModal({ task, isOpen, onClose, onUpdate }: TaskModalProps) {
                                         />
                                     </PopoverContent>
                                 </Popover>
+                            </div>
+
+                            {/* Recurrence */}
+                            <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 mt-1.5 font-medium">
+                                <Repeat className="h-5 w-5" />
+                                <span>Recorrência</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Select
+                                    value={currentTask.recurrence || 'none'}
+                                    onValueChange={(val) => handleUpdate('recurrence', val)}
+                                >
+                                    <SelectTrigger className="w-auto h-auto p-0 border-none shadow-none focus:ring-0">
+                                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-transparent hover:bg-gray-50 dark:hover:bg-slate-800 hover:border-gray-200 dark:hover:border-slate-700 transition-all cursor-pointer">
+                                            <span className="font-medium text-gray-900 dark:text-gray-100">
+                                                {{
+                                                    'none': 'Não se repete',
+                                                    'daily': 'Diariamente',
+                                                    'weekly': 'Semanalmente',
+                                                    'monthly': 'Mensalmente',
+                                                    'yearly': 'Anualmente'
+                                                }[currentTask.recurrence || 'none']}
+                                            </span>
+                                        </div>
+                                    </SelectTrigger>
+                                    <SelectContent position="popper">
+                                        <SelectItem value="none">Não se repete</SelectItem>
+                                        <SelectItem value="daily">Diariamente</SelectItem>
+                                        <SelectItem value="weekly">Semanalmente</SelectItem>
+                                        <SelectItem value="monthly">Mensalmente</SelectItem>
+                                        <SelectItem value="yearly">Anualmente</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
 
                             {/* Assignee - with Add/Remove */}
@@ -517,7 +582,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate }: TaskModalProps) {
                                             {getPriorityLabel(currentTask.priority)}
                                         </div>
                                     </SelectTrigger>
-                                    <SelectContent>
+                                    <SelectContent position="popper">
                                         <SelectItem value="low">Baixa</SelectItem>
                                         <SelectItem value="medium">Média</SelectItem>
                                         <SelectItem value="high">Alta</SelectItem>

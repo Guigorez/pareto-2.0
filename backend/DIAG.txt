@@ -1,0 +1,4 @@
+DIAG CWD: C:\Users\clara\OneDrive\Documentos\Pareto ERP\backend
+DIAG ABS DB PATH: C:\Users\clara\OneDrive\Documentos\Pareto ERP\backend\pareto_app.db
+DIAG EXISTS: True
+DIAG TABLES VIA SQLITE3: [('sales',), ('users',), ('transactions',), ('tasks',), ('task_subtasks',), ('task_comments',), ('task_attachments',), ('task_assignees',)]

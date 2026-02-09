@@ -47,6 +47,21 @@ export interface Task {
     subtasks?: Subtask[];
     comments?: Comment[];
     attachments?: Attachment[];
+    recurrence?: string; // 'none', 'daily', 'weekly', 'monthly'
+}
+
+// --- Calendar Types ---
+export type CalendarViewMode = 'day' | 'week' | 'month';
+
+export interface CalendarEvent {
+    id: string;
+    title: string;
+    description?: string;
+    startDate: string; // ISO DateTime
+    endDate: string;   // ISO DateTime
+    type: 'meeting' | 'reminder' | 'task' | 'other';
+    color?: string;    // Optional custom color
+    recurrence?: string; // 'none', 'daily', 'weekly', 'monthly'
 }
 
 // --- Usuário Atual (Placeholder até integração Auth) ---

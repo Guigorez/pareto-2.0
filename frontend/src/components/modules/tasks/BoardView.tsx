@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { DndContext, DragOverlay, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragStartEvent, DragOverEvent, DragEndEvent } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Task, TaskStatus, CURRENT_USER, MOCK_TASKS } from './types'
+import { Task, TaskStatus, CURRENT_USER } from './types'
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { MoreHorizontal, Plus, Link2 as LinkIcon, MessageSquare, Circle, CheckCircle2, RotateCw, BarChart2, Loader2, GripVertical, Pencil, Copy, Trash2, PlusCircle } from "lucide-react"
 import { format } from 'date-fns'
@@ -16,6 +16,16 @@ import {
     DropdownMenuTrigger,
     DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogClose,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
 
 // --- Helper para Estilos das Colunas ---
 const getColumnStyles = (id: TaskStatus) => {
@@ -210,9 +220,11 @@ interface ColumnProps {
     onEditColumn?: (column: ColumnData) => void;
     onDuplicateColumn?: (column: ColumnData) => void;
     onDeleteColumn?: (column: ColumnData) => void;
+    compact?: boolean;
+    readOnly?: boolean;
 }
 
-function Column({ column, tasks, onTaskClick, onAddTask, onEditTask, onDuplicateTask, onDeleteTask, onEditColumn, onDuplicateColumn, onDeleteColumn }: ColumnProps) {
+function Column({ column, tasks, onTaskClick, onAddTask, onEditTask, onDuplicateTask, onDeleteTask, onEditColumn, onDuplicateColumn, onDeleteColumn, compact = false, readOnly = false }: ColumnProps) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
         id: column.id,
         data: { type: 'Column', column }
@@ -227,19 +239,21 @@ function Column({ column, tasks, onTaskClick, onAddTask, onEditTask, onDuplicate
 
     if (isDragging) {
         return (
-            <div ref={setNodeRef} style={style} className="flex flex-col h-full w-full min-w-[280px] gap-4 opacity-40 border-2 border-dashed border-slate-300 rounded-xl p-2"></div>
+            <div ref={setNodeRef} style={style} className="flex flex-col h-full w-full min-w-[240px] gap-4 opacity-40 border-2 border-dashed border-slate-300 rounded-xl p-2"></div>
         )
     }
 
     return (
-        <div ref={setNodeRef} style={style} className="flex flex-col h-full w-full min-w-[280px] gap-4">
+        <div ref={setNodeRef} style={style} className={`flex flex-col h-full ${compact ? 'w-[240px]' : 'w-[280px]'} shrink-0 gap-4`}>
             {/* Header da Coluna */}
             <div className="flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">
                     {/* Grip para arrastar coluna */}
-                    <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-0.5">
-                        <GripVertical className="h-4 w-4" />
-                    </button>
+                    {!readOnly && (
+                        <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-0.5">
+                            <GripVertical className="h-4 w-4" />
+                        </button>
+                    )}
                     {styles.icon}
                     <span className={`font-bold text-xs px-2 py-0.5 rounded ${styles.bg} ${styles.text}`}>{column.title}</span>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded ${styles.badge}`}>{tasks.length}</span>
@@ -299,23 +313,20 @@ interface BoardViewProps {
     onAddTask: (status: TaskStatus) => void;
     externalTasks?: Task[];
     onEditTask?: (task: Task) => void;
+    readOnly?: boolean;   // Disable drag & drop
+    compact?: boolean;    // Use narrower columns (280px)
 }
 
-export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTask }: BoardViewProps) {
-    const [tasks, setTasks] = useState<Task[]>(MOCK_TASKS)
+export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTask, readOnly = false, compact = false }: BoardViewProps) {
+    const [tasks, setTasks] = useState<Task[]>(externalTasks)
     const [activeTask, setActiveTask] = useState<Task | null>(null)
     const [activeColumn, setActiveColumn] = useState<ColumnData | null>(null)
+    const [columnToDelete, setColumnToDelete] = useState<ColumnData | null>(null)
+    const [taskToDelete, setTaskToDelete] = useState<Task | null>(null)
 
     // Sincronizar tarefas externas quando elas mudam
     useEffect(() => {
-        if (externalTasks.length > 0) {
-            setTasks(prev => {
-                // Adicionar apenas tarefas que ainda não existem
-                const existingIds = new Set(prev.map(t => t.id))
-                const newTasks = externalTasks.filter(t => !existingIds.has(t.id))
-                return [...prev, ...newTasks]
-            })
-        }
+        setTasks(externalTasks)
     }, [externalTasks])
 
     // Colunas em PT-BR (com ordem arrastável)
@@ -355,7 +366,15 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
     }
 
     const handleDeleteTask = (task: Task) => {
-        setTasks(prev => prev.filter(t => t.id !== task.id))
+        setTaskToDelete(task)
+    }
+
+    const confirmDeleteTask = () => {
+        if (taskToDelete) {
+            setTasks(prev => prev.filter(t => t.id !== taskToDelete.id))
+            setTaskToDelete(null)
+            // Aqui você chamaria a API para deletar se estiver integrado
+        }
     }
 
     // --- Handlers para Colunas ---
@@ -383,10 +402,15 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
     }
 
     const handleDeleteColumn = (column: ColumnData) => {
-        if (confirm(`Tem certeza que deseja remover o quadro "${column.title}"? Todas as tarefas serão movidas para "A Fazer".`)) {
+        setColumnToDelete(column)
+    }
+
+    const confirmDeleteColumn = () => {
+        if (columnToDelete) {
             // Mover tarefas para 'todo'
-            setTasks(prev => prev.map(t => t.status === column.id ? { ...t, status: 'todo' } : t))
-            setColumns(prev => prev.filter(c => c.id !== column.id))
+            setTasks(prev => prev.map(t => t.status === columnToDelete.id ? { ...t, status: 'todo' } : t))
+            setColumns(prev => prev.filter(c => c.id !== columnToDelete.id))
+            setColumnToDelete(null)
         }
     }
 
@@ -482,7 +506,7 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
             onDragEnd={handleDragEnd}
         >
             <SortableContext items={columns.map(c => c.id)} strategy={horizontalListSortingStrategy}>
-                <div className="flex gap-6 pb-10 overflow-x-auto">
+                <div className={`flex gap-6 pb-10 ${!readOnly ? 'overflow-x-auto' : ''}`}>
                     {columns.map(col => (
                         <Column
                             key={col.id}
@@ -496,24 +520,28 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
                             onEditColumn={handleEditColumn}
                             onDuplicateColumn={handleDuplicateColumn}
                             onDeleteColumn={handleDeleteColumn}
+                            compact={compact}
+                            readOnly={readOnly}
                         />
                     ))}
 
                     {/* Botão Adicionar Novo Quadro */}
-                    <button
-                        onClick={handleAddColumn}
-                        className="flex-shrink-0 flex flex-col items-center justify-center min-w-[280px] h-[100px] border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl text-slate-400 hover:text-slate-600 hover:border-slate-300 transition-colors gap-2"
-                    >
-                        <PlusCircle className="h-6 w-6" />
-                        <span className="text-sm font-medium">Adicionar Quadro</span>
-                    </button>
+                    {!readOnly && (
+                        <button
+                            onClick={handleAddColumn}
+                            className={`flex-shrink-0 flex flex-col items-center justify-center ${compact ? 'w-[240px]' : 'w-[280px]'} h-[100px] border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl text-slate-400 hover:text-slate-600 hover:border-slate-300 transition-colors gap-2`}
+                        >
+                            <PlusCircle className="h-6 w-6" />
+                            <span className="text-sm font-medium">Adicionar Quadro</span>
+                        </button>
+                    )}
                 </div>
             </SortableContext>
 
             <DragOverlay>
                 {activeTask ? <TaskCard task={activeTask} /> : null}
                 {activeColumn ? (
-                    <div className="flex flex-col h-full w-full min-w-[280px] gap-4 bg-white/80 backdrop-blur border border-slate-200 rounded-xl p-4 shadow-lg">
+                    <div className="flex flex-col h-full w-[280px] shrink-0 gap-4 bg-white/80 backdrop-blur border border-slate-200 rounded-xl p-4 shadow-lg">
                         <div className="flex items-center gap-2">
                             {getColumnStyles(activeColumn.id).icon}
                             <span className="font-bold text-sm">{activeColumn.title}</span>
@@ -521,6 +549,46 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
                     </div>
                 ) : null}
             </DragOverlay>
+
+            <Dialog open={!!columnToDelete} onOpenChange={(open) => !open && setColumnToDelete(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Excluir Quadro</DialogTitle>
+                        <DialogDescription>
+                            Tem certeza que deseja remover o quadro "{columnToDelete?.title}"?
+                            Todas as tarefas serão movidas automaticamente para "A Fazer".
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button variant="outline">Cancelar</Button>
+                        </DialogClose>
+                        <Button variant="destructive" onClick={confirmDeleteColumn}>
+                            Excluir
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!taskToDelete} onOpenChange={(open) => !open && setTaskToDelete(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Excluir Tarefa</DialogTitle>
+                        <DialogDescription>
+                            Tem certeza que deseja remover a tarefa "{taskToDelete?.title}"?
+                            Esta ação não pode ser desfeita.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button variant="outline">Cancelar</Button>
+                        </DialogClose>
+                        <Button variant="destructive" onClick={confirmDeleteTask}>
+                            Excluir
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </DndContext>
     )
 }
