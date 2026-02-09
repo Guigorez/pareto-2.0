@@ -24,6 +24,7 @@ class Task(SQLModel, table=True):
     # Dates
     start_date: Optional[date] = Field(default=None)
     due_date: Optional[date] = Field(default=None)
+    completed_at: Optional[datetime] = Field(default=None)  # When task was marked as done
     
     # Organization
     project: Optional[str] = Field(default=None, max_length=100)
@@ -59,5 +60,18 @@ class CalendarEvent(SQLModel, table=True):
     color: Optional[str] = Field(default=None, max_length=20)
     
     # Metadata
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class BoardColumn(SQLModel, table=True):
+    """Kanban board column model."""
+    __tablename__ = "board_columns"
+
+    id: str = Field(primary_key=True)
+    title: str = Field(max_length=50)
+    order: int = Field(default=0)
+    color: Optional[str] = Field(default=None, max_length=20)
+    
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

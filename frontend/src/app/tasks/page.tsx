@@ -9,12 +9,15 @@ import { TimelineView } from "@/components/modules/tasks/TimelineView"
 import { BoardView } from "@/components/modules/tasks/BoardView"
 import { CalendarView } from "@/components/modules/tasks/CalendarView"
 import { TaskDayView } from "@/components/modules/tasks/TaskDayView"
+import { ChecklistView } from "@/components/modules/tasks/ChecklistView"
 import { CalendarEventModal } from "@/components/modules/tasks/CalendarEventModal"
 import { TaskModal } from "@/components/modules/tasks/TaskModal"
 import { CreateTaskModal } from "@/components/modules/tasks/CreateTaskModal"
 import { Task, TaskStatus, CalendarEvent, CalendarViewMode, CURRENT_USER } from "@/components/modules/tasks/types"
+import { BoardColumnResponse } from "@/api/tasks"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import * as tasksApi from "@/api/tasks"
+import { cn } from "@/lib/utils"
 
 export default function TasksPage() {
     const searchParams = useSearchParams()
@@ -40,13 +43,17 @@ export default function TasksPage() {
     const [eventModalDate, setEventModalDate] = useState<Date | undefined>()
     const [editingEvent, setEditingEvent] = useState<CalendarEvent | undefined>()
 
+    // Column state
+    const [columns, setColumns] = useState<BoardColumnResponse[]>([])
+
     // Load tasks and events from API on mount
     useEffect(() => {
         const loadData = async () => {
             try {
-                const [apiTasks, apiEvents] = await Promise.all([
+                const [apiTasks, apiEvents, apiColumns] = await Promise.all([
                     tasksApi.fetchTasks(),
-                    tasksApi.fetchEvents()
+                    tasksApi.fetchEvents(),
+                    tasksApi.fetchColumns()
                 ])
 
                 // Convert API response to frontend Task format
@@ -58,6 +65,7 @@ export default function TasksPage() {
                     priority: t.priority as any,
                     startDate: t.start_date || '',
                     dueDate: t.due_date || '',
+                    completedAt: t.completed_at,
                     assignees: t.assignees.map(a => ({ id: a.id, name: a.name, avatar: a.avatar || '' })),
                     tags: t.tags,
                     project: t.project,
@@ -77,6 +85,7 @@ export default function TasksPage() {
 
                 setTasks(convertedTasks)
                 setCalendarEvents(convertedEvents)
+                setColumns(apiColumns)
             } catch (error) {
                 console.error('Failed to load tasks:', error)
             } finally {
@@ -170,6 +179,24 @@ export default function TasksPage() {
         }
     }
 
+    // Callback quando uma tarefa é movida (Drag & Drop no Board)
+    const handleTaskMove = async (task: Task, newStatus: TaskStatus) => {
+        try {
+            // Atualização otimista local (já feita pelo BoardView, mas garantindo consistência)
+            const updatedTask = { ...task, status: newStatus }
+            setTasks(prev => prev.map(t => t.id === task.id ? updatedTask : t))
+
+            // Persistência no Backend
+            await tasksApi.updateTask(Number(task.id), { status: newStatus })
+            toast.success("Status atualizado!")
+        } catch (error) {
+            console.error('Failed to move task:', error)
+            toast.error("Erro ao mover tarefa.")
+            // Rollback em caso de erro
+            setTasks(prev => prev.map(t => t.id === task.id ? task : t))
+        }
+    }
+
     // Calendar event handlers
     const handleCreateEvent = (date: Date) => {
         setEventModalDate(date)
@@ -239,8 +266,180 @@ export default function TasksPage() {
         }
     }
 
+    // --- Checklist Handlers ---
+    const handleCreateChecklistTask = async (title: string) => {
+        try {
+            const newTask = await tasksApi.createTask({
+                title,
+                status: 'todo',
+                priority: 'medium', // Default priority
+                project: 'Inbox' // Default project/bucket
+            })
+
+            // Optimistic update (or use returned object)
+            const taskWithServerId: Task = {
+                id: String(newTask.id),
+                title: newTask.title,
+                description: newTask.description,
+                status: newTask.status as any,
+                priority: newTask.priority as any,
+                startDate: '',
+                dueDate: '',
+                assignees: [],
+                tags: [],
+                project: newTask.project,
+                subtasks: []
+            }
+
+            setTasks(prev => [...prev, taskWithServerId])
+            toast.success("Tarefa criada!")
+        } catch (error) {
+            console.error('Failed to create checklist task:', error)
+            toast.error("Erro ao criar tarefa.")
+        }
+    }
+
+    const handleToggleChecklistTask = async (task: Task) => {
+        // Toggle status: if done -> todo, if anything else -> done
+        const newStatus: TaskStatus = task.status === 'done' ? 'todo' : 'done'
+        await handleTaskMove(task, newStatus)
+    }
+
+    const handleUpdateChecklistTask = async (taskId: string | number, updates: { title?: string; description?: string }) => {
+        try {
+            await tasksApi.updateTask(Number(taskId), updates)
+            // Update local state
+            setTasks(prev => prev.map(t =>
+                String(t.id) === String(taskId)
+                    ? { ...t, ...updates }
+                    : t
+            ))
+            toast.success("Tarefa atualizada!")
+        } catch (error) {
+            console.error('Failed to update task:', error)
+            toast.error("Erro ao atualizar tarefa.")
+        }
+    }
+
+    const handlePromoteToKanban = (task: Task) => {
+        // Open the full Task Modal for advanced editing
+        setSelectedTask(task)
+        setIsDetailModalOpen(true)
+        toast.info("Edite os detalhes completos da tarefa para promovê-la ao Kanban.")
+    }
+
+    const handleRestoreTask = async (task: Task) => {
+        // Restore completed task to todo status
+        try {
+            await tasksApi.updateTask(Number(task.id), { status: 'todo' })
+            // Update local state: change status to todo and clear completedAt
+            setTasks(prev => prev.map(t =>
+                t.id === task.id
+                    ? { ...t, status: 'todo' as TaskStatus, completedAt: undefined }
+                    : t
+            ))
+            toast.success("Tarefa restaurada!")
+        } catch (error) {
+            console.error('Failed to restore task:', error)
+            toast.error("Erro ao restaurar tarefa.")
+        }
+    }
+
+    // --- Column Handlers ---
+
+    const handleColumnMove = async (activeId: string, overId: string) => {
+        const oldIndex = columns.findIndex(c => c.id === activeId)
+        const newIndex = columns.findIndex(c => c.id === overId)
+
+        if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return
+
+        // Otimista
+        const newColumns = [...columns]
+        const [moved] = newColumns.splice(oldIndex, 1)
+        newColumns.splice(newIndex, 0, moved)
+
+        // Atualizar ordem localmente para refletir UI instantaneamente
+        const reorderedColumns = newColumns.map((col, index) => ({ ...col, order: index }))
+        setColumns(reorderedColumns)
+
+        // Persistir cada mudança de ordem (poderia ser otimizado com um endpoint de bulk update)
+        try {
+            await Promise.all(reorderedColumns.map(col =>
+                tasksApi.updateColumn(col.id, { order: col.order })
+            ))
+        } catch (error) {
+            console.error('Failed to reorder columns:', error)
+            toast.error("Erro ao reordenar colunas.")
+            // Reverter em caso de erro (TBD: implementar fetchColumns de novo)
+        }
+    }
+
+    const handleAddColumn = async (title: string) => {
+        try {
+            const newOrder = columns.length
+            const id = title.toLowerCase().replace(/\s+/g, '_') // Simple ID generation
+            // Ensure unique ID
+            const uniqueId = columns.some(c => c.id === id) ? `${id}_${Date.now()}` : id
+
+            const newColumn = await tasksApi.createColumn({
+                id: uniqueId,
+                title,
+                order: newOrder,
+                color: 'slate'
+            })
+            setColumns(prev => [...prev, newColumn])
+            toast.success("Quadro criado!")
+        } catch (error) {
+            console.error('Failed to create column:', error)
+            toast.error("Erro ao criar quadro.")
+        }
+    }
+
+    const handleEditColumn = async (columnId: string, title: string) => {
+        try {
+            const updated = await tasksApi.updateColumn(columnId, { title })
+            setColumns(prev => prev.map(c => c.id === columnId ? updated : c))
+            toast.success("Quadro atualizado!")
+        } catch (error) {
+            console.error('Failed to update column:', error)
+            toast.error("Erro ao atualizar quadro.")
+        }
+    }
+
+    const handleDeleteColumn = async (columnId: string) => {
+        try {
+            await tasksApi.deleteColumn(columnId)
+            setColumns(prev => prev.filter(c => c.id !== columnId))
+            // Mover tarefas para todo (localmente, backend já deve ter cuidado ou frontend atualiza)
+            // Na verdade, backend não move tarefas automaticamente com a deleção da coluna a não ser que tenhamos implementado logic lá.
+            // O ideal seria re-fetch tasks também.
+            const tasks = await tasksApi.fetchTasks();
+
+            // Convert API response to frontend Task format again (duplicate logic, should refactor)
+            const convertedTasks: Task[] = tasks.map(t => ({
+                id: String(t.id),
+                title: t.title,
+                description: t.description,
+                status: t.status as TaskStatus,
+                priority: t.priority as any,
+                startDate: t.start_date || '',
+                dueDate: t.due_date || '',
+                assignees: t.assignees.map(a => ({ id: a.id, name: a.name, avatar: a.avatar || '' })),
+                tags: t.tags,
+                project: t.project,
+                subtasks: t.subtasks.map(s => ({ id: s.id, title: s.title, completed: s.completed }))
+            }))
+            setTasks(convertedTasks)
+
+            toast.success("Quadro removido!")
+        } catch (error) {
+            console.error('Failed to delete column:', error)
+            toast.error("Erro ao remover quadro.")
+        }
+    }
+
     return (
-        <div className="flex flex-col py-2 max-w-[1600px] mx-auto w-full gap-4 bg-white dark:bg-slate-950 h-full px-1">
+        <div className="flex flex-col pt-2 pb-0 max-w-[1600px] mx-auto w-full gap-4 bg-white dark:bg-slate-950 h-full px-1">
 
             {/* Modal de Detalhamento (edição completa) */}
             <TaskModal
@@ -296,7 +495,7 @@ export default function TasksPage() {
 
             {/* SECTION: Main View Area */}
             <section className="flex-1">
-                <div className="pb-10">
+                <div className={view === 'kanban' || view === 'board' ? 'h-full' : 'pb-10'}>
                     {view === 'tarefa' && (
                         <TaskDayView
                             tasks={tasks}
@@ -310,8 +509,14 @@ export default function TasksPage() {
                         <BoardView
                             onTaskClick={handleTaskClick}
                             onAddTask={handleAddTask}
+                            onTaskMove={handleTaskMove}
                             externalTasks={tasks}
                             onEditTask={handleEditTask}
+                            columns={columns}
+                            onColumnMove={handleColumnMove}
+                            onAddColumn={handleAddColumn}
+                            onEditColumn={handleEditColumn}
+                            onDeleteColumn={handleDeleteColumn}
                         />
                     )}
                     {view === 'timeline' && (
@@ -323,6 +528,17 @@ export default function TasksPage() {
                             onCreateEvent={handleCreateEvent}
                             viewMode={calendarViewMode}
                             onViewModeChange={setCalendarViewMode}
+                        />
+                    )}
+                    {view === 'checklist' && (
+                        <ChecklistView
+                            tasks={tasks}
+                            onCreateTask={handleCreateChecklistTask}
+                            onToggleTask={handleToggleChecklistTask}
+                            onUpdateTask={handleUpdateChecklistTask}
+                            onPromoteToKanban={handlePromoteToKanban}
+                            onDeleteTask={(task) => handleTaskDelete(String(task.id))}
+                            onRestoreTask={handleRestoreTask}
                         />
                     )}
                 </div>

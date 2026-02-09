@@ -5,16 +5,17 @@ CRUD operations for tasks and calendar events using async SQLAlchemy.
 """
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.tasks.models import Task, CalendarEvent
+from app.modules.tasks.models import Task, CalendarEvent, BoardColumn
 from app.modules.tasks.schemas import (
     TaskCreate, TaskUpdate, TaskResponse,
-    CalendarEventCreate, CalendarEventUpdate
+    CalendarEventCreate, CalendarEventUpdate,
+    BoardColumnCreate, BoardColumnUpdate
 )
 
 
@@ -103,10 +104,20 @@ async def update_task(
     
     update_data = task_data.model_dump(exclude_unset=True)
     
+    # Track if status is changing to/from done
+    old_status = task.status
+    new_status = update_data.get('status', old_status)
+    
     # Update simple fields
     for field in ['title', 'description', 'status', 'priority', 'start_date', 'due_date', 'project']:
         if field in update_data:
             setattr(task, field, update_data[field])
+    
+    # Handle completed_at: set when done, clear when restored
+    if new_status == 'done' and old_status != 'done':
+        task.completed_at = datetime.utcnow()
+    elif new_status != 'done' and old_status == 'done':
+        task.completed_at = None
     
     # Handle JSON fields
     if 'tags' in update_data and update_data['tags'] is not None:
@@ -147,6 +158,7 @@ def task_to_response(task: Task) -> dict:
         "priority": task.priority,
         "start_date": task.start_date,
         "due_date": task.due_date,
+        "completed_at": task.completed_at,
         "project": task.project,
         "tags": deserialize_json_field(task.tags, []),
         "assignees": deserialize_json_field(task.assignees, []),
@@ -221,3 +233,94 @@ async def delete_event(db: AsyncSession, event_id: int) -> bool:
     await db.delete(event)
     await db.flush()
     return True
+
+
+# =============================================================================
+# BOARD COLUMN CRUD
+# =============================================================================
+
+async def get_columns(db: AsyncSession) -> List[BoardColumn]:
+    """Get all columns ordered by order field."""
+    result = await db.execute(select(BoardColumn).order_by(BoardColumn.order))
+    return result.scalars().all()
+
+
+async def create_column(db: AsyncSession, column_data: BoardColumnCreate) -> BoardColumn:
+    """Create a new column."""
+    column = BoardColumn(**column_data.model_dump())
+    db.add(column)
+    await db.flush()
+    await db.refresh(column)
+    return column
+
+
+async def update_column(
+    db: AsyncSession,
+    column_id: str,
+    column_data: BoardColumnUpdate
+) -> Optional[BoardColumn]:
+    """Update an existing column."""
+    result = await db.execute(select(BoardColumn).where(BoardColumn.id == column_id))
+    column = result.scalar_one_or_none()
+    
+    if not column:
+        return None
+    
+    update_data = column_data.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(column, field, value)
+    
+    column.updated_at = datetime.utcnow()
+    await db.flush()
+    await db.refresh(column)
+    return column
+
+
+async def delete_column(db: AsyncSession, column_id: str) -> bool:
+    """Delete a column."""
+    result = await db.execute(select(BoardColumn).where(BoardColumn.id == column_id))
+    column = result.scalar_one_or_none()
+    
+    if not column:
+        return False
+    
+    await db.delete(column)
+    await db.flush()
+    return True
+
+
+# =============================================================================
+# CLEANUP: DELETE OLD COMPLETED TASKS (7+ DAYS)
+# =============================================================================
+
+async def cleanup_old_completed_tasks(db: AsyncSession, days: int = 7) -> int:
+    """Delete tasks that have been completed for more than N days.
+    
+    Args:
+        db: Database session
+        days: Number of days after which completed tasks are deleted (default: 7)
+    
+    Returns:
+        Number of deleted tasks
+    """
+    cutoff_date = datetime.utcnow() - timedelta(days=days)
+    
+    # Find tasks completed more than N days ago
+    result = await db.execute(
+        select(Task).where(
+            Task.status == "done",
+            Task.completed_at.isnot(None),
+            Task.completed_at < cutoff_date
+        )
+    )
+    old_tasks = result.scalars().all()
+    
+    deleted_count = 0
+    for task in old_tasks:
+        await db.delete(task)
+        deleted_count += 1
+    
+    if deleted_count > 0:
+        await db.flush()
+    
+    return deleted_count

@@ -24,9 +24,9 @@ export function SmartGoalWidget({ className }: SmartGoalWidgetProps) {
     if (error || !data) return null
 
     const summary = data.summary
-    const realized = summary?.realized_feb || 0
-    const projected = summary?.month_total_projected || 0
-    const target = summary?.target_month || 100000
+    const realized = summary?.realized_revenue || 0
+    const projected = summary?.projected_revenue || 0
+    const target = summary?.target_revenue || 100000
     const progress = Math.min((realized / target) * 100, 100)
     const projectedProgress = Math.min((projected / target) * 100, 100)
 
@@ -90,7 +90,7 @@ export function SmartGoalWidget({ className }: SmartGoalWidgetProps) {
                     <div className="space-y-1">
                         <p className="text-xs text-slate-500 uppercase font-bold tracking-widest">Falta Vender</p>
                         <p className="text-lg font-semibold text-sky-400">
-                            +{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(summary?.predicted_remainder || 0)}
+                            +{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(summary?.predicted_revenue_remainder || 0)}
                         </p>
                     </div>
                 </div>

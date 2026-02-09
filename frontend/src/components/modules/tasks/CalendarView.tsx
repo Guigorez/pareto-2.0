@@ -34,6 +34,26 @@ const isSameDay = (d1: Date, d2: Date) => {
         d1.getDate() === d2.getDate()
 }
 
+// Safe date parsing helper
+const safeParseDate = (dateStr: string | undefined): Date | null => {
+    if (!dateStr) return null
+    try {
+        const date = new Date(dateStr)
+        return isNaN(date.getTime()) ? null : date
+    } catch {
+        return null
+    }
+}
+
+// Compare dates ignoring time
+const isSameDateString = (dateStr1: string | undefined, dateStr2: string): boolean => {
+    if (!dateStr1) return false
+    // Extract just the date part (YYYY-MM-DD) from both strings
+    const date1 = dateStr1.split('T')[0]
+    const date2 = dateStr2.split('T')[0]
+    return date1 === date2
+}
+
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const HOURS = Array.from({ length: 24 }, (_, i) => i)
 
@@ -73,8 +93,9 @@ export function CalendarView({
     const getItemsForDay = (date: Date) => {
         const dateStr = date.toISOString().split('T')[0]
 
-        const dayTasks = tasks.filter(task => task.dueDate === dateStr)
-        const dayEvents = events.filter(event => event.startDate.split('T')[0] === dateStr)
+        // Use the new safe comparison function
+        const dayTasks = tasks.filter(task => isSameDateString(task.dueDate, dateStr))
+        const dayEvents = events.filter(event => isSameDateString(event.startDate, dateStr))
 
         return { tasks: dayTasks, events: dayEvents }
     }
@@ -159,9 +180,12 @@ export function CalendarView({
     const DayView = () => {
         const items = getItemsForDay(currentDate)
         const isToday = isSameDay(currentDate, today)
+        // Initialize with null to avoid hydration mismatch, update only on client
         const [now, setNow] = useState<Date | null>(null)
+        const [isClient, setIsClient] = useState(false)
 
         useEffect(() => {
+            setIsClient(true)
             setNow(new Date())
             const interval = setInterval(() => setNow(new Date()), 60000) // Update every minute
             return () => clearInterval(interval)
@@ -181,8 +205,8 @@ export function CalendarView({
 
                     {/* Events column */}
                     <div className="relative divide-y divide-slate-100 dark:divide-slate-800">
-                        {/* Current time indicator */}
-                        {isToday && now && (
+                        {/* Current time indicator - only render on client */}
+                        {isClient && isToday && now && (
                             <div
                                 className="absolute left-0 right-0 border-t-2 border-red-500 z-10 pointer-events-none"
                                 style={{ top: `${(now.getHours() + now.getMinutes() / 60) * 64}px` }}
@@ -205,10 +229,16 @@ export function CalendarView({
 
                         {/* Render events */}
                         {items.events.map(event => {
-                            const startHour = new Date(event.startDate).getHours()
-                            const startMinutes = new Date(event.startDate).getMinutes()
-                            const endHour = new Date(event.endDate).getHours()
-                            const endMinutes = new Date(event.endDate).getMinutes()
+                            const startDate = safeParseDate(event.startDate)
+                            const endDate = safeParseDate(event.endDate)
+
+                            // Skip if dates are invalid
+                            if (!startDate || !endDate) return null
+
+                            const startHour = startDate.getHours()
+                            const startMinutes = startDate.getMinutes()
+                            const endHour = endDate.getHours()
+                            const endMinutes = endDate.getMinutes()
 
                             // Calculate exact position based on minutes
                             const startPosition = (startHour + startMinutes / 60) * 64
@@ -227,9 +257,9 @@ export function CalendarView({
                                 >
                                     <div className="font-medium truncate">{event.title}</div>
                                     <div className="text-blue-100 text-[10px]">
-                                        {new Date(event.startDate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                        {startDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                                         {' - '}
-                                        {new Date(event.endDate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                        {endDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                                     </div>
                                 </div>
                             )
@@ -247,6 +277,17 @@ export function CalendarView({
                                         {task.title}
                                     </div>
                                 ))}
+                            </div>
+                        )}
+
+                        {/* Empty state */}
+                        {items.tasks.length === 0 && items.events.length === 0 && (
+                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                <div className="text-center text-slate-400">
+                                    <Calendar className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                                    <p className="text-sm">Nenhum evento para este dia</p>
+                                    <p className="text-xs">Clique em um horário para criar</p>
+                                </div>
                             </div>
                         )}
                     </div>
@@ -292,7 +333,10 @@ export function CalendarView({
                             </div>
                             {weekDays.map((day, dayIndex) => {
                                 const items = getItemsForDay(day)
-                                const hourEvents = items.events.filter(e => new Date(e.startDate).getHours() === hour)
+                                const hourEvents = items.events.filter(e => {
+                                    const eventStart = safeParseDate(e.startDate)
+                                    return eventStart && eventStart.getHours() === hour
+                                })
 
                                 return (
                                     <div

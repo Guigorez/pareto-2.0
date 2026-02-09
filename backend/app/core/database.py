@@ -101,7 +101,8 @@ async def init_db():
     """
     # Import SQLModel models to register them with metadata
     from sqlmodel import SQLModel
-    from app.modules.tasks.models import Task, CalendarEvent  # noqa: F401
+    from app.modules.tasks.models import Task, CalendarEvent
+    from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
     
     async with async_engine.begin() as conn:
         # Create DeclarativeBase tables

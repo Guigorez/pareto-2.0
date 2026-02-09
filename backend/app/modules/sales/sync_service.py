@@ -24,9 +24,9 @@ class SyncService:
         # 1. Fetch All (Repository already aggregates)
         # Note: If memory becomes an issue, repository should yield chunks.
         # For now, fetching one year is acceptable (~50k orders).
-        # Use a sessão do ERP se fornecida, senão tenta usar a local (vai falhar em prod se não for a mesma)
-        read_session = erp_session if erp_session else session
-        raw_sales = get_raw_sales_year(read_session, year)
+        
+        # Polars-based repository doesn't need session
+        raw_sales = get_raw_sales_year(year)
         total_sales = len(raw_sales)
         print(f"Fetched {total_sales} sales from ERP.")
 

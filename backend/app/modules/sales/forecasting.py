@@ -1,164 +1,29 @@
 """
-Sales Forecasting Module with Prophet + Naive Fallback
-
-This module provides sales forecasting using Facebook Prophet when available,
-with an automatic fallback to a weighted moving average method when Prophet
-is not installed or fails at runtime.
+Sales Forecasting Module using Holt-Winters (Pure Python/Numpy)
+Fallback to Naive if data is insufficient.
 """
 
 from datetime import date, datetime, timedelta
-
-import numpy as np
 import pandas as pd
-from sqlmodel import Session, select
+from sqlmodel import Session
 
+from app.core.forecasting.engine import HoltWinters
 from app.modules.sales.insights_service import generate_sales_insights
-from app.modules.sales.models import Sale
-
-# --- Flag para disponibilidade do Prophet ---
-PROPHET_AVAILABLE = False
-try:
-    from prophet import Prophet
-
-    PROPHET_AVAILABLE = True
-except ImportError:
-    pass
 
 
 
-def calculate_naive_forecast(df, last_date, target_date, start_date=None):
+from sqlalchemy.ext.asyncio import AsyncSession
+
+async def generate_current_month_forecast_v2(session: AsyncSession) -> dict:
     """
-    Fallback simples: Média ponderada dos últimos 30 dias com ajuste sazonal semanal.
-    Se start_date for fornecido, gera previsão desde essa data até target_date.
-    Caso contrário, gera apenas para o futuro (last_date + 1 até target_date).
-    """
-    # Garantir que ds é datetime
-    df = df.copy()
-    df["ds"] = pd.to_datetime(df["ds"])
-
-    # 1. Calcular média móvel ponderada recente (últimos 30 dias)
-    recent_data = df.tail(30).copy()
-    if recent_data.empty:
-        daily_avg = 0
-    else:
-        # Pesos exponenciais para dar mais importância aos dados recentes
-        weights = np.exp(np.linspace(0, 2, len(recent_data)))
-        weights = weights / weights.sum()
-        daily_avg = np.average(recent_data["y"].values, weights=weights)
-
-    # 2. Detectar padrão semanal (opcional, para refinamento)
-    df["weekday"] = df["ds"].dt.dayofweek
-    weekday_factors = df.groupby("weekday")["y"].mean() / df["y"].mean()
-    weekday_factors = weekday_factors.fillna(1.0)
-
-    # 3. Gerar previsão
-    # Se start_date não fornecido, começa do dia seguinte ao último dado real
-    prediction_start = start_date if start_date else (last_date + timedelta(days=1))
+    Gera previsão de vendas (Faturamento e Pedidos) para o mês atual usando Holt-Winters.
+    Usa dados locais (DailySummary) via AsyncSession.
     
-    days_to_predict = (target_date - prediction_start).days + 1
-    if days_to_predict <= 0:
-        return [], "naive_weighted_average"
-
-    forecast_list = []
-
-    for i in range(days_to_predict):
-        future_date = prediction_start + timedelta(days=i)
-        weekday = future_date.weekday()
-
-        # Aplicar fator de sazonalidade semanal
-        weekday_factor = weekday_factors.get(weekday, 1.0)
-
-        # Previsão conservadora (95% da média ajustada)
-        predicted_value = daily_avg * weekday_factor * 0.95
-
-        # Intervalo de confiança naive (±25% como proxy)
-        lower = predicted_value * 0.75
-        upper = predicted_value * 1.25
-
-        forecast_list.append(
-            {
-                "date": future_date.strftime("%Y-%m-%d"),
-                "value": round(predicted_value, 2),
-                "lower": round(lower, 2),
-                "upper": round(upper, 2),
-                "type": "forecast",
-            }
-        )
-
-    return forecast_list, "naive_weighted_average"
-
-
-def generate_prophet_forecast(
-    df_grouped: pd.DataFrame, last_date: date, target_date: date
-) -> tuple:
-    """
-    Gera previsão usando Facebook Prophet.
-
-    Returns:
-        tuple: (forecast_list, method_name) ou None se falhar
-    """
-    try:
-        from prophet import Prophet
-
-        # Configurar modelo
-        m = Prophet(
-            yearly_seasonality=False,  # Pouco histórico ainda
-            weekly_seasonality=True,  # Importante para varejo
-            daily_seasonality=False,
-            interval_width=0.95,
-        )
-
-        try:
-            m.add_country_holidays(country_name="BR")
-        except Exception:
-            pass  # Feriados opcionais
-
-        m.fit(df_grouped)
-
-        # Criar DataFrame futuro
-        days_to_predict = (target_date - last_date).days
-        if days_to_predict <= 0:
-            days_to_predict = 1
-
-        future = m.make_future_dataframe(periods=days_to_predict)
-        forecast = m.predict(future)
-
-        # Filtrar apenas o futuro
-        future_mask = forecast["ds"].dt.date > last_date
-        future_df = forecast[future_mask]
-
-        forecast_list = []
-        for _, row in future_df.iterrows():
-            forecast_list.append(
-                {
-                    "date": row["ds"].strftime("%Y-%m-%d"),
-                    "value": round(row["yhat"], 2),
-                    "lower": round(row["yhat_lower"], 2),
-                    "upper": round(row["yhat_upper"], 2),
-                    "type": "forecast",
-                }
-            )
-
-        return forecast_list, future_df, "prophet"
-
-    except Exception as e:
-        print(f"[Forecasting] Prophet failed: {e}")
-        return None
-
-
-def generate_current_month_forecast(session: Session) -> dict:
-    """
-    Gera previsão de vendas para o mês atual.
-
-    Tenta usar Prophet primeiro.
-    Se falhar (ImportError ou Runtime), usa fallback naive.
-    
-    NOTA: Agora lê diretamente do ERP via Polars para dados sempre atualizados.
-
     Returns:
         dict com history, forecast, summary e method
     """
-    from app.modules.sales.integrations.erp_repository import get_daily_sales_for_forecast
+    from sqlmodel import select
+    from app.modules.sales.models import DailySummary, SmartGoal
     
     today = date.today()
     start_month = today.replace(day=1)
@@ -172,105 +37,180 @@ def generate_current_month_forecast(session: Session) -> dict:
     
     target_date = end_month
 
-    # 1. Buscar dados históricos DIRETO DO ERP (Polars)
-    df_polars = get_daily_sales_for_forecast()
+    # 1. Buscar Meta (SmartGoal) - Remove Hardcoded
+    statement = select(SmartGoal).where(SmartGoal.year == today.year, SmartGoal.month == today.month)
+    result = await session.execute(statement)
+    goal = result.scalars().first()
     
-    if df_polars.is_empty():
+    if not goal:
+        # Fallback/Seed: Cria meta padrão se não existir
+        goal = SmartGoal(
+            year=today.year, 
+            month=today.month, 
+            target_revenue=100000.0,
+            target_orders=300
+        )
+        session.add(goal)
+        await session.commit()
+        await session.refresh(goal)
+
+    target_revenue = goal.target_revenue
+    target_orders = goal.target_orders
+
+    # 2. Buscar Histórico Local (Via Tabela de Vendas - Mais robusto que DailySummary se sync falhar)
+    # Agrega vendas por dia diretamente do banco local
+    from sqlalchemy import func
+    from app.modules.sales.models import Sale
+    
+    statement = (
+        select(
+            Sale.issue_date, 
+            func.sum(Sale.total_value).label("total_revenue"), 
+            func.count(Sale.id).label("total_orders")
+        )
+        .group_by(Sale.issue_date)
+        .order_by(Sale.issue_date)
+    )
+    
+    result = await session.execute(statement)
+    rows = result.all()
+    
+    if not rows:
         return {
-            "error": "Sem dados suficientes para previsão",
+            "error": "ERRO DE DEBUG: TABELA DE VENDAS LOCAL (SALES) ESTÁ VAZIA. Verifique se o sync rodou.",
             "history": [],
             "forecast": [],
             "summary": None,
             "method": "none",
         }
 
-    # 2. Converter Polars -> Pandas para Prophet
-    df = df_polars.to_pandas()
-    df.columns = ["ds", "y"]  # Renomear para formato Prophet
-    df["ds"] = pd.to_datetime(df["ds"])
+    # Converter para DataFrame Pandas
+    data = [
+        {"ds": row[0], "y": float(row[1] or 0), "orders": int(row[2] or 0)} 
+        for row in rows
+    ]
+    df = pd.DataFrame(data)
+    df["ds"] = pd.to_datetime(df["ds"]).dt.date
+    df = df.sort_values("ds")
 
-    # Já vem agrupado por dia do ERP
-    df_grouped = df
-
-    if len(df_grouped) < 5:
+    if len(df) < 14: # Mínimo de 2 semanas
         return {
-            "error": "Dados insuficientes. Necessário pelo menos 5 dias de vendas.",
-            "history": df_grouped.to_dict(orient="records"),
+            "error": "Dados insuficientes. Necessário pelo menos 14 dias de vendas.",
+            "history": df.to_dict(orient="records"),
             "forecast": [],
             "summary": None,
             "method": "insufficient_data",
         }
 
-    # 3. Determinar datas
-    last_date = df_grouped["ds"].max()
-    if isinstance(last_date, pd.Timestamp):
-        last_date = last_date.date()
-    elif isinstance(last_date, str):
-        last_date = datetime.strptime(last_date, "%Y-%m-%d").date()
-
-    # 4. Histórico Real
-    history_list = []
-    for _, row in df_grouped.iterrows():
-        ds = row["ds"]
-        if isinstance(ds, pd.Timestamp):
-            ds_str = ds.strftime("%Y-%m-%d")
-        else:
-            ds_str = str(ds)
-        history_list.append(
-            {"date": ds_str, "value": round(row["y"], 2), "type": "real"}
-        )
-
-    # 5. Tentar Prophet primeiro
-    forecast_list = []
-    future_df = None
-    method = "naive_weighted_average"
-
-    if PROPHET_AVAILABLE:
-        prophet_result = generate_prophet_forecast(
-            df_grouped.copy(), last_date, target_date
-        )
-        if prophet_result is not None:
-            forecast_list, future_df, method = prophet_result
-
-    # 6. Fallback para Naive se Prophet não disponível ou falhou
-    if not forecast_list:
-        forecast_list, method = calculate_naive_forecast(
-            df_grouped.copy(), last_date, target_date, start_date=start_month
-        )
-
-    # 7. Resumo - Total Projetado para o Mês Atual
+    # 3. Preparar dados para o Engine
+    all_dates = pd.date_range(start=df["ds"].min(), end=df["ds"].max(), freq='D').date
+    df_set = df.set_index("ds")
+    df_full = df_set.reindex(all_dates, fill_value=0).reset_index()
+    df_full.columns = ["ds", "y", "orders"]
     
-    # Realizado no Mês Atual (histórico)
-    realized_month = df_grouped[
-        (df_grouped["ds"].dt.date >= start_month)
-        & (df_grouped["ds"].dt.date <= last_date)
-    ]["y"].sum()
+    # IMPORTANTE: Filtrar o dia de hoje se for parcial para não distorcer a tendência
+    # Mantemos no df_full para o resumo (realizado), mas criamos uma série limpa para o sync
+    df_train = df_full[df_full["ds"] < today].copy()
+    
+    if len(df_train) < 14:
+         # Fallback se não houver 2 semanas de dados completos
+         df_train = df_full.copy()
 
-    # Previsão para o resto do Mês
-    predicted_remainder = sum(
-        item["value"]
-        for item in forecast_list
-        if start_month <= datetime.strptime(item["date"], "%Y-%m-%d").date() <= end_month
+    revenue_series = df_train["y"].tolist()
+    orders_series = df_train["orders"].tolist()
+    last_train_date = df_train["ds"].max()
+    last_actual_date = df_full["ds"].max()
+    
+    # 4. Determinar quantos dias prever (de amanha até o fim do mês)
+    days_to_predict = (target_date - last_train_date).days
+    
+    forecast_list = []
+    method = "holt_winters_numpy"
+    
+    predicted_revenue_remainder = 0.0
+    predicted_orders_remainder = 0
+    
+    if days_to_predict > 0:
+        # --- Previsão de Faturamento ---
+        hw_rev = HoltWinters(seasonal_periods=7)
+        res_rev = hw_rev.fit_predict(revenue_series, days_to_predict, last_train_date + timedelta(days=1))
+        
+        # --- Previsão de Pedidos ---
+        hw_ord = HoltWinters(seasonal_periods=7)
+        res_ord = hw_ord.fit_predict(orders_series, days_to_predict, last_train_date + timedelta(days=1))
+        
+        for dt, val, val_ord in zip(res_rev.dates, res_rev.values, res_ord.values):
+            rev_val = max(0, round(val, 2))
+            ord_val = max(0, int(round(val_ord)))
+            
+            # Se a data prevista for HOJE, ignoramos (já temos o realizado parcial)
+            # Mas se quisermos prever "quanto falta para hoje", poderíamos.
+            # Por simplicidade, o 'remainder' começa de HOJE+1 se hoje for parcial.
+            if dt <= last_actual_date:
+                continue
+
+            forecast_list.append({
+                "date": dt.strftime("%Y-%m-%d"),
+                "value": rev_val,
+                "orders": ord_val,
+                "type": "forecast"
+            })
+            
+            if start_month <= dt <= end_month:
+                predicted_revenue_remainder += rev_val
+                predicted_orders_remainder += ord_val
+            
+        method = res_rev.method
+
+    # 5. Formatar Histórico
+    history_df = df_full.tail(90)
+    history_list = []
+    for _, row in history_df.iterrows():
+        history_list.append({
+            "date": row["ds"].strftime("%Y-%m-%d"),
+            "value": round(row["y"], 2),
+            "orders": int(row["orders"]),
+            "type": "real"
+        })
+
+    # 6. Resumo
+    realized_mask = (df_full["ds"] >= start_month) & (df_full["ds"] <= last_actual_date)
+    realized_revenue = df_full[realized_mask]["y"].sum()
+    realized_orders = df_full[realized_mask]["orders"].sum()
+
+    total_projected_revenue = realized_revenue + predicted_revenue_remainder
+    total_projected_orders = realized_orders + predicted_orders_remainder
+
+    # 7. Insights
+    from app.modules.sales.insights_service import generate_sales_insights
+    insights = generate_sales_insights(
+        current_date=last_actual_date,
+        projected_revenue=total_projected_revenue,
+        target_revenue=target_revenue,
+        projected_orders=total_projected_orders,
+        target_orders=target_orders,
+        history_df=df_full
     )
-
-    total_projected = realized_month + predicted_remainder
-
-    # 8. Meta (Hardcoded para teste ou vindo de algum lugar)
-    target_month = 100000.0  # Meta de 100k
-
-    # 9. Gerar Insights
-    insights = generate_sales_insights(last_date, total_projected, target_month)
 
     return {
         "history": history_list,
         "forecast": forecast_list,
         "summary": {
-            "current_date": last_date.strftime("%Y-%m-%d"),
-            "realized_month": round(float(realized_month), 2),
-            "predicted_remainder": round(float(predicted_remainder), 2),
-            "month_total_projected": round(float(total_projected), 2),
-            "target_month": target_month,
+            "current_date": last_actual_date.strftime("%Y-%m-%d"),
+            
+            "realized_revenue": round(float(realized_revenue), 2),
+            "realized_orders": int(realized_orders),
+            
+            "predicted_revenue_remainder": round(float(predicted_revenue_remainder), 2),
+            "predicted_orders_remainder": int(predicted_orders_remainder),
+            
+            "projected_revenue": round(float(total_projected_revenue), 2),
+            "projected_orders": int(total_projected_orders),
+            
+            "target_revenue": target_revenue,
+            "target_orders": target_orders,
         },
         "insights": insights,
-        "method": method,  # "prophet" ou "naive_weighted_average"
+        "method": method,
     }
+

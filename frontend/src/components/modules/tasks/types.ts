@@ -41,6 +41,7 @@ export interface Task {
     priority: TaskPriority;
     startDate: string; // ISO Date "2024-02-11"
     dueDate: string;   // ISO Date "2024-02-14"
+    completedAt?: string; // ISO DateTime when task was completed
     assignees: User[];
     tags: string[];
     project?: string;

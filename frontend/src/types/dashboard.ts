@@ -51,10 +51,18 @@ export interface ForecastInsight {
 
 export interface ForecastSummary {
     current_date: string
-    realized_feb: number
-    predicted_remainder: number
-    month_total_projected: number
-    target_month?: number
+
+    // Revenue
+    realized_revenue: number
+    predicted_revenue_remainder: number
+    projected_revenue: number
+    target_revenue: number
+
+    // Orders (New)
+    realized_orders: number
+    predicted_orders_remainder: number
+    projected_orders: number
+    target_orders: number
 }
 
 export interface ForecastResponse {

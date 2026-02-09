@@ -5,6 +5,7 @@ import { DndContext, DragOverlay, closestCenter, KeyboardSensor, PointerSensor, 
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Task, TaskStatus, CURRENT_USER } from './types'
+import { BoardColumnResponse } from '@/api/tasks'
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { MoreHorizontal, Plus, Link2 as LinkIcon, MessageSquare, Circle, CheckCircle2, RotateCw, BarChart2, Loader2, GripVertical, Pencil, Copy, Trash2, PlusCircle } from "lucide-react"
 import { format } from 'date-fns'
@@ -204,10 +205,7 @@ function TaskCard({ task, onClick, onEdit, onDuplicate, onDelete }: TaskCardProp
 }
 
 // --- Coluna Arrastável ---
-interface ColumnData {
-    id: TaskStatus;
-    title: string;
-}
+interface ColumnData extends BoardColumnResponse { }
 
 interface ColumnProps {
     column: ColumnData;
@@ -310,32 +308,46 @@ function Column({ column, tasks, onTaskClick, onAddTask, onEditTask, onDuplicate
 // --- Componente Principal do Board ---
 interface BoardViewProps {
     onTaskClick: (task: Task) => void;
+    onTaskMove?: (task: Task, newStatus: TaskStatus) => void;
     onAddTask: (status: TaskStatus) => void;
     externalTasks?: Task[];
     onEditTask?: (task: Task) => void;
+
+    // Columns (Persistent)
+    columns?: BoardColumnResponse[];
+    onColumnMove?: (activeId: string, overId: string) => void;
+    onAddColumn?: (title: string) => void;
+    onEditColumn?: (columnId: string, title: string) => void;
+    onDeleteColumn?: (columnId: string) => void;
+
     readOnly?: boolean;   // Disable drag & drop
     compact?: boolean;    // Use narrower columns (280px)
 }
 
-export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTask, readOnly = false, compact = false }: BoardViewProps) {
+export function BoardView({
+    onTaskClick,
+    onAddTask,
+    onTaskMove,
+    externalTasks = [],
+    onEditTask,
+    columns = [],
+    onColumnMove,
+    onAddColumn,
+    onEditColumn,
+    onDeleteColumn,
+    readOnly = false,
+    compact = false
+}: BoardViewProps) {
     const [tasks, setTasks] = useState<Task[]>(externalTasks)
     const [activeTask, setActiveTask] = useState<Task | null>(null)
-    const [activeColumn, setActiveColumn] = useState<ColumnData | null>(null)
-    const [columnToDelete, setColumnToDelete] = useState<ColumnData | null>(null)
+    const [activeColumn, setActiveColumn] = useState<BoardColumnResponse | null>(null)
+    const [columnToDelete, setColumnToDelete] = useState<BoardColumnResponse | null>(null)
     const [taskToDelete, setTaskToDelete] = useState<Task | null>(null)
 
     // Sincronizar tarefas externas quando elas mudam
     useEffect(() => {
         setTasks(externalTasks)
     }, [externalTasks])
-
-    // Colunas em PT-BR (com ordem arrastável)
-    const [columns, setColumns] = useState<ColumnData[]>([
-        { id: 'todo', title: 'A Fazer' },
-        { id: 'in_progress', title: 'Em Progresso' },
-        { id: 'review', title: 'Em Revisão' },
-        { id: 'done', title: 'Concluído' }
-    ])
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
@@ -378,10 +390,10 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
     }
 
     // --- Handlers para Colunas ---
-    const handleEditColumn = (column: ColumnData) => {
+    const handleEditColumn = (column: BoardColumnResponse) => {
         const newTitle = prompt('Novo título para o quadro:', column.title)
-        if (newTitle && newTitle.trim()) {
-            setColumns(prev => prev.map(c => c.id === column.id ? { ...c, title: newTitle.trim() } : c))
+        if (newTitle && newTitle.trim() && onEditColumn) {
+            onEditColumn(column.id, newTitle.trim())
         }
     }
 
@@ -406,10 +418,8 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
     }
 
     const confirmDeleteColumn = () => {
-        if (columnToDelete) {
-            // Mover tarefas para 'todo'
-            setTasks(prev => prev.map(t => t.status === columnToDelete.id ? { ...t, status: 'todo' } : t))
-            setColumns(prev => prev.filter(c => c.id !== columnToDelete.id))
+        if (columnToDelete && onDeleteColumn) {
+            onDeleteColumn(columnToDelete.id)
             setColumnToDelete(null)
         }
     }
@@ -417,9 +427,8 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
     // --- Adicionar Nova Coluna ---
     const handleAddColumn = () => {
         const title = prompt('Nome do novo quadro:')
-        if (title && title.trim()) {
-            const newId = `custom_${Date.now()}` as TaskStatus
-            setColumns(prev => [...prev, { id: newId, title: title.trim() }])
+        if (title && title.trim() && onAddColumn) {
+            onAddColumn(title.trim())
         }
     }
 
@@ -479,17 +488,34 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
     function handleDragEnd(event: DragEndEvent) {
         const { active, over } = event
 
+        // Persistir mudança de status (Drag & Drop)
+        if (active.data.current?.type === 'Task') {
+            const task = active.data.current.task as Task
+
+            // Determinar nova coluna (status)
+            let newStatus = task.status
+
+            if (over?.data.current?.type === 'Column') {
+                newStatus = over.id as TaskStatus
+            } else if (over?.data.current?.type === 'Task') {
+                const overTask = over.data.current.task as Task
+                newStatus = overTask.status
+            }
+
+            // Se o status mudou, chamar callback
+            if (newStatus !== task.status && onTaskMove) {
+                // Atualização otimista já ocorreu no onDragOver
+                onTaskMove(task, newStatus)
+            }
+        }
+
         // Reordenar colunas
         if (active.data.current?.type === 'Column' && over?.data.current?.type === 'Column') {
             const activeColumnId = active.id as TaskStatus
             const overColumnId = over.id as TaskStatus
 
-            if (activeColumnId !== overColumnId) {
-                setColumns((cols) => {
-                    const activeIndex = cols.findIndex((c) => c.id === activeColumnId);
-                    const overIndex = cols.findIndex((c) => c.id === overColumnId);
-                    return arrayMove(cols, activeIndex, overIndex);
-                });
+            if (activeColumnId !== overColumnId && onColumnMove) {
+                onColumnMove(String(activeColumnId), String(overColumnId))
             }
         }
 
@@ -506,7 +532,7 @@ export function BoardView({ onTaskClick, onAddTask, externalTasks = [], onEditTa
             onDragEnd={handleDragEnd}
         >
             <SortableContext items={columns.map(c => c.id)} strategy={horizontalListSortingStrategy}>
-                <div className={`flex gap-6 pb-10 ${!readOnly ? 'overflow-x-auto' : ''}`}>
+                <div className={`flex gap-6 pb-2 ${!readOnly ? 'overflow-x-auto' : ''} h-[calc(100vh-130px)] items-start`}>
                     {columns.map(col => (
                         <Column
                             key={col.id}

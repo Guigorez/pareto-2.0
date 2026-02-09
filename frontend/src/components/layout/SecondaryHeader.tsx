@@ -107,6 +107,18 @@ export function SecondaryHeader() {
                             Tarefa
                         </button>
                         <button
+                            onClick={() => handleTabChange('checklist')}
+                            className={cn(
+                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
+                                taskTab === 'checklist'
+                                    ? "text-primary border-b-2 border-primary"
+                                    : "text-slate-400 hover:text-slate-600"
+                            )}
+                        >
+                            <span className="h-4 w-4 rounded-full border-2 border-current opacity-50" />
+                            Checklist
+                        </button>
+                        <button
                             onClick={() => handleTabChange('kanban')}
                             className={cn(
                                 "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",

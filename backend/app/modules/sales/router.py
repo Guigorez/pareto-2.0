@@ -7,7 +7,7 @@ from sqlmodel import Session, desc, select
 
 from app.core.database import get_session
 from app.modules.sales.analytics_service import AnalyticsService
-from app.modules.sales.forecasting import generate_current_month_forecast
+from app.modules.sales.forecasting import generate_current_month_forecast_v2
 from app.modules.sales.integrations.erp_repository import (
     get_product_performance,
     get_sales_by_period,
@@ -124,18 +124,24 @@ def get_sales_dashboard(
         raise e
 
 
+
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import get_async_session
+
 @router.get("/forecast")
-def get_sales_forecast(session: Session = Depends(get_session)):
+async def get_sales_forecast(session: AsyncSession = Depends(get_async_session)):
     """
-    Retorna previsão de vendas usando Facebook Prophet.
+    Retorna previsão de vendas usando Holt-Winters (Numpy).
+    Async endpoint para acessar banco local corretamente.
     """
     try:
-        return generate_current_month_forecast(session)
+        return await generate_current_month_forecast_v2(session)
     except Exception as e:
         import traceback
         print(f"[FORECAST ERROR] {e}")
         traceback.print_exc()
         raise
+
 
 
 @router.post("/sync/{year}")

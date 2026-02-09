@@ -13,7 +13,9 @@ from app.core.database import get_async_session
 from app.modules.tasks import service
 from app.modules.tasks.schemas import (
     TaskCreate, TaskUpdate, TaskResponse,
-    CalendarEventCreate, CalendarEventUpdate, CalendarEventResponse
+    TaskCreate, TaskUpdate, TaskResponse,
+    CalendarEventCreate, CalendarEventUpdate, CalendarEventResponse,
+    BoardColumnCreate, BoardColumnUpdate, BoardColumnResponse
 )
 
 router = APIRouter()
@@ -141,3 +143,50 @@ async def delete_event(
     if not deleted:
         raise HTTPException(status_code=404, detail="Event not found")
     return None
+
+
+# =============================================================================
+# BOARD COLUMN ENDPOINTS
+# =============================================================================
+
+@router.get("/columns", response_model=List[BoardColumnResponse])
+async def list_columns(
+    db: AsyncSession = Depends(get_async_session)
+):
+    """Get all board columns (seeds defaults if empty)."""
+    return await service.get_columns(db)
+
+
+@router.post("/columns", response_model=BoardColumnResponse, status_code=201)
+async def create_column(
+    column_data: BoardColumnCreate,
+    db: AsyncSession = Depends(get_async_session)
+):
+    """Create a new column."""
+    return await service.create_column(db, column_data)
+
+
+@router.put("/columns/{column_id}", response_model=BoardColumnResponse)
+async def update_column(
+    column_id: str,
+    column_data: BoardColumnUpdate,
+    db: AsyncSession = Depends(get_async_session)
+):
+    """Update a column."""
+    column = await service.update_column(db, column_id, column_data)
+    if not column:
+        raise HTTPException(status_code=404, detail="Column not found")
+    return column
+
+
+@router.delete("/columns/{column_id}", status_code=204)
+async def delete_column(
+    column_id: str,
+    db: AsyncSession = Depends(get_async_session)
+):
+    """Delete a column."""
+    deleted = await service.delete_column(db, column_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Column not found")
+    return None
+

@@ -46,7 +46,10 @@ export function InsightsList({ insights }: InsightsListProps) {
                     <div className="mt-0.5 shrink-0">
                         {getIcon(insight.type)}
                     </div>
-                    <span>{insight.message}</span>
+                    <div
+                        className="flex-1"
+                        dangerouslySetInnerHTML={{ __html: insight.message }}
+                    />
                 </div>
             ))}
         </div>

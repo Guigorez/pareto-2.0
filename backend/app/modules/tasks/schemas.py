@@ -36,6 +36,7 @@ class TaskBase(BaseModel):
     priority: str = "medium"
     start_date: Optional[date] = None
     due_date: Optional[date] = None
+    completed_at: Optional[datetime] = None
     project: Optional[str] = None
     tags: List[str] = []
     assignees: List[UserSchema] = []
@@ -101,6 +102,37 @@ class CalendarEventUpdate(BaseModel):
 class CalendarEventResponse(CalendarEventBase):
     """Schema for calendar event response."""
     id: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# =============================================================================
+# BOARD COLUMN SCHEMAS
+# =============================================================================
+
+class BoardColumnBase(BaseModel):
+    id: str
+    title: str
+    order: int
+    color: Optional[str] = None
+
+
+class BoardColumnCreate(BoardColumnBase):
+    """Schema for creating a new column."""
+    pass
+
+
+class BoardColumnUpdate(BaseModel):
+    """Schema for updating a column."""
+    title: Optional[str] = None
+    order: Optional[int] = None
+    color: Optional[str] = None
+
+
+class BoardColumnResponse(BoardColumnBase):
+    """Schema for column response."""
     created_at: datetime
     updated_at: datetime
 

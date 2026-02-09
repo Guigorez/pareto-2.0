@@ -4,7 +4,7 @@
  * Functions for CRUD operations on tasks and calendar events.
  */
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1';
 
 // =============================================================================
 // TYPES (matching backend schemas)
@@ -30,6 +30,7 @@ export interface TaskResponse {
     priority: string;
     start_date?: string;
     due_date?: string;
+    completed_at?: string;
     project?: string;
     tags: string[];
     assignees: UserSchema[];
@@ -181,4 +182,63 @@ export async function deleteEvent(eventId: number): Promise<void> {
         method: 'DELETE',
     });
     if (!response.ok) throw new Error('Failed to delete event');
+}
+
+// =============================================================================
+// BOARD COLUMN CRUD
+// =============================================================================
+
+export interface BoardColumnResponse {
+    id: string;
+    title: string;
+    order: number;
+    color?: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface BoardColumnCreate {
+    id: string;
+    title: string;
+    order: number;
+    color?: string;
+}
+
+export interface BoardColumnUpdate {
+    title?: string;
+    order?: number;
+    color?: string;
+}
+
+export async function fetchColumns(): Promise<BoardColumnResponse[]> {
+    const response = await fetch(`${API_BASE}/tasks/columns`);
+    if (!response.ok) throw new Error('Failed to fetch columns');
+    return response.json();
+}
+
+export async function createColumn(column: BoardColumnCreate): Promise<BoardColumnResponse> {
+    const response = await fetch(`${API_BASE}/tasks/columns`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(column),
+    });
+    if (!response.ok) throw new Error('Failed to create column');
+    return response.json();
+}
+
+export async function updateColumn(columnId: string, column: BoardColumnUpdate): Promise<BoardColumnResponse> {
+    const response = await fetch(`${API_BASE}/tasks/columns/${columnId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(column),
+    });
+    if (!response.ok) throw new Error('Failed to update column');
+    return response.json();
+}
+
+export async function deleteColumn(columnId: string): Promise<void> {
+    const response = await fetch(`${API_BASE}/tasks/columns/${columnId}`, {
+        method: 'DELETE',
+    });
+    if (!response.ok) throw new Error('Failed to delete column');
 }
