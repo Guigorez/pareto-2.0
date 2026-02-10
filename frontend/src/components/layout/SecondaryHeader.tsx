@@ -154,6 +154,16 @@ export function SecondaryHeader() {
                 </div>
 
                 <div className="flex items-center gap-3">
+                    {taskTab === 'kanban' && (
+                        <>
+                            <FilterPopover />
+                            <LabelManager />
+                            <Button variant="outline" className="h-8 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm px-3">
+                                <ArrowUpDown className="h-4 w-4" />
+                                Ordenar
+                            </Button>
+                        </>
+                    )}
                     <div className="flex items-center border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800 shadow-sm h-9">
                         {[
                             { id: 'general', label: 'Geral' },
@@ -174,16 +184,6 @@ export function SecondaryHeader() {
                             </button>
                         ))}
                     </div>
-                    {taskTab === 'kanban' && (
-                        <>
-                            <FilterPopover />
-                            <LabelManager />
-                            <Button variant="outline" className="h-8 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm px-3">
-                                <ArrowUpDown className="h-4 w-4" />
-                                Ordenar
-                            </Button>
-                        </>
-                    )}
                 </div>
             </div>
         )

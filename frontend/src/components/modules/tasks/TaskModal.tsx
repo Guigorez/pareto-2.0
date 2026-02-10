@@ -247,7 +247,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-[1100px] w-full max-h-[95vh] overflow-hidden flex flex-col p-0 gap-0 bg-white dark:bg-slate-900 border-none shadow-2xl rounded-2xl">
+            <DialogContent className="sm:max-w-[1100px] w-full max-h-[95vh] overflow-hidden flex flex-col p-0 gap-0 bg-white dark:bg-slate-900 border-none shadow-2xl rounded-2xl" showCloseButton={false}>
                 <DialogTitle className="sr-only">{currentTask.title}</DialogTitle>
 
                 {/* Header / Nav */}
@@ -257,12 +257,12 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                             <ImageIcon className="h-4 w-4" />
                         </div>
                         <h1 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">{currentTask.project || 'Projeto'}</h1>
-                            <span className={cn("px-2.5 py-0.5 text-xs font-semibold rounded-md uppercase tracking-wide ml-2", getPriorityStyles(currentTask.priority))}>
-                                {getPriorityLabel(currentTask.priority)}
-                            </span>
-                            <span className="px-2.5 py-0.5 text-[10px] font-semibold rounded-md uppercase tracking-wide bg-slate-100 text-slate-600 ml-2">
-                                {getScopeLabel(currentTask.visibilityScope)}
-                            </span>
+                        <span className={cn("px-2.5 py-0.5 text-xs font-semibold rounded-md uppercase tracking-wide ml-2", getPriorityStyles(currentTask.priority))}>
+                            {getPriorityLabel(currentTask.priority)}
+                        </span>
+                        <span className="px-2.5 py-0.5 text-[10px] font-semibold rounded-md uppercase tracking-wide bg-slate-100 text-slate-600 ml-2">
+                            {getScopeLabel(currentTask.visibilityScope)}
+                        </span>
                     </div>
                     <div className="flex items-center gap-6">
                         <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 text-sm">
@@ -402,7 +402,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                                             <span className="font-medium text-gray-900 dark:text-gray-100">{getStatusLabel(currentTask.status)}</span>
                                         </div>
                                     </SelectTrigger>
-                                    <SelectContent position="popper">
+                                    <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
                                         <SelectItem value="todo">A Fazer</SelectItem>
                                         <SelectItem value="in_progress">Em Progresso</SelectItem>
                                         <SelectItem value="review">Em Revisão</SelectItem>
@@ -457,7 +457,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                                             </span>
                                         </div>
                                     </SelectTrigger>
-                                    <SelectContent position="popper">
+                                    <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
                                         <SelectItem value="none">Não se repete</SelectItem>
                                         <SelectItem value="daily">Diariamente</SelectItem>
                                         <SelectItem value="weekly">Semanalmente</SelectItem>
@@ -594,7 +594,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                                             {getPriorityLabel(currentTask.priority)}
                                         </div>
                                     </SelectTrigger>
-                                    <SelectContent position="popper">
+                                    <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
                                         <SelectItem value="low">Baixa</SelectItem>
                                         <SelectItem value="medium">Média</SelectItem>
                                         <SelectItem value="high">Alta</SelectItem>
@@ -834,7 +834,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                                                             {user.name}
                                                         </span>
                                                         <span className="text-xs text-gray-400 font-medium">
-                                                            {format(parseISO(comment.createdAt), "d 'de' MMM, HH:mm", { locale: ptBR })}
+                                                            {comment.createdAt ? format(parseISO(comment.createdAt), "d 'de' MMM, HH:mm", { locale: ptBR }) : ''}
                                                         </span>
                                                     </div>
                                                     <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed bg-white dark:bg-slate-800 p-4 rounded-xl border border-gray-100 dark:border-slate-700 shadow-sm">

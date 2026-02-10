@@ -264,7 +264,7 @@ export function CalendarEventModal({
                                 <SelectTrigger className="w-full">
                                     <SelectValue placeholder="Selecione a recorrência" />
                                 </SelectTrigger>
-                                <SelectContent position="popper" sideOffset={5}>
+                                <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
                                     <SelectItem value="none">Não se repete</SelectItem>
                                     <SelectItem value="daily">Diariamente</SelectItem>
                                     <SelectItem value="weekly">Semanalmente</SelectItem>

@@ -140,8 +140,6 @@
   body {
     @apply bg-background text-foreground;
     font-size: 12px;
-    zoom: 0.9;
-    transform-origin: top left;
     scrollbar-width: thin;
     scrollbar-color: hsl(240 5% 85%) transparent;
   }

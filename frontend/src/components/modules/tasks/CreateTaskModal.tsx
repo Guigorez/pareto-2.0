@@ -299,7 +299,7 @@ export function CreateTaskModal({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-            <DialogContent className="sm:max-w-[600px] p-0 gap-0 bg-white dark:bg-slate-900 rounded-2xl overflow-hidden">
+            <DialogContent className="sm:max-w-[600px] p-0 gap-0 bg-white dark:bg-slate-900 rounded-2xl overflow-hidden" showCloseButton={false}>
                 <DialogTitle className="sr-only">{editingTask ? 'Editar Tarefa' : 'Criar Tarefa'}</DialogTitle>
 
                 {/* Header */}
@@ -342,7 +342,7 @@ export function CreateTaskModal({
                                     <span>{getStatusLabel(status)}</span>
                                 </div>
                             </SelectTrigger>
-                            <SelectContent>
+                            <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
                                 <SelectItem value="todo">A Fazer</SelectItem>
                                 <SelectItem value="in_progress">Em Progresso</SelectItem>
                                 <SelectItem value="review">Em Revisão</SelectItem>
@@ -364,7 +364,7 @@ export function CreateTaskModal({
                             <SelectTrigger className="w-full h-10 border-gray-200 dark:border-slate-700 rounded-lg">
                                 <SelectValue>{getScopeLabel(visibilityScope)}</SelectValue>
                             </SelectTrigger>
-                            <SelectContent>
+                            <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
                                 <SelectItem value="general">Geral</SelectItem>
                                 <SelectItem value="team">Equipe</SelectItem>
                                 <SelectItem value="personal">Individual</SelectItem>
@@ -456,7 +456,7 @@ export function CreateTaskModal({
                             <SelectTrigger className="w-full h-10 border-gray-200 dark:border-slate-700 rounded-lg">
                                 <SelectValue />
                             </SelectTrigger>
-                            <SelectContent>
+                            <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
                                 {AVAILABLE_LABELS.map(label => (
                                     <SelectItem key={label.id} value={label.name}>
                                         <div className="flex items-center gap-2">
