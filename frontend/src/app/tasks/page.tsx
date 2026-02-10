@@ -125,8 +125,8 @@ export default function TasksPage() {
                     description: newTask.description,
                     status: newTask.status,
                     priority: newTask.priority,
-                    start_date: newTask.startDate || undefined,
-                    due_date: newTask.dueDate || undefined,
+                    start_date: newTask.startDate ? newTask.startDate.split('T')[0] : undefined,
+                    due_date: newTask.dueDate ? newTask.dueDate.split('T')[0] : undefined,
                     project: newTask.project,
                     tags: newTask.tags,
                     assignees: newTask.assignees.map(a => ({ id: a.id, name: a.name, avatar: a.avatar })),
@@ -140,8 +140,8 @@ export default function TasksPage() {
                     description: newTask.description,
                     status: newTask.status,
                     priority: newTask.priority,
-                    start_date: newTask.startDate || undefined,
-                    due_date: newTask.dueDate || undefined,
+                    start_date: newTask.startDate ? newTask.startDate.split('T')[0] : undefined,
+                    due_date: newTask.dueDate ? newTask.dueDate.split('T')[0] : undefined,
                     project: newTask.project,
                     tags: newTask.tags,
                     assignees: newTask.assignees.map(a => ({ id: a.id, name: a.name, avatar: a.avatar })),
@@ -494,12 +494,13 @@ export default function TasksPage() {
             )}
 
             {/* SECTION: Main View Area */}
-            <section className="flex-1">
-                <div className={view === 'kanban' || view === 'board' ? 'h-full' : 'pb-10'}>
+            <section className="flex-1 min-h-0 overflow-hidden flex flex-col">
+                <div className="flex-1 h-full">
                     {view === 'tarefa' && (
                         <TaskDayView
                             tasks={tasks}
                             events={calendarEvents}
+                            columns={columns}
                             onTaskClick={handleTaskClick}
                             onAddTask={handleAddTask}
                             onEditTask={handleEditTask}
