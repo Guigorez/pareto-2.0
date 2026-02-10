@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { Task, CalendarEvent, CalendarViewMode } from './types'
 import { ChevronLeft, ChevronRight, Plus, Calendar, Clock, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,7 @@ interface CalendarViewProps {
     onCreateEvent?: (date: Date) => void
     viewMode: CalendarViewMode
     onViewModeChange: (mode: CalendarViewMode) => void
+    readOnly?: boolean
 }
 
 // Helper functions
@@ -38,7 +39,14 @@ const isSameDay = (d1: Date, d2: Date) => {
 const safeParseDate = (dateStr: string | undefined): Date | null => {
     if (!dateStr) return null
     try {
-        const date = new Date(dateStr)
+        const hasTimezone = /[zZ]|[+-]\d{2}:?\d{2}$/.test(dateStr)
+        const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+        const normalized = isDateOnly
+            ? `${dateStr}T00:00:00`
+            : hasTimezone
+                ? dateStr.replace(/([zZ]|[+-]\d{2}:?\d{2})$/, '')
+                : dateStr
+        const date = new Date(normalized)
         return isNaN(date.getTime()) ? null : date
     } catch {
         return null
@@ -64,7 +72,8 @@ export function CalendarView({
     onEventClick,
     onCreateEvent,
     viewMode,
-    onViewModeChange
+    onViewModeChange,
+    readOnly = false
 }: CalendarViewProps) {
     const [currentDate, setCurrentDate] = useState(new Date())
 
@@ -183,12 +192,41 @@ export function CalendarView({
         // Initialize with null to avoid hydration mismatch, update only on client
         const [now, setNow] = useState<Date | null>(null)
         const [isClient, setIsClient] = useState(false)
+        const [rowStride, setRowStride] = useState(64)
+        const rowRefs = useRef<Array<HTMLDivElement | null>>([])
 
         useEffect(() => {
             setIsClient(true)
             setNow(new Date())
             const interval = setInterval(() => setNow(new Date()), 60000) // Update every minute
             return () => clearInterval(interval)
+        }, [])
+
+        useEffect(() => {
+            const update = () => {
+                const row0 = rowRefs.current[0]
+                const row1 = rowRefs.current[1]
+                if (row0 && row1) {
+                    const top0 = row0.getBoundingClientRect().top
+                    const top1 = row1.getBoundingClientRect().top
+                    const stride = top1 - top0
+                    if (stride && !Number.isNaN(stride)) {
+                        setRowStride(stride)
+                        return
+                    }
+                }
+                if (row0) {
+                    const height = row0.getBoundingClientRect().height
+                    if (height && !Number.isNaN(height)) {
+                        setRowStride(height)
+                    }
+                }
+            }
+            update()
+            const row0 = rowRefs.current[0]
+            const observer = row0 ? new ResizeObserver(update) : null
+            if (row0 && observer) observer.observe(row0)
+            return () => observer?.disconnect()
         }, [])
 
         return (
@@ -208,8 +246,10 @@ export function CalendarView({
                         {/* Current time indicator - only render on client */}
                         {isClient && isToday && now && (
                             <div
-                                className="absolute left-0 right-0 border-t-2 border-red-500 z-10 pointer-events-none"
-                                style={{ top: `${(now.getHours() + now.getMinutes() / 60) * 64}px` }}
+                                className="absolute left-0 right-0 border-t-2 border-red-500 z-40 pointer-events-none"
+                                style={{
+                                    top: `${((now.getHours() + now.getMinutes() / 60) * rowStride)}px`
+                                }}
                             >
                                 <div className="absolute -left-1 -top-1.5 w-3 h-3 bg-red-500 rounded-full" />
                             </div>
@@ -218,8 +258,16 @@ export function CalendarView({
                         {HOURS.map(hour => (
                             <div
                                 key={hour}
-                                className="h-16 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors"
+                                ref={(el) => {
+                                    if (hour === 0) rowRefs.current[0] = el
+                                    if (hour === 1) rowRefs.current[1] = el
+                                }}
+                                className={cn(
+                                    "h-16 transition-colors",
+                                    readOnly ? "cursor-default" : "hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
+                                )}
                                 onClick={() => {
+                                    if (readOnly) return
                                     const eventDate = new Date(currentDate)
                                     eventDate.setHours(hour, 0, 0, 0)
                                     onCreateEvent?.(eventDate)
@@ -241,14 +289,14 @@ export function CalendarView({
                             const endMinutes = endDate.getMinutes()
 
                             // Calculate exact position based on minutes
-                            const startPosition = (startHour + startMinutes / 60) * 64
-                            const endPosition = (endHour + endMinutes / 60) * 64
+                            const startPosition = (startHour + startMinutes / 60) * rowStride
+                            const endPosition = (endHour + endMinutes / 60) * rowStride
                             const durationHeight = Math.max(endPosition - startPosition, 32) // Min height 30 mins
 
                             return (
                                 <div
                                     key={event.id}
-                                    onClick={() => onEventClick?.(event)}
+                                    onClick={() => { if (!readOnly) onEventClick?.(event) }}
                                     className="absolute left-1 right-1 bg-blue-500 text-white text-xs px-2 py-1 rounded cursor-pointer hover:bg-blue-600 transition-colors z-20"
                                     style={{
                                         top: `${startPosition + 2}px`,
@@ -271,8 +319,11 @@ export function CalendarView({
                                 {items.tasks.map(task => (
                                     <div
                                         key={task.id}
-                                        onClick={() => onTaskClick?.(task)}
-                                        className="bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-xs px-2 py-1 rounded cursor-pointer hover:bg-amber-200 transition-colors"
+                                        onClick={() => { if (!readOnly) onTaskClick?.(task) }}
+                                        className={cn(
+                                            "bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-xs px-2 py-1 rounded transition-colors",
+                                            readOnly ? "cursor-default" : "cursor-pointer hover:bg-amber-200"
+                                        )}
                                     >
                                         {task.title}
                                     </div>
@@ -331,7 +382,7 @@ export function CalendarView({
                             <div className="h-12 flex items-start justify-end pr-2 pt-1 border-b border-slate-100 dark:border-slate-800">
                                 <span className="text-[10px] text-slate-400">{hour.toString().padStart(2, '0')}:00</span>
                             </div>
-                            {weekDays.map((day, dayIndex) => {
+                                {weekDays.map((day, dayIndex) => {
                                 const items = getItemsForDay(day)
                                 const hourEvents = items.events.filter(e => {
                                     const eventStart = safeParseDate(e.startDate)
@@ -342,10 +393,13 @@ export function CalendarView({
                                     <div
                                         key={dayIndex}
                                         className={cn(
-                                            "h-12 border-l border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors relative",
+                                            "h-12 border-l border-b border-slate-100 dark:border-slate-800 transition-colors relative",
+                                            !readOnly && "hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer",
+                                            readOnly && "cursor-default",
                                             isSameDay(day, today) && "bg-blue-50/50 dark:bg-blue-900/10"
                                         )}
                                         onClick={() => {
+                                            if (readOnly) return
                                             const eventDate = new Date(day)
                                             eventDate.setHours(hour, 0, 0, 0)
                                             onCreateEvent?.(eventDate)
@@ -356,7 +410,7 @@ export function CalendarView({
                                                 key={event.id}
                                                 onClick={(e) => {
                                                     e.stopPropagation()
-                                                    onEventClick?.(event)
+                                                    if (!readOnly) onEventClick?.(event)
                                                 }}
                                                 className="absolute inset-x-0.5 top-0.5 bottom-0.5 bg-blue-500 text-white text-[10px] px-1 rounded cursor-pointer hover:bg-blue-600 z-10 overflow-hidden"
                                             >
@@ -382,7 +436,10 @@ export function CalendarView({
                                         <div
                                             key={task.id}
                                             onClick={() => onTaskClick?.(task)}
-                                            className="bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[10px] px-1.5 py-0.5 rounded cursor-pointer hover:bg-amber-200 truncate"
+                                            className={cn(
+                                                "bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[10px] px-1.5 py-0.5 rounded truncate",
+                                                readOnly ? "cursor-default" : "cursor-pointer hover:bg-amber-200"
+                                            )}
                                         >
                                             {task.title}
                                         </div>
@@ -429,10 +486,12 @@ export function CalendarView({
                             <div
                                 key={i}
                                 className={cn(
-                                    "min-h-[100px] p-1 border-b border-r border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors",
+                                    "min-h-[100px] p-1 border-b border-r border-slate-100 dark:border-slate-700 transition-colors",
+                                    !readOnly && "hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer",
+                                    readOnly && "cursor-default",
                                     !isCurrentMonth && "opacity-50"
                                 )}
-                                onClick={() => onCreateEvent?.(date)}
+                                onClick={() => { if (!readOnly) onCreateEvent?.(date) }}
                             >
                                 <div className={cn(
                                     "w-6 h-6 flex items-center justify-center text-xs font-medium rounded-full mb-1",
@@ -448,9 +507,12 @@ export function CalendarView({
                                             key={task.id}
                                             onClick={(e) => {
                                                 e.stopPropagation()
-                                                onTaskClick?.(task)
+                                                if (!readOnly) onTaskClick?.(task)
                                             }}
-                                            className="bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[10px] px-1.5 py-0.5 rounded cursor-pointer hover:bg-amber-200 truncate"
+                                            className={cn(
+                                                "bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[10px] px-1.5 py-0.5 rounded truncate",
+                                                readOnly ? "cursor-default" : "cursor-pointer hover:bg-amber-200"
+                                            )}
                                         >
                                             {task.title}
                                         </div>
@@ -462,9 +524,12 @@ export function CalendarView({
                                             key={event.id}
                                             onClick={(e) => {
                                                 e.stopPropagation()
-                                                onEventClick?.(event)
+                                                if (!readOnly) onEventClick?.(event)
                                             }}
-                                            className="bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 text-[10px] px-1.5 py-0.5 rounded cursor-pointer hover:bg-blue-200 truncate flex items-center gap-1"
+                                            className={cn(
+                                                "bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 text-[10px] px-1.5 py-0.5 rounded truncate flex items-center gap-1",
+                                                readOnly ? "cursor-default" : "cursor-pointer hover:bg-blue-200"
+                                            )}
                                         >
                                             <Clock className="h-2.5 w-2.5" />
                                             {event.title}

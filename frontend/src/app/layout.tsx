@@ -23,6 +23,7 @@ import { SidebarProvider } from "@/providers/SidebarProvider";
 import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { UserProvider } from "@/context/UserContext";
 
 export default function RootLayout({
   children,
@@ -42,10 +43,12 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             <SidebarProvider>
-              <MainLayoutWrapper>
-                {children}
-              </MainLayoutWrapper>
-              <Toaster />
+              <UserProvider>
+                <MainLayoutWrapper>
+                  {children}
+                </MainLayoutWrapper>
+                <Toaster />
+              </UserProvider>
             </SidebarProvider>
           </ThemeProvider>
         </QueryProvider>

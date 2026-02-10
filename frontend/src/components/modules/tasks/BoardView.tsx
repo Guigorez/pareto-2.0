@@ -72,9 +72,11 @@ interface TaskCardProps {
     onEdit?: (task: Task) => void;
     onDuplicate?: (task: Task) => void;
     onDelete?: (task: Task) => void;
+    compact?: boolean;
+    readOnly?: boolean;
 }
 
-function TaskCard({ task, onClick, onEdit, onDuplicate, onDelete }: TaskCardProps) {
+function TaskCard({ task, onClick, onEdit, onDuplicate, onDelete, compact = false, readOnly = false }: TaskCardProps) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, data: { type: 'Task', task } })
 
     const style = {
@@ -111,53 +113,73 @@ function TaskCard({ task, onClick, onEdit, onDuplicate, onDelete }: TaskCardProp
         ? format(new Date(task.dueDate), "dd 'de' MMM, yyyy", { locale: ptBR })
         : format(new Date(), "dd 'de' MMM, yyyy", { locale: ptBR });
 
+    const isLockedByOther = task.editLockUserId && task.editLockUserId !== CURRENT_USER.id
+
     return (
         <div
             ref={setNodeRef}
             style={style}
             {...attributes}
-            {...listeners}
+            {...(!readOnly ? listeners : {})}
             onClick={() => {
                 if (!isDragging && onClick) onClick(task);
             }}
-            className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:shadow-md cursor-pointer active:cursor-grabbing group transition-all"
+            className={`bg-white ${compact ? 'p-3' : 'p-4'} rounded-xl border border-gray-200 shadow-sm transition-all ${readOnly ? 'opacity-60 cursor-not-allowed' : 'hover:shadow-md cursor-pointer active:cursor-grabbing group'}`}
         >
             <div className="flex justify-between items-start mb-2">
-                <span className="text-xs font-semibold text-gray-500 truncate max-w-[120px]">{task.project || 'Projeto'}</span>
+                <span className={`text-xs font-semibold text-gray-500 truncate ${compact ? 'max-w-[96px]' : 'max-w-[120px]'}`}>{task.project || 'Projeto'}</span>
 
                 {/* Menu de contexto do Card */}
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                        <button className="h-6 w-6 flex items-center justify-center text-gray-300 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors">
-                            <MoreHorizontal className="h-4 w-4" />
-                        </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit?.(task); }} className="gap-2 cursor-pointer">
-                            <Pencil className="h-4 w-4" />
-                            Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDuplicate?.(task); }} className="gap-2 cursor-pointer">
-                            <Copy className="h-4 w-4" />
-                            Duplicar
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDelete?.(task); }} className="gap-2 cursor-pointer text-red-600 focus:text-red-600">
-                            <Trash2 className="h-4 w-4" />
-                            Remover
-                        </DropdownMenuItem>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                            <button className={`h-6 w-6 flex items-center justify-center rounded transition-colors ${readOnly ? 'text-gray-200' : 'text-gray-300 hover:text-gray-600 hover:bg-gray-100'}`}>
+                                <MoreHorizontal className="h-4 w-4" />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem
+                                onClick={(e) => { e.stopPropagation(); if (!readOnly) onEdit?.(task); }}
+                                className={`gap-2 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                                disabled={readOnly}
+                            >
+                                <Pencil className="h-4 w-4" />
+                                Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onClick={(e) => { e.stopPropagation(); if (!readOnly) onDuplicate?.(task); }}
+                                className={`gap-2 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                                disabled={readOnly}
+                            >
+                                <Copy className="h-4 w-4" />
+                                Duplicar
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                onClick={(e) => { e.stopPropagation(); if (!readOnly) onDelete?.(task); }}
+                                className={`gap-2 text-red-600 focus:text-red-600 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                                disabled={readOnly}
+                            >
+                                <Trash2 className="h-4 w-4" />
+                                Remover
+                            </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
 
-            <div className="mb-3">
+            <div className={compact ? "mb-2" : "mb-3"}>
                 <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1.5 rounded border ${getTagStyle()}`}>
                     <BarChart2 className="h-3 w-3" />
                     {formattedDate}
                 </span>
             </div>
 
-            <h3 className="font-bold text-gray-900 text-sm mb-4 line-clamp-2">{task.title}</h3>
+            <h3 className={`font-bold text-gray-900 ${compact ? 'text-[13px]' : 'text-sm'} ${compact ? 'mb-3' : 'mb-4'} line-clamp-2`}>{task.title}</h3>
+
+            {isLockedByOther && (
+                <div className="mb-3 text-[10px] font-semibold uppercase tracking-wide text-amber-600 bg-amber-50 border border-amber-100 rounded px-2 py-1">
+                    Em edicao por outro usuario
+                </div>
+            )}
 
             {/* Barra de Progresso - Oculta para A Fazer */}
             {task.status !== 'todo' && (
@@ -237,12 +259,12 @@ function Column({ column, tasks, onTaskClick, onAddTask, onEditTask, onDuplicate
 
     if (isDragging) {
         return (
-            <div ref={setNodeRef} style={style} className="flex flex-col h-full w-full min-w-[240px] gap-4 opacity-40 border-2 border-dashed border-slate-300 rounded-xl p-2"></div>
+            <div ref={setNodeRef} style={style} className="flex flex-col h-full w-full min-w-[216px] gap-4 opacity-40 border-2 border-dashed border-slate-300 rounded-xl p-2"></div>
         )
     }
 
     return (
-        <div ref={setNodeRef} style={style} className={`flex flex-col h-full ${compact ? 'w-[240px]' : 'w-[280px]'} shrink-0 gap-4`}>
+        <div ref={setNodeRef} style={style} className={`flex flex-col h-full ${compact ? 'w-[216px]' : 'w-[280px]'} shrink-0 gap-4`}>
             {/* Header da Coluna */}
             <div className="flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">
@@ -260,27 +282,43 @@ function Column({ column, tasks, onTaskClick, onAddTask, onEditTask, onDuplicate
                     {/* Menu de contexto da Coluna */}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <button className="h-6 w-6 flex items-center justify-center hover:text-gray-600 hover:bg-gray-100 rounded transition-colors">
+                            <button className={`h-6 w-6 flex items-center justify-center rounded transition-colors ${readOnly ? 'text-gray-200' : 'hover:text-gray-600 hover:bg-gray-100'}`}>
                                 <MoreHorizontal className="h-4 w-4" />
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem onClick={() => onEditColumn?.(column)} className="gap-2 cursor-pointer">
+                            <DropdownMenuItem
+                                onClick={() => { if (!readOnly) onEditColumn?.(column) }}
+                                className={`gap-2 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                                disabled={readOnly}
+                            >
                                 <Pencil className="h-4 w-4" />
                                 Editar
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onDuplicateColumn?.(column)} className="gap-2 cursor-pointer">
+                            <DropdownMenuItem
+                                onClick={() => { if (!readOnly) onDuplicateColumn?.(column) }}
+                                className={`gap-2 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                                disabled={readOnly}
+                            >
                                 <Copy className="h-4 w-4" />
                                 Duplicar
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => onDeleteColumn?.(column)} className="gap-2 cursor-pointer text-red-600 focus:text-red-600">
+                            <DropdownMenuItem
+                                onClick={() => { if (!readOnly) onDeleteColumn?.(column) }}
+                                className={`gap-2 text-red-600 focus:text-red-600 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                                disabled={readOnly}
+                            >
                                 <Trash2 className="h-4 w-4" />
                                 Remover
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
-                    <button onClick={() => onAddTask(column.id)} className="hover:text-gray-600 cursor-pointer p-0.5 rounded hover:bg-slate-100 transition-colors">
+                    <button
+                        onClick={() => { if (!readOnly) onAddTask(column.id) }}
+                        className={`p-0.5 rounded transition-colors ${readOnly ? 'text-gray-200 cursor-not-allowed' : 'hover:text-gray-600 cursor-pointer hover:bg-slate-100'}`}
+                        disabled={readOnly}
+                    >
                         <Plus className="h-4 w-4" />
                     </button>
                 </div>
@@ -297,6 +335,8 @@ function Column({ column, tasks, onTaskClick, onAddTask, onEditTask, onDuplicate
                             onEdit={onEditTask}
                             onDuplicate={onDuplicateTask}
                             onDelete={onDeleteTask}
+                            compact={compact}
+                            readOnly={readOnly}
                         />
                     ))}
                 </SortableContext>

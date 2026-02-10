@@ -15,6 +15,7 @@ import {
     Loader2,
     Calendar as CalendarIcon,
     User as UserIcon,
+    Users,
     Tag,
     ChevronDown,
     Flag,
@@ -26,7 +27,7 @@ import {
     Circle,
     ListTodo
 } from "lucide-react"
-import { Task, CURRENT_USER, User, TaskStatus, Subtask, Attachment, Comment } from './types'
+import { Task, CURRENT_USER, User, TaskStatus, Subtask, Attachment, Comment, TaskScope } from './types'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { cn } from "@/lib/utils"
@@ -62,9 +63,21 @@ interface CreateTaskModalProps {
     onCreate: (task: Task) => void
     initialStatus?: TaskStatus
     editingTask?: Task | null
+    defaultScope?: TaskScope
+    defaultOwnerId?: string
+    defaultTeamId?: string
 }
 
-export function CreateTaskModal({ isOpen, onClose, onCreate, initialStatus = 'todo', editingTask }: CreateTaskModalProps) {
+export function CreateTaskModal({
+    isOpen,
+    onClose,
+    onCreate,
+    initialStatus = 'todo',
+    editingTask,
+    defaultScope = 'general',
+    defaultOwnerId = CURRENT_USER.id,
+    defaultTeamId = 'team_default'
+}: CreateTaskModalProps) {
     const [title, setTitle] = useState('')
     const [status, setStatus] = useState<TaskStatus>(initialStatus)
     const [dueDate, setDueDate] = useState<Date | undefined>(new Date())
@@ -73,6 +86,9 @@ export function CreateTaskModal({ isOpen, onClose, onCreate, initialStatus = 'to
     const [priority, setPriority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium')
     const [description, setDescription] = useState('')
     const [comment, setComment] = useState('')
+    const [visibilityScope, setVisibilityScope] = useState<TaskScope>(defaultScope)
+    const [ownerId, setOwnerId] = useState<string | undefined>(defaultOwnerId)
+    const [teamId, setTeamId] = useState<string | undefined>(defaultTeamId)
     const [showMemberPopover, setShowMemberPopover] = useState(false)
     const [showSectionPopover, setShowSectionPopover] = useState(false)
     const [activeSections, setActiveSections] = useState<string[]>([])
@@ -91,6 +107,9 @@ export function CreateTaskModal({ isOpen, onClose, onCreate, initialStatus = 'to
             setSelectedTag(editingTask.tags?.[0] || 'Dashboard')
             setPriority(editingTask.priority || 'medium')
             setDescription(editingTask.description || '')
+            setVisibilityScope(editingTask.visibilityScope || defaultScope)
+            setOwnerId(editingTask.ownerId || defaultOwnerId)
+            setTeamId(editingTask.teamId || defaultTeamId)
             setSubtasks(editingTask.subtasks || [])
             setAttachments(editingTask.attachments || [])
             // Ativar seções que têm dados
@@ -107,6 +126,9 @@ export function CreateTaskModal({ isOpen, onClose, onCreate, initialStatus = 'to
             setSelectedTag('Dashboard')
             setPriority('medium')
             setDescription('')
+            setVisibilityScope(defaultScope)
+            setOwnerId(defaultOwnerId)
+            setTeamId(defaultTeamId)
             setSubtasks([])
             setAttachments([])
             setActiveSections([])
@@ -122,6 +144,9 @@ export function CreateTaskModal({ isOpen, onClose, onCreate, initialStatus = 'to
         setPriority('medium')
         setDescription('')
         setComment('')
+        setVisibilityScope(defaultScope)
+        setOwnerId(defaultOwnerId)
+        setTeamId(defaultTeamId)
         setActiveSections([])
         setSubtasks([])
         setAttachments([])
@@ -141,6 +166,9 @@ export function CreateTaskModal({ isOpen, onClose, onCreate, initialStatus = 'to
             project: editingTask?.project || 'Projeto Principal',
             startDate: editingTask?.startDate || new Date().toISOString(),
             dueDate: dueDate?.toISOString() || new Date().toISOString(),
+            visibilityScope,
+            ownerId: visibilityScope === 'personal' ? ownerId : undefined,
+            teamId: visibilityScope === 'team' ? teamId : undefined,
             assignees,
             tags: [selectedTag],
             comments: comment.trim() ? [
@@ -255,6 +283,15 @@ export function CreateTaskModal({ isOpen, onClose, onCreate, initialStatus = 'to
         return colors[index % colors.length]
     }
 
+    const getScopeLabel = (s: TaskScope) => {
+        switch (s) {
+            case 'general': return 'Geral'
+            case 'team': return 'Equipe'
+            case 'personal': return 'Individual'
+            default: return s
+        }
+    }
+
     const handleClose = () => {
         resetForm()
         onClose()
@@ -310,6 +347,27 @@ export function CreateTaskModal({ isOpen, onClose, onCreate, initialStatus = 'to
                                 <SelectItem value="in_progress">Em Progresso</SelectItem>
                                 <SelectItem value="review">Em Revisão</SelectItem>
                                 <SelectItem value="done">Concluído</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    {/* Visibilidade */}
+                    <div className="grid grid-cols-[140px_1fr] items-center gap-4">
+                        <div className="flex items-center gap-2 text-gray-500 text-sm font-medium">
+                            <Users className="h-4 w-4" />
+                            <span>Visibilidade</span>
+                        </div>
+                        <Select
+                            value={visibilityScope}
+                            onValueChange={(val) => setVisibilityScope(val as TaskScope)}
+                        >
+                            <SelectTrigger className="w-full h-10 border-gray-200 dark:border-slate-700 rounded-lg">
+                                <SelectValue>{getScopeLabel(visibilityScope)}</SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="general">Geral</SelectItem>
+                                <SelectItem value="team">Equipe</SelectItem>
+                                <SelectItem value="personal">Individual</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>

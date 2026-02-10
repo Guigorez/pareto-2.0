@@ -6,11 +6,14 @@
 
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type TaskStatus = 'todo' | 'in_progress' | 'review' | 'done';
+export type TaskScope = 'general' | 'team' | 'personal';
 
 export interface User {
     id: string;
     name: string;
     avatar: string;
+    teams?: string[];
+    role?: 'admin' | 'supervisor' | 'user';
 }
 
 export interface Subtask {
@@ -42,6 +45,11 @@ export interface Task {
     startDate: string; // ISO Date "2024-02-11"
     dueDate: string;   // ISO Date "2024-02-14"
     completedAt?: string; // ISO DateTime when task was completed
+    visibilityScope?: TaskScope;
+    ownerId?: string;
+    teamId?: string;
+    editLockUserId?: string;
+    editLockAt?: string;
     assignees: User[];
     tags: string[];
     project?: string;
@@ -69,7 +77,8 @@ export interface CalendarEvent {
 export const CURRENT_USER: User = {
     id: 'current',
     name: 'Clara',
-    avatar: 'https://github.com/shadcn.png' // Seu avatar padrão
+    avatar: 'https://github.com/shadcn.png',
+    teams: ['marketing']
 };
 
 // --- Tarefas Iniciais (Estado vazio por padrão) ---

@@ -38,6 +38,11 @@ class TaskBase(BaseModel):
     due_date: Optional[date] = None
     completed_at: Optional[datetime] = None
     project: Optional[str] = None
+    visibility_scope: str = "general"  # general, team, personal
+    owner_id: Optional[str] = None
+    team_id: Optional[str] = None
+    edit_lock_user_id: Optional[str] = None
+    edit_lock_at: Optional[datetime] = None
     tags: List[str] = []
     assignees: List[UserSchema] = []
     subtasks: List[SubtaskSchema] = []
@@ -57,6 +62,11 @@ class TaskUpdate(BaseModel):
     start_date: Optional[date] = None
     due_date: Optional[date] = None
     project: Optional[str] = None
+    visibility_scope: Optional[str] = None
+    owner_id: Optional[str] = None
+    team_id: Optional[str] = None
+    edit_lock_user_id: Optional[str] = None
+    edit_lock_at: Optional[datetime] = None
     tags: Optional[List[str]] = None
     assignees: Optional[List[UserSchema]] = None
     subtasks: Optional[List[SubtaskSchema]] = None

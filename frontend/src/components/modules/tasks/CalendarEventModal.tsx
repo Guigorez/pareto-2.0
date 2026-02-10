@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { CalendarEvent } from './types'
+import { addMinutes } from 'date-fns'
 import { X, Calendar, Clock, Type, FileText, Repeat, MoreHorizontal, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -50,6 +51,23 @@ export function CalendarEventModal({
     const [recurrence, setRecurrence] = useState<string>('none')
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
 
+    const formatLocalDate = (date: Date) => {
+        const year = date.getFullYear()
+        const month = String(date.getMonth() + 1).padStart(2, '0')
+        const day = String(date.getDate()).padStart(2, '0')
+        return `${year}-${month}-${day}`
+    }
+
+    const formatLocalTime = (date: Date) => {
+        const hours = String(date.getHours()).padStart(2, '0')
+        const minutes = String(date.getMinutes()).padStart(2, '0')
+        return `${hours}:${minutes}`
+    }
+
+    const toDateTime = (date: string, time: string) => {
+        return new Date(`${date}T${time}:00`)
+    }
+
     useEffect(() => {
         if (event) {
             setTitle(event.title)
@@ -57,20 +75,20 @@ export function CalendarEventModal({
             setType(event.type)
             const start = new Date(event.startDate)
             const end = new Date(event.endDate)
-            setStartDate(start.toISOString().split('T')[0])
-            setStartTime(start.toTimeString().slice(0, 5))
-            setEndDate(end.toISOString().split('T')[0])
-            setEndTime(end.toTimeString().slice(0, 5))
+            setStartDate(formatLocalDate(start))
+            setStartTime(formatLocalTime(start))
+            setEndDate(formatLocalDate(end))
+            setEndTime(formatLocalTime(end))
             setRecurrence(event.recurrence || 'none')
         } else if (initialDate) {
-            const dateStr = initialDate.toISOString().split('T')[0]
-            const timeStr = initialDate.toTimeString().slice(0, 5)
+            const dateStr = formatLocalDate(initialDate)
+            const timeStr = formatLocalTime(initialDate)
             setStartDate(dateStr)
             setStartTime(timeStr)
             setEndDate(dateStr)
             // Default to 1 hour later
-            const endHour = (initialDate.getHours() + 1) % 24
-            setEndTime(`${endHour.toString().padStart(2, '0')}:00`)
+            const endDateTime = addMinutes(initialDate, 60)
+            setEndTime(formatLocalTime(endDateTime))
             setRecurrence('none')
         }
     }, [event, initialDate])
@@ -80,13 +98,22 @@ export function CalendarEventModal({
 
         if (!title.trim() || !startDate || !startTime || !endDate || !endTime) return
 
+        let startDateTime = toDateTime(startDate, startTime)
+        let endDateTime = toDateTime(endDate, endTime)
+
+        if (endDateTime <= startDateTime) {
+            setEndDate(formatLocalDate(addMinutes(startDateTime, 60)))
+            setEndTime(formatLocalTime(addMinutes(startDateTime, 60)))
+            endDateTime = addMinutes(startDateTime, 60)
+        }
+
         const newEvent: CalendarEvent = {
             id: event?.id || `event-${Date.now()}`,
             title: title.trim(),
             description: description.trim() || undefined,
             type,
-            startDate: `${startDate}T${startTime}:00`,
-            endDate: `${endDate}T${endTime}:00`,
+            startDate: `${formatLocalDate(startDateTime)}T${formatLocalTime(startDateTime)}:00`,
+            endDate: `${formatLocalDate(endDateTime)}T${formatLocalTime(endDateTime)}:00`,
             recurrence: recurrence !== 'none' ? recurrence : undefined
         }
 

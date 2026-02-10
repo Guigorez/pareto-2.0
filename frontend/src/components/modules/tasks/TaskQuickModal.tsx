@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Task } from './types'
+import { Task, TaskScope } from './types'
 import {
     Dialog,
     DialogContent,
@@ -89,6 +89,15 @@ export function TaskQuickModal({
         onOpenChange(false)
     }
 
+    const getScopeLabel = (scope?: TaskScope) => {
+        switch (scope) {
+            case 'general': return 'Geral'
+            case 'team': return 'Equipe'
+            case 'personal': return 'Individual'
+            default: return 'Geral'
+        }
+    }
+
     if (!task) return null
 
     return (
@@ -109,6 +118,13 @@ export function TaskQuickModal({
                         className="w-full text-xl font-medium bg-transparent border-none outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
                         autoFocus
                     />
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span>Visibilidade</span>
+                    <span className="font-semibold text-slate-600 dark:text-slate-300">
+                        {getScopeLabel(task.visibilityScope)}
+                    </span>
                 </div>
 
                 {/* Quick Notes */}

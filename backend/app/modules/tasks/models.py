@@ -5,13 +5,13 @@ SQLModel ORM models for persisting tasks and calendar events.
 """
 
 from datetime import date, datetime
-from typing import Optional
+from typing import ClassVar, Optional
 from sqlmodel import Field, SQLModel
 
 
 class Task(SQLModel, table=True):
     """Task model for Kanban board persistence."""
-    __tablename__ = "tasks"
+    __tablename__: ClassVar[str] = "tasks"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     
@@ -29,6 +29,15 @@ class Task(SQLModel, table=True):
     # Organization
     project: Optional[str] = Field(default=None, max_length=100)
     tags: Optional[str] = Field(default=None)  # JSON string stored as text
+
+    # Access control (multi-user)
+    visibility_scope: str = Field(default="general", index=True)  # general, team, personal
+    owner_id: Optional[str] = Field(default=None, index=True, max_length=64)
+    team_id: Optional[str] = Field(default=None, index=True, max_length=64)
+
+    # Edit lock (avoid concurrent edits)
+    edit_lock_user_id: Optional[str] = Field(default=None, index=True, max_length=64)
+    edit_lock_at: Optional[datetime] = Field(default=None)
     
     # Assignees stored as JSON string
     assignees: Optional[str] = Field(default=None)  # JSON string
@@ -43,7 +52,7 @@ class Task(SQLModel, table=True):
 
 class CalendarEvent(SQLModel, table=True):
     """Calendar event model for meetings, reminders, etc."""
-    __tablename__ = "calendar_events"
+    __tablename__: ClassVar[str] = "calendar_events"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     
@@ -66,7 +75,7 @@ class CalendarEvent(SQLModel, table=True):
 
 class BoardColumn(SQLModel, table=True):
     """Kanban board column model."""
-    __tablename__ = "board_columns"
+    __tablename__: ClassVar[str] = "board_columns"
 
     id: str = Field(primary_key=True)
     title: str = Field(max_length=50)

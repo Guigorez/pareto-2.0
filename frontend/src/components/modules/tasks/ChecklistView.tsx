@@ -14,6 +14,7 @@ interface ChecklistViewProps {
     onUpdateTask?: (taskId: string | number, updates: { title?: string; description?: string }) => void
     onPromoteToKanban?: (task: Task) => void
     onRestoreTask?: (task: Task) => void
+    readOnly?: boolean
 }
 
 // Calculate days remaining before auto-delete
@@ -36,6 +37,7 @@ interface TaskItemProps {
     onCheck: (task: Task) => void
     onClick: (task: Task) => void
     onDelete?: (task: Task) => void
+    readOnly?: boolean
 }
 
 const TaskItem = memo(function TaskItem({
@@ -44,25 +46,27 @@ const TaskItem = memo(function TaskItem({
     isFading,
     onCheck,
     onClick,
-    onDelete
+    onDelete,
+    readOnly = false
 }: TaskItemProps) {
     return (
         <div
             className={cn(
                 "group flex items-center gap-3 py-2.5 px-2 rounded-lg transition-all duration-300",
                 isFading && "opacity-0 -translate-x-4",
-                !isCompleting && !isFading && "hover:bg-slate-50 dark:hover:bg-slate-900/50"
+                !isCompleting && !isFading && !readOnly && "hover:bg-slate-50 dark:hover:bg-slate-900/50"
             )}
         >
             {/* Round Checkbox */}
             <button
-                onClick={() => onCheck(task)}
-                disabled={isCompleting}
+                onClick={() => { if (!readOnly) onCheck(task) }}
+                disabled={isCompleting || readOnly}
                 className={cn(
                     "w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all duration-200 shrink-0",
                     isCompleting
                         ? "bg-green-500 border-green-500"
-                        : "border-slate-300 dark:border-slate-600 hover:border-green-400 dark:hover:border-green-500"
+                        : "border-slate-300 dark:border-slate-600",
+                    !readOnly && "hover:border-green-400 dark:hover:border-green-500"
                 )}
             >
                 <Check
@@ -75,12 +79,14 @@ const TaskItem = memo(function TaskItem({
 
             {/* Task Title - Click to open Quick Modal */}
             <span
-                onClick={() => onClick(task)}
+                onClick={() => { if (!readOnly) onClick(task) }}
                 className={cn(
-                    "flex-1 cursor-pointer transition-all duration-300",
+                    "flex-1 transition-all duration-300",
+                    readOnly ? "cursor-not-allowed" : "cursor-pointer",
                     isCompleting
                         ? "line-through text-slate-400 dark:text-slate-600"
-                        : "text-slate-700 dark:text-slate-200 hover:text-primary"
+                        : "text-slate-700 dark:text-slate-200",
+                    !readOnly && "hover:text-primary"
                 )}
             >
                 {task.title}
@@ -91,7 +97,7 @@ const TaskItem = memo(function TaskItem({
                 "flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity",
                 isCompleting && "hidden"
             )}>
-                {onDelete && (
+                {onDelete && !readOnly && (
                     <button
                         onClick={() => onDelete(task)}
                         className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
@@ -111,11 +117,13 @@ const TaskItem = memo(function TaskItem({
 interface CompletedTaskItemProps {
     task: Task
     onRestore: (task: Task) => void
+    readOnly?: boolean
 }
 
 const CompletedTaskItem = memo(function CompletedTaskItem({
     task,
-    onRestore
+    onRestore,
+    readOnly = false
 }: CompletedTaskItemProps) {
     const daysRemaining = getDaysRemaining(task.completedAt)
 
@@ -139,8 +147,11 @@ const CompletedTaskItem = memo(function CompletedTaskItem({
 
             {/* Restore Button */}
             <button
-                onClick={() => onRestore(task)}
-                className="p-1.5 text-slate-400 opacity-0 group-hover:opacity-100 hover:text-primary hover:bg-primary/10 rounded transition-all"
+                onClick={() => { if (!readOnly) onRestore(task) }}
+                className={cn(
+                    "p-1.5 text-slate-400 rounded transition-all",
+                    readOnly ? "opacity-40 cursor-not-allowed" : "opacity-0 group-hover:opacity-100 hover:text-primary hover:bg-primary/10"
+                )}
                 title="Restaurar"
             >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -159,7 +170,8 @@ export function ChecklistView({
     onDeleteTask,
     onUpdateTask,
     onPromoteToKanban,
-    onRestoreTask
+    onRestoreTask,
+    readOnly = false
 }: ChecklistViewProps) {
     const [inputValue, setInputValue] = useState('')
     const [completingTasks, setCompletingTasks] = useState<Set<string>>(new Set())
@@ -191,11 +203,12 @@ export function ChecklistView({
 
     // Memoized callbacks to prevent child re-renders
     const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (readOnly) return
         if (e.key === 'Enter' && inputValue.trim()) {
             onCreateTask(inputValue.trim())
             setInputValue('')
         }
-    }, [inputValue, onCreateTask])
+    }, [inputValue, onCreateTask, readOnly])
 
     const handleCheck = useCallback((task: Task) => {
         const taskId = String(task.id)
@@ -223,9 +236,10 @@ export function ChecklistView({
     }, [completingTasks, onToggleTask])
 
     const handleTaskClick = useCallback((task: Task) => {
+        if (readOnly) return
         setSelectedTask(task)
         setModalOpen(true)
-    }, [])
+    }, [readOnly])
 
     const handleSaveTask = useCallback((taskId: string | number, updates: { title?: string; description?: string }) => {
         if (onUpdateTask) {
@@ -260,8 +274,12 @@ export function ChecklistView({
                         onChange={(e) => setInputValue(e.target.value)}
                         onKeyDown={handleKeyDown}
                         placeholder="O que precisa ser feito?"
-                        className="w-full text-lg bg-transparent border-b border-slate-200 dark:border-slate-800 focus:border-primary outline-none py-3 px-1 transition-colors placeholder:text-slate-400 dark:placeholder:text-slate-600 text-slate-800 dark:text-slate-100"
-                        autoFocus
+                        className={cn(
+                            "w-full text-lg bg-transparent border-b border-slate-200 dark:border-slate-800 focus:border-primary outline-none py-3 px-1 transition-colors placeholder:text-slate-400 dark:placeholder:text-slate-600 text-slate-800 dark:text-slate-100",
+                            readOnly && "opacity-60 cursor-not-allowed"
+                        )}
+                        autoFocus={!readOnly}
+                        disabled={readOnly}
                     />
                     <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[10px] text-slate-300 dark:text-slate-700 select-none">
                         Enter ↵
@@ -285,6 +303,7 @@ export function ChecklistView({
                             onCheck={handleCheck}
                             onClick={handleTaskClick}
                             onDelete={onDeleteTask}
+                            readOnly={readOnly}
                         />
                     ))}
                 </div>
@@ -311,6 +330,7 @@ export function ChecklistView({
                                         key={task.id}
                                         task={task}
                                         onRestore={handleRestore}
+                                        readOnly={readOnly}
                                     />
                                 ))}
 

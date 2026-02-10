@@ -7,6 +7,14 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://postgres:postgres@localhost:5432/pareto_db"
     )
 
+    # Cargos (papeis) padrao do sistema
+    ROLE_OPTIONS: list[str] = [
+        "Financeiro",
+        "Vendas",
+        "Marketing",
+        "Importacao",
+    ]
+
     # SQL Server (AtonERP)
     DB_SERVER: str = "localhost"
     DB_NAME: str = "AmbarAnimoShop"

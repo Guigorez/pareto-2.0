@@ -10,10 +10,12 @@ import { BoardView } from "@/components/modules/tasks/BoardView"
 import { CalendarView } from "@/components/modules/tasks/CalendarView"
 import { TaskDayView } from "@/components/modules/tasks/TaskDayView"
 import { ChecklistView } from "@/components/modules/tasks/ChecklistView"
+import TeamSchedule from "@/components/modules/tasks/TeamSchedule"
 import { CalendarEventModal } from "@/components/modules/tasks/CalendarEventModal"
 import { TaskModal } from "@/components/modules/tasks/TaskModal"
 import { CreateTaskModal } from "@/components/modules/tasks/CreateTaskModal"
-import { Task, TaskStatus, CalendarEvent, CalendarViewMode, CURRENT_USER } from "@/components/modules/tasks/types"
+import { Task, TaskStatus, CalendarEvent, CalendarViewMode, TaskScope } from "@/components/modules/tasks/types"
+import { useUserContext } from "@/context/UserContext"
 import { BoardColumnResponse } from "@/api/tasks"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import * as tasksApi from "@/api/tasks"
@@ -21,7 +23,8 @@ import { cn } from "@/lib/utils"
 
 export default function TasksPage() {
     const searchParams = useSearchParams()
-    const view = searchParams.get('tab') || 'tarefa'
+    const { currentUser } = useUserContext()
+    const view = searchParams.get('tab') || 'schedule'
 
     // Modal de Detalhamento (edição completa)
     const [selectedTask, setSelectedTask] = useState<Task | null>(null)
@@ -46,12 +49,31 @@ export default function TasksPage() {
     // Column state
     const [columns, setColumns] = useState<BoardColumnResponse[]>([])
 
+    const scope = (searchParams.get('scope') || 'general') as TaskScope
+
+    const getScopeParams = (selectedScope: TaskScope) => {
+        if (selectedScope === 'personal') {
+            return { scope: 'personal', owner_id: currentUser.id }
+        }
+        if (selectedScope === 'team') {
+            return { scope: 'team' }
+        }
+        return { scope: 'general' }
+    }
+
+    const getUserHeaders = () => ({
+        'X-User-Id': currentUser.id,
+        'X-Team-Id': (currentUser.teams?.[0] || 'team_default'),
+        'X-User-Role': currentUser.role || 'user',
+        'X-User-Teams': (currentUser.teams || []).join(',')
+    })
+
     // Load tasks and events from API on mount
     useEffect(() => {
         const loadData = async () => {
             try {
                 const [apiTasks, apiEvents, apiColumns] = await Promise.all([
-                    tasksApi.fetchTasks(),
+                    tasksApi.fetchTasks(undefined, getUserHeaders()),
                     tasksApi.fetchEvents(),
                     tasksApi.fetchColumns()
                 ])
@@ -69,6 +91,11 @@ export default function TasksPage() {
                     assignees: t.assignees.map(a => ({ id: a.id, name: a.name, avatar: a.avatar || '' })),
                     tags: t.tags,
                     project: t.project,
+                    visibilityScope: (t.visibility_scope as TaskScope) || 'general',
+                    ownerId: t.owner_id,
+                    teamId: t.team_id,
+                    editLockUserId: t.edit_lock_user_id,
+                    editLockAt: t.edit_lock_at,
                     subtasks: t.subtasks.map(s => ({ id: s.id, title: s.title, completed: s.completed }))
                 }))
 
@@ -93,12 +120,33 @@ export default function TasksPage() {
             }
         }
         loadData()
-    }, [])
+    }, [scope])
 
     // Clique em tarefa existente -> abre modal de detalhamento
-    const handleTaskClick = (task: Task) => {
-        setSelectedTask(task)
-        setIsDetailModalOpen(true)
+    const handleTaskClick = async (task: Task) => {
+        if (!isEditableTask(task)) {
+            toast.error("Sem permissao para editar esta tarefa.")
+            return
+        }
+        try {
+            const locked = await tasksApi.lockTask(Number(task.id), getUserHeaders())
+            setTasks(prev => prev.map(t => t.id === task.id ? {
+                ...t,
+                editLockUserId: locked.edit_lock_user_id,
+                editLockAt: locked.edit_lock_at
+            } : t))
+
+            setSelectedTask({
+                ...task,
+                editLockUserId: locked.edit_lock_user_id,
+                editLockAt: locked.edit_lock_at
+            })
+            setIsDetailModalOpen(true)
+        } catch (error) {
+            console.error('Failed to lock task:', error)
+            toast.error("Tarefa em edicao por outro usuario.")
+            return
+        }
     }
 
     // Adicionar nova tarefa -> abre modal de criação simplificado
@@ -109,8 +157,28 @@ export default function TasksPage() {
     }
 
     // Editar tarefa existente -> abre modal de criação com dados preenchidos
-    const handleEditTask = (task: Task) => {
-        setEditingTask(task)
+    const handleEditTask = async (task: Task) => {
+        if (!isEditableTask(task)) {
+            toast.error("Sem permissao para editar esta tarefa.")
+            return
+        }
+        try {
+            const locked = await tasksApi.lockTask(Number(task.id), getUserHeaders())
+            setTasks(prev => prev.map(t => t.id === task.id ? {
+                ...t,
+                editLockUserId: locked.edit_lock_user_id,
+                editLockAt: locked.edit_lock_at
+            } : t))
+        } catch (error) {
+            console.error('Failed to lock task:', error)
+            toast.error("Tarefa em edicao por outro usuario.")
+            return
+        }
+        setEditingTask({
+            ...task,
+            editLockUserId: locked.edit_lock_user_id,
+            editLockAt: locked.edit_lock_at
+        })
         setCreateModalStatus(task.status)
         setIsCreateModalOpen(true)
     }
@@ -118,6 +186,12 @@ export default function TasksPage() {
     // Callback quando uma tarefa é criada ou editada
     const handleTaskCreate = async (newTask: Task) => {
         try {
+            const scopeParams = getScopeParams(scope)
+            const assignedScope: TaskScope = (newTask.visibilityScope || scopeParams.scope) as TaskScope
+            if (assignedScope === 'personal' && (newTask.ownerId || scopeParams.owner_id) !== currentUser.id) {
+                toast.error("Sem permissao para criar tarefa individual para outro usuario.")
+                return
+            }
             if (editingTask) {
                 // Atualizando tarefa existente
                 const updated = await tasksApi.updateTask(Number(editingTask.id), {
@@ -128,10 +202,13 @@ export default function TasksPage() {
                     start_date: newTask.startDate ? newTask.startDate.split('T')[0] : undefined,
                     due_date: newTask.dueDate ? newTask.dueDate.split('T')[0] : undefined,
                     project: newTask.project,
+                    visibility_scope: newTask.visibilityScope || scopeParams.scope,
+                    owner_id: newTask.ownerId || scopeParams.owner_id,
+                    team_id: newTask.teamId || scopeParams.team_id,
                     tags: newTask.tags,
                     assignees: newTask.assignees.map(a => ({ id: a.id, name: a.name, avatar: a.avatar })),
                     subtasks: newTask.subtasks?.map(s => ({ id: s.id, title: s.title, completed: s.completed }))
-                })
+                }, getUserHeaders())
                 setTasks(prev => prev.map(t => t.id === editingTask.id ? newTask : t))
             } else {
                 // Criando nova tarefa
@@ -143,16 +220,20 @@ export default function TasksPage() {
                     start_date: newTask.startDate ? newTask.startDate.split('T')[0] : undefined,
                     due_date: newTask.dueDate ? newTask.dueDate.split('T')[0] : undefined,
                     project: newTask.project,
+                    visibility_scope: newTask.visibilityScope || scopeParams.scope,
+                    owner_id: newTask.ownerId || scopeParams.owner_id,
+                    team_id: newTask.teamId || scopeParams.team_id,
                     tags: newTask.tags,
                     assignees: newTask.assignees.map(a => ({ id: a.id, name: a.name, avatar: a.avatar })),
                     subtasks: newTask.subtasks?.map(s => ({ id: s.id, title: s.title, completed: s.completed }))
-                })
+                }, getUserHeaders())
                 // Update with the actual ID from the server
                 const taskWithServerId = { ...newTask, id: String(created.id) }
                 setTasks(prev => [...prev, taskWithServerId])
             }
         } catch (error) {
             console.error('Failed to save task:', error)
+            toast.error("Nao foi possivel salvar a tarefa.")
         }
         setEditingTask(null)
         setIsCreateModalOpen(false)
@@ -160,6 +241,10 @@ export default function TasksPage() {
 
     // Callback quando uma tarefa é atualizada via modal de detalhes
     const handleTaskUpdate = async (updatedTask: Task) => {
+        if (!isEditableTask(updatedTask)) {
+            toast.error("Sem permissao para editar esta tarefa.")
+            return
+        }
         try {
             await tasksApi.updateTask(Number(updatedTask.id), {
                 title: updatedTask.title,
@@ -169,25 +254,33 @@ export default function TasksPage() {
                 start_date: updatedTask.startDate || undefined,
                 due_date: updatedTask.dueDate || undefined,
                 project: updatedTask.project,
+                visibility_scope: updatedTask.visibilityScope,
+                owner_id: updatedTask.ownerId,
+                team_id: updatedTask.teamId,
                 tags: updatedTask.tags,
                 assignees: updatedTask.assignees.map(a => ({ id: a.id, name: a.name, avatar: a.avatar })),
                 subtasks: updatedTask.subtasks?.map(s => ({ id: s.id, title: s.title, completed: s.completed }))
-            })
-            setTasks(prev => prev.map(t => t.id === updatedTask.id ? updatedTask : t))
+            }, getUserHeaders())
+            setTasks(prev => prev.map(t => t.id === updatedTask.id ? { ...updatedTask, editLockUserId: t.editLockUserId, editLockAt: t.editLockAt } : t))
         } catch (error) {
             console.error('Failed to update task:', error)
+            toast.error("Nao foi possivel atualizar a tarefa.")
         }
     }
 
     // Callback quando uma tarefa é movida (Drag & Drop no Board)
     const handleTaskMove = async (task: Task, newStatus: TaskStatus) => {
+        if (!isEditableTask(task)) {
+            toast.error("Sem permissao para editar esta tarefa.")
+            return
+        }
         try {
             // Atualização otimista local (já feita pelo BoardView, mas garantindo consistência)
             const updatedTask = { ...task, status: newStatus }
             setTasks(prev => prev.map(t => t.id === task.id ? updatedTask : t))
 
             // Persistência no Backend
-            await tasksApi.updateTask(Number(task.id), { status: newStatus })
+            await tasksApi.updateTask(Number(task.id), { status: newStatus }, getUserHeaders())
             toast.success("Status atualizado!")
         } catch (error) {
             console.error('Failed to move task:', error)
@@ -256,7 +349,7 @@ export default function TasksPage() {
     // Callback quando uma tarefa é excluída
     const handleTaskDelete = async (taskId: string) => {
         try {
-            await tasksApi.deleteTask(Number(taskId))
+            await tasksApi.deleteTask(Number(taskId), getUserHeaders())
             setTasks(prev => prev.filter(t => t.id !== taskId))
             setIsDetailModalOpen(false)
             toast.success("Tarefa excluída com sucesso!")
@@ -269,12 +362,16 @@ export default function TasksPage() {
     // --- Checklist Handlers ---
     const handleCreateChecklistTask = async (title: string) => {
         try {
+            const scopeParams = getScopeParams(scope)
             const newTask = await tasksApi.createTask({
                 title,
                 status: 'todo',
                 priority: 'medium', // Default priority
-                project: 'Inbox' // Default project/bucket
-            })
+                project: 'Inbox', // Default project/bucket
+                visibility_scope: scopeParams.scope,
+                owner_id: scopeParams.owner_id,
+                team_id: scopeParams.team_id,
+            }, getUserHeaders())
 
             // Optimistic update (or use returned object)
             const taskWithServerId: Task = {
@@ -288,6 +385,11 @@ export default function TasksPage() {
                 assignees: [],
                 tags: [],
                 project: newTask.project,
+                visibilityScope: (newTask.visibility_scope as TaskScope) || scopeParams.scope,
+                ownerId: newTask.owner_id || scopeParams.owner_id,
+                teamId: newTask.team_id || scopeParams.team_id,
+                editLockUserId: newTask.edit_lock_user_id,
+                editLockAt: newTask.edit_lock_at,
                 subtasks: []
             }
 
@@ -307,7 +409,7 @@ export default function TasksPage() {
 
     const handleUpdateChecklistTask = async (taskId: string | number, updates: { title?: string; description?: string }) => {
         try {
-            await tasksApi.updateTask(Number(taskId), updates)
+            await tasksApi.updateTask(Number(taskId), updates, getUserHeaders())
             // Update local state
             setTasks(prev => prev.map(t =>
                 String(t.id) === String(taskId)
@@ -331,7 +433,7 @@ export default function TasksPage() {
     const handleRestoreTask = async (task: Task) => {
         // Restore completed task to todo status
         try {
-            await tasksApi.updateTask(Number(task.id), { status: 'todo' })
+            await tasksApi.updateTask(Number(task.id), { status: 'todo' }, getUserHeaders())
             // Update local state: change status to todo and clear completedAt
             setTasks(prev => prev.map(t =>
                 t.id === task.id
@@ -413,7 +515,7 @@ export default function TasksPage() {
             // Mover tarefas para todo (localmente, backend já deve ter cuidado ou frontend atualiza)
             // Na verdade, backend não move tarefas automaticamente com a deleção da coluna a não ser que tenhamos implementado logic lá.
             // O ideal seria re-fetch tasks também.
-            const tasks = await tasksApi.fetchTasks();
+            const tasks = await tasksApi.fetchTasks(undefined, getUserHeaders());
 
             // Convert API response to frontend Task format again (duplicate logic, should refactor)
             const convertedTasks: Task[] = tasks.map(t => ({
@@ -427,6 +529,11 @@ export default function TasksPage() {
                 assignees: t.assignees.map(a => ({ id: a.id, name: a.name, avatar: a.avatar || '' })),
                 tags: t.tags,
                 project: t.project,
+                visibilityScope: (t.visibility_scope as TaskScope) || 'general',
+                ownerId: t.owner_id,
+                teamId: t.team_id,
+                editLockUserId: t.edit_lock_user_id,
+                editLockAt: t.edit_lock_at,
                 subtasks: t.subtasks.map(s => ({ id: s.id, title: s.title, completed: s.completed }))
             }))
             setTasks(convertedTasks)
@@ -438,14 +545,85 @@ export default function TasksPage() {
         }
     }
 
+    const isEditableTask = (task: Task) => {
+        if (task.visibilityScope === 'personal') {
+            return task.ownerId === currentUser.id
+        }
+        if (currentUser.role === 'supervisor') {
+            return false
+        }
+        if (currentUser.role === 'admin') {
+            return true
+        }
+        if (task.editLockUserId && task.editLockUserId !== currentUser.id) {
+            return false
+        }
+        if (task.visibilityScope === 'team') {
+            return currentUser.teams?.includes(task.teamId || '') || false
+        }
+        if (task.teamId) {
+            return currentUser.teams?.includes(task.teamId) || false
+        }
+        return false
+    }
+
+    const filterTasksByScope = (allTasks: Task[]) => {
+        if (scope === 'personal') {
+            return allTasks.filter(t => t.ownerId === currentUser.id)
+        }
+        if (scope === 'team') {
+            return allTasks.filter(t => currentUser.teams?.includes(t.teamId || ''))
+        }
+        return allTasks.filter(t => t.visibilityScope !== 'personal' || t.ownerId === currentUser.id)
+    }
+
+    const scopedTasks = filterTasksByScope(tasks)
+    const visibleTasks = scopedTasks.filter(t => t.visibilityScope !== 'personal' || t.ownerId === currentUser.id)
+    const teamNameById: Record<string, string> = {
+        team_default: 'Geral',
+        financeiro: 'Financeiro',
+        vendas: 'Vendas',
+        marketing: 'Marketing',
+        importacao: 'Importacao'
+    }
+
+    const scheduleColumns = columns.map((column) => {
+        const columnTasks = scopedTasks.filter(task => task.status === column.id)
+        const teamIds = Array.from(new Set(columnTasks.map(task => task.teamId || 'team_default')))
+
+        let title = 'Geral'
+        if (teamIds.length === 1) {
+            const id = teamIds[0]
+            title = teamNameById[id] || id
+        } else if (teamIds.length > 1) {
+            title = 'Multiplos'
+        }
+
+        return {
+            ...column,
+            title
+        }
+    })
+
     return (
         <div className="flex flex-col pt-2 pb-0 max-w-[1600px] mx-auto w-full gap-4 bg-white dark:bg-slate-950 h-full px-1">
+            {currentUser.role === 'supervisor' && (
+                <div className="mx-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 text-xs font-semibold px-3 py-2">
+                    Somente leitura: voce pode visualizar tudo, mas nao pode editar.
+                </div>
+            )}
 
             {/* Modal de Detalhamento (edição completa) */}
             <TaskModal
                 task={selectedTask}
                 isOpen={isDetailModalOpen}
-                onClose={() => setIsDetailModalOpen(false)}
+                onClose={() => {
+                    if (selectedTask) {
+                        tasksApi.unlockTask(Number(selectedTask.id), getUserHeaders()).catch(() => null)
+                    }
+                    setSelectedTask(null)
+                    setIsDetailModalOpen(false)
+                }}
                 onUpdate={handleTaskUpdate}
                 onDelete={handleTaskDelete}
             />
@@ -454,12 +632,18 @@ export default function TasksPage() {
             <CreateTaskModal
                 isOpen={isCreateModalOpen}
                 onClose={() => {
+                    if (editingTask) {
+                        tasksApi.unlockTask(Number(editingTask.id), getUserHeaders()).catch(() => null)
+                    }
                     setEditingTask(null)
                     setIsCreateModalOpen(false)
                 }}
                 onCreate={handleTaskCreate}
                 initialStatus={createModalStatus}
                 editingTask={editingTask}
+                defaultScope={scope}
+                defaultOwnerId={currentUser.id}
+                defaultTeamId="team_default"
             />
 
             {/* Modal de Evento do Calendário */}
@@ -496,28 +680,19 @@ export default function TasksPage() {
             {/* SECTION: Main View Area */}
             <section className="flex-1 min-h-0 overflow-hidden flex flex-col">
                 <div className="flex-1 h-full">
-                    {view === 'tarefa' && (
-                        <TaskDayView
-                            tasks={tasks}
-                            events={calendarEvents}
-                            columns={columns}
-                            onTaskClick={handleTaskClick}
-                            onAddTask={handleAddTask}
-                            onEditTask={handleEditTask}
-                        />
-                    )}
                     {(view === 'kanban' || view === 'board') && (
                         <BoardView
                             onTaskClick={handleTaskClick}
                             onAddTask={handleAddTask}
                             onTaskMove={handleTaskMove}
-                            externalTasks={tasks}
+                            externalTasks={visibleTasks}
                             onEditTask={handleEditTask}
                             columns={columns}
                             onColumnMove={handleColumnMove}
                             onAddColumn={handleAddColumn}
                             onEditColumn={handleEditColumn}
                             onDeleteColumn={handleDeleteColumn}
+                            readOnly={currentUser.role === 'supervisor'}
                         />
                     )}
                     {view === 'timeline' && (
@@ -529,18 +704,51 @@ export default function TasksPage() {
                             onCreateEvent={handleCreateEvent}
                             viewMode={calendarViewMode}
                             onViewModeChange={setCalendarViewMode}
+                            readOnly={currentUser.role === 'supervisor'}
                         />
                     )}
                     {view === 'checklist' && (
                         <ChecklistView
-                            tasks={tasks}
+                            tasks={scopedTasks}
                             onCreateTask={handleCreateChecklistTask}
                             onToggleTask={handleToggleChecklistTask}
                             onUpdateTask={handleUpdateChecklistTask}
                             onPromoteToKanban={handlePromoteToKanban}
                             onDeleteTask={(task) => handleTaskDelete(String(task.id))}
                             onRestoreTask={handleRestoreTask}
+                            readOnly={currentUser.role === 'supervisor'}
                         />
+                    )}
+                    {view === 'schedule' && (
+                        <div className="flex flex-col gap-4 h-full">
+                            <section className="flex-[0_0_40%] min-h-0 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                                <TeamSchedule
+                                    tasks={[]}
+                                    events={calendarEvents}
+                                    onTaskClick={handleTaskClick}
+                                    onEventClick={handleEditEvent}
+                                />
+                            </section>
+                            <section className="flex-[0_0_60%] min-h-0 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 shadow-sm p-3 overflow-hidden">
+                                <div className="flex items-center justify-between mb-3">
+                                    <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-200">All Task</h2>
+                                </div>
+                                <BoardView
+                                    onTaskClick={handleTaskClick}
+                                    onAddTask={handleAddTask}
+                                    onTaskMove={handleTaskMove}
+                                    externalTasks={visibleTasks}
+                                    onEditTask={handleEditTask}
+                                    columns={scheduleColumns}
+                                    onColumnMove={handleColumnMove}
+                                    onAddColumn={handleAddColumn}
+                                    onEditColumn={handleEditColumn}
+                                    onDeleteColumn={handleDeleteColumn}
+                                    compact
+                                    readOnly={currentUser.role === 'supervisor'}
+                                />
+                            </section>
+                        </div>
                     )}
                 </div>
             </section>

@@ -14,16 +14,17 @@ export function Header() {
     // Get page title based on pathname
     const getPageTitle = () => {
         if (pathname === '/') return 'Dashboard'
-        if (pathname === '/sales') return 'Deals'
-        if (pathname.includes('/sales/refunds')) return 'Refunds'
-        if (pathname.includes('/sales/goals')) return 'Reports'
-        if (pathname.includes('/sales/inventory')) return 'Inventory'
-        if (pathname.includes('/sales/competition')) return 'Competition'
-        if (pathname.includes('/purchases')) return 'Purchases'
-        if (pathname.includes('/notes')) return 'Notes'
-        if (pathname.includes('/emails')) return 'Emails'
-        if (pathname.includes('/workflows')) return 'Workflows'
-        if (pathname.includes('/settings')) return 'Settings'
+        if (pathname === '/sales') return 'Vendas'
+        if (pathname.includes('/sales/refunds')) return 'Reembolsos'
+        if (pathname.includes('/sales/goals')) return 'Metas'
+        if (pathname.includes('/sales/inventory')) return 'Estoque'
+        if (pathname.includes('/sales/competition')) return 'Concorrência'
+        if (pathname.includes('/purchases')) return 'Importação'
+        if (pathname.includes('/notes')) return 'Notas'
+        if (pathname.includes('/emails')) return 'E-mails'
+        if (pathname.includes('/workflows')) return 'Fluxos de Trabalho'
+        if (pathname.includes('/settings')) return 'Configurações'
+        if (pathname.includes('/tasks')) return 'Tarefas'
         return 'Dashboard'
     }
 
@@ -57,7 +58,7 @@ export function Header() {
                 <div className="relative hidden md:block w-64">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <Input
-                        placeholder="Search something"
+                        placeholder="Pesquisar..."
                         className="w-full bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 pl-9 h-9 rounded-lg text-sm placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-slate-300"
                     />
                 </div>
@@ -65,7 +66,7 @@ export function Header() {
                 {/* Share Button */}
                 <Button variant="outline" className="h-9 px-4 text-sm font-medium border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2 hover:bg-slate-50 dark:hover:bg-slate-800">
                     <Share2 className="h-4 w-4" />
-                    Share
+                    Compartilhar
                 </Button>
             </div>
         </header>

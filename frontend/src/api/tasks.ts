@@ -32,6 +32,11 @@ export interface TaskResponse {
     due_date?: string;
     completed_at?: string;
     project?: string;
+    visibility_scope?: string;
+    owner_id?: string;
+    team_id?: string;
+    edit_lock_user_id?: string;
+    edit_lock_at?: string;
     tags: string[];
     assignees: UserSchema[];
     subtasks: SubtaskSchema[];
@@ -47,6 +52,9 @@ export interface TaskCreate {
     start_date?: string;
     due_date?: string;
     project?: string;
+    visibility_scope?: string;
+    owner_id?: string;
+    team_id?: string;
     tags?: string[];
     assignees?: UserSchema[];
     subtasks?: SubtaskSchema[];
@@ -60,6 +68,9 @@ export interface TaskUpdate {
     start_date?: string;
     due_date?: string;
     project?: string;
+    visibility_scope?: string;
+    owner_id?: string;
+    team_id?: string;
     tags?: string[];
     assignees?: UserSchema[];
     subtasks?: SubtaskSchema[];
@@ -99,46 +110,79 @@ export interface CalendarEventUpdate {
 // TASK CRUD
 // =============================================================================
 
-export async function fetchTasks(status?: string): Promise<TaskResponse[]> {
+export async function fetchTasks(
+    params?: { status?: string; scope?: string; owner_id?: string; team_id?: string },
+    headers?: Record<string, string>
+): Promise<TaskResponse[]> {
     const url = new URL(`${API_BASE}/tasks/tasks`);
-    if (status) url.searchParams.set('status', status);
+    if (params?.status) url.searchParams.set('status', params.status);
+    if (params?.scope) url.searchParams.set('scope', params.scope);
+    if (params?.owner_id) url.searchParams.set('owner_id', params.owner_id);
+    if (params?.team_id) url.searchParams.set('team_id', params.team_id);
 
-    const response = await fetch(url.toString());
+    const response = await fetch(url.toString(), { headers });
     if (!response.ok) throw new Error('Failed to fetch tasks');
     return response.json();
 }
 
-export async function fetchTask(taskId: number): Promise<TaskResponse> {
-    const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}`);
+export async function fetchTask(taskId: number, headers?: Record<string, string>): Promise<TaskResponse> {
+    const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}`, { headers });
     if (!response.ok) throw new Error('Task not found');
     return response.json();
 }
 
-export async function createTask(task: TaskCreate): Promise<TaskResponse> {
+export async function createTask(task: TaskCreate, headers?: Record<string, string>): Promise<TaskResponse> {
     const response = await fetch(`${API_BASE}/tasks/tasks`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(headers || {}) },
         body: JSON.stringify(task),
     });
     if (!response.ok) throw new Error('Failed to create task');
     return response.json();
 }
 
-export async function updateTask(taskId: number, task: TaskUpdate): Promise<TaskResponse> {
+export async function updateTask(taskId: number, task: TaskUpdate, headers?: Record<string, string>): Promise<TaskResponse> {
     const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(headers || {}) },
         body: JSON.stringify(task),
     });
     if (!response.ok) throw new Error('Failed to update task');
     return response.json();
 }
 
-export async function deleteTask(taskId: number): Promise<void> {
+export async function deleteTask(taskId: number, headers?: Record<string, string>): Promise<void> {
     const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}`, {
         method: 'DELETE',
+        headers,
     });
     if (!response.ok) throw new Error('Failed to delete task');
+}
+
+export async function lockTask(taskId: number, headers?: Record<string, string>): Promise<TaskResponse> {
+    const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}/lock`, {
+        method: 'POST',
+        headers,
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to lock task');
+    }
+
+    return response.json();
+}
+
+export async function unlockTask(taskId: number, headers?: Record<string, string>): Promise<TaskResponse> {
+    const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}/unlock`, {
+        method: 'POST',
+        headers,
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to unlock task');
+    }
+
+    return response.json();
 }
 
 // =============================================================================

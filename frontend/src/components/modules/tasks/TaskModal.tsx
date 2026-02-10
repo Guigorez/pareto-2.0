@@ -47,7 +47,7 @@ import {
     DropdownMenuTrigger,
     DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu"
-import { Task, CURRENT_USER, Subtask, Attachment, User, Comment, TaskStatus } from './types'
+import { Task, CURRENT_USER, Subtask, Attachment, User, Comment, TaskStatus, TaskScope } from './types'
 import { format, parseISO, formatDistanceToNow } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { cn } from "@/lib/utils"
@@ -236,6 +236,15 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
         ? formatDistanceToNow(new Date(currentTask.dueDate), { addSuffix: true, locale: ptBR })
         : 'Agora'
 
+    const getScopeLabel = (scope?: TaskScope) => {
+        switch (scope) {
+            case 'general': return 'Geral'
+            case 'team': return 'Equipe'
+            case 'personal': return 'Individual'
+            default: return 'Geral'
+        }
+    }
+
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-[1100px] w-full max-h-[95vh] overflow-hidden flex flex-col p-0 gap-0 bg-white dark:bg-slate-900 border-none shadow-2xl rounded-2xl">
@@ -248,9 +257,12 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                             <ImageIcon className="h-4 w-4" />
                         </div>
                         <h1 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">{currentTask.project || 'Projeto'}</h1>
-                        <span className={cn("px-2.5 py-0.5 text-xs font-semibold rounded-md uppercase tracking-wide ml-2", getPriorityStyles(currentTask.priority))}>
-                            {getPriorityLabel(currentTask.priority)}
-                        </span>
+                            <span className={cn("px-2.5 py-0.5 text-xs font-semibold rounded-md uppercase tracking-wide ml-2", getPriorityStyles(currentTask.priority))}>
+                                {getPriorityLabel(currentTask.priority)}
+                            </span>
+                            <span className="px-2.5 py-0.5 text-[10px] font-semibold rounded-md uppercase tracking-wide bg-slate-100 text-slate-600 ml-2">
+                                {getScopeLabel(currentTask.visibilityScope)}
+                            </span>
                     </div>
                     <div className="flex items-center gap-6">
                         <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 text-sm">

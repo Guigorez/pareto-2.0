@@ -21,6 +21,8 @@ import {
     Check
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { useUserContext } from "@/context/UserContext"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { useSidebar } from "@/providers/SidebarProvider"
 import {
@@ -43,6 +45,7 @@ const mainNavItems = [
 export function Sidebar() {
     const pathname = usePathname()
     const { isCollapsed, toggleSidebar } = useSidebar()
+    const { users, currentUser, setCurrentUserId } = useUserContext()
 
     const isActive = (href: string) => {
         return pathname === href
@@ -118,12 +121,12 @@ export function Sidebar() {
                 {/* Settings & Help */}
                 <nav className="space-y-0.5 mb-4">
                     <NavItem
-                        item={{ label: "Settings", href: "/settings", icon: Settings }}
+                        item={{ label: "Configurações", href: "/settings", icon: Settings }}
                         isActive={isActive("/settings")}
                         isCollapsed={isCollapsed}
                     />
                     <NavItem
-                        item={{ label: "Help Center", href: "/help", icon: Headphones }}
+                        item={{ label: "Central de Ajuda", href: "/help", icon: Headphones }}
                         isActive={isActive("/help")}
                         isCollapsed={isCollapsed}
                     />
@@ -133,28 +136,6 @@ export function Sidebar() {
 
             {/* Footer Section */}
             <div className="p-4 pt-2">
-                {/* Storage Widget */}
-                {!isCollapsed && (
-                    <div className="bg-slate-50 dark:bg-slate-700/50 rounded-xl p-4 mb-4 border border-slate-100 dark:border-slate-800">
-                        <div className="flex justify-between items-end mb-2">
-                            <span className="text-sm font-semibold text-slate-900 dark:text-white">Cloud Storage</span>
-                            <span className="text-xs text-slate-500 dark:text-slate-400">90%</span>
-                        </div>
-                        <div className="w-full bg-slate-200 dark:bg-slate-600 rounded-full h-1.5 mb-2">
-                            <div className="bg-orange-500 h-1.5 rounded-full" style={{ width: "90%" }}></div>
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">1.8 GB of 2 GB used</p>
-                        <button className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg p-2 py-1.5 flex items-center justify-between shadow-sm hover:shadow-md transition-all">
-                            <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                                Upgrade Storage <span className="text-slate-400 font-normal ml-0.5">(up to 25GB)</span>
-                            </span>
-                            <div className="w-4 h-4 bg-blue-600 rounded-full flex items-center justify-center">
-                                <ArrowUp className="h-2.5 w-2.5 text-white" />
-                            </div>
-                        </button>
-                    </div>
-                )}
-
                 {/* User Profile */}
                 <div className={cn(
                     "flex items-center gap-3 group cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 p-2 rounded-xl transition-colors",
@@ -162,23 +143,43 @@ export function Sidebar() {
                 )}>
                     <div className="w-10 h-10 rounded-full bg-slate-200 overflow-hidden shrink-0 border border-slate-100 dark:border-slate-600">
                         <Avatar className="h-full w-full">
-                            <AvatarImage src="https://github.com/shadcn.png" className="object-cover" />
-                            <AvatarFallback>JW</AvatarFallback>
+                            <AvatarImage src={currentUser.avatar} className="object-cover" />
+                            <AvatarFallback>{currentUser.name.split(' ').map(n => n[0]).slice(0, 2).join('')}</AvatarFallback>
                         </Avatar>
                     </div>
                     {!isCollapsed && (
                         <>
                             <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-1">
-                                    <span className="text-sm font-bold text-slate-900 dark:text-white truncate">Guilherme</span>
+                                    <span className="text-sm font-bold text-slate-900 dark:text-white truncate">{currentUser.name}</span>
                                     <Check className="h-3 w-3 text-blue-500" />
+                                    <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                                        {currentUser.role || 'user'}
+                                    </span>
                                 </div>
-                                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">gui@pareto.io</p>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{currentUser.id}@pareto.io</p>
                             </div>
                             <ChevronRight className="h-4 w-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                         </>
                     )}
                 </div>
+
+                {!isCollapsed && (
+                    <div className="mt-3">
+                        <Select value={currentUser.id} onValueChange={setCurrentUserId}>
+                            <SelectTrigger className="h-8 text-xs">
+                                <SelectValue placeholder="Trocar usuario" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {users.map((user) => (
+                                    <SelectItem key={user.id} value={user.id}>
+                                        {user.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
             </div>
         </aside>
     )
