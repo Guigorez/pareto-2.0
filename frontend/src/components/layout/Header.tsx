@@ -13,7 +13,7 @@ export function Header() {
 
     // Get page title based on pathname
     const getPageTitle = () => {
-        if (pathname === '/') return 'Dashboard'
+        if (pathname === '/' || pathname === '/home') return 'Home'
         if (pathname === '/sales') return 'Vendas'
         if (pathname.includes('/sales/refunds')) return 'Reembolsos'
         if (pathname.includes('/sales/goals')) return 'Metas'
@@ -25,7 +25,7 @@ export function Header() {
         if (pathname.includes('/workflows')) return 'Fluxos de Trabalho'
         if (pathname.includes('/settings')) return 'Configurações'
         if (pathname.includes('/tasks')) return 'Tarefas'
-        return 'Dashboard'
+        return 'Home'
     }
 
     return (

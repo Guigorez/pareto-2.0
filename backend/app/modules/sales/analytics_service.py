@@ -38,6 +38,18 @@ class AnalyticsService:
         return result
 
     @staticmethod
+    def get_sales_by_period(
+        session: Session, start_date: date, end_date: date
+    ) -> List[Sale]:
+        """
+        Recupera vendas do período do banco local (Sincronizado).
+        """
+        query = select(Sale).where(
+            Sale.issue_date >= start_date, Sale.issue_date <= end_date
+        )
+        return session.exec(query).all()
+
+    @staticmethod
     def get_top_products(
         session: Session, start_date: date, end_date: date, top_n: int = 10
     ) -> List[ProductPerformance]:

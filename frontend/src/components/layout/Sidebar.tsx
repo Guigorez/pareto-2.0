@@ -18,7 +18,9 @@ import {
     PanelLeft,
     Network,
     ArrowUp,
-    Check
+    Check,
+    Trophy,
+    RotateCcw
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useUserContext } from "@/context/UserContext"
@@ -37,7 +39,7 @@ const navGroups = [
     {
         category: null, // Home - sem título
         items: [
-            { label: "Dashboard", href: "/", icon: LayoutGrid },
+            { label: "Home", href: "/home", icon: LayoutGrid },
             { label: "Tarefas", href: "/tasks", icon: CheckSquare },
         ]
     },
@@ -47,6 +49,8 @@ const navGroups = [
             { label: "Vendas", href: "/sales", icon: Handshake },
             { label: "Metas", href: "/sales/goals", icon: BarChart2 },
             { label: "Estoque", href: "/sales/inventory", icon: Database },
+            { label: "Competição", href: "/sales/competition", icon: Trophy },
+            { label: "Devoluções", href: "/sales/refunds", icon: RotateCcw },
         ]
     },
     {

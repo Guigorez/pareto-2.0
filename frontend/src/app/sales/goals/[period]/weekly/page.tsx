@@ -60,7 +60,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     const weeks = useMemo(() => getPeriodsForMonth(period || "2026-01"), [period])
     const currentWeekNumber = getCurrentPeriod()
     const router = useRouter()
-    
+
     const { data: inventoryItems, isLoading: inventoryLoading, error: inventoryError } = useInventory(500)
     const { data: savedGoalData, isLoading: goalLoading, error: goalError } = useGoalByPeriod(period)
 
@@ -98,17 +98,18 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
         if (savedGoalData && savedGoalData.products && savedGoalData.products.length > 0) {
             const goals: Record<string, number> = {}
             const prices: Record<string, number[]> = {}
-            
+
             savedGoalData.products.forEach((p: any) => {
+                if (!p.material_id) return
                 const pid = p.material_id.toString()
                 goals[pid] = p.target_volume
-                
+
                 // Extract prices from weekly_config if available
                 if (p.weekly_config && Array.isArray(p.weekly_config)) {
                     prices[pid] = p.weekly_config.map((w: any) => w.price)
                 }
             })
-            
+
             setMonthlyGoals(goals)
             if (Object.keys(prices).length > 0) {
                 setWeeklyPrices(prices)
@@ -183,7 +184,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                 const prices = weeklyPrices[p.id] || []
                 const base = Math.floor(volume / weeks.length)
                 const remainder = volume % weeks.length
-                
+
                 const weeklyConfig = weeks.map((_, i) => ({
                     week: i + 1,
                     volume: i === weeks.length - 1 ? base + remainder : base,

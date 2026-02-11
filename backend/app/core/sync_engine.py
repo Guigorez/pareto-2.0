@@ -49,7 +49,9 @@ async def sync_sales_from_erp(
             if sync_type == "delta":
                 # Last 24 hours
                 start_date = target - timedelta(days=1)
-                end_date = target
+                # Fix: Extend end_date to tomorrow to ensure we cover all of "today" 
+                # regardless of timezones or "BETWEEN" boundary behaviors
+                end_date = target + timedelta(days=1)
             else:
                 # Full day (for nightly sync)
                 start_date = target
@@ -217,25 +219,45 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
     end_str = end_date.isoformat()
     
     query = f"""
-        SELECT
-            p.PEDIDO as erp_order_id,
-            CAST(p.DATA as DATE) as issue_date,
-            COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
-            ISNULL(p.STATUS, 'Indefinido') as status,
-            SUM(i.QUANT * i.VLR_UNIT) as total_value,
-            SUM(i.QUANT) as items_count,
-            SUM(i.QUANT * ISNULL(est.VLR_CUSTO, 0)) as total_cost
-        FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
-        JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
-        LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        LEFT JOIN (
-            SELECT MATERIAL_ID, MAX(VLR_CUSTO) as VLR_CUSTO
-            FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
-            GROUP BY MATERIAL_ID
-        ) est ON i.CODID = est.MATERIAL_ID
-        WHERE CAST(p.DATA as DATE) BETWEEN '{start_str}' AND '{end_str}'
-          AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
-        GROUP BY p.PEDIDO, CAST(p.DATA as DATE), e.ORIGEM_NOME, p.STATUS
+    WITH CostBase AS (
+        SELECT MATERIAL_ID, MAX(VLR_CUSTO) as VLR_CUSTO
+        FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
+        GROUP BY MATERIAL_ID
+    )
+    SELECT
+        p.PEDIDO as erp_order_id,
+        CAST(p.DATA as DATE) as issue_date,
+        COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
+        ISNULL(p.STATUS, 'Indefinido') as status,
+        totals.total_value,
+        totals.items_count,
+        totals.total_cost,
+        (
+            SELECT 
+                i.CODID as code,
+                m.DESCRICAO as name,
+                i.QUANT as quantity,
+                i.VLR_UNIT as price,
+                ISNULL(c.VLR_CUSTO, 0) as cost
+            FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
+            LEFT JOIN dbo.MATERIAIS m WITH (NOLOCK) ON i.CODID = m.CODID
+            LEFT JOIN CostBase c ON i.CODID = c.MATERIAL_ID
+            WHERE i.PEDIDO = p.PEDIDO
+            FOR JSON PATH
+        ) as items
+    FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
+    LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
+    OUTER APPLY (
+        SELECT 
+            SUM(i2.QUANT * i2.VLR_UNIT) as total_value,
+            SUM(i2.QUANT) as items_count,
+            SUM(i2.QUANT * ISNULL(c2.VLR_CUSTO, 0)) as total_cost
+        FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i2 WITH (NOLOCK)
+        LEFT JOIN CostBase c2 ON i2.CODID = c2.MATERIAL_ID
+        WHERE i2.PEDIDO = p.PEDIDO
+    ) totals
+    WHERE CAST(p.DATA as DATE) BETWEEN '{start_str}' AND '{end_str}'
+      AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
     """
     return read_erp_polars(query)
 
@@ -259,13 +281,14 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
         await db.execute(
             text("""
                 INSERT INTO sales (erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, synced_at)
-                VALUES (:erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, '[]', :synced_at)
+                VALUES (:erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :synced_at)
                 ON CONFLICT (erp_order_id) DO UPDATE SET
                     total_value = :total_value,
                     total_cost = :total_cost,
                     status = :status,
                     channel = :channel,
                     items_count = :items_count,
+                    items = :items,
                     synced_at = :synced_at
             """),
             {
@@ -275,7 +298,9 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
                 "status": record["status"],
                 "total_value": float(record["total_value"] or 0),
                 "total_cost": float(record["total_cost"] or 0),
+                "total_cost": float(record["total_cost"] or 0),
                 "items_count": int(record["items_count"] or 0),
+                "items": record["items"] or "[]",
                 "synced_at": datetime.utcnow()
             }
         )

@@ -20,8 +20,13 @@ export default function SalesPage() {
     const searchParams = useSearchParams()
 
     // Parse dates from URL or undefined
-    const startDate = searchParams.get('start_date') ? new Date(searchParams.get('start_date')!) : undefined
-    const endDate = searchParams.get('end_date') ? new Date(searchParams.get('end_date')!) : undefined
+    // Fix: Append T00:00:00 to force local time interpretation instead of UTC
+    // Without this, "2024-02-11" becomes "2024-02-11T00:00:00Z" which is "2024-02-10T21:00:00-03:00"
+    const startDateParam = searchParams.get('start_date')
+    const endDateParam = searchParams.get('end_date')
+
+    const startDate = startDateParam ? new Date(`${startDateParam}T00:00:00`) : undefined
+    const endDate = endDateParam ? new Date(`${endDateParam}T00:00:00`) : undefined
 
     const { data, isLoading, error } = useSalesDashboard({ startDate, endDate })
     const today = new Date()
@@ -127,7 +132,7 @@ export default function SalesPage() {
                     {/* Row 2: Tendencias & Elasticidade */}
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                         <div className="col-span-1 lg:col-span-2">
-                             <ProductTrendCard />
+                            <ProductTrendCard />
                         </div>
                         <div className="col-span-1">
                             <ElasticityCard />

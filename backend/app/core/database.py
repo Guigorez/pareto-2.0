@@ -113,12 +113,29 @@ async def init_db():
         await conn.run_sync(SQLModel.metadata.create_all)
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
+            # Check sales table
             result = await conn.exec_driver_sql("PRAGMA table_info(sales)")
-            existing_columns = {row[1] for row in result.fetchall()}
-            if "total_cost" not in existing_columns:
-                await conn.exec_driver_sql(
-                    "ALTER TABLE sales ADD COLUMN total_cost REAL DEFAULT 0.0"
-                )
+            existing_sales_cols = {row[1] for row in result.fetchall()}
+            if "total_cost" not in existing_sales_cols:
+                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN total_cost REAL DEFAULT 0.0")
+            
+            # Check tasks table
+            result = await conn.exec_driver_sql("PRAGMA table_info(tasks)")
+            existing_tasks_cols = {row[1] for row in result.fetchall()}
+            
+            missing_tasks_cols = {
+                "visibility_scope": "TEXT DEFAULT 'individual'",
+                "owner_id": "INTEGER",
+                "team_id": "INTEGER",
+                "edit_lock_user_id": "INTEGER",
+                "edit_lock_at": "DATETIME",
+                "assignees": "TEXT DEFAULT '[]'",
+                "subtasks": "TEXT DEFAULT '[]'"
+            }
+            
+            for col, col_type in missing_tasks_cols.items():
+                if col not in existing_tasks_cols:
+                    await conn.exec_driver_sql(f"ALTER TABLE tasks ADD COLUMN {col} {col_type}")
 
     # Seed Initial Config
     async with async_session_factory() as session:

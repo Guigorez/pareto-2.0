@@ -38,7 +38,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
     const router = useRouter()
     const { data: inventoryItems, isLoading: inventoryLoading, error: inventoryError } = useInventory(500)
     const { data: savedGoalData, isLoading: goalLoading, error: goalError } = useGoalByPeriod(period)
-    
+
     const [selectedMonth, setSelectedMonth] = useState(period || "")
     const [monthlyGoals, setMonthlyGoals] = useState<Record<string, number>>({})
     const [searchTerm, setSearchTerm] = useState("")
@@ -63,6 +63,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
         if (savedGoalData && savedGoalData.products && savedGoalData.products.length > 0) {
             const goals: Record<string, number> = {}
             savedGoalData.products.forEach((p: any) => {
+                if (!p.material_id) return
                 goals[p.material_id.toString()] = p.target_volume
             })
             setMonthlyGoals(goals)

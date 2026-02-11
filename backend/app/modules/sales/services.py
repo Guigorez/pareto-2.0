@@ -20,7 +20,8 @@ class SalesAnalyticsService:
         daily_orders = {}
 
         for sale in sales_data:
-            sale_date = sale.date.date() if hasattr(sale.date, "date") else sale.date
+            raw_date = getattr(sale, "date", None) or getattr(sale, "issue_date", None)
+            sale_date = raw_date.date() if hasattr(raw_date, "date") else raw_date
             if sale_date not in daily_totals:
                 daily_totals[sale_date] = 0.0
                 daily_costs[sale_date] = 0.0

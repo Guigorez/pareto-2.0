@@ -8,9 +8,6 @@ from sqlmodel import Session, desc, select
 from app.core.database import get_session
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.forecasting import generate_current_month_forecast_v2
-from app.modules.sales.integrations.erp_repository import (
-    get_sales_by_period,
-)
 from app.modules.sales.models import Sale
 from app.modules.sales.schemas import (
     DashboardResponse,
@@ -112,10 +109,12 @@ def get_sales_dashboard(
     
     try:
         # Polars-powered reads (no session needed)
-        sales_data = get_sales_by_period(start_date, end_date)
+        # 1. Use Local DB for main sales data (Cached)
+        sales_data = AnalyticsService.get_sales_by_period(session, start_date, end_date)
         print(f"[DEBUG] Sales count: {len(sales_data)}")
 
-        series_sales_data = get_sales_by_period(series_start, end_date)
+        # 2. Use Local DB for Series too
+        series_sales_data = AnalyticsService.get_sales_by_period(session, series_start, end_date)
         kpi_series = SalesAnalyticsService.build_kpi_series(
             series_sales_data, series_start, end_date
         )

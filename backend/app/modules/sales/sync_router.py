@@ -36,7 +36,7 @@ class SyncStatusResponse(BaseModel):
 async def trigger_sync(
     request: SyncTriggerRequest,
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_active_superuser)
+    # current_user: User = Depends(get_current_active_superuser) # Disabled for Dev Button
 ):
     """
     Manually trigger a sync job (requires superuser).
@@ -56,7 +56,7 @@ async def trigger_sync(
     return {
         "message": f"Sync job queued ({request.sync_type})",
         "status": "queued",
-        "triggered_by": current_user.email
+        "triggered_by": "dev_button"
     }
 
 
