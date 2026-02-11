@@ -54,32 +54,13 @@ app.add_middleware(
         "http://localhost:3002",
         "http://localhost:8000",
         "http://127.0.0.1:3000",
+        "http://127.0.0.1:3002",
         "http://127.0.0.1:8000",
     ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.middleware("http")
-async def timing_middleware(request, call_next):
-    """Measure and log request duration for performance analysis."""
-    import time
-    start_time = time.perf_counter()
-    
-    response = await call_next(request)
-    
-    duration_ms = (time.perf_counter() - start_time) * 1000
-    
-    # Log slow requests (> 100ms)
-    if duration_ms > 100:
-        print(f"[SLOW] {request.method} {request.url.path} - {duration_ms:.1f}ms")
-    
-    # Add timing header for debugging
-    response.headers["X-Response-Time"] = f"{duration_ms:.1f}ms"
-    
-    return response
 
 
 @app.middleware("http")
@@ -103,6 +84,26 @@ async def catch_exceptions_middleware(request, call_next):
         raise exc
 
 
+@app.middleware("http")
+async def timing_middleware(request, call_next):
+    """Measure and log request duration for performance analysis."""
+    import time
+    start_time = time.perf_counter()
+    
+    response = await call_next(request)
+    
+    duration_ms = (time.perf_counter() - start_time) * 1000
+    
+    # Log slow requests (> 100ms)
+    if duration_ms > 100:
+        print(f"[SLOW] {request.method} {request.url.path} - {duration_ms:.1f}ms")
+    
+    # Add timing header for debugging
+    response.headers["X-Response-Time"] = f"{duration_ms:.1f}ms"
+    
+    return response
+
+
 @app.get("/health")
 def health_check():
     return {"status": "ok", "db": "connected"}
@@ -120,11 +121,13 @@ from app.modules.inventory.sync_router import router as inventory_sync_router
 from app.modules.sales.router import router as sales_router
 from app.modules.sales.sync_router import router as sync_router
 from app.modules.tasks.router import router as tasks_router
+from app.modules.config.router import router as config_router
 
 app.include_router(
     finance_router, prefix=f"{settings.API_V1_STR}/finance", tags=["Finance"]
 )
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
+app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
 app.include_router(sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sync"])
 app.include_router(auth_router, prefix=settings.API_V1_STR, tags=["Authentication"])
 app.include_router(

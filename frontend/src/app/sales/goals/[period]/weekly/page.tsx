@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/utils"
 import { GoalPriceSimulator } from "@/components/modules/sales/goals/GoalPriceSimulator"
 import { useInventory } from "@/hooks/use-inventory"
+import { useGoalByPeriod, saveGoal } from "@/hooks/use-sales"
 
 interface Product {
     id: string
@@ -56,13 +57,18 @@ interface WeeklyGoalsPageProps {
 
 export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     const { period } = use(params)
-    const weeks = useMemo(() => getPeriodsForMonth(period || "janeiro-2026"), [period])
+    const weeks = useMemo(() => getPeriodsForMonth(period || "2026-01"), [period])
     const currentWeekNumber = getCurrentPeriod()
     const router = useRouter()
-    const { data: inventoryItems, isLoading, error } = useInventory(500)
-    const [selectedMonth, setSelectedMonth] = useState(period || "janeiro-2026")
+    
+    const { data: inventoryItems, isLoading: inventoryLoading, error: inventoryError } = useInventory(500)
+    const { data: savedGoalData, isLoading: goalLoading, error: goalError } = useGoalByPeriod(period)
+
+    const [selectedMonth, setSelectedMonth] = useState(period || "")
     const [monthlyGoals, setMonthlyGoals] = useState<Record<string, number>>({})
     const [weeklyPrices, setWeeklyPrices] = useState<Record<string, number[]>>({})
+
+    const isLoading = inventoryLoading || goalLoading
 
     // Transform inventory data to Product format
     const products: Product[] = useMemo(() => {
@@ -88,17 +94,40 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     }, [products, weeklyPrices])
 
     useEffect(() => {
-        // Load from specific period key
+        // Priority 1: API Data
+        if (savedGoalData && savedGoalData.products && savedGoalData.products.length > 0) {
+            const goals: Record<string, number> = {}
+            const prices: Record<string, number[]> = {}
+            
+            savedGoalData.products.forEach((p: any) => {
+                const pid = p.material_id.toString()
+                goals[pid] = p.target_volume
+                
+                // Extract prices from weekly_config if available
+                if (p.weekly_config && Array.isArray(p.weekly_config)) {
+                    prices[pid] = p.weekly_config.map((w: any) => w.price)
+                }
+            })
+            
+            setMonthlyGoals(goals)
+            if (Object.keys(prices).length > 0) {
+                setWeeklyPrices(prices)
+            }
+            return
+        }
+
+        // Priority 2: LocalStorage
         const raw = localStorage.getItem(`salesGoals_${period}`)
         if (!raw) return
         try {
-            const parsed = JSON.parse(raw) as { selectedMonth?: string; monthlyGoals?: Record<string, number> }
+            const parsed = JSON.parse(raw) as { selectedMonth?: string; monthlyGoals?: Record<string, number>; weeklyPrices?: Record<string, number[]> }
             if (parsed.selectedMonth) setSelectedMonth(parsed.selectedMonth)
             if (parsed.monthlyGoals) setMonthlyGoals(parsed.monthlyGoals)
+            if (parsed.weeklyPrices) setWeeklyPrices(parsed.weeklyPrices)
         } catch {
             return
         }
-    }, [period])
+    }, [savedGoalData, period])
 
     const weeklyVolumes = useMemo(() => {
         return products.reduce<Record<string, number[]>>((acc, product) => {
@@ -142,15 +171,51 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
         handleWeeklyPriceChange(activeSimulation.productId, activeSimulation.weekIndex, newPrice)
     }
 
-    const handleSaveWeeklyGoals = () => {
-        // Construct payload with both monthly volumes and weekly prices
-        const payload = {
-            selectedMonth,
-            monthlyGoals,
-            weeklyPrices
+    const [isSaving, setIsSaving] = useState(false)
+
+    const handleSaveWeeklyGoals = async () => {
+        setIsSaving(true)
+        try {
+            // Prepare payload with weekly config
+            const activeProducts = products.filter(p => (monthlyGoals[p.id] || 0) > 0)
+            const productsPayload = activeProducts.map(p => {
+                const volume = monthlyGoals[p.id] || 0
+                const prices = weeklyPrices[p.id] || []
+                const base = Math.floor(volume / weeks.length)
+                const remainder = volume % weeks.length
+                
+                const weeklyConfig = weeks.map((_, i) => ({
+                    week: i + 1,
+                    volume: i === weeks.length - 1 ? base + remainder : base,
+                    price: prices[i] || 0
+                }))
+
+                return {
+                    material_id: parseInt(p.id),
+                    product_code: p.sku,
+                    product_name: p.name,
+                    target_volume: volume,
+                    weekly_config: weeklyConfig
+                }
+            })
+
+            // Save to DB as draft (Overview will confirm as active)
+            await saveGoal(period, productsPayload, "draft")
+
+            // Construct payload for localStorage
+            const payload = {
+                selectedMonth,
+                monthlyGoals,
+                weeklyPrices
+            }
+            localStorage.setItem(`salesGoals_${period}`, JSON.stringify(payload))
+            router.push(`/sales/goals/${period}/overview`)
+        } catch (error) {
+            console.error("Failed to save weekly draft", error)
+            router.push(`/sales/goals/${period}/overview`)
+        } finally {
+            setIsSaving(false)
         }
-        localStorage.setItem(`salesGoals_${period}`, JSON.stringify(payload))
-        router.push(`/sales/goals/${period}/overview`)
     }
 
     if (isLoading) {
@@ -164,12 +229,12 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
         )
     }
 
-    if (error) {
+    if (inventoryError || goalError) {
         return (
             <div className="flex items-center justify-center h-96">
                 <Card className="border-red-200 bg-red-50 max-w-md">
                     <CardContent className="p-6 text-center space-y-3">
-                        <p className="text-red-600 font-medium">Erro ao carregar estoque</p>
+                        <p className="text-red-600 font-medium">Erro ao carregar dados</p>
                         <Button variant="outline" size="sm" onClick={() => router.push("/sales/goals")}>
                             Voltar para Lista
                         </Button>
@@ -313,8 +378,8 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                         <p className="text-xs text-muted-foreground">
                             Apenas a semana atual (Semana {currentWeekNumber}) permite editar preco. Semanas passadas ou futuras ficam bloqueadas.
                         </p>
-                        <Button size="sm" onClick={handleSaveWeeklyGoals}>
-                            Finalizar e Ver Resumo
+                        <Button size="sm" onClick={handleSaveWeeklyGoals} disabled={isSaving}>
+                            {isSaving ? "Salvando..." : "Finalizar e Ver Resumo"}
                         </Button>
                     </div>
                 </CardContent>

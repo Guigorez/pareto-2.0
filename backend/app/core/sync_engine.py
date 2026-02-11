@@ -223,10 +223,16 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
             COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
             ISNULL(p.STATUS, 'Indefinido') as status,
             SUM(i.QUANT * i.VLR_UNIT) as total_value,
-            COUNT(i.CODID) as items_count
+            SUM(i.QUANT) as items_count,
+            SUM(i.QUANT * ISNULL(est.VLR_CUSTO, 0)) as total_cost
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
+        LEFT JOIN (
+            SELECT MATERIAL_ID, MAX(VLR_CUSTO) as VLR_CUSTO
+            FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
+            GROUP BY MATERIAL_ID
+        ) est ON i.CODID = est.MATERIAL_ID
         WHERE CAST(p.DATA as DATE) BETWEEN '{start_str}' AND '{end_str}'
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY p.PEDIDO, CAST(p.DATA as DATE), e.ORIGEM_NOME, p.STATUS
@@ -252,10 +258,11 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
         # Postgres: ON CONFLICT DO UPDATE
         await db.execute(
             text("""
-                INSERT INTO sales (erp_order_id, issue_date, channel, status, total_value, items_count, items, synced_at)
-                VALUES (:erp_order_id, :issue_date, :channel, :status, :total_value, :items_count, '[]', :synced_at)
+                INSERT INTO sales (erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, synced_at)
+                VALUES (:erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, '[]', :synced_at)
                 ON CONFLICT (erp_order_id) DO UPDATE SET
                     total_value = :total_value,
+                    total_cost = :total_cost,
                     status = :status,
                     channel = :channel,
                     items_count = :items_count,
@@ -267,6 +274,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
                 "channel": record["channel"],
                 "status": record["status"],
                 "total_value": float(record["total_value"] or 0),
+                "total_cost": float(record["total_cost"] or 0),
                 "items_count": int(record["items_count"] or 0),
                 "synced_at": datetime.utcnow()
             }

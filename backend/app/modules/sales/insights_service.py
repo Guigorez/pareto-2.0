@@ -1,19 +1,19 @@
-from datetime import date, timedelta
 from typing import Dict, List
 import pandas as pd
-import numpy as np
+
+
+def format_brl(value: float) -> str:
+    """Formata valor em Real brasileiro: R$ 15.926,69"""
+    return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 def generate_sales_insights(
-    current_date: date, 
-    projected_revenue: float, 
-    target_revenue: float,
-    projected_orders: int,
-    target_orders: int,
     history_df: pd.DataFrame
 ) -> List[Dict]:
     """
-    Gera insights contextuais avançados baseados em dados históricos e projeções.
-    Analyza tendências, sazonalidade semanal e performance vs meta.
+    Gera 3 insights contextuais baseados em dados historicos reais:
+    1. Dia Forte: sazonalidade semanal dos ultimos 60 dias
+    2. Tendencia WoW: comparativo ultimos 7 dias vs 7 dias anteriores
+    3. Ticket Medio: com comparativo vs mes anterior
     """
     insights = []
     
@@ -21,32 +21,27 @@ def generate_sales_insights(
     if history_df.empty:
         return insights
 
-    # 1. Análise de Sazonalidade Semanal (Best Day)
-    # Agrupar por dia da semana (0=Segunda, 6=Domingo)
-    history_df["weekday"] = pd.to_datetime(history_df["ds"]).dt.day_name(locale="pt_BR")
-    # Tentar converter locale, se falhar usar inglês e traduzir manualmente
-    try:
-        weekday_avg = history_df.groupby("weekday", sort=False)["y"].mean()
-    except Exception:
-        # Fallback se locale não estiver instalado
-        history_df["weekday_idx"] = pd.to_datetime(history_df["ds"]).dt.dayofweek
+    # 1. Análise de Sazonalidade Semanal (Best Day) - Últimos 60 dias apenas
+    recent_df = history_df.tail(60).copy()
+    if len(recent_df) >= 14:  # Mínimo de 2 semanas de dados
+        recent_df["weekday_idx"] = pd.to_datetime(recent_df["ds"]).dt.dayofweek
         weekday_map = {0: "Segunda", 1: "Terça", 2: "Quarta", 3: "Quinta", 4: "Sexta", 5: "Sábado", 6: "Domingo"}
-        history_df["weekday_pt"] = history_df["weekday_idx"].map(weekday_map)
-        weekday_avg = history_df.groupby("weekday_pt")["y"].mean()
+        recent_df["weekday"] = recent_df["weekday_idx"].map(weekday_map)
+        weekday_avg = recent_df.groupby("weekday", sort=False)["y"].mean()
 
-    if not weekday_avg.empty:
-        best_day = weekday_avg.idxmax()
-        best_val = weekday_avg.max()
-        avg_val = weekday_avg.mean()
-        
-        if best_val > avg_val * 1.1: # Só mostrar se for significativo (>10% acima da média)
-            insights.append({
-                "type": "info",
-                "message": f"💡 <strong>Dia Forte:</strong> {best_day} costuma ser seu melhor dia de vendas.",
-            })
+        if not weekday_avg.empty:
+            best_day = weekday_avg.idxmax()
+            best_val = weekday_avg.max()
+            avg_val = weekday_avg.mean()
+            
+            if best_val > avg_val * 1.1:  # Só mostrar se for significativo (>10% acima da média)
+                diff_pct = ((best_val - avg_val) / avg_val) * 100
+                insights.append({
+                    "type": "info",
+                    "message": f"<strong>Dia Forte:</strong> {best_day} tem faturamento {diff_pct:.0f}% acima da media (ultimos 60 dias).",
+                })
 
-    # 2. Análise de Tendência (WoW - Week over Week)
-    # Últimos 7 dias vs 7 dias anteriores
+    # 2. Análise de Tendência (WoW - Week over Week) com valor absoluto
     last_7_days = history_df.tail(7)
     prev_7_days = history_df.iloc[-14:-7]
     
@@ -56,59 +51,47 @@ def generate_sales_insights(
         
         if prev_vol > 0:
             growth = ((current_vol - prev_vol) / prev_vol) * 100
+            diff_val = current_vol - prev_vol
             if growth > 5:
                 insights.append({
                     "type": "success",
-                    "message": f"📈 <strong>Tendência de Alta:</strong> Vendas cresceram {growth:.1f}% nos últimos 7 dias.",
+                    "message": f"<strong>Tendência de Alta:</strong> Vendas subiram {growth:.1f}% ({format_brl(diff_val)} a mais) nos ultimos 7 dias.",
                 })
             elif growth < -5:
                 insights.append({
                     "type": "warning",
-                    "message": f"📉 <strong>Queda Recente:</strong> Volume caiu {abs(growth):.1f}% comparado à semana anterior.",
+                    "message": f"<strong>Queda Recente:</strong> Vendas caíram {abs(growth):.1f}% ({format_brl(abs(diff_val))} a menos) comparado à semana anterior.",
                 })
 
-    # 3. Regra de Desempenho (Revenue Run Rate)
-    revenue_achievement = (projected_revenue / target_revenue) * 100 if target_revenue > 0 else 0
-    
-    if target_revenue > 0:
-        if revenue_achievement < 90:
-            gap = target_revenue - projected_revenue
+    # Insights 3 e 4 REMOVIDOS (Revenue vs Meta e Orders vs Meta)
+    # Retornarao quando a aba Goals estiver pronta com metas reais por produto
+
+    # 5. Insight de Ticket Médio com comparativo vs mes anterior
+    recent_df = history_df.tail(30).copy()
+    total_rev_recent = recent_df["y"].sum()
+    total_ord_recent = recent_df["orders"].sum()
+
+    # Ticket do mes anterior (30 dias antes dos ultimos 30)
+    prev_df = history_df.iloc[-60:-30]
+    total_rev_prev = prev_df["y"].sum()
+    total_ord_prev = prev_df["orders"].sum()
+
+    if total_ord_recent > 0:
+        ticket = total_rev_recent / total_ord_recent
+
+        if total_ord_prev > 0:
+            ticket_prev = total_rev_prev / total_ord_prev
+            ticket_diff_pct = ((ticket - ticket_prev) / ticket_prev) * 100
+            trend_word = "alta" if ticket_diff_pct > 0 else "queda"
             insights.append({
-                "type": "danger",
-                "message": f"⚠️ <strong>Alerta de Meta:</strong> No ritmo atual, faltarão R$ {gap:,.2f} para bater a meta.",
-            })
-        elif revenue_achievement >= 100:
-            surplus = projected_revenue - target_revenue
-            insights.append({
-                "type": "success",
-                "message": f"🎉 <strong>Parabéns!</strong> Projeção indica superação da meta em R$ {surplus:,.2f}!",
+                "type": "info",
+                "message": f"<strong>Ticket Medio (30d):</strong> {format_brl(ticket)} ({trend_word} de {abs(ticket_diff_pct):.1f}% vs mes anterior).",
             })
         else:
             insights.append({
-                "type": "warning",
-                "message": f"🎯 <strong>Na Trave:</strong> Você está projetando {revenue_achievement:.1f}% da meta. Acelere!",
+                "type": "info",
+                "message": f"<strong>Ticket Medio (30d):</strong> {format_brl(ticket)}",
             })
-
-    # 4. Regra de Pedidos (Orders Run Rate) - Só mostra se Revenue estiver OK ou se for crítico
-    orders_achievement = (projected_orders / target_orders) * 100 if target_orders > 0 else 0
-    
-    if target_orders > 0 and orders_achievement < 80:
-         insights.append({
-            "type": "warning",
-            "message": f"📦 <strong>Volume de Pedidos Baixo:</strong> Projetado {projected_orders} vs Meta {target_orders} pedidos.",
-        })
-
-    # 5. Insight de Ticket Médio (Recente)
-    recent_df = history_df.tail(30)
-    total_rev_recent = recent_df["y"].sum()
-    total_ord_recent = recent_df["orders"].sum()
-    
-    if total_ord_recent > 0:
-        ticket = total_rev_recent / total_ord_recent
-        insights.append({
-            "type": "info",
-            "message": f"💰 <strong>Ticket Médio (30d):</strong> R$ {ticket:.2f}",
-        })
 
     return insights
 

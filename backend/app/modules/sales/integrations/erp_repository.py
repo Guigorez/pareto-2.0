@@ -11,8 +11,8 @@ Key Functions:
 - get_raw_sales_year(): Full year sync data
 """
 
-from datetime import date
-from typing import List
+from datetime import date, datetime
+from typing import List, Optional
 
 import polars as pl
 
@@ -61,9 +61,15 @@ def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase]:
     # Convert Polars DataFrame to list of SaleBase
     sales = []
     for row in df.iter_rows(named=True):
+        raw_date = row["date"]
+        sale_date = (
+            datetime.combine(raw_date, datetime.min.time())
+            if isinstance(raw_date, date)
+            else raw_date
+        )
         sales.append(SaleBase(
             order_id=row["order_id"],
-            date=row["date"],
+            date=sale_date,
             channel=row["channel"] or "Outros",
             status=row["status"] or "Indefinido",
             total_value=float(row["total_value"] or 0),
@@ -73,20 +79,21 @@ def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase]:
     return sales
 
 
-def get_product_performance(start_date: date, end_date: date, limit: int = 5) -> List[dict]:
+def get_product_performance(start_date: date, end_date: date, limit: Optional[int] = None) -> List[dict]:
     """
     Recupera os produtos mais vendidos no período (Pareto).
     
     Args:
         start_date: Data inicial
         end_date: Data final
-        limit: Número de produtos (default: 5)
+        limit: Número máximo de produtos (None para todos)
         
     Returns:
         Lista de dicts com performance de produtos
     """
+    top_clause = f"TOP {limit}" if limit is not None else ""
     query = f"""
-        SELECT TOP {limit}
+        SELECT {top_clause}
             MAX(i.DESCRICAOPROD) as product_name,
             COUNT(DISTINCT p.PEDIDO) as orders_count,
             SUM(i.QUANT) as items_sold,
@@ -169,10 +176,16 @@ def get_raw_sales_year(year: int) -> List[dict]:
             i.DESCRICAOPROD as item_name,
             i.QUANT as quantity,
             i.VLR_UNIT as unit_price,
-            (i.QUANT * i.VLR_UNIT) as total_item
+            (i.QUANT * i.VLR_UNIT) as total_item,
+            COALESCE(est.VLR_CUSTO, 0) as cost_price
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
+        LEFT JOIN (
+            SELECT MATERIAL_ID, MAX(VLR_CUSTO) as VLR_CUSTO
+            FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
+            GROUP BY MATERIAL_ID
+        ) est ON i.CODID = est.MATERIAL_ID
         WHERE YEAR(CAST(p.DATA as DATE)) = {year}
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         ORDER BY p.PEDIDO
@@ -200,21 +213,25 @@ def get_raw_sales_year(year: int) -> List[dict]:
                 "channel": row["channel"],
                 "status": row["status"],
                 "total_value": 0.0,
+                "total_cost": 0.0,
                 "items": [],
             }
         
         # Add item
         item_total = float(row["total_item"] or 0)
+        item_cost = float(row["cost_price"] or 0) * int(row["quantity"] or 0)
         sales_map[order_id]["items"].append({
             "code": row["item_code"],
             "name": row["item_name"],
             "quantity": row["quantity"],
             "price": float(row["unit_price"] or 0),
             "total": item_total,
+            "cost_price": float(row["cost_price"] or 0),
         })
         
-        # Accumulate total
+        # Accumulate totals
         sales_map[order_id]["total_value"] += item_total
+        sales_map[order_id]["total_cost"] += item_cost
     
     return list(sales_map.values())
 

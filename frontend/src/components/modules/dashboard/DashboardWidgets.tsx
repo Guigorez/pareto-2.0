@@ -315,13 +315,13 @@ export function RetentionChart({ data }: { data: RetentionData }) {
                     </div>
                 </div>
 
-                {/* Simulated Bars */}
+                {/* Simulated Bars - Using deterministic values to avoid hydration mismatch */}
                 <div className="h-32 w-full mt-4 flex items-end justify-between gap-2 px-2">
                     {[1, 2, 3, 4, 5, 6, 7].map((bar, i) => (
                         <div key={i} className="flex gap-1 items-end h-full w-full justify-center">
-                            <div className="w-1.5 bg-blue-400 rounded-t-sm" style={{ height: `${Math.random() * 40 + 20}%` }}></div>
-                            <div className="w-1.5 bg-blue-600 rounded-t-sm" style={{ height: `${Math.random() * 40 + 30}%` }}></div>
-                            <div className="w-1.5 bg-blue-900 rounded-t-sm" style={{ height: `${Math.random() * 30 + 10}%` }}></div>
+                            <div className="w-1.5 bg-blue-400 rounded-t-sm" style={{ height: `${(i * 5 + 20) % 40 + 20}%` }}></div>
+                            <div className="w-1.5 bg-blue-600 rounded-t-sm" style={{ height: `${(i * 7 + 30) % 40 + 30}%` }}></div>
+                            <div className="w-1.5 bg-blue-900 rounded-t-sm" style={{ height: `${(i * 3 + 10) % 30 + 10}%` }}></div>
                         </div>
                     ))}
                 </div>

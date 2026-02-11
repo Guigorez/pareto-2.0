@@ -27,6 +27,7 @@ import {
     DialogClose,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 // --- Helper para Estilos das Colunas ---
 const getColumnStyles = (id: TaskStatus) => {
@@ -383,6 +384,12 @@ export function BoardView({
     const [activeColumn, setActiveColumn] = useState<BoardColumnResponse | null>(null)
     const [columnToDelete, setColumnToDelete] = useState<BoardColumnResponse | null>(null)
     const [taskToDelete, setTaskToDelete] = useState<Task | null>(null)
+    const [isAddColumnOpen, setIsAddColumnOpen] = useState(false)
+    const [newColumnTitle, setNewColumnTitle] = useState('')
+    const [addColumnError, setAddColumnError] = useState(false)
+    const [columnToRename, setColumnToRename] = useState<BoardColumnResponse | null>(null)
+    const [renameColumnTitle, setRenameColumnTitle] = useState('')
+    const [renameColumnError, setRenameColumnError] = useState(false)
 
     // Sincronizar tarefas externas quando elas mudam
     useEffect(() => {
@@ -431,10 +438,21 @@ export function BoardView({
 
     // --- Handlers para Colunas ---
     const handleEditColumn = (column: BoardColumnResponse) => {
-        const newTitle = prompt('Novo título para o quadro:', column.title)
-        if (newTitle && newTitle.trim() && onEditColumn) {
-            onEditColumn(column.id, newTitle.trim())
-        }
+        setColumnToRename(column)
+        setRenameColumnTitle(column.title)
+        setRenameColumnError(false)
+    }
+
+    const closeAddColumnModal = () => {
+        setIsAddColumnOpen(false)
+        setNewColumnTitle('')
+        setAddColumnError(false)
+    }
+
+    const closeRenameColumnModal = () => {
+        setColumnToRename(null)
+        setRenameColumnTitle('')
+        setRenameColumnError(false)
     }
 
     const handleDuplicateColumn = (column: ColumnData) => {
@@ -466,10 +484,9 @@ export function BoardView({
 
     // --- Adicionar Nova Coluna ---
     const handleAddColumn = () => {
-        const title = prompt('Nome do novo quadro:')
-        if (title && title.trim() && onAddColumn) {
-            onAddColumn(title.trim())
-        }
+        setIsAddColumnOpen(true)
+        setNewColumnTitle('')
+        setAddColumnError(false)
     }
 
     function handleDragStart(event: DragStartEvent) {
@@ -651,6 +668,120 @@ export function BoardView({
                         </DialogClose>
                         <Button variant="destructive" onClick={confirmDeleteTask}>
                             Excluir
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={isAddColumnOpen} onOpenChange={(open) => !open && closeAddColumnModal()}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Novo Quadro</DialogTitle>
+                        <DialogDescription>Digite o nome da nova coluna do Kanban.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2">
+                        <Input
+                            value={newColumnTitle}
+                            onChange={(e) => {
+                                setNewColumnTitle(e.target.value)
+                                setAddColumnError(false)
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key !== 'Enter') return
+                                e.preventDefault()
+                                if (!newColumnTitle.trim()) {
+                                    setAddColumnError(true)
+                                    return
+                                }
+                                if (onAddColumn) {
+                                    onAddColumn(newColumnTitle.trim())
+                                }
+                                setIsAddColumnOpen(false)
+                            }}
+                            placeholder="Ex: Em Aprovação"
+                            className={addColumnError ? "border-red-500" : ""}
+                            autoFocus
+                        />
+                        {addColumnError && (
+                            <p className="text-xs text-red-500">Título é obrigatório.</p>
+                        )}
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button variant="outline" onClick={closeAddColumnModal}>
+                                Cancelar
+                            </Button>
+                        </DialogClose>
+                        <Button
+                            onClick={() => {
+                                if (!newColumnTitle.trim()) {
+                                    setAddColumnError(true)
+                                    return
+                                }
+                                if (onAddColumn) {
+                                    onAddColumn(newColumnTitle.trim())
+                                }
+                                closeAddColumnModal()
+                            }}
+                        >
+                            Criar
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!columnToRename} onOpenChange={(open) => !open && closeRenameColumnModal()}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Renomear Quadro</DialogTitle>
+                        <DialogDescription>Atualize o nome da coluna selecionada.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2">
+                        <Input
+                            value={renameColumnTitle}
+                            onChange={(e) => {
+                                setRenameColumnTitle(e.target.value)
+                                setRenameColumnError(false)
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key !== 'Enter') return
+                                e.preventDefault()
+                                if (!renameColumnTitle.trim()) {
+                                    setRenameColumnError(true)
+                                    return
+                                }
+                                if (columnToRename && onEditColumn) {
+                                    onEditColumn(columnToRename.id, renameColumnTitle.trim())
+                                }
+                                setColumnToRename(null)
+                            }}
+                            placeholder="Nome do quadro"
+                            className={renameColumnError ? "border-red-500" : ""}
+                            autoFocus
+                        />
+                        {renameColumnError && (
+                            <p className="text-xs text-red-500">Título é obrigatório.</p>
+                        )}
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button variant="outline" onClick={closeRenameColumnModal}>
+                                Cancelar
+                            </Button>
+                        </DialogClose>
+                        <Button
+                            onClick={() => {
+                                if (!renameColumnTitle.trim()) {
+                                    setRenameColumnError(true)
+                                    return
+                                }
+                                if (columnToRename && onEditColumn) {
+                                    onEditColumn(columnToRename.id, renameColumnTitle.trim())
+                                }
+                                closeRenameColumnModal()
+                            }}
+                        >
+                            Salvar
                         </Button>
                     </DialogFooter>
                 </DialogContent>

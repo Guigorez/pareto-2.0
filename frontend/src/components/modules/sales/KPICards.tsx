@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card"
-import { DashboardKPIs } from "@/types/dashboard"
+import { DashboardKPIs, DailyMetricPoint, KPISeries } from "@/types/dashboard"
 import {
     DollarSign,
     ShoppingBag,
@@ -11,10 +11,13 @@ import {
     Verified
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Area, AreaChart, ResponsiveContainer } from "recharts"
+import { Area, AreaChart, ResponsiveContainer, Tooltip as RechartsTooltip } from "recharts"
 
 interface KPICardsProps {
     data: DashboardKPIs
+    series: KPISeries
+    comparison?: DashboardKPIs
+    comparisonLabel?: string
 }
 
 interface Trend {
@@ -24,17 +27,44 @@ interface Trend {
     neutral?: boolean
 }
 
-// Mock Data generator for sparklines
-const generateMockData = (type: 'up' | 'down' | 'stable') => {
-    const data = []
-    let val = 50
-    for (let i = 0; i < 15; i++) {
-        if (type === 'up') val += Math.random() * 10 - 3
-        else if (type === 'down') val -= Math.random() * 10 - 3
-        else val += Math.random() * 6 - 3
-        data.push({ value: Math.max(10, val) })
+const toChartData = (series: DailyMetricPoint[]) =>
+    series.map((point) => ({ value: point.value, date: point.date }))
+
+const formatSparklineDate = (value: string) => {
+    // Parse date without timezone issues by extracting parts directly
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (match) {
+        const [, year, month, day] = match
+        return `${day}/${month}`
     }
-    return data
+    return value
+}
+
+const buildTrendFromValues = (current: number, previous: number, label: string): Trend => {
+    if (previous === 0 && current === 0) {
+        return { value: 0, label, positive: true, neutral: true }
+    }
+
+    if (previous === 0) {
+        return { value: 100, label, positive: true }
+    }
+
+    const diffPercent = ((current - previous) / previous) * 100
+    const rounded = Math.round(Math.abs(diffPercent) * 10) / 10
+
+    return {
+        value: rounded,
+        label,
+        positive: diffPercent >= 0,
+        neutral: rounded === 0,
+    }
+}
+
+const buildTrendFromSeries = (series: DailyMetricPoint[], label: string): Trend | undefined => {
+    if (!series || series.length < 2) return undefined
+    const current = series[series.length - 1].value
+    const previous = series[series.length - 2].value
+    return buildTrendFromValues(current, previous, label)
 }
 
 function KPICard({
@@ -46,7 +76,8 @@ function KPICard({
     iconBgClass,
     trend,
     chartData,
-    chartColor
+    chartColor,
+    chartValueFormatter,
 }: {
     title: string
     value: React.ReactNode
@@ -57,9 +88,10 @@ function KPICard({
     trend?: Trend
     chartData?: any[]
     chartColor?: string
+    chartValueFormatter?: (value: number) => string
 }) {
     return (
-        <div className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 transition-all duration-300 p-5 relative overflow-hidden">
+        <div className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 transition-all duration-300 p-5 relative overflow-visible">
             <div className="flex justify-between items-start mb-4">
                 <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">{title}</p>
@@ -91,8 +123,8 @@ function KPICard({
                 )}
 
                 {chartData && (
-                    <div className="w-24 h-10 opacity-50">
-                        <ResponsiveContainer width="100%" height="100%">
+                    <div className="w-24 h-10 overflow-visible">
+                        <ResponsiveContainer width="100%" height="100%" className="overflow-visible">
                             <AreaChart data={chartData}>
                                 <Area
                                     type="monotone"
@@ -101,6 +133,32 @@ function KPICard({
                                     fill="transparent"
                                     strokeWidth={2}
                                     dot={false}
+                                />
+                                <RechartsTooltip
+                                    position={{ y: -55 }}
+                                    cursor={{ stroke: chartColor, strokeWidth: 1, strokeDasharray: "3 3" }}
+                                    formatter={(value) => [
+                                        chartValueFormatter
+                                            ? chartValueFormatter(Number(value))
+                                            : Number(value).toLocaleString('pt-BR'),
+                                        ""
+                                    ]}
+                                    labelFormatter={(label, payload) => {
+                                        const entryDate = payload?.[0]?.payload?.date
+                                        return formatSparklineDate(String(entryDate ?? label))
+                                    }}
+                                    contentStyle={{
+                                        backgroundColor: "rgba(15, 23, 42, 0.95)",
+                                        border: "none",
+                                        borderRadius: "8px",
+                                        padding: "8px 10px",
+                                        color: "#fff",
+                                        fontSize: "12px",
+                                        boxShadow: "0 10px 20px rgba(15, 23, 42, 0.35)",
+                                        position: 'relative',
+                                        zIndex: 9999,
+                                    }}
+                                    separator=""
                                 />
                             </AreaChart>
                         </ResponsiveContainer>
@@ -141,9 +199,30 @@ function MarginCard({ value }: { value: number }) {
     )
 }
 
-export function KPICards({ data }: KPICardsProps) {
+export function KPICards({ data, series, comparison, comparisonLabel }: KPICardsProps) {
     const formatCurrency = (value: number) =>
         new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+    const formatNumber = (value: number) =>
+        new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(value)
+
+    const revenueSeries = series?.total_revenue ?? []
+    const ordersSeries = series?.total_orders ?? []
+    const ticketSeries = series?.average_ticket ?? []
+    const costSeries = series?.average_cost ?? []
+
+    const trendLabel = comparisonLabel || "vs. ontem"
+    const revenueTrend = comparison
+        ? buildTrendFromValues(data.total_revenue, comparison.total_revenue, trendLabel)
+        : buildTrendFromSeries(revenueSeries, trendLabel)
+    const ordersTrend = comparison
+        ? buildTrendFromValues(data.total_orders, comparison.total_orders, trendLabel)
+        : buildTrendFromSeries(ordersSeries, trendLabel)
+    const ticketTrend = comparison
+        ? buildTrendFromValues(data.average_ticket, comparison.average_ticket, trendLabel)
+        : buildTrendFromSeries(ticketSeries, trendLabel)
+    const costTrend = comparison
+        ? buildTrendFromValues(data.average_cost, comparison.average_cost, trendLabel)
+        : buildTrendFromSeries(costSeries, trendLabel)
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
@@ -153,9 +232,10 @@ export function KPICards({ data }: KPICardsProps) {
                 icon={DollarSign}
                 iconBgClass="bg-primary/10"
                 iconColorClass="text-primary"
-                trend={{ value: 12.5, label: "vs. ontem", positive: true }}
-                chartData={generateMockData('up')}
+                trend={revenueTrend}
+                chartData={toChartData(revenueSeries)}
                 chartColor="#006dbd"
+                chartValueFormatter={formatCurrency}
             />
 
             <KPICard
@@ -165,9 +245,10 @@ export function KPICards({ data }: KPICardsProps) {
                 icon={ShoppingBag}
                 iconBgClass="bg-primary/10"
                 iconColorClass="text-primary"
-                trend={{ value: 2, label: "pedidos", positive: true }}
-                chartData={generateMockData('up')}
+                trend={ordersTrend}
+                chartData={toChartData(ordersSeries)}
                 chartColor="#006dbd"
+                chartValueFormatter={formatNumber}
             />
 
             <KPICard
@@ -176,9 +257,10 @@ export function KPICards({ data }: KPICardsProps) {
                 icon={ReceiptText}
                 iconBgClass="bg-purple-50 dark:bg-purple-900/20"
                 iconColorClass="text-purple-600 dark:text-purple-400"
-                trend={{ value: 1.2, label: "vs. meta", positive: false }}
-                chartData={generateMockData('down')}
+                trend={ticketTrend}
+                chartData={toChartData(ticketSeries)}
                 chartColor="#A855F7" // Purple 500
+                chartValueFormatter={formatCurrency}
             />
 
             <KPICard
@@ -187,9 +269,10 @@ export function KPICards({ data }: KPICardsProps) {
                 icon={CircleDollarSign}
                 iconBgClass="bg-orange-50 dark:bg-orange-900/20"
                 iconColorClass="text-orange-600 dark:text-orange-400"
-                trend={{ value: 0, label: "", positive: true, neutral: true }}
-                chartData={generateMockData('stable')}
+                trend={costTrend}
+                chartData={toChartData(costSeries)}
                 chartColor="#F97316" // Orange 500
+                chartValueFormatter={formatCurrency}
             />
 
             <MarginCard value={data.gross_margin_percent} />

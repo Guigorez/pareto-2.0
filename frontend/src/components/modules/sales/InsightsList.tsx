@@ -25,11 +25,11 @@ export function InsightsList({ insights }: InsightsListProps) {
 
     const getStyles = (type: string) => {
         switch (type) {
-            case "warning": return "bg-amber-500/10 text-amber-200 border-amber-500/20"
-            case "danger": return "bg-red-500/10 text-red-200 border-red-500/20"
-            case "info": return "bg-sky-500/10 text-sky-200 border-sky-500/20"
-            case "success": return "bg-emerald-500/10 text-emerald-200 border-emerald-500/20"
-            default: return "bg-slate-500/10 text-slate-200"
+            case "warning": return "bg-amber-50 text-amber-800 border-amber-200"
+            case "danger": return "bg-red-50 text-red-800 border-red-200"
+            case "info": return "bg-sky-50 text-sky-800 border-sky-200"
+            case "success": return "bg-emerald-50 text-emerald-800 border-emerald-200"
+            default: return "bg-slate-50 text-slate-800 border-slate-200"
         }
     }
 
