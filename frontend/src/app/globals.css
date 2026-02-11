@@ -144,6 +144,17 @@
     scrollbar-color: hsl(240 5% 85%) transparent;
   }
 
+  /* Prevent zoom on mobile */
+  @media (max-width: 768px) {
+
+    input,
+    select,
+    textarea,
+    button {
+      font-size: 16px !important;
+    }
+  }
+
   /* Custom Scrollbar for Chrome/Safari */
   ::-webkit-scrollbar {
     width: 4px;

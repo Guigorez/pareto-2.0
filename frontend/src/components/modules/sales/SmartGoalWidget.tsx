@@ -2,7 +2,15 @@
 
 import { useSalesForecast } from "@/hooks/use-sales"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Calendar, Loader2, Target, TrendingUp } from "lucide-react"
+import { Calendar, CheckCircle2, HelpCircle, Loader2, Package, Target, TrendingUp } from "lucide-react"
+import { Progress } from "@/components/ui/progress"
+import { Badge } from "@/components/ui/badge"
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { InsightsList } from "./InsightsList"
 import { cn } from "@/lib/utils"
 
@@ -15,8 +23,8 @@ export function SmartGoalWidget({ className }: SmartGoalWidgetProps) {
 
     if (isLoading) {
         return (
-            <Card className={cn("bg-slate-900 text-white border-0 shadow-xl flex items-center justify-center min-h-[300px]", className)}>
-                <Loader2 className="h-8 w-8 text-indigo-400" />
+            <Card className={cn("bg-white border border-slate-200 rounded-xl shadow-sm flex items-center justify-center min-h-[300px]", className)}>
+                <Loader2 className="h-8 w-8 text-indigo-500 animate-spin" />
             </Card>
         )
     }
@@ -24,80 +32,263 @@ export function SmartGoalWidget({ className }: SmartGoalWidgetProps) {
     if (error || !data) return null
 
     const summary = data.summary
-    const realized = summary?.realized_revenue || 0
-    const projected = summary?.projected_revenue || 0
-    const target = summary?.target_revenue || 100000
-    const progress = Math.min((realized / target) * 100, 100)
-    const projectedProgress = Math.min((projected / target) * 100, 100)
+    const monthName = summary?.month_name || ""
+    const daysRemaining = summary?.days_remaining || 0
+
+    // Receita
+    const realizedRevenue = summary?.realized_revenue || 0
+    const projectedRevenue = summary?.projected_revenue || 0
+    const predictedRevenueRemainder = summary?.predicted_revenue_remainder || 0
+    const targetRevenue = summary?.target_revenue || 0
+
+    // Volume (itens)
+    const realizedItems = summary?.realized_items || 0
+    const projectedItems = summary?.projected_items || 0
+    const predictedItemsRemainder = summary?.predicted_items_remainder || 0
+    const targetItems = summary?.target_items || 0
+
+    // Accuracy
+    const accuracy = summary?.accuracy
+    const revAccuracy = accuracy?.revenue_accuracy_pct
+    const itemAccuracy = accuracy?.items_accuracy_pct
+
+    // Recorde do mês
+    const bestMonthRevenue = summary?.best_month_revenue || 0
+    const bestMonthYear = summary?.best_month_year
+    const exceedsRecord = bestMonthRevenue > 0 && projectedRevenue > bestMonthRevenue
+
+    const formatCurrency = (value: number) => {
+        return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+    }
+
+    const formatNumber = (value: number) => {
+        return new Intl.NumberFormat('pt-BR').format(value)
+    }
 
     return (
-        <Card className={cn("bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-900 text-white border-0 shadow-2xl overflow-hidden relative", className)}>
-            {/* Background Decoration */}
-            <div className="absolute top-0 right-0 p-8 opacity-10">
-                <Target className="h-32 w-32 rotate-12" />
-            </div>
-
-            <CardHeader className="relative z-10">
-                <CardTitle className="flex items-center gap-2 text-xl font-semibold text-slate-100">
-                    <Calendar className="h-6 w-6 text-indigo-400" />
-                    Fechamento de Fevereiro
-                </CardTitle>
-                <CardDescription className="text-slate-400">
-                    Projeção inteligente baseada no ritmo atual
-                </CardDescription>
+        <Card className={cn("bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden", className)}>
+            <CardHeader className="pb-2">
+                <div className="flex items-start justify-between">
+                    <div>
+                        <CardTitle className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                            <Calendar className="h-5 w-5 text-indigo-500" />
+                            Gestão de Metas: {monthName}
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <HelpCircle className="h-4 w-4 text-muted-foreground cursor-help" />
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom" className="max-w-xs text-sm">
+                                        <p>
+                                            Resume sua meta mensal vs. projeção de fechamento. Mostra faturamento, volume e a
+                                            precisão da IA para cada métrica.
+                                        </p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        </CardTitle>
+                        <CardDescription className="mt-1 text-slate-500">
+                            Comparativo entre Meta Ativa e Projeção de Fechamento.
+                        </CardDescription>
+                    </div>
+                    {daysRemaining > 0 && (
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
+                            <span>{daysRemaining} dias restantes</span>
+                        </div>
+                    )}
+                </div>
             </CardHeader>
 
-            <CardContent className="relative z-10 space-y-8">
-                <div>
-                    <div className="flex items-end gap-3 mb-2">
-                        <p className="text-4xl font-bold text-indigo-400 tracking-tight">
-                            {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(projected)}
-                        </p>
-                        <div className="flex items-center gap-1 text-sm bg-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded-full mb-1.5 font-medium">
+            <CardContent className="space-y-6">
+                {/* Layout lado a lado: Receita e Volume */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Coluna Receita */}
+                    <div className="space-y-4 p-4 bg-slate-50 rounded-lg border border-slate-100">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-slate-600">
+                                <TrendingUp className="h-4 w-4" />
+                                <span className="text-xs font-semibold uppercase tracking-wider">Receita (Projeção)</span>
+                            </div>
+                            {targetRevenue > 0 && (
+                                <Badge variant="outline" className="text-[10px] uppercase font-bold bg-white">
+                                    Meta: {formatCurrency(targetRevenue)}
+                                </Badge>
+                            )}
+                        </div>
+                        
+                        <div className="space-y-3">
+                            <div>
+                                <p className="text-3xl font-bold text-slate-900">
+                                    {formatCurrency(projectedRevenue)}
+                                </p>
+                                <div className="flex items-center justify-between">
+                                    <p className="text-xs text-slate-500 flex items-center gap-1">
+                                        <span className="inline-block w-2 h-2 rounded-full bg-indigo-500"></span>
+                                        Expectativa de fechamento
+                                    </p>
+                                    {revAccuracy !== null && revAccuracy !== undefined && (
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <div className="flex items-center gap-1 cursor-help">
+                                                        <CheckCircle2 className={cn(
+                                                            "h-3 w-3",
+                                                            revAccuracy > 90 ? "text-emerald-500" : revAccuracy > 70 ? "text-amber-500" : "text-slate-400"
+                                                        )} />
+                                                        <span className="text-[10px] font-bold text-slate-400">
+                                                            {revAccuracy.toFixed(0)}% ACURÁCIA
+                                                        </span>
+                                                    </div>
+                                                </TooltipTrigger>
+                                                <TooltipContent className="bg-slate-900 text-white border-none text-[10px] p-2 max-w-[200px]">
+                                                    <p>Precisão da IA baseada nos últimos {accuracy?.days_evaluated} dias de vendas reais vs. previstas.</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    )}
+                                </div>
+                            </div>
+
+                            {targetRevenue > 0 && (
+                                <div className="space-y-1">
+                                    <Progress 
+                                        value={Math.min(100, (projectedRevenue / targetRevenue) * 100)} 
+                                        className="h-2 bg-slate-200"
+                                    />
+                                    <div className="flex justify-between text-[10px] font-bold">
+                                        <span className={projectedRevenue >= targetRevenue ? "text-emerald-600" : "text-slate-500"}>
+                                            {((projectedRevenue / targetRevenue) * 100).toFixed(1)}% DA META
+                                        </span>
+                                        {projectedRevenue >= targetRevenue && (
+                                            <span className="text-emerald-600">META ALCANÇADA!</span>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                            <div>
+                                <p className="text-xs text-slate-500 mb-1">Realizado</p>
+                                <p className="text-lg font-semibold text-slate-900">
+                                    {formatCurrency(realizedRevenue)}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-xs text-slate-500 mb-1">Tendência</p>
+                                <p className="text-lg font-semibold text-indigo-600">
+                                    +{formatCurrency(predictedRevenueRemainder)}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Coluna Volume */}
+                    <div className="space-y-4 p-4 bg-slate-50 rounded-lg border border-slate-100">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-slate-600">
+                                <Package className="h-4 w-4" />
+                                <span className="text-xs font-semibold uppercase tracking-wider">Volume (Projeção)</span>
+                            </div>
+                            {targetItems > 0 && (
+                                <Badge variant="outline" className="text-[10px] uppercase font-bold bg-white">
+                                    Meta: {formatNumber(targetItems)} un
+                                </Badge>
+                            )}
+                        </div>
+                        
+                        <div className="space-y-3">
+                            <div>
+                                <p className="text-3xl font-bold text-slate-900">
+                                    {formatNumber(projectedItems)}
+                                </p>
+                                <div className="flex items-center justify-between">
+                                    <p className="text-xs text-slate-500 flex items-center gap-1">
+                                        <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                                        Expectativa de fechamento
+                                    </p>
+                                    {itemAccuracy !== null && itemAccuracy !== undefined && (
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <div className="flex items-center gap-1 cursor-help">
+                                                        <CheckCircle2 className={cn(
+                                                            "h-3 w-3",
+                                                            itemAccuracy > 90 ? "text-emerald-500" : itemAccuracy > 70 ? "text-amber-500" : "text-slate-400"
+                                                        )} />
+                                                        <span className="text-[10px] font-bold text-slate-400">
+                                                            {itemAccuracy.toFixed(0)}% ACURÁCIA
+                                                        </span>
+                                                    </div>
+                                                </TooltipTrigger>
+                                                <TooltipContent className="bg-slate-900 text-white border-none text-[10px] p-2 max-w-[200px]">
+                                                    <p>Precisão da IA baseada nos últimos {accuracy?.days_evaluated} dias de vendas reais vs. previstas.</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    )}
+                                </div>
+                            </div>
+
+                            {targetItems > 0 && (
+                                <div className="space-y-1">
+                                    <Progress 
+                                        value={Math.min(100, (projectedItems / targetItems) * 100)} 
+                                        className="h-2 bg-slate-200"
+                                    />
+                                    <div className="flex justify-between text-[10px] font-bold">
+                                        <span className={projectedItems >= targetItems ? "text-emerald-600" : "text-slate-500"}>
+                                            {((projectedItems / targetItems) * 100).toFixed(1)}% DA META
+                                        </span>
+                                        {projectedItems >= targetItems && (
+                                            <span className="text-emerald-600">META ALCANÇADA!</span>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                            <div>
+                                <p className="text-xs text-slate-500 mb-1">Realizado</p>
+                                <p className="text-lg font-semibold text-slate-900">
+                                    {formatNumber(realizedItems)}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-xs text-slate-500 mb-1">Tendência</p>
+                                <p className="text-lg font-semibold text-emerald-600">
+                                    +{formatNumber(predictedItemsRemainder)}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Recorde do mês */}
+                <div className="flex items-center justify-between py-3 border-t border-slate-100">
+                    <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Recorde {monthName}
+                        </span>
+                        <span className="text-sm text-slate-900 font-medium">
+                            {bestMonthRevenue
+                                ? `${formatCurrency(bestMonthRevenue)}${bestMonthYear ? ` (${bestMonthYear})` : ''}`
+                                : "Sem histórico"}
+                        </span>
+                    </div>
+                    
+                    {exceedsRecord && (
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 text-xs font-semibold">
                             <TrendingUp className="h-3 w-3" />
-                            Previsão
+                            Acima do recorde
                         </div>
-                    </div>
-
-                    {/* Barra de Progresso Dupla */}
-                    <div className="space-y-1.5">
-                        <div className="h-3 w-full bg-slate-800 rounded-full overflow-hidden relative">
-                            {/* Projeção (Barra mais clara) */}
-                            <div
-                                className="absolute h-full bg-indigo-500/30 transition-all duration-1000 ease-out"
-                                style={{ width: `${projectedProgress}%` }}
-                            />
-                            {/* Realizado (Barra sólida) */}
-                            <div
-                                className="absolute h-full bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.5)] transition-all duration-1000 ease-out"
-                                style={{ width: `${progress}%` }}
-                            />
-                        </div>
-                        <div className="flex justify-between text-[10px] uppercase tracking-wider font-bold text-slate-500">
-                            <span>Realizado: {progress.toFixed(1)}%</span>
-                            <span>Meta: R$ {new Intl.NumberFormat('pt-BR').format(target)}</span>
-                        </div>
-                    </div>
+                    )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 py-4 border-y border-slate-800/50">
-                    <div className="space-y-1">
-                        <p className="text-xs text-slate-500 uppercase font-bold tracking-widest">Já Realizado</p>
-                        <p className="text-lg font-semibold text-white">
-                            {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(realized)}
-                        </p>
-                    </div>
-                    <div className="space-y-1">
-                        <p className="text-xs text-slate-500 uppercase font-bold tracking-widest">Falta Vender</p>
-                        <p className="text-lg font-semibold text-sky-400">
-                            +{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(summary?.predicted_revenue_remainder || 0)}
-                        </p>
-                    </div>
-                </div>
-
-                {/* Insights Inteligentes integrados */}
+                {/* Insights */}
                 <div className="space-y-3">
-                    <p className="text-xs text-slate-500 uppercase font-bold tracking-widest">Insights da IA</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Insights da IA</p>
                     <InsightsList insights={data.insights} />
                 </div>
             </CardContent>

@@ -32,14 +32,29 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-// Navigation Items Mapping
-const mainNavItems = [
-    { label: "Dashboard", href: "/", icon: LayoutGrid },
-    { label: "Vendas", href: "/sales", icon: Handshake },
-    { label: "Metas", href: "/sales/goals", icon: BarChart2 },
-    { label: "Importação", href: "/purchases", icon: Package },
-    { label: "Tarefas", href: "/tasks", icon: CheckSquare },
-    { label: "Estoque", href: "/sales/inventory", icon: Database },
+// Navigation Groups Configuration
+const navGroups = [
+    {
+        category: null, // Home - sem título
+        items: [
+            { label: "Dashboard", href: "/", icon: LayoutGrid },
+            { label: "Tarefas", href: "/tasks", icon: CheckSquare },
+        ]
+    },
+    {
+        category: "Vendas",
+        items: [
+            { label: "Vendas", href: "/sales", icon: Handshake },
+            { label: "Metas", href: "/sales/goals", icon: BarChart2 },
+            { label: "Estoque", href: "/sales/inventory", icon: Database },
+        ]
+    },
+    {
+        category: "Compras",
+        items: [
+            { label: "Importação", href: "/purchases", icon: Package },
+        ]
+    },
 ]
 
 export function Sidebar() {
@@ -103,15 +118,30 @@ export function Sidebar() {
             {/* Scrollable Content */}
             <div className="flex-1 overflow-y-auto px-2 pt-4 space-y-1 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
 
-                {/* Main Navigation */}
-                <nav className="space-y-1 mb-4">
-                    {mainNavItems.map((item) => (
-                        <NavItem
-                            key={item.href}
-                            item={item}
-                            isActive={isActive(item.href)}
-                            isCollapsed={isCollapsed}
-                        />
+                {/* Main Navigation with Categories */}
+                <nav className="space-y-4">
+                    {navGroups.map((group, groupIndex) => (
+                        <div key={groupIndex} className="space-y-1">
+                            {/* Category Header (only if category exists and not collapsed) */}
+                            {group.category && !isCollapsed && (
+                                <div className="px-3 py-2">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                        {group.category}
+                                    </span>
+                                </div>
+                            )}
+                            {/* Group Items */}
+                            <div className="space-y-0.5">
+                                {group.items.map((item) => (
+                                    <NavItem
+                                        key={item.href}
+                                        item={item}
+                                        isActive={isActive(item.href)}
+                                        isCollapsed={isCollapsed}
+                                    />
+                                ))}
+                            </div>
+                        </div>
                     ))}
                 </nav>
 

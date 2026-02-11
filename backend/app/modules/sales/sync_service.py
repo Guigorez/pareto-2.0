@@ -1,4 +1,5 @@
 import json
+from typing import Optional
 
 from sqlmodel import Session, select
 
@@ -10,7 +11,8 @@ BATCH_SIZE = 1000
 
 class SyncService:
     @staticmethod
-    def sync_historical_sales(session: Session, year: int, erp_session: Session = None):
+    def sync_historical_sales(session: Session, year: int, erp_session: Optional[Session] = None):
+
         """
         Sincroniza vendas de um ano específico do ERP legado para o banco local.
         Processa em memória, mas salva em lotes para evitar sobrecarga.
@@ -47,11 +49,16 @@ class SyncService:
             # Serialize JSON
             items_json = json.dumps(sale_data["items"], default=str)
 
+            # Calculate total items count (sum of quantities)
+            items_count = sum(item.get("quantity", 0) for item in sale_data.get("items", []))
+
             if existing:
                 # Update fields
                 existing.total_value = sale_data["total_value"]
+                existing.total_cost = sale_data.get("total_cost", 0.0)
                 existing.status = sale_data["status"]
                 existing.items = items_json
+                existing.items_count = items_count
                 existing.channel = sale_data["channel"]
                 session.add(existing)
             else:
@@ -60,9 +67,11 @@ class SyncService:
                     erp_order_id=sale_data["erp_order_id"],
                     issue_date=sale_data["issue_date"],
                     total_value=sale_data["total_value"],
+                    total_cost=sale_data.get("total_cost", 0.0),
                     channel=sale_data["channel"],
                     status=sale_data["status"],
                     items=items_json,
+                    items_count=items_count,
                 )
                 session.add(new_sale)
 

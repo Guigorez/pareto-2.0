@@ -210,8 +210,9 @@ export default function InventoryPage() {
                                         <XAxis dataKey="name" />
                                         <YAxis yAxisId="left" />
                                         <Tooltip
-                                            formatter={(value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)}
+                                            formatter={(value: any) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)}
                                         />
+
                                         <Bar yAxisId="left" dataKey="value" name="Valor em Estoque (R$)" fill="#4f46e5" barSize={40} radius={[4, 4, 0, 0]} />
                                     </ComposedChart>
                                 </ResponsiveContainer>

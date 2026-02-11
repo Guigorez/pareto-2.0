@@ -15,6 +15,8 @@ import {
     TableRow
 } from "@/components/ui/table"
 import { useInventory } from "@/hooks/use-inventory"
+import { saveGoal, useGoalByPeriod } from "@/hooks/use-sales"
+import { getPeriodsForMonth } from "@/lib/date-utils"
 
 interface OverviewPageProps {
     params: Promise<{
@@ -32,12 +34,16 @@ interface Product {
 
 export default function OverviewPage({ params }: OverviewPageProps) {
     const { period } = use(params)
+    const weeks = useMemo(() => getPeriodsForMonth(period), [period])
+    const weekCount = weeks.length || 4
     const router = useRouter()
-    const { data: inventoryItems } = useInventory(500)
+    const { data: inventoryItems, isLoading: inventoryLoading } = useInventory(500)
+    const { data: savedGoalData, isLoading: goalLoading } = useGoalByPeriod(period)
 
-    const [selectedMonth, setSelectedMonth] = useState(period || "janeiro-2026")
+    const [selectedMonth, setSelectedMonth] = useState(period || "")
     const [monthlyGoals, setMonthlyGoals] = useState<Record<string, number>>({})
     const [weeklyPrices, setWeeklyPrices] = useState<Record<string, number[]>>({})
+    const [isSaving, setIsSaving] = useState(false)
 
     // Transform inventory data
     const products: Product[] = useMemo(() => {
@@ -51,8 +57,29 @@ export default function OverviewPage({ params }: OverviewPageProps) {
         }))
     }, [inventoryItems])
 
-    // Load Data
+    // Load Data - Hybrid Logic
     useEffect(() => {
+        // Priority 1: API Data
+        if (savedGoalData && savedGoalData.products && savedGoalData.products.length > 0) {
+            const goals: Record<string, number> = {}
+            const prices: Record<string, number[]> = {}
+            
+            savedGoalData.products.forEach((p: any) => {
+                const pid = p.material_id.toString()
+                goals[pid] = p.target_volume
+                if (p.weekly_config && Array.isArray(p.weekly_config)) {
+                    prices[pid] = p.weekly_config.map((w: any) => w.price)
+                }
+            })
+            
+            setMonthlyGoals(goals)
+            if (Object.keys(prices).length > 0) {
+                setWeeklyPrices(prices)
+            }
+            return
+        }
+
+        // Priority 2: LocalStorage
         const raw = localStorage.getItem(`salesGoals_${period}`)
         if (!raw) return
         try {
@@ -63,34 +90,80 @@ export default function OverviewPage({ params }: OverviewPageProps) {
         } catch {
             // ignore
         }
-    }, [period])
+    }, [savedGoalData, period])
+
+    const isLoading = inventoryLoading || goalLoading
 
     // Calculations
     const activeProducts = products.filter(p => (monthlyGoals[p.id] || 0) > 0)
-
     const totalVolume = Object.values(monthlyGoals).reduce((a, b) => a + b, 0)
 
-    const totalRevenue = activeProducts.reduce((acc, product) => {
-        const volume = monthlyGoals[product.id] || 0
-        // Calculate average price derived from weekly prices (or use base calc)
-        // For simplicity in overview, we can sum (weeklyVolume * weeklyPrice)
-        // Re-distribute volume logic locally or simplified:
+    const totalRevenue = useMemo(() => {
+        return activeProducts.reduce((acc, product) => {
+            const volume = monthlyGoals[product.id] || 0
+            const prices = weeklyPrices[product.id] || []
+            const base = Math.floor(volume / weekCount)
+            const remainder = volume % weekCount
 
-        const prices = weeklyPrices[product.id] || []
-        // Distribution Logic (same as weekly page)
-        const weekCount = 4
-        const base = Math.floor(volume / weekCount)
-        const remainder = volume % weekCount
+            let productRevenue = 0
+            for (let i = 0; i < weekCount; i++) {
+                const qty = i === weekCount - 1 ? base + remainder : base
+                const price = prices[i] || 0
+                productRevenue += qty * price
+            }
+            return acc + productRevenue
+        }, 0)
+    }, [activeProducts, monthlyGoals, weeklyPrices, weekCount])
 
-        let productRevenue = 0
-        for (let i = 0; i < weekCount; i++) {
-            const qty = i === weekCount - 1 ? base + remainder : base
-            const price = prices[i] || 0
-            productRevenue += qty * price
+    const handleConfirm = async () => {
+        setIsSaving(true)
+        try {
+            const productsPayload = activeProducts.map(p => {
+                const volume = monthlyGoals[p.id] || 0
+                const prices = weeklyPrices[p.id] || []
+                
+                const base = Math.floor(volume / weekCount)
+                const remainder = volume % weekCount
+                
+                const weeklyConfig = []
+                for (let i = 0; i < weekCount; i++) {
+                    weeklyConfig.push({
+                        week: i + 1,
+                        volume: i === weekCount - 1 ? base + remainder : base,
+                        price: prices[i] || 0
+                    })
+                }
+
+                return {
+                    material_id: parseInt(p.id),
+                    product_code: p.sku,
+                    product_name: p.name,
+                    target_volume: volume,
+                    weekly_config: weeklyConfig
+                }
+            })
+
+            await saveGoal(period, productsPayload, "active")
+            localStorage.removeItem(`salesGoals_${period}`)
+            router.push("/sales/goals")
+        } catch (error) {
+            console.error("Failed to save goal", error)
+            alert("Erro ao salvar meta. Tente novamente.")
+        } finally {
+            setIsSaving(false)
         }
+    }
 
-        return acc + productRevenue
-    }, 0)
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center h-96">
+                <div className="text-center space-y-3">
+                    <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
+                    <p className="text-muted-foreground text-sm">Carregando resumo...</p>
+                </div>
+            </div>
+        )
+    }
 
     return (
         <div className="space-y-6 max-w-[1400px] mx-auto py-8 px-6">
@@ -104,12 +177,16 @@ export default function OverviewPage({ params }: OverviewPageProps) {
                     </p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => router.push(`/sales/goals/${period}/weekly`)}>
+                    <Button variant="outline" disabled={isSaving} onClick={() => router.push(`/sales/goals/${period}/weekly`)}>
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Voltar e Editar
                     </Button>
-                    <Button className="bg-emerald-600 hover:bg-emerald-700">
-                        Confirmar Meta
+                    <Button 
+                        className="bg-emerald-600 hover:bg-emerald-700 font-bold shadow-md"
+                        onClick={handleConfirm}
+                        disabled={isSaving}
+                    >
+                        {isSaving ? "Salvando..." : "Confirmar Meta"}
                     </Button>
                 </div>
             </div>
@@ -188,7 +265,6 @@ export default function OverviewPage({ params }: OverviewPageProps) {
                             {activeProducts.map((product) => {
                                 const volume = monthlyGoals[product.id] || 0
                                 const prices = weeklyPrices[product.id] || []
-                                const weekCount = 4
                                 const base = Math.floor(volume / weekCount)
                                 const remainder = volume % weekCount
                                 let revenue = 0

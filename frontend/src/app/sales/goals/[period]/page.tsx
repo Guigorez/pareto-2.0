@@ -17,6 +17,7 @@ import {
     TableRow
 } from "@/components/ui/table"
 import { useInventory } from "@/hooks/use-inventory"
+import { useGoalByPeriod, saveGoal } from "@/hooks/use-sales"
 
 interface Product {
     id: string
@@ -35,8 +36,10 @@ interface GoalsPageProps {
 export default function GoalsPage({ params }: GoalsPageProps) {
     const { period } = use(params)
     const router = useRouter()
-    const { data: inventoryItems, isLoading, error } = useInventory(500)
-    const [selectedMonth, setSelectedMonth] = useState(period || "janeiro-2026")
+    const { data: inventoryItems, isLoading: inventoryLoading, error: inventoryError } = useInventory(500)
+    const { data: savedGoalData, isLoading: goalLoading, error: goalError } = useGoalByPeriod(period)
+    
+    const [selectedMonth, setSelectedMonth] = useState(period || "")
     const [monthlyGoals, setMonthlyGoals] = useState<Record<string, number>>({})
     const [searchTerm, setSearchTerm] = useState("")
     const [page, setPage] = useState(1)
@@ -56,7 +59,18 @@ export default function GoalsPage({ params }: GoalsPageProps) {
 
     // Load saved goals on mount/change of month
     useEffect(() => {
-        const saved = localStorage.getItem(`salesGoals_${selectedMonth}`)
+        // First priority: Data from API
+        if (savedGoalData && savedGoalData.products && savedGoalData.products.length > 0) {
+            const goals: Record<string, number> = {}
+            savedGoalData.products.forEach((p: any) => {
+                goals[p.material_id.toString()] = p.target_volume
+            })
+            setMonthlyGoals(goals)
+            return
+        }
+
+        // Second priority: localStorage (unsaved changes in current wizard session)
+        const saved = localStorage.getItem(`salesGoals_${period}`)
         if (saved) {
             try {
                 const parsed = JSON.parse(saved)
@@ -66,11 +80,10 @@ export default function GoalsPage({ params }: GoalsPageProps) {
             } catch (e) {
                 console.error("Failed to parse saved goals", e)
             }
-        } else {
-            // Reset if no saved data found for this month (optional, depends on UX)
-            setMonthlyGoals({})
         }
-    }, [selectedMonth])
+    }, [savedGoalData, period])
+
+    const isLoading = inventoryLoading || goalLoading
 
     const filteredProducts = useMemo(() => {
         const term = searchTerm.trim().toLowerCase()
@@ -88,13 +101,38 @@ export default function GoalsPage({ params }: GoalsPageProps) {
         setMonthlyGoals(prev => ({ ...prev, [productId]: value }))
     }
 
-    const handleContinue = () => {
-        const payload = {
-            selectedMonth,
-            monthlyGoals,
+    const [isSaving, setIsSaving] = useState(false)
+
+    const handleContinue = async () => {
+        setIsSaving(true)
+        try {
+            // Prepare draft payload
+            const activeProducts = products.filter(p => (monthlyGoals[p.id] || 0) > 0)
+            const productsPayload = activeProducts.map(p => ({
+                material_id: parseInt(p.id),
+                product_code: p.sku,
+                product_name: p.name,
+                target_volume: monthlyGoals[p.id] || 0,
+                weekly_config: [] // No weekly config yet
+            }))
+
+            // Save to DB as draft
+            await saveGoal(period, productsPayload, "draft")
+
+            // Also save to localStorage for wizard state
+            const payload = {
+                selectedMonth,
+                monthlyGoals,
+            }
+            localStorage.setItem(`salesGoals_${selectedMonth}`, JSON.stringify(payload))
+            router.push(`/sales/goals/${selectedMonth}/weekly`)
+        } catch (error) {
+            console.error("Failed to save draft goal", error)
+            // Continue anyway as localStorage is the primary wizard state
+            router.push(`/sales/goals/${selectedMonth}/weekly`)
+        } finally {
+            setIsSaving(false)
         }
-        localStorage.setItem(`salesGoals_${selectedMonth}`, JSON.stringify(payload))
-        router.push(`/sales/goals/${selectedMonth}/weekly`)
     }
 
     if (isLoading) {
@@ -108,12 +146,12 @@ export default function GoalsPage({ params }: GoalsPageProps) {
         )
     }
 
-    if (error) {
+    if (inventoryError || goalError) {
         return (
             <div className="flex items-center justify-center h-96">
                 <Card className="border-red-200 bg-red-50 max-w-md">
                     <CardContent className="p-6 text-center space-y-3">
-                        <p className="text-red-600 font-medium">Erro ao carregar estoque</p>
+                        <p className="text-red-600 font-medium">Erro ao carregar dados</p>
                         <p className="text-sm text-red-500">Verifique a conexão com o backend.</p>
                         <Button variant="outline" size="sm" onClick={() => router.push("/sales/goals")}>
                             Voltar para Lista
@@ -239,8 +277,8 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                                 Proxima
                             </Button>
                         </div>
-                        <Button size="sm" disabled={selectedCount === 0} onClick={handleContinue}>
-                            Continuar para Meta Semanal
+                        <Button size="sm" disabled={selectedCount === 0 || isSaving} onClick={handleContinue}>
+                            {isSaving ? "Salvando rascunho..." : "Continuar para Meta Semanal"}
                         </Button>
                     </div>
                 </CardContent>

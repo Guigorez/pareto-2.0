@@ -1,17 +1,19 @@
 'use client'
 
 import { useSearchParams } from "next/navigation"
-import { useSalesDashboard, useSalesForecast, useSalesTopProducts } from "@/hooks/use-sales"
+import { endOfMonth, isSameDay, startOfMonth, subMonths } from "date-fns"
+import { useSalesDashboard } from "@/hooks/use-sales"
 import { KPICards } from "@/components/modules/sales/KPICards"
 import { ProductRankingTable } from "@/components/modules/sales/ProductRankingTable"
 import { ChannelChart } from "@/components/modules/sales/ChannelChart"
 import { SalesForecastChart } from "@/components/modules/sales/SalesForecastChart"
-import { InsightsList } from "@/components/modules/sales/InsightsList"
-import { ParetoChart } from "@/components/modules/sales/ParetoChart"
+import { ProductTrendCard } from "@/components/modules/sales/ProductTrendCard"
+import { ElasticityCard } from "@/components/modules/sales/ElasticityCard"
 import { Loader2, AlertCircle, ListOrdered, TrendingUp, BarChart3, LayoutGrid } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { SmartGoalWidget } from "@/components/modules/sales/SmartGoalWidget"
+import { ForecastAccuracyChart } from "@/components/modules/sales/ForecastAccuracyChart"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 
 export default function SalesPage() {
@@ -22,8 +24,21 @@ export default function SalesPage() {
     const endDate = searchParams.get('end_date') ? new Date(searchParams.get('end_date')!) : undefined
 
     const { data, isLoading, error } = useSalesDashboard({ startDate, endDate })
-    const { data: forecastData } = useSalesForecast()
-    const { data: topProducts, isLoading: isLoadingPareto } = useSalesTopProducts()
+    const today = new Date()
+    const isCurrentMonth = Boolean(
+        startDate &&
+        endDate &&
+        isSameDay(startDate, startOfMonth(today)) &&
+        isSameDay(endDate, endOfMonth(today))
+    )
+    const previousMonth = subMonths(today, 1)
+    const previousMonthStart = startOfMonth(previousMonth)
+    const previousMonthEnd = endOfMonth(previousMonth)
+    const { data: previousMonthData } = useSalesDashboard({
+        startDate: previousMonthStart,
+        endDate: previousMonthEnd,
+        enabled: isCurrentMonth,
+    })
 
     if (isLoading) {
         return (
@@ -56,7 +71,12 @@ export default function SalesPage() {
 
                 <TabsContent value="operacao" className="space-y-4 animate-in fade-in-50 duration-500">
                     {/* KPIs Operacionais */}
-                    <KPICards data={data.kpis} />
+                    <KPICards
+                        data={data.kpis}
+                        series={data.kpi_series}
+                        comparison={isCurrentMonth ? previousMonthData?.kpis : undefined}
+                        comparisonLabel={isCurrentMonth ? "vs. mês anterior" : "vs. ontem"}
+                    />
 
                     {/* Content Grid (Focado em Gestão) */}
                     <div className="grid gap-6 grid-cols-1 xl:grid-cols-3">
@@ -91,35 +111,30 @@ export default function SalesPage() {
                         <SmartGoalWidget />
                     </div>
 
-                    {/* Row 1: Forecast & Insights */}
+                    {/* Row 1: Forecast & Accuracy */}
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                         {/* Coluna 1 e 2: Previsão */}
                         <div className="col-span-1 lg:col-span-2">
                             <SalesForecastChart />
                         </div>
 
-                        {/* Coluna 3: Insights */}
+                        {/* Coluna 3: Acurácia */}
                         <div className="col-span-1">
-                            <Card className="h-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl">
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2 text-lg font-bold">
-                                        <LayoutGrid className="h-5 w-5 text-primary" />
-                                        Alertas & Oportunidades
-                                    </CardTitle>
-                                    <CardDescription>Smart Insights detectados pela IA</CardDescription>
-                                </CardHeader>
-                                <CardContent>
-                                    <InsightsList insights={forecastData?.insights} />
-                                </CardContent>
-                            </Card>
+                            <ForecastAccuracyChart />
                         </div>
+                    </div>
 
-                        {/* Row 2: Pareto (Full Width) */}
-                        <div className="col-span-1 lg:col-span-3">
-                            <ParetoChart data={topProducts} isLoading={isLoadingPareto} />
+                    {/* Row 2: Tendencias & Elasticidade */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                        <div className="col-span-1 lg:col-span-2">
+                             <ProductTrendCard />
+                        </div>
+                        <div className="col-span-1">
+                            <ElasticityCard />
                         </div>
                     </div>
                 </TabsContent>
+
             </Tabs>
         </div>
     )

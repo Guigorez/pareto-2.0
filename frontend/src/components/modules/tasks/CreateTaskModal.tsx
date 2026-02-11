@@ -79,6 +79,7 @@ export function CreateTaskModal({
     defaultTeamId = 'team_default'
 }: CreateTaskModalProps) {
     const [title, setTitle] = useState('')
+    const [titleError, setTitleError] = useState(false)
     const [status, setStatus] = useState<TaskStatus>(initialStatus)
     const [dueDate, setDueDate] = useState<Date | undefined>(new Date())
     const [assignees, setAssignees] = useState<User[]>([])
@@ -96,6 +97,7 @@ export function CreateTaskModal({
     const [newSubtaskTitle, setNewSubtaskTitle] = useState('')
     const [attachments, setAttachments] = useState<Attachment[]>([])
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const titleInputRef = useRef<HTMLInputElement>(null)
 
     // Pré-preencher formulário quando editando uma tarefa existente
     useEffect(() => {
@@ -120,6 +122,7 @@ export function CreateTaskModal({
         } else {
             // Reset para valores default quando criando nova tarefa
             setTitle('')
+            setTitleError(false)
             setStatus(initialStatus)
             setDueDate(new Date())
             setAssignees([])
@@ -137,6 +140,7 @@ export function CreateTaskModal({
 
     const resetForm = () => {
         setTitle('')
+        setTitleError(false)
         setStatus(initialStatus)
         setDueDate(new Date())
         setAssignees([])
@@ -154,7 +158,8 @@ export function CreateTaskModal({
 
     const handleCreate = () => {
         if (!title.trim()) {
-            // Focus on title input
+            setTitleError(true)
+            titleInputRef.current?.focus()
             return
         }
 
@@ -318,12 +323,22 @@ export function CreateTaskModal({
                 {/* Title Input */}
                 <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800">
                     <Input
+                        ref={titleInputRef}
                         value={title}
-                        onChange={(e) => setTitle(e.target.value)}
+                        onChange={(e) => {
+                            setTitle(e.target.value)
+                            if (titleError) setTitleError(false)
+                        }}
                         placeholder="Nome da tarefa..."
-                        className="text-lg font-semibold border-none shadow-none p-0 h-auto focus-visible:ring-0 bg-transparent placeholder:text-gray-400"
+                        className={cn(
+                            "text-lg font-semibold border-none shadow-none p-0 h-auto focus-visible:ring-0 bg-transparent placeholder:text-gray-400",
+                            titleError ? "text-red-600 placeholder:text-red-300" : ""
+                        )}
                         autoFocus
                     />
+                    {titleError && (
+                        <p className="text-xs text-red-500 mt-2">Título é obrigatório.</p>
+                    )}
                 </div>
 
                 {/* Form Content */}

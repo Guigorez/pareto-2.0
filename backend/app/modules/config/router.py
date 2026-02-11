@@ -1,0 +1,28 @@
+from typing import List, Optional
+from fastapi import APIRouter, Depends
+from sqlmodel import Session, select
+from app.core.database import get_session
+from app.modules.config.models import AppConfig
+
+router = APIRouter()
+
+@router.get("/", response_model=List[AppConfig])
+def get_all_config(session: Session = Depends(get_session)):
+    return session.exec(select(AppConfig)).all()
+
+@router.get("/{key}", response_model=Optional[AppConfig])
+def get_config(key: str, session: Session = Depends(get_session)):
+    config = session.exec(select(AppConfig).where(AppConfig.key == key)).first()
+    return config
+
+@router.post("/")
+def set_config(config: AppConfig, session: Session = Depends(get_session)):
+    existing = session.exec(select(AppConfig).where(AppConfig.key == config.key)).first()
+    if existing:
+        existing.value = config.value
+        existing.description = config.description
+        session.add(existing)
+    else:
+        session.add(config)
+    session.commit()
+    return {"message": "Config updated", "key": config.key}

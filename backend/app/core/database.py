@@ -103,12 +103,42 @@ async def init_db():
     from sqlmodel import SQLModel
     from app.modules.tasks.models import Task, CalendarEvent
     from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
-    
+    from app.modules.sales.models import Sale, DailySummary, SmartGoal, ForecastSnapshot, GoalProduct  # noqa: F401
+    from app.modules.config.models import AppConfig
+
     async with async_engine.begin() as conn:
         # Create DeclarativeBase tables
         await conn.run_sync(Base.metadata.create_all)
         # Create SQLModel tables (for tasks module)
         await conn.run_sync(SQLModel.metadata.create_all)
+
+        if settings.DATABASE_URL.startswith("sqlite:///"):
+            result = await conn.exec_driver_sql("PRAGMA table_info(sales)")
+            existing_columns = {row[1] for row in result.fetchall()}
+            if "total_cost" not in existing_columns:
+                await conn.exec_driver_sql(
+                    "ALTER TABLE sales ADD COLUMN total_cost REAL DEFAULT 0.0"
+                )
+
+    # Seed Initial Config
+    async with async_session_factory() as session:
+        from sqlmodel import select
+        
+        initial_configs = [
+            {"key": "taxes_percent", "value": "0.108", "description": "Impostos (ex: 10.8%)"},
+            {"key": "fees_percent", "value": "0.15", "description": "Taxas Adicionais (ex: 15%)"},
+            {"key": "marketing_percent", "value": "0.196", "description": "Custo de Marketing (ex: 19.6%)"},
+            {"key": "fixed_cost_unit", "value": "5.0", "description": "Custo Fixo por Unidade (R$)"},
+            {"key": "freight_unit", "value": "8.91", "description": "Frete Médio por Unidade (R$)"},
+        ]
+        
+        for cfg in initial_configs:
+            stmt = select(AppConfig).where(AppConfig.key == cfg["key"])
+            res = await session.execute(stmt)
+            if not res.scalars().first():
+                session.add(AppConfig(**cfg))
+        
+        await session.commit()
 
 
 # =============================================================================
@@ -268,5 +298,5 @@ def get_erp_session():
     DEPRECATED: Use read_erp_polars() for analytics queries.
     Kept for legacy route compatibility during migration.
     """
-    with Session(erp_engine) as session:
+    with SQLModelSession(erp_engine) as session:
         yield session

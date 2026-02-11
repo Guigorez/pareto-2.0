@@ -51,6 +51,18 @@ class DashboardKPIs(BaseModel):
     gross_margin_percent: float
 
 
+class DailyMetricPoint(BaseModel):
+    date: datetime
+    value: float
+
+
+class KPISeries(BaseModel):
+    total_revenue: List[DailyMetricPoint]
+    total_orders: List[DailyMetricPoint]
+    average_ticket: List[DailyMetricPoint]
+    average_cost: List[DailyMetricPoint]
+
+
 class ProductPerformance(BaseModel):
     product_name: str
     orders_count: int
@@ -66,9 +78,50 @@ class ChannelPerformance(BaseModel):
     share_percent: float
 
 
+class ProductTrendItem(BaseModel):
+    product_name: str
+    current_revenue: float
+    previous_revenue: float
+    revenue_delta_percent: float
+    current_share_percent: float
+    previous_share_percent: float
+    share_delta_percent: float
+    current_items: int
+    previous_items: int
+    margin_percent: float
+    series: List["ProductTrendPoint"]
+
+
+class ProductTrendPoint(BaseModel):
+    date: date
+    revenue: float
+    items: int
+
+
+class ElasticityPoint(BaseModel):
+    week_start: date
+    revenue: float
+    orders: int
+    items: int
+    avg_ticket: float
+
+
+class ElasticitySummary(BaseModel):
+    ticket_change_percent: float
+    volume_change_percent: float
+    correlation: float
+    interpretation: str
+
+
+class ElasticityResponse(BaseModel):
+    series: List[ElasticityPoint]
+    summary: ElasticitySummary
+
+
 class DashboardResponse(BaseModel):
     kpis: DashboardKPIs
     top_products: List[ProductPerformance]
     channel_performance: List[ChannelPerformance]
+    kpi_series: KPISeries
 
     model_config = ConfigDict(from_attributes=True)

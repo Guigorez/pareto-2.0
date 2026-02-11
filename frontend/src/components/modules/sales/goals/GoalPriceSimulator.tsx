@@ -14,8 +14,10 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
+import { useFinancialConfigs } from "@/hooks/use-app-config"
 import {
     Check,
+
     AlertTriangle,
     TrendingUp,
     TrendingDown,
@@ -51,8 +53,10 @@ export function GoalPriceSimulator({
     onSave
 }: GoalPriceSimulatorProps) {
     const [price, setPrice] = useState(currentPrice)
+    const configs = useFinancialConfigs()
 
     // Reset price when opening
+
     useEffect(() => {
         setPrice(currentPrice)
     }, [currentPrice, isOpen])
@@ -72,12 +76,13 @@ export function GoalPriceSimulator({
     // --- DRE Logic (Right Column) ---
     const financial = useMemo(() => {
         const cmv = 139.20
-        const taxesPct = 0.108
-        const mktPct = 0.196
-        const freight = 8.91
-        const fixedCosts = 5.00
+        const taxesPct = configs.taxes_percent
+        const mktPct = configs.marketing_percent
+        const freight = configs.freight_unit
+        const fixedCosts = configs.fixed_cost_unit
 
         const taxesVal = price * taxesPct
+
         const mktVal = price * mktPct
 
         const totalCost = cmv + taxesVal + mktVal + freight + fixedCosts
@@ -271,11 +276,12 @@ export function GoalPriceSimulator({
 
                                 <div className="space-y-1.5 pl-3 border-l-2 border-slate-100">
                                     {[
-                                        { label: "(-) Impostos (10.8%)", value: financial.taxesVal },
-                                        { label: "(-) Marketing (19.6%)", value: financial.mktVal },
+                                        { label: `(-) Impostos (${(configs.taxes_percent * 100).toFixed(1)}%)`, value: financial.taxesVal },
+                                        { label: `(-) Marketing (${(configs.marketing_percent * 100).toFixed(1)}%)`, value: financial.mktVal },
                                         { label: "(-) CMV (Produto)", value: financial.cmv },
                                         { label: "(-) Custos Fixos & Frete", value: financial.freight + financial.fixedCosts },
                                     ].map((item, idx) => (
+
                                         <div key={idx} className="flex justify-between text-[11px] group">
                                             <span className="text-slate-500 group-hover:text-slate-700 transition-colors">{item.label}</span>
                                             <span className="text-red-500 font-medium tabular-nums group-hover:bg-red-50 px-1 rounded transition-colors text-right">

@@ -1,20 +1,79 @@
+from datetime import date, timedelta
+from typing import Optional
+
 from app.modules.sales.schemas import (
     ChannelPerformance,
     DashboardKPIs,
     DashboardResponse,
+    DailyMetricPoint,
+    KPISeries,
 )
 
 
 class SalesAnalyticsService:
     @staticmethod
+    def build_kpi_series(
+        sales_data: list, start_date: date, end_date: date
+    ) -> KPISeries:
+        daily_totals = {}
+        daily_costs = {}
+        daily_orders = {}
+
+        for sale in sales_data:
+            sale_date = sale.date.date() if hasattr(sale.date, "date") else sale.date
+            if sale_date not in daily_totals:
+                daily_totals[sale_date] = 0.0
+                daily_costs[sale_date] = 0.0
+                daily_orders[sale_date] = 0
+            daily_totals[sale_date] += sale.total_value
+            daily_costs[sale_date] += getattr(sale, "total_cost", 0.0)
+            daily_orders[sale_date] += 1
+
+        total_revenue_series = []
+        total_orders_series = []
+        average_ticket_series = []
+        average_cost_series = []
+
+        current = start_date
+        while current <= end_date:
+            revenue = float(daily_totals.get(current, 0.0))
+            cost = float(daily_costs.get(current, 0.0))
+            orders = int(daily_orders.get(current, 0))
+            avg_ticket = revenue / orders if orders > 0 else 0.0
+            avg_cost = cost / orders if orders > 0 else 0.0
+
+            from datetime import datetime
+            current_datetime = datetime.combine(current, datetime.min.time())
+            total_revenue_series.append(DailyMetricPoint(date=current_datetime, value=round(revenue, 2)))
+            total_orders_series.append(DailyMetricPoint(date=current_datetime, value=orders))
+            average_ticket_series.append(DailyMetricPoint(date=current_datetime, value=round(avg_ticket, 2)))
+            average_cost_series.append(DailyMetricPoint(date=current_datetime, value=round(avg_cost, 2)))
+
+            current += timedelta(days=1)
+
+        return KPISeries(
+            total_revenue=total_revenue_series,
+            total_orders=total_orders_series,
+            average_ticket=average_ticket_series,
+            average_cost=average_cost_series,
+        )
+    @staticmethod
     def get_dashboard_metrics(
-        sales_data: list, top_products_data: list = None
+        sales_data: list,
+        top_products_data: Optional[list] = None,
+        kpi_series: Optional[KPISeries] = None,
     ) -> DashboardResponse:
         """
         Recebe lista de vendas (para KPIs e Gráficos) e lista de Top Produtos (já agregada).
         """
         # 1. Verificar se há dados
         if not sales_data and not top_products_data:
+            empty_series = KPISeries(
+                total_revenue=[],
+                total_orders=[],
+                average_ticket=[],
+                average_cost=[],
+            )
             return DashboardResponse(
                 kpis=DashboardKPIs(
                     total_revenue=0.0,
@@ -25,13 +84,12 @@ class SalesAnalyticsService:
                 ),
                 top_products=[],
                 channel_performance=[],
+                kpi_series=kpi_series or empty_series,
             )
 
         # 2. Calcular KPIs Gerais
         total_revenue = sum(sale.total_value for sale in sales_data)
-        # Nota: Por enquanto não temos custo real na query do repository, assumindo 0 ou estimativa se necessário.
-        # Para evitar erros, vamos zerar custo se não tiver atributo (SaleBase atual não tem cost na query simplificada)
-        total_cost = 0.0
+        total_cost = sum(getattr(sale, "total_cost", 0.0) for sale in sales_data)
 
         total_orders = len(sales_data)
         average_ticket = total_revenue / total_orders if total_orders > 0 else 0
@@ -96,4 +154,10 @@ class SalesAnalyticsService:
             kpis=kpis,
             top_products=top_products,
             channel_performance=channel_performance,
+            kpi_series=kpi_series or KPISeries(
+                total_revenue=[],
+                total_orders=[],
+                average_ticket=[],
+                average_cost=[],
+            ),
         )
