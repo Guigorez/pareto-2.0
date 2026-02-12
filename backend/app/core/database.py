@@ -104,6 +104,7 @@ async def init_db():
     from app.modules.tasks.models import Task, CalendarEvent
     from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
     from app.modules.sales.models import Sale, DailySummary, SmartGoal, ForecastSnapshot, GoalProduct  # noqa: F401
+    from app.modules.refunds.models import Refund  # noqa: F401
     from app.modules.config.models import AppConfig
 
     async with async_engine.begin() as conn:

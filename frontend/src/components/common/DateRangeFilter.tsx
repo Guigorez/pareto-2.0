@@ -84,63 +84,65 @@ export function DateRangeFilter() {
 
     return (
         <div className="flex items-center gap-2">
-            <div className="flex items-center bg-[#f1efea] rounded-md border border-slate-200/50 p-1">
+            <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-1 shadow-sm h-9">
                 <Button
                     variant="ghost"
                     size="sm"
                     onClick={setToday}
                     className={cn(
-                        "h-7 text-xs font-medium px-3 transition-all duration-200 rounded-sm",
+                        "h-7 text-xs font-semibold px-3 transition-all duration-200 rounded-md",
                         isToday
-                            ? "bg-white text-primary rounded-sm shadow-none"
-                            : "text-slate-500 hover:text-primary hover:bg-transparent"
+                            ? "bg-slate-50 dark:bg-slate-700 text-[#276ba1] dark:text-blue-400 shadow-inner"
+                            : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50/50 dark:hover:bg-slate-700/50"
                     )}
                 >
                     Hoje
                 </Button>
-                {!isToday && !isYesterday && <div className="h-3 w-px bg-slate-200 mx-0.5" />}
+                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
                 <Button
                     variant="ghost"
                     size="sm"
                     onClick={setYesterday}
                     className={cn(
-                        "h-7 text-xs font-medium px-3 transition-all duration-200 rounded-sm",
+                        "h-7 text-xs font-semibold px-3 transition-all duration-200 rounded-md",
                         isYesterday
-                            ? "bg-white text-primary rounded-sm shadow-none"
-                            : "text-slate-500 hover:text-primary hover:bg-transparent"
+                            ? "bg-slate-50 dark:bg-slate-700 text-[#276ba1] dark:text-blue-400 shadow-inner"
+                            : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50/50 dark:hover:bg-slate-700/50"
                     )}
                 >
                     Ontem
                 </Button>
-                {!isYesterday && !isCurrentMonth && <div className="h-3 w-px bg-slate-200 mx-0.5" />}
+                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
                 <Button
                     variant="ghost"
                     size="sm"
                     onClick={setMonth}
                     className={cn(
-                        "h-7 text-xs font-medium px-3 transition-all duration-200 rounded-sm",
+                        "h-7 text-xs font-semibold px-3 transition-all duration-200 rounded-md",
                         isCurrentMonth
-                            ? "bg-white text-primary rounded-sm shadow-none"
-                            : "text-slate-500 hover:text-primary hover:bg-transparent"
+                            ? "bg-slate-50 dark:bg-slate-700 text-[#276ba1] dark:text-blue-400 shadow-inner"
+                            : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50/50 dark:hover:bg-slate-700/50"
                     )}
                 >
                     Mês Atual
                 </Button>
             </div>
 
-            <div className="flex items-center bg-[#f1efea] rounded-md border border-slate-200/50 p-1">
+            <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-1 shadow-sm h-9">
                 <Popover>
                     <PopoverTrigger asChild>
                         <Button
                             id="date"
+                            variant="ghost"
                             className={cn(
-                                "h-7 w-fit min-w-[140px] justify-start text-left font-medium bg-white text-primary hover:bg-white/90 transition-colors px-3 rounded-sm shadow-none",
+                                "h-7 w-fit min-w-[145px] justify-start text-left font-semibold hover:bg-slate-50/50 dark:hover:bg-slate-700/50 transition-colors px-3 rounded-md",
+                                isToday || isYesterday || isCurrentMonth ? "text-slate-500" : "text-[#276ba1] dark:text-blue-400 bg-slate-50 dark:bg-slate-700 shadow-inner",
                                 !date && "text-muted-foreground"
                             )}
                         >
-                            <CalendarIcon className="mr-2 h-3.5 w-3.5 text-primary/70" />
+                            <CalendarIcon className="mr-2 h-3.5 w-3.5 opacity-70" />
                             {date?.from ? (
-                                <span className="text-primary font-medium text-[11px]">
+                                <span className="text-[11px]">
                                     {date.to ? (
                                         <>
                                             {format(date.from, "dd/MM", { locale: ptBR })} -{" "}
@@ -151,11 +153,11 @@ export function DateRangeFilter() {
                                     )}
                                 </span>
                             ) : (
-                                <span className="text-slate-400 text-xs">Selecione um período</span>
+                                <span className="text-slate-400 text-[11px]">Selecione um período</span>
                             )}
                         </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="end">
+                    <PopoverContent className="w-auto p-0 rounded-lg shadow-xl border-slate-200 dark:border-slate-700" align="end">
                         <Calendar
                             initialFocus
                             mode="range"

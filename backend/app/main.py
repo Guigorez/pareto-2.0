@@ -121,6 +121,7 @@ from app.modules.inventory.sync_router import router as inventory_sync_router
 from app.modules.sales.router import router as sales_router
 from app.modules.sales.sync_router import router as sync_router
 from app.modules.tasks.router import router as tasks_router
+from app.modules.refunds.router import router as refunds_router
 from app.modules.config.router import router as config_router
 
 app.include_router(
@@ -140,4 +141,7 @@ app.include_router(
 )
 app.include_router(
     tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"]
+)
+app.include_router(
+    refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"]
 )

@@ -39,6 +39,7 @@ export function SecondaryHeader() {
     const isDashboard = pathname === '/'
     const isHome = pathname === '/' || pathname === '/home'
     const isGoals = pathname.startsWith('/sales/goals')
+    const isRefunds = pathname === '/sales/refunds'
 
     const activeTab = searchParams.get('tab') || 'operacao'
     const taskTab = searchParams.get('tab') || 'tarefa'
@@ -69,7 +70,7 @@ export function SecondaryHeader() {
         }
     }
 
-    if (isHome || isGoals) {
+    if (isHome || isGoals || isRefunds) {
         return (
             <div className={cn(
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
