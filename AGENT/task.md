@@ -1,0 +1,56 @@
+# Task: Analyze Inventory Module
+
+- [x] **Research**: Locate and analyze the `Inventory` (Estoque) frontend page. <!-- id: 83 -->
+- [x] **Research**: Study backend `inventory` models and service. <!-- id: 84 -->
+- [x] **Research**: Identify hardcoded values in the Inventory module. <!-- id: 85 -->
+- [x] Verificar mecanismo de Sincronização
+    - [x] Identificar: Agendado via APScheduler (Sales: 08:00, 14:00, 17:30, 23:59)
+    - [x] Estoque: **AGENDADO** (08:05, 14:05, 17:35, 00:15) - 5min após vendas.
+- [x] Análise da Aba Analytics (Estoque)
+    - [x] Identificar gráficos: ABC (Valor), Scatter (Giro x Margem)
+- [ ] Análise da Aba Analytics (Estoque)
+    - [x] Identificar gráficos: ABC (Valor), Scatter (Giro x Margem)
+- [ ] Análise da Aba Analytics (Estoque)
+    - [x] Identificar gráficos: ABC (Valor), Scatter (Giro x Margem)
+- [x] Análise da Aba Analytics (Estoque)
+    - [x] Identificar gráficos: ABC (Valor), Scatter (Giro x Margem)
+- [x] Análise da Aba Analytics (Estoque)
+    - [x] Identificar gráficos: ABC (Valor), Scatter (Giro x Margem)
+    - [x] Diagnóstico: **RESOLVIDO** 🩹. Corrigido bug de correspondência de nomes. Backend agora usa ID (Code) para garantir 100% de match.
+- [x] Debugging: Loading Infinito "Carregando estoque..."
+    - [x] Verificar Frontend: Loading state correto.
+    - [x] Verificar Backend: Gargalo de performance (ORM overhead em 14k vendas).
+    - [x] Correção: Implementado `get_raw_sales_data` (SQL direto) para reduzir tempo de resposta.
+- [ ] Debugging: Server Crash (Connection Refused / 500 Error)
+    - [x] Verificar sintaxe: Erro `NameError: List not defined` em `router.py` (CORRIGIDO).
+    - [x] Diagnóstico 500: Erro `NameError: name 'text' is not defined` em `analytics_service.py`.
+    - [x] Correção: Adicionado `from sqlalchemy import text` em `analytics_service.py`.
+    - [x] Reiniciar servidor (Ação do Usuário/Automática).
+    - [x] Refatorar tabela de produtos (padrão Ranking)
+    - [x] Refinar aba de Analytics e gráficos
+- [ ] **Advanced Analytics & Insights (3rd Act)**
+    - [ ] **Backend Implementation**
+        - [ ] GMROI Calculation (Margin / Avg Cost)
+        - [ ] Sell-Through Rate (Sold / (Sold + Current))
+        - [ ] Lost Sales Estimate (Stockouts)
+        - [ ] Aging Inventory (Buckets 0-30, 31-90, etc.)
+        - [ ] Price Elasticity Simulator Logic
+    - [ ] **Frontend Implementation**
+        - [ ] Component: `GMROIGauge`
+        - [ ] Component: `SellThroughChart`
+        - [ ] Component: `LostSalesCard`
+        - [ ] Component: `AgingInventoryChart`
+        - [ ] Component: `PriceElasticitySimulator`
+    - [ ] **Integration**
+        - [ ] Connect new Analytics API to Frontend
+    - [x] Identificar propósito e redundância: Simulator (Calc Rápida), EOQ (Útil, param fixos), Histórico (MORTA/Redundante com Sales)
+    - [x] Verificar fonte de dados: Simulator (Vivo), EOQ (Vivo), Histórico (Revivido com dados reais de 30d)
+- [/] Integração de dados reais no Estoque
+    - [x] Backend: Calcular `sales_period` (giro 30d)
+    - [x] Frontend:- [x] Implementar Insights de Produto (Sugestões 2 e 3)
+    - [x] Componente: Termômetro de Saúde (Cobertura)
+    - [x] Lógica: Status do Ciclo de Vida (Aceleração/Declínio)
+- [x] Inteligência de Recompra (Importação)
+    - [x] Algoritmo "Vale a pena?": Cruzar ABC + Tendência + Margem
+    - [x] Calculadora "Quando comprar?": Previsão de Ruptura - Lead Time (60d)
+- [x] **Documentation**: Create `inventory_module_analysis.md` context document. <!-- id: 86 -->

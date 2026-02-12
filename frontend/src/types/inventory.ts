@@ -11,4 +11,21 @@ export interface InventoryItem {
     abc?: 'A' | 'B' | 'C'
     dailySales?: number
     leadTime?: number
+    coverage?: number
+    trend?: number[]
+}
+
+export interface GlobalKPI {
+    value: number
+    unit: string
+    trend: number
+    status: "good" | "neutral" | "bad"
+}
+
+export interface InventoryAnalytics {
+    gmroi: GlobalKPI
+    sell_through_rate: GlobalKPI
+    opportunity_cost: number
+    aging_breakdown: Record<string, number>
+    stock_coverage: number
 }

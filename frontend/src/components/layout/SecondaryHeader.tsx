@@ -33,11 +33,12 @@ export function SecondaryHeader() {
     const { isCollapsed } = useSidebar()
     const [isSyncing, setIsSyncing] = useState(false)
 
-    const isHome = pathname === '/' || pathname === '/home'
-    const isGoals = pathname.startsWith('/sales/goals')
+    const isInventory = pathname === '/sales/inventory'
     const isSales = pathname === '/sales'
     const isTasks = pathname.startsWith('/tasks')
     const isDashboard = pathname === '/'
+    const isHome = pathname === '/' || pathname === '/home'
+    const isGoals = pathname.startsWith('/sales/goals')
 
     const activeTab = searchParams.get('tab') || 'operacao'
     const taskTab = searchParams.get('tab') || 'tarefa'
@@ -78,8 +79,11 @@ export function SecondaryHeader() {
         )
     }
 
-    // Clean header for Sales
-    if (isSales) {
+    // Clean header for Sales & Inventory
+    if (isSales || isInventory) {
+        const defaultTab = isSales ? 'operacao' : 'catalog'
+        const currentActiveTab = searchParams.get('tab') || defaultTab
+
         return (
             <div className={cn(
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
@@ -87,28 +91,57 @@ export function SecondaryHeader() {
             )}>
                 <div className="flex items-center gap-8 h-full">
                     <div className="h-full flex items-center gap-8">
-                        <button
-                            onClick={() => handleTabChange('operacao')}
-                            className={cn(
-                                "h-full px-1 text-sm font-medium transition-all duration-300 relative",
-                                activeTab === 'operacao'
-                                    ? "text-primary border-b-2 border-primary"
-                                    : "text-slate-400 hover:text-slate-600"
-                            )}
-                        >
-                            Operacional
-                        </button>
-                        <button
-                            onClick={() => handleTabChange('estrategia')}
-                            className={cn(
-                                "h-full px-1 text-sm font-medium transition-all duration-300 relative",
-                                activeTab === 'estrategia'
-                                    ? "text-primary border-b-2 border-primary"
-                                    : "text-slate-400 hover:text-slate-600"
-                            )}
-                        >
-                            Estratégico
-                        </button>
+                        {isSales ? (
+                            <>
+                                <button
+                                    onClick={() => handleTabChange('operacao')}
+                                    className={cn(
+                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        currentActiveTab === 'operacao'
+                                            ? "text-primary border-b-2 border-primary"
+                                            : "text-slate-400 hover:text-slate-600"
+                                    )}
+                                >
+                                    Operacional
+                                </button>
+                                <button
+                                    onClick={() => handleTabChange('estrategia')}
+                                    className={cn(
+                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        currentActiveTab === 'estrategia'
+                                            ? "text-primary border-b-2 border-primary"
+                                            : "text-slate-400 hover:text-slate-600"
+                                    )}
+                                >
+                                    Estratégico
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <button
+                                    onClick={() => handleTabChange('catalog')}
+                                    className={cn(
+                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        currentActiveTab === 'catalog'
+                                            ? "text-primary border-b-2 border-primary"
+                                            : "text-slate-400 hover:text-slate-600"
+                                    )}
+                                >
+                                    Catálogo
+                                </button>
+                                <button
+                                    onClick={() => handleTabChange('analytics')}
+                                    className={cn(
+                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        currentActiveTab === 'analytics'
+                                            ? "text-primary border-b-2 border-primary"
+                                            : "text-slate-400 hover:text-slate-600"
+                                    )}
+                                >
+                                    Analytics
+                                </button>
+                            </>
+                        )}
                     </div>
 
                     <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 mx-1" />
