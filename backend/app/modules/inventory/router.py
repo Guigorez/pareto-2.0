@@ -1,13 +1,155 @@
-from typing import List
-
+from datetime import date, timedelta
+import json
+from typing import List, Dict
 from fastapi import APIRouter, Depends, Query
-from sqlmodel import Session, select
+from sqlmodel import Session, select, func
+from sqlalchemy import text
 
 from app.core.database import get_session
 from app.modules.inventory.models import Inventory
-from app.modules.inventory.schemas import InventoryItem
+from app.modules.inventory.schemas import InventoryItem, InventoryAnalytics, GlobalKPI
+from app.modules.sales.analytics_service import AnalyticsService
+from app.modules.sales.models import Sale
 
 router = APIRouter()
+
+
+@router.get("/analytics", response_model=InventoryAnalytics)
+def get_inventory_analytics(session: Session = Depends(get_session)):
+    """
+    Calculates advanced retail analytics (GMROI, Sell-Through, etc.).
+    """
+    end_date = date.today()
+    start_date = end_date - timedelta(days=30)
+    
+    # 1. Global Sales Metics (for GMROI)
+    # Fast aggregation via SQL
+    sales_totals = session.exec(
+        select(func.sum(Sale.total_value), func.sum(Sale.total_cost))
+        .where(Sale.issue_date >= start_date)
+    ).first()
+    
+    total_revenue = sales_totals[0] or 0.0
+    total_cogs = sales_totals[1] or 0.0
+    
+    # 2. Inventory Valuation
+    # Sum of (quantity * cost_price)
+    inv_totals = session.exec(
+        select(func.sum(Inventory.quantity), func.sum(Inventory.quantity * Inventory.cost_price))
+    ).first()
+    
+    total_stock_units = inv_totals[0] or 0.0
+    total_stock_cost = inv_totals[1] or 0.0
+    
+    # --- METRIC 1: GMROI ---
+    # Formula: (Revenue - COGS) / Avg Inventory Cost
+    # We use current inventory cost as proxy for avg
+    gross_margin = total_revenue - total_cogs
+    gmroi_val = 0.0
+    if total_stock_cost > 0:
+        gmroi_val = gross_margin / total_stock_cost
+        
+    gmroi_status = "neutral"
+    if gmroi_val > 2.5: gmroi_status = "good"
+    elif gmroi_val < 1.0: gmroi_status = "bad"
+    
+    # 3. Product-Level Analysis (Aging, Sell-Through, Opportunity)
+    # Need item-level sales velocity
+    raw_sales = AnalyticsService.get_raw_sales_data(session, start_date, end_date)
+    
+    sales_velocity = {} # code -> qty
+    item_revenue = {}   # code -> revenue (estimated)
+    
+    total_units_sold = 0.0
+    
+    for row in raw_sales:
+        try:
+            # row: (issue_date, items_json)
+            items = json.loads(row[1]) if isinstance(row[1], str) else row[1]
+            if not items: continue
+            
+            for item in items:
+                qty = float(item.get("quantity") or 0)
+                price = float(item.get("price") or 0)
+                total_units_sold += qty
+                
+                code = item.get("code")
+                if code:
+                    try:
+                        code_int = int(code)
+                        sales_velocity[code_int] = sales_velocity.get(code_int, 0) + qty
+                        item_revenue[code_int] = item_revenue.get(code_int, 0) + (qty * price)
+                    except: pass
+        except: continue
+
+    # --- METRIC 2: Sell-Through Rate ---
+    # Units Sold / (Units Sold + Current Stock)
+    sell_through_val = 0.0
+    beginning_inv = total_units_sold + total_stock_units
+    if beginning_inv > 0:
+        sell_through_val = (total_units_sold / beginning_inv) * 100
+        
+    sell_through_status = "neutral"
+    if sell_through_val > 70: sell_through_status = "good" # High turnover
+    elif sell_through_val < 30: sell_through_status = "bad" # Overstock
+    
+    # --- METRIC 3 & 4: Aging & Opportunity Cost ---
+    aging_breakdown = {
+        "0-30d": 0.0,
+        "31-90d": 0.0,
+        "91-180d": 0.0,
+        "180d+": 0.0
+    }
+    opportunity_cost = 0.0
+    
+    # Fetch all inventory items to classify
+    all_inventory = session.exec(select(Inventory)).all()
+    
+    for item in all_inventory:
+        # Calculate Days of Inventory (DOI)
+        monthly_sales = sales_velocity.get(item.material_id, 0)
+        daily_sales = monthly_sales / 30.0
+        
+        stock_val = item.quantity * item.cost_price
+        
+        # Aging Logic
+        if daily_sales > 0:
+            doi = item.quantity / daily_sales
+        else:
+            doi = 999 # Infinite/Dead stock
+            
+        if doi <= 30: aging_breakdown["0-30d"] += stock_val
+        elif doi <= 90: aging_breakdown["31-90d"] += stock_val
+        elif doi <= 180: aging_breakdown["91-180d"] += stock_val
+        else: aging_breakdown["180d+"] += stock_val
+        
+        # Opportunity Cost Logic (Stockout)
+        if item.quantity <= 0 and monthly_sales > 0:
+            # It's selling but we have 0.
+            # Estimate 7 days of lost sales
+            avg_price = 0
+            if monthly_sales > 0:
+                avg_price = item_revenue.get(item.material_id, 0) / monthly_sales
+            
+            # If we don't have price from sales, use cost * 1.5 (markup estimate)
+            if avg_price == 0: avg_price = item.cost_price * 1.5
+            
+            lost_rev = (daily_sales * avg_price) * 7 # 7 days estimate
+            opportunity_cost += lost_rev
+
+    # --- METRIC 5: Stock Coverage (Global Average) ---
+    global_coverage = 0.0
+    total_daily_sales = total_units_sold / 30.0
+    if total_daily_sales > 0:
+        global_coverage = total_stock_units / total_daily_sales
+
+    return InventoryAnalytics(
+        gmroi=GlobalKPI(value=round(gmroi_val, 2), unit="x", status=gmroi_status),
+        sell_through_rate=GlobalKPI(value=round(sell_through_val, 1), unit="%", status=sell_through_status),
+        opportunity_cost=round(opportunity_cost, 2),
+        aging_breakdown={k: round(v, 2) for k, v in aging_breakdown.items()},
+        stock_coverage=round(global_coverage, 1)
+    )
 
 
 @router.get("/", response_model=List[InventoryItem])
@@ -28,9 +170,95 @@ def get_inventory(
     query = select(Inventory).where(Inventory.quantity > 0).order_by(Inventory.quantity.desc()).limit(limit)
     results = session.exec(query).all()
     
+    # Enrich with Sales Data (Last 30 days)
+    # This allows checking "Dead Stock" vs "Active Stock"
+    end_date = date.today()
+    start_date = end_date - timedelta(days=30)
+    
+    # Fetch sales for period to calculate velocity
+    # We use the analytics service to get cached sales
+    # OPTIMIZATION: Use raw data fetch to avoid ORM overhead for 14k+ rows
+    raw_sales_rows = AnalyticsService.get_raw_sales_data(session, start_date, end_date)
+    
+    # Aggregate sales quantity by product Material ID (Code) and Name
+    sales_map_by_id = {}
+    sales_map_by_name = {}
+    
+    # Initialize trend maps
+    trend_map_by_id = {}
+    trend_map_by_name = {}
+    
+    for row in raw_sales_rows:
+        try:
+            # row is tuple: (issue_date, items_json)
+            # SQLAlchemy returns date as string or object depending on driver? 
+            # In SQLite with raw SQL, it might be string. Let's handle both.
+            r_date = row[0]
+            r_items = row[1]
+            
+            if isinstance(r_date, str):
+                # Simple parse YYYY-MM-DD
+                try:
+                    sale_date = date.fromisoformat(r_date)
+                except:
+                    continue
+            else:
+                sale_date = r_date
+
+            items = json.loads(r_items) if isinstance(r_items, str) else r_items
+            if not items: continue
+            
+            for item in items:
+                qty = float(item.get("quantity") or 0)
+                
+                # 1. Match by ID (Code) - Preferred
+                code = item.get("code")
+                if code:
+                    try:
+                        code_int = int(code)
+                        sales_map_by_id[code_int] = sales_map_by_id.get(code_int, 0) + qty
+                        
+                        if code_int not in trend_map_by_id:
+                            trend_map_by_id[code_int] = {}
+                        trend_map_by_id[code_int][sale_date] = trend_map_by_id[code_int].get(sale_date, 0) + qty
+                    except:
+                        pass
+
+                # 2. Match by Name - Fallback
+                name = (item.get("name") or "").strip().upper()
+                if name:
+                    sales_map_by_name[name] = sales_map_by_name.get(name, 0) + qty
+                    
+                    if name not in trend_map_by_name:
+                        trend_map_by_name[name] = {}
+                    trend_map_by_name[name][sale_date] = trend_map_by_name[name].get(sale_date, 0) + qty
+        except:
+            continue
+
+    # Prepare date range for trend (last 30 days)
+    date_range = [start_date + timedelta(days=x) for x in range((end_date - start_date).days + 1)]
+
     # Map to Schema
     inventory_items = []
     for item in results:
+        # Strategy: Try ID first, then Name
+        sales_qty = 0
+        product_trend_map = {}
+
+        if item.material_id in sales_map_by_id:
+            sales_qty = sales_map_by_id[item.material_id]
+            product_trend_map = trend_map_by_id.get(item.material_id, {})
+        else:
+            # Fallback to Name
+            product_name_key = (item.product_name or "").strip().upper()
+            sales_qty = sales_map_by_name.get(product_name_key, 0)
+            product_trend_map = trend_map_by_name.get(product_name_key, {})
+        
+        # Build Trend List (ordered by date)
+        trend_list = []
+        for d in date_range:
+            trend_list.append(product_trend_map.get(d, 0.0))
+        
         inventory_items.append(InventoryItem(
             material_id=item.material_id,
             product_name=item.product_name,
@@ -39,7 +267,8 @@ def get_inventory(
             quantity=item.quantity,
             reserved=item.reserved,
             cost_price=item.cost_price,
-            sales_period=0  # Placeholder
+            sales_period=sales_qty,  # Real sales volume in last 30d
+            trend=trend_list         # Real daily sales trend
         ))
         
     return inventory_items

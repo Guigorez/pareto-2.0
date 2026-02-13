@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from typing import Any, Dict, List, Tuple
 
 from sqlmodel import Session, select
+from sqlalchemy import text
 
 from app.modules.sales.models import Sale
 from app.modules.config.models import AppConfig
@@ -48,6 +49,19 @@ class AnalyticsService:
             Sale.issue_date >= start_date, Sale.issue_date <= end_date
         )
         return session.exec(query).all()
+
+    @staticmethod
+    def get_raw_sales_data(
+        session: Session, start_date: date, end_date: date
+    ) -> List[Tuple[Any, ...]]:
+        """
+        High-performance fetch for large datasets.
+        Returns tuples (issue_date, items_json) instead of Pydantic models.
+        Bypasses ORM overhead.
+        """
+        statement = text("SELECT issue_date, items FROM sales WHERE issue_date >= :start_date AND issue_date <= :end_date")
+        result = session.execute(statement, {"start_date": start_date, "end_date": end_date})
+        return result.fetchall()
 
     @staticmethod
     def get_top_products(

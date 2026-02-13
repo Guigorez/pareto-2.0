@@ -6,6 +6,15 @@ from app.modules.config.models import AppConfig
 
 router = APIRouter()
 
+@router.get("/erp-meta")
+def get_erp_metadata():
+    """
+    Fetch ERP Database Schema (Tables & Columns).
+    Read-only operation on SQL Server.
+    """
+    from app.modules.config.meta_service import get_database_schema
+    return get_database_schema()
+
 @router.get("/", response_model=List[AppConfig])
 def get_all_config(session: Session = Depends(get_session)):
     return session.exec(select(AppConfig)).all()
