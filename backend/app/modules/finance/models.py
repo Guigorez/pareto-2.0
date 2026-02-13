@@ -1,35 +1,41 @@
 from datetime import date, datetime
-from decimal import Decimal
-from enum import Enum
 from typing import Optional
+from enum import Enum
+from sqlmodel import Field, SQLModel, Text
 
-from sqlalchemy import DECIMAL, Date, DateTime, String, func
-from sqlalchemy import Enum as SQLEnum
-from sqlalchemy.orm import Mapped, mapped_column
+class PostingType(str, Enum):
+    PAYABLE = "payable"
+    RECEIVABLE = "receivable"
 
-from app.core.database import Base
+class PostingStatus(str, Enum):
+    PENDING = "pending"
+    PAID = "paid"
+    OVERDUE = "overdue"
 
+class FinancialPosting(SQLModel, table=True):
+    __tablename__ = "financial_postings"
 
-class TransactionKind(str, Enum):
-    INCOME = "INCOME"
-    EXPENSE = "EXPENSE"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    type: str = Field(index=True)
+    title: str = Field(index=True)
+    category: str = Field(index=True)
+    due_date: date = Field(index=True)
+    payment_date: Optional[date] = Field(default=None)
+    amount: float = Field(default=0.0)
+    status: str = Field(default="pending", index=True)
+    
+    # Payment details
+    barcode: Optional[str] = Field(default=None)
+    beneficiary: str
+    
+    # Additional info
+    observation: Optional[str] = Field(default=None, sa_type=Text)
+    # Stored as JSON string: [{"name": "file.pdf", "url": "..."}]
+    attachments: str = Field(default="[]", sa_type=Text)
 
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
-class TransactionStatus(str, Enum):
-    PENDING = "PENDING"
-    PAID = "PAID"
-
-
-class Transaction(Base):
-    __tablename__ = "transactions"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    title: Mapped[str] = mapped_column(String, index=True)
-    amount: Mapped[Decimal] = mapped_column(DECIMAL(10, 2))
-    kind: Mapped[TransactionKind] = mapped_column(SQLEnum(TransactionKind))
-    status: Mapped[TransactionStatus] = mapped_column(
-        SQLEnum(TransactionStatus), default=TransactionStatus.PENDING
-    )
-    due_date: Mapped[date] = mapped_column(Date)
-    payment_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # Recurrence
+    recurrence_id: Optional[str] = Field(default=None, index=True) # UUID string
+    recurrence_period: Optional[str] = Field(default=None) # 'monthly', etc.

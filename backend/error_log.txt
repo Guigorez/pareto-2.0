@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "C:\Users\clara\OneDrive\Documentos\Pareto ERP\backend\debug_500.py", line 45, in debug_inventory_endpoint
+    raw_sales_rows = AnalyticsService.get_raw_sales_data(session, start_date, end_date)
+  File "C:\Users\clara\OneDrive\Documentos\Pareto ERP\backend\app\modules\sales\analytics_service.py", line 61, in get_raw_sales_data
+    statement = text("SELECT issue_date, items FROM sales WHERE issue_date >= :start_date AND issue_date <= :end_date")
+                ^^^^
+NameError: name 'text' is not defined. Did you mean: 'next'?

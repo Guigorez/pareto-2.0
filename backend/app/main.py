@@ -145,3 +145,9 @@ app.include_router(
 app.include_router(
     refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"]
 )
+
+# Purchase Module
+from app.modules.purchase.router import router as purchase_router
+app.include_router(
+    purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"]
+)

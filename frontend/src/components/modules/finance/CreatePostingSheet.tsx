@@ -1,0 +1,349 @@
+import {
+    Sheet,
+    SheetContent,
+} from "@/components/ui/sheet";
+import { FinancialPosting, PostingCreate, PostingType } from "@/types/finance";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import {
+    X,
+    Plus,
+    QrCode,
+    CloudUpload,
+    Check,
+    Calendar as CalendarIcon,
+    AlertCircle
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useForm, Controller } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useCreatePosting } from "@/hooks/use-finance";
+import { toast } from "sonner";
+import { useState } from "react";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+
+interface CreatePostingSheetProps {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}
+
+const createPostingSchema = z.object({
+    type: z.enum(["payable", "receivable"]),
+    title: z.string().min(1, "Título é obrigatório"),
+    category: z.string().min(1, "Categoria é obrigatória"),
+    due_date: z.string().min(1, "Data de vencimento é obrigatória"),
+    amount: z.string().min(1, "Valor é obrigatório"),
+    beneficiary: z.string().min(1, "Favorecido é obrigatório"),
+    barcode: z.string().optional(),
+    observation: z.string().optional(),
+    is_recurrent: z.boolean().default(false),
+    recurrence_count: z.string().optional(),
+    recurrence_period: z.string().default("monthly"),
+});
+
+type CreatePostingForm = z.infer<typeof createPostingSchema>;
+
+export function CreatePostingSheet({
+    open,
+    onOpenChange,
+}: CreatePostingSheetProps) {
+    const { mutateAsync: createPosting, isPending } = useCreatePosting();
+    const [selectedType, setSelectedType] = useState<"payable" | "receivable">("payable");
+
+    const form = useForm<CreatePostingForm>({
+        resolver: zodResolver(createPostingSchema),
+        defaultValues: {
+            type: "payable",
+            title: "",
+            category: "",
+            due_date: format(new Date(), "yyyy-MM-dd"),
+            amount: "",
+            beneficiary: "",
+            observation: "",
+            is_recurrent: false,
+            recurrence_count: "1",
+            recurrence_period: "monthly",
+        },
+    });
+
+    const onSubmit = async (data: CreatePostingForm) => {
+        try {
+            const cleanAmount = data.amount.replace(/\./g, "").replace(",", ".");
+            const amountFloat = parseFloat(cleanAmount);
+
+            if (isNaN(amountFloat)) {
+                toast.error("Valor inválido");
+                return;
+            }
+
+            const payload: PostingCreate = {
+                type: data.type as PostingType,
+                title: data.title,
+                category: data.category,
+                due_date: data.due_date,
+                amount: amountFloat,
+                beneficiary: data.beneficiary,
+                barcode: data.barcode || undefined,
+                observation: data.observation || undefined,
+                recurrence: data.is_recurrent ? {
+                    count: parseInt(data.recurrence_count || "1"),
+                    period: data.recurrence_period,
+                } : undefined,
+                attachments: []
+            };
+
+            await createPosting(payload);
+            toast.success("Lançamento criado com sucesso!");
+            form.reset();
+            onOpenChange(false);
+        } catch (error) {
+            toast.error("Erro ao criar lançamento");
+            console.error(error);
+        }
+    };
+
+    const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>, onChange: (value: string) => void) => {
+        let value = e.target.value.replace(/\D/g, "");
+        if (!value) return onChange("");
+        value = (parseInt(value) / 100).toFixed(2) + "";
+        value = value.replace(".", ",");
+        value = value.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+        onChange(value);
+    };
+
+    const PRIMARY_COLOR = "#13ec5b";
+
+    return (
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="w-full max-w-sm bg-white dark:bg-[#102216] shadow-2xl p-0 border-none flex flex-col focus:ring-0 outline-none overflow-hidden"
+            >
+                {/* Header */}
+                <div className="px-6 pt-10 pb-4 flex items-center justify-between shrink-0">
+                    <h1 className="text-xl font-bold text-gray-900 dark:text-white">Novo Lançamento</h1>
+                    <button
+                        onClick={() => onOpenChange(false)}
+                        className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
+                    >
+                        <X size={20} className="text-gray-500 dark:text-gray-400" />
+                    </button>
+                </div>
+
+                {/* Type Selection Tabs */}
+                <div className="px-6 pb-6 shrink-0">
+                    <div className="bg-gray-100 dark:bg-gray-800 p-1 rounded-lg flex">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSelectedType("receivable");
+                                form.setValue("type", "receivable");
+                            }}
+                            className={cn(
+                                "flex-1 py-1.5 text-xs font-semibold rounded-md transition-all h-8 flex items-center justify-center",
+                                selectedType === "receivable"
+                                    ? "bg-white dark:bg-gray-700 text-green-600 dark:text-primary shadow-sm border border-gray-200 dark:border-gray-600"
+                                    : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                            )}
+                        >
+                            ENTRADA
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSelectedType("payable");
+                                form.setValue("type", "payable");
+                            }}
+                            className={cn(
+                                "flex-1 py-1.5 text-xs font-semibold rounded-md transition-all h-8 flex items-center justify-center",
+                                selectedType === "payable"
+                                    ? "bg-white dark:bg-gray-700 text-red-600 dark:text-red-400 shadow-sm border border-gray-200 dark:border-gray-600"
+                                    : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                            )}
+                        >
+                            SAÍDA
+                        </button>
+                    </div>
+                </div>
+
+                {/* Form Content */}
+                <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col min-h-0">
+                    <div className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
+                        {/* Section: Descrição */}
+                        <section>
+                            <h2 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4">Descrição</h2>
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Título</label>
+                                    <input
+                                        className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3"
+                                        placeholder="Ex: Conta de Luz"
+                                        type="text"
+                                        {...form.register("title")}
+                                    />
+                                    {form.formState.errors.title && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.title.message}</p>}
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Categoria</label>
+                                        <select
+                                            className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3 outline-none"
+                                            {...form.register("category")}
+                                        >
+                                            <option value="">Selecione</option>
+                                            <option value="Despesas Fixas">Despesas Fixas</option>
+                                            <option value="Alimentação">Alimentação</option>
+                                            <option value="Transporte">Transporte</option>
+                                            <option value="Serviços">Serviços</option>
+                                            <option value="Outros">Outros</option>
+                                        </select>
+                                        {form.formState.errors.category && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.category.message}</p>}
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Vencimento</label>
+                                        <input
+                                            className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3"
+                                            type="date"
+                                            {...form.register("due_date")}
+                                        />
+                                        {form.formState.errors.due_date && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.due_date.message}</p>}
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* Section: Dados de Pagamento */}
+                        <section className="bg-[#f6f8f6] dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                            <h2 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4">Dados de Pagamento</h2>
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Código de Barras ou Pix</label>
+                                    <div className="relative">
+                                        <input
+                                            className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3 pr-10 font-mono"
+                                            placeholder="0000.0000.0000.0000"
+                                            type="text"
+                                            {...form.register("barcode")}
+                                        />
+                                        <button type="button" className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-[#13ec5b] transition-colors">
+                                            <QrCode size={18} />
+                                        </button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Favorecido</label>
+                                    <input
+                                        className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3"
+                                        placeholder="Nome da empresa ou pessoa"
+                                        type="text"
+                                        {...form.register("beneficiary")}
+                                    />
+                                    {form.formState.errors.beneficiary && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.beneficiary.message}</p>}
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Valor</label>
+                                    <div className="relative">
+                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                            <span className="text-gray-500 text-sm">R$</span>
+                                        </div>
+                                        <Controller
+                                            name="amount"
+                                            control={form.control}
+                                            render={({ field }) => (
+                                                <input
+                                                    className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 pl-9 pr-3 font-semibold text-gray-900 dark:text-white"
+                                                    placeholder="0,00"
+                                                    type="text"
+                                                    value={field.value}
+                                                    onChange={(e) => handleAmountChange(e, field.onChange)}
+                                                />
+                                            )}
+                                        />
+                                    </div>
+                                    {form.formState.errors.amount && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.amount.message}</p>}
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* Section: Outros */}
+                        <section>
+                            <h2 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4">Outros</h2>
+                            <div className="space-y-6">
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Observações</label>
+                                    <textarea
+                                        className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3 resize-none"
+                                        placeholder="Detalhes adicionais sobre o lançamento..."
+                                        rows={3}
+                                        {...form.register("observation")}
+                                    ></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">Anexos (Apenas fatura)</label>
+                                    <div className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-lg p-6 flex flex-col items-center justify-center text-center hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer group">
+                                        <CloudUpload size={24} className="text-gray-400 group-hover:text-[#13ec5b] mb-2" />
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">Clique para fazer upload ou arraste o arquivo</p>
+                                        <p className="text-[10px] text-gray-400 mt-1">PDF, PNG ou JPG até 5MB</p>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="flex items-center gap-2 mb-4">
+                                        <div className="flex items-center gap-2">
+                                            <h3 className="text-sm font-medium text-gray-900 dark:text-white">Recorrência</h3>
+                                            <input
+                                                type="checkbox"
+                                                className="rounded border-gray-300 text-[#13ec5b] focus:ring-[#13ec5b]"
+                                                {...form.register("is_recurrent")}
+                                            />
+                                        </div>
+                                        <div className="flex-grow border-t border-gray-200 dark:border-gray-700 ml-2"></div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Período</label>
+                                            <select
+                                                className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3 outline-none disabled:opacity-50"
+                                                {...form.register("recurrence_period")}
+                                                disabled={!form.watch("is_recurrent")}
+                                            >
+                                                <option value="monthly">Mensal</option>
+                                                <option value="weekly">Semanal</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Repetições</label>
+                                            <input
+                                                className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3 disabled:opacity-50"
+                                                min="1"
+                                                placeholder="1x"
+                                                type="number"
+                                                {...form.register("recurrence_count")}
+                                                disabled={!form.watch("is_recurrent")}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    {/* Footer Actions */}
+                    <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-[#102216] shrink-0">
+                        <button
+                            type="submit"
+                            disabled={isPending}
+                            className="w-full py-3.5 bg-[#13ec5b] text-gray-900 rounded-xl font-bold text-sm hover:opacity-90 transition-opacity shadow-lg shadow-[#13ec5b]/20 flex items-center justify-center gap-2 group disabled:opacity-50"
+                        >
+                            <Check size={18} className="group-hover:scale-110 transition-transform" />
+                            {isPending ? "Salvando..." : "Salvar Lançamento"}
+                        </button>
+                    </div>
+                </form>
+            </SheetContent>
+        </Sheet>
+    );
+}

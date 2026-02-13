@@ -16,18 +16,15 @@ from typing import AsyncGenerator
 
 import polars as pl
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
+try:
+    from sqlalchemy.orm import registry
+    mapper_registry = registry()
+    Base = mapper_registry.generate_base()
+except ImportError:
+    from sqlalchemy.ext.declarative import declarative_base
+    Base = declarative_base()
 
 from app.core.config import settings
-
-
-# =============================================================================
-# BASE CLASS FOR ORM MODELS
-# =============================================================================
-
-class Base(DeclarativeBase):
-    """Base class for all SQLAlchemy ORM models."""
-    pass
 
 
 # =============================================================================
@@ -105,7 +102,9 @@ async def init_db():
     from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
     from app.modules.sales.models import Sale, DailySummary, SmartGoal, ForecastSnapshot, GoalProduct  # noqa: F401
     from app.modules.refunds.models import Refund  # noqa: F401
+    from app.modules.purchase.models import PurchaseOrder, PurchaseItem, NcmTax, ImportCost, SiscomexTax # noqa: F401
     from app.modules.config.models import AppConfig
+
 
     async with async_engine.begin() as conn:
         # Create DeclarativeBase tables
@@ -137,6 +136,23 @@ async def init_db():
             for col, col_type in missing_tasks_cols.items():
                 if col not in existing_tasks_cols:
                     await conn.exec_driver_sql(f"ALTER TABLE tasks ADD COLUMN {col} {col_type}")
+
+            # Check financial_postings table
+            try:
+                result = await conn.exec_driver_sql("PRAGMA table_info(financial_postings)")
+                existing_finance_cols = {row[1] for row in result.fetchall()}
+                
+                missing_finance_cols = {
+                    "recurrence_id": "TEXT",
+                    "recurrence_period": "TEXT"
+                }
+                
+                for col, col_type in missing_finance_cols.items():
+                    if col not in existing_finance_cols:
+                        await conn.exec_driver_sql(f"ALTER TABLE financial_postings ADD COLUMN {col} {col_type}")
+            except Exception as e:
+                print(f"[DB INIT] Error migrating financial_postings: {e}")
+
 
     # Seed Initial Config
     async with async_session_factory() as session:

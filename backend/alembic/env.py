@@ -10,6 +10,7 @@ from app.modules.auth import models  # noqa
 # Import Models to register in metadata
 from app.modules.finance import models  # noqa
 from app.modules.sales import models  # noqa
+from app.modules.purchase import models  # noqa
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

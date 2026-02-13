@@ -1,27 +1,54 @@
+from enum import Enum
 from datetime import date, datetime
-from decimal import Decimal
-from typing import Optional
+from typing import Optional, List, Dict, Any
+from pydantic import BaseModel
 
-from pydantic import BaseModel, ConfigDict
+# Re-export enums from models to avoid circular imports if strictly separated, 
+# but here reusing the enum definition or redefining it is common. 
+# Better to import or redefine? 
+# Usually best to import if models.py is dependency free, but models depends on sqlmodel.
+# I'll redefine them or use strings in Pydantic to keep schemas clean, or import if clean.
+# Let's import from models for consistency.
+from .models import PostingType, PostingStatus
 
-from app.modules.finance.models import TransactionKind, TransactionStatus
+class Attachment(BaseModel):
+    name: str
+    url: str
 
-
-class TransactionBase(BaseModel):
+class PostingBase(BaseModel):
+    type: PostingType
     title: str
-    amount: Decimal
-    kind: TransactionKind
-    status: TransactionStatus = TransactionStatus.PENDING
+    category: str
     due_date: date
     payment_date: Optional[date] = None
+    amount: float
+    status: PostingStatus = PostingStatus.PENDING
+    barcode: Optional[str] = None
+    beneficiary: str
+    observation: Optional[str] = None
+    attachments: List[Attachment] = []
 
+class RecurrenceCreate(BaseModel):
+    count: int
+    period: str = "monthly"
 
-class TransactionCreate(TransactionBase):
-    pass
+class PostingCreate(PostingBase):
+    recurrence: Optional[RecurrenceCreate] = None
 
+class PostingUpdate(BaseModel):
+    type: Optional[PostingType] = None
+    title: Optional[str] = None
+    category: Optional[str] = None
+    due_date: Optional[date] = None
+    payment_date: Optional[date] = None
+    amount: Optional[float] = None
+    status: Optional[PostingStatus] = None
+    barcode: Optional[str] = None
+    beneficiary: Optional[str] = None
+    observation: Optional[str] = None
+    attachments: Optional[List[Attachment]] = None
 
-class TransactionResponse(TransactionBase):
+class PostingRead(PostingBase):
     id: int
     created_at: datetime
-
-    model_config = ConfigDict(from_attributes=True)
+    updated_at: datetime
