@@ -1,50 +1,58 @@
 'use client'
 
-import { createContext, useContext, useMemo, useState } from 'react'
+import { createContext, useContext, useMemo, useState, useEffect } from 'react'
 import { User } from '@/components/modules/tasks/types'
 
-type TeamId = 'financeiro' | 'vendas' | 'marketing' | 'importacao'
-type UserRole = 'admin' | 'supervisor' | 'user'
+type UserRole = 'admin' | 'supervisor' | 'user' | 'gerente'
 
 export interface AppUser extends User {
-  teams: TeamId[]
+  nickname: string
   role: UserRole
+  role_id?: number
 }
 
-const USERS: AppUser[] = [
+const USERS_INITIAL: AppUser[] = [
   {
     id: 'u1',
-    name: 'Carla Mendes',
-    avatar: 'https://i.pravatar.cc/150?img=32',
-    teams: ['financeiro'],
-    role: 'user'
+    name: 'Guilherme Andrade',
+    nickname: 'guilherme',
+    email: 'guilherme.andrade@animoshop.com',
+    avatar: 'https://i.pravatar.cc/150?img=11',
+    role: 'admin',
+    role_id: 1 // Role "teste"
   },
   {
     id: 'u2',
-    name: 'Rafael Souza',
-    avatar: 'https://i.pravatar.cc/150?img=12',
-    teams: ['vendas'],
-    role: 'supervisor'
+    name: 'Carla Mendes',
+    nickname: 'carla',
+    email: 'carla.mendes@animoshop.com',
+    avatar: 'https://i.pravatar.cc/150?img=32',
+    role: 'user',
+    role_id: 1
   },
   {
     id: 'u3',
-    name: 'Bianca Lima',
-    avatar: 'https://i.pravatar.cc/150?img=47',
-    teams: ['marketing', 'vendas'],
-    role: 'user'
+    name: 'Rafael Souza',
+    nickname: 'rafael',
+    email: 'rafael.souza@animoshop.com',
+    avatar: 'https://i.pravatar.cc/150?img=12',
+    role: 'user',
+    role_id: 1
   },
   {
     id: 'u4',
-    name: 'Pedro Alves',
-    avatar: 'https://i.pravatar.cc/150?img=14',
-    teams: ['importacao', 'financeiro'],
-    role: 'admin'
+    name: 'Bianca Lima',
+    nickname: 'bianca',
+    email: 'bianca.lima@animoshop.com',
+    avatar: 'https://i.pravatar.cc/150?img=47',
+    role: 'user'
   },
   {
     id: 'u5',
-    name: 'Marina Costa',
-    avatar: 'https://i.pravatar.cc/150?img=48',
-    teams: ['marketing'],
+    name: 'Pedro Alves',
+    nickname: 'pedro',
+    email: 'pedro.alves@animoshop.com',
+    avatar: 'https://i.pravatar.cc/150?img=14',
     role: 'user'
   }
 ]
@@ -53,22 +61,51 @@ interface UserContextValue {
   users: AppUser[]
   currentUser: AppUser
   setCurrentUserId: (id: string) => void
-  updateUserTeams: (id: string, teams: TeamId[]) => void
+  updateProfile: (id: string, data: Partial<AppUser>) => void
   updateUserRole: (id: string, role: UserRole) => void
 }
 
 const UserContext = createContext<UserContextValue | null>(null)
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
-  const [users, setUsers] = useState<AppUser[]>(USERS)
-  const [currentUserId, setCurrentUserId] = useState<string>(USERS[0].id)
+  const [users, setUsers] = useState<AppUser[]>(USERS_INITIAL)
+  const [currentUserId, setCurrentUserId] = useState<string>(USERS_INITIAL[0].id)
+  const [isLoaded, setIsLoaded] = useState(false)
+
+  // Load from localStorage on mount
+  useEffect(() => {
+    const savedUsers = localStorage.getItem('pareto_users')
+    const savedCurrentId = localStorage.getItem('pareto_current_user_id')
+
+    if (savedUsers) {
+      try {
+        setUsers(JSON.parse(savedUsers))
+      } catch (e) {
+        console.error("Failed to parse saved users", e)
+      }
+    }
+
+    if (savedCurrentId) {
+      setCurrentUserId(savedCurrentId)
+    }
+
+    setIsLoaded(true)
+  }, [])
+
+  // Save to localStorage whenever users or current ID changes
+  useEffect(() => {
+    if (isLoaded) {
+      localStorage.setItem('pareto_users', JSON.stringify(users))
+      localStorage.setItem('pareto_current_user_id', currentUserId)
+    }
+  }, [users, currentUserId, isLoaded])
 
   const currentUser = useMemo(() => {
     return users.find((u) => u.id === currentUserId) || users[0]
   }, [users, currentUserId])
 
-  const updateUserTeams = (id: string, teams: TeamId[]) => {
-    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, teams } : u)))
+  const updateProfile = (id: string, data: Partial<AppUser>) => {
+    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...data } : u)))
   }
 
   const updateUserRole = (id: string, role: UserRole) => {
@@ -79,7 +116,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     users,
     currentUser,
     setCurrentUserId,
-    updateUserTeams,
+    updateProfile,
     updateUserRole
   }), [users, currentUser, currentUserId])
 

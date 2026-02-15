@@ -1,6 +1,7 @@
 'use client'
 
 import Link from "next/link"
+import { useState, useRef, useEffect } from 'react'
 import { usePathname } from "next/navigation"
 import {
     LayoutGrid,
@@ -20,7 +21,10 @@ import {
     ArrowUp,
     Check,
     Trophy,
-    RotateCcw
+    RotateCcw,
+    LogOut,
+    Sparkles,
+    Users
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useUserContext } from "@/context/UserContext"
@@ -33,6 +37,10 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
+import { useAppConfigs } from "@/hooks/use-app-config"
 
 // Navigation Groups Configuration
 const navGroups = [
@@ -65,8 +73,13 @@ export function Sidebar() {
     const pathname = usePathname()
     const { isCollapsed, toggleSidebar } = useSidebar()
     const { users, currentUser, setCurrentUserId } = useUserContext()
+    const { data: appConfigs } = useAppConfigs()
+
+    const companyLogo = appConfigs?.find(c => c.key === 'company_logo_base64')?.value || null
+    const companyName = appConfigs?.find(c => c.key === 'company_trading_name')?.value || 'Pareto'
 
     const isActive = (href: string) => {
+        if (href === "/home") return pathname === "/home" || pathname === "/"
         return pathname === href
     }
 
@@ -80,15 +93,19 @@ export function Sidebar() {
             <div className="h-16 flex items-center justify-between px-4 border-b border-slate-100 dark:border-slate-700">
                 <div className="flex items-center gap-3">
                     <Link href="/">
-                        <div className="w-10 h-10 bg-[#1e2952] rounded-lg flex items-center justify-center text-white shrink-0 hover:scale-105 transition-transform cursor-pointer">
-                            <svg fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M12 2V22M2 12H22M4.929 4.929L19.071 19.071M4.929 19.071L19.071 4.929" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5"></path>
-                            </svg>
+                        <div className="w-10 h-10 bg-[#1e2952] rounded-lg flex items-center justify-center text-white shrink-0 hover:scale-105 transition-transform cursor-pointer overflow-hidden">
+                            {companyLogo ? (
+                                <img src={companyLogo} alt="Logo" className="h-7 w-7 object-contain" />
+                            ) : (
+                                <svg fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M12 2V22M2 12H22M4.929 4.929L19.071 19.071M4.929 19.071L19.071 4.929" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5"></path>
+                                </svg>
+                            )}
                         </div>
                     </Link>
                     {!isCollapsed && (
                         <div className="flex flex-col">
-                            <span className="text-sm font-bold text-slate-900 dark:text-white leading-tight">Pareto</span>
+                            <span className="text-sm font-bold text-slate-900 dark:text-white leading-tight">{companyName}</span>
                             <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium tracking-wide">ERP 2.0</span>
                         </div>
                     )}
@@ -170,50 +187,103 @@ export function Sidebar() {
 
             {/* Footer Section */}
             <div className="p-4 pt-2">
-                {/* User Profile */}
-                <div className={cn(
-                    "flex items-center gap-3 group cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 p-2 rounded-xl transition-colors",
-                    isCollapsed ? "justify-center p-0 hover:bg-transparent" : "-mx-2"
-                )}>
-                    <div className="w-10 h-10 rounded-full bg-slate-200 overflow-hidden shrink-0 border border-slate-100 dark:border-slate-600">
-                        <Avatar className="h-full w-full">
-                            <AvatarImage src={currentUser.avatar} className="object-cover" />
-                            <AvatarFallback>{currentUser.name.split(' ').map(n => n[0]).slice(0, 2).join('')}</AvatarFallback>
-                        </Avatar>
-                    </div>
-                    {!isCollapsed && (
-                        <>
-                            <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-1">
-                                    <span className="text-sm font-bold text-slate-900 dark:text-white truncate">{currentUser.name}</span>
-                                    <Check className="h-3 w-3 text-blue-500" />
-                                    <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                                        {currentUser.role || 'user'}
-                                    </span>
-                                </div>
-                                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{currentUser.id}@pareto.io</p>
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <div className={cn(
+                            "flex items-center gap-3 group cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 p-2 rounded-xl transition-all duration-200",
+                            isCollapsed ? "justify-center p-0" : "-mx-2"
+                        )}>
+                            <div className="w-10 h-10 rounded-full bg-slate-200 overflow-hidden shrink-0 border border-slate-100 dark:border-slate-600 shadow-sm relative">
+                                <Avatar className="h-full w-full">
+                                    <AvatarImage src={currentUser.avatar} className="object-cover" />
+                                    <AvatarFallback>{currentUser.name.split(' ').map(n => n[0]).slice(0, 2).join('')}</AvatarFallback>
+                                </Avatar>
+                                <div className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full" />
                             </div>
-                            <ChevronRight className="h-4 w-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                        </>
-                    )}
-                </div>
+                            {!isCollapsed && (
+                                <>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center gap-1">
+                                            <span className="text-sm font-bold text-slate-900 dark:text-white truncate">{currentUser.name}</span>
+                                            <Check className="h-3 w-3 text-blue-500" />
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">@{currentUser.nickname}</p>
+                                    </div>
+                                    <ChevronRight className="h-4 w-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+                                </>
+                            )}
+                        </div>
+                    </PopoverTrigger>
+                    <PopoverContent side="top" align="start" sideOffset={10} className="w-80 p-0 overflow-hidden border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl ml-2 mb-2">
+                        <div className="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-800">
+                            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Minha Atividade</h3>
+                            <div className="grid grid-cols-2 gap-2">
+                                <Link
+                                    href="/tasks?tab=schedule"
+                                    className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 hover:border-primary/30 transition-all hover:shadow-sm group"
+                                >
+                                    <p className="text-xs text-slate-500 mb-1">Para Hoje</p>
+                                    <p className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-primary transition-colors">5</p>
+                                </Link>
+                                <Link
+                                    href="/tasks?tab=schedule"
+                                    className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 hover:border-red-200 transition-all hover:shadow-sm"
+                                >
+                                    <p className="text-xs text-slate-500 mb-1">Atrasadas</p>
+                                    <p className="text-lg font-bold text-red-500 text-slate-900 dark:text-white">2</p>
+                                </Link>
+                            </div>
+                            <Button variant="ghost" className="w-full mt-2 h-8 text-[11px] font-semibold text-primary hover:text-primary hover:bg-primary/5 gap-1.5" size="sm">
+                                <Plus className="h-3.5 w-3.5" />
+                                Nova Tarefa
+                            </Button>
+                        </div>
 
-                {!isCollapsed && (
-                    <div className="mt-3">
-                        <Select value={currentUser.id} onValueChange={setCurrentUserId}>
-                            <SelectTrigger className="h-8 text-xs">
-                                <SelectValue placeholder="Trocar usuario" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {users.map((user) => (
-                                    <SelectItem key={user.id} value={user.id}>
-                                        {user.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                )}
+                        <div className="p-4 border-b border-slate-100 dark:border-slate-800">
+                            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Últimas Menções</h3>
+                            <div className="space-y-3">
+                                <div className="flex gap-3 opacity-60">
+                                    <div className="w-2 h-2 mt-1.5 rounded-full bg-blue-500 shrink-0" />
+                                    <div>
+                                        <p className="text-[11px] leading-tight text-slate-700 dark:text-slate-300">
+                                            <span className="font-bold">@rafael</span> citou você na <span className="text-primary hover:underline cursor-pointer">Tarefa #412</span>
+                                        </p>
+                                        <p className="text-[9px] text-slate-400 mt-0.5">há 10 min</p>
+                                    </div>
+                                </div>
+                                <Button variant="ghost" className="w-full h-8 text-[11px] text-slate-500" size="sm">Ver todas as menções</Button>
+                            </div>
+                        </div>
+
+                        <div className="p-2 space-y-1">
+                            <Link
+                                href="/settings?tab=profile"
+                                className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                            >
+                                <Settings className="h-4 w-4 text-slate-400" />
+                                Editar Perfil
+                            </Link>
+                            <div className="flex items-center justify-between px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
+                                <div className="flex items-center gap-3">
+                                    <Sparkles className="h-4 w-4 text-slate-400" />
+                                    Modo Escuro
+                                </div>
+                                <Switch className="scale-75 origin-right" />
+                            </div>
+                        </div>
+
+                        <div className="p-2 pt-0">
+                            <Button
+                                variant="ghost"
+                                className="w-full justify-start gap-3 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 font-medium"
+                                onClick={() => setCurrentUserId('u1')} // Mock logout
+                            >
+                                <LogOut className="h-4 w-4" />
+                                Sair da Conta
+                            </Button>
+                        </div>
+                    </PopoverContent>
+                </Popover>
             </div>
         </aside>
     )

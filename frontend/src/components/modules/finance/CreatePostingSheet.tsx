@@ -2,7 +2,8 @@ import {
     Sheet,
     SheetContent,
 } from "@/components/ui/sheet";
-import { FinancialPosting, PostingCreate, PostingType } from "@/types/finance";
+import { FinancialPosting, PostingCreate, PostingType, Attachment } from "@/types/finance";
+import api from "@/services/api";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -12,7 +13,10 @@ import {
     CloudUpload,
     Check,
     Calendar as CalendarIcon,
-    AlertCircle
+    AlertCircle,
+    FileText,
+    Trash2,
+    Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +47,10 @@ const createPostingSchema = z.object({
     is_recurrent: z.boolean().default(false),
     recurrence_count: z.string().optional(),
     recurrence_period: z.string().default("monthly"),
+    attachments: z.array(z.object({
+        name: z.string(),
+        url: z.string()
+    })).default([]),
 });
 
 type CreatePostingForm = z.infer<typeof createPostingSchema>;
@@ -53,6 +61,7 @@ export function CreatePostingSheet({
 }: CreatePostingSheetProps) {
     const { mutateAsync: createPosting, isPending } = useCreatePosting();
     const [selectedType, setSelectedType] = useState<"payable" | "receivable">("payable");
+    const [isUploading, setIsUploading] = useState(false);
 
     const form = useForm<CreatePostingForm>({
         resolver: zodResolver(createPostingSchema),
@@ -67,8 +76,52 @@ export function CreatePostingSheet({
             is_recurrent: false,
             recurrence_count: "1",
             recurrence_period: "monthly",
+            attachments: [],
         },
     });
+
+    const attachments = form.watch("attachments");
+
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        // 5MB limit
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error("Arquivo muito grande. Máximo de 5MB.");
+            return;
+        }
+
+        try {
+            setIsUploading(true);
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const response = await api.post<Attachment>("/finance/upload", formData, {
+                headers: {
+                    "Content-Type": "multipart/form-data",
+                },
+            });
+
+            const newAttachment = response.data;
+            const currentAttachments = form.getValues("attachments");
+            form.setValue("attachments", [...currentAttachments, newAttachment]);
+            toast.success("Arquivo enviado com sucesso!");
+        } catch (error) {
+            console.error("Upload error:", error);
+            toast.error("Erro ao enviar arquivo.");
+        } finally {
+            setIsUploading(false);
+            // Reset input
+            e.target.value = "";
+        }
+    };
+
+    const removeAttachment = (index: number) => {
+        const currentAttachments = form.getValues("attachments");
+        const newAttachments = currentAttachments.filter((_, i) => i !== index);
+        form.setValue("attachments", newAttachments);
+    };
 
     const onSubmit = async (data: CreatePostingForm) => {
         try {
@@ -93,7 +146,7 @@ export function CreatePostingSheet({
                     count: parseInt(data.recurrence_count || "1"),
                     period: data.recurrence_period,
                 } : undefined,
-                attachments: []
+                attachments: data.attachments || []
             };
 
             await createPosting(payload);
@@ -283,12 +336,58 @@ export function CreatePostingSheet({
                                     ></textarea>
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">Anexos (Apenas fatura)</label>
-                                    <div className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-lg p-6 flex flex-col items-center justify-center text-center hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer group">
-                                        <CloudUpload size={24} className="text-gray-400 group-hover:text-[#13ec5b] mb-2" />
-                                        <p className="text-xs text-gray-500 dark:text-gray-400">Clique para fazer upload ou arraste o arquivo</p>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">Anexos</label>
+                                    <div
+                                        onClick={() => document.getElementById("file-upload")?.click()}
+                                        className={cn(
+                                            "border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-lg p-6 flex flex-col items-center justify-center text-center hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer group relative",
+                                            isUploading && "opacity-50 pointer-events-none"
+                                        )}
+                                    >
+                                        <input
+                                            id="file-upload"
+                                            type="file"
+                                            className="hidden"
+                                            accept="image/png,image/jpeg,application/pdf"
+                                            onChange={handleFileUpload}
+                                        />
+
+                                        {isUploading ? (
+                                            <Loader2 size={24} className="text-[#13ec5b] animate-spin mb-2" />
+                                        ) : (
+                                            <CloudUpload size={24} className="text-gray-400 group-hover:text-[#13ec5b] mb-2" />
+                                        )}
+
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                                            {isUploading ? "Enviando..." : "Clique para fazer upload"}
+                                        </p>
                                         <p className="text-[10px] text-gray-400 mt-1">PDF, PNG ou JPG até 5MB</p>
                                     </div>
+
+                                    {/* Attachments List */}
+                                    {attachments && attachments.length > 0 && (
+                                        <div className="mt-3 space-y-2">
+                                            {attachments.map((file, index) => (
+                                                <div key={index} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800">
+                                                    <div className="flex items-center gap-2 overflow-hidden">
+                                                        <div className="h-8 w-8 rounded-lg bg-white dark:bg-gray-700 flex items-center justify-center shrink-0">
+                                                            <FileText size={14} className="text-[#13ec5b]" />
+                                                        </div>
+                                                        <span className="text-xs text-gray-600 dark:text-gray-300 truncate max-w-[180px]">
+                                                            {file.name}
+                                                        </span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeAttachment(index)}
+                                                        className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-400 hover:text-red-500 rounded-md transition-colors"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-2 mb-4">

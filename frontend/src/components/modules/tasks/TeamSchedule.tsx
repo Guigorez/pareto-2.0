@@ -233,7 +233,7 @@ const TeamSchedule = ({ tasks, events, onTaskClick, onEventClick }: TeamSchedule
                     <div className="min-w-[1200px] h-full flex flex-col relative">
 
                         {/* --- HEADER (Horas) Sticky --- */}
-                        <div className="sticky top-0 z-40 bg-slate-50 dark:bg-[#050505] flex border-b border-slate-200 dark:border-gray-800 h-[40px] shrink-0 shadow-sm">
+                        <div className="sticky top-0 z-10 bg-slate-50 dark:bg-[#050505] flex border-b border-slate-200 dark:border-gray-800 h-[40px] shrink-0 shadow-sm">
                             {hours.map((h, i) => (
                                 <div key={i} className="flex-1 min-w-[50px] flex items-center justify-center border-r border-slate-200 dark:border-gray-800/50 last:border-r-0">
                                     <span className="text-[10px] font-medium text-slate-400 dark:text-gray-500">
@@ -264,7 +264,7 @@ const TeamSchedule = ({ tasks, events, onTaskClick, onEventClick }: TeamSchedule
 
                                 return (
                                     <div
-                                        className="absolute top-0 bottom-0 w-[1.5px] bg-[#5465FF] z-30 shadow-[0_0_10px_rgba(84,101,255,0.6)] pointer-events-none transition-all duration-1000"
+                                        className="absolute top-0 bottom-0 w-[1.5px] bg-[#5465FF] z-0 shadow-[0_0_10px_rgba(84,101,255,0.6)] pointer-events-none transition-all duration-1000"
                                         style={{ left: `${left}%` }}
                                     >
                                         <div className="absolute -top-[5px] -left-[4.5px] w-[10px] h-[10px] bg-[#5465FF] rounded-full border-2 border-white dark:border-[#050505]"></div>

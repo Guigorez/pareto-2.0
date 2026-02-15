@@ -94,8 +94,16 @@ async def get_tasks(
         else:
             query = query.where(cast(Any, Task.visibility_scope) != "personal")
 
-    if scope == "personal" and owner_id is None:
-        query = query.where(cast(Any, Task.visibility_scope) == "personal")
+    if scope == "personal":
+        # Personal scope requires user ID and prevents seeing others' tasks
+        if owner_id:
+             query = query.where(
+                cast(Any, Task.visibility_scope) == "personal",
+                cast(Any, Task.owner_id) == owner_id,
+            )
+        else:
+             # Should not happen via API due to schema validation, but safe fallback
+             return []
     
     result = await db.execute(query)
     return list(result.scalars().all())
@@ -281,23 +289,43 @@ def _can_edit_task(
     actor_role: Optional[str],
     actor_teams: Optional[List[str]],
 ) -> bool:
+    # 1. Personal Scope: SACRED - Only owner can edit
     if task.visibility_scope == "personal":
         return actor_id is not None and actor_id == task.owner_id
 
+    # 2. Assignee Cross-Team Rule: If you are assigned, you can edit
+    # Parse assignees JSON string to check if actor is in it
+    if actor_id and task.assignees:
+        try:
+            assignees_list = json.loads(task.assignees)
+            # Check if actor_id is in the list of assignees (assuming list of objects with 'id')
+            for assignee in assignees_list:
+                if isinstance(assignee, dict) and assignee.get("id") == actor_id:
+                    return True
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+    # 3. Supervisor: Global Read-Only
     if actor_role == "supervisor":
         return False
 
+    # 4. Admin: Global Editor (except Personal)
     if actor_role == "admin":
         return True
+    
+    # 5. General Scope: Admin and Gerente Only
+    if task.visibility_scope == "general":
+        return actor_role == "gerente"
 
+    # 6. Team Scope: Admin (covered above) OR Team Member (User/Gerente)
     if task.visibility_scope == "team":
+        # Check if user belongs to the task's team
         if actor_teams and task.team_id in actor_teams:
             return True
+        # Legacy/Fallback: Check if current specific team context matches
         return actor_team_id is not None and actor_team_id == task.team_id
 
-    if actor_teams and task.team_id in actor_teams:
-        return True
-
+    # Default deny
     return False
 
 

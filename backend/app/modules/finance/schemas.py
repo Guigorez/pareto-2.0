@@ -11,6 +11,24 @@ from pydantic import BaseModel
 # Let's import from models for consistency.
 from .models import PostingType, PostingStatus
 
+class CategoryBase(BaseModel):
+    name: str
+    color: str = "#64748b"
+    description: Optional[str] = None
+
+class CategoryCreate(CategoryBase):
+    pass
+
+class CategoryUpdate(BaseModel):
+    name: Optional[str] = None
+    color: Optional[str] = None
+    description: Optional[str] = None
+
+class CategoryRead(CategoryBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
 class Attachment(BaseModel):
     name: str
     url: str

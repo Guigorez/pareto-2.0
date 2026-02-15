@@ -6,22 +6,26 @@ import { FinancialPosting } from "@/types/finance";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
-    X,
     CheckCircle2,
     Copy,
     FileText,
     FileDown,
-    MoreHorizontal,
     Calendar,
     Tag,
     Info,
-    User,
     Barcode,
-    DollarSign
+    Trash2,
+    Edit3,
+    AlertCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { ReactNode } from "react";
+import {
+    useUpdatePosting,
+    useDeletePosting
+} from "@/hooks/use-finance";
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 
 interface PostingDetailModalProps {
     posting: FinancialPosting | null;
@@ -34,6 +38,10 @@ export function PostingDetailModal({
     open,
     onOpenChange,
 }: PostingDetailModalProps) {
+    const { mutateAsync: updatePosting, isPending: isUpdating } = useUpdatePosting();
+    const { mutateAsync: deletePosting, isPending: isDeleting } = useDeletePosting();
+    const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
+
     if (!posting) return null;
 
     const copyBarcode = () => {
@@ -43,7 +51,35 @@ export function PostingDetailModal({
         }
     };
 
-    // Colors as defined in user design
+    const handleToggleStatus = async () => {
+        try {
+            const newStatus = posting.status === "paid" ? "pending" : "paid";
+            const paymentDate = newStatus === "paid" ? format(new Date(), "yyyy-MM-dd") : null;
+
+            await updatePosting({
+                id: posting.id,
+                data: { status: newStatus, payment_date: paymentDate }
+            });
+            toast.success(`Lançamento marcado como ${newStatus === "paid" ? "pago" : "pendente"}!`);
+        } catch (error) {
+            toast.error("Erro ao atualizar status");
+        }
+    };
+
+    const handleDelete = async () => {
+        setIsConfirmDeleteOpen(true);
+    };
+
+    const executeDelete = async () => {
+        try {
+            await deletePosting(posting.id);
+            toast.success("Lançamento excluído com sucesso!");
+            onOpenChange(false);
+        } catch (error) {
+            toast.error("Erro ao excluir lançamento");
+        }
+    };
+
     const PRIMARY_COLOR = "#13ec5b";
 
     return (
@@ -52,42 +88,33 @@ export function PostingDetailModal({
                 side="right"
                 className="w-full max-w-sm bg-white dark:bg-[#102216] shadow-2xl p-0 border-none flex flex-col focus:ring-0 outline-none"
             >
-                {/* Header Section */}
+                {/* Header Section - Only Shadcn Close Button */}
                 <div className="px-6 pt-10 pb-4 flex items-start justify-between">
                     <div className="space-y-1">
                         <div className="flex items-center gap-3">
                             <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-                                Lançamento #{posting.id}
+                                Detalhes do Lançamento
                             </h1>
-                            <span
-                                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide"
-                                style={{
-                                    backgroundColor: `${PRIMARY_COLOR}33`, // bg-primary/20
-                                    color: posting.status === 'paid' ? '#15803d' : '#854d0e' // green-700 or amber-800
-                                }}
-                            >
-                                {posting.status === "paid" ? "Pago" : posting.status === "overdue" ? "Atrasado" : "Pendente"}
-                            </span>
                         </div>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                            Criado em {format(new Date(posting.created_at || new Date()), "dd MMM yyyy", { locale: ptBR })}
+                            #{posting.id} • Criado em {format(new Date(posting.created_at || new Date()), "dd MMM yyyy", { locale: ptBR })}
                         </p>
                     </div>
-                    <button
-                        onClick={() => onOpenChange(false)}
-                        className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
-                    >
-                        <X size={20} className="text-gray-500 dark:text-gray-400" />
-                    </button>
                 </div>
 
-                {/* Tabs Section */}
-                <div className="px-6 border-b border-gray-100 dark:border-gray-800">
-                    <nav aria-label="Tabs" className="flex space-x-8">
-                        <button className="border-b-2 py-3 px-1 text-sm font-medium text-gray-900 dark:text-white" style={{ borderColor: PRIMARY_COLOR }}>
-                            Visão Geral
-                        </button>
-                    </nav>
+                {/* Status Indicator Bar */}
+                <div className="px-6 py-2 bg-gray-50 dark:bg-gray-900/50 border-y border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Status Atual</span>
+                    <span
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border"
+                        style={{
+                            backgroundColor: posting.status === 'paid' ? `${PRIMARY_COLOR}22` : '#fee2e2',
+                            color: posting.status === 'paid' ? '#15803d' : '#ef4444',
+                            borderColor: posting.status === 'paid' ? `${PRIMARY_COLOR}44` : '#fecaca'
+                        }}
+                    >
+                        {posting.status === "paid" ? "Pago" : posting.status === "overdue" ? "Atrasado" : "Pendente"}
+                    </span>
                 </div>
 
                 {/* Content Area */}
@@ -98,62 +125,51 @@ export function PostingDetailModal({
                             Descrição
                         </h2>
                         <div className="grid grid-cols-2 gap-y-4 gap-x-4">
-                            <div>
+                            <div className="col-span-2">
                                 <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Título</label>
-                                <p className="text-sm font-medium text-gray-900 dark:text-white">{posting.title}</p>
+                                <p className="text-sm font-bold text-gray-900 dark:text-white">{posting.title}</p>
                             </div>
                             <div>
                                 <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Categoria</label>
                                 <p className="text-sm font-medium text-gray-900 dark:text-white">{posting.category}</p>
                             </div>
                             <div>
-                                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Data de Vencimento</label>
+                                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Vencimento</label>
                                 <p className="text-sm font-medium text-gray-900 dark:text-white">
                                     {format(new Date(posting.due_date), "dd MMM yyyy", { locale: ptBR })}
-                                </p>
-                            </div>
-                            <div>
-                                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Status</label>
-                                <p className="text-sm font-medium flex items-center gap-1" style={{ color: posting.status === 'paid' ? PRIMARY_COLOR : '#f59e0b' }}>
-                                    {posting.status === 'paid' ? (
-                                        <CheckCircle2 size={14} />
-                                    ) : (
-                                        <Info size={14} />
-                                    )}
-                                    {posting.status === "paid" ? "Pago" : posting.status === "overdue" ? "Atrasado" : "Pendente"}
                                 </p>
                             </div>
                         </div>
                     </section>
 
                     {/* Section: Dados de Pagamento */}
-                    <section className="bg-[#f6f8f6] dark:bg-gray-800/50 p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <section className="bg-[#f6f8f6] dark:bg-gray-800/20 p-5 rounded-2xl border border-gray-100 dark:border-gray-800">
                         <h2 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4">
-                            Dados de Pagamento
+                            Financeiro
                         </h2>
                         <div className="space-y-4">
                             <div>
-                                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Código de Barras</label>
-                                <div className="flex items-center justify-between">
-                                    <p className="text-sm font-mono text-gray-700 dark:text-gray-300">
+                                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Favorecido</label>
+                                <p className="text-sm font-bold text-gray-900 dark:text-white">{posting.beneficiary}</p>
+                            </div>
+                            <div>
+                                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Código / Pix</label>
+                                <div className="flex items-center justify-between bg-white dark:bg-gray-900 p-2 rounded-lg border border-gray-200 dark:border-gray-800">
+                                    <p className="text-xs font-mono text-gray-600 dark:text-gray-400 truncate max-w-[200px]">
                                         {posting.barcode || "Não informado"}
                                     </p>
                                     {posting.barcode && (
                                         <Copy
-                                            size={16}
+                                            size={14}
                                             className="text-gray-400 cursor-pointer hover:text-[#13ec5b] transition-colors"
                                             onClick={copyBarcode}
                                         />
                                     )}
                                 </div>
                             </div>
-                            <div>
-                                <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Beneficiário</label>
-                                <p className="text-sm font-medium text-gray-900 dark:text-white">{posting.beneficiary}</p>
-                            </div>
-                            <div className="pt-2 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center">
-                                <label className="text-sm font-semibold text-gray-900 dark:text-white">Valor</label>
-                                <p className="text-xl font-bold text-gray-900 dark:text-white">
+                            <div className="pt-4 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Valor Total</label>
+                                <p className="text-2xl font-black text-gray-900 dark:text-white" style={{ color: posting.status === 'paid' ? PRIMARY_COLOR : undefined }}>
                                     {new Intl.NumberFormat("pt-BR", {
                                         style: "currency",
                                         currency: "BRL",
@@ -166,12 +182,12 @@ export function PostingDetailModal({
                     {/* Section: Outros */}
                     <section>
                         <h2 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4">
-                            Outros
+                            Anotações & Arquivos
                         </h2>
                         <div className="space-y-4">
                             <div>
                                 <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Observação</label>
-                                <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                                <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed bg-gray-50 dark:bg-gray-900/50 p-3 rounded-lg border border-gray-100 dark:border-gray-800 italic">
                                     {posting.observation || "Sem observações."}
                                 </p>
                             </div>
@@ -180,7 +196,7 @@ export function PostingDetailModal({
                                 <div className="space-y-2">
                                     {posting.attachments && posting.attachments.length > 0 ? (
                                         posting.attachments.map((file, idx) => (
-                                            <div key={idx} className="flex items-center justify-between p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+                                            <div key={idx} className="flex items-center justify-between p-3 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
                                                 <div className="flex items-center gap-3">
                                                     <FileText size={18} className="text-red-500" />
                                                     <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
@@ -196,7 +212,9 @@ export function PostingDetailModal({
                                             </div>
                                         ))
                                     ) : (
-                                        <p className="text-xs text-gray-400 italic">Nenhum anexo.</p>
+                                        <div className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-xl">
+                                            <p className="text-[10px] text-gray-400 font-medium uppercase tracking-widest">Nenhum anexo</p>
+                                        </div>
                                     )}
                                 </div>
                             </div>
@@ -204,21 +222,44 @@ export function PostingDetailModal({
                     </section>
                 </div>
 
-                {/* Footer Section */}
-                <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-[#102216]">
-                    <div className="grid grid-cols-2 gap-4">
-                        <button className="px-4 py-3 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-xl font-semibold text-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
-                            Editar
-                        </button>
-                        <button
-                            className="px-4 py-3 rounded-xl font-semibold text-sm hover:opacity-90 transition-opacity text-gray-900"
-                            style={{ backgroundColor: PRIMARY_COLOR }}
+                {/* Footer Section - Actions */}
+                <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-white/80 dark:bg-[#102216]/80 backdrop-blur-md">
+                    <div className="grid grid-cols-2 gap-3 mb-3">
+                        <Button
+                            variant="outline"
+                            className="h-11 rounded-xl font-bold text-xs border-gray-200 dark:border-gray-800 hover:bg-gray-50 active:scale-95 transition-all"
+                            onClick={() => toast.info("Funcionalidade de edição em breve")}
                         >
-                            {posting.status === "paid" ? "Marcar Pendente" : "Marcar Pago"}
-                        </button>
+                            <Edit3 size={14} className="mr-2" /> Editar
+                        </Button>
+                        <Button
+                            className="h-11 rounded-xl font-bold text-xs text-gray-900 active:scale-95 transition-all shadow-lg shadow-[#13ec5b]/20"
+                            style={{ backgroundColor: PRIMARY_COLOR }}
+                            onClick={handleToggleStatus}
+                            disabled={isUpdating}
+                        >
+                            <CheckCircle2 size={14} className="mr-2" />
+                            {posting.status === "paid" ? "Pendente" : "Pagar"}
+                        </Button>
                     </div>
+                    <Button
+                        variant="ghost"
+                        className="w-full h-11 rounded-xl font-bold text-xs text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all"
+                        onClick={handleDelete}
+                        disabled={isDeleting}
+                    >
+                        <Trash2 size={14} className="mr-2" /> Excluir Lançamento
+                    </Button>
                 </div>
             </SheetContent>
+
+            <ConfirmDialog
+                isOpen={isConfirmDeleteOpen}
+                onClose={() => setIsConfirmDeleteOpen(false)}
+                onConfirm={executeDelete}
+                title="Excluir Lançamento"
+                description={`Tem certeza que deseja remover o lançamento "${posting.title}"? Esta ação não pode ser desfeita.`}
+            />
         </Sheet>
     );
 }

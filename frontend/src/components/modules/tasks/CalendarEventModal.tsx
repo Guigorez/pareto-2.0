@@ -31,6 +31,7 @@ interface CalendarEventModalProps {
     initialDate?: Date
     event?: CalendarEvent
     onDelete?: (eventId: string) => void
+    readOnly?: boolean
 }
 
 export function CalendarEventModal({
@@ -39,7 +40,8 @@ export function CalendarEventModal({
     onSave,
     initialDate,
     event,
-    onDelete
+    onDelete,
+    readOnly = false
 }: CalendarEventModalProps) {
     const [title, setTitle] = useState('')
     const [description, setDescription] = useState('')
@@ -147,7 +149,7 @@ export function CalendarEventModal({
                         <DialogTitle className="text-lg font-semibold">
                             {event ? 'Editar Evento' : 'Novo Evento'}
                         </DialogTitle>
-                        {event && (
+                        {event && !readOnly && (
                             <div className="absolute top-4 right-12">
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -182,7 +184,8 @@ export function CalendarEventModal({
                                 onChange={(e) => setTitle(e.target.value)}
                                 placeholder="Nome do evento..."
                                 className="w-full"
-                                autoFocus
+                                autoFocus={!readOnly}
+                                disabled={readOnly}
                             />
                         </div>
 
@@ -196,12 +199,14 @@ export function CalendarEventModal({
                                     <button
                                         key={opt.value}
                                         type="button"
-                                        onClick={() => setType(opt.value)}
+                                        onClick={() => !readOnly && setType(opt.value)}
+                                        disabled={readOnly}
                                         className={cn(
                                             "px-3 py-1.5 text-xs font-medium rounded-full border transition-all",
                                             type === opt.value
                                                 ? opt.color
-                                                : "bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                                                : "bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 hover:border-slate-300",
+                                            readOnly && "opacity-70 cursor-not-allowed hover:border-slate-200"
                                         )}
                                     >
                                         {opt.label}
@@ -223,12 +228,14 @@ export function CalendarEventModal({
                                         value={startDate}
                                         onChange={(e) => setStartDate(e.target.value)}
                                         className="w-full"
+                                        disabled={readOnly}
                                     />
                                     <Input
                                         type="time"
                                         value={startTime}
                                         onChange={(e) => setStartTime(e.target.value)}
                                         className="w-full"
+                                        disabled={readOnly}
                                     />
                                 </div>
                             </div>
@@ -243,12 +250,14 @@ export function CalendarEventModal({
                                         value={endDate}
                                         onChange={(e) => setEndDate(e.target.value)}
                                         className="w-full"
+                                        disabled={readOnly}
                                     />
                                     <Input
                                         type="time"
                                         value={endTime}
                                         onChange={(e) => setEndTime(e.target.value)}
                                         className="w-full"
+                                        disabled={readOnly}
                                     />
                                 </div>
                             </div>
@@ -260,7 +269,7 @@ export function CalendarEventModal({
                                 <Repeat className="h-4 w-4" />
                                 Recorrência
                             </label>
-                            <Select value={recurrence} onValueChange={setRecurrence}>
+                            <Select value={recurrence} onValueChange={setRecurrence} disabled={readOnly}>
                                 <SelectTrigger className="w-full">
                                     <SelectValue placeholder="Selecione a recorrência" />
                                 </SelectTrigger>
@@ -284,19 +293,22 @@ export function CalendarEventModal({
                                 value={description}
                                 onChange={(e) => setDescription(e.target.value)}
                                 placeholder="Detalhes do evento..."
-                                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none disabled:opacity-50 disabled:cursor-not-allowed"
                                 rows={3}
+                                disabled={readOnly}
                             />
                         </div>
                     </form>
 
                     <DialogFooter className="mt-6">
                         <Button type="button" variant="ghost" onClick={onClose}>
-                            Cancelar
+                            {readOnly ? 'Fechar' : 'Cancelar'}
                         </Button>
-                        <Button type="submit" form="calendar-event-form" className="bg-blue-600 hover:bg-blue-700 text-white font-semibold">
-                            {event ? 'Salvar' : 'Criar Evento'}
-                        </Button>
+                        {!readOnly && (
+                            <Button type="submit" form="calendar-event-form" className="bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                                {event ? 'Salvar' : 'Criar Evento'}
+                            </Button>
+                        )}
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

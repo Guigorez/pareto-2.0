@@ -45,13 +45,14 @@ from app.modules.sales import forecasting as fc_mod
 
 
 
-# Set all CORS enabled origins
+# REORDERED: CORS MUST BE FIRST to handle OPTIONS preflight properly
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
         "http://localhost:3001",
         "http://localhost:3002",
+        "http://localhost:3003",
         "http://localhost:8000",
         "http://127.0.0.1:3000",
         "http://127.0.0.1:3002",
@@ -148,6 +149,18 @@ app.include_router(
 
 # Purchase Module
 from app.modules.purchase.router import router as purchase_router
+from app.modules.purchase.router_operation import router as operation_router
+
 app.include_router(
     purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"]
+)
+app.include_router(
+    operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"]
+)
+
+# Roles & User Management
+from app.modules.auth.router_roles import router as roles_router
+
+app.include_router(
+    roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles & Permissions"]
 )

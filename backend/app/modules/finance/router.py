@@ -1,14 +1,21 @@
 import json
 from typing import List, Optional
-from datetime import date
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import date, datetime
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi.responses import FileResponse
+import shutil
+from pathlib import Path
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_async_session
-from .models import FinancialPosting, PostingStatus, PostingType
-from .schemas import PostingCreate, PostingRead, PostingUpdate, Attachment
-from .services import FinanceService
+from .models import FinancialPosting, PostingStatus, PostingType, FinancialCategory
+from .schemas import PostingCreate, PostingRead, PostingUpdate, Attachment, CategoryCreate, CategoryRead, CategoryUpdate
+from .services import FinanceService, CategoryService
+from app.core.config import settings
 
 router = APIRouter()
+
+UPLOAD_DIR = Path("uploads/finance")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 def _map_to_schema(posting: FinancialPosting) -> PostingRead:
     # Manual mapping to handle attachments JSON -> List[Attachment]
@@ -94,3 +101,76 @@ async def delete_posting(
     
     await FinanceService.delete_posting(session, posting)
     return {"message": "Posting deleted successfully"}
+
+# Category Routes
+
+@router.post("/categories", response_model=CategoryRead)
+async def create_category(
+    category_in: CategoryCreate,
+    session: AsyncSession = Depends(get_async_session)
+):
+    return await CategoryService.create_category(session, category_in)
+
+@router.get("/categories", response_model=List[CategoryRead])
+async def list_categories(
+    session: AsyncSession = Depends(get_async_session)
+):
+    return await CategoryService.list_categories(session)
+
+@router.get("/categories/{category_id}", response_model=CategoryRead)
+async def get_category(
+    category_id: int,
+    session: AsyncSession = Depends(get_async_session)
+):
+    category = await CategoryService.get_category(session, category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    return category
+
+@router.put("/categories/{category_id}", response_model=CategoryRead)
+async def update_category(
+    category_id: int,
+    category_in: CategoryUpdate,
+    session: AsyncSession = Depends(get_async_session)
+):
+    category = await CategoryService.get_category(session, category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    
+    return await CategoryService.update_category(session, category, category_in)
+
+@router.delete("/categories/{category_id}")
+async def delete_category(
+    category_id: int,
+    session: AsyncSession = Depends(get_async_session)
+):
+    category = await CategoryService.get_category(session, category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    
+    await CategoryService.delete_category(session, category)
+    return {"message": "Category deleted successfully"}
+
+@router.post("/upload", response_model=Attachment)
+async def upload_file(
+    file: UploadFile = File(...)
+):
+    # Create unique filename to avoid collisions
+    timestamp = int(datetime.utcnow().timestamp())
+    filename = f"{timestamp}_{file.filename}"
+    file_path = UPLOAD_DIR / filename
+    
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+        
+    # Return full URL or relative path depending on how frontend consumes it
+    # Assuming standard API proxying or direct access.
+    # We return the API path to serve it back.
+    return Attachment(name=file.filename, url=f"{settings.API_V1_STR}/finance/uploads/{filename}")
+
+@router.get("/uploads/{filename}")
+async def get_uploaded_file(filename: str):
+    file_path = UPLOAD_DIR / filename
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(file_path)

@@ -1,0 +1,75 @@
+{
+    "__meta__": {
+        "description": "Mapping of Frontend Routes to Backend Tables for the Visual Explorer",
+        "version": "1.0"
+    },
+    "routes": {
+        "Vendas / Pedidos": {
+            "path": "/sales",
+            "tables": [
+                "sales",
+                "sale_items",
+                "customers",
+                "users",
+                "products"
+            ]
+        },
+        "Vendas / Metas": {
+            "path": "/sales/goals",
+            "tables": [
+                "smart_goals",
+                "goal_products",
+                "daily_summaries",
+                "forecast_snapshots"
+            ]
+        },
+        "Estoque / Geral": {
+            "path": "/inventory",
+            "tables": [
+                "inventory",
+                "inventory_history",
+                "products",
+                "suppliers"
+            ]
+        },
+        "Compras / Pedidos": {
+            "path": "/purchases",
+            "tables": [
+                "purchase_order",
+                "purchase_item",
+                "suppliers",
+                "import_costs",
+                "ncm_taxes"
+            ]
+        },
+        "Financeiro / Lançamentos": {
+            "path": "/finance",
+            "tables": [
+                "financial_postings",
+                "financial_categories",
+                "bank_accounts",
+                "payment_methods",
+                "cost_centers"
+            ]
+        },
+        "Tarefas / Board": {
+            "path": "/tasks",
+            "tables": [
+                "tasks",
+                "users",
+                "tags",
+                "checklist_items",
+                "comments"
+            ]
+        },
+        "Configurações / Usuários": {
+            "path": "/settings/members",
+            "tables": [
+                "users",
+                "roles",
+                "role_permissions",
+                "permissions"
+            ]
+        }
+    }
+}

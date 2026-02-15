@@ -23,6 +23,11 @@ export interface FinancialPosting {
     updated_at: string;
 }
 
+export interface RecurrenceCreate {
+    count: number;
+    period: string;
+}
+
 export interface PostingCreate {
     type: PostingType;
     title: string;
@@ -34,6 +39,7 @@ export interface PostingCreate {
     barcode?: string | null;
     beneficiary: string;
     observation?: string | null;
+    recurrence?: RecurrenceCreate;
     attachments?: Attachment[];
 }
 
@@ -48,6 +54,7 @@ export interface PostingUpdate {
     barcode?: string | null;
     beneficiary?: string;
     observation?: string | null;
+    recurrence?: RecurrenceCreate;
     attachments?: Attachment[];
 }
 

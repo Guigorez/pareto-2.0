@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { MoreHorizontal, Calendar as CalendarIcon } from "lucide-react"
@@ -15,6 +15,7 @@ import { CalendarEventModal } from "@/components/modules/tasks/CalendarEventModa
 import { TaskModal } from "@/components/modules/tasks/TaskModal"
 import { CreateTaskModal } from "@/components/modules/tasks/CreateTaskModal"
 import { Task, TaskStatus, CalendarEvent, CalendarViewMode, TaskScope } from "@/components/modules/tasks/types"
+import { useRoles } from "@/hooks/use-roles"
 import { useUserContext } from "@/context/UserContext"
 import { BoardColumnResponse } from "@/api/tasks"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils"
 export default function TasksPage() {
     const searchParams = useSearchParams()
     const { currentUser } = useUserContext()
+    const { data: roles } = useRoles()
     const view = searchParams.get('tab') || 'schedule'
 
     // Modal de Detalhamento (edição completa)
@@ -53,20 +55,23 @@ export default function TasksPage() {
 
     const getScopeParams = (selectedScope: TaskScope) => {
         if (selectedScope === 'personal') {
-            return { scope: 'personal', owner_id: currentUser.id }
+            return { scope: 'personal', owner_id: currentUser.id, team_id: undefined }
         }
         if (selectedScope === 'team') {
-            return { scope: 'team' }
+            return { scope: 'team', owner_id: undefined, team_id: searchParams.get('team_id') || undefined }
         }
-        return { scope: 'general' }
+        return { scope: 'general', owner_id: undefined, team_id: undefined }
     }
 
-    const getUserHeaders = () => ({
-        'X-User-Id': currentUser.id,
-        'X-Team-Id': (currentUser.teams?.[0] || 'team_default'),
-        'X-User-Role': currentUser.role || 'user',
-        'X-User-Teams': (currentUser.teams || []).join(',')
-    })
+    const getUserHeaders = () => {
+        const teamId = searchParams.get('team_id')
+        return {
+            'X-User-Id': currentUser.id,
+            'X-Team-Id': teamId || (currentUser.teams?.[0] || 'team_default'),
+            'X-User-Role': currentUser.role || 'user',
+            'X-User-Teams': (currentUser.teams || []).join(',')
+        }
+    }
 
     // Load tasks and events from API on mount
     useEffect(() => {
@@ -169,18 +174,19 @@ export default function TasksPage() {
                 editLockUserId: locked.edit_lock_user_id,
                 editLockAt: locked.edit_lock_at
             } : t))
+
+            setEditingTask({
+                ...task,
+                editLockUserId: locked.edit_lock_user_id,
+                editLockAt: locked.edit_lock_at
+            })
+            setCreateModalStatus(task.status)
+            setIsCreateModalOpen(true)
         } catch (error) {
             console.error('Failed to lock task:', error)
             toast.error("Tarefa em edicao por outro usuario.")
             return
         }
-        setEditingTask({
-            ...task,
-            editLockUserId: locked.edit_lock_user_id,
-            editLockAt: locked.edit_lock_at
-        })
-        setCreateModalStatus(task.status)
-        setIsCreateModalOpen(true)
     }
 
     // Callback quando uma tarefa é criada ou editada
@@ -546,24 +552,42 @@ export default function TasksPage() {
     }
 
     const isEditableTask = (task: Task) => {
+        // 1. Personal Scope: SACRED - Only owner can edit
         if (task.visibilityScope === 'personal') {
             return task.ownerId === currentUser.id
         }
+
+        // 2. Supervisor: Global Read-Only
         if (currentUser.role === 'supervisor') {
             return false
         }
+
+        // 3. Admin: Global Editor (except Personal)
         if (currentUser.role === 'admin') {
             return true
         }
+
+        // 4. Cross-Team Assignee: If you are assigned, you can edit
+        if (task.assignees?.some(a => a.id === currentUser.id)) {
+            return true
+        }
+
+        // 5. Edit Lock Check (Applies to everyone)
         if (task.editLockUserId && task.editLockUserId !== currentUser.id) {
             return false
         }
-        if (task.visibilityScope === 'team') {
-            return currentUser.teams?.includes(task.teamId || '') || false
+
+        // 6. General Scope: Gerente can edit
+        if (task.visibilityScope === 'general') {
+            return currentUser.role === 'gerente'
         }
-        if (task.teamId) {
-            return currentUser.teams?.includes(task.teamId) || false
+
+        // 7. Team Scope: Team Member (User/Gerente) can edit
+        if (task.visibilityScope === 'team' || task.teamId) {
+            const teamToCheck = task.teamId || 'team_default'
+            return currentUser.teams?.includes(teamToCheck) || false
         }
+
         return false
     }
 
@@ -572,44 +596,77 @@ export default function TasksPage() {
             return allTasks.filter(t => t.ownerId === currentUser.id)
         }
         if (scope === 'team') {
-            return allTasks.filter(t => currentUser.teams?.includes(t.teamId || ''))
+            const teamId = searchParams.get('team_id')
+            if (teamId) {
+                return allTasks.filter(t => t.teamId === teamId)
+            }
+            return allTasks
         }
         return allTasks.filter(t => t.visibilityScope !== 'personal' || t.ownerId === currentUser.id)
     }
 
     const scopedTasks = filterTasksByScope(tasks)
     const visibleTasks = scopedTasks.filter(t => t.visibilityScope !== 'personal' || t.ownerId === currentUser.id)
-    const teamNameById: Record<string, string> = {
-        team_default: 'Geral',
-        financeiro: 'Financeiro',
-        vendas: 'Vendas',
-        marketing: 'Marketing',
-        importacao: 'Importacao'
+    const teamColumns = useMemo(() => {
+        const cols: { id: string; title: string; order: number }[] = [
+            { id: 'general', title: 'Geral', order: 0 }
+        ]
+
+        if (roles) {
+            roles.forEach((role, index) => {
+                cols.push({
+                    id: String(role.id),
+                    title: role.name,
+                    order: index + 1
+                })
+            })
+        }
+
+        return cols
+    }, [roles])
+
+    const todayStr = new Date().toISOString().split('T')[0]
+    const todayTasks = visibleTasks
+        .filter(task => task.dueDate && task.dueDate.startsWith(todayStr))
+        .map(task => ({
+            ...task,
+            // Temporarily override status for BoardView grouping in "All Task" section
+            status: (task.teamId || 'general') as any
+        }))
+
+
+    // Determine ReadOnly State for Current View
+    const isReadOnlyView = () => {
+        if (currentUser.role === 'supervisor') return true
+        if (currentUser.role === 'admin') return false // Admin is never read-only (except personal, handled in isEditableTask)
+
+        // Personal Scope
+        if (scope === 'personal') return false // Owner always edits own tasks
+
+        // General Scope
+        if (scope === 'general') {
+            // Only Gerente can edit General scope
+            return currentUser.role !== 'gerente'
+        }
+
+        // Team Scope
+        if (scope === 'team') {
+            const currentTeamId = searchParams.get('team_id')
+            // User/Gerente can only edit if they belong to the selected team
+            return !currentTeamId || !currentUser.teams?.includes(currentTeamId)
+        }
+
+        return true // Default safe
     }
 
-    const scheduleColumns = columns.map((column) => {
-        const columnTasks = scopedTasks.filter(task => task.status === column.id)
-        const teamIds = Array.from(new Set(columnTasks.map(task => task.teamId || 'team_default')))
-
-        let title = 'Geral'
-        if (teamIds.length === 1) {
-            const id = teamIds[0]
-            title = teamNameById[id] || id
-        } else if (teamIds.length > 1) {
-            title = 'Multiplos'
-        }
-
-        return {
-            ...column,
-            title
-        }
-    })
+    const readOnlyMode = isReadOnlyView()
 
     return (
         <div className="flex flex-col pt-2 pb-0 max-w-[1600px] mx-auto w-full gap-4 bg-white dark:bg-slate-950 h-full px-1">
-            {currentUser.role === 'supervisor' && (
-                <div className="mx-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 text-xs font-semibold px-3 py-2">
-                    Somente leitura: voce pode visualizar tudo, mas nao pode editar.
+            {readOnlyMode && (
+                <div className="mx-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 text-xs font-semibold px-3 py-2 flex items-center justify-between">
+                    <span>Modo de visualização: você não tem permissão para editar neste contexto.</span>
+                    {currentUser.role === 'supervisor' && <span className="text-[10px] uppercase border border-amber-300 px-1 rounded">Supervisor</span>}
                 </div>
             )}
 
@@ -626,6 +683,7 @@ export default function TasksPage() {
                 }}
                 onUpdate={handleTaskUpdate}
                 onDelete={handleTaskDelete}
+                readOnly={!selectedTask || !isEditableTask(selectedTask)}
             />
 
             {/* Modal de Criação (formulário simples) */}
@@ -643,7 +701,7 @@ export default function TasksPage() {
                 editingTask={editingTask}
                 defaultScope={scope}
                 defaultOwnerId={currentUser.id}
-                defaultTeamId="team_default"
+                defaultTeamId={searchParams.get('team_id') || "team_default"}
             />
 
             {/* Modal de Evento do Calendário */}
@@ -657,6 +715,7 @@ export default function TasksPage() {
                 initialDate={eventModalDate}
                 event={editingEvent}
                 onDelete={handleDeleteEvent}
+                readOnly={readOnlyMode}
             />
 
             {/* Section 1: Task Calendar (Only for Spreadsheet View) */}
@@ -692,7 +751,7 @@ export default function TasksPage() {
                             onAddColumn={handleAddColumn}
                             onEditColumn={handleEditColumn}
                             onDeleteColumn={handleDeleteColumn}
-                            readOnly={currentUser.role === 'supervisor'}
+                            readOnly={readOnlyMode}
                         />
                     )}
                     {view === 'timeline' && (
@@ -704,7 +763,7 @@ export default function TasksPage() {
                             onCreateEvent={handleCreateEvent}
                             viewMode={calendarViewMode}
                             onViewModeChange={setCalendarViewMode}
-                            readOnly={currentUser.role === 'supervisor'}
+                            readOnly={readOnlyMode}
                         />
                     )}
                     {view === 'checklist' && (
@@ -716,7 +775,7 @@ export default function TasksPage() {
                             onPromoteToKanban={handlePromoteToKanban}
                             onDeleteTask={(task) => handleTaskDelete(String(task.id))}
                             onRestoreTask={handleRestoreTask}
-                            readOnly={currentUser.role === 'supervisor'}
+                            readOnly={readOnlyMode}
                         />
                     )}
                     {view === 'schedule' && (
@@ -737,15 +796,15 @@ export default function TasksPage() {
                                     onTaskClick={handleTaskClick}
                                     onAddTask={handleAddTask}
                                     onTaskMove={handleTaskMove}
-                                    externalTasks={visibleTasks}
+                                    externalTasks={todayTasks}
                                     onEditTask={handleEditTask}
-                                    columns={scheduleColumns}
-                                    onColumnMove={handleColumnMove}
-                                    onAddColumn={handleAddColumn}
-                                    onEditColumn={handleEditColumn}
-                                    onDeleteColumn={handleDeleteColumn}
+                                    columns={teamColumns as any}
+                                    onColumnMove={() => { }} // Disabled for fixed team columns
+                                    onAddColumn={() => { }}  // Disabled
+                                    onEditColumn={() => { }} // Disabled
+                                    onDeleteColumn={() => { }} // Disabled
                                     compact
-                                    readOnly={currentUser.role === 'supervisor'}
+                                    readOnly={readOnlyMode}
                                 />
                             </section>
                         </div>

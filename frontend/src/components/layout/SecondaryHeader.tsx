@@ -13,17 +13,37 @@ import {
     Settings2,
     Check,
     Users,
-    RotateCw
+    User,
+    Building2,
+    Database,
+    LayoutGrid,
+    Shield,
+    RotateCw,
+    Tag,
+    Eye,
+    Edit2
 } from "lucide-react"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { useState } from "react"
 import api from "@/services/api"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useUserContext } from "@/context/UserContext"
+import { useRoles } from "@/hooks/use-roles"
 import { DateRangeFilter } from "@/components/common/DateRangeFilter"
 import { FilterPopover } from "@/components/modules/tasks/FilterPopover"
 import { LabelManager } from "@/components/modules/tasks/LabelManager"
 import { useSidebar } from "@/providers/SidebarProvider"
+import { Dialog, DialogTrigger } from "@/components/ui/dialog"
+import { CategoryManager } from "@/components/modules/finance/CategoryManager"
 
 
 export function SecondaryHeader() {
@@ -32,6 +52,12 @@ export function SecondaryHeader() {
     const searchParams = useSearchParams()
     const { isCollapsed } = useSidebar()
     const [isSyncing, setIsSyncing] = useState(false)
+    const { currentUser } = useUserContext()
+    const { data: roles } = useRoles()
+
+    // Determine my teams and other teams
+    const myTeams = roles?.filter(r => currentUser.role_id === r.id) || []
+    const otherTeams = roles?.filter(r => currentUser.role_id !== r.id) || []
 
     const isInventory = pathname === '/sales/inventory'
     const isSales = pathname === '/sales'
@@ -40,6 +66,8 @@ export function SecondaryHeader() {
     const isHome = pathname === '/' || pathname === '/home'
     const isGoals = pathname.startsWith('/sales/goals')
     const isRefunds = pathname === '/sales/refunds'
+    const isFinance = pathname.startsWith('/finance/postings')
+    const isSettings = pathname.startsWith('/settings')
 
     const activeTab = searchParams.get('tab') || 'operacao'
     const taskTab = searchParams.get('tab') || 'tarefa'
@@ -70,12 +98,45 @@ export function SecondaryHeader() {
         }
     }
 
-    if (isHome || isGoals || isRefunds) {
+    const SETTINGS_TABS = [
+        { id: 'profile', label: 'Perfil', icon: User },
+        { id: 'general', label: 'Geral', icon: Building2 },
+        { id: 'financial', label: 'Financeiro', icon: Settings2 },
+        { id: 'data-models', label: 'Dados', icon: Database },
+        { id: 'modules', label: 'Módulos', icon: LayoutGrid },
+        { id: 'members', label: 'Membros', icon: Users },
+        { id: 'roles', label: 'Funções', icon: Shield },
+    ]
+
+    if (isHome || isGoals || isRefunds || isSettings) {
+        const currentTab = searchParams.get('tab') || (isSettings ? 'profile' : '')
+
         return (
             <div className={cn(
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
                 isCollapsed ? "md:left-20" : "md:left-[280px]"
             )}>
+                {isSettings && (
+                    <div className="flex items-center h-full px-4 overflow-x-auto no-scrollbar">
+                        <div className="flex items-center gap-1 h-full">
+                            {SETTINGS_TABS.map((tab) => (
+                                <button
+                                    key={tab.id}
+                                    onClick={() => handleTabChange(tab.id)}
+                                    className={cn(
+                                        "h-full px-4 text-sm font-medium transition-all duration-200 relative flex items-center gap-2 whitespace-nowrap",
+                                        currentTab === tab.id
+                                            ? "text-primary after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                                            : "text-slate-500 hover:text-slate-700 hover:bg-slate-50/50"
+                                    )}
+                                >
+                                    <tab.icon className={cn("h-4 w-4", currentTab === tab.id ? "text-primary" : "text-slate-400")} />
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
             </div>
         )
     }
@@ -149,18 +210,6 @@ export function SecondaryHeader() {
                     <DateRangeFilter />
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleSync}
-                        disabled={isSyncing}
-                        className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
-                    >
-                        <RotateCw className={cn("h-3.5 w-3.5", isSyncing && "animate-spin")} />
-                        {isSyncing ? "Sincronizando..." : "Sincronizar"}
-                    </Button>
-                </div>
             </div>
         )
     }
@@ -239,30 +288,149 @@ export function SecondaryHeader() {
                         </>
                     )}
                     <div className="flex items-center border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800 shadow-sm h-9">
-                        {[
-                            { id: 'general', label: 'Geral' },
-                            { id: 'team', label: 'Equipe' },
-                            { id: 'personal', label: 'Individual' }
-                        ].map(scope => (
-                            <button
-                                key={scope.id}
-                                onClick={() => handleScopeChange(scope.id)}
-                                className={cn(
-                                    "px-3 h-full text-xs font-semibold border-r border-slate-200 last:border-r-0 transition-colors",
-                                    taskScope === scope.id
-                                        ? "bg-slate-50 text-slate-900"
-                                        : "text-slate-500 hover:text-slate-900"
+                        {/* GERAL */}
+                        <button
+                            onClick={() => handleScopeChange('general')}
+                            className={cn(
+                                "px-3 h-full text-xs font-semibold border-r border-slate-200 transition-colors flex items-center gap-2",
+                                taskScope === 'general'
+                                    ? "bg-slate-50 text-slate-900"
+                                    : "text-slate-500 hover:text-slate-900"
+                            )}
+                        >
+                            Geral
+                        </button>
+
+                        {/* EQUIPES (DROPDOWN) */}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    className={cn(
+                                        "px-3 h-full text-xs font-semibold border-r border-slate-200 transition-colors flex items-center gap-2",
+                                        taskScope === 'team'
+                                            ? "bg-slate-50 text-slate-900"
+                                            : "text-slate-500 hover:text-slate-900"
+                                    )}
+                                >
+                                    Equipes
+                                    <ChevronDown className="h-3 w-3 opacity-50" />
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-56">
+                                <DropdownMenuLabel className="text-xs text-slate-500">Minhas Equipes</DropdownMenuLabel>
+                                {myTeams.length > 0 ? (
+                                    myTeams.map(role => (
+                                        <DropdownMenuItem
+                                            key={role.id}
+                                            onClick={() => {
+                                                const params = new URLSearchParams(searchParams.toString())
+                                                params.set('scope', 'team')
+                                                params.set('team_id', String(role.id))
+                                                router.push(`${pathname}?${params.toString()}`)
+                                            }}
+                                            className="gap-2 cursor-pointer"
+                                        >
+                                            <Edit2 className="h-3 w-3 text-emerald-500" />
+                                            <span className="capitalize">{role.name}</span>
+                                            {searchParams.get('team_id') === String(role.id) && <Check className="h-3 w-3 ml-auto opacity-50" />}
+                                        </DropdownMenuItem>
+                                    ))
+                                ) : (
+                                    <div className="px-2 py-1.5 text-[10px] text-slate-400 italic">Nenhuma equipe atribuída</div>
                                 )}
-                            >
-                                {scope.label}
-                            </button>
-                        ))}
+
+                                <DropdownMenuSeparator />
+
+                                <DropdownMenuLabel className="text-xs text-slate-500">Outras Equipes</DropdownMenuLabel>
+                                {otherTeams.length > 0 ? (
+                                    otherTeams.map(role => (
+                                        <DropdownMenuItem
+                                            key={role.id}
+                                            onClick={() => {
+                                                const params = new URLSearchParams(searchParams.toString())
+                                                params.set('scope', 'team')
+                                                params.set('team_id', String(role.id))
+                                                router.push(`${pathname}?${params.toString()}`)
+                                            }}
+                                            className="gap-2 cursor-pointer"
+                                        >
+                                            <Eye className="h-3 w-3 text-slate-400" />
+                                            <span className="capitalize">{role.name}</span>
+                                            {searchParams.get('team_id') === String(role.id) && <Check className="h-3 w-3 ml-auto opacity-50" />}
+                                        </DropdownMenuItem>
+                                    ))
+                                ) : (
+                                    <div className="px-2 py-1.5 text-[10px] text-slate-400 italic">Nenhuma outra equipe</div>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        {/* INDIVIDUAL */}
+                        <button
+                            onClick={() => handleScopeChange('personal')}
+                            className={cn(
+                                "px-3 h-full text-xs font-semibold transition-colors flex items-center gap-2",
+                                taskScope === 'personal'
+                                    ? "bg-slate-50 text-slate-900"
+                                    : "text-slate-500 hover:text-slate-900"
+                            )}
+                        >
+                            Individual
+                        </button>
                     </div>
                 </div>
             </div>
         )
     }
 
+
+    // Clean header for Finance
+    if (isFinance) {
+        return (
+            <div className={cn(
+                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
+                isCollapsed ? "md:left-20" : "md:left-[280px]"
+            )}>
+                <div className="flex items-center gap-8 h-full pl-4">
+                    <span className="text-sm font-bold text-[#276ba1] dark:text-blue-400 tracking-widest opacity-80 uppercase">
+                        Financeiro
+                    </span>
+                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
+                    <DateRangeFilter />
+                </div>
+
+                <div className="flex items-center gap-4 pr-4">
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
+                            >
+                                <Tag className="h-4 w-4" />
+                                Categorias
+                            </Button>
+                        </DialogTrigger>
+                        <CategoryManager />
+                    </Dialog>
+                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
+                    <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => {
+                            const params = new URLSearchParams(searchParams.toString())
+                            params.set('create', 'true')
+                            router.push(`${pathname}?${params.toString()}`)
+                        }}
+                        className="h-8 bg-[#276ba1] hover:bg-blue-700 text-white gap-2"
+                    >
+                        <Plus className="h-4 w-4" />
+                        Novo Lançamento
+                    </Button>
+                </div>
+            </div>
+        )
+    }
 
     return (
         <div className={cn(
@@ -302,18 +470,6 @@ export function SecondaryHeader() {
 
             {/* Right Actions */}
             <div className="flex items-center gap-4">
-                {isDashboard && (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleSync}
-                        disabled={isSyncing}
-                        className="h-9 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
-                    >
-                        <RotateCw className={cn("h-4 w-4", isSyncing && "animate-spin")} />
-                        {isSyncing ? "Sincronizando..." : "Sincronizar"}
-                    </Button>
-                )}
                 {isDashboard ? (
                     <>
                         <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 px-2.5 py-1 rounded">

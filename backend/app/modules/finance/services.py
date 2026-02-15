@@ -3,8 +3,8 @@ from datetime import date
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select, desc
-from .models import FinancialPosting, PostingStatus, PostingType
-from .schemas import PostingCreate, PostingUpdate
+from .models import FinancialPosting, PostingStatus, PostingType, FinancialCategory
+from .schemas import PostingCreate, PostingUpdate, CategoryCreate, CategoryUpdate
 
 class FinanceService:
     @staticmethod
@@ -114,4 +114,40 @@ class FinanceService:
     @staticmethod
     async def delete_posting(session: AsyncSession, db_posting: FinancialPosting):
         await session.delete(db_posting)
+        await session.commit()
+
+class CategoryService:
+    @staticmethod
+    async def create_category(session: AsyncSession, category_in: CategoryCreate) -> FinancialCategory:
+        db_category = FinancialCategory(**category_in.model_dump())
+        session.add(db_category)
+        await session.commit()
+        await session.refresh(db_category)
+        return db_category
+
+    @staticmethod
+    async def get_category(session: AsyncSession, category_id: int) -> Optional[FinancialCategory]:
+        return await session.get(FinancialCategory, category_id)
+
+    @staticmethod
+    async def list_categories(session: AsyncSession) -> List[FinancialCategory]:
+        query = select(FinancialCategory).order_by(FinancialCategory.name)
+        result = await session.execute(query)
+        return result.scalars().all()
+
+    @staticmethod
+    async def update_category(
+        session: AsyncSession, db_category: FinancialCategory, category_in: CategoryUpdate
+    ) -> FinancialCategory:
+        data = category_in.model_dump(exclude_unset=True)
+        for key, value in data.items():
+            setattr(db_category, key, value)
+        session.add(db_category)
+        await session.commit()
+        await session.refresh(db_category)
+        return db_category
+
+    @staticmethod
+    async def delete_category(session: AsyncSession, db_category: FinancialCategory):
+        await session.delete(db_category)
         await session.commit()

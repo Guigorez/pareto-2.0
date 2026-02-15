@@ -12,6 +12,16 @@ class PostingStatus(str, Enum):
     PAID = "paid"
     OVERDUE = "overdue"
 
+class FinancialCategory(SQLModel, table=True):
+    __tablename__ = "financial_categories"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True, unique=True)
+    color: str = Field(default="#64748b") # Default slate-500
+    description: Optional[str] = Field(default=None)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
 class FinancialPosting(SQLModel, table=True):
     __tablename__ = "financial_postings"
 

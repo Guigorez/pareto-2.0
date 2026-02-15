@@ -51,6 +51,7 @@ import { Task, CURRENT_USER, Subtask, Attachment, User, Comment, TaskStatus, Tas
 import { format, parseISO, formatDistanceToNow } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { cn } from "@/lib/utils"
+import { TaskSubtaskItem } from './TaskSubtaskItem'
 
 // Labels disponíveis
 const AVAILABLE_LABELS = [
@@ -76,15 +77,17 @@ interface TaskModalProps {
     onClose: () => void
     onUpdate?: (updatedTask: Task) => void
     onDelete?: (taskId: string) => void
+    readOnly?: boolean
 }
 
-export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskModalProps) {
+export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete, readOnly = false }: TaskModalProps) {
     const [currentTask, setCurrentTask] = useState<Task | null>(task)
     const [activeTab, setActiveTab] = useState<'subtasks' | 'comments' | 'activities'>('subtasks')
     const [newComment, setNewComment] = useState('')
     const [isEditingTitle, setIsEditingTitle] = useState(false)
     const [editedTitle, setEditedTitle] = useState('')
     const [newSubtaskTitle, setNewSubtaskTitle] = useState('')
+    const [newSubtaskDesc, setNewSubtaskDesc] = useState('')
     const [isAddingSubtask, setIsAddingSubtask] = useState(false)
     const [showMemberPopover, setShowMemberPopover] = useState(false)
     const [showLabelPopover, setShowLabelPopover] = useState(false)
@@ -131,10 +134,12 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
         const newSubtask: Subtask = {
             id: `subtask_${Date.now()}`,
             title: newSubtaskTitle.trim(),
+            description: newSubtaskDesc.trim() || undefined,
             completed: false
         }
         handleUpdate('subtasks', [...(currentTask.subtasks || []), newSubtask])
         setNewSubtaskTitle('')
+        setNewSubtaskDesc('')
         setIsAddingSubtask(false)
     }
 
@@ -247,45 +252,39 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-[1100px] w-full max-h-[95vh] overflow-hidden flex flex-col p-0 gap-0 bg-white dark:bg-slate-900 border-none shadow-2xl rounded-2xl" showCloseButton={false}>
+            <DialogContent className="sm:max-w-[1100px] w-full max-h-[95vh] overflow-hidden flex flex-col p-0 gap-0 bg-white dark:bg-gray-800 border border-slate-200 dark:border-slate-700 shadow-sm rounded-2xl" showCloseButton={false}>
                 <DialogTitle className="sr-only">{currentTask.title}</DialogTitle>
 
                 {/* Header / Nav */}
-                <div className="border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 py-3 flex items-center justify-between sticky top-0 z-50">
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-gray-100 dark:bg-slate-800 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-slate-700">
+                <div className="border-b border-gray-100 dark:border-slate-700 bg-white dark:bg-gray-800 px-8 py-4 flex items-center justify-between sticky top-0 z-50">
+                    <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 bg-slate-50 dark:bg-slate-700 rounded-lg flex items-center justify-center text-slate-400 dark:text-slate-500 border border-slate-100 dark:border-slate-600">
                             <ImageIcon className="h-4 w-4" />
                         </div>
-                        <h1 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">{currentTask.project || 'Projeto'}</h1>
-                        <span className={cn("px-2.5 py-0.5 text-xs font-semibold rounded-md uppercase tracking-wide ml-2", getPriorityStyles(currentTask.priority))}>
+                        <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">{currentTask.project || 'Projeto'}</h1>
+                        <span className="px-2 py-0.5 bg-red-50 dark:bg-red-900/30 text-red-500 text-xs font-semibold rounded">
                             {getPriorityLabel(currentTask.priority)}
                         </span>
-                        <span className="px-2.5 py-0.5 text-[10px] font-semibold rounded-md uppercase tracking-wide bg-slate-100 text-slate-600 ml-2">
+                        <span className="px-2 py-0.5 text-[10px] font-semibold rounded-md uppercase tracking-wide bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400">
                             {getScopeLabel(currentTask.visibilityScope)}
                         </span>
                     </div>
                     <div className="flex items-center gap-6">
-                        <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 text-sm">
+                        <div className="flex items-center gap-1.5 text-slate-400 dark:text-slate-500 text-xs font-medium">
                             <Clock className="h-4 w-4" />
                             <span>Atualizado {lastUpdated}</span>
                         </div>
                         <div className="flex items-center -space-x-2">
                             {currentTask.assignees.slice(0, 3).map(u => (
-                                <Avatar key={u.id} className="h-8 w-8 border-2 border-white dark:border-slate-900 ring-1 ring-gray-200 dark:ring-gray-700">
+                                <Avatar key={u.id} className="h-8 w-8 border-2 border-white dark:border-gray-800 ring-1 ring-slate-200 dark:ring-slate-700">
                                     <AvatarImage src={u.avatar} />
                                     <AvatarFallback>{u.name[0]}</AvatarFallback>
                                 </Avatar>
                             ))}
-                            {currentTask.assignees.length === 0 && (
-                                <Avatar className="h-8 w-8 border-2 border-white dark:border-slate-900 ring-1 ring-gray-200 dark:ring-gray-700">
-                                    <AvatarImage src={CURRENT_USER.avatar} />
-                                    <AvatarFallback>{CURRENT_USER.name[0]}</AvatarFallback>
-                                </Avatar>
-                            )}
                         </div>
                         <Popover open={showMemberPopover} onOpenChange={setShowMemberPopover}>
                             <PopoverTrigger asChild>
-                                <button className="bg-[#111827] hover:bg-[#374151] text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1 transition-colors shadow-sm dark:bg-white dark:text-slate-900 dark:hover:bg-gray-100">
+                                <button className="bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 px-5 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all shadow-sm">
                                     <Plus className="h-4 w-4" />
                                     Novo membro
                                 </button>
@@ -345,14 +344,14 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                     <div className="w-full px-8 lg:px-12 py-8 lg:py-12">
 
                         {/* Title Section - Editable */}
-                        <div className="flex flex-col gap-6 mb-10">
-                            <div className="flex items-center gap-3 group">
-                                {isEditingTitle ? (
+                        <div className="mb-10">
+                            <div className="flex items-center gap-3">
+                                {isEditingTitle && !readOnly ? (
                                     <div className="flex items-center gap-2 flex-1">
                                         <Input
                                             value={editedTitle}
                                             onChange={(e) => setEditedTitle(e.target.value)}
-                                            className="text-4xl font-bold border-none shadow-none p-0 h-auto focus-visible:ring-0 bg-transparent"
+                                            className="text-2xl font-bold tracking-tight border-none shadow-none p-0 h-auto focus-visible:ring-0 bg-transparent text-slate-900 dark:text-white"
                                             autoFocus
                                             onKeyDown={(e) => {
                                                 if (e.key === 'Enter') handleSaveTitle()
@@ -366,256 +365,259 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                                     </div>
                                 ) : (
                                     <h1
-                                        className="text-4xl font-bold text-gray-900 dark:text-white leading-tight cursor-pointer hover:text-blue-600 transition-colors"
-                                        onClick={() => setIsEditingTitle(true)}
+                                        className={cn(
+                                            "text-2xl font-bold tracking-tight text-slate-900 dark:text-white transition-colors",
+                                            !readOnly && "cursor-pointer hover:text-primary"
+                                        )}
+                                        onClick={() => !readOnly && setIsEditingTitle(true)}
                                     >
                                         {currentTask.title || 'Clique para adicionar título'}
                                     </h1>
-                                )}
-                                {!isEditingTitle && (
-                                    <button
-                                        onClick={() => setIsEditingTitle(true)}
-                                        className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-100 dark:hover:bg-slate-800 rounded transition-all"
-                                    >
-                                        <Pencil className="h-4 w-4 text-gray-400" />
-                                    </button>
                                 )}
                             </div>
                         </div>
 
                         {/* Fields Grid */}
-                        <div className="grid grid-cols-[160px_1fr] gap-y-8 items-start mb-16 text-sm">
+                        <div className="space-y-6 mb-10 text-sm">
 
                             {/* Status */}
-                            <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 mt-1.5 font-medium">
-                                <CheckCircle2 className="h-5 w-5" />
-                                <span>Status</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Select
-                                    value={currentTask.status}
-                                    onValueChange={(val) => handleUpdate('status', val as TaskStatus)}
-                                >
-                                    <SelectTrigger className="w-auto h-auto p-0 border-none shadow-none focus:ring-0">
-                                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-transparent hover:bg-gray-50 dark:hover:bg-slate-800 hover:border-gray-200 dark:hover:border-slate-700 transition-all cursor-pointer">
-                                            {getStatusIcon(currentTask.status)}
-                                            <span className="font-medium text-gray-900 dark:text-gray-100">{getStatusLabel(currentTask.status)}</span>
-                                        </div>
-                                    </SelectTrigger>
-                                    <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
-                                        <SelectItem value="todo">A Fazer</SelectItem>
-                                        <SelectItem value="in_progress">Em Progresso</SelectItem>
-                                        <SelectItem value="review">Em Revisão</SelectItem>
-                                        <SelectItem value="done">Concluído</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                            <div className="flex items-center">
+                                <div className="w-32 flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                                    <CheckCircle2 className="h-4 w-4" />
+                                    <span className="font-medium">Status</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Select
+                                        value={currentTask.status}
+                                        onValueChange={(val) => handleUpdate('status', val as TaskStatus)}
+                                        disabled={readOnly}
+                                    >
+                                        <SelectTrigger className="w-auto h-auto p-0 border-none shadow-none focus:ring-0">
+                                            <div className="flex items-center gap-2 py-0.5 rounded transition-all cursor-pointer">
+                                                {getStatusIcon(currentTask.status)}
+                                                <span className="font-semibold text-slate-900 dark:text-white">{getStatusLabel(currentTask.status)}</span>
+                                            </div>
+                                        </SelectTrigger>
+                                        <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
+                                            <SelectItem value="todo">A Fazer</SelectItem>
+                                            <SelectItem value="in_progress">Em Progresso</SelectItem>
+                                            <SelectItem value="review">Em Revisão</SelectItem>
+                                            <SelectItem value="done">Concluído</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
 
-                            {/* Due Date - with Calendar Picker */}
-                            <div className="flex items-center gap-3 text-gray-500 dark:text-gray-400 mt-1.5 font-medium">
-                                <CalendarIcon className="h-5 w-5" />
-                                <span>Data de Entrega</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                        <button className="px-3 py-1.5 font-bold text-lg text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-slate-800 rounded-lg transition-colors">
-                                            {currentTask.dueDate ? format(parseISO(currentTask.dueDate), "dd 'de' MMMM, yyyy", { locale: ptBR }) : 'Selecionar data'}
-                                        </button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0" align="start">
-                                        <Calendar
-                                            mode="single"
-                                            selected={currentTask.dueDate ? parseISO(currentTask.dueDate) : undefined}
-                                            onSelect={(date) => date && handleUpdate('dueDate', date.toISOString())}
-                                            locale={ptBR}
-                                        />
-                                    </PopoverContent>
-                                </Popover>
+                            {/* Due Date */}
+                            <div className="flex items-center">
+                                <div className="w-32 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
+                                    <CalendarIcon className="h-4 w-4" />
+                                    <span>Due date</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Popover>
+                                        <PopoverTrigger asChild>
+                                            <button className="text-sm font-semibold text-slate-900 dark:text-white hover:underline transition-all">
+                                                {currentTask.dueDate ? format(parseISO(currentTask.dueDate), "MMM dd, yyyy") : 'Selecionar data'}
+                                            </button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-auto p-0" align="start">
+                                            <Calendar
+                                                mode="single"
+                                                selected={currentTask.dueDate ? parseISO(currentTask.dueDate) : undefined}
+                                                onSelect={(date) => date && handleUpdate('dueDate', date.toISOString())}
+                                                locale={ptBR}
+                                            />
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
                             </div>
 
                             {/* Recurrence */}
-                            <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 mt-1.5 font-medium">
-                                <Repeat className="h-5 w-5" />
-                                <span>Recorrência</span>
+                            <div className="flex items-center">
+                                <div className="w-32 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
+                                    <Repeat className="h-4 w-4" />
+                                    <span>Recurrence</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Select
+                                        value={currentTask.recurrence || 'none'}
+                                        onValueChange={(val) => handleUpdate('recurrence', val)}
+                                        disabled={readOnly}
+                                    >
+                                        <SelectTrigger className="w-auto h-auto p-0 border-none shadow-none focus:ring-0">
+                                            <div className="flex items-center gap-2 py-0.5 rounded transition-all cursor-pointer">
+                                                <span className="font-semibold text-slate-900 dark:text-white">
+                                                    {{
+                                                        'none': 'Não se repete',
+                                                        'daily': 'Diariamente',
+                                                        'weekly': 'Semanalmente',
+                                                        'monthly': 'Mensalmente',
+                                                        'yearly': 'Anualmente'
+                                                    }[currentTask.recurrence || 'none']}
+                                                </span>
+                                            </div>
+                                        </SelectTrigger>
+                                        <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
+                                            <SelectItem value="none">Não se repete</SelectItem>
+                                            <SelectItem value="daily">Diariamente</SelectItem>
+                                            <SelectItem value="weekly">Semanalmente</SelectItem>
+                                            <SelectItem value="monthly">Mensalmente</SelectItem>
+                                            <SelectItem value="yearly">Anualmente</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                                <Select
-                                    value={currentTask.recurrence || 'none'}
-                                    onValueChange={(val) => handleUpdate('recurrence', val)}
-                                >
-                                    <SelectTrigger className="w-auto h-auto p-0 border-none shadow-none focus:ring-0">
-                                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-transparent hover:bg-gray-50 dark:hover:bg-slate-800 hover:border-gray-200 dark:hover:border-slate-700 transition-all cursor-pointer">
-                                            <span className="font-medium text-gray-900 dark:text-gray-100">
-                                                {{
-                                                    'none': 'Não se repete',
-                                                    'daily': 'Diariamente',
-                                                    'weekly': 'Semanalmente',
-                                                    'monthly': 'Mensalmente',
-                                                    'yearly': 'Anualmente'
-                                                }[currentTask.recurrence || 'none']}
+
+                            {/* Assignee */}
+                            <div className="flex items-center">
+                                <div className="w-32 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
+                                    <UserIcon className="h-4 w-4" />
+                                    <span>Assignee</span>
+                                </div>
+                                <div className="flex flex-wrap gap-2 items-center">
+                                    {currentTask.assignees.map((u, i) => {
+                                        const colors = [
+                                            'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 border-blue-100 dark:border-blue-800',
+                                            'bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400 border-green-100 dark:border-green-800',
+                                            'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400 border-amber-100 dark:border-amber-800'
+                                        ];
+                                        return (
+                                            <span key={u.id} className={cn("flex items-center gap-1 pl-2 pr-1 py-1 text-[10px] font-medium rounded-md border", colors[i % colors.length])}>
+                                                {u.name}
+                                                {!readOnly && (
+                                                    <button onClick={() => removeMember(u.id)} className="hover:opacity-10 transition-opacity">
+                                                        <X className="h-2.5 w-2.5" />
+                                                    </button>
+                                                )}
                                             </span>
-                                        </div>
-                                    </SelectTrigger>
-                                    <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
-                                        <SelectItem value="none">Não se repete</SelectItem>
-                                        <SelectItem value="daily">Diariamente</SelectItem>
-                                        <SelectItem value="weekly">Semanalmente</SelectItem>
-                                        <SelectItem value="monthly">Mensalmente</SelectItem>
-                                        <SelectItem value="yearly">Anualmente</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {/* Assignee - with Add/Remove */}
-                            <div className="flex items-center gap-3 text-gray-500 dark:text-gray-400 mt-2 font-medium">
-                                <UserIcon className="h-5 w-5" />
-                                <span>Responsáveis</span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-3">
-                                {currentTask.assignees.map((u, i) => {
-                                    const colors = [
-                                        'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-200',
-                                        'bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-300',
-                                        'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-300'
-                                    ];
-                                    return (
-                                        <div key={u.id} className={cn("flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium cursor-pointer hover:opacity-80 transition-opacity", colors[i % colors.length])}>
-                                            <Avatar className="h-5 w-5">
-                                                <AvatarImage src={u.avatar} />
-                                                <AvatarFallback>{u.name[0]}</AvatarFallback>
-                                            </Avatar>
-                                            {u.name}
-                                            <button
-                                                onClick={() => removeMember(u.id)}
-                                                className="hover:bg-black/10 rounded-full p-0.5 ml-1"
-                                            >
-                                                <X className="h-3.5 w-3.5 opacity-60 hover:opacity-100" />
-                                            </button>
-                                        </div>
-                                    )
-                                })}
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                        <button className="w-8 h-8 flex items-center justify-center rounded-lg border border-dashed border-gray-300 dark:border-slate-600 text-gray-400 hover:border-gray-900 dark:hover:border-white hover:text-gray-900 dark:hover:text-white transition-colors">
-                                            <Plus className="h-5 w-5" />
-                                        </button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-56 p-2" align="start">
-                                        <div className="space-y-1">
-                                            {AVAILABLE_MEMBERS.filter(m => !currentTask.assignees.find(a => a.id === m.id)).map(member => (
-                                                <button
-                                                    key={member.id}
-                                                    onClick={() => addMember(member)}
-                                                    className="w-full flex items-center gap-3 p-2 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-                                                >
-                                                    <Avatar className="h-7 w-7">
-                                                        <AvatarImage src={member.avatar} />
-                                                        <AvatarFallback>{member.name[0]}</AvatarFallback>
-                                                    </Avatar>
-                                                    <span className="text-sm font-medium">{member.name}</span>
+                                        )
+                                    })}
+                                    {!readOnly && (
+                                        <Popover>
+                                            <PopoverTrigger asChild>
+                                                <button className="w-6 h-6 flex items-center justify-center border border-dashed border-slate-300 dark:border-slate-600 rounded text-slate-400 hover:border-slate-400 transition-colors">
+                                                    <Plus className="h-3 w-3" />
                                                 </button>
-                                            ))}
-                                        </div>
-                                    </PopoverContent>
-                                </Popover>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-56 p-2" align="start">
+                                                <div className="space-y-1">
+                                                    {AVAILABLE_MEMBERS.filter(m => !currentTask.assignees.find(a => a.id === m.id)).map(member => (
+                                                        <button
+                                                            key={member.id}
+                                                            onClick={() => addMember(member)}
+                                                            className="w-full flex items-center gap-3 p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                                                        >
+                                                            <Avatar className="h-7 w-7">
+                                                                <AvatarImage src={member.avatar} />
+                                                                <AvatarFallback>{member.name[0]}</AvatarFallback>
+                                                            </Avatar>
+                                                            <span className="text-sm font-medium">{member.name}</span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </PopoverContent>
+                                        </Popover>
+                                    )}
+                                </div>
                             </div>
 
-                            {/* Tags - with Multi-select */}
-                            <div className="flex items-center gap-3 text-gray-500 dark:text-gray-400 mt-1.5 font-medium">
-                                <Tag className="h-5 w-5" />
-                                <span>Etiquetas</span>
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                {(currentTask.tags || []).map(tag => {
-                                    const label = AVAILABLE_LABELS.find(l => l.name === tag)
-                                    return (
-                                        <div
+                            {/* Tags */}
+                            <div className="flex items-center">
+                                <div className="w-32 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
+                                    <Tag className="h-4 w-4" />
+                                    <span>Tags</span>
+                                </div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    {(currentTask.tags || []).map(tag => (
+                                        <button
                                             key={tag}
+                                            onClick={() => !readOnly && toggleLabel(tag)}
                                             className={cn(
-                                                "flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium text-white",
-                                                label?.color || 'bg-gray-500'
+                                                "flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-700 rounded-lg text-xs font-medium transition-colors",
+                                                !readOnly && "hover:bg-slate-200 dark:hover:bg-slate-600"
                                             )}
                                         >
                                             {tag}
-                                            <button onClick={() => toggleLabel(tag)} className="hover:bg-white/20 rounded-full p-0.5">
-                                                <X className="h-3 w-3" />
-                                            </button>
-                                        </div>
-                                    )
-                                })}
-                                <Popover open={showLabelPopover} onOpenChange={setShowLabelPopover}>
-                                    <PopoverTrigger asChild>
-                                        <button className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors">
-                                            <Plus className="h-4 w-4" />
-                                            Adicionar
+                                            {!readOnly && <X className="h-3 w-3" />}
                                         </button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-56 p-2" align="start">
-                                        <div className="space-y-1">
-                                            {AVAILABLE_LABELS.map(label => {
-                                                const isSelected = (currentTask.tags || []).includes(label.name)
-                                                return (
-                                                    <button
-                                                        key={label.id}
-                                                        onClick={() => toggleLabel(label.name)}
-                                                        className={cn(
-                                                            "w-full flex items-center gap-3 p-2 rounded-lg transition-colors",
-                                                            isSelected ? "bg-gray-100 dark:bg-slate-800" : "hover:bg-gray-50 dark:hover:bg-slate-800"
-                                                        )}
-                                                    >
-                                                        <div className={cn("w-4 h-4 rounded", label.color)} />
-                                                        <span className="text-sm font-medium flex-1 text-left">{label.name}</span>
-                                                        {isSelected && <Check className="h-4 w-4 text-green-500" />}
-                                                    </button>
-                                                )
-                                            })}
-                                        </div>
-                                    </PopoverContent>
-                                </Popover>
+                                    ))}
+                                    {!readOnly && (
+                                        <Popover open={showLabelPopover} onOpenChange={setShowLabelPopover}>
+                                            <PopoverTrigger asChild>
+                                                <button className="w-6 h-6 flex items-center justify-center border border-dashed border-slate-300 dark:border-slate-600 rounded text-slate-400 hover:border-slate-400 transition-colors">
+                                                    <Plus className="h-3 w-3" />
+                                                </button>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-56 p-2" align="start">
+                                                <div className="space-y-1">
+                                                    {AVAILABLE_LABELS.map(label => {
+                                                        const isSelected = (currentTask.tags || []).includes(label.name)
+                                                        return (
+                                                            <button
+                                                                key={label.id}
+                                                                onClick={() => toggleLabel(label.name)}
+                                                                className={cn(
+                                                                    "w-full flex items-center gap-3 p-2 rounded-lg transition-colors",
+                                                                    isSelected ? "bg-slate-100 dark:bg-slate-700" : "hover:bg-slate-50 dark:hover:bg-slate-700"
+                                                                )}
+                                                            >
+                                                                <div className={cn("w-4 h-4 rounded", label.color)} />
+                                                                <span className="text-sm font-medium flex-1 text-left">{label.name}</span>
+                                                                {isSelected && <Check className="h-4 w-4 text-emerald-500" />}
+                                                            </button>
+                                                        )
+                                                    })}
+                                                </div>
+                                            </PopoverContent>
+                                        </Popover>
+                                    )}
+                                </div>
                             </div>
 
-                            {/* Priority - with Selector */}
-                            <div className="flex items-center gap-3 text-gray-500 dark:text-gray-400 mt-1.5 font-medium">
-                                <Flag className="h-5 w-5" />
-                                <span>Prioridade</span>
-                            </div>
+                            {/* Priority */}
                             <div className="flex items-center">
-                                <Select
-                                    value={currentTask.priority}
-                                    onValueChange={(val) => handleUpdate('priority', val)}
-                                >
-                                    <SelectTrigger className="w-auto h-auto p-0 border-none shadow-none focus:ring-0">
-                                        <div className={cn(
-                                            "flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold cursor-pointer",
-                                            getPriorityStyles(currentTask.priority)
-                                        )}>
-                                            <Flag className="h-4 w-4 fill-current" />
-                                            {getPriorityLabel(currentTask.priority)}
-                                        </div>
-                                    </SelectTrigger>
-                                    <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
-                                        <SelectItem value="low">Baixa</SelectItem>
-                                        <SelectItem value="medium">Média</SelectItem>
-                                        <SelectItem value="high">Alta</SelectItem>
-                                        <SelectItem value="urgent">Urgente</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                <div className="w-32 flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
+                                    <Flag className="h-4 w-4" />
+                                    <span>Priority</span>
+                                </div>
+                                <div className="flex items-center">
+                                    <Select
+                                        value={currentTask.priority}
+                                        onValueChange={(val) => handleUpdate('priority', val)}
+                                        disabled={readOnly}
+                                    >
+                                        <SelectTrigger className="w-auto h-auto p-0 border-none shadow-none focus:ring-0">
+                                            <div className="px-3 py-1 bg-red-50 dark:bg-red-900/30 text-red-500 text-xs font-semibold rounded-lg border border-red-100 dark:border-red-900/50 cursor-pointer">
+                                                {getPriorityLabel(currentTask.priority)}
+                                            </div>
+                                        </SelectTrigger>
+                                        <SelectContent position="popper" sideOffset={5} align="start" className="w-[var(--radix-select-trigger-width)]">
+                                            <SelectItem value="low">Baixa</SelectItem>
+                                            <SelectItem value="medium">Média</SelectItem>
+                                            <SelectItem value="high">Alta</SelectItem>
+                                            <SelectItem value="urgent">Urgente</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
 
                             {/* Description */}
-                            <div className="flex items-start gap-3 text-gray-500 dark:text-gray-400 mt-4 font-medium">
-                                <AlignLeft className="h-5 w-5" />
-                                <span>Descrição</span>
-                            </div>
-                            <div className="w-full">
-                                <div className="w-full p-6 border border-gray-200 dark:border-slate-700 rounded-2xl bg-white dark:bg-slate-900 text-gray-900 dark:text-gray-100 shadow-sm min-h-[150px]">
-                                    <textarea
-                                        className="w-full h-full bg-transparent border-none focus:ring-0 p-0 text-base resize-none min-h-[120px]"
-                                        value={currentTask.description || ''}
-                                        onChange={(e) => handleUpdate('description', e.target.value)}
-                                        placeholder="Adicione uma descrição detalhada..."
-                                    />
+                            <div className="flex">
+                                <div className="w-32 flex items-center gap-2 text-slate-500 dark:text-slate-400 mt-2 font-medium">
+                                    <AlignLeft className="h-4 w-4" />
+                                    <span>Description</span>
+                                </div>
+                                <div className="flex-1">
+                                    <div className="p-4 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-600 dark:text-slate-300 min-h-[120px] bg-white dark:bg-gray-800">
+                                        <textarea
+                                            className="w-full h-full bg-transparent border-none focus:ring-0 p-0 text-sm resize-none min-h-[100px]"
+                                            value={currentTask.description || ''}
+                                            onChange={(e) => handleUpdate('description', e.target.value)}
+                                            placeholder="Adicione uma descrição detalhada..."
+                                            disabled={readOnly}
+                                        />
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -633,135 +635,119 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                                     </button>
                                 )}
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {currentTask.attachments?.map((file) => (
-                                    <div key={file.id} className="group flex items-center gap-4 p-4 border border-gray-200 dark:border-slate-700 rounded-2xl bg-white dark:bg-slate-900 hover:shadow-xl hover:border-gray-300 dark:hover:border-slate-500 transition-all cursor-pointer relative">
-                                        <button
-                                            onClick={() => removeAttachment(file.id)}
-                                            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 p-1 bg-red-100 hover:bg-red-200 text-red-600 rounded-full transition-all"
-                                        >
-                                            <X className="h-3 w-3" />
-                                        </button>
-                                        <div className={cn(
-                                            "w-12 h-12 rounded-xl flex items-center justify-center",
-                                            file.type === 'image' ? "bg-purple-50 text-purple-600 dark:bg-purple-900/20 dark:text-purple-400" : "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400"
-                                        )}>
-                                            {file.type === 'image' ? <Layout className="h-6 w-6" /> : <FileText className="h-6 w-6" />}
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{file.name}</p>
-                                            <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                                <span className="hover:text-blue-500 underline flex items-center gap-0.5">
-                                                    Baixar <Download className="h-3 w-3" />
-                                                </span>
+                            {/* Attachments Section */}
+                            <div className="mb-10">
+                                <div className="flex items-center justify-between mb-4">
+                                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
+                                        <Paperclip className="h-4 w-4" />
+                                        <span>Attachment ({currentTask.attachments?.length || 0})</span>
+                                    </div>
+                                    <button className="text-sm font-medium text-primary hover:underline">Download All</button>
+                                </div>
+                                <div className="flex flex-wrap gap-4 items-center">
+                                    {currentTask.attachments?.map(file => (
+                                        <div key={file.id} className="flex items-center gap-3 p-3 border border-slate-200 dark:border-slate-700 rounded-xl w-64 group hover:border-primary transition-colors cursor-pointer bg-white dark:bg-gray-800 relative">
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    removeAttachment(file.id)
+                                                }}
+                                                className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 p-1 bg-red-100 hover:bg-red-200 text-red-600 rounded-full transition-all shadow-sm z-10"
+                                            >
+                                                <X className="h-3 w-3" />
+                                            </button>
+                                            <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/40 rounded flex items-center justify-center">
+                                                <FileText className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-sm font-semibold truncate text-slate-900 dark:text-white">{file.name}</p>
+                                                <p className="text-[10px] text-slate-400">{file.size} • <span className="text-primary cursor-pointer hover:underline">Download file</span></p>
                                             </div>
                                         </div>
-                                    </div>
-                                ))}
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    multiple
-                                    className="hidden"
-                                    onChange={handleFileUpload}
-                                />
-                                <button
-                                    onClick={() => fileInputRef.current?.click()}
-                                    className="h-[82px] flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-gray-400 dark:hover:border-slate-500 text-gray-400 transition-all gap-1 group"
-                                >
-                                    <Plus className="h-6 w-6 group-hover:scale-110 transition-transform" />
-                                    <span className="text-xs font-medium">Adicionar Arquivo</span>
-                                </button>
+                                    ))}
+                                    <button
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className="w-10 h-10 flex items-center justify-center border border-dashed border-slate-300 dark:border-slate-700 rounded-lg text-slate-400 hover:border-slate-400 transition-colors"
+                                    >
+                                        <Plus className="h-5 w-5" />
+                                    </button>
+                                    <input
+                                        type="file"
+                                        ref={fileInputRef}
+                                        className="hidden"
+                                        onChange={handleFileUpload}
+                                        multiple
+                                    />
+                                </div>
                             </div>
                         </div>
 
-                        {/* Tabs */}
-                        <div className="border-b border-gray-200 dark:border-slate-700 mb-10">
-                            <div className="flex items-center gap-10">
-                                <button
-                                    onClick={() => setActiveTab('subtasks')}
-                                    className={cn(
-                                        "pb-4 border-b-2 font-bold text-base transition-all",
-                                        activeTab === 'subtasks'
-                                            ? "border-gray-900 dark:border-white text-gray-900 dark:text-white"
-                                            : "border-transparent text-gray-400 dark:text-gray-500 hover:text-gray-900 dark:hover:text-white"
-                                    )}
-                                >
-                                    Checklist
-                                </button>
-                                <button
-                                    onClick={() => setActiveTab('comments')}
-                                    className={cn(
-                                        "pb-4 border-b-2 border-transparent font-bold text-base flex items-center gap-2 transition-all",
-                                        activeTab === 'comments'
-                                            ? "border-gray-900 dark:border-white text-gray-900 dark:text-white"
-                                            : "border-transparent text-gray-400 dark:text-gray-500 hover:text-gray-900 dark:hover:text-white"
-                                    )}
-                                >
-                                    Comentários
-                                    <span className="text-sm font-medium bg-gray-100 dark:bg-slate-800 px-2 py-0.5 rounded-full border border-gray-200 dark:border-slate-700 ml-1">
-                                        {currentTask.comments?.length || 0}
-                                    </span>
-                                </button>
-                                <button
-                                    onClick={() => setActiveTab('activities')}
-                                    className={cn(
-                                        "pb-4 border-b-2 border-transparent font-bold text-base transition-all",
-                                        activeTab === 'activities'
-                                            ? "border-gray-900 dark:border-white text-gray-900 dark:text-white"
-                                            : "border-transparent text-gray-400 dark:text-gray-500 hover:text-gray-900 dark:hover:text-white"
-                                    )}
-                                >
-                                    Atividades
-                                </button>
-                            </div>
+                        <div className="w-full border-b border-gray-100 dark:border-slate-700 mb-8" />
+
+                        {/* Tabs Switcher - Pill Style */}
+                        <div className="flex items-center gap-1 bg-slate-100/50 dark:bg-slate-900/50 p-1 rounded-xl w-fit mb-8">
+                            <button
+                                onClick={() => setActiveTab('subtasks')}
+                                className={cn(
+                                    "px-5 py-2 text-sm font-semibold rounded-lg transition-all",
+                                    activeTab === 'subtasks'
+                                        ? "bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white"
+                                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 font-medium"
+                                )}
+                            >
+                                Subtasks
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('comments')}
+                                className={cn(
+                                    "px-5 py-2 text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5",
+                                    activeTab === 'comments'
+                                        ? "bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white"
+                                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 font-medium"
+                                )}
+                            >
+                                Comments
+                                <span className="px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-[10px] rounded-full">
+                                    {currentTask.comments?.length || 0}
+                                </span>
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('activities')}
+                                className={cn(
+                                    "px-5 py-2 text-sm font-semibold rounded-lg transition-all",
+                                    activeTab === 'activities'
+                                        ? "bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white"
+                                        : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 font-medium"
+                                )}
+                            >
+                                Activities
+                            </button>
                         </div>
 
                         {/* Tab Content */}
                         <div className="pb-10">
                             {activeTab === 'subtasks' && (
                                 <>
-                                    <div className="flex items-center justify-between mb-8">
-                                        <h3 className="text-xl font-bold text-gray-900 dark:text-white">Checklist & Progresso</h3>
-                                        <div className="flex items-center gap-6 w-80">
-                                            <div className="flex items-center gap-3 flex-1">
-                                                <div className="flex-1 h-2 bg-gray-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                                                    <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
-                                                </div>
-                                                <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{progress}%</span>
+                                    <div className="flex items-center justify-between mb-6">
+                                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">{currentTask.title || 'Checklist'}</h2>
+                                        <div className="flex items-center gap-4 w-1/3 justify-end">
+                                            <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden max-w-[120px]">
+                                                <div
+                                                    className="h-full bg-emerald-500 transition-all duration-700 ease-out"
+                                                    style={{ width: `${progress}%` }}
+                                                />
                                             </div>
-                                            <span className="text-xs font-medium text-gray-400 dark:text-gray-500 whitespace-nowrap">Progresso</span>
+                                            <span className="text-[10px] font-medium text-slate-500 whitespace-nowrap">Progress : {progress}%</span>
                                         </div>
                                     </div>
-                                    <div className="space-y-4">
+                                    <div className="grid grid-cols-1 gap-4">
                                         {currentTask.subtasks?.map((sub) => (
-                                            <div key={sub.id} className="group flex items-start gap-4 p-5 border border-gray-200 dark:border-slate-700 rounded-2xl bg-white dark:bg-slate-900 hover:shadow-lg hover:border-gray-300 transition-all">
-                                                <div className="mt-1 text-gray-300 dark:text-gray-600 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <GripVertical className="h-5 w-5" />
-                                                </div>
-                                                <div className="pt-1">
-                                                    <input
-                                                        className="w-6 h-6 rounded-lg border-gray-300 text-blue-600 focus:ring-blue-500 dark:bg-slate-800 dark:border-slate-600 transition-all cursor-pointer"
-                                                        type="checkbox"
-                                                        checked={sub.completed}
-                                                        onChange={() => toggleSubtask(sub.id)}
-                                                    />
-                                                </div>
-                                                <div className="flex-1">
-                                                    <p className={cn(
-                                                        "text-base font-bold transition-all",
-                                                        sub.completed ? "text-gray-400 line-through" : "text-gray-900 dark:text-white"
-                                                    )}>
-                                                        {sub.title}
-                                                    </p>
-                                                </div>
-                                                <button
-                                                    onClick={() => removeSubtask(sub.id)}
-                                                    className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-red-100 text-red-500 rounded-lg transition-all"
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </button>
-                                            </div>
+                                            <TaskSubtaskItem
+                                                key={sub.id}
+                                                subtask={sub}
+                                                onToggle={toggleSubtask}
+                                                onDelete={removeSubtask}
+                                            />
                                         ))}
                                         {(!currentTask.subtasks || currentTask.subtasks.length === 0) && !isAddingSubtask && (
                                             <div className="text-center py-12 bg-gray-50 dark:bg-slate-800/20 rounded-2xl border-2 border-dashed border-gray-200 dark:border-slate-800">
@@ -778,42 +764,57 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
 
                                     {/* Add Subtask Form */}
                                     {isAddingSubtask ? (
-                                        <div className="mt-6 flex items-center gap-3 p-4 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
-                                            <Input
-                                                value={newSubtaskTitle}
-                                                onChange={(e) => setNewSubtaskTitle(e.target.value)}
-                                                placeholder="Nome do item..."
-                                                className="flex-1"
-                                                autoFocus
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Enter') addSubtask()
-                                                    if (e.key === 'Escape') {
+                                        <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                                            <div className="space-y-2">
+                                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Título da Tarefa</label>
+                                                <Input
+                                                    value={newSubtaskTitle}
+                                                    onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                                                    placeholder="O que precisa ser feito?"
+                                                    className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 h-11"
+                                                    autoFocus
+                                                />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Nota / Descrição (Opcional)</label>
+                                                <Textarea
+                                                    value={newSubtaskDesc}
+                                                    onChange={(e) => setNewSubtaskDesc(e.target.value)}
+                                                    placeholder="Adicione detalhes extras..."
+                                                    className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 min-h-[80px] resize-none"
+                                                />
+                                            </div>
+                                            <div className="flex items-center justify-end gap-2 pt-2">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => {
                                                         setNewSubtaskTitle('')
+                                                        setNewSubtaskDesc('')
                                                         setIsAddingSubtask(false)
-                                                    }
-                                                }}
-                                            />
-                                            <Button size="sm" onClick={addSubtask}>
-                                                <Check className="h-4 w-4 mr-1" />
-                                                Adicionar
-                                            </Button>
-                                            <Button size="sm" variant="ghost" onClick={() => {
-                                                setNewSubtaskTitle('')
-                                                setIsAddingSubtask(false)
-                                            }}>
-                                                <X className="h-4 w-4" />
-                                            </Button>
+                                                    }}
+                                                    className="font-bold text-xs uppercase"
+                                                >
+                                                    Cancelar
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    onClick={addSubtask}
+                                                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase px-6"
+                                                >
+                                                    <Check className="h-4 w-4 mr-1" />
+                                                    Salvar Item
+                                                </Button>
+                                            </div>
                                         </div>
                                     ) : (
-                                        currentTask.subtasks && currentTask.subtasks.length > 0 && (
-                                            <button
-                                                onClick={() => setIsAddingSubtask(true)}
-                                                className="mt-6 pl-14 opacity-60 hover:opacity-100 transition-opacity cursor-pointer flex items-center gap-2 text-base font-bold text-gray-500 dark:text-gray-400"
-                                            >
-                                                <Plus className="h-6 w-6" />
-                                                <span>Adicionar novo item</span>
-                                            </button>
-                                        )
+                                        <button
+                                            onClick={() => setIsAddingSubtask(true)}
+                                            className="mt-6 pl-14 opacity-60 hover:opacity-100 transition-opacity cursor-pointer flex items-center gap-2 text-base font-bold text-gray-500 dark:text-gray-400"
+                                        >
+                                            <Plus className="h-6 w-6" />
+                                            <span>Adicionar novo item</span>
+                                        </button>
                                     )}
                                 </>
                             )}
@@ -883,7 +884,7 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete }: TaskMod
                     </div>
                 </div>
 
-            </DialogContent>
-        </Dialog>
+            </DialogContent >
+        </Dialog >
     )
 }

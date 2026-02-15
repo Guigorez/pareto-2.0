@@ -91,6 +91,20 @@ async def get_order(order_id: int, db: AsyncSession = Depends(get_async_session)
     # Ideally recalc only on write.
     return order
 
+@router.put("/orders/{order_id}", response_model=PurchaseOrderResponse)
+async def update_order(order_id: int, order: PurchaseOrderUpdate, db: AsyncSession = Depends(get_async_session)):
+    updated = await service.update_order(db, order_id, order)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return updated
+
+@router.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_order(order_id: int, db: AsyncSession = Depends(get_async_session)):
+    deleted = await service.delete_order(db, order_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return None
+
 @router.post("/orders/{order_id}/recalculate", response_model=PurchaseOrderResponse)
 async def recalculate_order(order_id: int, db: AsyncSession = Depends(get_async_session)):
     order = await service.recalculate_order(db, order_id)
@@ -106,6 +120,16 @@ async def add_item(order_id: int, item: PurchaseItemCreate, db: AsyncSession = D
     new_item = await service.create_purchase_item(db, item)
     return new_item
 
-# Note: Update/Delete item logic needs implementing in service first.
-# For now, we have create_purchase_item.
-# I'll implement update/delete item in service in next iteration if needed.
+@router.patch("/orders/{order_id}/items/{item_id}", response_model=PurchaseItemResponse)
+async def update_item(order_id: int, item_id: int, item: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
+    updated = await service.update_purchase_item(db, order_id, item_id, item)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Item not found")
+    return updated
+
+@router.delete("/orders/{order_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_item(order_id: int, item_id: int, db: AsyncSession = Depends(get_async_session)):
+    deleted = await service.delete_purchase_item(db, order_id, item_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Item not found")
+    return None

@@ -35,46 +35,93 @@ class SiscomexTax(SQLModel, table=True):
     num_ncms: int = Field(primary_key=True, description="Number of unique NCMs in DI")
     value: float = Field(default=0.0, description="Total Siscomex Fee in BRL")
 
-# --- Purchase Order (Container/Simulation - Runchen HC) ---
+# --- Import Operation (The Macro - "Pasta" or "Processo") ---
+class ImportOperationBase(SQLModel):
+    name: str = Field(description="Name of the operation, e.g. Operação Verão 2024")
+    description: Optional[str] = None
+    status: str = Field(default="planning", description="planning, active, completed, archived")
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+    # --- Global Premissas (Inherited by Containers) ---
+    exchange_rate: float = Field(default=1.0, description="Dólar Compras / USD to BRL")
+    
+    # Import Costs (Global)
+    freight_value: float = Field(default=0.0, description="Frete Marítimo Global (USD)")
+    insurance_value: float = Field(default=0.0, description="Seguro Internacional Global")
+    thc_value: float = Field(default=0.0, description="Capatazia / THC Global")
+    siscomex_value: float = Field(default=0.0, description="Taxa Siscomex Global") # Can be override or calced
+
+    # Nationalization Costs
+    freight_agent_fee: float = Field(default=0.0, description="Agente de Carga")
+    merchant_marine_tax: float = Field(default=0.0, description="Marinha Mercante")
+    storage_fee: float = Field(default=0.0, description="Armazenagem")
+    li_licensing_fee: float = Field(default=0.0, description="Anuência L.I.")
+    li_emission_fee: float = Field(default=0.0, description="Taxa Emissão L.I.")
+    pro_employment_fund: float = Field(default=0.0, description="Fundo pró-emprego")
+    customs_broker_fee: float = Field(default=0.0, description="Despacho Aduaneiro")
+    national_transport_cost: float = Field(default=0.0, description="Transporte Nacional")
+
+    # Other Costs
+    lisa_reception_fee: float = Field(default=0.0, description="Recebimento Lisa")
+    icms_fixed_cost: float = Field(default=0.0, description="ICMS (%) - Global rate for the operation")
+    inspection_fee: float = Field(default=0.0, description="Inspeção (USD)")
+    advisory_fee: float = Field(default=0.0, description="Assessoria")
+
+class ImportOperation(ImportOperationBase, table=True):
+    __tablename__ = "purchase_import_operation"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    
+    containers: List["PurchaseOrder"] = Relationship(back_populates="operation")
+
+
+# --- Purchase Container (The Micro - "Runchen HC") ---
+# Renaming conceptually to Container, but keeping table PurchaseOrder for now.
 class PurchaseOrderBase(SQLModel):
-    name: str = Field(description="Name of the simulation or order, e.g. Runchen HC")
+    name: str = Field(description="Container Name/ID, e.g. IMP-2024-X89")
     description: Optional[str] = None
     status: str = Field(default="draft", description="draft, confirmed, shipped, arrived")
-    supplier: Optional[str] = Field(default=None, description="EXPORTER column")
+    supplier: Optional[str] = Field(default=None, description="Main Supplier")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     
-    # Currency & Exchange Rate (Premissas Dólar Compras)
+    # Currency & Exchange Rate (Can override Operation)
     exchange_rate: float = Field(default=1.0, description="USD directly to BRL")
     
+    operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id")
+
     # Totals (Calculated waterfall)
-    total_products_value: float = Field(default=0.0, description="TTL FOB / PRODUCTS VALUE")
-    total_freight: float = Field(default=0.0, description="Frete Marítimo")
-    total_insurance: float = Field(default=0.0, description="Seguro Internacional")
-    total_cif: float = Field(default=0.0, description="CUSTOM VALUE")
-    total_ii: float = Field(default=0.0, description="II")
-    total_ipi: float = Field(default=0.0, description="IPI")
-    total_pis: float = Field(default=0.0, description="PIS")
-    total_cofins: float = Field(default=0.0, description="COFINS")
-    total_siscomex: float = Field(default=0.0, description="SISCOMEX")
-    total_di_taxes: float = Field(default=0.0, description="DI TAXES")
-    total_handling: float = Field(default=0.0, description="Despesas Aduaneras/Handling")
-    total_import_cost: float = Field(default=0.0, description="TTL IMPORT COST")
-    final_total_cost: float = Field(default=0.0, description="FINAL TTL COST")
+    total_products_value: float = Field(default=0.0, description="TTL FOB")
+    total_freight: float = Field(default=0.0, description="Total Frete")
+    total_insurance: float = Field(default=0.0, description="Total Seguro")
+    total_cif: float = Field(default=0.0, description="Total CIF")
+    total_ii: float = Field(default=0.0, description="Total II")
+    total_ipi: float = Field(default=0.0, description="Total IPI")
+    total_pis: float = Field(default=0.0, description="Total PIS")
+    total_cofins: float = Field(default=0.0, description="Total COFINS")
+    total_siscomex: float = Field(default=0.0, description="Total SISCOMEX")
+    total_di_taxes: float = Field(default=0.0, description="Total Taxes DI")
+    total_handling: float = Field(default=0.0, description="Total Customs Handling")
+    total_import_cost: float = Field(default=0.0, description="Total Import Cost")
+    final_total_cost: float = Field(default=0.0, description="Final Total Cost")
 
 class PurchaseOrder(PurchaseOrderBase, table=True):
     __tablename__ = "purchase_order"
     id: Optional[int] = Field(default=None, primary_key=True)
     
+    operation: Optional[ImportOperation] = Relationship(back_populates="containers")
     items: List["PurchaseItem"] = Relationship(back_populates="order")
 
-# --- Purchase Item (Product Line - Runchen HC Rows) ---
+# --- Purchase Item (Product Line) ---
 class PurchaseItemBase(SQLModel):
     # Basic Info
     product_name: str = Field(description="PRODUCT")
     photo_url: Optional[str] = Field(default=None, description="PHOTO")
     ncm_code: str = Field(description="NCM")
     description: Optional[str] = Field(default=None, description="DESCRIPTION")
+    supplier: Optional[str] = Field(default=None, description="EXPORTER") # Moved from Order level to Item level per user req
+    exporter: Optional[str] = Field(default=None, description="EXPORTER (Alternative Name)")
+    products_value_brl: float = Field(default=0.0, description="PRODUCTS VALUE (BRL)")
     
     # Quantities & Unit Prices
     quantity: int = Field(description="QTT")
@@ -91,31 +138,40 @@ class PurchaseItemBase(SQLModel):
     carton_net_weight: float = Field(default=0.0, description="CTN N.W.")
     carton_gross_weight: float = Field(default=0.0, description="CTN G.W.")
     
-    # Calculated Totals (FOB, CBM, Weight)
+    # Calculated Totals (Row Totals)
     total_exw: float = Field(default=0.0, description="TTL EXW")
     total_fob: float = Field(default=0.0, description="TTL FOB")
-    fob_30_percent: float = Field(default=0.0, description="30% TTL FOB") # Payment terms
-    fob_70_percent: float = Field(default=0.0, description="70% TTL FOB") # Payment terms
     
+    # Payment Terms (New Fields)
+    fob_30_percent: float = Field(default=0.0, description="30% TTL FOB") 
+    fob_70_percent: float = Field(default=0.0, description="70% TTL FOB")
+    payment_exw: float = Field(default=0.0, description="PYMT EXW")
+    payment_est: float = Field(default=0.0, description="PYMT EST")
+    payment_100_usd: float = Field(default=0.0, description="PYMT 100% USD")
+    total_payment: float = Field(default=0.0, description="TTL PYMT")
+    payment_percent: float = Field(default=0.0, description="% PYMT")
+
+    # Allocation Metrics
     total_cbm: float = Field(default=0.0, description="TTL CBM")
-    cbm_percent: float = Field(default=0.0, description="% CBM /TTL") # Allocation of container volume
+    cbm_percent: float = Field(default=0.0, description="% CBM /TTL")
     
     unit_net_weight: float = Field(default=0.0, description="UNIT N.W.")
     unit_gross_weight: float = Field(default=0.0, description="UNIT G.W.")
     total_net_weight: float = Field(default=0.0, description="TTL N.W.")
     total_gross_weight: float = Field(default=0.0, description="TTL G.W.")
-    net_weight_percent: float = Field(default=0.0, description="% TTL N.W.") # Allocation of container weight
+    net_weight_percent: float = Field(default=0.0, description="% TTL N.W.")
     
-    # Costs Structure (Waterfall) - Per Item Allocation
+    # Costs Structure (Waterfall)
     freight_cost: float = Field(default=0.0, description="FREIGHT")
     freight_di: float = Field(default=0.0, description="FREIGHT DI")
     thc_cost: float = Field(default=0.0, description="THC")
     insurance_cost: float = Field(default=0.0, description="INSURANCE")
     insurance_di: float = Field(default=0.0, description="INSURANCE DI")
-    customs_value: float = Field(default=0.0, description="CUSTOM VALUE") # CIF
+    
+    customs_value: float = Field(default=0.0, description="CUSTOM VALUE (CIF)")
     customs_value_percent: float = Field(default=0.0, description="% CSTM VALUE")
     
-    # Taxes (Calculated based on NCM)
+    # Taxes
     ii_tax_rate: float = Field(default=0.0, description="% II")
     ii_value: float = Field(default=0.0, description="II")
     ipi_tax_rate: float = Field(default=0.0, description="% IPI")
@@ -128,30 +184,58 @@ class PurchaseItemBase(SQLModel):
     siscomex_value: float = Field(default=0.0, description="SISCOMEX")
     di_taxes_value: float = Field(default=0.0, description="DI TAXES")
     icms_value: float = Field(default=0.0, description="ICMS")
-    icms_rate: float = Field(default=0.0, description="% ENTER INVOICE / ICMS Rate")
-
-    # Additional Costs
-    handling_cost: float = Field(default=0.0, description="Despesas Aduaneiras / BRAZIL MAN")
-    inland_cost: float = Field(default=0.0, description="INLAND COST")
-    extra_cost: float = Field(default=0.0, description="EXTRA COST")
+    icms_rate: float = Field(default=0.0, description="% ICMS Rate")
     
-    # Final Costs
+    # Other Costs
+    handling_cost: float = Field(default=0.0, description="BRAZIL MAN / Handling")
+    enter_invoice: float = Field(default=0.0, description="ENTER INVOICE") # New
+    enter_invoice_percent: float = Field(default=0.0, description="% ENTER INVOICE") # New
+    coaching_cost: float = Field(default=0.0, description="COACHING") # New
+
     total_import_cost: float = Field(default=0.0, description="TTL IMPORT COST")
-    unit_import_cost: float = Field(default=0.0, description="UNIT COST IMPORT")
+    inland_cost: float = Field(default=0.0, description="INLAND COST")
+    fca_cost: float = Field(default=0.0, description="FCA COST") # New
+    extra_cost: float = Field(default=0.0, description="EXTRA COST")
+    total_extra_cost: float = Field(default=0.0, description="TTL EXTRA COST") # New
+    real_total_import_cost: float = Field(default=0.0, description="REAL TTL IMPORT COST") # New
+
     final_total_cost: float = Field(default=0.0, description="FINAL TTL COST")
+    unit_import_cost: float = Field(default=0.0, description="UNIT COST IMPORT")
     unit_final_cost: float = Field(default=0.0, description="UNIT COST FINAL")
     
     # Market Analysis / Viability
-    sale_price: float = Field(default=0.0, description="SALE PRICE") # VIABILITY column
+    sale_price: float = Field(default=0.0, description="SALE PRICE")
     market_price_comp: float = Field(default=0.0, description="ML PRICE (COMP.)")
-    margin_contribution: float = Field(default=0.0, description="MC")
-    margin_net: float = Field(default=0.0, description="MC NETO")
-    markup: float = Field(default=0.0, description="MARKUP")
+    our_price: float = Field(default=0.0, description="OUR PRICE") # New
     
     # Links
     ml_link_1: Optional[str] = Field(default=None, description="ML LINK 1")
     ml_link_2: Optional[str] = Field(default=None, description="ML LINK 2")
     ml_link_3: Optional[str] = Field(default=None, description="ML LINK 3")
+
+    # Profitability Metrics (New)
+    difal_venda_cost: float = Field(default=0.0, description="DIFAL VENDA")
+    icms_venda_cost: float = Field(default=0.0, description="ICMS VENDA")
+    pis_cofins_venda_cost: float = Field(default=0.0, description="PIS/COFINS VENDA")
+    shopee_cost: float = Field(default=0.0, description="C.SHOPEE")
+    shopee_coupon_cost: float = Field(default=0.0, description="CUPOM SHOPEE")
+    other_sales_cost: float = Field(default=0.0, description="OUTROS")
+    
+    markup: float = Field(default=0.0, description="MARKUP")
+    margin_contribution: float = Field(default=0.0, description="MC")
+    margin_contribution_percent: float = Field(default=0.0, description="% MC")
+    
+    icms_acre_cost: float = Field(default=0.0, description="ICMS ACRE")
+    pis_cofins_acre_cost: float = Field(default=0.0, description="PIS/COFINS ACRE")
+    pis_cofins_shopee_cost: float = Field(default=0.0, description="PIS/COFINS Venda Shopee")
+    inland_freight_cost: float = Field(default=0.0, description="Frete Interno (Venda?)") # Duplicate?
+    ipi_acre_cost: float = Field(default=0.0, description="IPI ACRE")
+    
+    margin_net: float = Field(default=0.0, description="MC NETO")
+    margin_net_percent: float = Field(default=0.0, description="% MC NETO")
+    difal_cost: float = Field(default=0.0, description="DIFAL")
+    margin_no_difal: float = Field(default=0.0, description="MC Sem Difal")
+    margin_no_difal_percent: float = Field(default=0.0, description="MC % sem Difal")
 
     order_id: Optional[int] = Field(default=None, foreign_key="purchase_order.id")
 
@@ -160,3 +244,11 @@ class PurchaseItem(PurchaseItemBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     
     order: Optional[PurchaseOrder] = Relationship(back_populates="items")
+
+# Update ImportOperation to have containers relationship if not already there
+# Wait, ImportOperation is defined earlier. I need to make sure I don't break order.
+# I will check where ImportOperation is defined.
+# It was defined around line 72.
+# I should update ImportOperation there.
+# But I can't do two separate file edits in one ReplaceChunk if they are far apart.
+# I'll first update PurchaseOrder here.

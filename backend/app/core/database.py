@@ -104,6 +104,7 @@ async def init_db():
     from app.modules.refunds.models import Refund  # noqa: F401
     from app.modules.purchase.models import PurchaseOrder, PurchaseItem, NcmTax, ImportCost, SiscomexTax # noqa: F401
     from app.modules.config.models import AppConfig
+    from app.modules.auth.models import Role, RolePermission  # noqa: F401
 
 
     async with async_engine.begin() as conn:
@@ -152,6 +153,103 @@ async def init_db():
                         await conn.exec_driver_sql(f"ALTER TABLE financial_postings ADD COLUMN {col} {col_type}")
             except Exception as e:
                 print(f"[DB INIT] Error migrating financial_postings: {e}")
+
+            # Check purchase_item table
+            try:
+                result = await conn.exec_driver_sql("PRAGMA table_info(purchase_item)")
+                existing_item_cols = {row[1] for row in result.fetchall()}
+                
+                new_item_cols = {
+                    "photo_url": "TEXT",
+                    "description": "TEXT",
+                    "supplier": "TEXT",
+                    "exporter": "TEXT",
+                    "products_value_brl": "REAL DEFAULT 0.0",
+                    "fob_30_percent": "REAL DEFAULT 0.0",
+                    "fob_70_percent": "REAL DEFAULT 0.0",
+                    "payment_exw": "REAL DEFAULT 0.0",
+                    "payment_est": "REAL DEFAULT 0.0",
+                    "payment_100_usd": "REAL DEFAULT 0.0",
+                    "total_payment": "REAL DEFAULT 0.0",
+                    "payment_percent": "REAL DEFAULT 0.0",
+                    "enter_invoice": "REAL DEFAULT 0.0",
+                    "enter_invoice_percent": "REAL DEFAULT 0.0",
+                    "coaching_cost": "REAL DEFAULT 0.0",
+                    "fca_cost": "REAL DEFAULT 0.0",
+                    "total_extra_cost": "REAL DEFAULT 0.0",
+                    "real_total_import_cost": "REAL DEFAULT 0.0",
+                    "our_price": "REAL DEFAULT 0.0",
+                    "difal_venda_cost": "REAL DEFAULT 0.0",
+                    "icms_venda_cost": "REAL DEFAULT 0.0",
+                    "pis_cofins_venda_cost": "REAL DEFAULT 0.0",
+                    "shopee_cost": "REAL DEFAULT 0.0",
+                    "shopee_coupon_cost": "REAL DEFAULT 0.0",
+                    "other_sales_cost": "REAL DEFAULT 0.0",
+                    "margin_contribution_percent": "REAL DEFAULT 0.0",
+                    "icms_acre_cost": "REAL DEFAULT 0.0",
+                    "pis_cofins_acre_cost": "REAL DEFAULT 0.0",
+                    "pis_cofins_shopee_cost": "REAL DEFAULT 0.0",
+                    "inland_freight_cost": "REAL DEFAULT 0.0",
+                    "ipi_acre_cost": "REAL DEFAULT 0.0",
+                    "margin_net_percent": "REAL DEFAULT 0.0",
+                    "difal_cost": "REAL DEFAULT 0.0",
+                    "margin_no_difal": "REAL DEFAULT 0.0",
+                    "margin_no_difal_percent": "REAL DEFAULT 0.0",
+                    "markup": "REAL DEFAULT 0.0",
+                    "margin_contribution": "REAL DEFAULT 0.0",
+                    "margin_net": "REAL DEFAULT 0.0"
+                }
+                
+                for col, col_type in new_item_cols.items():
+                    if col not in existing_item_cols:
+                        await conn.exec_driver_sql(f"ALTER TABLE purchase_item ADD COLUMN {col} {col_type}")
+            except Exception as e:
+                print(f"[DB INIT] Error migrating purchase_item: {e}")
+
+            # Check purchase_order table
+            try:
+                result = await conn.exec_driver_sql("PRAGMA table_info(purchase_order)")
+                existing_order_cols = {row[1] for row in result.fetchall()}
+                
+                new_order_cols = {
+                    "operation_id": "INTEGER",
+                    "total_products_value": "REAL DEFAULT 0.0",
+                    "total_freight": "REAL DEFAULT 0.0",
+                    "total_insurance": "REAL DEFAULT 0.0",
+                    "total_cif": "REAL DEFAULT 0.0",
+                    "total_ii": "REAL DEFAULT 0.0",
+                    "total_ipi": "REAL DEFAULT 0.0",
+                    "total_pis": "REAL DEFAULT 0.0",
+                    "total_cofins": "REAL DEFAULT 0.0",
+                    "total_siscomex": "REAL DEFAULT 0.0",
+                    "total_di_taxes": "REAL DEFAULT 0.0",
+                    "total_handling": "REAL DEFAULT 0.0",
+                    "total_import_cost": "REAL DEFAULT 0.0",
+                    "final_total_cost": "REAL DEFAULT 0.0"
+                }
+
+                for col, col_type in new_order_cols.items():
+                    if col not in existing_order_cols:
+                        await conn.exec_driver_sql(f"ALTER TABLE purchase_order ADD COLUMN {col} {col_type}")
+            except Exception as e:
+                print(f"[DB INIT] Error migrating purchase_order: {e}")
+
+            # Check users table
+            try:
+                result = await conn.exec_driver_sql("PRAGMA table_info(users)")
+                existing_user_cols = {row[1] for row in result.fetchall()}
+                
+                missing_user_cols = {
+                    "is_superuser": "BOOLEAN DEFAULT 0",
+                    "role_id": "INTEGER",
+                    "avatar_base64": "TEXT"
+                }
+                
+                for col, col_type in missing_user_cols.items():
+                    if col not in existing_user_cols:
+                        await conn.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {col} {col_type}")
+            except Exception as e:
+                print(f"[DB INIT] Error migrating users: {e}")
 
 
     # Seed Initial Config
@@ -229,7 +327,8 @@ def read_erp_polars(query: str) -> pl.DataFrame:
     
     try:
         # Connect and execute query
-        conn = pyodbc.connect(conn_str)
+        # timeout=10 sets the login timeout to 10 seconds
+        conn = pyodbc.connect(conn_str, timeout=10)
         cursor = conn.cursor()
         cursor.execute(query)
         

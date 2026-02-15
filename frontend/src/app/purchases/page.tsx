@@ -1,12 +1,12 @@
 'use client'
 
 import React from 'react';
-import ContainerLoadPlanning from '@/components/modules/purchases/ContainerLoadPlanning';
+import OperationsList from '@/components/modules/purchases/OperationsList';
 
 export default function PurchasesPage() {
     return (
-        <div className="min-h-screen bg-transparent">
-            <ContainerLoadPlanning />
+        <div className="container mx-auto py-6 min-h-screen">
+            <OperationsList />
         </div>
     );
 }

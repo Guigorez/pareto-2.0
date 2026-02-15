@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
     ChevronLeft, ShieldCheck, Share, MoreHorizontal, Plus, Minus,
     LayoutGrid, AlertCircle, Truck, Package, ChevronDown, Edit2,
@@ -9,25 +10,42 @@ import {
     CheckSquare, Square, RefreshCw, Scale
 } from 'lucide-react';
 
-import { fetchOrders, PurchaseOrder, PurchaseItem } from '../../../api/purchase';
+import { getOrders, PurchaseOrder, PurchaseItem } from '../../../api/purchase';
+import PurchaseItemDetailModal from './PurchaseItemDetailModal';
 
 const ContainerLoadPlanning = () => {
+    const searchParams = useSearchParams();
+    const initialOrderId = searchParams.get('orderId');
+
     const [orders, setOrders] = useState<PurchaseOrder[]>([]);
     const [activeOrder, setActiveOrder] = useState<PurchaseOrder | null>(null);
+    const [selectedItem, setSelectedItem] = useState<PurchaseItem | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         loadData();
-    }, []);
+    }, [initialOrderId]); // Reload if URL param changes
 
     const loadData = async () => {
         setLoading(true);
         try {
-            const data = await fetchOrders();
+            const data = await getOrders();
             setOrders(data);
+
             if (data.length > 0) {
-                // Default to latest
-                setActiveOrder(data[data.length - 1]);
+                // If ID in URL, prioritize it
+                if (initialOrderId) {
+                    const found = data.find(o => o.id === parseInt(initialOrderId));
+                    if (found) {
+                        setActiveOrder(found);
+                    } else {
+                        // Fallback to latest if not found
+                        setActiveOrder(data[data.length - 1]);
+                    }
+                } else {
+                    // Default to latest
+                    setActiveOrder(data[data.length - 1]);
+                }
             }
         } catch (err) {
             console.error(err);
@@ -130,27 +148,33 @@ const ContainerLoadPlanning = () => {
                     <div className="col-span-12 lg:col-span-8 space-y-6">
 
                         {/* Métricas do Topo */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-12 px-4">
+                        <div className="grid grid-cols-1 md:grid-cols-5 gap-6 px-4">
                             <div className="text-center">
-                                <div className="text-slate-400 text-xs font-medium uppercase tracking-wider mb-1">Peso Total (GW)</div>
-                                <div className="flex items-center justify-center gap-2">
-                                    <span className="text-2xl font-bold">
-                                        {(activeOrder.items?.reduce((acc, item) => acc + (item.total_gross_weight || 0), 0) || 0).toLocaleString('pt-BR')} kg
-                                    </span>
+                                <div className="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Peso (GW)</div>
+                                <div className="text-xl font-bold">
+                                    {(activeOrder.items?.reduce((acc, item) => acc + (item.total_gross_weight || 0), 0) || 0).toLocaleString('pt-BR')} kg
                                 </div>
                             </div>
-                            <div className="text-center border-l border-r border-slate-200">
-                                <div className="text-slate-400 text-xs font-medium uppercase tracking-wider mb-1">Volume Total</div>
-                                <div className="flex items-center justify-center gap-2">
-                                    <span className="text-2xl font-bold">
-                                        {(activeOrder.items?.reduce((acc, item) => acc + (item.total_cbm || 0), 0) || 0).toFixed(2)} CBM
-                                    </span>
+                            <div className="text-center border-l border-slate-200">
+                                <div className="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Volume</div>
+                                <div className="text-xl font-bold">
+                                    {(activeOrder.items?.reduce((acc, item) => acc + (item.total_cbm || 0), 0) || 0).toFixed(2)} CBM
                                 </div>
                             </div>
-                            <div className="text-center">
-                                <div className="text-slate-400 text-xs font-medium uppercase tracking-wider mb-1">Itens</div>
-                                <div className="flex items-center justify-center gap-2">
-                                    <span className="text-2xl font-bold">{activeOrder.items?.length || 0}</span>
+                            <div className="text-center border-l border-slate-200">
+                                <div className="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Itens</div>
+                                <div className="text-xl font-bold">{activeOrder.items?.length || 0}</div>
+                            </div>
+                            <div className="text-center border-l border-slate-200">
+                                <div className="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Produtos (FOB)</div>
+                                <div className="text-xl font-bold text-violet-600">
+                                    USD {(activeOrder.total_products_value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                </div>
+                            </div>
+                            <div className="text-center border-l border-slate-200 bg-violet-50/30 rounded-lg py-2">
+                                <div className="text-violet-500 text-[10px] font-bold uppercase tracking-wider mb-1">Custo Final Est.</div>
+                                <div className="text-xl font-extrabold text-violet-700">
+                                    R$ {(activeOrder.final_total_cost || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                 </div>
                             </div>
                         </div>
@@ -229,11 +253,15 @@ const ContainerLoadPlanning = () => {
 
                                 {/* Itens do Planejamento REAIS */}
                                 {activeOrder.items?.map((item, idx) => (
-                                    <div key={idx} className="group grid grid-cols-12 items-center bg-white p-2 rounded-lg border border-transparent hover:border-slate-200 shadow-sm transition cursor-pointer">
+                                    <div
+                                        key={idx}
+                                        onClick={() => setSelectedItem(item)}
+                                        className="group grid grid-cols-12 items-center bg-white p-2 rounded-lg border border-transparent hover:border-violet-200 hover:bg-violet-50 hover:shadow-md transition cursor-pointer"
+                                    >
                                         <div className="col-span-6 flex items-center gap-2">
-                                            <div className={`w-2 h-2 rounded-full bg-slate-300`}></div>
+                                            <div className={`w-2 h-2 rounded-full bg-slate-300 group-hover:bg-violet-500 transition-colors`}></div>
                                             <div className="overflow-hidden">
-                                                <div className="text-xs font-semibold text-slate-700 truncate" title={item.product_name}>{item.product_name}</div>
+                                                <div className="text-xs font-semibold text-slate-700 truncate group-hover:text-violet-700" title={item.product_name}>{item.product_name}</div>
                                                 <div className="text-[10px] text-slate-400 truncate">{item.ncm_code}</div>
                                             </div>
                                         </div>
@@ -257,6 +285,12 @@ const ContainerLoadPlanning = () => {
 
                 </div>
             )}
+
+            <PurchaseItemDetailModal
+                item={selectedItem}
+                open={!!selectedItem}
+                onClose={() => setSelectedItem(null)}
+            />
         </div>
     );
 };

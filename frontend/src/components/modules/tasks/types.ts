@@ -11,14 +11,16 @@ export type TaskScope = 'general' | 'team' | 'personal';
 export interface User {
     id: string;
     name: string;
+    email?: string;
     avatar: string;
     teams?: string[];
-    role?: 'admin' | 'supervisor' | 'user';
+    role?: 'admin' | 'supervisor' | 'user' | 'gerente';
 }
 
 export interface Subtask {
     id: string;
     title: string;
+    description?: string;
     completed: boolean;
 }
 
@@ -33,6 +35,7 @@ export interface Attachment {
     id: string;
     name: string;
     url: string;
+    size?: string;
     type: 'image' | 'file';
 }
 

@@ -1,0 +1,151 @@
+'use client';
+
+import React from 'react';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PurchaseItem } from "@/api/purchase";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+
+interface ProductDetailModalProps {
+    item: PurchaseItem | null;
+    exchangeRate: number;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}
+
+export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: ProductDetailModalProps) {
+    if (!item) return null;
+
+    const formatUSD = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
+    const formatBRL = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
+    const formatPercent = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(val || 0);
+    const formatNumber = (val: number) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(val || 0);
+
+    const DataRow = ({ label, value, type = 'text', highlight = false }: { label: string, value: any, type?: 'usd' | 'brl' | 'percent' | 'number' | 'text', highlight?: boolean }) => (
+        <TableRow className={highlight ? "bg-primary/5 font-bold" : ""}>
+            <TableCell className="py-2 text-xs font-semibold text-muted-foreground uppercase">{label}</TableCell>
+            <TableCell className="py-2 text-right font-mono">
+                {type === 'usd' ? formatUSD(value) :
+                    type === 'brl' ? formatBRL(value) :
+                        type === 'percent' ? formatPercent(value) :
+                            type === 'number' ? formatNumber(value) :
+                                value || '-'}
+            </TableCell>
+        </TableRow>
+    );
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0">
+                <DialogHeader className="p-6 pb-2 sticky top-0 bg-background z-10 border-b">
+                    <DialogTitle className="flex items-center justify-between">
+                        <span className="text-xl font-bold">Memória de Cálculo Detalhada</span>
+                        <Badge variant="outline">Câmbio: {formatBRL(exchangeRate)}</Badge>
+                    </DialogTitle>
+                </DialogHeader>
+
+                <div className="p-6 pt-2">
+                    <Table>
+                        <TableBody>
+                            <DataRow label="01. PRODUCT" value={item.product_name} highlight />
+                            <DataRow label="02. PHOTO" value={item.photo_url ? "Sim" : "Não"} />
+                            <DataRow label="03. NCM" value={item.ncm_code} />
+                            <DataRow label="04. DESCRIPTION" value={item.description} />
+                            <DataRow label="05. EXPORTER" value={item.exporter || item.supplier} />
+                            <DataRow label="06. QTT" value={item.quantity} type="number" />
+                            <DataRow label="07. UNIT EXW" value={item.unit_exw} type="usd" />
+                            <DataRow label="08. UNIT FOB" value={item.unit_fob} type="usd" />
+                            <DataRow label="09. QTT /CTN" value={item.quantity_per_carton} type="number" />
+                            <DataRow label="10. CTN QTT" value={item.carton_quantity} type="number" />
+                            <DataRow label="11. TTL EXW" value={item.total_exw} type="usd" />
+                            <DataRow label="12. TTL FOB" value={item.total_fob} type="usd" />
+                            <DataRow label="13. 30% TTL FOB" value={item.fob_30_percent} type="usd" />
+                            <DataRow label="14. 70% TTL FOB" value={item.fob_70_percent} type="usd" />
+                            <DataRow label="15. CTN L" value={item.carton_length} type="number" />
+                            <DataRow label="16. CTN W" value={item.carton_width} type="number" />
+                            <DataRow label="17. CTN H" value={item.carton_height} type="number" />
+                            <DataRow label="18. CTN CBM" value={item.carton_cbm} type="number" />
+                            <DataRow label="19. TTL CBM" value={item.total_cbm} type="number" />
+                            <DataRow label="20. % CBM /TTL" value={item.cbm_percent} type="percent" highlight />
+                            <DataRow label="21. CTN N.W." value={item.carton_net_weight} type="number" />
+                            <DataRow label="22. CTN G.W." value={item.carton_gross_weight} type="number" />
+                            <DataRow label="23. UNIT N.W." value={item.unit_net_weight} type="number" />
+                            <DataRow label="24. UNIT G.W." value={item.unit_gross_weight} type="number" />
+                            <DataRow label="25. TTL N.W." value={item.total_net_weight} type="number" />
+                            <DataRow label="26. TTL G.W." value={item.total_gross_weight} type="number" />
+                            <DataRow label="27. % TTL N.W." value={item.net_weight_percent} type="percent" />
+                            <DataRow label="28. PYMT EXW" value={item.payment_exw} type="usd" />
+                            <DataRow label="29. PYMT EST" value={item.payment_est} type="usd" />
+                            <DataRow label="30. PYMT 100% USD" value={item.payment_100_usd} type="usd" />
+                            <DataRow label="31. TTL PYMT" value={item.total_payment} type="brl" highlight />
+                            <DataRow label="32. % PYMT" value={item.payment_percent} type="percent" />
+                            <DataRow label="33. FREIGHT" value={item.freight_cost} type="brl" />
+                            <DataRow label="34. FREIGHT DI" value={item.freight_di} type="brl" />
+                            <DataRow label="35. THC" value={item.thc_cost} type="brl" />
+                            <DataRow label="36. INSURANCE" value={item.insurance_cost} type="brl" />
+                            <DataRow label="37. INSURANCE DI" value={item.insurance_di} type="brl" />
+                            <DataRow label="38. CUSTOM VALUE" value={item.customs_value} type="brl" highlight />
+                            <DataRow label="39. % CSTM VALUE" value={item.customs_value_percent} type="percent" />
+                            <DataRow label="40. % II" value={item.ii_tax_rate} type="percent" />
+                            <DataRow label="41. II" value={item.ii_value} type="brl" />
+                            <DataRow label="42. % IPI" value={item.ipi_tax_rate} type="percent" />
+                            <DataRow label="43. IPI" value={item.ipi_value} type="brl" />
+                            <DataRow label="44. % PIS" value={item.pis_tax_rate} type="percent" />
+                            <DataRow label="45. PIS" value={item.pis_value} type="brl" />
+                            <DataRow label="46. % COFINS" value={item.cofins_tax_rate} type="percent" />
+                            <DataRow label="47. COFINS" value={item.cofins_value} type="brl" />
+                            <DataRow label="48. SISCOMEX" value={item.siscomex_value} type="brl" />
+                            <DataRow label="49. DI TAXES" value={item.di_taxes_value} type="brl" highlight />
+                            <DataRow label="50. BRAZIL MAN" value={item.handling_cost} type="brl" />
+                            <DataRow label="51. ENTER INVOICE" value={item.enter_invoice} type="brl" />
+                            <DataRow label="52. PRODUCTS VALUE" value={item.products_value_brl} type="brl" />
+                            <DataRow label="53. ICMS" value={item.icms_value} type="brl" />
+                            <DataRow label="54. % ENTER INVOICE" value={item.enter_invoice_percent} type="percent" />
+                            <DataRow label="55. COACHING" value={item.coaching_cost} type="brl" />
+                            <DataRow label="56. TTL IMPORT COST" value={item.total_import_cost} type="brl" highlight />
+                            <DataRow label="57. INLAND COST" value={item.inland_cost} type="brl" />
+                            <DataRow label="58. FCA COST" value={item.fca_cost} type="brl" />
+                            <DataRow label="59. EXTRA COST" value={item.extra_cost} type="brl" />
+                            <DataRow label="60. TTL EXTRA COST" value={item.total_extra_cost} type="brl" />
+                            <DataRow label="61. REAL TTL IMPORT COST" value={item.real_total_import_cost} type="brl" />
+                            <DataRow label="62. FINAL TTL COST" value={item.final_total_cost} type="brl" highlight />
+                            <DataRow label="63. SALE PRICE" value={item.sale_price} type="brl" />
+                            <DataRow label="64. OUR PRICE" value={item.our_price} type="brl" />
+                            <DataRow label="65. ML LINK 1" value={item.ml_link_1} />
+                            <DataRow label="66. ML LINK 2" value={item.ml_link_2} />
+                            <DataRow label="67. ML LINK 3" value={item.ml_link_3} />
+                            <DataRow label="68. ML PRICE (COMP.)" value={item.market_price_comp} type="brl" />
+                            <DataRow label="69. UNIT COST IMPORT" value={item.unit_import_cost} type="brl" />
+                            <DataRow label="70. DIFAL VENDA" value={item.difal_venda_cost} type="brl" />
+                            <DataRow label="71. ICMS VENDA" value={item.icms_venda_cost} type="brl" />
+                            <DataRow label="72. PIS/COFINS VENDA" value={item.pis_cofins_venda_cost} type="brl" />
+                            <DataRow label="73. C.SHOPEE" value={item.shopee_cost} type="brl" />
+                            <DataRow label="74. CUPOM SHOPEE" value={item.shopee_coupon_cost} type="brl" />
+                            <DataRow label="75. OUTROS" value={item.other_sales_cost} type="brl" />
+                            <DataRow label="76. UNIT COST FINAL" value={item.unit_final_cost} type="brl" highlight />
+                            <DataRow label="77. MARKUP" value={item.markup} type="percent" highlight />
+                            <DataRow label="78. MC" value={item.margin_contribution} type="brl" />
+                            <DataRow label="79. % MC" value={item.margin_contribution_percent} type="percent" />
+                            <DataRow label="80. ICMS ACRE" value={item.icms_acre_cost} type="brl" />
+                            <DataRow label="81. PIS/COFINS ACRE" value={item.pis_cofins_acre_cost} type="brl" />
+                            <DataRow label="82. PIS/COFINS Venda Shopee" value={item.pis_cofins_shopee_cost} type="brl" />
+                            <DataRow label="83. Frete Interno" value={item.inland_freight_cost} type="brl" />
+                            <DataRow label="84. IPI ACRE" value={item.ipi_acre_cost} type="brl" />
+                            <DataRow label="85. MC NETO" value={item.margin_net} type="brl" highlight />
+                            <DataRow label="86. % MC NETO" value={item.margin_net_percent} type="percent" highlight />
+                            <DataRow label="87. DIFAL" value={item.difal_cost} type="brl" />
+                            <DataRow label="88. MC Sem Difal" value={item.margin_no_difal} type="brl" />
+                            <DataRow label="89. MC % sem Difal" value={item.margin_no_difal_percent} type="percent" />
+                        </TableBody>
+                    </Table>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}

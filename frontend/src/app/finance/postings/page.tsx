@@ -7,6 +7,7 @@ import { usePostings } from "@/hooks/use-finance";
 import { FinancialPosting, PostingType, PostingStatus } from "@/types/finance";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
 
@@ -15,38 +16,36 @@ export default function FinancePostingsPage() {
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-    // Filters state (placeholder for now)
-    const [filters, setFilters] = useState({
+    const searchParams = useSearchParams();
+
+    // Filters state reactive to search params
+    const filters = {
         offset: 0,
-        limit: 50
-    });
+        limit: 100,
+        start_date: searchParams.get("start_date") || undefined,
+        end_date: searchParams.get("end_date") || undefined,
+    };
 
     const { data: postings, isLoading, error } = usePostings(filters);
+
+    const isCreateOpenFromUrl = searchParams.get("create") === "true";
 
     const handleSelectPosting = (posting: FinancialPosting) => {
         setSelectedPosting(posting);
         setIsDetailOpen(true);
     };
 
+    const handleCloseCreate = (open: boolean) => {
+        setIsCreateOpen(open);
+        if (!open) {
+            const params = new URLSearchParams(searchParams.toString());
+            params.delete("create");
+            window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+        }
+    };
+
     return (
         <div className="p-8 space-y-6">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight">Lançamentos</h1>
-                    <p className="text-muted-foreground">
-                        Gerencie suas contas a pagar e receber.
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Button onClick={() => setIsCreateOpen(true)}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        Novo Lançamento
-                    </Button>
-                </div>
-            </div>
-
-            {/* Filters (Placeholder) - Could be added here */}
-
             {isLoading ? (
                 <div className="py-10 text-center text-muted-foreground">Carregando lançamentos...</div>
             ) : error ? (
@@ -65,8 +64,8 @@ export default function FinancePostingsPage() {
             />
 
             <CreatePostingSheet
-                open={isCreateOpen}
-                onOpenChange={setIsCreateOpen}
+                open={isCreateOpen || isCreateOpenFromUrl}
+                onOpenChange={handleCloseCreate}
             />
         </div>
     );

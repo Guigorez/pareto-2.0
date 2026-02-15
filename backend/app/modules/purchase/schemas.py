@@ -65,60 +65,207 @@ class SiscomexTaxResponse(BaseModel):
 
 # --- Purchase Item ---
 class PurchaseItemBase(BaseModel):
+    # Basic Info
     product_name: str
     photo_url: Optional[str] = None
     ncm_code: str
     description: Optional[str] = None
+    supplier: Optional[str] = None
+    exporter: Optional[str] = None
+
+    # Quantities & Unit Prices
     quantity: int
     unit_exw: float = 0.0
     unit_fob: float = 0.0
     quantity_per_carton: int = 1
     
-    # Optional input overrides (if user wants to manually set dims)
+    # Dimensions (Manual override allowed)
     carton_length: Optional[float] = 0.0
     carton_width: Optional[float] = 0.0
     carton_height: Optional[float] = 0.0
     carton_net_weight: Optional[float] = 0.0
     carton_gross_weight: Optional[float] = 0.0
     
+    # Overrides / Inputs
+    ii_tax_rate: float = 0.0
+    ipi_tax_rate: float = 0.0
+    pis_tax_rate: float = 0.0
+    cofins_tax_rate: float = 0.0
+    icms_rate: float = 0.0
+    
+    # Additional Manual Costs
+    extra_cost: float = 0.0
+    inland_cost: float = 0.0
+    fca_cost: float = 0.0
+    coaching_cost: float = 0.0 # Can be calculated or overridden
+
+    # Market Inputs
+    sale_price: float = 0.0
+    market_price_comp: float = 0.0
+    our_price: float = 0.0
+    
+    # Links
     ml_link_1: Optional[str] = None
-    sale_price: Optional[float] = 0.0
-    market_price_comp: Optional[float] = 0.0
+    ml_link_2: Optional[str] = None
+    ml_link_3: Optional[str] = None
+    
+    # Sales Costs Inputs (If manual)
+    difal_venda_cost: float = 0.0
+    icms_venda_cost: float = 0.0
+    pis_cofins_venda_cost: float = 0.0
+    shopee_cost: float = 0.0
+    shopee_coupon_cost: float = 0.0
+    other_sales_cost: float = 0.0
+    icms_acre_cost: float = 0.0
+    ipi_acre_cost: float = 0.0
+    pis_cofins_acre_cost: float = 0.0
+    difal_cost: float = 0.0
 
 class PurchaseItemCreate(PurchaseItemBase):
     order_id: int
 
 class PurchaseItemUpdate(BaseModel):
     product_name: Optional[str] = None
+    photo_url: Optional[str] = None
     ncm_code: Optional[str] = None
+    supplier: Optional[str] = None
+    description: Optional[str] = None
     quantity: Optional[int] = None
     unit_fob: Optional[float] = None
-    # ... allow updating any field that affects calculation
-    carton_cbm: Optional[float] = None
+    unit_exw: Optional[float] = None
+    quantity_per_carton: Optional[int] = None
+    carton_length: Optional[float] = None
+    carton_width: Optional[float] = None
+    carton_height: Optional[float] = None
+    carton_net_weight: Optional[float] = None
+    carton_gross_weight: Optional[float] = None
+    sale_price: Optional[float] = None
+    
+    # Sales Costs
+    difal_venda_cost: Optional[float] = None
+    icms_venda_cost: Optional[float] = None
+    pis_cofins_venda_cost: Optional[float] = None
+    shopee_cost: Optional[float] = None
+    shopee_coupon_cost: Optional[float] = None
+    other_sales_cost: Optional[float] = None
+    
+    # Acre Costs
+    icms_acre_cost: Optional[float] = None
+    ipi_acre_cost: Optional[float] = None
+    pis_cofins_acre_cost: Optional[float] = None
+    difal_cost: Optional[float] = None
+    inland_freight_cost: Optional[float] = None
+    pis_cofins_shopee_cost: Optional[float] = None
+
+    # Overrides and Extra Info
+    market_price_comp: Optional[float] = None
+    our_price: Optional[float] = None
+    extra_cost: Optional[float] = None
+    fca_cost: Optional[float] = None
+    inland_cost: Optional[float] = None
+    coaching_cost: Optional[float] = None
+    
+    ml_link_1: Optional[str] = None
+    ml_link_2: Optional[str] = None
+    ml_link_3: Optional[str] = None
+    shopee_cost: Optional[float] = None
+    shopee_coupon_cost: Optional[float] = None
+    other_sales_cost: Optional[float] = None
+    icms_acre_cost: Optional[float] = None
+    ipi_acre_cost: Optional[float] = None
+    pis_cofins_acre_cost: Optional[float] = None
+    difal_cost: Optional[float] = None
+    ml_link_1: Optional[str] = None
+    ml_link_2: Optional[str] = None
+    ml_link_3: Optional[str] = None
 
 class PurchaseItemResponse(PurchaseItemBase):
     id: int
     order_id: int
     
-    # Calculated fields included in response
+    # --- Calculated Fields (Output Only) ---
+    
+    # Totals
+    total_exw: float
     total_fob: float
+    fob_30_percent: float
+    fob_70_percent: float
+    
+    total_payment: float
+    payment_percent: float
+    payment_exw: float
+    payment_est: float
+    payment_100_usd: float
+    
+    # Cartons
+    carton_quantity: int
+    carton_cbm: float
     total_cbm: float
+    cbm_percent: float
+    
+    # Weights
+    unit_net_weight: float
+    unit_gross_weight: float
+    total_net_weight: float
+    total_gross_weight: float
+    net_weight_percent: float
+    
+    # Cost Allocations
+    freight_cost: float
+    freight_di: float
+    thc_cost: float
+    insurance_cost: float
+    insurance_di: float
     customs_value: float
+    customs_value_percent: float
+    
+    # Taxes
+    ii_value: float
+    ipi_value: float
+    pis_value: float
+    cofins_value: float
+    siscomex_value: float
+    di_taxes_value: float
+    icms_value: float # Value calculated
+    products_value_brl: float
+    
+    # Other Costs
+    handling_cost: float
+    enter_invoice: float
+    enter_invoice_percent: float
+    total_extra_cost: float
+    real_total_import_cost: float
+    
+    # Final Costs
     total_import_cost: float
+    unit_import_cost: float
+    final_total_cost: float
     unit_final_cost: float
-    margin_net: float
+    
+    # Market Analysis
     markup: float
+    margin_contribution: float
+    margin_contribution_percent: float
+    margin_net: float
+    margin_net_percent: float
+    margin_no_difal: float
+    margin_no_difal_percent: float
+    
+    # Missing Sales & Acre Fields
+    pis_cofins_shopee_cost: float
+    inland_freight_cost: float
     
     class Config:
         from_attributes = True
 
-# --- Purchase Order ---
+# --- Purchase Order (Container) ---
 class PurchaseOrderBase(BaseModel):
     name: str
     description: Optional[str] = None
     status: str = "draft"
     supplier: Optional[str] = None
-    exchange_rate: float = 1.0
+    exchange_rate: float = 1.0 # Override
+    operation_id: Optional[int] = None
 
 class PurchaseOrderCreate(PurchaseOrderBase):
     pass
@@ -128,6 +275,7 @@ class PurchaseOrderUpdate(BaseModel):
     status: Optional[str] = None
     exchange_rate: Optional[float] = None
     supplier: Optional[str] = None
+    operation_id: Optional[int] = None
 
 class PurchaseOrderResponse(PurchaseOrderBase):
     id: int
@@ -139,10 +287,80 @@ class PurchaseOrderResponse(PurchaseOrderBase):
     total_freight: float
     total_insurance: float
     total_cif: float
+    total_ii: float
+    total_ipi: float
+    total_pis: float
+    total_cofins: float
+    total_siscomex: float
+    total_di_taxes: float
+    total_handling: float
     total_import_cost: float
     final_total_cost: float
     
     items: List[PurchaseItemResponse] = []
     
+    class Config:
+        from_attributes = True
+
+# --- Import Operation ---
+class ImportOperationBase(BaseModel):
+    name: str
+    description: Optional[str] = None
+    status: str = "planning"
+    
+    # Global Premissas
+    exchange_rate: float = 1.0
+    freight_value: float = 0.0
+    insurance_value: float = 0.0
+    thc_value: float = 0.0
+    siscomex_value: float = 0.0
+
+    # Nationalization Costs
+    freight_agent_fee: float = 0.0
+    merchant_marine_tax: float = 0.0
+    storage_fee: float = 0.0
+    li_licensing_fee: float = 0.0
+    li_emission_fee: float = 0.0
+    pro_employment_fund: float = 0.0
+    customs_broker_fee: float = 0.0
+    national_transport_cost: float = 0.0
+
+    # Other Costs
+    lisa_reception_fee: float = 0.0
+    icms_fixed_cost: float = 0.0
+    inspection_fee: float = 0.0
+    advisory_fee: float = 0.0
+
+class ImportOperationCreate(ImportOperationBase):
+    pass
+
+class ImportOperationUpdate(ImportOperationBase):
+    # Allow all optional
+    name: Optional[str] = None
+    exchange_rate: Optional[float] = None
+    freight_value: Optional[float] = None
+    insurance_value: Optional[float] = None
+    thc_value: Optional[float] = None
+    siscomex_value: Optional[float] = None
+    freight_agent_fee: Optional[float] = None
+    merchant_marine_tax: Optional[float] = None
+    storage_fee: Optional[float] = None
+    li_licensing_fee: Optional[float] = None
+    li_emission_fee: Optional[float] = None
+    pro_employment_fund: Optional[float] = None
+    customs_broker_fee: Optional[float] = None
+    national_transport_cost: Optional[float] = None
+    lisa_reception_fee: Optional[float] = None
+    icms_fixed_cost: Optional[float] = None
+    inspection_fee: Optional[float] = None
+    advisory_fee: Optional[float] = None
+
+class ImportOperationResponse(ImportOperationBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+    
+    containers: List[PurchaseOrderResponse] = []
+
     class Config:
         from_attributes = True
