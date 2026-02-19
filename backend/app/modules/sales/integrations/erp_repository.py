@@ -12,6 +12,7 @@ Key Functions:
 """
 
 from datetime import date, datetime
+import asyncio
 from typing import List, Optional
 
 import polars as pl
@@ -20,7 +21,7 @@ from app.core.database import read_erp_polars
 from app.modules.sales.schemas import SaleBase
 
 
-def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase]:
+async def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase]:
     """
     Recupera vendas do período do ERP via Polars (ultra-rápido).
     
@@ -49,7 +50,7 @@ def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase]:
     """
     
     try:
-        df = read_erp_polars(query)
+        df = await asyncio.to_thread(read_erp_polars, query)
     except Exception as e:
         # Fallback: return empty list on connection error
         print(f"[ERP] Connection error: {e}")
@@ -79,7 +80,7 @@ def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase]:
     return sales
 
 
-def get_product_performance(start_date: date, end_date: date, limit: Optional[int] = None) -> List[dict]:
+async def get_product_performance(start_date: date, end_date: date, limit: Optional[int] = None) -> List[dict]:
     """
     Recupera os produtos mais vendidos no período (Pareto).
     
@@ -108,7 +109,7 @@ def get_product_performance(start_date: date, end_date: date, limit: Optional[in
     """
     
     try:
-        df = read_erp_polars(query)
+        df = await asyncio.to_thread(read_erp_polars, query)
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return []
@@ -130,7 +131,33 @@ def get_product_performance(start_date: date, end_date: date, limit: Optional[in
     return products
 
 
-def get_raw_sales_year(year: int) -> List[dict]:
+async def get_daily_sales_for_forecast() -> pl.DataFrame:
+    """
+    Recupera vendas diárias agregadas para o forecast.
+    Busca TODOS os dados históricos do ERP para alimentar o modelo de previsão.
+    
+    Returns:
+        Polars DataFrame com colunas: date, total_value
+    """
+    query = """
+        SELECT
+            CAST(p.DATA as DATE) as date,
+            SUM(i.QUANT * i.VLR_UNIT) as total_value
+        FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
+        JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
+        WHERE ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
+          AND p.DATA IS NOT NULL
+        GROUP BY CAST(p.DATA as DATE)
+        ORDER BY date
+    """
+    
+    try:
+        df = await asyncio.to_thread(read_erp_polars, query)
+        return df
+    except Exception as e:
+        print(f"[ERP] Connection error in get_daily_sales_for_forecast: {e}")
+        return pl.DataFrame()
+async def get_raw_sales_year(year: int) -> List[dict]:
     """
     Recupera todas as vendas de um ano específico para sincronização.
     
@@ -172,7 +199,7 @@ def get_raw_sales_year(year: int) -> List[dict]:
     """
     
     try:
-        df = read_erp_polars(query)
+        df = await asyncio.to_thread(read_erp_polars, query)
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return []
@@ -227,7 +254,7 @@ def get_raw_sales_year(year: int) -> List[dict]:
 # AGGREGATION HELPERS (Polars-native)
 # =============================================================================
 
-def get_sales_summary_polars(start_date: date, end_date: date) -> dict:
+async def get_sales_summary_polars(start_date: date, end_date: date) -> dict:
     """
     Get aggregated sales summary using Polars native operations.
     Much faster than iterating through ORM objects.
@@ -247,7 +274,7 @@ def get_sales_summary_polars(start_date: date, end_date: date) -> dict:
     """
     
     try:
-        df = read_erp_polars(query)
+        df = await asyncio.to_thread(read_erp_polars, query)
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return {"total_revenue": 0, "total_orders": 0, "avg_ticket": 0}
@@ -267,7 +294,7 @@ def get_sales_summary_polars(start_date: date, end_date: date) -> dict:
     }
 
 
-def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.DataFrame:
+async def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.DataFrame:
     """
     Get sales breakdown by channel using Polars.
     
@@ -289,7 +316,7 @@ def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.DataFra
     """
     
     try:
-        return read_erp_polars(query)
+        return await asyncio.to_thread(read_erp_polars, query)
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return pl.DataFrame()

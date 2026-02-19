@@ -1,10 +1,10 @@
+import api from '@/services/api';
+
 /**
  * Tasks and Calendar Events API Client
  * =====================================
  * Functions for CRUD operations on tasks and calendar events.
  */
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api/v1';
 
 // =============================================================================
 // TYPES (matching backend schemas)
@@ -114,75 +114,37 @@ export async function fetchTasks(
     params?: { status?: string; scope?: string; owner_id?: string; team_id?: string },
     headers?: Record<string, string>
 ): Promise<TaskResponse[]> {
-    const url = new URL(`${API_BASE}/tasks/tasks`);
-    if (params?.status) url.searchParams.set('status', params.status);
-    if (params?.scope) url.searchParams.set('scope', params.scope);
-    if (params?.owner_id) url.searchParams.set('owner_id', params.owner_id);
-    if (params?.team_id) url.searchParams.set('team_id', params.team_id);
-
-    const response = await fetch(url.toString(), { headers });
-    if (!response.ok) throw new Error('Failed to fetch tasks');
-    return response.json();
+    const response = await api.get<TaskResponse[]>('/tasks/tasks', { params, headers });
+    return response.data;
 }
 
 export async function fetchTask(taskId: number, headers?: Record<string, string>): Promise<TaskResponse> {
-    const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}`, { headers });
-    if (!response.ok) throw new Error('Task not found');
-    return response.json();
+    const response = await api.get<TaskResponse>(`/tasks/tasks/${taskId}`, { headers });
+    return response.data;
 }
 
 export async function createTask(task: TaskCreate, headers?: Record<string, string>): Promise<TaskResponse> {
-    const response = await fetch(`${API_BASE}/tasks/tasks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(headers || {}) },
-        body: JSON.stringify(task),
-    });
-    if (!response.ok) throw new Error('Failed to create task');
-    return response.json();
+    const response = await api.post<TaskResponse>('/tasks/tasks', task, { headers });
+    return response.data;
 }
 
 export async function updateTask(taskId: number, task: TaskUpdate, headers?: Record<string, string>): Promise<TaskResponse> {
-    const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(headers || {}) },
-        body: JSON.stringify(task),
-    });
-    if (!response.ok) throw new Error('Failed to update task');
-    return response.json();
+    const response = await api.put<TaskResponse>(`/tasks/tasks/${taskId}`, task, { headers });
+    return response.data;
 }
 
 export async function deleteTask(taskId: number, headers?: Record<string, string>): Promise<void> {
-    const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}`, {
-        method: 'DELETE',
-        headers,
-    });
-    if (!response.ok) throw new Error('Failed to delete task');
+    await api.delete(`/tasks/tasks/${taskId}`, { headers });
 }
 
 export async function lockTask(taskId: number, headers?: Record<string, string>): Promise<TaskResponse> {
-    const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}/lock`, {
-        method: 'POST',
-        headers,
-    });
-
-    if (!response.ok) {
-        throw new Error('Failed to lock task');
-    }
-
-    return response.json();
+    const response = await api.post<TaskResponse>(`/tasks/tasks/${taskId}/lock`, {}, { headers });
+    return response.data;
 }
 
 export async function unlockTask(taskId: number, headers?: Record<string, string>): Promise<TaskResponse> {
-    const response = await fetch(`${API_BASE}/tasks/tasks/${taskId}/unlock`, {
-        method: 'POST',
-        headers,
-    });
-
-    if (!response.ok) {
-        throw new Error('Failed to unlock task');
-    }
-
-    return response.json();
+    const response = await api.post<TaskResponse>(`/tasks/tasks/${taskId}/unlock`, {}, { headers });
+    return response.data;
 }
 
 // =============================================================================
@@ -190,42 +152,27 @@ export async function unlockTask(taskId: number, headers?: Record<string, string
 // =============================================================================
 
 export async function fetchEvents(): Promise<CalendarEventResponse[]> {
-    const response = await fetch(`${API_BASE}/tasks/events`);
-    if (!response.ok) throw new Error('Failed to fetch events');
-    return response.json();
+    const response = await api.get<CalendarEventResponse[]>('/tasks/events');
+    return response.data;
 }
 
 export async function fetchEvent(eventId: number): Promise<CalendarEventResponse> {
-    const response = await fetch(`${API_BASE}/tasks/events/${eventId}`);
-    if (!response.ok) throw new Error('Event not found');
-    return response.json();
+    const response = await api.get<CalendarEventResponse>(`/tasks/events/${eventId}`);
+    return response.data;
 }
 
 export async function createEvent(event: CalendarEventCreate): Promise<CalendarEventResponse> {
-    const response = await fetch(`${API_BASE}/tasks/events`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(event),
-    });
-    if (!response.ok) throw new Error('Failed to create event');
-    return response.json();
+    const response = await api.post<CalendarEventResponse>('/tasks/events', event);
+    return response.data;
 }
 
 export async function updateEvent(eventId: number, event: CalendarEventUpdate): Promise<CalendarEventResponse> {
-    const response = await fetch(`${API_BASE}/tasks/events/${eventId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(event),
-    });
-    if (!response.ok) throw new Error('Failed to update event');
-    return response.json();
+    const response = await api.put<CalendarEventResponse>(`/tasks/events/${eventId}`, event);
+    return response.data;
 }
 
 export async function deleteEvent(eventId: number): Promise<void> {
-    const response = await fetch(`${API_BASE}/tasks/events/${eventId}`, {
-        method: 'DELETE',
-    });
-    if (!response.ok) throw new Error('Failed to delete event');
+    await api.delete(`/tasks/events/${eventId}`);
 }
 
 // =============================================================================
@@ -255,34 +202,20 @@ export interface BoardColumnUpdate {
 }
 
 export async function fetchColumns(): Promise<BoardColumnResponse[]> {
-    const response = await fetch(`${API_BASE}/tasks/columns`);
-    if (!response.ok) throw new Error('Failed to fetch columns');
-    return response.json();
+    const response = await api.get<BoardColumnResponse[]>('/tasks/columns');
+    return response.data;
 }
 
 export async function createColumn(column: BoardColumnCreate): Promise<BoardColumnResponse> {
-    const response = await fetch(`${API_BASE}/tasks/columns`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(column),
-    });
-    if (!response.ok) throw new Error('Failed to create column');
-    return response.json();
+    const response = await api.post<BoardColumnResponse>('/tasks/columns', column);
+    return response.data;
 }
 
 export async function updateColumn(columnId: string, column: BoardColumnUpdate): Promise<BoardColumnResponse> {
-    const response = await fetch(`${API_BASE}/tasks/columns/${columnId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(column),
-    });
-    if (!response.ok) throw new Error('Failed to update column');
-    return response.json();
+    const response = await api.put<BoardColumnResponse>(`/tasks/columns/${columnId}`, column);
+    return response.data;
 }
 
 export async function deleteColumn(columnId: string): Promise<void> {
-    const response = await fetch(`${API_BASE}/tasks/columns/${columnId}`, {
-        method: 'DELETE',
-    });
-    if (!response.ok) throw new Error('Failed to delete column');
+    await api.delete(`/tasks/columns/${columnId}`);
 }

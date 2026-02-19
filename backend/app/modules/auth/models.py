@@ -15,7 +15,6 @@ class Role(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     permissions = relationship("RolePermission", back_populates="role", cascade="all, delete-orphan")
-    users = relationship("User", back_populates="role")
 
 
 class RolePermission(Base):
@@ -29,18 +28,3 @@ class RolePermission(Base):
     can_delete = Column(Boolean, default=False)
 
     role = relationship("Role", back_populates="permissions")
-
-
-class User(Base):
-    __tablename__ = "users"
-
-    id = Column(Integer, primary_key=True, index=True)
-    email = Column(String, unique=True, index=True, nullable=False)
-    hashed_password = Column(String, nullable=False)
-    full_name = Column(String, index=True)
-    is_active = Column(Boolean, default=True)
-    is_superuser = Column(Boolean, default=False)
-    role_id = Column(Integer, ForeignKey("roles.id"), nullable=True)
-    avatar_base64 = Column(String, nullable=True)
-
-    role = relationship("Role", back_populates="users")

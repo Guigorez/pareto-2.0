@@ -11,6 +11,7 @@ Modes:
 """
 
 import json
+import asyncio
 from datetime import date, datetime, timedelta
 from typing import Literal
 
@@ -57,8 +58,8 @@ async def sync_sales_from_erp(
                 start_date = target
                 end_date = target
             
-            # 1. Fetch from ERP via Polars (synchronous, but fast)
-            sales_df = _fetch_sales_polars(start_date, end_date)
+            # 1. Fetch from ERP via Polars (offloaded to thread to avoid blocking)
+            sales_df = await asyncio.to_thread(_fetch_sales_polars, start_date, end_date)
             
             if sales_df.is_empty():
                 log.info("sync_no_data", start_date=str(start_date), end_date=str(end_date))
@@ -93,8 +94,8 @@ async def sync_inventory_from_erp():
     
     async for db in get_async_session():
         try:
-            # 1. Fetch from ERP
-            df = _fetch_inventory_polars()
+            # 1. Fetch from ERP (offloaded to thread)
+            df = await asyncio.to_thread(_fetch_inventory_polars)
             
             if df.is_empty():
                 log.info("inventory_sync_no_data")

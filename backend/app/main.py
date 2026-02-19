@@ -40,113 +40,85 @@ app = FastAPI(
 )
 
 
-@app.middleware("http")
-async def catch_exceptions_middleware(request, call_next):
-    try:
-        return await call_next(request)
-    except Exception as exc:
-        import sys
-        import traceback
-        
-        # Log to file for debugging
-        try:
-            with open("api_error.log", "a") as f:
-                f.write(f"\n--- ERROR {datetime.utcnow()} ---\n")
-                traceback.print_exc(file=f)
-        except:
-            pass
+@app.get("/api/v1/health")
+async def health_check():
+    return {"status": "ok", "timestamp": datetime.utcnow().isoformat()}
+# --- MIDDLEWARES ---
 
-        print("--- API ERROR TRACEBACK ---", file=sys.stderr)
-        traceback.print_exc(file=sys.stderr)
-        raise exc
+# 1. Better Auth Middleware (Inner - Authentication)
+from app.core.auth_middleware import BetterAuthMiddleware
+app.add_middleware(BetterAuthMiddleware)
 
-
-@app.middleware("http")
-async def timing_middleware(request, call_next):
-    """Measure and log request duration for performance analysis."""
-    import time
-    start_time = time.perf_counter()
-    
-    response = await call_next(request)
-    
-    duration_ms = (time.perf_counter() - start_time) * 1000
-    
-    # Log slow requests (> 100ms)
-    if duration_ms > 100:
-        print(f"[SLOW] {request.method} {request.url.path} - {duration_ms:.1f}ms")
-    
-    # Add timing header for debugging
-    response.headers["X-Response-Time"] = f"{duration_ms:.1f}ms"
-    
-    return response
-
-
-# REORDERED: CORS MUST BE LAST added to be the outermost middleware (first in, last out)
+# 2. CORS (Outer - Security Headers)
+# Explicitly allow both localhost and 127.0.0.1 to avoid ambiguities
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://localhost:3000", 
+        "http://127.0.0.1:3000",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+# 3. Exception Handling (Global)
+from fastapi import Request
+from fastapi.responses import JSONResponse
 
-@app.get("/health")
-def health_check():
-    return {"status": "ok", "db": "connected"}
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    print(f"Global Exception: {exc}")
+    return JSONResponse(
+        status_code=500,
+        content={"message": f"Erro interno: {str(exc)}", "path": request.url.path},
+    )
+
+# 4. Custom timing header (Outermost - for observability)
+import time
+@app.middleware("http")
+async def add_process_time_header(request: Request, call_next):
+    start_time = time.time()
+    response = await call_next(request)
+    process_time = time.time() - start_time
+    response.headers["X-Process-Time"] = str(process_time)
+    return response
 
 
-@app.get("/")
-def root():
-    return {"message": "Welcome to Pareto 2.0 API"}
+# --- ROUTERS ---
 
-
-from app.modules.auth.router import router as auth_router
 from app.modules.finance.router import router as finance_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.inventory.sync_router import router as inventory_sync_router
 from app.modules.sales.router import router as sales_router
-from app.modules.sales.sync_router import router as sync_router
+from app.modules.sales.sync_router import router as sales_sync_router
 from app.modules.tasks.router import router as tasks_router
 from app.modules.refunds.router import router as refunds_router
 from app.modules.config.router import router as config_router
-
-app.include_router(
-    finance_router, prefix=f"{settings.API_V1_STR}/finance", tags=["Finance"]
-)
-app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
-app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
-app.include_router(sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sync"])
-app.include_router(auth_router, prefix=settings.API_V1_STR, tags=["Authentication"])
-app.include_router(
-    inventory_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory"]
-)
-app.include_router(
-    inventory_sync_router,
-    prefix=f"{settings.API_V1_STR}/inventory/sync",
-    tags=["Inventory Sync"],
-)
-app.include_router(
-    tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"]
-)
-app.include_router(
-    refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"]
-)
-
-# Purchase Module
 from app.modules.purchase.router import router as purchase_router
 from app.modules.purchase.router_operation import router as operation_router
-
-app.include_router(
-    purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"]
-)
-app.include_router(
-    operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"]
-)
-
-# Roles & User Management
 from app.modules.auth.router_roles import router as roles_router
 
-app.include_router(
-    roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles & Permissions"]
-)
+app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
+app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])
+app.include_router(inventory_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory"])
+app.include_router(inventory_sync_router, prefix=f"{settings.API_V1_STR}/inventory/sync", tags=["Inventory Sync"])
+app.include_router(finance_router, prefix=f"{settings.API_V1_STR}/finance", tags=["Finance"])
+app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"])
+app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"])
+app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
+app.include_router(refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"])
+app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles & Permissions"])
+app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
+
+
+@app.get("/")
+async def root():
+    return {
+        "app": "Pareto 2.0 API",
+        "status": "operational",
+        "version": "2.4.0",
+        "docs": "/docs"
+    }

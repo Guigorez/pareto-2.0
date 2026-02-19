@@ -149,6 +149,9 @@ export function CalendarEventModal({
                         <DialogTitle className="text-lg font-semibold">
                             {event ? 'Editar Evento' : 'Novo Evento'}
                         </DialogTitle>
+                        <DialogDescription className="sr-only">
+                            {event ? 'Edite os detalhes do evento.' : 'Preencha os campos para criar um novo evento no calendário.'}
+                        </DialogDescription>
                         {event && !readOnly && (
                             <div className="absolute top-4 right-12">
                                 <DropdownMenu>

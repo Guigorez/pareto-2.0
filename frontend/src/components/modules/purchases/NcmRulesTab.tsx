@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
-    Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger
+    Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger
 } from '@/components/ui/dialog';
 
 export default function NcmRulesTab() {
@@ -176,6 +176,9 @@ export default function NcmRulesTab() {
                 <DialogContent className="sm:max-w-[500px]">
                     <DialogHeader>
                         <DialogTitle>{editingNcm ? 'Editar NCM' : 'Novo Cadastro de NCM'}</DialogTitle>
+                        <DialogDescription className="sr-only">
+                            {editingNcm ? 'Atualize as taxas tributárias deste NCM.' : 'Configure as taxas padrão para um novo código NCM.'}
+                        </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-6 py-4">
                         <div className="grid grid-cols-4 items-center gap-4">

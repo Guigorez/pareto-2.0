@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -306,6 +306,9 @@ export function CreateTaskModal({
         <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
             <DialogContent className="sm:max-w-[600px] p-0 gap-0 bg-white dark:bg-slate-900 rounded-2xl overflow-hidden" showCloseButton={false}>
                 <DialogTitle className="sr-only">{editingTask ? 'Editar Tarefa' : 'Criar Tarefa'}</DialogTitle>
+                <DialogDescription className="sr-only">
+                    {editingTask ? 'Edite os detalhes da tarefa selecionada.' : 'Preencha os dados para criar uma nova tarefa.'}
+                </DialogDescription>
 
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-slate-800">

@@ -13,8 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Literal, Optional
 
-from app.core.deps import get_current_active_superuser
-from app.modules.auth.models import User
+
 
 router = APIRouter()
 
@@ -35,8 +34,7 @@ class SyncStatusResponse(BaseModel):
 @router.post("/trigger")
 async def trigger_sync(
     request: SyncTriggerRequest,
-    background_tasks: BackgroundTasks,
-    # current_user: User = Depends(get_current_active_superuser) # Disabled for Dev Button
+    background_tasks: BackgroundTasks
 ):
     """
     Manually trigger a sync job (requires superuser).

@@ -6,12 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.modules.auth.models import Role, RolePermission, User
+from app.modules.auth.models import Role, RolePermission
 from app.modules.auth.schemas import (
     RoleCreate, RoleUpdate, RoleResponse,
-    PermissionSchema, UserResponse, UserUpdate, UserRoleAssign, PasswordChange
+    PermissionSchema
 )
-from app.core.security import get_password_hash, verify_password
 
 router = APIRouter()
 
@@ -140,56 +139,4 @@ async def list_resources():
     return AVAILABLE_RESOURCES
 
 
-# ========================
-# USER MANAGEMENT
-# ========================
 
-@router.get("/users", response_model=List[UserResponse])
-async def list_users(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User))
-    return result.scalars().all()
-
-
-@router.put("/users/{user_id}", response_model=UserResponse)
-async def update_user(user_id: int, payload: UserUpdate, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalars().first()
-    if not user:
-        raise HTTPException(404, "User not found")
-
-    if payload.full_name is not None:
-        user.full_name = payload.full_name
-    if payload.email is not None:
-        user.email = payload.email
-    if payload.avatar_base64 is not None:
-        user.avatar_base64 = payload.avatar_base64
-
-    await db.commit()
-    return user
-
-
-@router.put("/users/{user_id}/role")
-async def assign_user_role(user_id: int, payload: UserRoleAssign, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalars().first()
-    if not user:
-        raise HTTPException(404, "User not found")
-
-    user.role_id = payload.role_id
-    await db.commit()
-    return {"message": "Role assigned", "user_id": user_id, "role_id": payload.role_id}
-
-
-@router.put("/users/{user_id}/password")
-async def change_password(user_id: int, payload: PasswordChange, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalars().first()
-    if not user:
-        raise HTTPException(404, "User not found")
-
-    if not verify_password(payload.old_password, user.hashed_password):
-        raise HTTPException(400, "Incorrect current password")
-
-    user.hashed_password = get_password_hash(payload.new_password)
-    await db.commit()
-    return {"message": "Password changed"}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -254,6 +254,9 @@ export function TaskModal({ task, isOpen, onClose, onUpdate, onDelete, readOnly 
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-[1100px] w-full max-h-[95vh] overflow-hidden flex flex-col p-0 gap-0 bg-white dark:bg-gray-800 border border-slate-200 dark:border-slate-700 shadow-sm rounded-2xl" showCloseButton={false}>
                 <DialogTitle className="sr-only">{currentTask.title}</DialogTitle>
+                <DialogDescription className="sr-only">
+                    Detalhes e gerenciamento da tarefa: {currentTask.title}
+                </DialogDescription>
 
                 {/* Header / Nav */}
                 <div className="border-b border-gray-100 dark:border-slate-700 bg-white dark:bg-gray-800 px-8 py-4 flex items-center justify-between sticky top-0 z-50">

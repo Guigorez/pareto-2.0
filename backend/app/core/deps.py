@@ -1,59 +1,38 @@
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from jose import jwt
-from pydantic import ValidationError
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import Request, HTTPException, status
+from typing import Any, Dict, Optional
 
-from app.core import security
-from app.core.config import settings
-from app.core.database import get_db
-from app.modules.auth import models, schemas
-
-reusable_oauth2 = OAuth2PasswordBearer(
-    tokenUrl=f"{settings.API_V1_STR}/login/access-token"
-)
-
-
-async def get_current_user(
-    db: AsyncSession = Depends(get_db), token: str = Depends(reusable_oauth2)
-) -> models.User:
-    try:
-        payload = jwt.decode(
-            token, settings.SECRET_KEY, algorithms=[security.ALGORITHM]
-        )
-        token_data = schemas.TokenData(email=payload.get("sub"))
-    except (jwt.JWTError, ValidationError):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Could not validate credentials",
-        )
-
-    # In token creation, we put user.id as 'sub', but let's check.
-    # Actually wait, in security.py I used `str(subject)` which was `user.id` passed from router.
-    # So payload.get("sub") returns the user ID as string.
-    # But TokenData expects email? Let's fix TokenData or the usage here.
-    # Better to fetch by ID.
-
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    result = await db.execute(select(models.User).where(models.User.id == int(user_id)))
-    user = result.scalars().first()
-
+async def get_current_user(request: Request) -> Dict[str, Any]:
+    """
+    Obtém o usuário atual do request.state (populado pelo BetterAuthMiddleware).
+    """
+    user = getattr(request.state, "user", None)
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    if not user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Não autenticado ou sessão expirada",
+        )
     return user
 
+async def get_current_active_user(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """
+    Verifica se o usuário está ativo.
+    """
+    # Better Auth 'banned' field ou similar
+    if current_user.get("banned"):
+        raise HTTPException(status_code=400, detail="Usuário inativo")
+    return current_user
 
 async def get_current_active_superuser(
-    current_user: models.User = Depends(get_current_user),
-) -> models.User:
-    if not current_user.is_superuser:
+    current_user: Dict[str, Any] = Depends(get_current_active_user),
+) -> Dict[str, Any]:
+    """
+    Verifica se o usuário tem role de administrador.
+    """
+    if current_user.get("role") != "admin":
         raise HTTPException(
-            status_code=400, detail="The user doesn't have enough privileges"
+            status_code=status.HTTP_403_FORBIDDEN, 
+            detail="Privilégios insuficientes. Apenas administradores."
         )
     return current_user

@@ -29,7 +29,8 @@ import {
     PieChart,
     ArrowDownRight,
     ArrowUpRight,
-    Tags
+    Tags,
+    Wallet
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useUserContext } from "@/context/UserContext"
@@ -76,7 +77,8 @@ const navGroups = [
         category: "Financeiro",
         items: [
             { label: "Dashboard", href: "/finance", icon: PieChart },
-            { label: "Lançamentos", href: "/finance/postings", icon: DollarSign },
+            { label: "DRE (P&L)", href: "/finance/dre", icon: ArrowDownRight }, // Changed icon to distinguish
+            { label: "Lançamentos", href: "/finance/postings", icon: Wallet },
         ]
     },
 ]
@@ -84,7 +86,7 @@ const navGroups = [
 export function Sidebar() {
     const pathname = usePathname()
     const { isCollapsed, toggleSidebar } = useSidebar()
-    const { users, currentUser, setCurrentUserId } = useUserContext()
+    const { currentUser, logout, isLoading } = useUserContext()
     const { data: appConfigs } = useAppConfigs()
 
     const companyLogo = appConfigs?.find(c => c.key === 'company_logo_base64')?.value || null
@@ -93,6 +95,11 @@ export function Sidebar() {
     const isActive = (href: string) => {
         if (href === "/home") return pathname === "/home" || pathname === "/"
         return pathname === href
+    }
+
+    // Don't render full sidebar if loading or no user (middleware should handle this, but defensive)
+    if (isLoading || !currentUser) {
+        return <div className="w-20 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 h-screen" />
     }
 
     return (
@@ -288,7 +295,7 @@ export function Sidebar() {
                             <Button
                                 variant="ghost"
                                 className="w-full justify-start gap-3 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 font-medium"
-                                onClick={() => setCurrentUserId('u1')} // Mock logout
+                                onClick={logout}
                             >
                                 <LogOut className="h-4 w-4" />
                                 Sair da Conta

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 export function Header() {
     const pathname = usePathname()
     const { isCollapsed, toggleSidebar, setMobileOpen } = useSidebar()
-    const { users, currentUser, setCurrentUserId } = useUserContext()
+    const { currentUser } = useUserContext()
 
     // Get page title and subtitle based on pathname
     const getHeaderInfo = () => {
@@ -77,26 +77,17 @@ export function Header() {
                     />
                 </div>
 
-                {/* User Switcher (replaces Share Button) */}
-                <div className="w-40">
-                    <Select value={currentUser.id} onValueChange={setCurrentUserId}>
-                        <SelectTrigger className="h-9 text-xs border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all font-medium">
-                            <div className="flex items-center gap-2">
-                                <Users className="h-3.5 w-3.5 text-slate-500" />
-                                <SelectValue placeholder="Trocar usuario" />
-                            </div>
-                        </SelectTrigger>
-                        <SelectContent align="end" className="w-48">
-                            {users.map((user) => (
-                                <SelectItem key={user.id} value={user.id} className="text-xs">
-                                    <div className="flex flex-col gap-0.5">
-                                        <span className="font-bold">{user.name}</span>
-                                        <span className="text-[10px] text-slate-500 uppercase">{user.role || 'user'}</span>
-                                    </div>
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                {/* Simple User Display instead of Switcher */}
+                <div className="flex items-center gap-2 px-3 h-9 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50/50 dark:bg-slate-800/50">
+                    <Users className="h-4 w-4 text-slate-400" />
+                    <div className="flex flex-col">
+                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 leading-none">
+                            {currentUser?.name || 'Visitante'}
+                        </span>
+                        <span className="text-[9px] text-slate-500 uppercase font-medium">
+                            {currentUser?.role || 'user'}
+                        </span>
+                    </div>
                 </div>
             </div>
         </header>

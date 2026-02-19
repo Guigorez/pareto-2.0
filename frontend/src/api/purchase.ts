@@ -1,11 +1,10 @@
+import api from '@/services/api';
 
 /**
  * Purchase Module API Client
  * ==========================
  * Functions for CRUD operations on Purchase Orders, Items, NCMs and Costs.
  */
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
 // =============================================================================
 // TYPES
@@ -222,13 +221,13 @@ export interface PurchaseOrder {
 }
 
 // Status types for containers
-export type ContainerStatus = 
-    | 'negociacao' 
-    | 'fabricacao' 
-    | 'estufagem' 
-    | 'embarcado' 
+export type ContainerStatus =
+    | 'negociacao'
+    | 'fabricacao'
+    | 'estufagem'
+    | 'embarcado'
     | 'transporte'
-    | 'aduana' 
+    | 'aduana'
     | 'entregue';
 
 // Full Create/Update Types Omitted for brevity, adding as needed.
@@ -278,189 +277,113 @@ export interface PurchaseItemCreate {
 }
 
 
-// =============================================================================
-// API FUNCTIONS
-// =============================================================================
-
-// --- API Service ---
-
-const API_URL = `${API_BASE}/purchase`;
-const OPS_URL = `${API_BASE}/purchase/operations`; // Assuming mapped
-
 // --- Orders ---
 
-export async function getOrders(): Promise<PurchaseOrder[]> {
-    const response = await fetch(`${API_URL}/orders`);
-    if (!response.ok) throw new Error('Failed to fetch orders');
-    return response.json();
+export async function getOrders(headers?: Record<string, string>): Promise<PurchaseOrder[]> {
+    const response = await api.get<PurchaseOrder[]>('/purchase/orders', { headers });
+    return response.data;
 }
 
-export async function fetchOrder(orderId: number): Promise<PurchaseOrder> {
-    const response = await fetch(`${API_URL}/orders/${orderId}`);
-    if (!response.ok) throw new Error('Order not found');
-    return response.json();
+export async function fetchOrder(orderId: number, headers?: Record<string, string>): Promise<PurchaseOrder> {
+    const response = await api.get<PurchaseOrder>(`/purchase/orders/${orderId}`, { headers });
+    return response.data;
 }
 
-export async function createOrder(order: Partial<PurchaseOrder>): Promise<PurchaseOrder> {
-    const response = await fetch(`${API_URL}/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(order),
-    });
-    if (!response.ok) throw new Error('Failed to create order');
-    return response.json();
+export async function createOrder(order: Partial<PurchaseOrder>, headers?: Record<string, string>): Promise<PurchaseOrder> {
+    const response = await api.post<PurchaseOrder>('/purchase/orders', order, { headers });
+    return response.data;
 }
 
-export async function updateOrder(orderId: number, order: Partial<PurchaseOrder>): Promise<PurchaseOrder> {
-    const response = await fetch(`${API_URL}/orders/${orderId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(order),
-    });
-    if (!response.ok) throw new Error('Failed to update order');
-    return response.json();
+export async function updateOrder(orderId: number, order: Partial<PurchaseOrder>, headers?: Record<string, string>): Promise<PurchaseOrder> {
+    const response = await api.put<PurchaseOrder>(`/purchase/orders/${orderId}`, order, { headers });
+    return response.data;
 }
 
-export async function deleteOrder(orderId: number): Promise<void> {
-    const response = await fetch(`${API_URL}/orders/${orderId}`, {
-        method: 'DELETE',
-    });
-    if (!response.ok) throw new Error('Failed to delete order');
+export async function deleteOrder(orderId: number, headers?: Record<string, string>): Promise<void> {
+    await api.delete(`/purchase/orders/${orderId}`, { headers });
 }
 
-export async function recalculateOrder(orderId: number): Promise<PurchaseOrder> {
-    const response = await fetch(`${API_URL}/orders/${orderId}/recalculate`, {
-        method: 'POST',
-    });
-    if (!response.ok) throw new Error('Failed to recalculate order');
-    return response.json();
+export async function recalculateOrder(orderId: number, headers?: Record<string, string>): Promise<PurchaseOrder> {
+    const response = await api.post<PurchaseOrder>(`/purchase/orders/${orderId}/recalculate`, {}, { headers });
+    return response.data;
 }
 
 // --- Items ---
 
-export async function createItem(orderId: number, item: Partial<PurchaseItem>): Promise<PurchaseItem> {
-    const response = await fetch(`${API_URL}/orders/${orderId}/items`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(item),
-    });
-    if (!response.ok) throw new Error('Failed to create item');
-    return response.json();
+export async function createItem(orderId: number, item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
+    const response = await api.post<PurchaseItem>(`/purchase/orders/${orderId}/items`, item, { headers });
+    return response.data;
 }
 
 // Update Item
-export async function updateItem(orderId: number, itemId: number, item: Partial<PurchaseItem>): Promise<PurchaseItem> {
-    const response = await fetch(`${API_URL}/orders/${orderId}/items/${itemId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(item),
-    });
-    if (!response.ok) throw new Error('Failed to update item');
-    return response.json();
+export async function updateItem(orderId: number, itemId: number, item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
+    const response = await api.patch<PurchaseItem>(`/purchase/orders/${orderId}/items/${itemId}`, item, { headers });
+    return response.data;
 }
 
 // Delete Item
-export async function deleteItem(orderId: number, itemId: number): Promise<void> {
-    const response = await fetch(`${API_URL}/orders/${orderId}/items/${itemId}`, {
-        method: 'DELETE',
-    });
-    if (!response.ok) throw new Error('Failed to delete item');
+export async function deleteItem(orderId: number, itemId: number, headers?: Record<string, string>): Promise<void> {
+    await api.delete(`/purchase/orders/${orderId}/items/${itemId}`, { headers });
 }
 
 // --- Operations ---
 
-export async function getOperations(): Promise<ImportOperation[]> {
-    const res = await fetch(`${OPS_URL}`);
-    if (!res.ok) throw new Error('Failed to fetch operations');
-    return res.json();
+export async function getOperations(headers?: Record<string, string>): Promise<ImportOperation[]> {
+    const response = await api.get<ImportOperation[]>('/purchase/operations', { headers });
+    return response.data;
 }
 
-export async function createOperation(op: Partial<ImportOperation>): Promise<ImportOperation> {
-    const res = await fetch(`${OPS_URL}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(op)
-    });
-    if (!res.ok) throw new Error('Failed to create operation');
-    return res.json();
+export async function createOperation(op: Partial<ImportOperation>, headers?: Record<string, string>): Promise<ImportOperation> {
+    const response = await api.post<ImportOperation>('/purchase/operations', op, { headers });
+    return response.data;
 }
 
-export async function getOperation(id: number): Promise<ImportOperation> {
-    const res = await fetch(`${OPS_URL}/${id}`);
-    if (!res.ok) throw new Error('Failed to fetch operation');
-    return res.json();
+export async function getOperation(id: number, headers?: Record<string, string>): Promise<ImportOperation> {
+    const response = await api.get<ImportOperation>(`/purchase/operations/${id}`, { headers });
+    return response.data;
 }
 
-export async function updateOperation(id: number, op: Partial<ImportOperation>): Promise<ImportOperation> {
-    const res = await fetch(`${OPS_URL}/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(op)
-    });
-    if (!res.ok) throw new Error('Failed to update operation');
-    return res.json();
+export async function updateOperation(id: number, op: Partial<ImportOperation>, headers?: Record<string, string>): Promise<ImportOperation> {
+    const response = await api.patch<ImportOperation>(`/purchase/operations/${id}`, op, { headers });
+    return response.data;
 }
 
-export async function deleteOperation(id: number): Promise<void> {
-    const res = await fetch(`${OPS_URL}/${id}`, {
-        method: 'DELETE'
-    });
-    if (!res.ok) throw new Error('Failed to delete operation');
+export async function deleteOperation(id: number, headers?: Record<string, string>): Promise<void> {
+    await api.delete(`/purchase/operations/${id}`, { headers });
 }
 
 // --- NCMs & Costs ---
 
-export async function fetchNcms(): Promise<NcmTax[]> {
-    const response = await fetch(`${API_URL}/ncms`);
-    if (!response.ok) throw new Error('Failed to fetch NCMs');
-    return response.json();
+export async function fetchNcms(headers?: Record<string, string>): Promise<NcmTax[]> {
+    const response = await api.get<NcmTax[]>('/purchase/ncms', { headers });
+    return response.data;
 }
 
-export async function fetchCosts(): Promise<ImportCost[]> {
-    const response = await fetch(`${API_BASE}/purchase/costs`);
-    if (!response.ok) throw new Error('Failed to fetch costs');
-    return response.json();
+export async function fetchCosts(headers?: Record<string, string>): Promise<ImportCost[]> {
+    const response = await api.get<ImportCost[]>('/purchase/costs', { headers });
+    return response.data;
 }
 
-export async function updateImportCost(costId: number, cost: Partial<ImportCost>): Promise<ImportCost> {
-    const response = await fetch(`${API_BASE}/purchase/costs/${costId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(cost),
-    });
-    if (!response.ok) throw new Error('Failed to update cost');
-    return response.json();
+export async function updateImportCost(costId: number, cost: Partial<ImportCost>, headers?: Record<string, string>): Promise<ImportCost> {
+    const response = await api.put<ImportCost>(`/purchase/costs/${costId}`, cost, { headers });
+    return response.data;
 }
 
-export async function fetchSiscomexFees(): Promise<SiscomexTax[]> {
-    const response = await fetch(`${API_BASE}/purchase/siscomex-fees`);
-    if (!response.ok) throw new Error('Failed to fetch siscomex fees');
-    return response.json();
+export async function fetchSiscomexFees(headers?: Record<string, string>): Promise<SiscomexTax[]> {
+    const response = await api.get<SiscomexTax[]>('/purchase/siscomex-fees', { headers });
+    return response.data;
 }
 
-export async function createNcm(ncm: Partial<NcmTax>): Promise<NcmTax> {
-    const response = await fetch(`${API_BASE}/purchase/ncms`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(ncm),
-    });
-    if (!response.ok) throw new Error('Failed to create NCM');
-    return response.json();
+export async function createNcm(ncm: Partial<NcmTax>, headers?: Record<string, string>): Promise<NcmTax> {
+    const response = await api.post<NcmTax>('/purchase/ncms', ncm, { headers });
+    return response.data;
 }
 
-export async function updateNcm(ncmCode: string, ncm: Partial<NcmTax>): Promise<NcmTax> {
-    const response = await fetch(`${API_BASE}/purchase/ncms/${ncmCode}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(ncm),
-    });
-    if (!response.ok) throw new Error('Failed to update NCM');
-    return response.json();
+export async function updateNcm(ncmCode: string, ncm: Partial<NcmTax>, headers?: Record<string, string>): Promise<NcmTax> {
+    const response = await api.put<NcmTax>(`/purchase/ncms/${ncmCode}`, ncm, { headers });
+    return response.data;
 }
 
-export async function deleteNcm(ncmCode: string): Promise<void> {
-    const response = await fetch(`${API_BASE}/purchase/ncms/${ncmCode}`, {
-        method: 'DELETE',
-    });
-    if (!response.ok) throw new Error('Failed to delete NCM');
+export async function deleteNcm(ncmCode: string, headers?: Record<string, string>): Promise<void> {
+    await api.delete(`/purchase/ncms/${ncmCode}`, { headers });
 }

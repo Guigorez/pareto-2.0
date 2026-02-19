@@ -13,8 +13,7 @@ from typing import Optional
 from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import BaseModel
 
-from app.core.deps import get_current_active_superuser
-from app.modules.auth.models import User
+
 from app.core.database import get_async_session
 from sqlalchemy import text
 
@@ -30,8 +29,7 @@ class InventorySyncStatusResponse(BaseModel):
 
 @router.post("/trigger")
 async def trigger_inventory_sync(
-    background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_active_superuser)
+    background_tasks: BackgroundTasks
 ):
     """
     Manually trigger inventory sync (requires superuser).
@@ -43,7 +41,7 @@ async def trigger_inventory_sync(
     return {
         "message": "Inventory sync queued",
         "status": "queued",
-        "triggered_by": current_user.email
+        "triggered_by": "manual_trigger"
     }
 
 

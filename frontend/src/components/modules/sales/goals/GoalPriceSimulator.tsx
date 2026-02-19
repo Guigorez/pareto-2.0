@@ -224,6 +224,9 @@ export function GoalPriceSimulator({
                                 <DialogTitle className="text-base font-bold text-slate-900 leading-none">
                                     Simulador DRE
                                 </DialogTitle>
+                                <DialogDescription className="sr-only">
+                                    Simulador de demonstrativo de resultados e margem para precificação.
+                                </DialogDescription>
                                 <p className="text-[10px] text-muted-foreground mt-1">
                                     Estratégia comercial: Semana {weekNumber}
                                     <span className="mx-1">•</span>

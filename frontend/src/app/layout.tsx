@@ -27,26 +27,29 @@ export const viewport: Viewport = {
 };
 
 import { SidebarProvider } from "@/providers/SidebarProvider";
-import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { UserProvider } from "@/context/UserContext";
+import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
+import { cn } from "@/lib/utils";
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+}: {
+  children: React.ReactNode
+}) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${jakarta.variable} ${geistMono.variable} antialiased`}
-      >
+    <html lang="pt-BR" suppressHydrationWarning>
+      <body className={cn(
+        "min-h-screen font-sans antialiased",
+        jakarta.variable,
+        geistMono.variable
+      )}>
         <QueryProvider>
           <ThemeProvider
             attribute="class"
             defaultTheme="light"
-            enableSystem
+            enableSystem={false}
             disableTransitionOnChange
           >
             <SidebarProvider>
@@ -61,5 +64,5 @@ export default function RootLayout({
         </QueryProvider>
       </body>
     </html>
-  );
+  )
 }

@@ -58,8 +58,13 @@ export function SecondaryHeader() {
     const { data: roles } = useRoles()
 
     // Determine my teams and other teams
-    const myTeams = roles?.filter(r => currentUser.role_id === r.id) || []
-    const otherTeams = roles?.filter(r => currentUser.role_id !== r.id) || []
+    // Match by role name (case insensitive)
+    const myTeams = roles?.filter(r =>
+        r.name.toLowerCase() === currentUser?.role?.toLowerCase()
+    ) || []
+    const otherTeams = roles?.filter(r =>
+        r.name.toLowerCase() !== currentUser?.role?.toLowerCase()
+    ) || []
 
     const isInventory = pathname === '/sales/inventory'
     const isSales = pathname === '/sales'
@@ -93,9 +98,9 @@ export function SecondaryHeader() {
             toast.info('Sincronização iniciada', {
                 description: 'Buscando dados atualizados do ERP...'
             })
-            
+
             await api.post('/sync/trigger', { sync_type: 'delta' })
-            
+
             toast.success('Sincronização concluída', {
                 description: 'Os dados foram atualizados com sucesso.'
             })
