@@ -24,7 +24,12 @@ import {
     RotateCcw,
     LogOut,
     Sparkles,
-    Users
+    Users,
+    DollarSign,
+    PieChart,
+    ArrowDownRight,
+    ArrowUpRight,
+    Tags
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useUserContext } from "@/context/UserContext"
@@ -65,6 +70,13 @@ const navGroups = [
         category: "Compras",
         items: [
             { label: "Importação", href: "/purchases", icon: Package },
+        ]
+    },
+    {
+        category: "Financeiro",
+        items: [
+            { label: "Dashboard", href: "/finance", icon: PieChart },
+            { label: "Lançamentos", href: "/finance/postings", icon: DollarSign },
         ]
     },
 ]

@@ -100,7 +100,7 @@ async def init_db():
     from sqlmodel import SQLModel
     from app.modules.tasks.models import Task, CalendarEvent
     from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
-    from app.modules.sales.models import Sale, DailySummary, SmartGoal, ForecastSnapshot, GoalProduct  # noqa: F401
+    from app.modules.sales.models import Sale, DailySummary, SmartGoal, GoalProduct  # noqa: F401
     from app.modules.refunds.models import Refund  # noqa: F401
     from app.modules.purchase.models import PurchaseOrder, PurchaseItem, NcmTax, ImportCost, SiscomexTax # noqa: F401
     from app.modules.config.models import AppConfig
@@ -119,6 +119,14 @@ async def init_db():
             existing_sales_cols = {row[1] for row in result.fetchall()}
             if "total_cost" not in existing_sales_cols:
                 await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN total_cost REAL DEFAULT 0.0")
+            if "uf" not in existing_sales_cols:
+                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN uf TEXT")
+            if "city" not in existing_sales_cols:
+                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN city TEXT")
+            if "gender" not in existing_sales_cols:
+                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN gender TEXT")
+            if "freight_value" not in existing_sales_cols:
+                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN freight_value REAL DEFAULT 0.0")
             
             # Check tasks table
             result = await conn.exec_driver_sql("PRAGMA table_info(tasks)")

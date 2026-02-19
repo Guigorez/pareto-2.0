@@ -64,7 +64,7 @@ class AnalyticsService:
         return result.fetchall()
 
     @staticmethod
-    def get_top_products(
+    def get_top_products_v2(
         session: Session, start_date: date, end_date: date, top_n: int = 10
     ) -> List[ProductPerformance]:
         """
@@ -82,20 +82,27 @@ class AnalyticsService:
 
         # 2. Aggregate Data
         product_stats: Dict[str, Dict[str, Any]] = defaultdict(
-            lambda: {"revenue": 0.0, "cost": 0.0, "quantity": 0, "orders": set()}
+            lambda: {"name": "", "revenue": 0.0, "cost": 0.0, "quantity": 0, "orders": set()}
         )
 
         for sale in sales:
             items = AnalyticsService._parse_sale_items(sale)
 
             for item in items:
+                code = str(item.get("code") or "").strip()
                 name = (item.get("name") or "Produto Desconhecido").strip()
+                # Use code as primary key, fallback to name if code missing
+                key = code if code else name
+
                 total = float(item.get("total") or 0)
                 qty = float(item.get("quantity") or 0)
                 cost_price = float(item.get("cost_price") or 0)
                 total_cost = cost_price * qty
 
-                stats = product_stats[name]
+                stats = product_stats[key]
+                if not stats["name"]:
+                    stats["name"] = name  # Store first encountered name
+                
                 stats["revenue"] = float(stats["revenue"]) + total
                 stats["cost"] = float(stats["cost"]) + total_cost
                 stats["quantity"] = int(stats["quantity"]) + int(qty)
@@ -103,13 +110,13 @@ class AnalyticsService:
 
         # 3. Convert to List and Sort
         results = []
-        for name, stats in product_stats.items():
+        for key, stats in product_stats.items():
+            name = stats["name"]
             revenue = float(stats["revenue"])
             cost = float(stats["cost"])
             qty = int(stats["quantity"])
             
             # Real Margin calculation:
-            # revenue - cost (product) - (revenue * taxes) - (revenue * fees) - (revenue * marketing) - (qty * fixed_cost) - (qty * freight)
             deductions = (revenue * configs["taxes_percent"]) + \
                          (revenue * configs["fees_percent"]) + \
                          (revenue * configs["marketing_percent"]) + \
@@ -121,6 +128,7 @@ class AnalyticsService:
             
             results.append(
                 {
+                    "product_sku": key,
                     "product_name": name,
                     "orders_count": len(stats["orders"]),
                     "items_sold": qty,

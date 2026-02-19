@@ -20,6 +20,12 @@ class Sale(SQLModel, table=True):
     # Stored as JSON string
     items: str = Field(default="[]", sa_type=Text)
 
+    # Buyer Profile
+    uf: Optional[str] = Field(default=None, index=True)
+    city: Optional[str] = Field(default=None)
+    gender: Optional[str] = Field(default=None)
+    freight_value: float = Field(default=0.0)
+
     # Metadata
     synced_at: Optional[datetime] = Field(default_factory=datetime.utcnow)
 
@@ -79,32 +85,6 @@ class GoalProduct(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
-
-class ForecastSnapshot(SQLModel, table=True):
-    """
-    Stores daily forecast snapshots for accuracy tracking and auditing.
-    Each snapshot is a prediction generated for a specific target date.
-    """
-    __tablename__ = "forecast_snapshots"
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    generated_at: datetime = Field(default_factory=datetime.utcnow)
-    target_date: date = Field(index=True)  # The day being predicted
-    month_ref: date = Field(index=True)    # First day of the reference month
-
-    # Predicted values (stored at generation time)
-    predicted_revenue: float = Field(default=0.0)
-    predicted_orders: int = Field(default=0)
-    predicted_items: int = Field(default=0)
-
-    # Actual values (filled when data becomes available)
-    actual_revenue: Optional[float] = Field(default=None)
-    actual_orders: Optional[int] = Field(default=None)
-    actual_items: Optional[int] = Field(default=None)
-
-    # Accuracy metrics (calculated when actuals are available)
-    revenue_accuracy_pct: Optional[float] = Field(default=None)  # 0-100
-    items_accuracy_pct: Optional[float] = Field(default=None)    # 0-100
 
 
 

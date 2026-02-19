@@ -80,7 +80,7 @@ class ImportOperation(ImportOperationBase, table=True):
 class PurchaseOrderBase(SQLModel):
     name: str = Field(description="Container Name/ID, e.g. IMP-2024-X89")
     description: Optional[str] = None
-    status: str = Field(default="draft", description="draft, confirmed, shipped, arrived")
+    status: str = Field(default="negociacao", description="negociacao, fabricacao, estufagem, embarcado, transporte, aduana, entregue")
     supplier: Optional[str] = Field(default=None, description="Main Supplier")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

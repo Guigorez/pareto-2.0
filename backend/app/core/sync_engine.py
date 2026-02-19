@@ -232,6 +232,11 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
         totals.total_value,
         totals.items_count,
         totals.total_cost,
+        -- Buyer Profile Fields
+        c.UF as uf,
+        c.CIDADE as city,
+        c.GENERO as gender,
+        COALESCE(p.VLRFRETE, 0) as freight_value,
         (
             SELECT 
                 i.CODID as code,
@@ -247,6 +252,7 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
         ) as items
     FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
     LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
+    LEFT JOIN dbo.GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
     OUTER APPLY (
         SELECT 
             SUM(i2.QUANT * i2.VLR_UNIT) as total_value,
@@ -280,8 +286,8 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
         # Postgres: ON CONFLICT DO UPDATE
         await db.execute(
             text("""
-                INSERT INTO sales (erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, synced_at)
-                VALUES (:erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :synced_at)
+                INSERT INTO sales (erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, synced_at)
+                VALUES (:erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :synced_at)
                 ON CONFLICT (erp_order_id) DO UPDATE SET
                     total_value = :total_value,
                     total_cost = :total_cost,
@@ -289,6 +295,10 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
                     channel = :channel,
                     items_count = :items_count,
                     items = :items,
+                    uf = :uf,
+                    city = :city,
+                    gender = :gender,
+                    freight_value = :freight_value,
                     synced_at = :synced_at
             """),
             {
@@ -298,9 +308,12 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
                 "status": record["status"],
                 "total_value": float(record["total_value"] or 0),
                 "total_cost": float(record["total_cost"] or 0),
-                "total_cost": float(record["total_cost"] or 0),
                 "items_count": int(record["items_count"] or 0),
                 "items": record["items"] or "[]",
+                "uf": record.get("uf"),
+                "city": record.get("city"),
+                "gender": record.get("gender"),
+                "freight_value": float(record.get("freight_value") or 0),
                 "synced_at": datetime.utcnow()
             }
         )

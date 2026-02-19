@@ -10,6 +10,7 @@ const tabs = [
     { name: "Reembolsos", href: "/sales/refunds" },
     { name: "Estoque", href: "/sales/inventory" },
     { name: "Concorrência", href: "/sales/competition" },
+    { name: "Perfil do Comprador", href: "/sales/buyer-profile" },
 ]
 
 export function SalesNav() {

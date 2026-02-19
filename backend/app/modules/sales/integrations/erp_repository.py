@@ -94,6 +94,7 @@ def get_product_performance(start_date: date, end_date: date, limit: Optional[in
     top_clause = f"TOP {limit}" if limit is not None else ""
     query = f"""
         SELECT {top_clause}
+            i.CODID as product_sku,
             MAX(i.DESCRICAOPROD) as product_name,
             COUNT(DISTINCT p.PEDIDO) as orders_count,
             SUM(i.QUANT) as items_sold,
@@ -118,6 +119,7 @@ def get_product_performance(start_date: date, end_date: date, limit: Optional[in
     products = []
     for row in df.iter_rows(named=True):
         products.append({
+            "product_sku": str(row["product_sku"]),
             "product_name": row["product_name"] or "Produto Desconhecido",
             "orders_count": int(row["orders_count"] or 0),
             "items_sold": int(row["items_sold"] or 0),
@@ -126,34 +128,6 @@ def get_product_performance(start_date: date, end_date: date, limit: Optional[in
         })
     
     return products
-
-
-def get_daily_sales_for_forecast() -> pl.DataFrame:
-    """
-    Recupera vendas diárias agregadas para o forecast.
-    Busca TODOS os dados históricos do ERP para alimentar o modelo de previsão.
-    
-    Returns:
-        Polars DataFrame com colunas: date, total_value
-    """
-    query = """
-        SELECT
-            CAST(p.DATA as DATE) as date,
-            SUM(i.QUANT * i.VLR_UNIT) as total_value
-        FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
-        JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
-        WHERE ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
-          AND p.DATA IS NOT NULL
-        GROUP BY CAST(p.DATA as DATE)
-        ORDER BY date
-    """
-    
-    try:
-        df = read_erp_polars(query)
-        return df
-    except Exception as e:
-        print(f"[ERP] Connection error in get_daily_sales_for_forecast: {e}")
-        return pl.DataFrame()
 
 
 def get_raw_sales_year(year: int) -> List[dict]:
@@ -177,10 +151,16 @@ def get_raw_sales_year(year: int) -> List[dict]:
             i.QUANT as quantity,
             i.VLR_UNIT as unit_price,
             (i.QUANT * i.VLR_UNIT) as total_item,
-            COALESCE(est.VLR_CUSTO, 0) as cost_price
+            COALESCE(est.VLR_CUSTO, 0) as cost_price,
+            -- Buyer Profile
+            c.UF as uf,
+            c.CIDADE as city,
+            c.GENERO as gender,
+            COALESCE(p.VLRFRETE, 0) as freight_value
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
+        LEFT JOIN dbo.GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
         LEFT JOIN (
             SELECT MATERIAL_ID, MAX(VLR_CUSTO) as VLR_CUSTO
             FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
@@ -232,6 +212,13 @@ def get_raw_sales_year(year: int) -> List[dict]:
         # Accumulate totals
         sales_map[order_id]["total_value"] += item_total
         sales_map[order_id]["total_cost"] += item_cost
+        
+        # Add metadata only once (from first row)
+        if not sales_map[order_id].get("uf"):
+            sales_map[order_id]["uf"] = row["uf"]
+            sales_map[order_id]["city"] = row["city"]
+            sales_map[order_id]["gender"] = row["gender"]
+            sales_map[order_id]["freight_value"] = float(row["freight_value"] or 0)
     
     return list(sales_map.values())
 
@@ -306,3 +293,44 @@ def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.DataFra
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return pl.DataFrame()
+
+
+def get_product_channel_performance(sku: str, start_date: date, end_date: date) -> List[dict]:
+    """
+    Get channel breakdown for a specific product SKU.
+    """
+    query = f"""
+        SELECT
+            COALESCE(e.ORIGEM_NOME, 'Loja Física/Outros') as channel,
+            COUNT(DISTINCT p.PEDIDO) as orders_count,
+            SUM(i.QUANT) as items_sold,
+            SUM(i.QUANT * i.VLR_UNIT) as total_revenue
+        FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
+        JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
+        LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
+        WHERE i.CODID = '{sku}'
+          AND CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+          AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
+        GROUP BY e.ORIGEM_NOME
+        ORDER BY total_revenue DESC
+    """
+    
+    try:
+        df = read_erp_polars(query)
+    except Exception as e:
+        print(f"[ERP] Connection error: {e}")
+        return []
+    
+    if df.is_empty():
+        return []
+        
+    channels = []
+    for row in df.iter_rows(named=True):
+        channels.append({
+            "channel": row["channel"] or "Outros",
+            "orders_count": int(row["orders_count"] or 0),
+            "items_sold": int(row["items_sold"] or 0),
+            "total_revenue": float(row["total_revenue"] or 0),
+        })
+        
+    return channels

@@ -21,7 +21,8 @@ import {
     RotateCw,
     Tag,
     Eye,
-    Edit2
+    Edit2,
+    TrendingUp
 } from "lucide-react"
 import {
     DropdownMenu,
@@ -44,6 +45,7 @@ import { LabelManager } from "@/components/modules/tasks/LabelManager"
 import { useSidebar } from "@/providers/SidebarProvider"
 import { Dialog, DialogTrigger } from "@/components/ui/dialog"
 import { CategoryManager } from "@/components/modules/finance/CategoryManager"
+import { toast } from "sonner"
 
 
 export function SecondaryHeader() {
@@ -66,7 +68,7 @@ export function SecondaryHeader() {
     const isHome = pathname === '/' || pathname === '/home'
     const isGoals = pathname.startsWith('/sales/goals')
     const isRefunds = pathname === '/sales/refunds'
-    const isFinance = pathname.startsWith('/finance/postings')
+    const isFinance = pathname.startsWith('/finance')
     const isSettings = pathname.startsWith('/settings')
 
     const activeTab = searchParams.get('tab') || 'operacao'
@@ -88,11 +90,20 @@ export function SecondaryHeader() {
     const handleSync = async () => {
         try {
             setIsSyncing(true)
+            toast.info('Sincronização iniciada', {
+                description: 'Buscando dados atualizados do ERP...'
+            })
+            
             await api.post('/sync/trigger', { sync_type: 'delta' })
-            // Simulate min loading time for UX
-            await new Promise(resolve => setTimeout(resolve, 2000))
+            
+            toast.success('Sincronização concluída', {
+                description: 'Os dados foram atualizados com sucesso.'
+            })
         } catch (error) {
             console.error("Sync failed", error)
+            toast.error('Falha na sincronização', {
+                description: 'Não foi possível sincronizar os dados. Tente novamente.'
+            })
         } finally {
             setIsSyncing(false)
         }
@@ -210,6 +221,18 @@ export function SecondaryHeader() {
                     <DateRangeFilter />
                 </div>
 
+                <div className="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleSync}
+                        disabled={isSyncing}
+                        className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
+                    >
+                        <RotateCw className={cn("h-4 w-4", isSyncing && "animate-spin")} />
+                        {isSyncing ? 'Sincronizando...' : 'Sincronizar'}
+                    </Button>
+                </div>
             </div>
         )
     }
@@ -386,46 +409,49 @@ export function SecondaryHeader() {
 
     // Clean header for Finance
     if (isFinance) {
+
         return (
             <div className={cn(
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
                 isCollapsed ? "md:left-20" : "md:left-[280px]"
             )}>
-                <div className="flex items-center gap-8 h-full pl-4">
-                    <span className="text-sm font-bold text-[#276ba1] dark:text-blue-400 tracking-widest opacity-80 uppercase">
+                <div className="flex items-center gap-8 h-full pl-4 overflow-x-auto no-scrollbar">
+                    <span className="text-sm font-bold text-[#1e2952] dark:text-blue-400 tracking-widest opacity-80 uppercase">
                         Financeiro
                     </span>
-                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 shrink-0" />
                     <DateRangeFilter />
                 </div>
 
                 <div className="flex items-center gap-4 pr-4">
-                    <Dialog>
-                        <DialogTrigger asChild>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
-                            >
-                                <Tag className="h-4 w-4" />
-                                Categorias
-                            </Button>
-                        </DialogTrigger>
-                        <CategoryManager />
-                    </Dialog>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => router.push('/finance/categories')}
+                        className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
+                    >
+                        <Tag className="h-4 w-4" />
+                        Categorias
+                    </Button>
                     <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
+
                     <Button
                         variant="default"
                         size="sm"
                         onClick={() => {
-                            const params = new URLSearchParams(searchParams.toString())
-                            params.set('create', 'true')
-                            router.push(`${pathname}?${params.toString()}`)
+                            if (pathname.startsWith('/finance/postings')) {
+                                const params = new URLSearchParams(searchParams.toString())
+                                params.set('create', 'true')
+                                router.push(`${pathname}?${params.toString()}`)
+                            } else {
+                                router.push('/finance/postings?create=true')
+                            }
                         }}
-                        className="h-8 bg-[#276ba1] hover:bg-blue-700 text-white gap-2"
+                        className="h-8 bg-[#1e2952] hover:bg-blue-700 text-white gap-2 shadow-sm"
                     >
                         <Plus className="h-4 w-4" />
-                        Novo Lançamento
+                        <span className="hidden sm:inline">Novo Lançamento</span>
+                        <span className="sm:hidden">Novo</span>
                     </Button>
                 </div>
             </div>

@@ -1,12 +1,9 @@
-'use client'
-
-import React from 'react';
-import OperationsList from '@/components/modules/purchases/OperationsList';
+import PurchasesExplorer from '@/components/modules/purchases/PurchasesExplorer';
 
 export default function PurchasesPage() {
     return (
         <div className="container mx-auto py-6 min-h-screen">
-            <OperationsList />
+            <PurchasesExplorer />
         </div>
     );
 }

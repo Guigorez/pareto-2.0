@@ -69,8 +69,8 @@ export function GoalPriceSimulator({
         lastMonthSales: 42,
         lastMonthPrice: 98.50,
         competitorPrice: 89.90, // Lowest Found
-        prophetTrend: "Alta",
-        prophetDesc: "Sazonalidade favorável"
+        trend: "Alta",
+        trendDesc: "Sazonalidade favorável"
     }
 
     // --- DRE Logic (Right Column) ---
@@ -171,8 +171,8 @@ export function GoalPriceSimulator({
                             <div className="bg-gradient-to-br from-indigo-50 to-purple-50 p-3 rounded-lg border border-indigo-100 flex items-center gap-3">
                                 <TrendingUp className="w-4 h-4 text-purple-600 shrink-0" />
                                 <div>
-                                    <p className="text-[11px] font-bold text-indigo-900 leading-none">Tendência: {contextData.prophetTrend}</p>
-                                    <p className="text-[9px] text-indigo-700/80 mt-1 uppercase font-semibold tracking-tighter truncate">{contextData.prophetDesc}</p>
+                                    <p className="text-[11px] font-bold text-indigo-900 leading-none">Tendência: {contextData.trend}</p>
+                                    <p className="text-[9px] text-indigo-700/80 mt-1 uppercase font-semibold tracking-tighter truncate">{contextData.trendDesc}</p>
                                 </div>
                             </div>
                         </div>

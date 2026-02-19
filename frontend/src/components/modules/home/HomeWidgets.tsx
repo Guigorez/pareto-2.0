@@ -14,7 +14,7 @@ import {
     ShoppingBag,
     Package
 } from "lucide-react"
-import { DashboardResponse, Sale, ForecastSummary, ProductPerformance } from "@/types/dashboard"
+import { DashboardResponse, ProductPerformance } from "@/types/dashboard"
 import { InventoryItem } from "@/types/inventory"
 import { Task, CalendarEvent } from "@/components/modules/tasks/types"
 import { cn } from "@/lib/utils"
@@ -33,22 +33,16 @@ const formatNumber = (value: number) =>
 
 export function ExecutiveSummary({
     salesData,
-    forecastData,
     inventoryData,
     tasksData
 }: {
     salesData?: DashboardResponse,
-    forecastData?: ForecastSummary,
     inventoryData?: InventoryItem[],
     tasksData?: Task[]
 }) {
     const revenue = salesData?.kpis.total_revenue || 0
-    const projectedRevenue = forecastData?.projected_revenue || 0
     const pendingTasks = tasksData?.filter(t => t.status === 'todo' || t.status === 'in_progress').length || 0
     const stockAlerts = inventoryData?.filter(i => i.quantity <= 0).length || 0
-
-    // Revenue Progress (vs Forecast)
-    const revenueProgress = projectedRevenue > 0 ? (revenue / projectedRevenue) * 100 : 0
 
     return (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -64,13 +58,7 @@ export function ExecutiveSummary({
                             <DollarSign className="w-5 h-5" />
                         </div>
                     </div>
-                    <div className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                            <span className="text-slate-500">Previsão: {formatCurrency(projectedRevenue)}</span>
-                            <span className="text-emerald-600 font-medium">{Math.min(revenueProgress, 100).toFixed(0)}%</span>
-                        </div>
-                        <Progress value={revenueProgress} className="h-1.5" indicatorClassName="bg-emerald-500" />
-                    </div>
+
                 </CardContent>
             </Card>
 

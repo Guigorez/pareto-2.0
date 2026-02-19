@@ -221,6 +221,16 @@ export interface PurchaseOrder {
     operation?: ImportOperation;
 }
 
+// Status types for containers
+export type ContainerStatus = 
+    | 'negociacao' 
+    | 'fabricacao' 
+    | 'estufagem' 
+    | 'embarcado' 
+    | 'transporte'
+    | 'aduana' 
+    | 'entregue';
+
 // Full Create/Update Types Omitted for brevity, adding as needed.
 export interface PurchaseOrderCreate {
     name: string;

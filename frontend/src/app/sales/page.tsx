@@ -6,15 +6,9 @@ import { useSalesDashboard } from "@/hooks/use-sales"
 import { KPICards } from "@/components/modules/sales/KPICards"
 import { ProductRankingTable } from "@/components/modules/sales/ProductRankingTable"
 import { ChannelChart } from "@/components/modules/sales/ChannelChart"
-import { SalesForecastChart } from "@/components/modules/sales/SalesForecastChart"
-import { ProductTrendCard } from "@/components/modules/sales/ProductTrendCard"
-import { ElasticityCard } from "@/components/modules/sales/ElasticityCard"
-import { Loader2, AlertCircle, ListOrdered, TrendingUp, BarChart3, LayoutGrid } from "lucide-react"
+import { Loader2, AlertCircle } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
-import { SmartGoalWidget } from "@/components/modules/sales/SmartGoalWidget"
-import { ForecastAccuracyChart } from "@/components/modules/sales/ForecastAccuracyChart"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 
 export default function SalesPage() {
     const searchParams = useSearchParams()
@@ -106,36 +100,6 @@ export default function SalesPage() {
                         <div className="xl:col-span-1 space-y-4 text-sm flex flex-col">
                             <div className="hidden xl:block min-h-[40px]" /> {/* Spacer to align with column 1 header */}
                             <ChannelChart channels={data.channel_performance} />
-                        </div>
-                    </div>
-                </TabsContent>
-
-                <TabsContent value="estrategia" className="space-y-4 animate-in fade-in-50 duration-500">
-                    {/* Resumo de Metas */}
-                    <div className="grid grid-cols-1">
-                        <SmartGoalWidget />
-                    </div>
-
-                    {/* Row 1: Forecast & Accuracy */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                        {/* Coluna 1 e 2: Previsão */}
-                        <div className="col-span-1 lg:col-span-2">
-                            <SalesForecastChart />
-                        </div>
-
-                        {/* Coluna 3: Acurácia */}
-                        <div className="col-span-1">
-                            <ForecastAccuracyChart />
-                        </div>
-                    </div>
-
-                    {/* Row 2: Tendencias & Elasticidade */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                        <div className="col-span-1 lg:col-span-2">
-                            <ProductTrendCard />
-                        </div>
-                        <div className="col-span-1">
-                            <ElasticityCard />
                         </div>
                     </div>
                 </TabsContent>

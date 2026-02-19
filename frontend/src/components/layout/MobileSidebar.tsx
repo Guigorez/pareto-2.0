@@ -9,6 +9,11 @@ import {
     Zap,
     Package,
     Search,
+    DollarSign,
+    PieChart,
+    ArrowDownRight,
+    ArrowUpRight,
+    Tags
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
@@ -37,6 +42,13 @@ const menuGroups = [
         title: "LOGÍSTICA",
         items: [
             { label: "Importação", href: "/purchases", icon: Package, badge: "BETA" },
+        ]
+    },
+    {
+        title: "FINANCEIRO",
+        items: [
+            { label: "Dashboard", href: "/finance", icon: PieChart },
+            { label: "Lançamentos", href: "/finance/postings", icon: DollarSign },
         ]
     }
 ]

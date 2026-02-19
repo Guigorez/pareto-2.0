@@ -22,6 +22,8 @@ export default function FinancePostingsPage() {
     const filters = {
         offset: 0,
         limit: 100,
+        type: searchParams.get("type") as PostingType || undefined,
+        status: searchParams.get("status") as PostingStatus || undefined,
         start_date: searchParams.get("start_date") || undefined,
         end_date: searchParams.get("end_date") || undefined,
     };

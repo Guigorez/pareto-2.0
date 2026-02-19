@@ -7,18 +7,21 @@ from sqlmodel import Session, desc, select
 
 from app.core.database import get_session
 from app.modules.sales.analytics_service import AnalyticsService
-from app.modules.sales.forecasting import generate_current_month_forecast_v2
 from app.modules.sales.models import Sale
 from app.modules.sales.schemas import (
     DashboardResponse,
     ElasticityResponse,
+    ProductChannelStats,
     ProductPerformance,
     ProductTrendItem,
     SaleBase,
+    BuyerProfileMetrics,
 )
 from app.modules.sales.services import SalesAnalyticsService
 from app.modules.sales.sync_service import SyncService
 from app.modules.sales.goals_service import GoalsService
+from app.modules.sales.integrations.erp_repository import get_product_channel_performance
+
 
 router = APIRouter()
 
@@ -121,7 +124,7 @@ def get_sales_dashboard(
         
         # Use local AnalyticsService for Top Products to get REAL MARGINS
         # (Instead of erp_repository which has placeholders)
-        top_products_data = AnalyticsService.get_top_products(
+        top_products_data = AnalyticsService.get_top_products_v2(
             session=session,
             start_date=start_date, 
             end_date=end_date,
@@ -144,57 +147,6 @@ def get_sales_dashboard(
         traceback.print_exc()
         raise e
 
-
-
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.database import get_async_session
-
-@router.get("/forecast")
-async def get_sales_forecast(session: AsyncSession = Depends(get_async_session)):
-    """
-    Retorna previsão de vendas usando Holt-Winters (Numpy).
-    Async endpoint para acessar banco local corretamente.
-    """
-    try:
-        return await generate_current_month_forecast_v2(session)
-    except Exception as e:
-        import traceback
-        print(f"[FORECAST ERROR] {e}")
-        traceback.print_exc()
-        raise
-
-
-@router.get("/forecast/accuracy")
-async def get_forecast_accuracy_history(
-    limit: int = 30,
-    session: AsyncSession = Depends(get_async_session)
-):
-    """
-    Retorna histórico diário de acurácia do forecast (Snapshots).
-    """
-    from app.modules.sales.models import ForecastSnapshot
-    from sqlmodel import select, desc
-    
-    stmt = select(ForecastSnapshot).where(
-        ForecastSnapshot.actual_revenue.is_not(None)
-    ).order_by(desc(ForecastSnapshot.target_date)).limit(limit)
-    
-    result = await session.execute(stmt)
-    snapshots = list(result.scalars().all())
-    
-    # Sort by date ascending for the chart
-    snapshots.reverse()
-    
-    return [
-        {
-            "date": s.target_date.strftime("%Y-%m-%d"),
-            "revenue_accuracy": s.revenue_accuracy_pct,
-            "items_accuracy": s.items_accuracy_pct,
-            "actual_revenue": s.actual_revenue,
-            "predicted_revenue": s.predicted_revenue,
-        }
-        for s in snapshots
-    ]
 
 
 
@@ -274,7 +226,25 @@ def get_analytics_top_products(
         if not end_date:
             end_date = end
 
-    return AnalyticsService.get_top_products(session, start_date, end_date, top_n)
+    return AnalyticsService.get_top_products_v2(session, start_date, end_date, top_n)
+
+
+@router.get("/analytics/product/{sku}/channels", response_model=List[ProductChannelStats])
+def get_product_channels_breakdown(
+    sku: str,
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    session: Session = Depends(get_session),
+):
+    """
+    Retorna performance detalhada por canal (Marketplace) para um produto.
+    """
+    if not start_date or not end_date:
+        start, end = get_default_date_range()
+        start_date = start_date or start
+        end_date = end_date or end
+
+    return get_product_channel_performance(sku, start_date, end_date)
 
 
 @router.get("/analytics/product-trends", response_model=List[ProductTrendItem])
@@ -304,6 +274,27 @@ def get_analytics_elasticity(
         end_date = date.today()
 
     return AnalyticsService.get_price_elasticity_proxy(session, end_date, weeks)
+
+
+
+@router.get("/analytics/buyer-profile", response_model=BuyerProfileMetrics)
+def get_buyer_profile_metrics(
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    session: Session = Depends(get_session),
+):
+    """
+    Retorna métricas de perfil do comprador: Demografia, Geografia e Frete.
+    """
+    if not start_date or not end_date:
+        start, end = get_default_date_range()
+        if not start_date:
+            start_date = start
+        if not end_date:
+            end_date = end
+
+    from app.modules.sales.buyer_service import BuyerAnalyticsService
+    return BuyerAnalyticsService.get_buyer_metrics(session, start_date, end_date)
 
 
 # --- GOALS ENDPOINTS ---

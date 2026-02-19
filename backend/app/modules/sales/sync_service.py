@@ -60,6 +60,10 @@ class SyncService:
                 existing.items = items_json
                 existing.items_count = items_count
                 existing.channel = sale_data["channel"]
+                existing.uf = sale_data.get("uf")
+                existing.city = sale_data.get("city")
+                existing.gender = sale_data.get("gender")
+                existing.freight_value = sale_data.get("freight_value", 0.0)
                 session.add(existing)
             else:
                 # Create new
@@ -72,6 +76,10 @@ class SyncService:
                     status=sale_data["status"],
                     items=items_json,
                     items_count=items_count,
+                    uf=sale_data.get("uf"),
+                    city=sale_data.get("city"),
+                    gender=sale_data.get("gender"),
+                    freight_value=sale_data.get("freight_value", 0.0),
                 )
                 session.add(new_sale)
 

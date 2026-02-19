@@ -19,8 +19,7 @@
             "tables": [
                 "smart_goals",
                 "goal_products",
-                "daily_summaries",
-                "forecast_snapshots"
+                "daily_summaries"
             ]
         },
         "Estoque / Geral": {

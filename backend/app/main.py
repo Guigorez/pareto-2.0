@@ -39,30 +39,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-from app.modules.sales import forecasting as fc_mod
-
-
-
-
-
-# REORDERED: CORS MUST BE FIRST to handle OPTIONS preflight properly
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://localhost:3002",
-        "http://localhost:3003",
-        "http://localhost:8000",
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:3002",
-        "http://127.0.0.1:8000",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 
 @app.middleware("http")
 async def catch_exceptions_middleware(request, call_next):
@@ -103,6 +79,16 @@ async def timing_middleware(request, call_next):
     response.headers["X-Response-Time"] = f"{duration_ms:.1f}ms"
     
     return response
+
+
+# REORDERED: CORS MUST BE LAST added to be the outermost middleware (first in, last out)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")

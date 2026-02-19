@@ -16,6 +16,10 @@ class SaleBase(BaseModel):
     status: str
     total_value: float
     items_count: int
+    uf: Optional[str] = None
+    city: Optional[str] = None
+    gender: Optional[str] = None
+    freight_value: Optional[float] = 0.0
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -63,7 +67,15 @@ class KPISeries(BaseModel):
     average_cost: List[DailyMetricPoint]
 
 
+class ProductChannelStats(BaseModel):
+    channel: str
+    orders_count: int
+    items_sold: int
+    total_revenue: float
+
+
 class ProductPerformance(BaseModel):
+    product_sku: Optional[str] = None
     product_name: str
     orders_count: int
     items_sold: int
@@ -125,3 +137,35 @@ class DashboardResponse(BaseModel):
     kpi_series: KPISeries
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class BuyerProfileMetrics(BaseModel):
+    # Demographics
+    total_sales_gender_m: float
+    total_sales_gender_f: float
+    total_sales_gender_u: float  # Undefined
+    
+    # Geographic (Simplified for frontend map)
+    top_states: List["StatePerformance"]
+    
+    # Logistics
+    avg_freight_national: float
+    freight_share_national: float  # % of freight over total ticket
+    
+    # Ticket vs Freight by Region (Scatter plot data)
+    regional_data: List["RegionPerformance"]
+
+
+class StatePerformance(BaseModel):
+    uf: str
+    total_revenue: float
+    orders_count: int
+    share_percent: float
+
+
+class RegionPerformance(BaseModel):
+    region_name: str  # Sul, Sudeste, etc or just State
+    avg_ticket: float
+    avg_freight: float
+    freight_share: float
+    orders_volume: int

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { startOfMonth, endOfMonth, format } from "date-fns"
-import { useSalesDashboard, useSalesForecast } from "@/hooks/use-sales"
+import { useSalesDashboard } from "@/hooks/use-sales"
 import { useInventory } from "@/hooks/use-inventory"
 import * as tasksApi from "@/api/tasks"
 import { Task, CalendarEvent } from "@/components/modules/tasks/types"
@@ -29,11 +29,7 @@ export default function Home() {
     endDate
   })
 
-  // 2. Forecast Data
-  const { data: forecastResponse, isLoading: isForecastLoading } = useSalesForecast()
-  const forecastSummary = forecastResponse?.summary
-
-  // 3. Inventory Data
+  // 2. Inventory Data
   const { data: inventoryData, isLoading: isInventoryLoading } = useInventory(1000)
 
   // 4. Tasks Data
@@ -98,7 +94,7 @@ export default function Home() {
   }, [currentUser])
 
   // --- Loading State ---
-  const isLoading = isSalesLoading || isForecastLoading || isInventoryLoading || isTasksLoading
+  const isLoading = isSalesLoading || isInventoryLoading || isTasksLoading
 
   if (isLoading) {
     return (
@@ -117,7 +113,6 @@ export default function Home() {
       {/* 1. Executive Summary (KPIs) */}
       <ExecutiveSummary
         salesData={salesData}
-        forecastData={forecastSummary}
         inventoryData={inventoryData}
         tasksData={tasks}
       />

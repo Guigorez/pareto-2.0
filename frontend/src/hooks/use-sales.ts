@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import api from "@/services/api"
-import { DashboardResponse, Sale, ForecastResponse, ProductPerformance, ProductTrendItem, ElasticityResponse } from "@/types/dashboard"
+import { DashboardResponse, Sale, ProductPerformance } from "@/types/dashboard"
 import { format } from "date-fns"
 
 interface UseSalesParams {
@@ -38,27 +38,6 @@ export function useSalesList(params?: UseSalesParams) {
     })
 }
 
-export function useSalesForecast() {
-    return useQuery<ForecastResponse>({
-        queryKey: ['sales-forecast'],
-        queryFn: async () => {
-            const response = await api.get('/sales/forecast')
-            return response.data
-        }
-    })
-}
-
-export function useForecastAccuracy() {
-    return useQuery<any[]>({
-        queryKey: ['forecast-accuracy'],
-        queryFn: async () => {
-            const response = await api.get('/sales/forecast/accuracy')
-            return response.data
-        }
-    })
-}
-
-
 export function useSalesTopProducts(params?: UseSalesParams) {
     return useQuery<ProductPerformance[]>({
         queryKey: ['sales-top-products', params],
@@ -71,41 +50,6 @@ export function useSalesTopProducts(params?: UseSalesParams) {
             queryParams.append('top_n', '10')
 
             const response = await api.get(`/sales/analytics/top-products?${queryParams.toString()}`)
-            return response.data
-        }
-    })
-}
-
-export function useSalesProductTrends(params?: UseSalesParams) {
-    return useQuery<ProductTrendItem[]>({
-        queryKey: ['sales-product-trends', params],
-        queryFn: async () => {
-            const queryParams = new URLSearchParams()
-            if (params?.startDate) queryParams.append('start_date', format(params.startDate, 'yyyy-MM-dd'))
-            if (params?.endDate) queryParams.append('end_date', format(params.endDate, 'yyyy-MM-dd'))
-            queryParams.append('top_n', '8')
-
-            const response = await api.get(`/sales/analytics/product-trends?${queryParams.toString()}`)
-            return response.data
-        }
-    })
-}
-
-export function useSalesElasticity() {
-    return useQuery<ElasticityResponse>({
-        queryKey: ['sales-elasticity'],
-        queryFn: async () => {
-            const response = await api.get('/sales/analytics/elasticity?weeks=8')
-            return response.data
-        }
-    })
-}
-
-export function useSalesElasticityByWeeks(weeks: number) {
-    return useQuery<ElasticityResponse>({
-        queryKey: ['sales-elasticity', weeks],
-        queryFn: async () => {
-            const response = await api.get(`/sales/analytics/elasticity?weeks=${weeks}`)
             return response.data
         }
     })
@@ -126,7 +70,7 @@ export function useGoalCycles() {
 export function useGoalByPeriod(period: string) {
     // period format: "YYYY-MM"
     const [year, month] = (period || "").split("-")
-    
+
     return useQuery({
         queryKey: ['goal', period],
         enabled: !!period,
@@ -144,4 +88,18 @@ export async function saveGoal(period: string, products: any[], status: string =
         status
     })
     return response.data
+}
+
+export function useBuyerProfile(startDate?: Date, endDate?: Date) {
+    return useQuery<import("@/types/dashboard").BuyerProfileMetrics>({
+        queryKey: ['sales-buyer-profile', startDate, endDate],
+        queryFn: async () => {
+            const queryParams = new URLSearchParams()
+            if (startDate) queryParams.append('start_date', format(startDate, 'yyyy-MM-dd'))
+            if (endDate) queryParams.append('end_date', format(endDate, 'yyyy-MM-dd'))
+
+            const response = await api.get(`/sales/analytics/buyer-profile?${queryParams.toString()}`)
+            return response.data
+        }
+    })
 }
