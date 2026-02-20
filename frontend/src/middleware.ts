@@ -17,9 +17,12 @@ export async function middleware(request: NextRequest) {
     }
 
     // Se já está logado e tenta ir para login, manda pra home (ou dashboard)
+    // Comentado para evitar looping caso o cookie exista mas seja inválido no backend
+    /*
     if (sessionToken && isAuthRoute) {
         return NextResponse.redirect(new URL("/", request.url));
     }
+    */
 
     return NextResponse.next();
 }

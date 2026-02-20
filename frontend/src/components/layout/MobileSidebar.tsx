@@ -13,7 +13,8 @@ import {
     PieChart,
     ArrowDownRight,
     ArrowUpRight,
-    Tags
+    Tags,
+    Calculator
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
@@ -33,6 +34,7 @@ const menuGroups = [
             { label: "Vendas", href: "/sales", icon: ShoppingCart },
             { label: "Reembolsos", href: "/sales/refunds", icon: RotateCcw },
             { label: "Metas", href: "/sales/goals", icon: Target },
+            { label: "Simulador DRE", href: "/sales/simulator", icon: Calculator },
             { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap, badge: "NEW" },
             { label: "Estoque (WMS)", href: "/sales/inventory", icon: Package },
             { label: "Concorrência", href: "/sales/competition", icon: Search, badge: "WORK" },

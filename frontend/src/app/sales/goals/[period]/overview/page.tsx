@@ -15,8 +15,7 @@ import {
     TableRow
 } from "@/components/ui/table"
 import { useInventory } from "@/hooks/use-inventory"
-import { saveGoal, useGoalByPeriod } from "@/hooks/use-sales"
-import { getPeriodsForMonth } from "@/lib/date-utils"
+import { saveGoal, useGoalByPeriod, useGoalPeriods } from "@/hooks/use-sales"
 
 interface OverviewPageProps {
     params: Promise<{
@@ -34,7 +33,16 @@ interface Product {
 
 export default function OverviewPage({ params }: OverviewPageProps) {
     const { period } = use(params)
-    const weeks = useMemo(() => getPeriodsForMonth(period), [period])
+    const { data: periodsData } = useGoalPeriods(period || "2026-01")
+    const weeks = useMemo(() => {
+        if (!periodsData?.periods) return []
+        return periodsData.periods.map((p: any) => ({
+            number: p.number,
+            label: `${p.start.slice(8, 10)}/${p.start.slice(5, 7)} - ${p.end.slice(8, 10)}/${p.end.slice(5, 7)}`,
+            start: new Date(p.start),
+            end: new Date(p.end)
+        }))
+    }, [periodsData])
     const weekCount = weeks.length || 4
     const router = useRouter()
     const { data: inventoryItems, isLoading: inventoryLoading } = useInventory(500)
@@ -63,15 +71,21 @@ export default function OverviewPage({ params }: OverviewPageProps) {
         if (savedGoalData && savedGoalData.products && savedGoalData.products.length > 0) {
             const goals: Record<string, number> = {}
             const prices: Record<string, number[]> = {}
-            
+
             savedGoalData.products.forEach((p: any) => {
-                const pid = p.material_id.toString()
+                const prod = products.find(prod =>
+                    (p.product_code && prod.sku?.trim() === p.product_code?.trim() && prod.sku !== "N/A") ||
+                    prod.name === p.product_name
+                )
+                if (!prod) return
+
+                const pid = prod.id
                 goals[pid] = p.target_volume
                 if (p.weekly_config && Array.isArray(p.weekly_config)) {
                     prices[pid] = p.weekly_config.map((w: any) => w.price)
                 }
             })
-            
+
             setMonthlyGoals(goals)
             if (Object.keys(prices).length > 0) {
                 setWeeklyPrices(prices)
@@ -121,14 +135,15 @@ export default function OverviewPage({ params }: OverviewPageProps) {
             const productsPayload = activeProducts.map(p => {
                 const volume = monthlyGoals[p.id] || 0
                 const prices = weeklyPrices[p.id] || []
-                
+
                 const base = Math.floor(volume / weekCount)
                 const remainder = volume % weekCount
-                
+
                 const weeklyConfig = []
                 for (let i = 0; i < weekCount; i++) {
+                    const periodNum = weeks[i] ? weeks[i].number : i + 1
                     weeklyConfig.push({
-                        week: i + 1,
+                        period: periodNum,
                         volume: i === weekCount - 1 ? base + remainder : base,
                         price: prices[i] || 0
                     })
@@ -181,7 +196,7 @@ export default function OverviewPage({ params }: OverviewPageProps) {
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Voltar e Editar
                     </Button>
-                    <Button 
+                    <Button
                         className="bg-emerald-600 hover:bg-emerald-700 font-bold shadow-md"
                         onClick={handleConfirm}
                         disabled={isSaving}

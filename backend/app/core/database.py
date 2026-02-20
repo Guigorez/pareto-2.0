@@ -153,7 +153,9 @@ async def init_db():
                 
                 missing_finance_cols = {
                     "recurrence_id": "TEXT",
-                    "recurrence_period": "TEXT"
+                    "recurrence_period": "TEXT",
+                    "fines": "REAL DEFAULT 0.0",
+                    "interest": "REAL DEFAULT 0.0"
                 }
                 
                 for col, col_type in missing_finance_cols.items():

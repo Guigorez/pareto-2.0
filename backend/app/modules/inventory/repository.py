@@ -44,8 +44,8 @@ def _get_legacy_inventory_internal(
         item = InventoryItem(
             material_id=row["material_id"],
             product_name=row["product_name"] or "Sem Descrição",
-            sku=row["sku"],
-            barcode=row["barcode"],
+            sku=(row["sku"] or "").strip() or None,
+            barcode=(row["barcode"] or "").strip() or None,
             quantity=float(row["quantity"] or 0),
             reserved=float(row["reserved"] or 0),
             cost_price=float(row["cost_price"] or 0),

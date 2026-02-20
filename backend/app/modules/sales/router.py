@@ -16,6 +16,7 @@ from app.modules.sales.schemas import (
     ProductTrendItem,
     SaleBase,
     BuyerProfileMetrics,
+    GoalContextResponse,
 )
 from app.modules.sales.services import SalesAnalyticsService
 from app.modules.sales.sync_service import SyncService
@@ -304,6 +305,40 @@ def get_goal_cycles(session: Session = Depends(get_session)):
     """Retorna lista de meses com metas definidas."""
     return GoalsService.get_all_cycles(session)
 
+@router.get("/goals/periods/{year}/{month}")
+def get_periods_for_month(
+    year: int,
+    month: int
+):
+    """Retorna os períodos (7 dias) que compõem um mês."""
+    from app.modules.sales.period_utils import get_periods_for_month, get_current_period
+    periods = get_periods_for_month(year, month)
+    current = get_current_period()
+    return {
+        "periods": periods,
+        "current_period": current
+    }
+
+
+@router.get("/goals/context/{year}/{month}", response_model=GoalContextResponse)
+def get_goal_context_data(
+    year: int,
+    month: int,
+    session: Session = Depends(get_session)
+):
+    """Retorna dados de contexto (vendas do mes passado) para o planejamento de metas."""
+    return GoalsService.get_goal_context(session, year, month)
+
+@router.get("/goals/progress/{year}/{month}")
+def get_goal_progress_data(
+    year: int,
+    month: int,
+    session: Session = Depends(get_session)
+):
+    """Retorna o progresso atual das metas cruzando com as vendas reais."""
+    return GoalsService.get_goal_progress(session, year, month)
+
+
 
 @router.get("/goals/{year}/{month}")
 def get_goal_by_month(
@@ -353,3 +388,16 @@ def save_goal_by_month(
         status=status
     )
     return {"message": "Meta salva com sucesso", "goal_id": goal.id}
+
+@router.delete("/goals/{year}/{month}")
+def delete_goal_by_month(
+    year: int,
+    month: int,
+    session: Session = Depends(get_session)
+):
+    """Remove metas de um mês específico."""
+    success = GoalsService.delete_goal(session, year, month)
+    from fastapi import HTTPException
+    if not success:
+        raise HTTPException(status_code=404, detail="Meta não encontrada")
+    return {"message": "Meta removida com sucesso"}

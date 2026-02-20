@@ -32,6 +32,8 @@ class FinancialPosting(SQLModel, table=True):
     due_date: date = Field(index=True)
     payment_date: Optional[date] = Field(default=None)
     amount: float = Field(default=0.0)
+    fines: float = Field(default=0.0)
+    interest: float = Field(default=0.0)
     status: str = Field(default="pending", index=True)
     
     # Payment details

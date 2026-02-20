@@ -57,6 +57,32 @@ export function useSalesTopProducts(params?: UseSalesParams) {
 
 // --- GOALS HOOKS ---
 
+export function useGoalPeriods(period: string) {
+    const [year, month] = (period || "").split("-")
+
+    return useQuery({
+        queryKey: ['goal-periods', period],
+        enabled: !!period,
+        queryFn: async () => {
+            const response = await api.get(`/sales/goals/periods/${year}/${month}`)
+            return response.data
+        }
+    })
+}
+
+export function useGoalProgress(period: string) {
+    const [year, month] = (period || "").split("-")
+
+    return useQuery({
+        queryKey: ['goal-progress', period],
+        enabled: !!period,
+        queryFn: async () => {
+            const response = await api.get(`/sales/goals/progress/${year}/${month}`)
+            return response.data
+        }
+    })
+}
+
 export function useGoalCycles() {
     return useQuery({
         queryKey: ['goal-cycles'],
@@ -81,12 +107,31 @@ export function useGoalByPeriod(period: string) {
     })
 }
 
+export function useGoalContext(period: string) {
+    const [year, month] = (period || "").split("-")
+
+    return useQuery({
+        queryKey: ['goal-context', period],
+        enabled: !!period,
+        queryFn: async () => {
+            const response = await api.get(`/sales/goals/context/${year}/${month}`)
+            return response.data
+        }
+    })
+}
+
 export async function saveGoal(period: string, products: any[], status: string = "draft") {
     const [year, month] = (period || "").split("-")
     const response = await api.post(`/sales/goals/${year}/${month}`, {
         products,
         status
     })
+    return response.data
+}
+
+export async function deleteGoal(period: string) {
+    const [year, month] = (period || "").split("-")
+    const response = await api.delete(`/sales/goals/${year}/${month}`)
     return response.data
 }
 

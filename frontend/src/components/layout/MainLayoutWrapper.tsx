@@ -34,7 +34,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     }
 
     // Páginas que precisam de largura total (ALARGAAAA)
-    const isFullWidth = pathname === '/finance/dre';
+    const isFullWidth = pathname === '/finance/dre' || pathname.startsWith('/sales/goals');
 
     return (
         <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">

@@ -40,6 +40,8 @@ class PostingBase(BaseModel):
     due_date: date
     payment_date: Optional[date] = None
     amount: float
+    fines: float = 0.0
+    interest: float = 0.0
     status: PostingStatus = PostingStatus.PENDING
     barcode: Optional[str] = None
     beneficiary: str
@@ -60,6 +62,8 @@ class PostingUpdate(BaseModel):
     due_date: Optional[date] = None
     payment_date: Optional[date] = None
     amount: Optional[float] = None
+    fines: Optional[float] = None
+    interest: Optional[float] = None
     status: Optional[PostingStatus] = None
     barcode: Optional[str] = None
     beneficiary: Optional[str] = None

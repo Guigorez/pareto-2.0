@@ -30,7 +30,8 @@ import {
     ArrowDownRight,
     ArrowUpRight,
     Tags,
-    Wallet
+    Wallet,
+    Calculator
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useUserContext } from "@/context/UserContext"
@@ -62,6 +63,7 @@ const navGroups = [
         items: [
             { label: "Vendas", href: "/sales", icon: Handshake },
             { label: "Metas", href: "/sales/goals", icon: BarChart2 },
+            { label: "Simulador DRE", href: "/sales/simulator", icon: Calculator },
             { label: "Estoque", href: "/sales/inventory", icon: Database },
             { label: "Competição", href: "/sales/competition", icon: Trophy },
             { label: "Devoluções", href: "/sales/refunds", icon: RotateCcw },

@@ -14,6 +14,8 @@ export interface FinancialPosting {
     due_date: string; // ISO Date
     payment_date?: string | null; // ISO Date
     amount: number;
+    fines?: number;
+    interest?: number;
     status: PostingStatus;
     barcode?: string | null;
     beneficiary: string;
@@ -35,6 +37,8 @@ export interface PostingCreate {
     due_date: string;
     payment_date?: string | null;
     amount: number;
+    fines?: number;
+    interest?: number;
     status?: PostingStatus;
     barcode?: string | null;
     beneficiary: string;
@@ -50,6 +54,8 @@ export interface PostingUpdate {
     due_date?: string;
     payment_date?: string | null;
     amount?: number;
+    fines?: number;
+    interest?: number;
     status?: PostingStatus;
     barcode?: string | null;
     beneficiary?: string;

@@ -1,6 +1,7 @@
 import {
     Sheet,
     SheetContent,
+    SheetTitle,
 } from "@/components/ui/sheet";
 import { FinancialPosting, PostingCreate, PostingType, Attachment } from "@/types/finance";
 import api from "@/services/api";
@@ -41,16 +42,18 @@ const createPostingSchema = z.object({
     category: z.string().min(1, "Categoria é obrigatória"),
     due_date: z.string().min(1, "Data de vencimento é obrigatória"),
     amount: z.string().min(1, "Valor é obrigatório"),
+    fines: z.string().optional(),
+    interest: z.string().optional(),
     beneficiary: z.string().min(1, "Favorecido é obrigatório"),
     barcode: z.string().optional(),
     observation: z.string().optional(),
-    is_recurrent: z.boolean().default(false),
+    is_recurrent: z.boolean(),
     recurrence_count: z.string().optional(),
-    recurrence_period: z.string().default("monthly"),
+    recurrence_period: z.string(),
     attachments: z.array(z.object({
         name: z.string(),
         url: z.string()
-    })).default([]),
+    })),
 });
 
 type CreatePostingForm = z.infer<typeof createPostingSchema>;
@@ -62,6 +65,7 @@ export function CreatePostingSheet({
     const { mutateAsync: createPosting, isPending } = useCreatePosting();
     const [selectedType, setSelectedType] = useState<"payable" | "receivable">("payable");
     const [isUploading, setIsUploading] = useState(false);
+    const [showAdditionalFees, setShowAdditionalFees] = useState(false);
 
     const form = useForm<CreatePostingForm>({
         resolver: zodResolver(createPostingSchema),
@@ -71,6 +75,8 @@ export function CreatePostingSheet({
             category: "",
             due_date: format(new Date(), "yyyy-MM-dd"),
             amount: "",
+            fines: "",
+            interest: "",
             beneficiary: "",
             observation: "",
             is_recurrent: false,
@@ -128,6 +134,12 @@ export function CreatePostingSheet({
             const cleanAmount = data.amount.replace(/\./g, "").replace(",", ".");
             const amountFloat = parseFloat(cleanAmount);
 
+            const cleanFines = data.fines ? data.fines.replace(/\./g, "").replace(",", ".") : "0";
+            const finesFloat = parseFloat(cleanFines) || 0;
+
+            const cleanInterest = data.interest ? data.interest.replace(/\./g, "").replace(",", ".") : "0";
+            const interestFloat = parseFloat(cleanInterest) || 0;
+
             if (isNaN(amountFloat)) {
                 toast.error("Valor inválido");
                 return;
@@ -139,6 +151,8 @@ export function CreatePostingSheet({
                 category: data.category,
                 due_date: data.due_date,
                 amount: amountFloat,
+                fines: finesFloat,
+                interest: interestFloat,
                 beneficiary: data.beneficiary,
                 barcode: data.barcode || undefined,
                 observation: data.observation || undefined,
@@ -178,7 +192,7 @@ export function CreatePostingSheet({
             >
                 {/* Header */}
                 <div className="px-6 pt-10 pb-4 flex items-center justify-between shrink-0">
-                    <h1 className="text-xl font-bold text-gray-900 dark:text-white">Novo Lançamento</h1>
+                    <SheetTitle className="text-xl font-bold text-gray-900 dark:text-white">Novo Lançamento</SheetTitle>
                     <button
                         onClick={() => onOpenChange(false)}
                         className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
@@ -319,6 +333,61 @@ export function CreatePostingSheet({
                                     </div>
                                     {form.formState.errors.amount && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.amount.message}</p>}
                                 </div>
+
+                                {!showAdditionalFees ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAdditionalFees(true)}
+                                        className="text-xs text-[#13ec5b] hover:underline font-medium flex items-center gap-1"
+                                    >
+                                        <Plus size={12} /> Adicionar Multa e Juros
+                                    </button>
+                                ) : (
+                                    <div className="grid grid-cols-2 gap-4 pt-2 border-t border-gray-100 dark:border-gray-800">
+                                        <div>
+                                            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Multa</label>
+                                            <div className="relative">
+                                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                                    <span className="text-gray-500 text-sm">R$</span>
+                                                </div>
+                                                <Controller
+                                                    name="fines"
+                                                    control={form.control}
+                                                    render={({ field }) => (
+                                                        <input
+                                                            className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 pl-9 pr-3 text-gray-900 dark:text-white"
+                                                            placeholder="0,00"
+                                                            type="text"
+                                                            value={field.value}
+                                                            onChange={(e) => handleAmountChange(e, field.onChange)}
+                                                        />
+                                                    )}
+                                                />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Juros</label>
+                                            <div className="relative">
+                                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                                    <span className="text-gray-500 text-sm">R$</span>
+                                                </div>
+                                                <Controller
+                                                    name="interest"
+                                                    control={form.control}
+                                                    render={({ field }) => (
+                                                        <input
+                                                            className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 pl-9 pr-3 text-gray-900 dark:text-white"
+                                                            placeholder="0,00"
+                                                            type="text"
+                                                            value={field.value}
+                                                            onChange={(e) => handleAmountChange(e, field.onChange)}
+                                                        />
+                                                    )}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </section>
 

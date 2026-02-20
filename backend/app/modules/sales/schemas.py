@@ -169,3 +169,18 @@ class RegionPerformance(BaseModel):
     avg_freight: float
     freight_share: float
     orders_volume: int
+
+
+class GoalContextProduct(BaseModel):
+    product_code: str
+    last_month_sales: int
+    last_month_goal: Optional[int]
+    success_rate: Optional[float]
+
+
+class GoalContextResponse(BaseModel):
+    year: int
+    month: int
+    previous_year: int
+    previous_month: int
+    products: List[GoalContextProduct]

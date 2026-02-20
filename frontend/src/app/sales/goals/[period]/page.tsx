@@ -16,8 +16,10 @@ import {
     TableHeader,
     TableRow
 } from "@/components/ui/table"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useInventory } from "@/hooks/use-inventory"
-import { useGoalByPeriod, saveGoal } from "@/hooks/use-sales"
+import { useGoalByPeriod, saveGoal, useGoalContext } from "@/hooks/use-sales"
+import { useQueryClient } from "@tanstack/react-query"
 
 interface Product {
     id: string
@@ -36,14 +38,34 @@ interface GoalsPageProps {
 export default function GoalsPage({ params }: GoalsPageProps) {
     const { period } = use(params)
     const router = useRouter()
+    const queryClient = useQueryClient()
     const { data: inventoryItems, isLoading: inventoryLoading, error: inventoryError } = useInventory(500)
     const { data: savedGoalData, isLoading: goalLoading, error: goalError } = useGoalByPeriod(period)
+    const { data: contextData, isLoading: contextLoading } = useGoalContext(period)
 
     const [selectedMonth, setSelectedMonth] = useState(period || "")
     const [monthlyGoals, setMonthlyGoals] = useState<Record<string, number>>({})
     const [searchTerm, setSearchTerm] = useState("")
     const [page, setPage] = useState(1)
     const pageSize = 8
+
+    const monthOptions = useMemo(() => {
+        const options = []
+        const today = new Date()
+
+        for (let i = -2; i < 10; i++) {
+            const d = new Date(today.getFullYear(), today.getMonth() + i, 1)
+            const yearStr = d.getFullYear().toString()
+            const monthStr = (d.getMonth() + 1).toString().padStart(2, '0')
+            options.push(`${yearStr}-${monthStr}`)
+        }
+
+        if (period && !options.includes(period)) {
+            options.unshift(period)
+        }
+
+        return options
+    }, [period])
 
     // Transform inventory data to Product format
     const products: Product[] = useMemo(() => {
@@ -60,11 +82,15 @@ export default function GoalsPage({ params }: GoalsPageProps) {
     // Load saved goals on mount/change of month
     useEffect(() => {
         // First priority: Data from API
-        if (savedGoalData && savedGoalData.products && savedGoalData.products.length > 0) {
+        if (savedGoalData && savedGoalData.products && savedGoalData.products.length > 0 && products.length > 0) {
             const goals: Record<string, number> = {}
             savedGoalData.products.forEach((p: any) => {
-                if (!p.material_id) return
-                goals[p.material_id.toString()] = p.target_volume
+                const prod = products.find(prod =>
+                    (p.product_code && prod.sku?.trim() === p.product_code?.trim() && prod.sku !== "N/A") ||
+                    prod.name === p.product_name
+                )
+                if (!prod) return
+                goals[prod.id] = p.target_volume
             })
             setMonthlyGoals(goals)
             return
@@ -82,9 +108,9 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                 console.error("Failed to parse saved goals", e)
             }
         }
-    }, [savedGoalData, period])
+    }, [savedGoalData, period, products])
 
-    const isLoading = inventoryLoading || goalLoading
+    const isLoading = inventoryLoading || goalLoading || contextLoading
 
     const filteredProducts = useMemo(() => {
         const term = searchTerm.trim().toLowerCase()
@@ -120,6 +146,9 @@ export default function GoalsPage({ params }: GoalsPageProps) {
             // Save to DB as draft
             await saveGoal(period, productsPayload, "draft")
 
+            // Invalidate cache so the weekly page loads fresh data
+            await queryClient.invalidateQueries({ queryKey: ['goal'] })
+
             // Also save to localStorage for wizard state
             const payload = {
                 selectedMonth,
@@ -129,8 +158,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
             router.push(`/sales/goals/${selectedMonth}/weekly`)
         } catch (error) {
             console.error("Failed to save draft goal", error)
-            // Continue anyway as localStorage is the primary wizard state
-            router.push(`/sales/goals/${selectedMonth}/weekly`)
+            alert("Erro ao salvar a meta mensal. Por favor, tente novamente.")
         } finally {
             setIsSaving(false)
         }
@@ -178,10 +206,20 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Badge variant="outline" className="h-7 px-3 text-xs">
-                        <Calendar className="h-3.5 w-3.5 mr-1" />
-                        {selectedMonth.replace('-', '/')} • 4 semanas
-                    </Badge>
+                    <Select value={selectedMonth} onValueChange={(val) => {
+                        setSelectedMonth(val)
+                        router.push(`/sales/goals/${val}`)
+                    }}>
+                        <SelectTrigger className="h-8 w-40 bg-white">
+                            <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                            <SelectValue placeholder="Selecione o mês" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {monthOptions.map(m => (
+                                <SelectItem key={m} value={m}>{m.replace('-', '/')}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                     <Button variant="outline" size="sm" onClick={() => router.push("/sales/goals")}>
                         Voltar para Lista
                     </Button>
@@ -221,41 +259,59 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                     <Table>
                         <TableHeader>
                             <TableRow className="bg-slate-50">
-                                <TableHead className="w-[45%]">Produto</TableHead>
+                                <TableHead className="w-[35%]">Produto</TableHead>
                                 <TableHead>SKU</TableHead>
                                 <TableHead>Estoque</TableHead>
+                                <TableHead className="text-right">Vendas Mês Passado</TableHead>
+                                <TableHead className="text-right text-nowrap">Taxa Sucesso</TableHead>
                                 <TableHead className="text-right">Meta mensal (itens)</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {pagedProducts.map((product) => (
-                                <TableRow key={product.id}>
-                                    <TableCell>
-                                        <div className="flex flex-col">
-                                            <span className="font-semibold text-slate-900">{product.name}</span>
-                                            <span className="text-xs text-muted-foreground">Custo medio: R$ {product.cost.toFixed(2)}</span>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="text-sm text-muted-foreground">{product.sku}</TableCell>
-                                    <TableCell>
-                                        <Badge variant="secondary" className="text-xs">
-                                            {product.stock} un
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <div className="flex items-center justify-end gap-2">
-                                            <Label className="sr-only">Meta mensal</Label>
-                                            <Input
-                                                type="number"
-                                                min={0}
-                                                className="w-28 text-right font-semibold"
-                                                value={monthlyGoals[product.id] || 0}
-                                                onChange={(event) => handleMonthlyChange(product.id, Number(event.target.value))}
-                                            />
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
+                            {pagedProducts.map((product) => {
+                                const pContext = contextData?.products?.find((p: any) => p.product_code === product.sku)
+
+                                return (
+                                    <TableRow key={product.id}>
+                                        <TableCell>
+                                            <div className="flex flex-col">
+                                                <span className="font-semibold text-slate-900">{product.name}</span>
+                                                <span className="text-xs text-muted-foreground">Custo medio: R$ {product.cost.toFixed(2)}</span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="text-sm text-muted-foreground">{product.sku}</TableCell>
+                                        <TableCell>
+                                            <Badge variant="secondary" className="text-xs">
+                                                {product.stock} un
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell className="text-right font-medium">
+                                            {pContext?.last_month_sales || 0} un
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            {pContext?.success_rate != null ? (
+                                                <Badge variant="outline" className={pContext.success_rate >= 100 ? "text-emerald-600 bg-emerald-50 border-emerald-200" : pContext.success_rate >= 80 ? "text-amber-600 bg-amber-50 border-amber-200" : "text-red-600 bg-red-50 border-red-200"}>
+                                                    {pContext.success_rate}%
+                                                </Badge>
+                                            ) : (
+                                                <span className="text-muted-foreground">—</span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex items-center justify-end gap-2">
+                                                <Label className="sr-only">Meta mensal</Label>
+                                                <Input
+                                                    type="number"
+                                                    min={0}
+                                                    className="w-28 text-right font-semibold"
+                                                    value={monthlyGoals[product.id] || 0}
+                                                    onChange={(event) => handleMonthlyChange(product.id, Number(event.target.value))}
+                                                />
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                )
+                            })}
                         </TableBody>
                     </Table>
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mt-4">
