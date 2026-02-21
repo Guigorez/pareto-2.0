@@ -46,12 +46,18 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
     const [orderToDelete, setOrderToDelete] = useState<number | null>(null);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
+    // Use ref to avoid stale closures in event listener
+    const saveRef = React.useRef(handleSave);
+    useEffect(() => {
+        saveRef.current = handleSave;
+    });
+
     useEffect(() => {
         loadData();
 
-        // Listen for save trigger from header
+        // Listen for save trigger from header - using ref to get latest handler
         const handleTriggerSave = () => {
-            handleSave();
+            saveRef.current();
         };
         window.addEventListener('operation-trigger-save', handleTriggerSave);
 
