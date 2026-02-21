@@ -23,7 +23,9 @@ import {
     Eye,
     Edit2,
     TrendingUp,
-    Package
+    Package,
+    Save,
+    Loader2
 } from "lucide-react"
 import {
     DropdownMenu,
@@ -33,7 +35,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import api from "@/services/api"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -59,6 +61,18 @@ export function SecondaryHeader() {
     const [isCreateOpOpen, setIsCreateOpOpen] = useState(false)
     const { currentUser } = useUserContext()
     const { data: roles } = useRoles()
+    const [isSaving, setIsSaving] = useState(false)
+
+    // Listen for saving status from components
+    useEffect(() => {
+        const handleSavingStatus = (e: any) => {
+            setIsSaving(e.detail);
+        };
+        window.addEventListener('operation-saving-status', handleSavingStatus);
+        return () => {
+            window.removeEventListener('operation-saving-status', handleSavingStatus);
+        };
+    }, []);
 
     // Determine my teams and other teams
     // Match by role name (case insensitive)
@@ -172,6 +186,17 @@ export function SecondaryHeader() {
                 </div>
 
                 <div className="flex items-center gap-3">
+                    {planningTab === 'premissas' && (
+                        <Button
+                            onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
+                            disabled={isSaving}
+                            size="sm"
+                            className="h-8 bg-blue-600 hover:bg-blue-700 text-white shadow-sm flex items-center gap-2"
+                        >
+                            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                            Salvar Alterações
+                        </Button>
+                    )}
                     <Button variant="outline" size="sm" className="h-8 border-slate-200 text-slate-600 hidden sm:flex">
                         Exportar
                     </Button>

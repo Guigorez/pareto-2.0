@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, ArrowLeft, Save, Plus, Link as LinkIcon, Edit, TrainFrontTunnel } from 'lucide-react';
+import { Loader2, Plus, Link as LinkIcon, Edit, TrainFrontTunnel } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { EditContainerDialog } from './EditContainerDialog';
@@ -48,6 +48,16 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
 
     useEffect(() => {
         loadData();
+
+        // Listen for save trigger from header
+        const handleTriggerSave = () => {
+            handleSave();
+        };
+        window.addEventListener('operation-trigger-save', handleTriggerSave);
+
+        return () => {
+            window.removeEventListener('operation-trigger-save', handleTriggerSave);
+        };
     }, [operationId]);
 
     async function loadData() {
@@ -63,8 +73,10 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
     }
 
     async function handleSave() {
-        if (!operation) return;
+        if (!operation || saving) return;
         setSaving(true);
+        window.dispatchEvent(new CustomEvent('operation-saving-status', { detail: true }));
+
         try {
             // Sanitize: remove relationships and read-only fields for update
             const { id, containers, created_at, updated_at, ...updateData } = operation as any;
@@ -76,6 +88,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
             toast.error('Erro ao salvar premissas');
         } finally {
             setSaving(false);
+            window.dispatchEvent(new CustomEvent('operation-saving-status', { detail: false }));
         }
     }
 
@@ -118,29 +131,6 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center gap-4 border-b pb-4">
-                <Button variant="ghost" size="icon" onClick={() => router.push('/purchases/operations')}>
-                    <ArrowLeft className="h-4 w-4" />
-                </Button>
-                <div>
-                    <h1 className="text-xl font-bold tracking-tight text-slate-800">{operation.name}</h1>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                        <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider">
-                            {operation.status}
-                        </span>
-                        <span>Criado em {new Date(operation.created_at).toLocaleDateString()}</span>
-                    </div>
-                </div>
-                <div className="ml-auto flex gap-2">
-                    {initialTab === 'premissas' && (
-                        <Button onClick={handleSave} disabled={saving} size="sm">
-                            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                            Salvar Alterações
-                        </Button>
-                    )}
-                </div>
-            </div>
-
             <div className="w-full">
                 {initialTab === 'premissas' && (
                     <div className="space-y-4 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
