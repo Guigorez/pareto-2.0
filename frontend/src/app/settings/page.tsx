@@ -7,6 +7,7 @@ import { ModuleSettings } from '@/components/modules/config/ModuleSettings'
 import { ProfileSettings } from '@/components/modules/config/ProfileSettings'
 import { MembersSettings } from '@/components/modules/config/MembersSettings'
 import { RolesSettings } from '@/components/modules/config/RolesSettings'
+import { ImportacaoSettings } from '@/components/modules/config/ImportacaoSettings'
 import { useSearchParams } from 'next/navigation'
 
 export default function SettingsPage() {
@@ -18,6 +19,7 @@ export default function SettingsPage() {
       case 'profile': return <ProfileSettings />
       case 'general': return <GeneralSettings />
       case 'financial': return <ConfigSettings />
+      case 'importacao': return <ImportacaoSettings />
       case 'data-models': return <DataModelsSettings />
       case 'modules': return <ModuleSettings />
       case 'members': return <MembersSettings />

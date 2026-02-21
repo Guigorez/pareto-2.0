@@ -22,7 +22,8 @@ import {
     Tag,
     Eye,
     Edit2,
-    TrendingUp
+    TrendingUp,
+    Package
 } from "lucide-react"
 import {
     DropdownMenu,
@@ -46,6 +47,7 @@ import { useSidebar } from "@/providers/SidebarProvider"
 import { Dialog, DialogTrigger } from "@/components/ui/dialog"
 import { CategoryManager } from "@/components/modules/finance/CategoryManager"
 import { toast } from "sonner"
+import { CreateOperationDialog } from "@/components/modules/purchases/CreateOperationDialog"
 
 
 export function SecondaryHeader() {
@@ -54,6 +56,7 @@ export function SecondaryHeader() {
     const searchParams = useSearchParams()
     const { isCollapsed } = useSidebar()
     const [isSyncing, setIsSyncing] = useState(false)
+    const [isCreateOpOpen, setIsCreateOpOpen] = useState(false)
     const { currentUser } = useUserContext()
     const { data: roles } = useRoles()
 
@@ -75,6 +78,7 @@ export function SecondaryHeader() {
     const isRefunds = pathname === '/sales/refunds'
     const isFinance = pathname.startsWith('/finance')
     const isSettings = pathname.startsWith('/settings')
+    const isPurchases = pathname.startsWith('/purchases')
 
     const activeTab = searchParams.get('tab') || 'operacao'
     const taskTab = searchParams.get('tab') || 'tarefa'
@@ -118,11 +122,98 @@ export function SecondaryHeader() {
         { id: 'profile', label: 'Perfil', icon: User },
         { id: 'general', label: 'Geral', icon: Building2 },
         { id: 'financial', label: 'Financeiro', icon: Settings2 },
+        { id: 'importacao', label: 'Importação', icon: Package },
         { id: 'data-models', label: 'Dados', icon: Database },
         { id: 'modules', label: 'Módulos', icon: LayoutGrid },
         { id: 'members', label: 'Membros', icon: Users },
         { id: 'roles', label: 'Funções', icon: Shield },
     ]
+
+    const isPurchasesPlanning = pathname.startsWith('/purchases/planning');
+
+    // Operation detail view — tabs
+    if (isPurchasesPlanning) {
+        const planningTab = searchParams.get('tab') || 'overview';
+
+        const OPERATION_TABS = [
+            { id: 'overview', label: 'Visão Geral' },
+            { id: 'premissas', label: 'Premissas' },
+            { id: 'financeiro', label: 'Financeiro' },
+            { id: 'arquivos', label: 'Arquivos' },
+        ];
+
+        const handleOperationTabChange = (tab: string) => {
+            const params = new URLSearchParams(searchParams.toString());
+            params.set('tab', tab);
+            router.push(`${pathname}?${params.toString()}`);
+        };
+
+        return (
+            <div className={cn(
+                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-6 transition-all duration-300 left-0",
+                isCollapsed ? "md:left-20" : "md:left-[280px]"
+            )}>
+                <div className="flex items-center gap-8 h-full">
+                    {OPERATION_TABS.map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => handleOperationTabChange(tab.id)}
+                            className={cn(
+                                "h-full px-1 text-sm font-medium transition-all duration-200 relative",
+                                planningTab === tab.id
+                                    ? "text-blue-600 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-blue-600"
+                                    : "text-slate-400 hover:text-slate-600"
+                            )}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="flex items-center gap-3">
+                    <Button variant="outline" size="sm" className="h-8 border-slate-200 text-slate-600 hidden sm:flex">
+                        Exportar
+                    </Button>
+                </div>
+            </div>
+        )
+    }
+
+    // Purchases list view — title + create button
+    if (isPurchases) {
+
+
+        return (
+            <div className={cn(
+                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-6 transition-all duration-300 left-0",
+                isCollapsed ? "md:left-20" : "md:left-[280px]"
+            )}>
+                <div className="flex items-center gap-4">
+                    <span className="text-sm font-bold text-[#1e2952] dark:text-blue-400 tracking-widest opacity-80 uppercase">
+                        Contêineres de Importação
+                    </span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                    <Button variant="outline" size="sm" className="h-8 border-slate-200 text-slate-600 hidden sm:flex">
+                        Exportar
+                    </Button>
+                    <Button
+                        size="sm"
+                        className="h-8 bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
+                        onClick={() => setIsCreateOpOpen(true)}
+                    >
+                        <Plus className="w-4 h-4 mr-2" />
+                        Nova Operação
+                    </Button>
+                    <CreateOperationDialog
+                        open={isCreateOpOpen}
+                        onOpenChange={setIsCreateOpOpen}
+                    />
+                </div>
+            </div>
+        )
+    }
 
     if (isHome || isGoals || isRefunds || isSettings) {
         const currentTab = searchParams.get('tab') || (isSettings ? 'profile' : '')

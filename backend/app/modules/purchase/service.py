@@ -9,6 +9,7 @@ from sqlalchemy import func
 from app.modules.purchase.models import (
     NcmTax, ImportCost, PurchaseOrder, PurchaseItem, SiscomexTax, ImportOperation
 )
+from app.modules.config.models import AppConfig
 from app.modules.purchase.schemas import (
     NcmTaxCreate, NcmTaxUpdate,
     ImportCostCreate, ImportCostUpdate,
@@ -176,6 +177,28 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
         return order
     
     # =========================================================================
+    # 0. FETCH CONFIGURATIONS
+    # =========================================================================
+    configs_res = await db.execute(select(AppConfig))
+    configs = {c.key: c.value for c in configs_res.scalars().all()}
+    
+    def get_cfg_float(key: str, default: float) -> float:
+        val = configs.get(key)
+        try:
+            return float(val) if val is not None else default
+        except (ValueError, TypeError):
+            return default
+
+    # Rates from config
+    cfg_difal = get_cfg_float('difal_rate', 0.14)
+    cfg_icms_venda = get_cfg_float('icms_venda_rate', 0.02)
+    cfg_pis_cofins = get_cfg_float('pis_cofins_rate', 0.0925)
+    cfg_shopee = get_cfg_float('shopee_rate', 0.20)
+    cfg_shopee_coupon = get_cfg_float('shopee_coupon_rate', 0.05)
+    cfg_inland_freight = get_cfg_float('inland_freight_rate', 0.06)
+    cfg_other_sales = get_cfg_float('other_sales_cost', 5.62)
+    
+    # =========================================================================
     # 1. GLOBAL PARAMETERS
     # =========================================================================
     op = None
@@ -271,6 +294,8 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
             item.carton_cbm = (item.carton_length * item.carton_width * item.carton_height) / 1_000_000.0
         else:
             item.carton_cbm = 0.0
+            
+        # Total CBM uses the exact carton CBM
         item.total_cbm = item.carton_cbm * (item.carton_quantity or 0)
         
         # Weights
@@ -307,14 +332,30 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
     
     # Operation-level totals for allocation
     others_enter_invoice_sum = 0.0
+    global_fob_sum = order_total_fob
+    global_cbm_sum = order_total_cbm
+    global_nw_sum = order_total_nw
+    
     if op:
         stmt_others_ei = (
-            select(func.sum(PurchaseItem.enter_invoice))
+            select(
+                func.sum(PurchaseItem.enter_invoice),
+                func.sum(PurchaseItem.total_fob),
+                func.sum(PurchaseItem.total_cbm),
+                func.sum(PurchaseItem.total_net_weight)
+            )
             .join(PurchaseOrder)
             .where(PurchaseOrder.operation_id == op.id, PurchaseOrder.id != order_id)
         )
         res_others_ei = await db.execute(stmt_others_ei)
-        others_enter_invoice_sum = res_others_ei.scalar() or 0.0
+        row = res_others_ei.first()
+        if row:
+            others_enter_invoice_sum = row[0] or 0.0
+            global_fob_sum += row[1] or 0.0
+            global_cbm_sum += row[2] or 0.0
+            global_nw_sum += row[3] or 0.0
+            
+    global_payment_exw_sum = global_fob_sum * 0.30 * usd_rate
     
     # Global Handling Fees
     total_handling_fees = (
@@ -323,15 +364,15 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
     )
     
     # Global CIF for % allocation
-    global_cif_operation_total = (order_total_fob * usd_rate) + total_freight_brl + total_insurance_brl
+    global_cif_operation_total = global_payment_exw_sum + total_freight_brl + total_insurance_brl
     
     local_enter_invoice_sum = 0.0
     
     for item in items:
         # Ratios
-        cbm_ratio = (item.total_cbm / order_total_cbm) if order_total_cbm > 0 else 0
-        fob_ratio = (item.total_fob / order_total_fob) if order_total_fob > 0 else 0
-        nw_ratio = (item.total_net_weight / order_total_nw) if order_total_nw > 0 else 0
+        cbm_ratio = (item.total_cbm / global_cbm_sum) if global_cbm_sum > 0 else 0
+        fob_ratio = (item.total_fob / global_fob_sum) if global_fob_sum > 0 else 0
+        nw_ratio = (item.total_net_weight / global_nw_sum) if global_nw_sum > 0 else 0
         
         item.cbm_percent = cbm_ratio
         item.net_weight_percent = nw_ratio
@@ -351,7 +392,7 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
         # INSURANCE DI = % NW × Insurance BRL  (KEY FIX!)
         item.insurance_di = total_insurance_brl * nw_ratio
         
-        # CUSTOM VALUE = PYMT_EXW + FREIGHT_DI + INSURANCE_DI  (KEY FIX!)
+        # CUSTOM VALUE = PYMT_EXW + FREIGHT_DI + INSURANCE_DI  (REVERT To Match EXCEL)
         item.customs_value = item.payment_exw + item.freight_di + item.insurance_di
         
         # % CSTM VALUE
@@ -382,8 +423,7 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
         # THC, COACHING, INLAND allocations
         item.thc_cost = total_thc_global * cbm_ratio
         item.coaching_cost = cost_advisory * fob_ratio
-        item.inland_cost = cost_national_transport * cbm_ratio
-
+        item.inland_cost = 0.0
     # =========================================================================
     # 4. PASS 3 — Products Value, ICMS, Import Costs, Sales, Margins
     # =========================================================================
@@ -393,7 +433,7 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
     op_extra_cost_brl = (op.inspection_fee * usd_rate) if op else 0.0
     
     for item in items:
-        fob_ratio = (item.total_fob / order_total_fob) if order_total_fob > 0 else 0
+        fob_ratio = (item.total_fob / global_fob_sum) if global_fob_sum > 0 else 0
         
         # % ENTER INVOICE
         if global_enter_invoice_total > 0:
@@ -441,14 +481,19 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
         # =====================================================================
         # SALES COSTS (Automated Formulas)
         # =====================================================================
-        item.difal_venda_cost = item.sale_price * 0.01
-        item.pis_cofins_venda_cost = item.sale_price * 0.20
-        item.shopee_cost = item.sale_price * 0.05
-        item.shopee_coupon_cost = item.sale_price * 0.05
-        item.other_sales_cost = 2.07 + 3.55  # = 5.62
-        
-        # ICMS VENDA: algebraic resolution of circular dependency
-        item.icms_venda_cost = (item.sale_price - item.difal_venda_cost) * 0.0925 / 1.0925
+        item.difal_venda_cost = item.sale_price * cfg_difal
+        item.icms_venda_cost = item.sale_price * cfg_icms_venda
+        item.pis_cofins_venda_cost = (item.sale_price - item.difal_venda_cost - item.icms_venda_cost) * cfg_pis_cofins
+        item.shopee_cost = item.sale_price * cfg_shopee
+        item.shopee_coupon_cost = item.sale_price * cfg_shopee_coupon
+        item.other_sales_cost = cfg_other_sales
+
+        # ACRE REGIONAL ADJUSTMENTS (MISSING VALUES FIX)
+        item.icms_acre_cost = item.icms_value / item.quantity if item.quantity > 0 else 0.0
+        item.pis_cofins_acre_cost = (item.pis_value + item.cofins_value) / item.quantity if item.quantity > 0 else 0.0
+        item.pis_cofins_shopee_cost = item.shopee_cost * cfg_pis_cofins
+        item.inland_freight_cost = (item.sale_price * cfg_inland_freight) * cfg_pis_cofins
+        item.ipi_acre_cost = 0.0
         
         sales_taxes_unit = (
             item.difal_venda_cost + item.icms_venda_cost + item.pis_cofins_venda_cost +
@@ -461,9 +506,9 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
         # =====================================================================
         # PROFITABILITY
         # =====================================================================
-        # MARKUP
+        # MARKUP (as a factor, e.g., 1.0116)
         if item.unit_final_cost > 0:
-            item.markup = (item.sale_price - item.unit_final_cost) / item.unit_final_cost
+            item.markup = item.sale_price / item.unit_final_cost
         else:
             item.markup = 0.0
         
@@ -476,16 +521,19 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
         else:
             item.margin_contribution_percent = 0.0
         
-        # MC NETO = MC - Acre costs (per unit)
-        acre_costs_unit = (
+        # MC NETO = MC + Acre Adjustments (conforme planilha, são acréscimos na margem)
+        acre_adjust_unit = (
             item.icms_acre_cost + item.pis_cofins_acre_cost + 
             item.pis_cofins_shopee_cost + item.inland_freight_cost + item.ipi_acre_cost
         )
-        item.margin_net = item.margin_contribution - acre_costs_unit
+        item.margin_net = item.margin_contribution + acre_adjust_unit
         if item.sale_price > 0:
             item.margin_net_percent = item.margin_net / item.sale_price
         else:
             item.margin_net_percent = 0.0
+        
+        # DIFAL = DIFAL VENDA (conforme planilha: =[@[DIFAL VENDA]])
+        item.difal_cost = item.difal_venda_cost
         
         # MC Sem Difal = MC NETO + DIFAL
         item.margin_no_difal = item.margin_net + item.difal_cost

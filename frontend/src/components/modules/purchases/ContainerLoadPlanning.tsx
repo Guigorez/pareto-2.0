@@ -12,6 +12,8 @@ import {
 
 import { getOrders, PurchaseOrder, PurchaseItem } from '../../../api/purchase';
 import PurchaseItemDetailModal from './PurchaseItemDetailModal';
+import { PurchaseItemsTable } from './PurchaseItemsTable';
+import { usePurchaseConfigs } from '@/hooks/use-app-config';
 
 const ContainerLoadPlanning = () => {
     const searchParams = useSearchParams();
@@ -21,6 +23,7 @@ const ContainerLoadPlanning = () => {
     const [activeOrder, setActiveOrder] = useState<PurchaseOrder | null>(null);
     const [selectedItem, setSelectedItem] = useState<PurchaseItem | null>(null);
     const [loading, setLoading] = useState(true);
+    const { cbm_40hc: cbm40hc } = usePurchaseConfigs();
 
     useEffect(() => {
         loadData();
@@ -197,7 +200,7 @@ const ContainerLoadPlanning = () => {
                                     {/* Placeholder Blocks based on item count */}
                                     <div className="absolute inset-0 p-4 pb-3 pt-6 flex flex-wrap content-end items-end gap-[2px]">
                                         {activeOrder.items?.slice(0, 5).map((item, idx) => (
-                                            <div key={idx} className="h-[60%] bg-blue-100 border-2 border-blue-400 rounded-sm relative group/block hover:opacity-100 hover:scale-[1.02] hover:z-10 transition-all cursor-pointer flex items-center justify-center" style={{ width: `${Math.max(10, Math.min(30, (item.total_cbm / 68) * 100))}%` }}>
+                                            <div key={idx} className="h-[60%] bg-blue-100 border-2 border-blue-400 rounded-sm relative group/block hover:opacity-100 hover:scale-[1.02] hover:z-10 transition-all cursor-pointer flex items-center justify-center" style={{ width: `${Math.max(10, Math.min(30, (item.total_cbm / cbm40hc) * 100))}%` }}>
                                                 <div className="text-center overflow-hidden px-1">
                                                     <span className="block text-[10px] font-mono text-blue-700 font-bold mb-1 truncate">{item.ncm_code}</span>
                                                 </div>
@@ -284,6 +287,11 @@ const ContainerLoadPlanning = () => {
                     </div>
 
                 </div>
+            )}
+
+            {/* --- TABELA DE ITENS COMPLETA (SPREADSHEET) --- */}
+            {!noOrder && (
+                <PurchaseItemsTable order={activeOrder} />
             )}
 
             <PurchaseItemDetailModal
