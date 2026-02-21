@@ -28,9 +28,10 @@ import {
 
 interface Props {
     operationId: number;
+    initialTab?: string;
 }
 
-export default function OperationDetail({ operationId }: Props) {
+export default function OperationDetail({ operationId, initialTab = 'premissas' }: Props) {
     const router = useRouter();
     const [operation, setOperation] = useState<ImportOperation | null>(null);
     const [loading, setLoading] = useState(true);
@@ -122,218 +123,217 @@ export default function OperationDetail({ operationId }: Props) {
                     <ArrowLeft className="h-4 w-4" />
                 </Button>
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight">{operation.name}</h1>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <span className="bg-primary/10 text-primary px-2 py-0.5 rounded-full text-xs font-semibold">
-                            {operation.status.toUpperCase()}
+                    <h1 className="text-xl font-bold tracking-tight text-slate-800">{operation.name}</h1>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+                        <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider">
+                            {operation.status}
                         </span>
                         <span>Criado em {new Date(operation.created_at).toLocaleDateString()}</span>
                     </div>
                 </div>
                 <div className="ml-auto flex gap-2">
-                    <Button onClick={handleSave} disabled={saving}>
-                        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                        Salvar Alterações
-                    </Button>
+                    {initialTab === 'premissas' && (
+                        <Button onClick={handleSave} disabled={saving} size="sm">
+                            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                            Salvar Alterações
+                        </Button>
+                    )}
                 </div>
             </div>
 
-            <Tabs defaultValue="premissas" className="w-full">
-                <TabsList>
-                    <TabsTrigger value="premissas">Premissas Globais</TabsTrigger>
-                    <TabsTrigger value="containers">Contêineres ({operation.containers?.length || 0})</TabsTrigger>
-                    <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-                </TabsList>
+            <div className="w-full">
+                {initialTab === 'premissas' && (
+                    <div className="space-y-4 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                            <Card className="border-slate-100 shadow-sm">
+                                <CardHeader className="pb-3 border-b border-slate-50 mb-4 bg-slate-50/50">
+                                    <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">1. Câmbio e Frete Global</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <OperationInput
+                                        label="Dólar Compras (R$)"
+                                        value={operation.exchange_rate}
+                                        onChange={(v) => setOperation({ ...operation, exchange_rate: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Frete Marítimo Global (US$)"
+                                        value={operation.freight_value}
+                                        onChange={(v) => setOperation({ ...operation, freight_value: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Seguro Internacional Global (R$)"
+                                        value={operation.insurance_value}
+                                        onChange={(v) => setOperation({ ...operation, insurance_value: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Capatazia / THC Global (R$)"
+                                        value={operation.thc_value}
+                                        onChange={(v) => setOperation({ ...operation, thc_value: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Taxa Siscomex Global (R$)"
+                                        value={operation.siscomex_value}
+                                        onChange={(v) => setOperation({ ...operation, siscomex_value: Number(v) })}
+                                    />
+                                </CardContent>
+                            </Card>
 
-                <TabsContent value="premissas" className="space-y-4 pt-4">
-                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-sm font-semibold text-primary">1. Câmbio e Frete Global</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <OperationInput
-                                    label="Dólar Compras (R$)"
-                                    value={operation.exchange_rate}
-                                    onChange={(v) => setOperation({ ...operation, exchange_rate: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Frete Marítimo Global (US$)"
-                                    value={operation.freight_value}
-                                    onChange={(v) => setOperation({ ...operation, freight_value: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Seguro Internacional Global (R$)"
-                                    value={operation.insurance_value}
-                                    onChange={(v) => setOperation({ ...operation, insurance_value: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Capatazia / THC Global (R$)"
-                                    value={operation.thc_value}
-                                    onChange={(v) => setOperation({ ...operation, thc_value: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Taxa Siscomex Global (R$)"
-                                    value={operation.siscomex_value}
-                                    onChange={(v) => setOperation({ ...operation, siscomex_value: Number(v) })}
-                                />
-                            </CardContent>
-                        </Card>
+                            <Card className="border-slate-100 shadow-sm">
+                                <CardHeader className="pb-3 border-b border-slate-50 mb-4 bg-slate-50/50">
+                                    <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">2. Nacionalização</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <OperationInput
+                                        label="Agente de Carga (R$)"
+                                        value={operation.freight_agent_fee}
+                                        onChange={(v) => setOperation({ ...operation, freight_agent_fee: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Marinha Mercante (R$)"
+                                        value={operation.merchant_marine_tax}
+                                        onChange={(v) => setOperation({ ...operation, merchant_marine_tax: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Armazenagem (R$)"
+                                        value={operation.storage_fee}
+                                        onChange={(v) => setOperation({ ...operation, storage_fee: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Anuência L.I. (R$)"
+                                        value={operation.li_licensing_fee}
+                                        onChange={(v) => setOperation({ ...operation, li_licensing_fee: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Taxa Emissão L.I. (R$)"
+                                        value={operation.li_emission_fee}
+                                        onChange={(v) => setOperation({ ...operation, li_emission_fee: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Fundo pró-emprego (R$)"
+                                        value={operation.pro_employment_fund}
+                                        onChange={(v) => setOperation({ ...operation, pro_employment_fund: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Despacho Aduaneiro (R$)"
+                                        value={operation.customs_broker_fee}
+                                        onChange={(v) => setOperation({ ...operation, customs_broker_fee: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Transporte Nacional (R$)"
+                                        value={operation.national_transport_cost}
+                                        onChange={(v) => setOperation({ ...operation, national_transport_cost: Number(v) })}
+                                    />
+                                </CardContent>
+                            </Card>
 
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-sm font-semibold text-orange-600">2. Nacionalização</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <OperationInput
-                                    label="Agente de Carga (R$)"
-                                    value={operation.freight_agent_fee}
-                                    onChange={(v) => setOperation({ ...operation, freight_agent_fee: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Marinha Mercante (R$)"
-                                    value={operation.merchant_marine_tax}
-                                    onChange={(v) => setOperation({ ...operation, merchant_marine_tax: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Armazenagem (R$)"
-                                    value={operation.storage_fee}
-                                    onChange={(v) => setOperation({ ...operation, storage_fee: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Anuência L.I. (R$)"
-                                    value={operation.li_licensing_fee}
-                                    onChange={(v) => setOperation({ ...operation, li_licensing_fee: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Taxa Emissão L.I. (R$)"
-                                    value={operation.li_emission_fee}
-                                    onChange={(v) => setOperation({ ...operation, li_emission_fee: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Fundo pró-emprego (R$)"
-                                    value={operation.pro_employment_fund}
-                                    onChange={(v) => setOperation({ ...operation, pro_employment_fund: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Despacho Aduaneiro (R$)"
-                                    value={operation.customs_broker_fee}
-                                    onChange={(v) => setOperation({ ...operation, customs_broker_fee: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Transporte Nacional (R$)"
-                                    value={operation.national_transport_cost}
-                                    onChange={(v) => setOperation({ ...operation, national_transport_cost: Number(v) })}
-                                />
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-sm font-semibold text-blue-600">3. Outros Custos</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <OperationInput
-                                    label="Recebimento Lisa (R$)"
-                                    value={operation.lisa_reception_fee}
-                                    onChange={(v) => setOperation({ ...operation, lisa_reception_fee: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="ICMS (%)"
-                                    value={operation.icms_fixed_cost}
-                                    onChange={(v) => setOperation({ ...operation, icms_fixed_cost: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Inspeção (US$)"
-                                    value={operation.inspection_fee}
-                                    onChange={(v) => setOperation({ ...operation, inspection_fee: Number(v) })}
-                                />
-                                <OperationInput
-                                    label="Assessoria (R$)"
-                                    value={operation.advisory_fee}
-                                    onChange={(v) => setOperation({ ...operation, advisory_fee: Number(v) })}
-                                />
-                            </CardContent>
-                        </Card>
+                            <Card className="border-slate-100 shadow-sm">
+                                <CardHeader className="pb-3 border-b border-slate-50 mb-4 bg-slate-50/50">
+                                    <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">3. Outros Custos</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <OperationInput
+                                        label="Recebimento Lisa (R$)"
+                                        value={operation.lisa_reception_fee}
+                                        onChange={(v) => setOperation({ ...operation, lisa_reception_fee: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="ICMS (%)"
+                                        value={operation.icms_fixed_cost}
+                                        onChange={(v) => setOperation({ ...operation, icms_fixed_cost: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Inspeção (US$)"
+                                        value={operation.inspection_fee}
+                                        onChange={(v) => setOperation({ ...operation, inspection_fee: Number(v) })}
+                                    />
+                                    <OperationInput
+                                        label="Assessoria (R$)"
+                                        value={operation.advisory_fee}
+                                        onChange={(v) => setOperation({ ...operation, advisory_fee: Number(v) })}
+                                    />
+                                </CardContent>
+                            </Card>
+                        </div>
                     </div>
-                </TabsContent>
+                )}
 
-                <TabsContent value="containers" className="space-y-4 pt-4">
-                    <div className="flex justify-end">
-                        <Dialog open={isContainerOpen} onOpenChange={setIsContainerOpen}>
-                            <DialogTrigger asChild>
-                                <Button size="sm">
-                                    <Plus className="mr-2 h-4 w-4" /> Novo Contêiner
-                                </Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                                <DialogHeader>
-                                    <DialogTitle>Novo Contêiner nesta Operação</DialogTitle>
-                                </DialogHeader>
-                                <div className="py-4 space-y-4">
-                                    <div className="space-y-2">
-                                        <Label>Nome do Contêiner / ID</Label>
-                                        <Input
-                                            placeholder="IMP-2024-X..."
-                                            value={newContainerName}
-                                            onChange={e => setNewContainerName(e.target.value)}
-                                        />
+                {initialTab === 'containers' && (
+                    <div className="space-y-4 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <div className="flex justify-between items-center bg-slate-50/50 p-4 rounded-xl border border-slate-100">
+                            <div>
+                                <h3 className="text-sm font-bold text-slate-800">Gerenciamento de Contêineres</h3>
+                                <p className="text-xs text-slate-500">Adicione ou gerencie os contêineres desta operação.</p>
+                            </div>
+                            <Dialog open={isContainerOpen} onOpenChange={setIsContainerOpen}>
+                                <DialogTrigger asChild>
+                                    <Button size="sm" className="gap-2 shadow-sm">
+                                        <Plus className="h-4 w-4" /> Novo Contêiner
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent>
+                                    <DialogHeader>
+                                        <DialogTitle>Novo Contêiner nesta Operação</DialogTitle>
+                                    </DialogHeader>
+                                    <div className="py-4 space-y-4">
+                                        <div className="space-y-2">
+                                            <Label>Nome do Contêiner / ID</Label>
+                                            <Input
+                                                placeholder="IMP-2024-X..."
+                                                value={newContainerName}
+                                                onChange={e => setNewContainerName(e.target.value)}
+                                            />
+                                        </div>
+                                        <div className="text-sm text-muted-foreground">
+                                            Este contêiner herdará as premissas da Operação: {operation.name}
+                                        </div>
                                     </div>
-                                    <div className="text-sm text-muted-foreground">
-                                        Este contêiner herdará as premissas da Operação: {operation.name}
-                                    </div>
-                                </div>
-                                <DialogFooter>
-                                    <Button variant="outline" onClick={() => setIsContainerOpen(false)}>Cancelar</Button>
-                                    <Button onClick={handleCreateContainer} disabled={!newContainerName}>Criar</Button>
-                                </DialogFooter>
-                            </DialogContent>
-                        </Dialog>
-                    </div>
+                                    <DialogFooter>
+                                        <Button variant="outline" onClick={() => setIsContainerOpen(false)}>Cancelar</Button>
+                                        <Button onClick={handleCreateContainer} disabled={!newContainerName}>Criar</Button>
+                                    </DialogFooter>
+                                </DialogContent>
+                            </Dialog>
+                        </div>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Contêineres Vinculados</CardTitle>
-                        </CardHeader>
-                        <CardContent>
+                        <Card className="border-slate-100 shadow-sm overflow-hidden">
                             <Table>
-                                <TableHeader>
+                                <TableHeader className="bg-slate-50/50">
                                     <TableRow>
-                                        <TableHead>ID</TableHead>
-                                        <TableHead>Nome</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Custo Importação (Est.)</TableHead>
-                                        <TableHead>Custo Final</TableHead>
-                                        <TableHead className="text-right">Ações</TableHead>
+                                        <TableHead className="text-xs font-bold text-slate-400">ID</TableHead>
+                                        <TableHead className="text-xs font-bold text-slate-400">Nome</TableHead>
+                                        <TableHead className="text-xs font-bold text-slate-400">Status</TableHead>
+                                        <TableHead className="text-xs font-bold text-slate-400">Custo Importação (Est.)</TableHead>
+                                        <TableHead className="text-xs font-bold text-slate-400">Custo Final</TableHead>
+                                        <TableHead className="text-right text-xs font-bold text-slate-400">Ações</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {operation.containers?.map(c => (
-                                        <TableRow key={c.id}>
-                                            <TableCell className="font-medium">#{c.id}</TableCell>
-                                            <TableCell>{c.name}</TableCell>
+                                        <TableRow key={c.id} className="hover:bg-slate-50/30 transition-colors">
+                                            <TableCell className="font-mono text-xs text-slate-400 select-all">#{c.id}</TableCell>
+                                            <TableCell className="font-semibold text-slate-700">{c.name}</TableCell>
                                             <TableCell>
-                                                <span className="bg-gray-100 text-gray-800 px-2 py-1 rounded text-xs">{c.status}</span>
+                                                <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">{c.status}</span>
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="font-medium text-slate-600">
                                                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c.total_import_cost)}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="font-bold text-slate-900 font-mono">
                                                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c.final_total_cost)}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <div className="flex justify-end gap-2">
-                                                    <Button variant="outline" size="sm" onClick={() => router.push(`/purchases/planning?orderId=${c.id}`)}>
-                                                        <TrainFrontTunnel className="mr-2 h-4 w-4" /> Planejar Carga
+                                                <div className="flex justify-end gap-1.5">
+                                                    <Button variant="outline" size="sm" className="h-8 text-xs font-bold border-slate-200 text-slate-600 hover:text-primary hover:border-primary/30 transition-all hover:bg-primary/5 gap-1.5" onClick={() => router.push(`/purchases/planning?orderId=${c.id}`)}>
+                                                        <TrainFrontTunnel className="h-3.5 w-3.5" /> Planejar
                                                     </Button>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setEditingOrder(c)}>
-                                                        <Edit className="h-4 w-4" />
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors" onClick={() => setEditingOrder(c)}>
+                                                        <Edit className="h-3.5 w-3.5" />
                                                     </Button>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => {
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors" onClick={() => {
                                                         setOrderToDelete(c.id);
                                                         setIsDeleteDialogOpen(true);
                                                     }}>
-                                                        <Trash2 className="h-4 w-4" />
+                                                        <Trash2 className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </div>
                                             </TableCell>
@@ -341,21 +341,20 @@ export default function OperationDetail({ operationId }: Props) {
                                     ))}
                                     {(!operation.containers || operation.containers.length === 0) && (
                                         <TableRow>
-                                            <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
-                                                Nenhum contêiner vinculado.
+                                            <TableCell colSpan={6} className="text-center h-32 text-slate-400">
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <p className="text-sm font-medium">Nenhum contêiner vinculado.</p>
+                                                    <p className="text-xs">Crie um novo contêiner para começar o planejamento.</p>
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
                             </Table>
-                        </CardContent>
-                    </Card>
-                </TabsContent>
-
-                <TabsContent value="dashboard">
-                    <div className="p-8 text-center text-muted-foreground">Em breve: Relatórios Consolidados da Operação.</div>
-                </TabsContent>
-            </Tabs>
+                        </Card>
+                    </div>
+                )}
+            </div>
 
             {editingOrder && (
                 <EditContainerDialog

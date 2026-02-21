@@ -137,6 +137,7 @@ export function SecondaryHeader() {
 
         const OPERATION_TABS = [
             { id: 'overview', label: 'Visão Geral' },
+            { id: 'containers', label: 'Contêineres' },
             { id: 'premissas', label: 'Premissas' },
             { id: 'financeiro', label: 'Financeiro' },
             { id: 'arquivos', label: 'Arquivos' },
