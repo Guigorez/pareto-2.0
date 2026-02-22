@@ -1,7 +1,6 @@
 import sys
 try:
-    from app.modules.sales.router import router
-    from app.modules.sales.analytics_service import AnalyticsService
+    from app.modules.purchase.router_operation import router
     print("Imports successful. Syntax is likely valid.")
 except ImportError as e:
     print(f"ImportError: {e}")

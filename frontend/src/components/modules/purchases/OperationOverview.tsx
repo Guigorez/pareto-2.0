@@ -117,55 +117,7 @@ export function OperationOverview({ operationId }: Props) {
     return (
         <div className="space-y-6 pb-12">
             {/* Operation Header */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                    <button
-                        onClick={() => router.push('/purchases')}
-                        className="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-600 hover:border-slate-300 transition-colors"
-                    >
-                        <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <div>
-                        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-                            {operation.name}
-                        </h1>
-                        <div className="flex items-center gap-3 mt-1">
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">
-                                {operation.status || 'planning'}
-                            </span>
-                            <span className="text-xs text-slate-400">
-                                {operation.container_type || '40\' HC'} • Criado em {new Date(operation.created_at).toLocaleDateString('pt-BR')}
-                            </span>
-                        </div>
-                    </div>
-                </div>
 
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={loadOperation}
-                        className="h-9 border-slate-200 text-slate-500 gap-2"
-                    >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        Atualizar
-                    </Button>
-                    <SmartDistributeButton
-                        containers={operation.containers || []}
-                        containerType={operation.container_type}
-                        onComplete={loadOperation}
-                    />
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => router.push(`/purchases/planning?operationId=${operationId}&tab=premissas`)}
-                        className="h-9 border-slate-200 text-slate-500 gap-2"
-                    >
-                        <Settings className="w-3.5 h-3.5" />
-                        Premissas
-                    </Button>
-                </div>
-            </div>
 
             {/* KPIs */}
             <OperationKPIs operation={operation} />
@@ -188,9 +140,8 @@ export function OperationOverview({ operationId }: Props) {
 
             {/* Import Timeline + Two-Grid */}
             <ImportTimeline
-                currentStatus={operation.status || 'planning'}
-                containers={operation.containers || []}
-                operationCreatedAt={operation.created_at}
+                operation={operation}
+                onDataChanged={loadOperation}
             />
 
             {/* Product Drawer */}

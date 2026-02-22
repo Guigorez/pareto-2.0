@@ -1,0 +1,215 @@
+'use client';
+
+import React, { useState } from 'react';
+import { ImportOperation, PurchaseOrder, updateOperation } from '@/api/purchase';
+import { cn } from '@/lib/utils';
+import { Check, CalendarIcon, Loader2 } from 'lucide-react';
+import { ProductOverviewList } from './ProductOverviewList';
+import { ImportGanttChart } from './ImportGanttChart';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { toast } from 'sonner';
+
+const TIMELINE_STEPS = [
+    { id: 'planning', label: 'Planejamento', short: 'Plan' },
+    { id: 'negociacao', label: 'Negociação', short: 'Neg' },
+    { id: 'fabricacao', label: 'Fabricação', short: 'Fab' },
+    { id: 'estufagem', label: 'Estufagem', short: 'Est' },
+    { id: 'embarcado', label: 'Embarque', short: 'Emb' },
+    { id: 'transporte', label: 'Trânsito', short: 'Trn' },
+    { id: 'aduana', label: 'Aduana', short: 'Adu' },
+    { id: 'entregue', label: 'Entregue', short: 'Ent' },
+];
+
+interface Props {
+    operation: ImportOperation;
+    onDataChanged?: () => void;
+}
+
+export function ImportTimeline({ operation, onDataChanged }: Props) {
+    const currentStatus = operation.status || 'planning';
+    const containers = operation.containers || [];
+
+    const currentIndex = TIMELINE_STEPS.findIndex((s) => s.id === currentStatus);
+    const activeIndex = currentIndex >= 0 ? currentIndex : 0;
+
+    const [editingDateStep, setEditingDateStep] = useState<string | null>(null);
+    const [tempDate, setTempDate] = useState<string>('');
+    const [isSavingDate, setIsSavingDate] = useState(false);
+
+    const handleDateSubmit = async (stepId: string) => {
+        if (!operation.id) return;
+        setIsSavingDate(true);
+        try {
+            const dateField = `date_${stepId}`;
+            await updateOperation(operation.id, {
+                [dateField]: tempDate ? new Date(tempDate).toISOString() : null,
+            });
+            toast.success('Data atualizada com sucesso');
+            setEditingDateStep(null);
+            onDataChanged?.();
+        } catch (error) {
+            console.error('Erro ao atualizar data', error);
+            toast.error('Erro ao salvar a data');
+        } finally {
+            setIsSavingDate(false);
+        }
+    };
+
+    return (
+        <div className="space-y-4">
+            {/* Phase Stepper — compact version */}
+            <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                        Timeline da Importação
+                    </h3>
+                    <span className="text-xs text-slate-400">
+                        Etapa {activeIndex + 1} de {TIMELINE_STEPS.length}
+                    </span>
+                </div>
+
+                <div className="relative flex items-center justify-between">
+                    {/* Background line */}
+                    <div className="absolute top-4 left-4 right-4 h-0.5 bg-slate-100" />
+                    {/* Progress line */}
+                    <div
+                        className="absolute top-4 left-4 h-0.5 bg-blue-500 transition-all duration-700"
+                        style={{ width: `${(activeIndex / (TIMELINE_STEPS.length - 1)) * 100}%`, maxWidth: 'calc(100% - 32px)' }}
+                    />
+
+                    {TIMELINE_STEPS.map((step, idx) => {
+                        const isCompleted = idx < activeIndex;
+                        const isCurrent = idx === activeIndex;
+                        const isFuture = idx > activeIndex;
+
+                        const dateField = `date_${step.id}` as keyof ImportOperation;
+                        const phaseDate = operation[dateField] as string | undefined;
+
+                        return (
+                            <Popover
+                                key={step.id}
+                                open={editingDateStep === step.id}
+                                onOpenChange={(open) => {
+                                    if (open) {
+                                        const dt = phaseDate ? new Date(phaseDate) : new Date();
+                                        setTempDate(dt.toISOString().split('T')[0]);
+                                        setEditingDateStep(step.id);
+                                    } else {
+                                        setEditingDateStep(null);
+                                    }
+                                }}
+                            >
+                                <PopoverTrigger asChild>
+                                    <div className="flex flex-col items-center relative z-10 cursor-pointer group">
+                                        <div
+                                            className={cn(
+                                                'w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 border-2 group-hover:ring-4 group-hover:ring-blue-100',
+                                                isCompleted && 'bg-blue-500 border-blue-500 text-white',
+                                                isCurrent && 'bg-white border-blue-500 text-blue-600 shadow-lg shadow-blue-100 scale-110',
+                                                isFuture && 'bg-slate-50 border-slate-200 text-slate-300'
+                                            )}
+                                        >
+                                            {isCompleted ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                                        </div>
+                                        <div className="mt-2 text-center flex flex-col items-center">
+                                            <span
+                                                className={cn(
+                                                    'text-[10px] font-semibold tracking-wide',
+                                                    isCompleted && 'text-blue-600',
+                                                    isCurrent && 'text-blue-700 font-bold',
+                                                    isFuture && 'text-slate-400'
+                                                )}
+                                            >
+                                                <span className="hidden sm:inline">{step.label}</span>
+                                                <span className="sm:hidden">{step.short}</span>
+                                            </span>
+                                            {/* Show configured date below the label */}
+                                            {phaseDate && (
+                                                <span className="text-[9px] text-slate-500 font-medium mt-0.5 whitespace-nowrap hidden sm:inline-block">
+                                                    {new Date(phaseDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-64 p-4" align="center">
+                                    <div className="space-y-4">
+                                        <div className="flex items-center gap-2 border-b border-slate-100 pb-3 mb-3">
+                                            <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+                                                <CalendarIcon className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-sm font-semibold text-slate-800">
+                                                    Data: {step.label}
+                                                </h4>
+                                                <p className="text-xs text-slate-500">Defina a data desta etapa</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <input
+                                                type="date"
+                                                value={tempDate}
+                                                onChange={(e) => setTempDate(e.target.value)}
+                                                className="w-full text-sm border-slate-200 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-shadow"
+                                            />
+                                        </div>
+
+                                        <div className="flex justify-end gap-2 pt-2">
+                                            <button
+                                                onClick={() => setEditingDateStep(null)}
+                                                className="px-3 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
+                                                disabled={isSavingDate}
+                                            >
+                                                Cancelar
+                                            </button>
+                                            <button
+                                                onClick={() => handleDateSubmit(step.id)}
+                                                disabled={isSavingDate}
+                                                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-md shadow-sm transition-all disabled:opacity-50 flex items-center gap-1.5"
+                                            >
+                                                {isSavingDate ? (
+                                                    <>
+                                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                                        Salvando...
+                                                    </>
+                                                ) : (
+                                                    'Salvar'
+                                                )}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Two-Grid: Container List + Gantt Chart */}
+            {containers && containers.length > 0 && (
+                <div className="grid grid-cols-12 gap-4">
+                    {/* Left: Container List */}
+                    <div className="col-span-4 bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+                            Produtos
+                        </h4>
+                        <ProductOverviewList containers={containers} />
+                    </div>
+
+                    {/* Right: Gantt Chart */}
+                    <div className="col-span-8 bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+                            Calendário de Importação
+                        </h4>
+                        <ImportGanttChart
+                            containers={containers}
+                            operation={operation}
+                            onDataChanged={onDataChanged}
+                        />
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}

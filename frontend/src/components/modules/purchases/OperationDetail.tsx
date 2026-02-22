@@ -13,6 +13,9 @@ import { Loader2, Plus, Link as LinkIcon, Edit, TrainFrontTunnel } from 'lucide-
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { EditContainerDialog } from './EditContainerDialog';
+import { OperationFinanceiro } from './OperationFinanceiro';
+import { OperationPrecoDefinitivo } from './OperationPrecoDefinitivo';
+import { OperationArquivos } from './OperationArquivos';
 import { updateOrder, deleteOrder } from '@/api/purchase';
 import { Trash2 } from 'lucide-react';
 import {
@@ -253,103 +256,24 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                     </div>
                 )}
 
-                {initialTab === 'containers' && (
-                    <div className="space-y-4 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <div className="flex justify-between items-center bg-slate-50/50 p-4 rounded-xl border border-slate-100">
-                            <div>
-                                <h3 className="text-sm font-bold text-slate-800">Gerenciamento de Contêineres</h3>
-                                <p className="text-xs text-slate-500">Adicione ou gerencie os contêineres desta operação.</p>
-                            </div>
-                            <Dialog open={isContainerOpen} onOpenChange={setIsContainerOpen}>
-                                <DialogTrigger asChild>
-                                    <Button size="sm" className="gap-2 shadow-sm">
-                                        <Plus className="h-4 w-4" /> Novo Contêiner
-                                    </Button>
-                                </DialogTrigger>
-                                <DialogContent>
-                                    <DialogHeader>
-                                        <DialogTitle>Novo Contêiner nesta Operação</DialogTitle>
-                                    </DialogHeader>
-                                    <div className="py-4 space-y-4">
-                                        <div className="space-y-2">
-                                            <Label>Nome do Contêiner / ID</Label>
-                                            <Input
-                                                placeholder="IMP-2024-X..."
-                                                value={newContainerName}
-                                                onChange={e => setNewContainerName(e.target.value)}
-                                            />
-                                        </div>
-                                        <div className="text-sm text-muted-foreground">
-                                            Este contêiner herdará as premissas da Operação: {operation.name}
-                                        </div>
-                                    </div>
-                                    <DialogFooter>
-                                        <Button variant="outline" onClick={() => setIsContainerOpen(false)}>Cancelar</Button>
-                                        <Button onClick={handleCreateContainer} disabled={!newContainerName}>Criar</Button>
-                                    </DialogFooter>
-                                </DialogContent>
-                            </Dialog>
-                        </div>
-
-                        <Card className="border-slate-100 shadow-sm overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-slate-50/50">
-                                    <TableRow>
-                                        <TableHead className="text-xs font-bold text-slate-400">ID</TableHead>
-                                        <TableHead className="text-xs font-bold text-slate-400">Nome</TableHead>
-                                        <TableHead className="text-xs font-bold text-slate-400">Status</TableHead>
-                                        <TableHead className="text-xs font-bold text-slate-400">Custo Importação (Est.)</TableHead>
-                                        <TableHead className="text-xs font-bold text-slate-400">Custo Final</TableHead>
-                                        <TableHead className="text-right text-xs font-bold text-slate-400">Ações</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {operation.containers?.map(c => (
-                                        <TableRow key={c.id} className="hover:bg-slate-50/30 transition-colors">
-                                            <TableCell className="font-mono text-xs text-slate-400 select-all">#{c.id}</TableCell>
-                                            <TableCell className="font-semibold text-slate-700">{c.name}</TableCell>
-                                            <TableCell>
-                                                <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">{c.status}</span>
-                                            </TableCell>
-                                            <TableCell className="font-medium text-slate-600">
-                                                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c.total_import_cost)}
-                                            </TableCell>
-                                            <TableCell className="font-bold text-slate-900 font-mono">
-                                                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c.final_total_cost)}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex justify-end gap-1.5">
-                                                    <Button variant="outline" size="sm" className="h-8 text-xs font-bold border-slate-200 text-slate-600 hover:text-primary hover:border-primary/30 transition-all hover:bg-primary/5 gap-1.5" onClick={() => router.push(`/purchases/planning?orderId=${c.id}`)}>
-                                                        <TrainFrontTunnel className="h-3.5 w-3.5" /> Planejar
-                                                    </Button>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors" onClick={() => setEditingOrder(c)}>
-                                                        <Edit className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors" onClick={() => {
-                                                        setOrderToDelete(c.id);
-                                                        setIsDeleteDialogOpen(true);
-                                                    }}>
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                    {(!operation.containers || operation.containers.length === 0) && (
-                                        <TableRow>
-                                            <TableCell colSpan={6} className="text-center h-32 text-slate-400">
-                                                <div className="flex flex-col items-center gap-2">
-                                                    <p className="text-sm font-medium">Nenhum contêiner vinculado.</p>
-                                                    <p className="text-xs">Crie um novo contêiner para começar o planejamento.</p>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </Card>
+                {initialTab === 'financeiro' && (
+                    <div className="pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <OperationFinanceiro operationId={operationId} />
                     </div>
                 )}
+
+                {initialTab === 'preco-definitivo' && (
+                    <div className="pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <OperationPrecoDefinitivo operationId={operationId} />
+                    </div>
+                )}
+
+                {initialTab === 'arquivos' && (
+                    <div className="pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <OperationArquivos operationId={operationId} />
+                    </div>
+                )}
+
             </div>
 
             {editingOrder && (

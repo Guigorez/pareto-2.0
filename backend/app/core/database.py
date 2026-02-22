@@ -53,6 +53,9 @@ def _get_async_database_url() -> str:
 _async_url = _get_async_database_url()
 
 if _async_url.startswith("sqlite"):
+    import os
+    db_file = _async_url.split("///")[-1]
+    print(f"[DATABASE] Connecting to SQLite: {os.path.abspath(db_file)}")
     async_engine = create_async_engine(
         _async_url,
         echo=False,

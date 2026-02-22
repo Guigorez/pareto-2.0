@@ -79,46 +79,51 @@ export function ProductChannelBreakdown({ sku, productName, startDate, endDate }
                 <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Desempenho por Canal de Venda (Marketplace)</h4>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-3">
                 {data.map((channel) => {
                     const share = (channel.total_revenue / grandTotal) * 100
 
                     return (
                         <div
                             key={channel.channel}
-                            className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group"
+                            className="bg-white dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700/50 hover:border-indigo-200 dark:hover:border-indigo-500/30 transition-all group"
                         >
-                            {/* Background Progress Bar */}
-                            <div
-                                className="absolute bottom-0 left-0 h-1 bg-indigo-500/20 w-full"
-                            >
-                                <div
-                                    className="h-full bg-indigo-500 transition-all duration-1000 ease-out"
-                                    style={{ width: `${share}%` }}
-                                />
-                            </div>
-
-                            <div className="flex justify-between items-start mb-2">
-                                <div className="text-xs font-bold text-slate-500 uppercase tracking-wider truncate max-w-[120px]" title={channel.channel}>
-                                    {channel.channel}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2 bg-indigo-50 dark:bg-indigo-500/10 rounded-lg text-indigo-600 dark:text-indigo-400">
+                                        <Store className="h-5 w-5" />
+                                    </div>
+                                    <div>
+                                        <div className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-tight flex items-center gap-2">
+                                            {channel.channel.replace(" ANIMO SHOP", "").trim() || 'Marketplace'}
+                                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400">
+                                                {share.toFixed(1)}%
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-3 mt-1">
+                                            <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                                <ShoppingBag className="h-3 w-3" />
+                                                <span>{channel.orders_count} pedidos</span>
+                                            </div>
+                                            <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                                <Package className="h-3 w-3" />
+                                                <span>{channel.items_sold} itens</span>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                                    {share.toFixed(1)}%
-                                </div>
-                            </div>
 
-                            <div className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-3 tracking-tight">
-                                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(channel.total_revenue)}
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100 dark:border-slate-700/50">
-                                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-                                    <ShoppingBag className="h-3.5 w-3.5 text-slate-400" />
-                                    <span className="text-xs font-medium">{channel.orders_count} <span className="text-[10px] text-slate-400 font-normal">pedidos</span></span>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 justify-end">
-                                    <Package className="h-3.5 w-3.5 text-slate-400" />
-                                    <span className="text-xs font-medium">{channel.items_sold} <span className="text-[10px] text-slate-400 font-normal">itens</span></span>
+                                <div className="flex flex-col items-start sm:items-end gap-1.5">
+                                    <div className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                                        {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(channel.total_revenue)}
+                                    </div>
+                                    {/* Progress Bar Container */}
+                                    <div className="w-full sm:w-48 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                                        <div
+                                            className="h-full bg-indigo-500 rounded-full transition-all duration-1000 ease-out"
+                                            style={{ width: `${share}%` }}
+                                        />
+                                    </div>
                                 </div>
                             </div>
                         </div>

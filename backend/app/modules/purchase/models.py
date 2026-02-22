@@ -39,6 +39,7 @@ class SiscomexTax(SQLModel, table=True):
 class ImportOperationBase(SQLModel):
     name: str = Field(description="Name of the operation, e.g. Operação Verão 2024")
     description: Optional[str] = None
+    container_type: Optional[str] = Field(default="40_hc", description="Type of container: 20_dry, 40_hc, lcl, etc.")
     status: str = Field(default="planning", description="planning, active, completed, archived")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
@@ -67,6 +68,26 @@ class ImportOperationBase(SQLModel):
     icms_fixed_cost: float = Field(default=0.0, description="ICMS (%) - Global rate for the operation")
     inspection_fee: float = Field(default=0.0, description="Inspeção (USD)")
     advisory_fee: float = Field(default=0.0, description="Assessoria")
+
+    # Financeiro Tab
+    financeiro_pct_primeiro: float = Field(default=100.0, description="Percentage of PI for First Payment")
+    financeiro_pct_segundo: float = Field(default=0.0, description="Percentage of PI for Second Payment")
+
+    # Timeline Dates
+    date_planning: Optional[datetime] = Field(default=None, description="Date for Planning phase")
+    date_negociacao: Optional[datetime] = Field(default=None, description="Date for Negociação phase")
+    date_fabricacao: Optional[datetime] = Field(default=None, description="Date for Fabricação phase")
+    date_estufagem: Optional[datetime] = Field(default=None, description="Date for Estufagem phase")
+    date_embarcado: Optional[datetime] = Field(default=None, description="Date for Embarcado phase")
+    date_transporte: Optional[datetime] = Field(default=None, description="Date for Transporte phase")
+    date_aduana: Optional[datetime] = Field(default=None, description="Date for Aduana phase")
+    date_entregue: Optional[datetime] = Field(default=None, description="Date for Entregue phase")
+
+    # Financial Dates
+    date_primeiro_pagamento: Optional[datetime] = Field(default=None, description="Date for First Payment")
+    date_segundo_pagamento: Optional[datetime] = Field(default=None, description="Date for Second Payment")
+    date_nacionalizacao: Optional[datetime] = Field(default=None, description="Date for Nacionalização")
+
 
 class ImportOperation(ImportOperationBase, table=True):
     __tablename__ = "purchase_import_operation"
@@ -252,3 +273,45 @@ class PurchaseItem(PurchaseItemBase, table=True):
 # I should update ImportOperation there.
 # But I can't do two separate file edits in one ReplaceChunk if they are far apart.
 # I'll first update PurchaseOrder here.
+
+
+# --- Definitive Cost (Manual input of real paid values) ---
+class OperationDefinitiveCost(SQLModel, table=True):
+    __tablename__ = 'purchase_definitive_cost'
+    id: Optional[int] = Field(default=None, primary_key=True)
+    operation_id: int = Field(foreign_key='purchase_import_operation.id', unique=True)
+    ii_value: float = Field(default=0.0, description='II')
+    ipi_value: float = Field(default=0.0, description='IPI')
+    pis_value: float = Field(default=0.0, description='PIS')
+    cofins_value: float = Field(default=0.0, description='COFINS')
+    siscomex_value: float = Field(default=0.0, description='TAXA SISCOMEX')
+    icms_value: float = Field(default=0.0, description='ICMS')
+    afrmm_value: float = Field(default=0.0, description='AFRMM')
+    armazenagem_dtc: float = Field(default=0.0, description='Armazenagem DTC')
+    armazenagem_clif: float = Field(default=0.0, description='Armazenagem CLIF')
+    transporte_dtc: float = Field(default=0.0, description='TRANSPORTE DTC')
+    scanner_ioa: float = Field(default=0.0, description='SCANNER IOA')
+    honorarios_despacho: float = Field(default=0.0, description='Honorarios Desp.')
+    emissao_li: float = Field(default=0.0, description='EMISSAO LI')
+    taxa_li: float = Field(default=0.0, description='TAXA LI')
+    sda_value: float = Field(default=0.0, description='S.D.A')
+    transporte_value: float = Field(default=0.0, description='TRANSPORTE')
+    tarifas_bancarias: float = Field(default=0.0, description='TARIFAS BANCARIAS')
+    inmetro_name: Optional[str] = Field(default=None, description='INMETRO entity name')
+    inmetro_value: float = Field(default=0.0, description='INMETRO value')
+    recebimento_lisa: float = Field(default=0.0, description='Recebimento Lisa')
+    inspecao_qima: float = Field(default=0.0, description='Inspecao QIMA')
+    produtos_pi: float = Field(default=0.0, description='Produtos PI')
+    produtos_mold: float = Field(default=0.0, description='Produtos Mold')
+    frete_gnh_value: float = Field(default=0.0, description='Frete GNH')
+
+
+# --- Operation Document (File Attachments) ---
+class OperationDocument(SQLModel, table=True):
+    __tablename__ = 'purchase_operation_document'
+    id: Optional[int] = Field(default=None, primary_key=True)
+    operation_id: int = Field(foreign_key='purchase_import_operation.id')
+    doc_type: str = Field(description='ci, pl, bl')
+    file_name: str = Field(description='Original file name')
+    file_url: str = Field(description='URL to access file')
+    uploaded_at: datetime = Field(default_factory=datetime.utcnow)

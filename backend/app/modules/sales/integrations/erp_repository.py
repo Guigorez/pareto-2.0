@@ -335,7 +335,7 @@ def get_product_channel_performance(sku: str, start_date: date, end_date: date) 
         FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE i.CODID = '{sku}'
+        WHERE LTRIM(RTRIM(i.CODID)) = '{sku}'
           AND CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY e.ORIGEM_NOME

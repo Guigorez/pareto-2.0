@@ -1,0 +1,63 @@
+COL_70: DIFAL VENDA
+FORMULA: =Table12184[[#This Row],[SALE PRICE]]*14%
+
+COL_71: ICMS VENDA
+FORMULA: =Table12184[[#This Row],[SALE PRICE]]*2%
+
+COL_72: PIS/COFINS VENDA
+FORMULA: =(Table12184[[#This Row],[SALE PRICE]]-Table12184[[#This Row],[DIFAL VENDA]]-Table12184[[#This Row],[ICMS VENDA]])*9.25%
+
+COL_73: C.SHOPEE
+FORMULA: =Table12184[[#This Row],[SALE PRICE]]*20%
+
+COL_74: CUPOM SHOPEE
+FORMULA: =Table12184[[#This Row],[SALE PRICE]]*5%
+
+COL_75: OUTROS
+FORMULA: =2.07+3.55
+
+COL_76: UNIT COST FINAL
+FORMULA: =SUM(Table12184[[#This Row],[UNIT COST IMPORT]:[OUTROS]])
+
+COL_77: MARKUP
+FORMULA: =Table12184[[#This Row],[SALE PRICE]]/Table12184[[#This Row],[UNIT COST FINAL]]
+
+COL_78: MC
+FORMULA: =Table12184[[#This Row],[SALE PRICE]]-Table12184[[#This Row],[UNIT COST FINAL]]
+
+COL_79: % MC
+FORMULA: =Table12184[[#This Row],[MC]]/Table12184[[#This Row],[SALE PRICE]]
+
+COL_80: ICMS ACRE
+FORMULA: =Table12184[[#This Row],[ICMS]]/Table12184[[#This Row],[QTT]]
+
+COL_81: PIS/COFINS ACRE
+FORMULA: =(Table12184[[#This Row],[PIS]]+Table12184[[#This Row],[COFINS]])/Table12184[[#This Row],[QTT]]
+
+COL_82: PIS/COFINS Venda Shopee
+FORMULA: =Table12184[[#This Row],[C.SHOPEE]]*9.25%
+
+COL_83: Frete Interno
+FORMULA: =(Table12184[[#This Row],[SALE PRICE]]*6%)*9.25%
+
+COL_84: IPI ACRE
+FORMULA: 0
+
+COL_85: MC NETO
+FORMULA: =Table12184[[#This Row],[MC]]+Table12184[[#This Row],[ICMS ACRE]]+Table12184[[#This Row],[PIS/COFINS ACRE]]+Table12184[[#This Row],[IPI ACRE]]+Table12184[[#This Row],[PIS/COFINS Venda Shopee]]+Table12184[[#This Row],[Frete Interno]]
+
+COL_86: % MC NETO
+FORMULA: =Table12184[[#This Row],[MC NETO]]/Table12184[[#This Row],[SALE PRICE]]
+
+COL_87: DIFAL
+FORMULA: =Table12184[[#This Row],[DIFAL VENDA]]
+
+COL_88: MC Sem Difal
+FORMULA: =Table12184[[#This Row],[MC NETO]]+Table12184[[#This Row],[DIFAL]]
+
+COL_89: MC % sem Difal 
+FORMULA: =Table12184[[#This Row],[MC Sem Difal]]/Table12184[[#This Row],[SALE PRICE]]
+
+COL_90: None
+FORMULA: None
+

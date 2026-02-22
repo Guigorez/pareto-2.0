@@ -50,7 +50,6 @@ from app.core.auth_middleware import BetterAuthMiddleware
 app.add_middleware(BetterAuthMiddleware)
 
 # 2. CORS (Outer - Security Headers)
-# Explicitly allow both localhost and 127.0.0.1 to avoid ambiguities
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -70,11 +69,18 @@ from fastapi.responses import JSONResponse
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    print(f"Global Exception: {exc}")
-    return JSONResponse(
+    print(f"Global Exception on {request.url.path}: {exc}")
+    import traceback
+    traceback.print_exc()
+    
+    response = JSONResponse(
         status_code=500,
         content={"message": f"Erro interno: {str(exc)}", "path": request.url.path},
     )
+    # Manual CORS for error responses
+    response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
+    response.headers["Access-Control-Allow-Credentials"] = "true"
+    return response
 
 # 4. Custom timing header (Outermost - for observability)
 import time

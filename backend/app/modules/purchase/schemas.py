@@ -125,6 +125,7 @@ class PurchaseItemCreate(PurchaseItemBase):
     order_id: int
 
 class PurchaseItemUpdate(BaseModel):
+    order_id: Optional[int] = None  # Allow moving items between containers
     product_name: Optional[str] = None
     photo_url: Optional[str] = None
     ncm_code: Optional[str] = None
@@ -307,6 +308,7 @@ class ImportOperationBase(BaseModel):
     name: str
     description: Optional[str] = None
     status: str = "planning"
+    container_type: Optional[str] = "40_hc"
     
     # Global Premissas
     exchange_rate: float = 1.0
@@ -314,6 +316,25 @@ class ImportOperationBase(BaseModel):
     insurance_value: float = 0.0
     thc_value: float = 0.0
     siscomex_value: float = 0.0
+
+    # Financeiro Pagamentos
+    financeiro_pct_primeiro: float = 100.0
+    financeiro_pct_segundo: float = 0.0
+
+    # Timeline Dates
+    date_planning: Optional[datetime] = None
+    date_negociacao: Optional[datetime] = None
+    date_fabricacao: Optional[datetime] = None
+    date_estufagem: Optional[datetime] = None
+    date_embarcado: Optional[datetime] = None
+    date_transporte: Optional[datetime] = None
+    date_aduana: Optional[datetime] = None
+    date_entregue: Optional[datetime] = None
+
+    # Financial Dates
+    date_primeiro_pagamento: Optional[datetime] = None
+    date_segundo_pagamento: Optional[datetime] = None
+    date_nacionalizacao: Optional[datetime] = None
 
     # Nationalization Costs
     freight_agent_fee: float = 0.0
@@ -354,6 +375,23 @@ class ImportOperationUpdate(ImportOperationBase):
     icms_fixed_cost: Optional[float] = None
     inspection_fee: Optional[float] = None
     advisory_fee: Optional[float] = None
+    financeiro_pct_primeiro: Optional[float] = None
+    financeiro_pct_segundo: Optional[float] = None
+
+    # Timeline Dates
+    date_planning: Optional[datetime] = None
+    date_negociacao: Optional[datetime] = None
+    date_fabricacao: Optional[datetime] = None
+    date_estufagem: Optional[datetime] = None
+    date_embarcado: Optional[datetime] = None
+    date_transporte: Optional[datetime] = None
+    date_aduana: Optional[datetime] = None
+    date_entregue: Optional[datetime] = None
+
+    # Financial Dates
+    date_primeiro_pagamento: Optional[datetime] = None
+    date_segundo_pagamento: Optional[datetime] = None
+    date_nacionalizacao: Optional[datetime] = None
 
 class ImportOperationResponse(ImportOperationBase):
     id: int

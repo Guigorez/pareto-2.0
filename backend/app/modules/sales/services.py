@@ -116,6 +116,7 @@ class SalesAnalyticsService:
             for p in top_products_data:
                 top_products.append(
                     ProductPerformance(
+                        product_sku=p.get("product_sku"),
                         product_name=p["product_name"],
                         orders_count=p["orders_count"],
                         items_sold=p["items_sold"],

@@ -30,22 +30,12 @@ function PlanningContent() {
     switch (tab) {
         case 'premissas':
             return <OperationDetail operationId={Number(operationId)} initialTab="premissas" />;
-        case 'containers':
-            return <OperationDetail operationId={Number(operationId)} initialTab="containers" />;
         case 'financeiro':
-            return (
-                <div className="text-center py-20 text-slate-400">
-                    <p className="text-lg font-medium">Financeiro</p>
-                    <p className="text-sm mt-2">Em breve...</p>
-                </div>
-            );
+            return <OperationDetail operationId={Number(operationId)} initialTab="financeiro" />;
+        case 'preco-definitivo':
+            return <OperationDetail operationId={Number(operationId)} initialTab="preco-definitivo" />;
         case 'arquivos':
-            return (
-                <div className="text-center py-20 text-slate-400">
-                    <p className="text-lg font-medium">Arquivos</p>
-                    <p className="text-sm mt-2">Em breve...</p>
-                </div>
-            );
+            return <OperationDetail operationId={Number(operationId)} initialTab="arquivos" />;
         case 'overview':
         default:
             return <OperationOverview operationId={Number(operationId)} />;

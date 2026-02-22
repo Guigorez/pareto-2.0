@@ -151,10 +151,10 @@ export function SecondaryHeader() {
 
         const OPERATION_TABS = [
             { id: 'overview', label: 'Visão Geral' },
-            { id: 'containers', label: 'Contêineres' },
             { id: 'premissas', label: 'Premissas' },
             { id: 'financeiro', label: 'Financeiro' },
             { id: 'arquivos', label: 'Arquivos' },
+            { id: 'preco-definitivo', label: 'Preço Definitivo' },
         ];
 
         const handleOperationTabChange = (tab: string) => {
@@ -186,7 +186,7 @@ export function SecondaryHeader() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                    {planningTab === 'premissas' && (
+                    {(planningTab === 'premissas' || planningTab === 'preco-definitivo' || planningTab === 'financeiro') && (
                         <Button
                             onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
                             disabled={isSaving}
@@ -216,7 +216,7 @@ export function SecondaryHeader() {
             )}>
                 <div className="flex items-center gap-4">
                     <span className="text-sm font-bold text-[#1e2952] dark:text-blue-400 tracking-widest opacity-80 uppercase">
-                        Contêineres de Importação
+                        Operações de Importação
                     </span>
                 </div>
 

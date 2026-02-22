@@ -4,7 +4,6 @@ import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { PurchaseOrder } from '@/api/purchase';
 import {
     Handshake,
     Factory,
@@ -16,12 +15,24 @@ import {
     Package,
     Calendar,
     Container,
-    Building2
+    Building2,
+    MoreVertical,
+    Edit,
+    Trash2
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ImportOperation, PurchaseOrder, PurchaseItem } from '@/api/purchase';
 
 interface ContainerCardProps {
     container: PurchaseOrder;
+    onEdit?: (container: PurchaseOrder) => void;
+    onDelete?: (container: PurchaseOrder) => void;
 }
 
 const PHASE_CONFIG: Record<string, {
@@ -91,19 +102,19 @@ const PHASE_CONFIG: Record<string, {
 };
 
 // Component to handle image loading with fallback
-function PhaseImage({ 
-    image, 
-    alt, 
-    icon: Icon, 
+function PhaseImage({
+    image,
+    alt,
+    icon: Icon,
     color
-}: { 
-    image?: string; 
-    alt: string; 
-    icon: React.ElementType; 
+}: {
+    image?: string;
+    alt: string;
+    icon: React.ElementType;
     color: string;
 }) {
     const [hasError, setHasError] = React.useState(false);
-    
+
     if (!image || hasError) {
         return (
             <Icon
@@ -113,7 +124,7 @@ function PhaseImage({
             />
         );
     }
-    
+
     return (
         <img
             src={image}
@@ -124,26 +135,42 @@ function PhaseImage({
     );
 }
 
-export function ContainerCard({ container }: ContainerCardProps) {
+export function OperationGridCard({ operation, onEdit, onDelete }: { operation: ImportOperation, onEdit?: (op: ImportOperation) => void, onDelete?: (op: ImportOperation) => void }) {
     const router = useRouter();
-    
-    const phaseKey = container.status?.toLowerCase() || 'negociacao';
-    const config = PHASE_CONFIG[phaseKey] || PHASE_CONFIG.negociacao;
+
+    const phaseKey = operation.status?.toLowerCase() || 'planning';
+    // Fallback logic for operation statuses to match container phases visually
+    let matchedKey = phaseKey;
+    if (phaseKey === 'planning' || phaseKey === 'pending') matchedKey = 'negociacao';
+    else if (phaseKey === 'in_transit') matchedKey = 'transporte';
+    else if (phaseKey === 'customs') matchedKey = 'aduana';
+    else if (phaseKey === 'completed') matchedKey = 'entregue';
+
+    const config = PHASE_CONFIG[matchedKey] || PHASE_CONFIG.negociacao;
     const PhaseIcon = config.icon;
-    
-    // Metrics
-    const itemCount = container.items?.length || 0;
-    const totalQuantity = container.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) || 0;
-    const totalValue = container.final_total_cost || container.total_cif || 0;
-    const createdDate = new Date(container.created_at).toLocaleDateString('pt-BR');
-    
-    // Operation name
-    const operationName = container.operation?.name || 'Sem operação';
+
+    // Metrics based on containers
+    const containerCount = operation.containers?.length || 0;
+    let itemCount = 0;
+    let totalQuantity = 0;
+    let totalValue = 0;
+
+    operation.containers?.forEach((c: PurchaseOrder) => {
+        itemCount += c.items?.length || 0;
+        totalQuantity += c.items?.reduce((sum: number, item: PurchaseItem) => sum + (item.quantity || 0), 0) || 0;
+        totalValue += c.final_total_cost || c.total_cif || 0;
+    });
+
+    const createdDate = new Date(operation.created_at).toLocaleDateString('pt-BR');
+
+    // Suppliers
+    const uniqueSuppliers = Array.from(new Set(operation.containers?.map((c: PurchaseOrder) => c.supplier).filter(Boolean)));
+    const supplierText = uniqueSuppliers.length > 0 ? (uniqueSuppliers.length > 1 ? `${uniqueSuppliers.length} Fornecedores` : String(uniqueSuppliers[0])) : 'Sem fornecedor';
 
     return (
         <Card
             className="group relative overflow-hidden border border-slate-200 bg-white hover:border-blue-300 hover:shadow-lg transition-all duration-300 cursor-pointer"
-            onClick={() => router.push(`/purchases/planning?orderId=${container.id}`)}
+            onClick={() => router.push(`/purchases/planning?operationId=${operation.id}`)}
         >
             <div className="flex flex-col sm:flex-row h-full">
                 {/* LEFT: Phase Icon/Image */}
@@ -165,30 +192,57 @@ export function ContainerCard({ container }: ContainerCardProps) {
                 <div className="flex-1 p-5 flex flex-col justify-between">
                     <div>
                         <div className="flex justify-between items-start mb-2">
-                            <Badge 
-                                variant="outline" 
+                            <Badge
+                                variant="outline"
                                 className={`${config.color} ${config.bgColor} ${config.borderColor} px-2 py-0.5 text-xs flex items-center gap-1`}
                             >
                                 <PhaseIcon className="w-3 h-3" />
                                 {config.label}
                             </Badge>
-                            <span className="text-xs text-slate-400 font-medium">
-                                #{container.id}
-                            </span>
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs text-slate-400 font-medium">
+                                    #{operation.id}
+                                </span>
+                                {(onEdit || onDelete) && (
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                            <Button variant="ghost" size="icon" className="h-6 w-6 -mr-2 text-slate-400 hover:text-slate-700">
+                                                <MoreVertical className="h-4 w-4" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            {onEdit && (
+                                                <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(operation); }}>
+                                                    <Edit className="mr-2 h-4 w-4" /> Editar
+                                                </DropdownMenuItem>
+                                            )}
+                                            {onDelete && (
+                                                <DropdownMenuItem
+                                                    className="text-red-600 focus:text-red-600"
+                                                    onClick={(e) => { e.stopPropagation(); onDelete(operation); }}
+                                                >
+                                                    <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                                                </DropdownMenuItem>
+                                            )}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                )}
+                            </div>
                         </div>
 
                         <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition-colors mb-1">
-                            {container.name}
+                            {operation.name}
                         </h3>
-                        
+
                         <div className="flex items-center gap-2 text-sm text-slate-500 mb-1">
-                            <Building2 className="w-3.5 h-3.5" />
-                            <span className="truncate text-sm">{operationName}</span>
+                            {operation.description && (
+                                <span className="truncate text-sm">{operation.description}</span>
+                            )}
                         </div>
-                        
-                        {container.supplier && (
+
+                        {supplierText !== 'Sem fornecedor' && (
                             <p className="text-xs text-slate-500 line-clamp-1">
-                                Fornecedor: {container.supplier}
+                                Fornecedor: {supplierText}
                             </p>
                         )}
                     </div>
@@ -202,7 +256,7 @@ export function ContainerCard({ container }: ContainerCardProps) {
                         <div className="flex items-center gap-1.5">
                             <Container className="w-3.5 h-3.5 text-slate-400" />
                             <span className="text-slate-700 font-medium">
-                                {container.status === 'entregue' ? 'Entregue' : 'Container'}
+                                {containerCount} Contêiner{containerCount !== 1 ? 'es' : ''}
                             </span>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -214,7 +268,7 @@ export function ContainerCard({ container }: ContainerCardProps) {
                         <div className="flex items-center gap-1.5">
                             <Building2 className="w-3.5 h-3.5 text-slate-400" />
                             <span className="text-slate-700 font-medium truncate">
-                                {container.supplier || 'Sem fornecedor'}
+                                {supplierText}
                             </span>
                         </div>
                     </div>
@@ -227,10 +281,10 @@ export function ContainerCard({ container }: ContainerCardProps) {
                             Valor Total
                         </span>
                         <span className="block text-xl font-bold text-slate-900">
-                            {new Intl.NumberFormat('pt-BR', { 
-                                style: 'currency', 
-                                currency: 'BRL', 
-                                maximumFractionDigits: 0 
+                            {new Intl.NumberFormat('pt-BR', {
+                                style: 'currency',
+                                currency: 'BRL',
+                                maximumFractionDigits: 0
                             }).format(totalValue)}
                         </span>
                         <span className="text-xs text-emerald-600 font-medium">
@@ -238,11 +292,11 @@ export function ContainerCard({ container }: ContainerCardProps) {
                         </span>
                     </div>
 
-                    <Button 
+                    <Button
                         className="w-full bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-md hover:shadow-lg group/btn text-sm"
                         onClick={(e) => {
                             e.stopPropagation();
-                            router.push(`/purchases/planning?orderId=${container.id}`);
+                            router.push(`/purchases/planning?operationId=${operation.id}`);
                         }}
                     >
                         Ver Detalhes

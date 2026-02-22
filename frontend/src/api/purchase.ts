@@ -40,6 +40,7 @@ export interface ImportOperation {
     id: number;
     name: string;
     description?: string;
+    container_type?: string;
     status: string;
     created_at: string;
     updated_at: string;
@@ -66,6 +67,23 @@ export interface ImportOperation {
     icms_fixed_cost: number;
     inspection_fee: number;
     advisory_fee: number;
+
+    // Financeiro
+    financeiro_pct_primeiro?: number;
+    financeiro_pct_segundo?: number;
+    date_primeiro_pagamento?: string | null;
+    date_segundo_pagamento?: string | null;
+    date_nacionalizacao?: string | null;
+
+    // Timeline Dates
+    date_planning?: string | null;
+    date_negociacao?: string | null;
+    date_fabricacao?: string | null;
+    date_estufagem?: string | null;
+    date_embarcado?: string | null;
+    date_transporte?: string | null;
+    date_aduana?: string | null;
+    date_entregue?: string | null;
 
     containers?: PurchaseOrder[]; // Relations
 }
@@ -386,4 +404,75 @@ export async function updateNcm(ncmCode: string, ncm: Partial<NcmTax>, headers?:
 
 export async function deleteNcm(ncmCode: string, headers?: Record<string, string>): Promise<void> {
     await api.delete(`/purchase/ncms/${ncmCode}`, { headers });
+}
+
+
+// --- Definitive Costs ---
+export interface DefinitiveCost {
+    id?: number;
+    operation_id: number;
+    ii_value: number;
+    ipi_value: number;
+    pis_value: number;
+    cofins_value: number;
+    siscomex_value: number;
+    icms_value: number;
+    afrmm_value: number;
+    armazenagem_dtc: number;
+    armazenagem_clif: number;
+    transporte_dtc: number;
+    scanner_ioa: number;
+    honorarios_despacho: number;
+    emissao_li: number;
+    taxa_li: number;
+    sda_value: number;
+    transporte_value: number;
+    tarifas_bancarias: number;
+    inmetro_name?: string;
+    inmetro_value: number;
+    recebimento_lisa: number;
+    inspecao_qima: number;
+    produtos_pi: number;
+    produtos_mold: number;
+    frete_gnh_value: number;
+}
+
+export async function getDefinitiveCosts(operationId: number): Promise<DefinitiveCost> {
+    const response = await api.get<DefinitiveCost>(`/purchase/operations/${operationId}/definitive-costs`);
+    return response.data;
+}
+
+export async function upsertDefinitiveCosts(operationId: number, data: Partial<DefinitiveCost>): Promise<DefinitiveCost> {
+    const response = await api.put<DefinitiveCost>(`/purchase/operations/${operationId}/definitive-costs`, data);
+    return response.data;
+}
+
+// --- Operation Documents ---
+export interface OperationDocument {
+    id: number;
+    operation_id: number;
+    doc_type: string;
+    file_name: string;
+    file_url: string;
+    uploaded_at: string;
+}
+
+export async function getOperationDocuments(operationId: number): Promise<OperationDocument[]> {
+    const response = await api.get<OperationDocument[]>(`/purchase/operations/${operationId}/documents`);
+    return response.data;
+}
+
+export async function uploadOperationDocument(operationId: number, docType: string, file: File): Promise<OperationDocument> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await api.post<OperationDocument>(
+        `/purchase/operations/${operationId}/documents/upload?doc_type=${docType}`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } }
+    );
+    return response.data;
+}
+
+export async function deleteOperationDocument(documentId: number): Promise<void> {
+    await api.delete(`/purchase/operations/documents/${documentId}`);
 }
