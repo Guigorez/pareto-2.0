@@ -10,3 +10,9 @@ env/
 .vscode/
 Scripts/
 scripts/
+
+# Novo setup ignore
+OLD/
+*.log
+*.db
+!pareto_app.db

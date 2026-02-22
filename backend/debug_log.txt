@@ -1,3 +1,0 @@
-Top N results: 22
-First result SKU: 389
-First result Keys: ['product_sku', 'product_name', 'orders_count', 'items_sold', 'total_revenue', 'margin_percent']
