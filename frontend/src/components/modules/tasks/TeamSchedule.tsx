@@ -106,7 +106,7 @@ const TeamSchedule = ({ tasks, events, onTaskClick, onEventClick }: TeamSchedule
         dayItems.sort((a, b) => a._start.getTime() - b._start.getTime())
 
         // Packing Algorithm for Rows (to avoid overlap)
-        const rows: typeof dayItems[][] = []
+        const rows: Array<typeof dayItems[0]>[] = []
 
         dayItems.forEach(task => {
             let placed = false

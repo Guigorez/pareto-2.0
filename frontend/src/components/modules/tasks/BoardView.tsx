@@ -131,38 +131,38 @@ function TaskCard({ task, onClick, onEdit, onDuplicate, onDelete, compact = fals
                 <span className={`text-xs font-semibold text-gray-500 truncate ${compact ? 'max-w-[96px]' : 'max-w-[120px]'}`}>{task.project || 'Projeto'}</span>
 
                 {/* Menu de contexto do Card */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                            <button className={`h-6 w-6 flex items-center justify-center rounded transition-colors ${readOnly ? 'text-gray-200' : 'text-gray-300 hover:text-gray-600 hover:bg-gray-100'}`}>
-                                <MoreHorizontal className="h-4 w-4" />
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem
-                                onClick={(e) => { e.stopPropagation(); if (!readOnly) onEdit?.(task); }}
-                                className={`gap-2 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                                disabled={readOnly}
-                            >
-                                <Pencil className="h-4 w-4" />
-                                Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                onClick={(e) => { e.stopPropagation(); if (!readOnly) onDuplicate?.(task); }}
-                                className={`gap-2 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                                disabled={readOnly}
-                            >
-                                <Copy className="h-4 w-4" />
-                                Duplicar
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                onClick={(e) => { e.stopPropagation(); if (!readOnly) onDelete?.(task); }}
-                                className={`gap-2 text-red-600 focus:text-red-600 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                                disabled={readOnly}
-                            >
-                                <Trash2 className="h-4 w-4" />
-                                Remover
-                            </DropdownMenuItem>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                        <button className={`h-6 w-6 flex items-center justify-center rounded transition-colors ${readOnly ? 'text-gray-200' : 'text-gray-300 hover:text-gray-600 hover:bg-gray-100'}`}>
+                            <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40">
+                        <DropdownMenuItem
+                            onClick={(e) => { e.stopPropagation(); if (!readOnly) onEdit?.(task); }}
+                            className={`gap-2 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                            disabled={readOnly}
+                        >
+                            <Pencil className="h-4 w-4" />
+                            Editar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={(e) => { e.stopPropagation(); if (!readOnly) onDuplicate?.(task); }}
+                            className={`gap-2 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                            disabled={readOnly}
+                        >
+                            <Copy className="h-4 w-4" />
+                            Duplicar
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            onClick={(e) => { e.stopPropagation(); if (!readOnly) onDelete?.(task); }}
+                            className={`gap-2 text-red-600 focus:text-red-600 ${readOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                            disabled={readOnly}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                            Remover
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
@@ -256,7 +256,7 @@ function Column({ column, tasks, onTaskClick, onAddTask, onEditTask, onDuplicate
         transition,
     }
 
-    const styles = getColumnStyles(column.id);
+    const styles = getColumnStyles(column.id as TaskStatus);
 
     if (isDragging) {
         return (
@@ -316,7 +316,7 @@ function Column({ column, tasks, onTaskClick, onAddTask, onEditTask, onDuplicate
                         </DropdownMenuContent>
                     </DropdownMenu>
                     <button
-                        onClick={() => { if (!readOnly) onAddTask(column.id) }}
+                        onClick={() => { if (!readOnly) onAddTask(column.id as TaskStatus) }}
                         className={`p-0.5 rounded transition-colors ${readOnly ? 'text-gray-200 cursor-not-allowed' : 'hover:text-gray-600 cursor-pointer hover:bg-slate-100'}`}
                         disabled={readOnly}
                     >
@@ -456,19 +456,9 @@ export function BoardView({
     }
 
     const handleDuplicateColumn = (column: ColumnData) => {
-        // Criar novo status único para a coluna duplicada
-        const newId = `${column.id}_copy` as TaskStatus
-        const newColumn: ColumnData = {
-            id: newId,
-            title: `${column.title} (Cópia)`
+        if (onAddColumn) {
+            onAddColumn(`${column.title} (Cópia)`);
         }
-        // Duplicar também as tarefas dessa coluna
-        const duplicatedTasks = tasks
-            .filter(t => t.status === column.id)
-            .map(t => ({ ...t, id: `${t.id}_dup_${Date.now()}`, status: newId }))
-
-        setColumns(prev => [...prev, newColumn])
-        setTasks(prev => [...prev, ...duplicatedTasks])
     }
 
     const handleDeleteColumn = (column: ColumnData) => {
@@ -626,7 +616,7 @@ export function BoardView({
                 {activeColumn ? (
                     <div className="flex flex-col h-full w-[280px] shrink-0 gap-4 bg-white/80 backdrop-blur border border-slate-200 rounded-xl p-4 shadow-lg">
                         <div className="flex items-center gap-2">
-                            {getColumnStyles(activeColumn.id).icon}
+                            {getColumnStyles(activeColumn.id as TaskStatus).icon}
                             <span className="font-bold text-sm">{activeColumn.title}</span>
                         </div>
                     </div>

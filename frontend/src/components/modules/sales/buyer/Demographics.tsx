@@ -56,7 +56,7 @@ export function Demographics({ genderData, topStates }: DemographicsProps) {
                                     ))}
                                 </Pie>
                                 <Tooltip
-                                    formatter={(value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                    formatter={(value: any) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                 />
                                 <Legend verticalAlign="bottom" height={36} />
                             </PieChart>

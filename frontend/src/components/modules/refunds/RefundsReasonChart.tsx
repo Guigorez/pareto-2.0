@@ -29,7 +29,7 @@ export function RefundsReasonChart({ data }: RefundsReasonChartProps) {
                         <Progress
                             value={item.percentage}
                             className="h-2 bg-slate-100 dark:bg-slate-800"
-                            indicatorColor="bg-blue-600 dark:bg-blue-500"
+                            indicatorClassName="bg-blue-600 dark:bg-blue-500"
                         />
                     </div>
                 ))}

@@ -47,7 +47,6 @@ export function AddProductDialog({ orderId, onSuccess }: AddProductDialogProps) 
         carton_net_weight: 0,
         carton_gross_weight: 0,
         sale_price: 0,
-        sale_price: 0,
     });
 
     useEffect(() => {
@@ -88,7 +87,6 @@ export function AddProductDialog({ orderId, onSuccess }: AddProductDialogProps) 
                 carton_height: 0,
                 carton_net_weight: 0,
                 carton_gross_weight: 0,
-                sale_price: 0,
                 sale_price: 0,
             });
             onSuccess();

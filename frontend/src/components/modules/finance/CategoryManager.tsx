@@ -117,7 +117,6 @@ export function CategoryManager() {
                                 {editingId === Number(category.id) ? (
                                     <div className="flex items-center gap-2 flex-1">
                                         <Input
-                                            size="sm"
                                             value={editName}
                                             onChange={(e) => setEditName(e.target.value)}
                                             className="h-8"
