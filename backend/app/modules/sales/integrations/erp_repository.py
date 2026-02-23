@@ -326,7 +326,7 @@ def get_product_channel_performance(sku: str, start_date: date, end_date: date) 
     """
     Get channel breakdown for a specific product SKU.
     """
-    query = f"""
+    query = """
         SELECT
             COALESCE(e.ORIGEM_NOME, 'Loja Física/Outros') as channel,
             COUNT(DISTINCT p.PEDIDO) as orders_count,
@@ -335,15 +335,15 @@ def get_product_channel_performance(sku: str, start_date: date, end_date: date) 
         FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE LTRIM(RTRIM(i.CODID)) = '{sku}'
-          AND CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE LTRIM(RTRIM(i.CODID)) = ?
+          AND CAST(p.DATA as DATE) BETWEEN ? AND ?
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY e.ORIGEM_NOME
         ORDER BY total_revenue DESC
     """
     
     try:
-        df = read_erp_polars(query)
+        df = read_erp_polars(query, (sku, start_date, end_date))
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return []
