@@ -1,12 +1,15 @@
+import json
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, text
 from app.core.database import get_async_session
-from app.modules.purchase.models import ImportOperation, PurchaseOrder
+from app.modules.purchase.models import ImportOperation, PurchaseOrder, OperationDocument, OperationDefinitiveCost, OperationNote
 from app.modules.purchase.schemas import (
-    ImportOperationBase, ImportOperationUpdate, ImportOperationResponse, PurchaseOrderResponse
+    ImportOperationBase, ImportOperationUpdate, ImportOperationResponse, PurchaseOrderResponse,
+    OperationNoteCreate, OperationNoteResponse
 )
+from app.modules.notifications.models import Notification
 
 from sqlalchemy.orm import selectinload
 from app.modules.purchase.service import recalculate_order
@@ -211,3 +214,95 @@ async def delete_document(document_id: int, db: AsyncSession = Depends(get_async
     await db.delete(doc)
     await db.commit()
     return {'ok': True}
+
+# --- Users (For Mentions) ---
+
+@router.get('/users/mentionable')
+async def list_mentionable_users(db: AsyncSession = Depends(get_async_session)):
+    query = text("SELECT id, name, email FROM user")
+    result = await db.execute(query)
+    users = [dict(row._mapping) for row in result.fetchall()]
+    return users
+
+# --- Notes ---
+
+@router.get('/{operation_id}/notes', response_model=List[OperationNoteResponse])
+async def list_notes(operation_id: int, db: AsyncSession = Depends(get_async_session)):
+    stmt = select(OperationNote).where(OperationNote.operation_id == operation_id).order_by(OperationNote.created_at.asc())
+    result = await db.execute(stmt)
+    return result.scalars().all()
+
+@router.post('/{operation_id}/notes', response_model=OperationNoteResponse)
+async def create_note(
+    operation_id: int, 
+    note: OperationNoteCreate, 
+    request: Request,
+    db: AsyncSession = Depends(get_async_session)
+):
+    op = await db.get(ImportOperation, operation_id)
+    if not op:
+        raise HTTPException(status_code=404, detail="Operation not found")
+
+    user_data = request.state.user if hasattr(request.state, "user") else None
+    if not user_data:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    new_note = OperationNote(
+        operation_id=operation_id,
+        author_id=user_data.get("id"),
+        author_name=user_data.get("name"),
+        content=note.content,
+        mentions=note.mentions
+    )
+    db.add(new_note)
+    await db.flush()
+
+    # Handle notifications for mentions
+    try:
+        mentioned_users = json.loads(note.mentions)
+        for u_id in mentioned_users:
+            if str(u_id) != str(user_data.get("id")):  # Don't notify the author
+                notif = Notification(
+                    title=f"Nova menção em Operação",
+                    message=f"{user_data.get('name')} mencionou você na operação {op.name}",
+                    type="info",
+                    entity_type="operation",
+                    entity_id=operation_id,
+                    url=f"/purchases/{operation_id}?tab=notas"
+                )
+                db.add(notif)
+    except Exception as e:
+        print(f"Error parsing mentions: {e}")
+
+    await db.commit()
+    await db.refresh(new_note)
+    return new_note
+
+@router.delete('/{operation_id}/notes/{note_id}')
+async def delete_note(
+    operation_id: int, 
+    note_id: int, 
+    request: Request,
+    db: AsyncSession = Depends(get_async_session)
+):
+    stmt = select(OperationNote).where(
+        OperationNote.id == note_id, 
+        OperationNote.operation_id == operation_id
+    )
+    result = await db.execute(stmt)
+    note = result.scalars().first()
+    
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
+
+    user_data = request.state.user if hasattr(request.state, "user") else None
+    if not user_data:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    # Optional: Only author can delete
+    if str(note.author_id) != str(user_data.get("id")):
+        raise HTTPException(status_code=403, detail="Only the author can delete this note")
+
+    await db.delete(note)
+    await db.commit()
+    return {"ok": True}

@@ -16,6 +16,7 @@ import { EditContainerDialog } from './EditContainerDialog';
 import { OperationFinanceiro } from './OperationFinanceiro';
 import { OperationPrecoDefinitivo } from './OperationPrecoDefinitivo';
 import { OperationArquivos } from './OperationArquivos';
+import { OperationNotas } from './OperationNotas';
 import { updateOrder, deleteOrder } from '@/api/purchase';
 import { Trash2 } from 'lucide-react';
 import { OperationPdfButtons } from './OperationPdfButtons';
@@ -281,6 +282,12 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                 {initialTab === 'arquivos' && (
                     <div className="pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <OperationArquivos operationId={operationId} />
+                    </div>
+                )}
+
+                {initialTab === 'notas' && (
+                    <div className="pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <OperationNotas operationId={operationId} />
                     </div>
                 )}
 

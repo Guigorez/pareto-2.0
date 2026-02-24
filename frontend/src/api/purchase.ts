@@ -248,6 +248,16 @@ export type ContainerStatus =
     | 'aduana'
     | 'entregue';
 
+export interface OperationNote {
+    id: number;
+    operation_id: number;
+    author_id: string;
+    author_name: string;
+    content: string;
+    mentions: string;
+    created_at: string;
+}
+
 // Full Create/Update Types Omitted for brevity, adding as needed.
 export interface PurchaseOrderCreate {
     name: string;
@@ -368,6 +378,27 @@ export async function updateOperation(id: number, op: Partial<ImportOperation>, 
 
 export async function deleteOperation(id: number, headers?: Record<string, string>): Promise<void> {
     await api.delete(`/purchase/operations/${id}`, { headers });
+}
+
+// --- Operation Notes ---
+
+export async function getOperationNotes(operationId: number, headers?: Record<string, string>): Promise<OperationNote[]> {
+    const response = await api.get(`/purchase/operations/${operationId}/notes`, { headers });
+    return response.data;
+}
+
+export async function createOperationNote(operationId: number, content: string, mentions: string = "[]", headers?: Record<string, string>): Promise<OperationNote> {
+    const response = await api.post(`/purchase/operations/${operationId}/notes`, { content, mentions }, { headers });
+    return response.data;
+}
+
+export async function deleteOperationNote(operationId: number, noteId: number, headers?: Record<string, string>): Promise<void> {
+    await api.delete(`/purchase/operations/${operationId}/notes/${noteId}`, { headers });
+}
+
+export async function getMentionableUsers(headers?: Record<string, string>): Promise<{ id: string, name: string, email: string }[]> {
+    const response = await api.get(`/purchase/operations/users/mentionable`, { headers });
+    return response.data;
 }
 
 // --- NCMs & Costs ---

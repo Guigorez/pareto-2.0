@@ -2,6 +2,7 @@
 from typing import Optional, List
 from datetime import datetime
 from sqlmodel import SQLModel, Field, Relationship
+from sqlalchemy import Text
 
 # --- Premissas / Tax Rules ---
 class NcmTaxBase(SQLModel):
@@ -315,3 +316,14 @@ class OperationDocument(SQLModel, table=True):
     file_name: str = Field(description='Original file name')
     file_url: str = Field(description='URL to access file')
     uploaded_at: datetime = Field(default_factory=datetime.utcnow)
+
+# --- Operation Notes (Comments/Mentions) ---
+class OperationNote(SQLModel, table=True):
+    __tablename__ = "purchase_operation_notes"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    operation_id: int = Field(foreign_key="purchase_import_operation.id", index=True)
+    author_id: str = Field(description="User ID from BetterAuth")
+    author_name: str = Field(description="User display name (denormalized)")
+    content: str = Field(sa_type=Text, description="Note body text")
+    mentions: str = Field(default="[]", sa_type=Text, description="JSON array of mentioned user IDs")
+    created_at: datetime = Field(default_factory=datetime.utcnow)

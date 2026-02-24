@@ -1,0 +1,210 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useUserContext } from '@/context/UserContext';
+import { OperationNote, getOperationNotes, createOperationNote, deleteOperationNote, getMentionableUsers } from '@/api/purchase';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Trash2, Send, Loader2, MessageSquare } from 'lucide-react';
+import { toast } from 'sonner';
+
+interface UserItem {
+    id: string;
+    name: string;
+    email: string;
+}
+
+export function OperationNotas({ operationId }: { operationId: number }) {
+    const { currentUser } = useUserContext();
+    const [notes, setNotes] = useState<OperationNote[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [inputValue, setInputValue] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // For mentions
+    const [users, setUsers] = useState<UserItem[]>([]);
+    const [mentionSearch, setMentionSearch] = useState<string | null>(null);
+    const [mentionCursor, setMentionCursor] = useState<{ start: number, end: number } | null>(null);
+    const inputRef = useRef<HTMLTextAreaElement>(null);
+
+    useEffect(() => {
+        loadData();
+    }, [operationId]);
+
+    async function loadData() {
+        setLoading(true);
+        try {
+            const [notesData, usersData] = await Promise.all([
+                getOperationNotes(operationId),
+                getMentionableUsers()
+            ]);
+            setNotes(notesData);
+            setUsers(usersData);
+        } catch (error) {
+            console.error("Error loading notes", error);
+            toast.error("Erro ao carregar notas.");
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    const handleDelete = async (noteId: number) => {
+        if (!confirm('Tem certeza que deseja deletar esta nota?')) return;
+        try {
+            await deleteOperationNote(operationId, noteId);
+            setNotes(notes.filter(n => n.id !== noteId));
+            toast.success('Nota deletada com sucesso.');
+        } catch (e) {
+            toast.error('Erro ao deletar nota.');
+        }
+    }
+
+    const handleSubmit = async () => {
+        if (!inputValue.trim()) return;
+        setIsSubmitting(true);
+        try {
+            // Find who was mentioned
+            const mentionedIds: string[] = [];
+            users.forEach(u => {
+                if (inputValue.includes(`@${u.name}`)) {
+                    mentionedIds.push(u.id);
+                }
+            });
+
+            const newNote = await createOperationNote(operationId, inputValue, JSON.stringify(mentionedIds));
+            setNotes([...notes, newNote]);
+            setInputValue('');
+            toast.success('Nota publicada.');
+        } catch (e) {
+            toast.error('Erro ao criar nota.');
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+        const value = e.target.value;
+        const cursorPosition = e.target.selectionStart;
+        setInputValue(value);
+
+        // Simple mention logic
+        const textBeforeCursor = value.slice(0, cursorPosition);
+        const match = textBeforeCursor.match(/@(\w*)$/);
+
+        if (match) {
+            setMentionSearch(match[1].toLowerCase());
+            setMentionCursor({ start: cursorPosition - match[1].length - 1, end: cursorPosition });
+        } else {
+            setMentionSearch(null);
+            setMentionCursor(null);
+        }
+    };
+
+    const handleMentionSelect = (user: UserItem) => {
+        if (!mentionCursor) return;
+        const before = inputValue.slice(0, mentionCursor.start);
+        const after = inputValue.slice(mentionCursor.end);
+        const newValue = `${before}@${user.name} ${after}`;
+        setInputValue(newValue);
+        setMentionSearch(null);
+        setMentionCursor(null);
+
+        if (inputRef.current) {
+            inputRef.current.focus();
+        }
+    };
+
+    const filteredUsers = mentionSearch !== null
+        ? users.filter(u => u.name.toLowerCase().includes(mentionSearch) || u.email.toLowerCase().includes(mentionSearch))
+        : [];
+
+    if (loading) {
+        return <div className="p-8 flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>;
+    }
+
+    return (
+        <div className="max-w-4xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col h-[600px] overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-slate-500" />
+                <h3 className="font-medium text-sm text-slate-700">Notas da Operação</h3>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                {notes.length === 0 ? (
+                    <div className="text-center py-10 text-slate-400 text-sm">Nenhuma nota publicada ainda. Comece a discussão abaixo.</div>
+                ) : (
+                    <div className="relative space-y-6">
+                        <div className="absolute left-[19px] top-6 bottom-6 w-px bg-slate-100 -z-10" />
+                        {notes.map(note => (
+                            <div key={note.id} className="flex gap-4 group">
+                                <Avatar className="w-10 h-10 border-2 border-white shadow-sm shrink-0">
+                                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                                        {note.author_name.substring(0, 2).toUpperCase()}
+                                    </AvatarFallback>
+                                </Avatar>
+                                <div className="flex-1 min-w-0 bg-slate-50 rounded-xl p-4 border border-slate-100 shadow-sm relative">
+                                    <div className="flex justify-between items-start mb-2">
+                                        <div>
+                                            <span className="font-semibold text-sm text-slate-800">{note.author_name}</span>
+                                            <span className="text-xs text-slate-400 ml-2">
+                                                {format(new Date(note.created_at), "d 'de' MMM, yyyy 'às' HH:mm", { locale: ptBR })}
+                                            </span>
+                                        </div>
+                                        {String(note.author_id) === String(currentUser?.id) && (
+                                            <button
+                                                onClick={() => handleDelete(note.id)}
+                                                className="text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        )}
+                                    </div>
+                                    <p className="text-sm text-slate-600 whitespace-pre-wrap">{note.content}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            <div className="p-4 bg-slate-50 border-t border-slate-100 relative">
+                {mentionSearch !== null && filteredUsers.length > 0 && (
+                    <div className="absolute bottom-full left-4 mb-2 w-64 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden z-10">
+                        <div className="max-h-48 overflow-y-auto">
+                            {filteredUsers.map(u => (
+                                <button
+                                    key={u.id}
+                                    onClick={() => handleMentionSelect(u)}
+                                    className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 border-b border-slate-50 flex items-center gap-2"
+                                >
+                                    <Avatar className="w-6 h-6 shrink-0">
+                                        <AvatarFallback className="bg-slate-100 text-[10px]">{u.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+                                    </Avatar>
+                                    <span className="truncate">{u.name} <span className="text-slate-400 text-xs">({u.email})</span></span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                <div className="relative">
+                    <textarea
+                        ref={inputRef}
+                        value={inputValue}
+                        onChange={handleInputChange}
+                        placeholder="Escreva uma nota ou @mencione alguém..."
+                        className="w-full pl-4 pr-12 py-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[80px] resize-none"
+                    />
+                    <Button
+                        size="sm"
+                        onClick={handleSubmit}
+                        disabled={!inputValue.trim() || isSubmitting}
+                        className="absolute right-2 bottom-2 h-8 w-8 rounded-lg p-0 bg-blue-600 hover:bg-blue-700"
+                    >
+                        {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <Send className="w-4 h-4 text-white" />}
+                    </Button>
+                </div>
+            </div>
+        </div>
+    );
+}

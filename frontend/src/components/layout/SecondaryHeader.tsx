@@ -155,6 +155,7 @@ export function SecondaryHeader() {
             { id: 'financeiro', label: 'Financeiro' },
             { id: 'arquivos', label: 'Arquivos' },
             { id: 'preco-definitivo', label: 'Preço Definitivo' },
+            { id: 'notas', label: 'Notas' },
         ];
 
         const handleOperationTabChange = (tab: string) => {

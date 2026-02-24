@@ -36,6 +36,8 @@ function PlanningContent() {
             return <OperationDetail operationId={Number(operationId)} initialTab="preco-definitivo" />;
         case 'arquivos':
             return <OperationDetail operationId={Number(operationId)} initialTab="arquivos" />;
+        case 'notas':
+            return <OperationDetail operationId={Number(operationId)} initialTab="notas" />;
         case 'overview':
         default:
             return <OperationOverview operationId={Number(operationId)} />;

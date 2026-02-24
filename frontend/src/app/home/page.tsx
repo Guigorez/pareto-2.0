@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useState } from "react"
 import { startOfMonth, endOfMonth, format } from "date-fns"
@@ -13,6 +13,7 @@ import {
     MyAgenda,
     TopProductsWidget
 } from "@/components/modules/home/HomeWidgets"
+import { MorningBriefing } from "@/components/modules/home/MorningBriefing"
 import { Loader2 } from "lucide-react"
 
 export default function Home() {
@@ -140,7 +141,7 @@ export default function Home() {
                 {/* Placeholder for future widgets (e.g., Financial Transactions) */}
                 <div className="h-full flex items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-900/50">
                     <div className="text-center">
-                        <p className="text-sm font-medium text-slate-400">Próximos passos...</p>
+                        <p className="text-sm font-medium text-slate-400">PrÃ³ximos passos...</p>
                         <p className="text-xs text-slate-400 mt-1">Widgets Financeiros e de Marketing em breve.</p>
                     </div>
                 </div>
@@ -149,3 +150,4 @@ export default function Home() {
         </div>
     )
 }
+

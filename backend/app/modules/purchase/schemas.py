@@ -303,6 +303,23 @@ class PurchaseOrderResponse(PurchaseOrderBase):
     class Config:
         from_attributes = True
 
+# --- Operation Note ---
+class OperationNoteCreate(BaseModel):
+    content: str
+    mentions: str = "[]"
+
+class OperationNoteResponse(BaseModel):
+    id: int
+    operation_id: int
+    author_id: str
+    author_name: str
+    content: str
+    mentions: str
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
 # --- Import Operation ---
 class ImportOperationBase(BaseModel):
     name: str

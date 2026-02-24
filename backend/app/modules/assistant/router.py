@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 
 from app.core.database import get_async_session
-from app.modules.assistant.service import ask_assistant
+from app.modules.assistant.service import ask_assistant, generate_morning_briefing
 
 router = APIRouter()
 
@@ -56,3 +56,12 @@ async def ask(
     )
 
     return AskResponse(**result)
+
+@router.get("/briefing")
+async def get_briefing(db: AsyncSession = Depends(get_async_session)):
+    """
+    Retorna o resumo matinal executivo (Morning Briefing) gerado pela IA,
+    com dados sobre vendas de ontem, estoque crítico e importações.
+    """
+    return await generate_morning_briefing(db)
+

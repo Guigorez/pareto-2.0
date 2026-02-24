@@ -105,7 +105,7 @@ async def init_db():
     from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
     from app.modules.sales.models import Sale, DailySummary, SmartGoal, GoalProduct  # noqa: F401
     from app.modules.refunds.models import Refund  # noqa: F401
-    from app.modules.purchase.models import PurchaseOrder, PurchaseItem, NcmTax, ImportCost, SiscomexTax # noqa: F401
+    from app.modules.purchase.models import PurchaseOrder, PurchaseItem, NcmTax, ImportCost, SiscomexTax, OperationNote # noqa: F401
     from app.modules.config.models import AppConfig
     from app.modules.auth.models import Role, RolePermission  # noqa: F401
     from app.modules.notifications.models import Notification  # noqa: F401
@@ -247,6 +247,28 @@ async def init_db():
                         await conn.exec_driver_sql(f"ALTER TABLE purchase_order ADD COLUMN {col} {col_type}")
             except Exception as e:
                 print(f"[DB INIT] Error migrating purchase_order: {e}")
+
+            # Check purchase_operation_notes table
+            try:
+                result = await conn.exec_driver_sql("PRAGMA table_info(purchase_operation_notes)")
+                existing_notes_cols = {row[1] for row in result.fetchall()}
+                
+                if not existing_notes_cols:
+                    await conn.exec_driver_sql("""
+                        CREATE TABLE purchase_operation_notes (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            operation_id INTEGER NOT NULL,
+                            author_id TEXT NOT NULL,
+                            author_name TEXT NOT NULL,
+                            content TEXT NOT NULL,
+                            mentions TEXT DEFAULT '[]',
+                            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                            FOREIGN KEY(operation_id) REFERENCES purchase_import_operation(id)
+                        )
+                    """)
+                    await conn.exec_driver_sql("CREATE INDEX ix_purchase_operation_notes_operation_id ON purchase_operation_notes (operation_id)")
+            except Exception as e:
+                print(f"[DB INIT] Error migrating purchase_operation_notes: {e}")
 
             # Check users table
             try:

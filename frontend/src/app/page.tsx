@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useState } from "react"
 import { startOfMonth, endOfMonth, format } from "date-fns"
@@ -13,6 +13,10 @@ import {
   MyAgenda,
   TopProductsWidget
 } from "@/components/modules/home/HomeWidgets"
+import { MorningBriefing } from "@/components/modules/home/MorningBriefing"
+import { MyDay } from "@/components/modules/home/MyDay"
+import { TeamPulse } from "@/components/modules/home/TeamPulse"
+import { fetchHomeHub, HomeHubData } from "@/api/home"
 import { Loader2 } from "lucide-react"
 
 export default function Home() {
@@ -32,9 +36,10 @@ export default function Home() {
   // 2. Inventory Data
   const { data: inventoryData, isLoading: isInventoryLoading } = useInventory(1000)
 
-  // 4. Tasks Data
+  // 4. Tasks Data & Hub Data
   const [tasks, setTasks] = useState<Task[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [hubData, setHubData] = useState<HomeHubData | null>(null)
   const [isTasksLoading, setIsTasksLoading] = useState(true)
 
   useEffect(() => {
@@ -49,9 +54,10 @@ export default function Home() {
           'X-User-Teams': (currentUser.teams || []).join(',')
         }
 
-        const [apiTasks, apiEvents] = await Promise.all([
+        const [apiTasks, apiEvents, hubRes] = await Promise.all([
           tasksApi.fetchTasks(undefined, headers),
-          tasksApi.fetchEvents()
+          tasksApi.fetchEvents(),
+          fetchHomeHub()
         ])
 
         const convertedTasks: Task[] = apiTasks.map(t => ({
@@ -83,6 +89,7 @@ export default function Home() {
 
         setTasks(convertedTasks)
         setEvents(convertedEvents)
+        setHubData(hubRes)
       } catch (error) {
         console.error("Failed to load tasks for Home", error)
       } finally {
@@ -108,42 +115,59 @@ export default function Home() {
   }
 
   return (
-    <div className="max-w-[1600px] mx-auto py-4 px-2 space-y-6">
+    <div className="max-w-[1600px] mx-auto py-6 px-4 space-y-10">
 
-      {/* 1. Executive Summary (KPIs) */}
-      <ExecutiveSummary
-        salesData={salesData}
-        inventoryData={inventoryData}
-        tasksData={tasks}
-      />
-
-      {/* 2. Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[500px]">
-
-        {/* Left: Revenue Chart (2/3) */}
-        <div className="lg:col-span-2 h-full">
-          <TurnoverChart data={salesData?.kpi_series.total_revenue || []} />
+      {/* =============== CAMADA 1: INDIVIDUAL =============== */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-3 mb-4 border-b border-slate-100 dark:border-slate-800 pb-2">
+          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200">Visão Individual</h2>
+          <span className="text-xs font-medium text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-full border border-slate-200 dark:border-slate-700">Meu Dia</span>
         </div>
 
-        {/* Right: Agenda & Tasks (1/3) */}
-        <div className="lg:col-span-1 h-full">
-          <MyAgenda tasks={tasks} events={events} />
-        </div>
-      </div>
+        <MyDay data={hubData?.my_day} />
 
-      {/* 3. Bottom Row: Top Products & More */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[400px]">
-        <div className="h-full">
-          <TopProductsWidget products={salesData?.top_products || []} />
-        </div>
-        {/* Placeholder for future widgets */}
-        <div className="h-full flex items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="text-center">
-            <p className="text-sm font-medium text-slate-400">Próximos passos...</p>
-            <p className="text-xs text-slate-400 mt-1">Widgets Financeiros e de Marketing em breve.</p>
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <div className="xl:col-span-2">
+            <MorningBriefing />
+          </div>
+          <div className="xl:col-span-1 h-[400px]">
+            <MyAgenda tasks={tasks} events={events} />
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* =============== CAMADA 2: EQUIPE =============== */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-3 mb-4 border-b border-slate-100 dark:border-slate-800 pb-2">
+          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200">Visão da Equipe</h2>
+          <span className="text-xs font-medium text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-full border border-slate-200 dark:border-slate-700">Contexto Coletivo</span>
+        </div>
+
+        <TeamPulse data={hubData?.team} />
+      </section>
+
+      {/* =============== CAMADA 3: GERAL =============== */}
+      <section className="space-y-4 pb-12">
+        <div className="flex items-center gap-3 mb-4 border-b border-slate-100 dark:border-slate-800 pb-2">
+          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200">Visão Geral</h2>
+          <span className="text-xs font-medium text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-full border border-slate-200 dark:border-slate-700">Empresa 360°</span>
+        </div>
+
+        <ExecutiveSummary
+          salesData={salesData}
+          inventoryData={inventoryData}
+          tasksData={tasks}
+        />
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[400px]">
+          <div className="lg:col-span-2 h-full">
+            <TurnoverChart data={salesData?.kpi_series.total_revenue || []} />
+          </div>
+          <div className="lg:col-span-1 h-full">
+            <TopProductsWidget products={salesData?.top_products || []} />
+          </div>
+        </div>
+      </section>
 
     </div>
   )

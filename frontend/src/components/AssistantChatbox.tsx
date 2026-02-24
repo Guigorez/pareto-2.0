@@ -30,10 +30,10 @@ interface AskResponse {
 
 /* ---- Helpers ---- */
 const SUGGESTED_QUESTIONS = [
-    'Quais operações estão com status ativo?',
-    'Liste os 5 produtos com maior margem de contribuição',
-    'Qual o total de impostos pagos nas últimas operações?',
-    'Mostre os contêineres com fornecedor da China',
+    'Quantas vendas de saco de boxe fizemos esse mês?',
+    'Quais operações de importação estão ativas?',
+    'Liste os 5 produtos com maior risco de stockout',
+    'Mostre o faturamento de ontem por canal',
 ];
 
 function uid() {
@@ -147,7 +147,6 @@ function MessageBubble({ msg }: { msg: Message }) {
     );
 }
 
-/* ---- Main Component ---- */
 export function AssistantChatbox() {
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
@@ -260,8 +259,8 @@ export function AssistantChatbox() {
                         <div className="flex items-center gap-2">
                             <BotMessageSquare className="w-5 h-5" />
                             <div>
-                                <p className="font-semibold text-sm">Assistente Pareto</p>
-                                <p className="text-xs text-indigo-200">Faça perguntas sobre seus dados</p>
+                                <p className="font-semibold text-sm">Copiloto Pareto</p>
+                                <p className="text-xs text-indigo-200">Seu analista de dados</p>
                             </div>
                         </div>
                         <div className="flex gap-1">
