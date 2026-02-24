@@ -75,7 +75,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     
     response = JSONResponse(
         status_code=500,
-        content={"message": f"Erro interno: {str(exc)}", "path": request.url.path},
+        content={"message": "Erro interno no servidor.", "path": request.url.path},
     )
     # Manual CORS for error responses
     response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
