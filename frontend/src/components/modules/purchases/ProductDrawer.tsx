@@ -52,7 +52,8 @@ export function ProductDrawer({ container, open, onClose, onDataChanged }: Props
         }
     };
 
-    const handleAddSuccess = () => {
+    function handleAddSuccess() {
+        toast.success("Produto adicionado ao contêiner.");
         onDataChanged();
     };
 

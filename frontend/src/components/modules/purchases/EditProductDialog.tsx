@@ -40,7 +40,9 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                 .then(setNcms)
                 .catch(err => {
                     console.error("Failed to fetch NCMs", err);
-                    toast.error("Erro ao carregar lista de NCMs");
+                    toast.error("Erro ao carregar lista de NCMs.", {
+                        description: "Verifique a comunicação com o banco ou tente mais tarde."
+                    });
                 });
         }
     }, [open, item]);
@@ -56,7 +58,9 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
             onSuccess();
         } catch (error) {
             console.error(error);
-            toast.error("Erro ao atualizar produto.");
+            toast.error("Ocorreu um erro ao atualizar.", {
+                description: "Verifique os dados numéricos (NCM / peso) e a conexão."
+            });
         } finally {
             setLoading(false);
         }

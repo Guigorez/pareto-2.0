@@ -4,6 +4,7 @@ import { PurchaseOrder, PurchaseItem } from '@/api/purchase';
 import { cn } from '@/lib/utils';
 import { MousePointerClick, Box, Package } from 'lucide-react';
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface Props {
     container: PurchaseOrder | null;
@@ -71,6 +72,30 @@ export function ContainerViewer({ container, onClick }: Props) {
             rgba(0,0,0,0.04) 29px, rgba(0,0,0,0.04) 30px
         )`,
     };
+
+    if (!container) {
+        return (
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden p-6 space-y-6">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <Skeleton className="w-8 h-8 rounded-lg" />
+                        <div>
+                            <Skeleton className="h-4 w-32 mb-1" />
+                            <Skeleton className="h-3 w-24" />
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <div className="text-right">
+                            <Skeleton className="h-3 w-12 mb-1 ml-auto" />
+                            <Skeleton className="h-6 w-16" />
+                        </div>
+                        <Skeleton className="w-20 h-3 rounded-full" />
+                    </div>
+                </div>
+                <Skeleton className="w-full aspect-[3/1] rounded-xl" />
+            </div>
+        );
+    }
 
     return (
         <div

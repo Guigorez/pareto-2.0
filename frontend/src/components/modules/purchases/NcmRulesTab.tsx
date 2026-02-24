@@ -11,6 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { toast } from 'sonner';
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger
 } from '@/components/ui/dialog';
@@ -62,8 +63,10 @@ export default function NcmRulesTab() {
 
             if (editingNcm) {
                 await updateNcm(editingNcm.ncm_code, dataToSave);
+                toast.success("NCM atualizado com sucesso!");
             } else {
                 await createNcm(dataToSave);
+                toast.success("NCM adicionado com sucesso!");
             }
 
             setIsAddOpen(false);
@@ -71,7 +74,10 @@ export default function NcmRulesTab() {
             setFormData({ ncm_code: '', description: '', ii_rate: '', ipi_rate: '', pis_rate: '', cofins_rate: '', icms_rate: '' });
             loadNcms();
         } catch (err) {
-            alert("Erro ao salvar NCM. Verifique se o código já existe.");
+            console.error("Erro ao salvar NCM:", err);
+            toast.error("Erro ao salvar NCM.", {
+                description: "Verifique se o código já existe."
+            });
         }
     };
 
@@ -80,8 +86,10 @@ export default function NcmRulesTab() {
         try {
             await deleteNcm(code);
             loadNcms();
+            toast.success("Regra NCM excluída com sucesso.");
         } catch (err) {
-            alert("Erro ao excluir.");
+            console.error("Erro ao excluir NCM:", err);
+            toast.error("Erro ao excluir regra NCM.");
         }
     };
 

@@ -1,6 +1,7 @@
 'use client'
 
-import { Bell, Search, PanelLeft, Users } from "lucide-react"
+import { Search, PanelLeft, Users } from "lucide-react"
+import { NotificationBell } from "@/components/NotificationBell"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { usePathname } from "next/navigation"
@@ -64,9 +65,7 @@ export function Header() {
             {/* Right Box: Actions & Search */}
             <div className="flex items-center gap-3">
                 {/* Notification Bell */}
-                <button className="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                    <Bell className="h-4 w-4" />
-                </button>
+                <NotificationBell />
 
                 {/* Search Bar */}
                 <div className="relative hidden md:block w-64">

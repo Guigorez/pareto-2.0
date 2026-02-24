@@ -20,3 +20,5 @@ connectorx
 numpy
 apscheduler
 pandas
+fpdf2
+httpx

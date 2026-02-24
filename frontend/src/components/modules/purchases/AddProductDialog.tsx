@@ -55,7 +55,9 @@ export function AddProductDialog({ orderId, onSuccess }: AddProductDialogProps) 
                 .then(setNcms)
                 .catch(err => {
                     console.error("Failed to fetch NCMs", err);
-                    toast.error("Erro ao carregar lista de NCMs");
+                    toast.error("Erro ao puxar lista de NCMs.", {
+                        description: "Fale com o administrador ou tente mais tarde."
+                    });
                 });
         }
     }, [open]);
@@ -92,7 +94,9 @@ export function AddProductDialog({ orderId, onSuccess }: AddProductDialogProps) 
             onSuccess();
         } catch (error) {
             console.error(error);
-            toast.error("Erro ao adicionar produto.");
+            toast.error("Ocorreu um erro ao salvar o Produto.", {
+                description: "Verifique os dados numéricos (ex: NCM Inexistente ou peso negativo)."
+            });
         } finally {
             setLoading(false);
         }

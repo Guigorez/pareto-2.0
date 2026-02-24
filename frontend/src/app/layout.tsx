@@ -31,6 +31,8 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { UserProvider } from "@/context/UserContext";
 import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
+import { CommandPalette } from "@/components/CommandPalette";
+import { AssistantChatbox } from "@/components/AssistantChatbox";
 import { cn } from "@/lib/utils";
 
 export default function RootLayout({
@@ -57,6 +59,8 @@ export default function RootLayout({
                 <MainLayoutWrapper>
                   {children}
                 </MainLayoutWrapper>
+                <CommandPalette />
+                <AssistantChatbox />
                 <Toaster />
               </UserProvider>
             </SidebarProvider>

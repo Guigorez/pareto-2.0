@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { AlertCircle, Loader2, ArrowRight, Lock, Mail } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
 
 export default function LoginPage() {
     const router = useRouter()
@@ -30,6 +31,9 @@ export default function LoginPage() {
 
         if (authError) {
             setError(authError.message || 'Erro ao realizar login. Verifique suas credenciais.')
+            toast.error(authError.message || 'Erro de autenticação.', {
+                description: 'Verifique suas credenciais e tente novamente.'
+            })
             setLoading(false)
         } else {
             // Redirect handled by callbackURL, but just in case
@@ -76,7 +80,9 @@ export default function LoginPage() {
                             <button
                                 type="button"
                                 className="text-xs font-semibold text-primary hover:underline underline-offset-4"
-                                onClick={() => alert('Entre em contato com o administrador para resetar sua senha.')}
+                                onClick={() => toast.info('Recuperação de Senha', {
+                                    description: 'Entre em contato com o administrador de TI para resetar suas credenciais.',
+                                })}
                             >
                                 Esqueceu a senha?
                             </button>

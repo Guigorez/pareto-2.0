@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { PurchaseOrder, deleteOrder } from '@/api/purchase';
 import { cn } from '@/lib/utils';
 import { Package, Box, Weight, Plus, MoreVertical, Edit2, Trash2 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 
 interface Props {

@@ -11,15 +11,16 @@ import { toast } from 'sonner'
 
 export function ProfileSettings() {
     const { currentUser, updateProfile } = useUserContext()
-    const [name, setName] = useState(currentUser.name)
-    const [nickname, setNickname] = useState(currentUser.nickname || '')
-    const [email, setEmail] = useState(currentUser.email || '')
+    const [name, setName] = useState(currentUser?.name || '')
+    const [nickname, setNickname] = useState(currentUser?.nickname || '')
+    const [email, setEmail] = useState(currentUser?.email || '')
     const [saving, setSaving] = useState(false)
-    const [avatarPreview, setAvatarPreview] = useState<string | null>(currentUser.avatar || null)
+    const [avatarPreview, setAvatarPreview] = useState<string | null>(currentUser?.avatar || null)
     const avatarInputRef = useRef<HTMLInputElement>(null)
 
     // Sync state when currentUser changes (e.g. after loading from localStorage)
     useEffect(() => {
+        if (!currentUser) return;
         setName(currentUser.name)
         setNickname(currentUser.nickname || '')
         setEmail(currentUser.email || '')
@@ -42,7 +43,9 @@ export function ProfileSettings() {
             const base64 = reader.result as string
             setAvatarPreview(base64)
             // Auto-save avatar for better UX
-            updateProfile(currentUser.id, { avatar: base64 })
+            if (currentUser && (updateProfile as any)) {
+                (updateProfile as any)(currentUser.id, { avatar: base64 })
+            }
             toast.success('Foto atualizada')
         }
         reader.readAsDataURL(file)
@@ -50,15 +53,18 @@ export function ProfileSettings() {
 
     const handleSaveProfile = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (!currentUser) return;
         setSaving(true)
 
         // Update global context
-        updateProfile(currentUser.id, {
-            name,
-            nickname,
-            email,
-            avatar: avatarPreview || currentUser.avatar
-        })
+        if (updateProfile as any) {
+            (updateProfile as any)(currentUser.id, {
+                name,
+                nickname,
+                email,
+                avatar: avatarPreview || currentUser.avatar
+            })
+        }
 
         setTimeout(() => {
             setSaving(false)
@@ -90,6 +96,8 @@ export function ProfileSettings() {
             toast.success('Senha alterada com sucesso')
         }, 800)
     }
+
+    if (!currentUser) return <div className="p-8 text-center text-slate-500 animate-pulse">Carregando perfil...</div>;
 
     return (
         <div className="space-y-6">

@@ -67,6 +67,33 @@ app.add_middleware(
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from fastapi.exceptions import RequestValidationError
+from sqlalchemy.exc import SQLAlchemyError
+
+@app.exception_handler(SQLAlchemyError)
+async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
+    print(f"Database Exception on {request.url.path}: {exc}")
+    import traceback
+    traceback.print_exc()
+    
+    response = JSONResponse(
+        status_code=500,
+        content={"message": "Erro de banco de dados", "detail": str(exc), "path": request.url.path},
+    )
+    response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
+    response.headers["Access-Control-Allow-Credentials"] = "true"
+    return response
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    response = JSONResponse(
+        status_code=422,
+        content={"message": "Erro de validação", "detail": exc.errors(), "path": request.url.path},
+    )
+    response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
+    response.headers["Access-Control-Allow-Credentials"] = "true"
+    return response
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     print(f"Global Exception on {request.url.path}: {exc}")
@@ -106,6 +133,11 @@ from app.modules.config.router import router as config_router
 from app.modules.purchase.router import router as purchase_router
 from app.modules.purchase.router_operation import router as operation_router
 from app.modules.auth.router_roles import router as roles_router
+from app.modules.search.router import router as search_router
+from app.modules.assistant.router import router as assistant_router
+from app.modules.reports.router import router as reports_router
+from app.modules.notifications.router import router as notifications_router
+from app.modules.forecasting.router import router as forecasting_router
 
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
 app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])
@@ -118,6 +150,11 @@ app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["T
 app.include_router(refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"])
 app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles & Permissions"])
 app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
+app.include_router(search_router, prefix=f"{settings.API_V1_STR}/search", tags=["Search"])
+app.include_router(assistant_router, prefix=f"{settings.API_V1_STR}/assistant", tags=["Assistant"])
+app.include_router(reports_router, prefix=f"{settings.API_V1_STR}/reports", tags=["Reports"])
+app.include_router(notifications_router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
+app.include_router(forecasting_router, prefix=f"{settings.API_V1_STR}/forecast", tags=["Forecast"])
 
 
 @app.get("/")

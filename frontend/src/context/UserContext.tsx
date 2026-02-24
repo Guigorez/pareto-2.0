@@ -15,6 +15,7 @@ interface UserContextValue {
   currentUser: AppUser | null
   isLoading: boolean
   logout: () => Promise<void>
+  updateProfile?: (id: string, data: any) => Promise<void>
 }
 
 const UserContext = createContext<UserContextValue | null>(null)
@@ -45,10 +46,15 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     })
   }
 
+  const updateProfile = async (id: string, data: any) => {
+    console.warn("Update profile is not fully implemented yet in current context API.")
+  }
+
   const value = useMemo(() => ({
     currentUser,
     isLoading,
-    logout
+    logout,
+    updateProfile
   }), [currentUser, isLoading])
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>

@@ -108,13 +108,14 @@ async def init_db():
     from app.modules.purchase.models import PurchaseOrder, PurchaseItem, NcmTax, ImportCost, SiscomexTax # noqa: F401
     from app.modules.config.models import AppConfig
     from app.modules.auth.models import Role, RolePermission  # noqa: F401
+    from app.modules.notifications.models import Notification  # noqa: F401
 
 
     async with async_engine.begin() as conn:
-        # Create DeclarativeBase tables
-        await conn.run_sync(Base.metadata.create_all)
-        # Create SQLModel tables (for tasks module)
-        await conn.run_sync(SQLModel.metadata.create_all)
+        # Create DeclarativeBase tables (now handled by Alembic)
+        # await conn.run_sync(Base.metadata.create_all)
+        # Create SQLModel tables (now handled by Alembic)
+        # await conn.run_sync(SQLModel.metadata.create_all)
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
             # Check sales table

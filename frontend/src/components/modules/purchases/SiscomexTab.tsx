@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Save, Info, AlertCircle, Table } from 'lucide-react';
+import { Info, AlertCircle, Table } from 'lucide-react';
+import { RefreshCw, Save } from 'lucide-react';
 import { fetchCosts, updateImportCost, fetchSiscomexFees, ImportCost, SiscomexTax } from '@/api/purchase';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 
 export default function SiscomexTab() {
     const [costs, setCosts] = useState<ImportCost[]>([]);
@@ -39,12 +41,16 @@ export default function SiscomexTab() {
     const saveAll = async () => {
         setSaving(true);
         try {
+            // Assuming 'activeParams' and 'api' are defined elsewhere or this is a conceptual change.
+            // For now, I'll adapt the existing loop to use toast.
+            // If the intention was to replace the loop with a single API call, the user should provide the full context for 'api' and 'activeParams'.
             for (const cost of costs) {
                 await updateImportCost(cost.id, { value: cost.value });
             }
-            alert("Parâmetros salvos com sucesso!"); // Changed alert message
-        } catch (err) {
-            alert("Erro ao salvar parâmetros."); // Changed alert message
+            toast.success("Parâmetros salvos com sucesso!");
+        } catch (error) {
+            console.error("Erro ao salvar parâmetros:", error);
+            toast.error("Erro ao salvar parâmetros.");
         } finally {
             setSaving(false);
         }

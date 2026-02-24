@@ -1,0 +1,81 @@
+src/app/finance/page.tsx(9,26): error TS2307: Cannot find module '@/components/ui/skeleton' or its corresponding type declarations.
+src/app/sales/goals/page.tsx(192,45): error TS2322: Type '{ value: number; className: string; indicatorColor: string; }' is not assignable to type 'IntrinsicAttributes & Omit<ProgressProps & RefAttributes<HTMLDivElement>, "ref"> & { indicatorClassName?: string | undefined; } & RefAttributes<...>'.
+  Property 'indicatorColor' does not exist on type 'IntrinsicAttributes & Omit<ProgressProps & RefAttributes<HTMLDivElement>, "ref"> & { indicatorClassName?: string | undefined; } & RefAttributes<...>'.
+src/app/tasks/page.tsx(58,51): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(69,26): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(70,37): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(71,28): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(72,30): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(197,95): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(557,37): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(561,13): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(566,13): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(571,48): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(576,60): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(582,20): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(588,20): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(596,55): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(605,87): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(609,100): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(640,13): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(641,13): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(649,20): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(656,39): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(669,22): error TS18047: 'currentUser' is possibly 'null'.
+src/app/tasks/page.tsx(703,33): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(13,26): error TS2339: Property 'updateProfile' does not exist on type 'UserContextValue'.
+src/components/modules/config/ProfileSettings.tsx(14,38): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(15,46): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(16,40): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(18,71): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(23,17): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(24,21): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(25,18): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(26,26): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(45,27): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(56,23): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(60,38): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(116,41): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(136,90): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(137,137): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/config/ProfileSettings.tsx(139,80): error TS18047: 'currentUser' is possibly 'null'.
+src/components/modules/finance/CategoryList.tsx(112,41): error TS2322: Type 'string' is not assignable to type 'number'.
+src/components/modules/finance/CategoryManager.tsx(120,45): error TS2322: Type 'string' is not assignable to type 'number'.
+src/components/modules/purchases/AddProductDialog.tsx(50,9): error TS1117: An object literal cannot have multiple properties with the same name.
+src/components/modules/purchases/AddProductDialog.tsx(92,17): error TS1117: An object literal cannot have multiple properties with the same name.
+src/components/modules/purchases/OperationsList.tsx(129,82): error TS2322: Type '{ children: Element; value: string; "aria-label": string; size: string; }' is not assignable to type 'IntrinsicAttributes & Omit<ToggleGroupItemProps & RefAttributes<HTMLButtonElement>, "ref"> & VariantProps<...> & RefAttributes<...>'.
+  Property 'size' does not exist on type 'IntrinsicAttributes & Omit<ToggleGroupItemProps & RefAttributes<HTMLButtonElement>, "ref"> & VariantProps<...> & RefAttributes<...>'.
+src/components/modules/purchases/OperationsList.tsx(132,82): error TS2322: Type '{ children: Element; value: string; "aria-label": string; size: string; }' is not assignable to type 'IntrinsicAttributes & Omit<ToggleGroupItemProps & RefAttributes<HTMLButtonElement>, "ref"> & VariantProps<...> & RefAttributes<...>'.
+  Property 'size' does not exist on type 'IntrinsicAttributes & Omit<ToggleGroupItemProps & RefAttributes<HTMLButtonElement>, "ref"> & VariantProps<...> & RefAttributes<...>'.
+src/components/modules/refunds/RefundsReasonChart.tsx(32,29): error TS2322: Type '{ value: number; className: string; indicatorColor: string; }' is not assignable to type 'IntrinsicAttributes & Omit<ProgressProps & RefAttributes<HTMLDivElement>, "ref"> & { indicatorClassName?: string | undefined; } & RefAttributes<...>'.
+  Property 'indicatorColor' does not exist on type 'IntrinsicAttributes & Omit<ProgressProps & RefAttributes<HTMLDivElement>, "ref"> & { indicatorClassName?: string | undefined; } & RefAttributes<...>'.
+src/components/modules/sales/buyer/BuyerMap.tsx(5,70): error TS7016: Could not find a declaration file for module 'react-simple-maps'. 'C:/Users/clara/OneDrive/Documentos/Pareto ERP/frontend/node_modules/react-simple-maps/dist/index.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/react-simple-maps` if it exists or add a new declaration (.d.ts) file containing `declare module 'react-simple-maps';`
+src/components/modules/sales/buyer/BuyerMap.tsx(58,29): error TS7031: Binding element 'geographies' implicitly has an 'any' type.
+src/components/modules/sales/buyer/BuyerMap.tsx(59,46): error TS7006: Parameter 'geo' implicitly has an 'any' type.
+src/components/modules/sales/buyer/Demographics.tsx(59,37): error TS2322: Type '(value: number) => string' is not assignable to type 'Formatter<number, NameType> & ((value: number, name: NameType, item: Payload<number, NameType>, index: number, payload: Payload<number, NameType>[]) => ReactNode | [...])'.
+  Type '(value: number) => string' is not assignable to type 'Formatter<number, NameType>'.
+    Types of parameters 'value' and 'value' are incompatible.
+      Type 'number | undefined' is not assignable to type 'number'.
+        Type 'undefined' is not assignable to type 'number'.
+src/components/modules/tasks/BoardView.tsx(259,36): error TS2345: Argument of type 'string' is not assignable to parameter of type 'TaskStatus'.
+src/components/modules/tasks/BoardView.tsx(319,67): error TS2345: Argument of type 'string' is not assignable to parameter of type 'TaskStatus'.
+src/components/modules/tasks/BoardView.tsx(461,15): error TS2739: Type '{ id: TaskStatus; title: string; }' is missing the following properties from type 'ColumnData': order, created_at, updated_at
+src/components/modules/tasks/BoardView.tsx(470,9): error TS2552: Cannot find name 'setColumns'. Did you mean 'columns'?
+src/components/modules/tasks/BoardView.tsx(470,20): error TS7006: Parameter 'prev' implicitly has an 'any' type.
+src/components/modules/tasks/BoardView.tsx(629,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'TaskStatus'.
+src/components/modules/tasks/TeamSchedule.tsx(117,50): error TS2339: Property '_end' does not exist on type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]'.
+src/components/modules/tasks/TeamSchedule.tsx(117,78): error TS2339: Property '_start' does not exist on type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]'.
+src/components/modules/tasks/TeamSchedule.tsx(121,30): error TS2345: Argument of type '{ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; }' is not assignable to parameter of type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]'.
+  Type '{ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; startDate: string; ... 13 more ...; recurrence?: string | undefined; }' is missing the following properties from type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]': length, pop, push, concat, and 35 more.
+src/components/modules/tasks/TeamSchedule.tsx(127,28): error TS2322: Type '{ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; }' is not assignable to type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]'.
+  Type '{ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; startDate: string; ... 13 more ...; recurrence?: string | undefined; }' is missing the following properties from type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]': length, pop, push, concat, and 35 more.
+src/components/modules/tasks/TeamSchedule.tsx(286,63): error TS2339: Property 'id' does not exist on type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]'.
+src/components/modules/tasks/TeamSchedule.tsx(290,66): error TS2339: Property '_kind' does not exist on type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]'.
+src/components/modules/tasks/TeamSchedule.tsx(291,81): error TS2339: Property '_event' does not exist on type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]'.
+src/components/modules/tasks/TeamSchedule.tsx(294,71): error TS2345: Argument of type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]' is not assignable to parameter of type 'Task'.
+  Type '({ _start: Date; _end: Date; _kind: "task"; id: string; title: string; description?: string | undefined; status: TaskStatus; priority: TaskPriority; ... 14 more ...; recurrence?: string | undefined; } | { ...; })[]' is missing the following properties from type 'Task': id, title, status, priority, and 4 more.
+src/components/ui/toggle-group.tsx(25,17): error TS2339: Property 'variant' does not exist on type '(Omit<ToggleGroupSingleProps & RefAttributes<HTMLDivElement>, "ref"> | Omit<ToggleGroupMultipleProps & RefAttributes<...>, "ref">) & VariantProps<...>'.
+src/components/ui/toggle-group.tsx(25,26): error TS2339: Property 'size' does not exist on type '(Omit<ToggleGroupSingleProps & RefAttributes<HTMLDivElement>, "ref"> | Omit<ToggleGroupMultipleProps & RefAttributes<...>, "ref">) & VariantProps<...>'.
+src/components/ui/toggle-group.tsx(43,27): error TS2339: Property 'variant' does not exist on type 'Omit<ToggleGroupItemProps & RefAttributes<HTMLButtonElement>, "ref"> & VariantProps<any>'.
+src/components/ui/toggle-group.tsx(43,36): error TS2339: Property 'size' does not exist on type 'Omit<ToggleGroupItemProps & RefAttributes<HTMLButtonElement>, "ref"> & VariantProps<any>'.

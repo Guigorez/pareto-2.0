@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DollarSign, TrendingUp, TrendingDown, Clock, AlertCircle } from "lucide-react";
 import { startOfMonth, endOfMonth, isBefore, isAfter } from "date-fns";
 import { useMemo } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+
 
 export default function FinanceDashboardPage() {
     const today = new Date();
@@ -50,9 +50,9 @@ export default function FinanceDashboardPage() {
         return (
             <div className="p-8 space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-32 rounded-xl" />)}
+                    {[1, 2, 3, 4].map(i => <div key={i} className="h-32 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />)}
                 </div>
-                <Skeleton className="h-[400px] rounded-xl" />
+                <div className="h-[400px] rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
             </div>
         );
     }

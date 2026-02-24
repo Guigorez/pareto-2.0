@@ -22,6 +22,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function OperationsList() {
     const router = useRouter();
@@ -53,7 +54,9 @@ export default function OperationsList() {
             setOperations(data);
         } catch (error) {
             console.error(error);
-            toast.error('Erro ao carregar operações');
+            toast.error('Erro ao carregar operações', {
+                description: "Não foi possível carregar as operações. Tente novamente mais tarde."
+            });
         } finally {
             setLoading(false);
         }
@@ -69,7 +72,9 @@ export default function OperationsList() {
             loadOperations();
         } catch (error) {
             console.error(error);
-            toast.error('Erro ao criar operação');
+            toast.error('Erro ao criar operação', {
+                description: "Não foi possível criar a operação. Verifique o nome e tente novamente."
+            });
         }
     }
 
@@ -83,7 +88,9 @@ export default function OperationsList() {
             loadOperations();
         } catch (error) {
             console.error(error);
-            toast.error('Erro ao atualizar operação');
+            toast.error('Erro ao atualizar operação', {
+                description: "Não foi possível atualizar a operação. Tente novamente."
+            });
         }
     }
 
@@ -113,7 +120,27 @@ export default function OperationsList() {
     };
 
     if (loading) {
-        return <div className="flex justify-center p-8"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;
+        return (
+            <div className="space-y-6">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <Skeleton className="h-8 w-[250px] mb-2" />
+                        <Skeleton className="h-4 w-[350px]" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Skeleton className="h-10 w-[100px] rounded-lg" />
+                        <Skeleton className="h-10 w-[120px] rounded-lg" />
+                    </div>
+                </div>
+
+                {/* Fallback do Grid de Cards/Operations */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <Skeleton className="h-[180px] w-full rounded-xl" />
+                    <Skeleton className="h-[180px] w-full rounded-xl" />
+                    <Skeleton className="h-[180px] w-full rounded-xl" />
+                </div>
+            </div>
+        );
     }
 
     return (

@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils"
 
 export default function TasksPage() {
     const searchParams = useSearchParams()
-    const { currentUser } = useUserContext()
+    const { currentUser } = useUserContext() as any
     const { data: roles } = useRoles()
     const view = searchParams.get('tab') || 'schedule'
 

@@ -49,7 +49,9 @@ export function OperationOverview({ operationId }: Props) {
             }
         } catch (error) {
             console.error(error);
-            toast.error('Erro ao carregar operação');
+            toast.error('Erro ao carregar operação', {
+                description: 'Verifique a conexão ou recarregue a página.'
+            });
         } finally {
             setLoading(false);
         }
@@ -88,7 +90,9 @@ export function OperationOverview({ operationId }: Props) {
             }
         } catch (error) {
             console.error(error);
-            toast.error('Erro ao criar contêiner');
+            toast.error('Erro ao criar contêiner', {
+                description: 'Falha de comunicação com o servidor de compras.'
+            });
         }
     }
 

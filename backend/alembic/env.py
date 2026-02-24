@@ -1,16 +1,9 @@
 from logging.config import fileConfig
 
+from sqlalchemy import engine_from_config
+from sqlalchemy import pool
+
 from alembic import context
-
-# Import Base and Settings
-from app.core.database import Base, sqlite_url
-from app.core.database import engine as db_engine
-from app.modules.auth import models  # noqa
-
-# Import Models to register in metadata
-from app.modules.finance import models  # noqa
-from app.modules.sales import models  # noqa
-from app.modules.purchase import models  # noqa
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -21,9 +14,27 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app.core.database import Base
+
+from app.modules.auth.models import *
+from app.modules.config.models import *
+from app.modules.finance.models import *
+from app.modules.inventory.models import *
+from app.modules.purchase.models import *
+from app.modules.refunds.models import *
+from app.modules.sales.models import *
+from app.modules.tasks.models import *
+
 target_metadata = Base.metadata
+
+# other values from the config, defined by the needs of env.py,
+# can be acquired:
+# my_important_option = config.get_main_option("my_important_option")
+# ... etc.
 
 
 def run_migrations_offline() -> None:
@@ -38,7 +49,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = sqlite_url  # Use the constructed SQL Server URL
+    url = config.get_main_option("sqlalchemy.url")
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -57,16 +68,16 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
-    # Use the engine from database.py or create a new one from config
-    # Since database.py already handles the complex ODBC connection string, let's use that logic
-    # But Alembic usually wants its own connection logic.
-    # We can use the connection string from database.py
-
-    # We can pass the engine directly if using connect()
-    connectable = db_engine
+    connectable = engine_from_config(
+        config.get_section(config.config_ini_section, {}),
+        prefix="sqlalchemy.",
+        poolclass=pool.NullPool,
+    )
 
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(
+            connection=connection, target_metadata=target_metadata
+        )
 
         with context.begin_transaction():
             context.run_migrations()

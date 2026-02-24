@@ -189,7 +189,7 @@ function CommandCenter({ period }: { period: string }) {
                                         <Progress
                                             value={Math.min(p.progress_pct, 100)}
                                             className="h-2 flex-1"
-                                            indicatorColor={
+                                            indicatorClassName={
                                                 p.progress_pct >= 100 ? 'bg-emerald-500' :
                                                     p.progress_pct >= 70 ? 'bg-amber-500' : 'bg-red-500'
                                             }

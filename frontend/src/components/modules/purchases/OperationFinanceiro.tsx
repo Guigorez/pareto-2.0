@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ImportOperation, getOperation, updateOperation } from '@/api/purchase';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, DollarSign, Factory, Ship } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 
 interface Props {
@@ -55,10 +56,13 @@ export function OperationFinanceiro({ operationId }: Props) {
                     date_nacionalizacao: dateNacRef.current ? new Date(dateNacRef.current).toISOString() : null
                 });
                 setOperation(op);
-                toast.success('Percentuais financeiros salvos com sucesso!');
+                toast.success("Financeiro atualizado com sucesso");
+                loadData(); // Reloads after success
             } catch (error) {
                 console.error(error);
-                toast.error('Erro ao salvar percentuais financeiros');
+                toast.error("Erro ao salvar operação", {
+                    description: "Não foi possível atualizar os dados financeiros."
+                });
             } finally {
                 window.dispatchEvent(new CustomEvent('operation-saving-status', { detail: false }));
             }
@@ -79,7 +83,9 @@ export function OperationFinanceiro({ operationId }: Props) {
             if (data.date_nacionalizacao) setDateNacionalizacao(data.date_nacionalizacao.split('T')[0]);
         } catch (error) {
             console.error(error);
-            toast.error('Erro ao carregar dados financeiros');
+            toast.error("Erro ao carregar os dados", {
+                description: "Tente novamente ou recarregue a página."
+            });
         } finally {
             setLoading(false);
         }
@@ -87,8 +93,13 @@ export function OperationFinanceiro({ operationId }: Props) {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-[300px]">
-                <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+            <div className="space-y-6 pt-4 animate-in fade-in">
+                <div className="grid gap-6 md:grid-cols-3">
+                    <Skeleton className="h-[180px] w-full rounded-xl" />
+                    <Skeleton className="h-[180px] w-full rounded-xl" />
+                    <Skeleton className="h-[180px] w-full rounded-xl" />
+                </div>
+                <Skeleton className="h-[300px] w-full rounded-xl mt-6" />
             </div>
         );
     }

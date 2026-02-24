@@ -6,11 +6,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Loader2, Save } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { getDefinitiveCosts, upsertDefinitiveCosts, DefinitiveCost } from '@/api/purchase';
+import { getDefinitiveCosts, upsertDefinitiveCosts, DefinitiveCost, ImportOperation } from '@/api/purchase';
+import { CostWaterfallChart } from './CostWaterfallChart';
 
 interface Props {
     operationId: number;
+    operation?: ImportOperation;
 }
 
 const fmt = (v: number) =>
@@ -60,7 +63,7 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
     );
 }
 
-export function OperationPrecoDefinitivo({ operationId }: Props) {
+export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
     const [data, setData] = useState<DefinitiveCost | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -117,8 +120,16 @@ export function OperationPrecoDefinitivo({ operationId }: Props) {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-[300px]">
-                <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+            <div className="space-y-6 pt-4 animate-in fade-in">
+                <Skeleton className="h-20 w-full rounded-xl" />
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    <Skeleton className="h-[300px] w-full rounded-xl" />
+                    <Skeleton className="h-[300px] w-full rounded-xl" />
+                    <div className="space-y-6">
+                        <Skeleton className="h-[140px] w-full rounded-xl" />
+                        <Skeleton className="h-[140px] w-full rounded-xl" />
+                    </div>
+                </div>
             </div>
         );
     }
@@ -136,6 +147,11 @@ export function OperationPrecoDefinitivo({ operationId }: Props) {
 
     return (
         <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+            {/* Gráfico Cascata (Waterfall) */}
+            {operation && (
+                <CostWaterfallChart definitiveCost={data} operation={operation} />
+            )}
+
             {/* Grand Total */}
             <Card className="border-emerald-200 bg-emerald-50/30 shadow-sm">
                 <CardContent className="py-4 flex items-center justify-between">

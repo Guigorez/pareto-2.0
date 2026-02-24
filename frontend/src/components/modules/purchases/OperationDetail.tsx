@@ -18,6 +18,7 @@ import { OperationPrecoDefinitivo } from './OperationPrecoDefinitivo';
 import { OperationArquivos } from './OperationArquivos';
 import { updateOrder, deleteOrder } from '@/api/purchase';
 import { Trash2 } from 'lucide-react';
+import { OperationPdfButtons } from './OperationPdfButtons';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -141,6 +142,15 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
     return (
         <div className="space-y-6">
             <div className="w-full">
+                {/* PDF Download Buttons — always visible at top */}
+                {operation && (
+                    <div className="flex justify-end mb-2">
+                        <OperationPdfButtons
+                            operationId={operation.id!}
+                            operationName={operation.name}
+                        />
+                    </div>
+                )}
                 {initialTab === 'premissas' && (
                     <div className="space-y-4 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -264,7 +274,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
 
                 {initialTab === 'preco-definitivo' && (
                     <div className="pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <OperationPrecoDefinitivo operationId={operationId} />
+                        <OperationPrecoDefinitivo operationId={operationId} operation={operation} />
                     </div>
                 )}
 
