@@ -65,7 +65,7 @@ class BetterAuthMiddleware(BaseHTTPMiddleware):
             print(f"[AUTH_MIDDLEWARE] ERRO FATAL: {type(e).__name__}: {str(e)}")
             return self.add_cors_headers(JSONResponse(
                 status_code=500,
-                content={"detail": f"Erro interno ao validar autenticação: {str(e)}"},
+                content={"detail": "Erro interno ao validar autenticação."},
             ))
 
         response = await call_next(request)
