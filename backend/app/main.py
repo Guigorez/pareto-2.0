@@ -78,7 +78,7 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
     
     response = JSONResponse(
         status_code=500,
-        content={"message": "Erro de banco de dados", "detail": str(exc), "path": request.url.path},
+        content={"message": "Erro de banco de dados", "detail": "Ocorreu um erro interno. Consulte o administrador.", "path": request.url.path},
     )
     response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
     response.headers["Access-Control-Allow-Credentials"] = "true"
@@ -102,7 +102,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     
     response = JSONResponse(
         status_code=500,
-        content={"message": f"Erro interno: {str(exc)}", "path": request.url.path},
+        content={"message": "Erro interno do servidor", "detail": "Ocorreu um erro inesperado.", "path": request.url.path},
     )
     # Manual CORS for error responses
     response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
