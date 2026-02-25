@@ -13,6 +13,10 @@ import { useSearchParams } from "next/navigation"
 // Import Strategy Sheet
 import { ProductStrategySheet } from "@/components/modules/sales/inventory/ProductStrategySheet"
 import { InventoryAnalyticsDashboard } from "@/components/modules/inventory/analytics/InventoryAnalyticsDashboard"
+import { fetchABCXYZAnalysis, ABCXYZProduct } from "@/api/abc-xyz"
+import { ABCXYZMatrix } from "@/components/modules/inventory/ABCXYZMatrix"
+import { ABCXYZTable } from "@/components/modules/inventory/ABCXYZTable"
+import { useEffect } from "react"
 import {
     Table,
     TableBody,
@@ -63,6 +67,21 @@ export default function InventoryPage() {
     // State for Sheet
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
     const [isSheetOpen, setIsSheetOpen] = useState(false)
+
+    // ABC/XYZ State
+    const [abcXyzData, setAbcXyzData] = useState<ABCXYZProduct[]>([])
+    const [isAbcXyzLoading, setIsAbcXyzLoading] = useState(false)
+    const [abcXyzFilter, setAbcXyzFilter] = useState<{ abc: string | null; xyz: string | null }>({ abc: null, xyz: null })
+
+    useEffect(() => {
+        if (activeTab === 'abc-xyz') {
+            setIsAbcXyzLoading(true)
+            fetchABCXYZAnalysis()
+                .then(setAbcXyzData)
+                .catch(console.error)
+                .finally(() => setIsAbcXyzLoading(false))
+        }
+    }, [activeTab])
 
     // Transformation & Logic
     const PRODUCTS_SORTED = (inventoryItems || []).map((item) => {
@@ -380,6 +399,47 @@ export default function InventoryPage() {
                             </TableBody>
                         </Table>
                     </div>
+                </TabsContent>
+
+                {/* Tab 3: ABC/XYZ Content */}
+                <TabsContent value="abc-xyz" className="space-y-6 animate-in fade-in-50 duration-500">
+                    <div className="flex items-center justify-between px-1">
+                        <div>
+                            <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Matriz Estratégica ABC/XYZ</h3>
+                            <p className="text-sm text-slate-500 dark:text-slate-400">Classificação por faturamento (ABC) e previsibilidade de demanda (XYZ).</p>
+                        </div>
+                    </div>
+
+                    {isAbcXyzLoading ? (
+                        <div className="h-64 flex items-center justify-center">
+                            <span className="text-sm text-slate-500">Calculando matriz de inteligência...</span>
+                        </div>
+                    ) : (
+                        <div className="space-y-8">
+                            <ABCXYZMatrix
+                                data={abcXyzData}
+                                onFilterChange={(abc, xyz) => setAbcXyzFilter({ abc, xyz })}
+                                activeFilters={abcXyzFilter}
+                            />
+
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <h4 className="text-md font-bold text-slate-800 dark:text-slate-200 uppercase tracking-tighter">
+                                        {abcXyzFilter.abc ? `Produtos ${abcXyzFilter.abc}${abcXyzFilter.xyz}` : "Todos os Produtos Analisados"}
+                                    </h4>
+                                    {abcXyzFilter.abc && (
+                                        <button
+                                            onClick={() => setAbcXyzFilter({ abc: null, xyz: null })}
+                                            className="text-xs font-bold text-blue-600 hover:underline"
+                                        >
+                                            Limpar Filtro
+                                        </button>
+                                    )}
+                                </div>
+                                <ABCXYZTable data={abcXyzData} filter={abcXyzFilter} />
+                            </div>
+                        </div>
+                    )}
                 </TabsContent>
             </Tabs>
 

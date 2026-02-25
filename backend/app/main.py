@@ -139,6 +139,9 @@ from app.modules.reports.router import router as reports_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.forecasting.router import router as forecasting_router
 from app.modules.home.router import router as home_router
+from app.modules.sales.margin_router import router as margin_router
+from app.modules.purchase.repurchase_router import router as repurchase_router
+from app.modules.inventory.abc_xyz_router import router as abc_xyz_router
 
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
 app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])
@@ -157,6 +160,9 @@ app.include_router(reports_router, prefix=f"{settings.API_V1_STR}/reports", tags
 app.include_router(notifications_router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
 app.include_router(forecasting_router, prefix=f"{settings.API_V1_STR}/forecast", tags=["Forecast"])
 app.include_router(home_router, prefix=f"{settings.API_V1_STR}/home", tags=["Home Dashboard"])
+app.include_router(margin_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales Margin"])
+app.include_router(repurchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Repurchase suggestions"])
+app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory Analytics"])
 
 @app.get("/")
 async def root():

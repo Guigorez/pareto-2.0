@@ -1,0 +1,29 @@
+from datetime import date
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, Query
+from sqlmodel import Session
+
+from app.core.database import get_session
+from app.modules.sales.schemas import ProductMarginAnalysis
+from app.modules.sales.margin_service import MarginAnalyticsService
+
+router = APIRouter()
+
+@router.get("/margin-analysis", response_model=List[ProductMarginAnalysis])
+def get_margin_analysis(
+    start_date: Optional[date] = Query(None, description="Data inicial (Opcional, ex: 2024-01-01)"),
+    end_date: Optional[date] = Query(None, description="Data final (Opcional, ex: 2024-12-31)"),
+    session: Session = Depends(get_session),
+):
+    """
+    Retorna a tabela de Margem Real por Produto.
+    Cruza o custo CIF médio (das operações de importação) com a média dos preços de venda reais no período.
+    Classifica os produtos em Quadrantes da Matriz de Decisão.
+    """
+    results = MarginAnalyticsService.calculate_margin_analysis(
+        session=session,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    return results

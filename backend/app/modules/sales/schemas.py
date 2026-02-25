@@ -184,3 +184,15 @@ class GoalContextResponse(BaseModel):
     previous_year: int
     previous_month: int
     products: List[GoalContextProduct]
+
+
+class ProductMarginAnalysis(BaseModel):
+    product_name: str
+    sku: Optional[str] = None
+    avg_cif_cost: float
+    avg_sale_price: float
+    margin_brl: float
+    margin_percent: float
+    volume_sold: int
+    total_revenue: float
+    category_quadrant: str  # "Stars", "Cash Cows", "Question Marks", "Dogs"

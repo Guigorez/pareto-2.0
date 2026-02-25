@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 const tabs = [
     { name: "Visão Geral", href: "/sales" },
     { name: "Metas", href: "/sales/goals" },
+    { name: "Margem Real", href: "/sales/margin" },
     { name: "Reembolsos", href: "/sales/refunds" },
     { name: "Estoque", href: "/sales/inventory" },
     { name: "Concorrência", href: "/sales/competition" },

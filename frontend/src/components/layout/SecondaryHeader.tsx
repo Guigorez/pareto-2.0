@@ -206,19 +206,39 @@ export function SecondaryHeader() {
         )
     }
 
-    // Purchases list view — title + create button
+    // Purchases list view — tabs + actions
     if (isPurchases) {
-
+        const PURCHASES_TABS = [
+            { id: 'operacoes', label: 'Operações', href: '/purchases' },
+            { id: 'repurchase', label: 'Recompra', href: '/purchases/repurchase' },
+            { id: 'taxes', label: 'Impostos', href: '/purchases/taxes' },
+        ];
 
         return (
             <div className={cn(
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-6 transition-all duration-300 left-0",
                 isCollapsed ? "md:left-20" : "md:left-[280px]"
             )}>
-                <div className="flex items-center gap-4">
-                    <span className="text-sm font-bold text-[#1e2952] dark:text-blue-400 tracking-widest opacity-80 uppercase">
-                        Operações de Importação
-                    </span>
+                <div className="flex items-center gap-8 h-full">
+                    <div className="flex items-center gap-6 h-full">
+                        {PURCHASES_TABS.map((tab) => {
+                            const isActive = tab.href === pathname;
+                            return (
+                                <button
+                                    key={tab.id}
+                                    onClick={() => router.push(tab.href)}
+                                    className={cn(
+                                        "h-full px-1 text-sm font-medium transition-all duration-200 relative",
+                                        isActive
+                                            ? "text-blue-600 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-blue-600"
+                                            : "text-slate-400 hover:text-slate-600"
+                                    )}
+                                >
+                                    {tab.label}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -335,6 +355,17 @@ export function SecondaryHeader() {
                                     )}
                                 >
                                     Analytics
+                                </button>
+                                <button
+                                    onClick={() => handleTabChange('abc-xyz')}
+                                    className={cn(
+                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        currentActiveTab === 'abc-xyz'
+                                            ? "text-primary border-b-2 border-primary"
+                                            : "text-slate-400 hover:text-slate-600"
+                                    )}
+                                >
+                                    ABC/XYZ
                                 </button>
                             </>
                         )}
