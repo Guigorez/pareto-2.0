@@ -7,9 +7,9 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
-import { Tabs, TabsContent } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
-import { useSearchParams } from "next/navigation"
+import { useSearchParams, useRouter } from "next/navigation"
 // Import Strategy Sheet
 import { ProductStrategySheet } from "@/components/modules/sales/inventory/ProductStrategySheet"
 import { InventoryAnalyticsDashboard } from "@/components/modules/inventory/analytics/InventoryAnalyticsDashboard"
@@ -61,12 +61,17 @@ import { useInventory } from "@/hooks/use-inventory"
 
 export default function InventoryPage() {
     const searchParams = useSearchParams()
+    const router = useRouter()
     const activeTab = searchParams.get('tab') || 'catalog'
     const { data: inventoryItems, isLoading, error } = useInventory(500)
 
     // State for Sheet
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
     const [isSheetOpen, setIsSheetOpen] = useState(false)
+
+    // Filters State
+    const [requireAttention, setRequireAttention] = useState<boolean>(false)
+    const [searchTerm, setSearchTerm] = useState<string>("")
 
     // ABC/XYZ State
     const [abcXyzData, setAbcXyzData] = useState<ABCXYZProduct[]>([])
@@ -130,6 +135,27 @@ export default function InventoryPage() {
     const totalMarginPotential = products.reduce((acc, p) => acc + (p.stock * (p.price - p.cost)), 0)
     const globalGmroi = totalStockValue > 0 ? totalMarginPotential / totalStockValue : 0
 
+    // --- 2.5 Filters Application ---
+    const filteredProducts = products.filter(product => {
+        // Text Search
+        if (searchTerm) {
+            const term = searchTerm.toLowerCase()
+            if (!product.name.toLowerCase().includes(term) && !product.sku.toLowerCase().includes(term)) {
+                return false
+            }
+        }
+
+        // Require Attention Toggle
+        if (requireAttention) {
+            const dailyCoverage = product.dailySales > 0 ? (product.stock / product.dailySales) : 999
+            if (dailyCoverage >= product.leadTime && product.stock > 0) {
+                return false // Oculta os saudáveis se o toggle estiver ativo
+            }
+        }
+
+        return true
+    })
+
     // --- 3. Chart Data Preparation ---
     // ABC Chart Data
     const abcData = [
@@ -152,31 +178,59 @@ export default function InventoryPage() {
         setIsSheetOpen(true)
     }
 
+    const handleTabChange = (value: string) => {
+        router.push(`/sales/inventory?tab=${value}`)
+    }
+
     if (isLoading) return <div className="p-8 text-center">Carregando estoque...</div>
     if (error) return <div className="p-8 text-center text-red-500">Erro ao carregar estoque. Verifique a conexão.</div>
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
+
+            {/* Title & Tabs Navigation */}
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Inventário & Estratégia</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Gerencie produtos, portfólio e avalie a saúde operacional do estoque.</p>
+                </div>
+
+                <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full md:w-auto">
+                    <TabsList className="bg-slate-100/80 dark:bg-slate-800/80 p-1 rounded-xl h-auto">
+                        <TabsTrigger
+                            value="catalog"
+                            className="rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all"
+                        >
+                            Catálogo
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="analytics"
+                            className="rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all"
+                        >
+                            Visão Geral
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="abc-xyz"
+                            className="rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all"
+                        >
+                            Matriz Estratégica
+                        </TabsTrigger>
+                    </TabsList>
+                </Tabs>
+            </div>
 
 
-            {/* Tabs Interface */}
+            {/* Tabs Content Sections */}
             <Tabs value={activeTab} className="space-y-6">
 
                 {/* Tab 1: Analytics Content */}
                 <TabsContent value="analytics" className="space-y-6 animate-in fade-in-50 duration-500">
-                    <div className="flex items-center justify-between px-1">
-                        <div>
-                            <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Análise Estratégica</h3>
-                            <p className="text-sm text-slate-500 dark:text-slate-400">Visão avançada da saúde e rentabilidade do seu estoque.</p>
-                        </div>
-                    </div>
-
                     {/* Advanced Analytics Dashboard (GMROI, Sell-Through, etc.) */}
                     <InventoryAnalyticsDashboard />
 
                     <div className="grid gap-6 md:grid-cols-2">
                         {/* ABC Analysis */}
-                        <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm transition-shadow hover:shadow-md">
+                        <Card className="bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 shadow-sm rounded-xl overflow-hidden">
                             <CardHeader className="border-b border-slate-50 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/20 py-4">
                                 <CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Distribuição de Valor (Curva ABC)</CardTitle>
                             </CardHeader>
@@ -198,7 +252,7 @@ export default function InventoryPage() {
                         </Card>
 
                         {/* Opportunity Matrix */}
-                        <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm transition-shadow hover:shadow-md">
+                        <Card className="bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 shadow-sm rounded-xl overflow-hidden">
                             <CardHeader className="border-b border-slate-50 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/20 py-4">
                                 <CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Matriz de Oportunidade (Giro x Margem)</CardTitle>
                             </CardHeader>
@@ -222,112 +276,128 @@ export default function InventoryPage() {
 
                 {/* Tab 2: Catalog Content */}
                 <TabsContent value="catalog" className="space-y-6 animate-in fade-in-50 duration-500">
-                    <div className="grid gap-6 md:grid-cols-4">
-                        <Card className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 transition-all duration-300 p-1 relative overflow-hidden">
-                            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
-                                <CardTitle className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Catálogo</CardTitle>
-                                <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400">
+                    <div className="grid gap-4 md:grid-cols-4">
+                        <Card className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/60 dark:border-slate-800 p-5 shadow-sm">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Catálogo Ativo</span>
+                                <div className="p-1.5 rounded-md bg-blue-50 dark:bg-blue-900/20 text-blue-500">
                                     <BoxSelect className="w-4 h-4" />
                                 </div>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{totalSkus}</div>
-                                <p className="text-xs text-slate-400 mt-1 uppercase font-medium">SKUS ATIVOS</p>
-                            </CardContent>
+                            </div>
+                            <div className="mt-3">
+                                <span className="text-2xl font-black text-slate-800 dark:text-slate-100">{totalSkus}</span>
+                                <span className="text-[10px] text-slate-400 font-bold uppercase ml-2">SKUs</span>
+                            </div>
                         </Card>
 
-                        <Card className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 transition-all duration-300 p-1 relative overflow-hidden">
-                            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
-                                <CardTitle className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Volume Total</CardTitle>
-                                <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400">
+                        <Card className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/60 dark:border-slate-800 p-5 shadow-sm">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Volume Físico</span>
+                                <div className="p-1.5 rounded-md bg-emerald-50 dark:bg-emerald-900/20 text-emerald-500">
                                     <Boxes className="w-4 h-4" />
                                 </div>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{totalStockUnits}</div>
-                                <p className="text-xs text-slate-400 mt-1 uppercase font-medium">UNIDADES DISPONÍVEIS</p>
-                            </CardContent>
+                            </div>
+                            <div className="mt-3">
+                                <span className="text-2xl font-black text-slate-800 dark:text-slate-100">{new Intl.NumberFormat('pt-BR').format(totalStockUnits)}</span>
+                                <span className="text-[10px] text-slate-400 font-bold uppercase ml-2">UNID.</span>
+                            </div>
                         </Card>
 
-                        <Card className="group bg-slate-900 dark:bg-slate-950 rounded-xl border-none shadow-xl p-1 relative overflow-hidden">
-                            <div className="absolute top-0 right-0 -mt-2 -mr-2 w-16 h-16 bg-emerald-500/10 rounded-full blur-xl"></div>
-                            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
-                                <CardTitle className="text-xs font-bold text-slate-400 uppercase tracking-wider">Valor em Estoque</CardTitle>
-                                <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
+                        <Card className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/60 dark:border-slate-800 p-5 shadow-sm relative overflow-hidden">
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-sky-50 dark:bg-sky-900/10 rounded-full blur-3xl -mr-10 -mt-10" />
+                            <div className="relative z-10 flex items-center justify-between">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Capital Imobilizado</span>
+                                <div className="p-1.5 rounded-md bg-sky-50 dark:bg-sky-900/20 text-sky-500">
                                     <Wallet className="w-4 h-4" />
                                 </div>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold text-white mb-1">
-                                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalStockValue)}
+                            </div>
+                            <div className="relative z-10 mt-3 flex flex-col md:flex-row md:items-baseline md:gap-3">
+                                <span className="text-2xl font-black text-slate-800 dark:text-slate-100">
+                                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(totalStockValue)}
+                                </span>
+                                <div className="text-[10px] text-slate-400 font-bold uppercase flex items-center gap-1 mt-1 md:mt-0">
+                                    GMROI <span className="text-sky-600 dark:text-sky-400">{globalGmroi.toFixed(1)}x</span>
                                 </div>
-                                <div className="flex items-center gap-2 mt-1">
-                                    <Badge variant="outline" className="text-[10px] h-5 py-0 px-2 font-bold text-emerald-400 border-emerald-500/30 bg-emerald-500/5 uppercase tracking-tighter">
-                                        GMROI {globalGmroi.toFixed(1)}x
-                                    </Badge>
-                                    <span className="text-[10px] text-slate-500 uppercase font-bold tracking-tight">CUSTO MÉDIO</span>
-                                </div>
-                            </CardContent>
+                            </div>
                         </Card>
 
-                        <Card className={cn("group rounded-xl transition-all duration-300 p-1 relative overflow-hidden",
+                        <Card className={cn("bg-white dark:bg-slate-900 rounded-xl border shadow-sm p-5",
                             outOfStockItems > 0
-                                ? "bg-rose-50/50 dark:bg-rose-900/10 border-rose-100 dark:border-rose-900/30 shadow-sm"
-                                : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+                                ? "border-rose-200 dark:border-rose-900/40"
+                                : "border-slate-200/60 dark:border-slate-800"
                         )}>
-                            {outOfStockItems > 0 && <div className="absolute top-4 right-4 h-2 w-2 rounded-full bg-rose-600 animate-pulse shadow-[0_0_10px_rgba(225,29,72,0.5)]" />}
-                            <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
-                                <CardTitle className={cn("text-xs font-semibold uppercase tracking-wider",
-                                    outOfStockItems > 0 ? "text-rose-500" : "text-slate-500"
-                                )}>Ruptura</CardTitle>
-                                <div className={cn("p-2 rounded-lg",
-                                    outOfStockItems > 0 ? "bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400" : "bg-slate-50 dark:bg-slate-800 text-slate-400"
+                            <div className="flex items-center justify-between">
+                                <span className={cn("text-xs font-bold uppercase tracking-wider",
+                                    outOfStockItems > 0 ? "text-rose-500" : "text-slate-400"
+                                )}>Ruptura (Estoque Zero)</span>
+                                <div className={cn("p-1.5 rounded-md",
+                                    outOfStockItems > 0 ? "bg-rose-50 dark:bg-rose-900/20 text-rose-500" : "bg-slate-50 text-slate-400"
                                 )}>
                                     <AlertCircle className="w-4 h-4" />
                                 </div>
-                            </CardHeader>
-                            <CardContent>
-                                <div className={cn("text-2xl font-bold",
-                                    outOfStockItems > 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-white"
-                                )}>{outOfStockItems}</div>
-                                <p className={cn("text-xs mt-1 uppercase font-medium",
-                                    outOfStockItems > 0 ? "text-rose-500/70" : "text-slate-400"
-                                )}>ITENS ZERADOS</p>
-                            </CardContent>
+                            </div>
+                            <div className="mt-3">
+                                <span className={cn("text-2xl font-black",
+                                    outOfStockItems > 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-800"
+                                )}>{outOfStockItems}</span>
+                                <span className={cn("text-[10px] font-bold uppercase ml-2",
+                                    outOfStockItems > 0 ? "text-rose-400" : "text-slate-400"
+                                )}>ITENS</span>
+                            </div>
                         </Card>
                     </div>
                     {/* Toolbar */}
-                    <div className="flex flex-col md:flex-row md:items-center justify-end gap-3 px-1">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mt-8 mb-4">
+                        <div className="flex items-center gap-3">
+                            <h2 className="text-lg font-bold text-slate-800 dark:text-white tracking-tight">Portfólio de Produtos</h2>
+                        </div>
                         <div className="flex items-center gap-3">
                             <div className="relative w-full md:w-80">
-                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                                 <Input
-                                    placeholder="Buscar por nome, SKU ou categoria..."
-                                    className="pl-9 h-10 bg-white border-slate-200 focus-visible:ring-blue-500 rounded-lg shadow-sm"
+                                    placeholder="Buscar por nome ou SKU..."
+                                    className="pl-9 bg-white border-slate-200/60 focus-visible:ring-blue-500 rounded-lg shadow-sm font-medium"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
                                 />
                             </div>
 
-                            <div className="flex items-center space-x-2 bg-white px-3 h-10 rounded-lg border border-slate-200 shadow-sm">
-                                <Label htmlFor="available-mode" className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Em Estoque</Label>
-                                <Switch id="available-mode" />
+                            <div
+                                className={cn(
+                                    "flex items-center space-x-2 px-3 py-2 rounded-lg border shadow-sm cursor-pointer transition-colors",
+                                    requireAttention ? "bg-rose-50 border-rose-200/60" : "bg-white border-slate-200/60 hover:bg-slate-50"
+                                )}
+                                onClick={() => setRequireAttention(!requireAttention)}
+                            >
+                                <Label htmlFor="available-mode" className={cn("text-xs font-bold cursor-pointer",
+                                    requireAttention ? "text-rose-600" : "text-slate-600"
+                                )}>
+                                    Requer Atenção
+                                </Label>
+                                <Switch
+                                    id="available-mode"
+                                    checked={requireAttention}
+                                    onCheckedChange={setRequireAttention}
+                                    className={requireAttention ? "data-[state=checked]:bg-rose-500" : ""}
+                                />
                             </div>
                         </div>
                     </div>
 
                     {/* Enhanced Table */}
-                    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm transition-all">
+                    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/60 dark:border-slate-800 shadow-sm overflow-hidden">
                         <Table>
                             <TableHeader>
-                                <TableRow className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 hover:bg-transparent transition-none">
-                                    <TableHead className="py-4 px-6 font-bold text-[10px] uppercase text-slate-500 tracking-wider">Produto</TableHead>
-                                    <TableHead className="py-4 px-4 font-bold text-[10px] uppercase text-slate-500 tracking-wider text-center">Curva</TableHead>
-                                    <TableHead className="py-4 px-4 font-bold text-[10px] uppercase text-slate-500 tracking-wider">Cobertura</TableHead>
-                                    <TableHead className="py-4 px-4 font-bold text-[10px] uppercase text-slate-500 tracking-wider">Status</TableHead>
-                                    <TableHead className="py-4 px-6 font-bold text-[10px] uppercase text-slate-500 tracking-wider text-right">Valor Custo</TableHead>
+                                <TableRow className="bg-slate-50/60 dark:bg-slate-800/20 hover:bg-transparent border-b border-slate-100 dark:border-slate-800">
+                                    <TableHead className="py-3 px-6 font-bold text-[10px] uppercase text-slate-500 tracking-widest w-1/3">Produto & SKU</TableHead>
+                                    <TableHead className="py-3 px-4 font-bold text-[10px] uppercase text-slate-500 tracking-widest text-center">Saúde</TableHead>
+                                    <TableHead className="py-3 px-4 font-bold text-[10px] uppercase text-slate-500 tracking-widest text-center">Curva</TableHead>
+                                    <TableHead className="py-3 px-4 font-bold text-[10px] uppercase text-slate-500 tracking-widest text-right">Saldo Físico</TableHead>
+                                    <TableHead className="py-3 px-6 font-bold text-[10px] uppercase text-slate-500 tracking-widest text-right">Imobilizado</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {products.map((product) => {
+                                {filteredProducts.map((product) => {
                                     const dailyCoverage = product.dailySales > 0 ? (product.stock / product.dailySales) : 999
                                     let coverageStatus: 'healthy' | 'risk' | 'overstock' = 'healthy'
                                     if (dailyCoverage < product.leadTime) coverageStatus = 'risk'
@@ -336,66 +406,89 @@ export default function InventoryPage() {
                                     return (
                                         <TableRow
                                             key={product.id}
-                                            className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors group cursor-pointer"
+                                            className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors group cursor-pointer"
                                             onClick={() => handleProductClick(product)}
                                         >
-                                            <TableCell className="py-4 px-6">
-                                                <div className="font-bold text-slate-900 dark:text-slate-100 text-sm group-hover:text-blue-600 transition-colors">{product.name}</div>
-                                                <div className="flex items-center gap-2 mt-1">
-                                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                                                        SKU-{product.sku}
-                                                    </span>
+                                            <TableCell className="py-4 px-6 align-top">
+                                                <div className="font-semibold text-slate-800 dark:text-slate-200 text-sm group-hover:text-blue-600 transition-colors line-clamp-2 pr-2">{product.name}</div>
+                                                <div className="text-xs text-slate-400 mt-1 font-medium font-mono">
+                                                    SKU: {product.sku}
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="py-4 px-4 text-center">
-                                                <span className={cn(
-                                                    "inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border shadow-sm",
-                                                    product.abc === 'A' ? "bg-emerald-100/50 text-emerald-700 border-emerald-200" :
-                                                        product.abc === 'B' ? "bg-amber-100/50 text-amber-700 border-amber-200" :
-                                                            "bg-slate-100 text-slate-600 border-slate-200"
+
+                                            {/* Cobertura / Status Logístico */}
+                                            <TableCell className="py-4 px-4 text-center align-top">
+                                                {coverageStatus === 'risk' || product.stock === 0 ? (
+                                                    <div className="flex flex-col items-center">
+                                                        <span className="text-sm font-bold text-rose-600 flex items-center gap-1">
+                                                            {product.stock === 0 ? "Ruptura" : "Alto Risco"} <AlertTriangle className="h-3 w-3" />
+                                                        </span>
+                                                        <span className="text-[10px] text-slate-500 font-medium tracking-tight mt-0.5 whitespace-nowrap">
+                                                            Pede urgência
+                                                        </span>
+                                                    </div>
+                                                ) : coverageStatus === 'overstock' ? (
+                                                    <div className="flex flex-col items-center">
+                                                        <span className="text-sm font-bold text-blue-600">
+                                                            Excesso
+                                                        </span>
+                                                        <span className="text-[10px] text-slate-500 font-medium tracking-tight mt-0.5 whitespace-nowrap">
+                                                            {Math.floor(dailyCoverage)} dias
+                                                        </span>
+                                                    </div>
+                                                ) : (
+                                                    <div className="flex flex-col items-center">
+                                                        <span className="text-sm font-bold text-emerald-600">
+                                                            Equilibrado
+                                                        </span>
+                                                        <span className="text-[10px] text-slate-500 font-medium tracking-tight mt-0.5 whitespace-nowrap">
+                                                            {Math.floor(dailyCoverage)} dias
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </TableCell>
+
+                                            <TableCell className="py-4 px-4 text-center align-middle">
+                                                <div className={cn(
+                                                    "inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-bold leading-none ring-1 ring-inset",
+                                                    product.abc === 'A' ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20" :
+                                                        product.abc === 'B' ? "bg-amber-50 text-amber-700 ring-amber-600/20" :
+                                                            "bg-slate-50 text-slate-700 ring-slate-400/20"
                                                 )}>
                                                     {product.abc}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell className="py-4 px-4">
-                                                <div className="flex items-center gap-2">
-                                                    <span className={cn(
-                                                        "font-bold text-sm",
-                                                        coverageStatus === 'risk' ? "text-rose-600" :
-                                                            coverageStatus === 'overstock' ? "text-blue-600" : "text-slate-700 dark:text-slate-200"
-                                                    )}>
-                                                        {product.dailySales > 0 ? Math.floor(dailyCoverage) + ' dias' : 'Sem Giro'}
-                                                    </span>
-                                                    {coverageStatus === 'risk' && <AlertTriangle className="h-3.5 w-3.5 text-rose-500 animate-pulse" />}
                                                 </div>
-                                                <div className="text-[10px] text-slate-400 font-medium uppercase mt-0.5">Reposição em {product.leadTime}d</div>
                                             </TableCell>
-                                            <TableCell className="py-4 px-4">
-                                                <Badge
-                                                    className={cn(
-                                                        "rounded-full px-3 py-1 text-[10px] font-bold border border-transparent shadow-none",
-                                                        product.stock > 0
-                                                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400"
-                                                            : "bg-rose-50 text-rose-700 dark:bg-rose-900/20 dark:text-rose-400"
-                                                    )}
-                                                >
-                                                    {product.stock > 0 ? (
-                                                        <div className="flex items-center gap-1.5">
-                                                            <div className="w-1 h-1 rounded-full bg-emerald-500" />
-                                                            {product.stock} UN DISPONÍVEIS
-                                                        </div>
-                                                    ) : "ESGOTADO"}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="py-4 px-6 text-right">
-                                                <div className="font-bold text-slate-900 dark:text-white text-sm">
-                                                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(product.stock * product.cost)}
+
+                                            <TableCell className="py-4 px-4 text-right align-top">
+                                                <div className={cn("text-base font-bold",
+                                                    product.stock === 0 ? "text-slate-300" : "text-slate-700"
+                                                )}>
+                                                    {new Intl.NumberFormat('pt-BR').format(product.stock)}<span className="text-xs text-slate-400 ml-0.5">un</span>
                                                 </div>
-                                                <div className="text-[10px] text-slate-400 font-medium uppercase mt-0.5">Investimento total</div>
+                                            </TableCell>
+
+                                            <TableCell className="py-4 px-6 text-right align-top">
+                                                <div className="font-bold text-slate-800 dark:text-slate-100 text-[15px] tracking-tight">
+                                                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(product.stock * product.cost)}
+                                                </div>
+                                                {product.stock > 0 && (
+                                                    <div className="text-[10px] text-slate-400 font-medium uppercase mt-0.5 tracking-wider">
+                                                        Custo da Carga
+                                                    </div>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     )
                                 })}
+                                {filteredProducts.length === 0 && (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="h-32 text-center text-slate-500">
+                                            {requireAttention
+                                                ? "Excelente! Nenhum produto detectado com risco de ruptura."
+                                                : "Nenhum produto encontrado na busca."}
+                                        </TableCell>
+                                    </TableRow>
+                                )}
                             </TableBody>
                         </Table>
                     </div>

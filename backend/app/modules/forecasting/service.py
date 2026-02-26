@@ -113,14 +113,16 @@ async def _get_sku_sales_series(sku: str, db: AsyncSession) -> pd.Series:
     return series
 
 
-async def _get_current_stock(sku: str, db: AsyncSession) -> float:
-    """Get current inventory quantity for a SKU."""
+async def _get_current_stock(sku: str, db: AsyncSession) -> tuple[float, str]:
+    """Get current inventory quantity and product name for a SKU."""
     result = await db.execute(
-        text("SELECT quantity FROM inventory WHERE TRIM(LOWER(sku)) = TRIM(LOWER(:sku)) LIMIT 1"),
+        text("SELECT quantity, product_name FROM inventory WHERE TRIM(LOWER(sku)) = TRIM(LOWER(:sku)) LIMIT 1"),
         {"sku": sku},
     )
     row = result.fetchone()
-    return float(row[0]) if row else 0.0
+    if row:
+        return float(row[0]), row[1] or ""
+    return 0.0, ""
 
 
 async def _list_skus_with_sales(db: AsyncSession, limit: int = 200) -> list[str]:
@@ -350,11 +352,12 @@ async def get_sku_forecast(sku: str, db: AsyncSession) -> dict:
     """
     # Load data
     series = await _get_sku_sales_series(sku, db)
-    current_stock = await _get_current_stock(sku, db)
+    current_stock, product_name = await _get_current_stock(sku, db)
 
     if series.empty:
         return {
             "sku": sku,
+            "product_name": product_name,
             "error": "no_data",
             "message": f"Nenhuma venda encontrada para o SKU '{sku}'.",
             "current_stock": current_stock,
@@ -409,6 +412,7 @@ async def get_sku_forecast(sku: str, db: AsyncSession) -> dict:
 
     return {
         "sku": sku,
+        "product_name": product_name,
         "current_stock": current_stock,
         "data_points": result["data_points"],
         "model_type": result["model_type"],
@@ -442,6 +446,7 @@ async def get_top_risk_skus(db: AsyncSession, limit: int = 10) -> list[dict]:
             days = stockout.get("days_until_stockout")
             risks.append({
                 "sku": sku,
+                "product_name": forecast.get("product_name", ""),
                 "current_stock": forecast["current_stock"],
                 "forecast_30d": forecast["totals"]["forecast_30d"],
                 "days_until_stockout": days,

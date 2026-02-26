@@ -112,10 +112,8 @@ async def init_db():
 
 
     async with async_engine.begin() as conn:
-        # Create DeclarativeBase tables (now handled by Alembic)
-        # await conn.run_sync(Base.metadata.create_all)
-        # Create SQLModel tables (now handled by Alembic)
-        # await conn.run_sync(SQLModel.metadata.create_all)
+        # Create SQLModel tables (registered above)
+        await conn.run_sync(SQLModel.metadata.create_all)
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
             # Check sales table

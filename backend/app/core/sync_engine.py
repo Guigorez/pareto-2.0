@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_async_session, read_erp_polars
 from app.modules.sales.models import DailySummary, Sale
 from app.modules.inventory.models import Inventory, InventoryHistory
+from app.modules.inventory.cost_overrides import get_cost_for_sku
 
 # Structured logger for sync operations
 log = structlog.get_logger("sync")
@@ -169,7 +170,7 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame) -> int:
                 "barcode": record["barcode"],
                 "quantity": float(record["quantity"] or 0),
                 "reserved": float(record["reserved"] or 0),
-                "cost_price": float(record["cost_price"] or 0),
+                "cost_price": get_cost_for_sku(record["sku"], float(record["cost_price"] or 0)),
                 "synced_at": now
             }
         )
@@ -282,6 +283,32 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
     count = 0
     
     for record in records:
+        # Process items to apply cost overrides and recalculate total_cost
+        items_raw = record["items"]
+        total_cost = 0.0
+        processed_items = []
+        
+        try:
+            items_list = json.loads(items_raw) if isinstance(items_raw, str) else items_raw
+            if items_list:
+                for item in items_list:
+                    sku = item.get("code")
+                    qty = float(item.get("quantity") or 0)
+                    # Apply override
+                    actual_cost = get_cost_for_sku(sku, float(item.get("cost") or 0))
+                    item["cost"] = actual_cost
+                    total_cost += (actual_cost * qty)
+                    processed_items.append(item)
+                
+                items_json = json.dumps(processed_items)
+            else:
+                items_json = "[]"
+                total_cost = float(record["total_cost"] or 0)
+        except Exception as e:
+            log.warning("sales_sync_item_process_error", error=str(e), order_id=record["erp_order_id"])
+            items_json = items_raw if isinstance(items_raw, str) else "[]"
+            total_cost = float(record["total_cost"] or 0)
+
         # Use SQLite/Postgres compatible upsert
         # SQLite: INSERT OR REPLACE
         # Postgres: ON CONFLICT DO UPDATE
@@ -308,9 +335,9 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
                 "channel": record["channel"],
                 "status": record["status"],
                 "total_value": float(record["total_value"] or 0),
-                "total_cost": float(record["total_cost"] or 0),
+                "total_cost": total_cost,
                 "items_count": int(record["items_count"] or 0),
-                "items": record["items"] or "[]",
+                "items": items_json,
                 "uf": record.get("uf"),
                 "city": record.get("city"),
                 "gender": record.get("gender"),

@@ -5,7 +5,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.database import init_db
+from app.core.database import init_db, async_engine
+from sqlmodel import SQLModel
 
 
 @asynccontextmanager
@@ -80,8 +81,11 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
         status_code=500,
         content={"message": "Erro de banco de dados", "detail": str(exc), "path": request.url.path},
     )
+    # Essential CORS for error responses
     response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
     response.headers["Access-Control-Allow-Credentials"] = "true"
+    response.headers["Access-Control-Allow-Methods"] = "*"
+    response.headers["Access-Control-Allow-Headers"] = "*"
     return response
 
 @app.exception_handler(RequestValidationError)
@@ -90,8 +94,11 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         status_code=422,
         content={"message": "Erro de validação", "detail": exc.errors(), "path": request.url.path},
     )
+    # Essential CORS for error responses
     response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
     response.headers["Access-Control-Allow-Credentials"] = "true"
+    response.headers["Access-Control-Allow-Methods"] = "*"
+    response.headers["Access-Control-Allow-Headers"] = "*"
     return response
 
 @app.exception_handler(Exception)
@@ -104,9 +111,11 @@ async def global_exception_handler(request: Request, exc: Exception):
         status_code=500,
         content={"message": f"Erro interno: {str(exc)}", "path": request.url.path},
     )
-    # Manual CORS for error responses
+    # Essential CORS for error responses
     response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
     response.headers["Access-Control-Allow-Credentials"] = "true"
+    response.headers["Access-Control-Allow-Methods"] = "*"
+    response.headers["Access-Control-Allow-Headers"] = "*"
     return response
 
 # 4. Custom timing header (Outermost - for observability)

@@ -38,7 +38,7 @@ async def list_notifications(db: AsyncSession = Depends(get_async_session)):
     ).limit(50)
     result = await db.execute(stmt)
     notifications = result.scalars().all()
-    return {"notifications": [dict(n) for n in notifications], "unread_count": sum(1 for n in notifications if not n.is_read)}
+    return {"notifications": [n.model_dump() for n in notifications], "unread_count": sum(1 for n in notifications if not n.is_read)}
 
 
 @router.post("")

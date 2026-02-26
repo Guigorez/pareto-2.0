@@ -5,6 +5,7 @@ from sqlmodel import Session
 
 from app.core.database import erp_engine
 from app.modules.inventory.schemas import InventoryItem
+from app.modules.inventory.cost_overrides import get_cost_for_sku
 
 
 def get_legacy_inventory(session: Session, limit: int = 100) -> List[InventoryItem]:
@@ -48,7 +49,7 @@ def _get_legacy_inventory_internal(
             barcode=(row["barcode"] or "").strip() or None,
             quantity=float(row["quantity"] or 0),
             reserved=float(row["reserved"] or 0),
-            cost_price=float(row["cost_price"] or 0),
+            cost_price=get_cost_for_sku(row["sku"], float(row["cost_price"] or 0)),
             sales_period=0,  # Placeholder para V1
         )
         inventory_items.append(item)

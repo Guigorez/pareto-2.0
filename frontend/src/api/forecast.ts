@@ -20,6 +20,7 @@ export interface StockoutInfo {
 
 export interface SkuForecast {
     sku: string;
+    product_name: string;
     current_stock: number;
     data_points: number;
     model_type: string;
@@ -37,6 +38,7 @@ export interface SkuForecast {
 
 export interface RiskItem {
     sku: string;
+    product_name: string;
     current_stock: number;
     forecast_30d: number;
     days_until_stockout: number | null;
