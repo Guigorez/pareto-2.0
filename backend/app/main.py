@@ -76,9 +76,10 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
     import traceback
     traceback.print_exc()
     
+    # SECURITY: Do not leak exception details to client
     response = JSONResponse(
         status_code=500,
-        content={"message": "Erro de banco de dados", "detail": str(exc), "path": request.url.path},
+        content={"message": "Erro de banco de dados", "path": request.url.path},
     )
     response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
     response.headers["Access-Control-Allow-Credentials"] = "true"
@@ -100,9 +101,10 @@ async def global_exception_handler(request: Request, exc: Exception):
     import traceback
     traceback.print_exc()
     
+    # SECURITY: Do not leak exception details to client
     response = JSONResponse(
         status_code=500,
-        content={"message": f"Erro interno: {str(exc)}", "path": request.url.path},
+        content={"message": "Erro interno do servidor", "path": request.url.path},
     )
     # Manual CORS for error responses
     response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
