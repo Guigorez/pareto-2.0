@@ -216,11 +216,8 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
     Note: start_date and end_date are Python date objects,
     so they're safely formatted as YYYY-MM-DD strings.
     """
-    # Format dates safely (Python date objects are always YYYY-MM-DD)
-    start_str = start_date.isoformat()
-    end_str = end_date.isoformat()
     
-    query = f"""
+    query = """
     WITH CostBase AS (
         SELECT MATERIAL_ID, MAX(VLR_CUSTO) as VLR_CUSTO
         FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
@@ -264,10 +261,10 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
         LEFT JOIN CostBase c2 ON i2.CODID = c2.MATERIAL_ID
         WHERE i2.PEDIDO = p.PEDIDO
     ) totals
-    WHERE CAST(p.DATA as DATE) BETWEEN '{start_str}' AND '{end_str}'
+    WHERE CAST(p.DATA as DATE) BETWEEN ? AND ?
       AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
     """
-    return read_erp_polars(query)
+    return read_erp_polars(query, (start_date, end_date))
 
 
 async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
