@@ -12,7 +12,7 @@ api.interceptors.response.use(
         if (error.response?.status === 401) {
             // Se a API retornar 401, redireciona para login
             if (typeof window !== 'undefined') {
-                window.location.href = '/login'
+                window.location.replace('/login')
             }
         }
         return Promise.reject(error)

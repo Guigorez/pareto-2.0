@@ -5,7 +5,7 @@ This represents the transport phase from ship to warehouse.
 """
 import sys
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 
 # Ensure backend is in path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -45,8 +45,8 @@ async def seed_transporte_container():
             supplier="Transportadora Global Ltda",
             operation_id=operation.id,
             exchange_rate=5.15,
-            created_at=datetime.utcnow(),
-            updated_at=datetime.utcnow(),
+            created_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc),
         )
         
         session.add(container)

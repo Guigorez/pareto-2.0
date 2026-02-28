@@ -4,6 +4,7 @@ import { AppConfig } from "@/types/config"
 
 export function useAppConfigs() {
     return useQuery<AppConfig[]>({
+        staleTime: 10 * 60 * 1000,
         queryKey: ['app-configs'],
         queryFn: async () => {
             const response = await api.get('/config/')

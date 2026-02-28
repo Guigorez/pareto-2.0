@@ -1,6 +1,6 @@
 import json
 from typing import List, Optional
-from datetime import date, datetime
+from datetime import timezone, date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from fastapi.responses import FileResponse
 import shutil
@@ -156,7 +156,7 @@ async def upload_file(
     file: UploadFile = File(...)
 ):
     # Create unique filename to avoid collisions
-    timestamp = int(datetime.utcnow().timestamp())
+    timestamp = int(datetime.now(timezone.utc).timestamp())
     filename = f"{timestamp}_{file.filename}"
     file_path = UPLOAD_DIR / filename
     

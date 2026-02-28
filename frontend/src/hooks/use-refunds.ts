@@ -42,6 +42,7 @@ export interface RefundOffender {
 
 export function useRefunds(status?: string) {
     return useQuery({
+        staleTime: 2 * 60 * 1000,
         queryKey: ['refunds', status],
         queryFn: async () => {
             const { data } = await api.get<Refund[]>('/refunds', {
@@ -54,6 +55,7 @@ export function useRefunds(status?: string) {
 
 export function useRefundOffenders() {
     return useQuery({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['refunds', 'offenders'],
         queryFn: async () => {
             const { data } = await api.get<RefundOffender[]>('/refunds/analytics/offenders')
@@ -64,6 +66,7 @@ export function useRefundOffenders() {
 
 export function useRefundStats() {
     return useQuery({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['refunds', 'stats'],
         queryFn: async () => {
             const { data } = await api.get<RefundStats>('/refunds/stats')

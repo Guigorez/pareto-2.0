@@ -4,7 +4,7 @@ Task and Calendar Event Router
 FastAPI endpoints for task and calendar event CRUD operations.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -142,7 +142,7 @@ async def lock_task(
         task = await service.update_task(
             db,
             task_id,
-            TaskUpdate(edit_lock_user_id=x_user_id, edit_lock_at=datetime.utcnow()),
+            TaskUpdate(edit_lock_user_id=x_user_id, edit_lock_at=datetime.now(timezone.utc)),
             actor_id=x_user_id,
             actor_team_id=x_team_id,
             actor_role=x_user_role,

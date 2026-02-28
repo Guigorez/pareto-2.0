@@ -16,7 +16,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useQueryClient, useMutation } from "@tanstack/react-query"
-import { useGoalCycles, deleteGoal, useGoalProgress } from "@/hooks/use-sales"
+import { useGoalCycles, useDeleteGoal, useGoalProgress } from "@/hooks/use-sales"
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 
 function CommandCenter({ period }: { period: string }) {
@@ -223,21 +223,16 @@ export default function GoalsDashboardPage() {
 
     const { data: goalCycles, isLoading } = useGoalCycles()
 
-    const deleteMutation = useMutation({
-        mutationFn: (period: string) => deleteGoal(period),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['goal-cycles'] })
-            setGoalToDelete(null)
-        },
-        onSettled: () => {
-            setIsDeleting(false)
-        }
-    })
+    const deleteMutation = useDeleteGoal()
 
     const handleDelete = async () => {
         if (!goalToDelete) return
         setIsDeleting(true)
-        deleteMutation.mutate(goalToDelete.period)
+        deleteMutation.mutate(goalToDelete.period, {
+            onSuccess: () => setGoalToDelete(null),
+            onSettled: () => setIsDeleting(false),
+            onError: () => alert("Erro ao excluir. Tente novamente.")
+        })
     }
 
     const availableMonthsForCreation = useMemo(() => {

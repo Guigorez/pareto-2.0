@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useInventory } from "@/hooks/use-inventory"
-import { useGoalByPeriod, saveGoal, useGoalContext } from "@/hooks/use-sales"
+import { useGoalByPeriod, useSaveGoal, useGoalContext } from "@/hooks/use-sales"
 import { useQueryClient } from "@tanstack/react-query"
 
 interface Product {
@@ -39,6 +39,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
     const { period } = use(params)
     const router = useRouter()
     const queryClient = useQueryClient()
+    const { mutateAsync: saveGoal } = useSaveGoal()
     const { data: inventoryItems, isLoading: inventoryLoading, error: inventoryError } = useInventory(500)
     const { data: savedGoalData, isLoading: goalLoading, error: goalError } = useGoalByPeriod(period)
     const { data: contextData, isLoading: contextLoading } = useGoalContext(period)
@@ -144,7 +145,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
             }))
 
             // Save to DB as draft
-            await saveGoal(period, productsPayload, "draft")
+            await saveGoal({ period, products: productsPayload, status: "draft" })
 
             // Invalidate cache so the weekly page loads fresh data
             await queryClient.invalidateQueries({ queryKey: ['goal'] })

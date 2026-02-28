@@ -25,6 +25,7 @@ export interface RoleCreate {
 
 export function useRoles() {
     return useQuery<Role[]>({
+        staleTime: 10 * 60 * 1000,
         queryKey: ['roles'],
         queryFn: async () => {
             const res = await api.get('/roles/')

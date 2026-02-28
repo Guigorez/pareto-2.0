@@ -5,7 +5,7 @@ CRUD operations for tasks and calendar events using async SQLAlchemy.
 """
 
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 from typing import Any, List, Optional, cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -173,7 +173,7 @@ async def update_task(
     if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams):
         raise PermissionError("Not allowed to edit this task")
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     if _is_lock_active(task, now) and (actor_id is None or task.edit_lock_user_id != actor_id):
         raise RuntimeError("Task is locked by another user")
     
@@ -193,7 +193,7 @@ async def update_task(
     
     # Handle completed_at: set when done, clear when restored
     if new_status == 'done' and old_status != 'done':
-        task.completed_at = datetime.utcnow()
+        task.completed_at = datetime.now(timezone.utc)
     elif new_status != 'done' and old_status == 'done':
         task.completed_at = None
     
@@ -235,7 +235,7 @@ async def delete_task(
     if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams):
         raise PermissionError("Not allowed to delete this task")
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     if _is_lock_active(task, now) and (actor_id is None or task.edit_lock_user_id != actor_id):
         raise RuntimeError("Task is locked by another user")
 
@@ -394,7 +394,7 @@ async def update_event(
     for field, value in update_data.items():
         setattr(event, field, value)
     
-    event.updated_at = datetime.utcnow()
+    event.updated_at = datetime.now(timezone.utc)
     await db.flush()
     await db.refresh(event)
     return event
@@ -446,7 +446,7 @@ async def update_column(
     for field, value in update_data.items():
         setattr(column, field, value)
     
-    column.updated_at = datetime.utcnow()
+    column.updated_at = datetime.now(timezone.utc)
     await db.flush()
     await db.refresh(column)
     return column
@@ -479,7 +479,7 @@ async def cleanup_old_completed_tasks(db: AsyncSession, days: int = 7) -> int:
     Returns:
         Number of deleted tasks
     """
-    cutoff_date = datetime.utcnow() - timedelta(days=days)
+    cutoff_date = datetime.now(timezone.utc) - timedelta(days=days)
     
     # Find tasks completed more than N days ago
     result = await db.execute(
