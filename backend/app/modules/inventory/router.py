@@ -1,13 +1,13 @@
-from datetime import date, timedelta
 import json
-from typing import List, Dict
+from datetime import date, timedelta
+from typing import List
+
 from fastapi import APIRouter, Depends, Query
-from sqlmodel import Session, select, func
-from sqlalchemy import text
+from sqlmodel import Session, func, select
 
 from app.core.database import get_session
 from app.modules.inventory.models import Inventory
-from app.modules.inventory.schemas import InventoryItem, InventoryAnalytics, GlobalKPI
+from app.modules.inventory.schemas import GlobalKPI, InventoryAnalytics, InventoryItem
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.models import Sale
 

@@ -1,8 +1,11 @@
-from datetime import datetime
-from typing import List, Optional, Dict, Sequence, Any
 import json
-from sqlmodel import Session, select, desc
-from app.modules.sales.models import SmartGoal, GoalProduct
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Sequence
+
+from sqlmodel import Session, desc, select
+
+from app.modules.sales.models import GoalProduct, SmartGoal
+
 
 class GoalsService:
     @staticmethod
@@ -101,8 +104,9 @@ class GoalsService:
     @staticmethod
     def get_goal_context(session: Session, year: int, month: int) -> Dict[str, Any]:
         """Calculates previous month sales and goals context."""
-        from datetime import date
         import calendar
+        from datetime import date
+
         from app.modules.sales.analytics_service import AnalyticsService
         
         if month == 1:
@@ -156,7 +160,6 @@ class GoalsService:
                 "success_rate": success_rate
             })
             
-        from typing import Any
         return {
             "year": year,
             "month": month,
@@ -168,10 +171,14 @@ class GoalsService:
     @staticmethod
     def get_goal_progress(session: Session, year: int, month: int) -> Dict[str, Any]:
         """Calculates current month progress crossing goals with real sales."""
-        from datetime import date, datetime
         import calendar
+        from datetime import date, datetime
+
         from app.modules.sales.analytics_service import AnalyticsService
-        from app.modules.sales.period_utils import get_periods_for_month, get_period_number
+        from app.modules.sales.period_utils import (
+            get_period_number,
+            get_periods_for_month,
+        )
         
         # 1. Get the current month goal
         goal = GoalsService.get_goal_by_period(session, year, month)

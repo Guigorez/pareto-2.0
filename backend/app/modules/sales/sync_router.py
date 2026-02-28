@@ -8,12 +8,10 @@ Provides API endpoints for:
 """
 
 import time
-
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from pydantic import BaseModel
 from typing import Literal, Optional
 
-
+from fastapi import APIRouter, BackgroundTasks
+from pydantic import BaseModel
 
 router = APIRouter()
 

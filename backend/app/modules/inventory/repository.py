@@ -4,8 +4,8 @@ from sqlalchemy import text
 from sqlmodel import Session
 
 from app.core.database import erp_engine
-from app.modules.inventory.schemas import InventoryItem
 from app.modules.inventory.cost_overrides import get_cost_for_sku
+from app.modules.inventory.schemas import InventoryItem
 
 
 def get_legacy_inventory(session: Session, limit: int = 100) -> List[InventoryItem]:

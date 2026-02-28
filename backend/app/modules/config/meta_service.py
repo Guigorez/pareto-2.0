@@ -1,5 +1,4 @@
 import polars as pl
-import asyncio
 from app.core.database import read_erp_polars
 
 # Static mapping of tables to modules
@@ -77,12 +76,8 @@ def get_database_schema():
     query_conn = "SELECT @@SERVERNAME as server, DB_NAME() as database_name, SYSTEM_USER as system_user"
 
     try:
-<<<<<<< Updated upstream
         # Execute queries (Polars handles connection pooling via ConnectorX)
         df_cols = read_erp_polars(query_columns)
-=======
-        df = await asyncio.to_thread(read_erp_polars, query)
->>>>>>> Stashed changes
         
         # Guard clause: if no connection or empty DB
         if df_cols.is_empty():

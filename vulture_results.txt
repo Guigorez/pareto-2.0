@@ -1,0 +1,2 @@
+backend/app/core/sync_engine.py:449: unreachable code after 'try' (100% confidence)
+backend/app/modules/inventory/sync_router.py:78: unreachable code after 'try' (100% confidence)

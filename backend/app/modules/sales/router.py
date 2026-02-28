@@ -7,22 +7,23 @@ from sqlmodel import Session, desc, select
 
 from app.core.database import get_session
 from app.modules.sales.analytics_service import AnalyticsService
+from app.modules.sales.goals_service import GoalsService
+from app.modules.sales.integrations.erp_repository import (
+    get_product_channel_performance,
+)
 from app.modules.sales.models import Sale
 from app.modules.sales.schemas import (
+    BuyerProfileMetrics,
     DashboardResponse,
     ElasticityResponse,
+    GoalContextResponse,
     ProductChannelStats,
     ProductPerformance,
     ProductTrendItem,
     SaleBase,
-    BuyerProfileMetrics,
-    GoalContextResponse,
 )
 from app.modules.sales.services import SalesAnalyticsService
 from app.modules.sales.sync_service import SyncService
-from app.modules.sales.goals_service import GoalsService
-from app.modules.sales.integrations.erp_repository import get_product_channel_performance
-
 
 router = APIRouter()
 
@@ -311,7 +312,7 @@ def get_periods_for_month(
     month: int
 ):
     """Retorna os períodos (7 dias) que compõem um mês."""
-    from app.modules.sales.period_utils import get_periods_for_month, get_current_period
+    from app.modules.sales.period_utils import get_current_period, get_periods_for_month
     periods = get_periods_for_month(year, month)
     current = get_current_period()
     return {

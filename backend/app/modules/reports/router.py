@@ -9,16 +9,15 @@ GET /api/v1/reports/operations/{id}/unit-cost    → Custo Unitário
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session
-from app.modules.purchase.models import ImportOperation, PurchaseOrder, PurchaseItem
+from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
 from app.modules.reports.service import (
     generate_operation_summary,
-    generate_proforma_invoice,
     generate_packing_list,
+    generate_proforma_invoice,
     generate_unit_cost,
 )
 

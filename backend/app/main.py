@@ -5,8 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.database import init_db, async_engine
-from sqlmodel import SQLModel
+from app.core.database import init_db
 
 
 @asynccontextmanager
@@ -48,6 +47,7 @@ async def health_check():
 
 # 1. Better Auth Middleware (Inner - Authentication)
 from app.core.auth_middleware import BetterAuthMiddleware
+
 app.add_middleware(BetterAuthMiddleware)
 
 # 2. CORS (Outer - Security Headers)
@@ -66,10 +66,10 @@ app.add_middleware(
 
 # 3. Exception Handling (Global)
 from fastapi import Request
-from fastapi.responses import JSONResponse
-
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
+
 
 @app.exception_handler(SQLAlchemyError)
 async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
@@ -120,6 +120,8 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # 4. Custom timing header (Outermost - for observability)
 import time
+
+
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.time()
@@ -131,26 +133,26 @@ async def add_process_time_header(request: Request, call_next):
 
 # --- ROUTERS ---
 
-from app.modules.finance.router import router as finance_router
-from app.modules.inventory.router import router as inventory_router
-from app.modules.inventory.sync_router import router as inventory_sync_router
-from app.modules.sales.router import router as sales_router
-from app.modules.sales.sync_router import router as sales_sync_router
-from app.modules.tasks.router import router as tasks_router
-from app.modules.refunds.router import router as refunds_router
-from app.modules.config.router import router as config_router
-from app.modules.purchase.router import router as purchase_router
-from app.modules.purchase.router_operation import router as operation_router
-from app.modules.auth.router_roles import router as roles_router
-from app.modules.search.router import router as search_router
 from app.modules.assistant.router import router as assistant_router
-from app.modules.reports.router import router as reports_router
-from app.modules.notifications.router import router as notifications_router
+from app.modules.auth.router_roles import router as roles_router
+from app.modules.config.router import router as config_router
+from app.modules.finance.router import router as finance_router
 from app.modules.forecasting.router import router as forecasting_router
 from app.modules.home.router import router as home_router
-from app.modules.sales.margin_router import router as margin_router
-from app.modules.purchase.repurchase_router import router as repurchase_router
 from app.modules.inventory.abc_xyz_router import router as abc_xyz_router
+from app.modules.inventory.router import router as inventory_router
+from app.modules.inventory.sync_router import router as inventory_sync_router
+from app.modules.notifications.router import router as notifications_router
+from app.modules.purchase.repurchase_router import router as repurchase_router
+from app.modules.purchase.router import router as purchase_router
+from app.modules.purchase.router_operation import router as operation_router
+from app.modules.refunds.router import router as refunds_router
+from app.modules.reports.router import router as reports_router
+from app.modules.sales.margin_router import router as margin_router
+from app.modules.sales.router import router as sales_router
+from app.modules.sales.sync_router import router as sales_sync_router
+from app.modules.search.router import router as search_router
+from app.modules.tasks.router import router as tasks_router
 
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
 app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])

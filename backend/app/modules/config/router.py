@@ -1,6 +1,8 @@
 from typing import List, Optional
+
 from fastapi import APIRouter, Depends
 from sqlmodel import Session, select
+
 from app.core.database import get_session
 from app.modules.config.models import AppConfig
 

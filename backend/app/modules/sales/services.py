@@ -3,9 +3,9 @@ from typing import Optional
 
 from app.modules.sales.schemas import (
     ChannelPerformance,
+    DailyMetricPoint,
     DashboardKPIs,
     DashboardResponse,
-    DailyMetricPoint,
     KPISeries,
 )
 

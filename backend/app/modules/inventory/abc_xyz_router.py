@@ -1,6 +1,7 @@
+from typing import Any, Dict, List
+
 from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session
-from typing import List, Dict, Any
 
 from app.core.database import get_session
 from app.modules.inventory.abc_xyz_service import ABCXYZService

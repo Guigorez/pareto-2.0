@@ -1,20 +1,28 @@
 
 from typing import List, Optional
-from datetime import datetime
+
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy.orm import selectinload, joinedload
-from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 
-from app.modules.purchase.models import (
-    NcmTax, ImportCost, PurchaseOrder, PurchaseItem, SiscomexTax, ImportOperation
-)
 from app.modules.config.models import AppConfig
+from app.modules.purchase.models import (
+    ImportCost,
+    ImportOperation,
+    NcmTax,
+    PurchaseItem,
+    PurchaseOrder,
+    SiscomexTax,
+)
 from app.modules.purchase.schemas import (
-    NcmTaxCreate, NcmTaxUpdate,
-    ImportCostCreate, ImportCostUpdate,
-    PurchaseOrderCreate, PurchaseOrderUpdate,
-    PurchaseItemCreate, PurchaseItemUpdate
+    ImportCostUpdate,
+    NcmTaxCreate,
+    NcmTaxUpdate,
+    PurchaseItemCreate,
+    PurchaseItemUpdate,
+    PurchaseOrderCreate,
+    PurchaseOrderUpdate,
 )
 
 # =============================================================================
@@ -52,6 +60,7 @@ async def update_ncm_tax(db: AsyncSession, ncm_code: str, ncm_data: NcmTaxUpdate
         # We need to import PurchaseItem here to avoid circular dependencies 
         # but since it's already in the module, we just use it.
         from sqlalchemy import update
+
         from .models import PurchaseItem
         await db.execute(
             update(PurchaseItem)
@@ -218,13 +227,11 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
     
     # Handling / Local Costs
     cost_freight_agent = 0.0
-    cost_merchant_marine = 0.0
     cost_storage = 0.0
     cost_li_licensing = 0.0
     cost_li_emission = 0.0
     cost_pro_employment = 0.0
     cost_customs_broker = 0.0
-    cost_national_transport = 0.0
     cost_lisa = 0.0
     cost_inspection = 0.0
     cost_advisory = 0.0
@@ -237,13 +244,11 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
         total_siscomex_val = op.siscomex_value
         
         cost_freight_agent = op.freight_agent_fee
-        cost_merchant_marine = op.merchant_marine_tax
         cost_storage = op.storage_fee
         cost_li_licensing = op.li_licensing_fee
         cost_li_emission = op.li_emission_fee
         cost_pro_employment = op.pro_employment_fund
         cost_customs_broker = op.customs_broker_fee
-        cost_national_transport = op.national_transport_cost
         cost_lisa = op.lisa_reception_fee
         cost_inspection = op.inspection_fee 
         op_icms_rate = op.icms_fixed_cost / 100.0

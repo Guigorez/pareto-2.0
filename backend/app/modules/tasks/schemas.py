@@ -6,8 +6,8 @@ Pydantic schemas for request/response validation.
 
 from datetime import date, datetime
 from typing import List, Optional
-from pydantic import BaseModel, ConfigDict
 
+from pydantic import BaseModel, ConfigDict
 
 # =============================================================================
 # USER SCHEMAS (embedded in tasks)

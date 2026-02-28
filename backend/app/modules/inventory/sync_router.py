@@ -7,15 +7,13 @@ Provides API endpoints for:
 - Inventory sync status
 """
 
-import time
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks
 from pydantic import BaseModel
-
+from sqlalchemy import text
 
 from app.core.database import get_async_session
-from sqlalchemy import text
 
 router = APIRouter()
 
