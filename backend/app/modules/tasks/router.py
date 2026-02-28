@@ -13,9 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_async_session
 from app.modules.tasks import service
 from app.modules.tasks.schemas import (
-    TaskCreate, TaskUpdate, TaskResponse,
-    CalendarEventCreate, CalendarEventUpdate, CalendarEventResponse,
-    BoardColumnCreate, BoardColumnUpdate, BoardColumnResponse
+    BoardColumnCreate,
+    BoardColumnResponse,
+    BoardColumnUpdate,
+    CalendarEventCreate,
+    CalendarEventResponse,
+    CalendarEventUpdate,
+    TaskCreate,
+    TaskUpdate,
 )
 
 router = APIRouter()

@@ -1,15 +1,19 @@
 import json
 from datetime import date
 from typing import List, Optional
+
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select, desc
-from .models import FinancialPosting, PostingStatus, PostingType, FinancialCategory
-from .schemas import PostingCreate, PostingUpdate, CategoryCreate, CategoryUpdate
+from sqlmodel import desc, select
+
+from .models import FinancialCategory, FinancialPosting, PostingStatus, PostingType
+from .schemas import CategoryCreate, CategoryUpdate, PostingCreate, PostingUpdate
+
 
 class FinanceService:
     @staticmethod
     async def create_posting(session: AsyncSession, posting_in: PostingCreate) -> FinancialPosting:
         import uuid
+
         from dateutil.relativedelta import relativedelta
         
         # Check for recurrence

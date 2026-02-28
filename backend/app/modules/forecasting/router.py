@@ -6,7 +6,7 @@ GET /api/v1/forecast/top-risk     → Top 10 SKUs by stockout risk
 POST /api/v1/forecast/alerts      → Scan all SKUs + create notifications
 """
 
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session
@@ -33,9 +33,9 @@ async def generate_alerts(
     Scan all SKUs, create notifications in the database for
     any SKU with stockout predicted in < 30 days.
     """
+
     from app.modules.forecasting.service import _list_skus_with_sales
     from app.modules.notifications.models import Notification
-    from sqlalchemy import select
 
     skus = await _list_skus_with_sales(db, limit=100)
     created = 0

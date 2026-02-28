@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Dict, List, Optional
+from typing import Optional
 
 from sqlmodel import Field, SQLModel, Text
 

@@ -1,13 +1,15 @@
 from datetime import date
-from typing import List, Dict, Optional
-from sqlalchemy import func, desc
-from sqlmodel import Session, select, col
+
+from sqlalchemy import desc, func
+from sqlmodel import Session, select
+
 from app.modules.sales.models import Sale
 from app.modules.sales.schemas import (
-    BuyerProfileMetrics, 
-    StatePerformance, 
-    RegionPerformance
+    BuyerProfileMetrics,
+    RegionPerformance,
+    StatePerformance,
 )
+
 
 class BuyerAnalyticsService:
     @staticmethod

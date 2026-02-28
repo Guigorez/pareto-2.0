@@ -1,17 +1,27 @@
 import json
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, text
-from app.core.database import get_async_session
-from app.modules.purchase.models import ImportOperation, PurchaseOrder, OperationDocument, OperationDefinitiveCost, OperationNote
-from app.modules.purchase.schemas import (
-    ImportOperationBase, ImportOperationUpdate, ImportOperationResponse, PurchaseOrderResponse,
-    OperationNoteCreate, OperationNoteResponse
-)
-from app.modules.notifications.models import Notification
 
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
+from app.core.database import get_async_session
+from app.modules.notifications.models import Notification
+from app.modules.purchase.models import (
+    ImportOperation,
+    OperationDefinitiveCost,
+    OperationDocument,
+    OperationNote,
+    PurchaseOrder,
+)
+from app.modules.purchase.schemas import (
+    ImportOperationBase,
+    ImportOperationResponse,
+    ImportOperationUpdate,
+    OperationNoteCreate,
+    OperationNoteResponse,
+)
 from app.modules.purchase.service import recalculate_order
 
 # Prefix handled in main.py
@@ -115,13 +125,15 @@ async def link_container(operation_id: int, container_id: int, db: AsyncSession 
     return {"ok": True}
 
 
-from fastapi import UploadFile, File as FastAPIFile
-from fastapi.responses import FileResponse
-from pathlib import Path
 import shutil
-from app.modules.purchase.models import OperationDefinitiveCost, OperationDocument
-from app.core.config import settings
 from datetime import datetime
+from pathlib import Path
+
+from fastapi import File as FastAPIFile
+from fastapi import UploadFile
+from fastapi.responses import FileResponse
+
+from app.core.config import settings
 
 PURCHASE_UPLOAD_DIR = Path('uploads/purchase')
 PURCHASE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -263,7 +275,7 @@ async def create_note(
         for u_id in mentioned_users:
             if str(u_id) != str(user_data.get("id")):  # Don't notify the author
                 notif = Notification(
-                    title=f"Nova menção em Operação",
+                    title="Nova menção em Operação",
                     message=f"{user_data.get('name')} mencionou você na operação {op.name}",
                     type="info",
                     entity_type="operation",

@@ -1,14 +1,14 @@
 
 import asyncio
-import sys
 import os
+import sys
 
 # Ensure backend is in path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from app.core.database import async_session_factory
-from app.modules.purchase.models import PurchaseOrder, PurchaseItem, NcmTax, ImportCost
 from app.modules.purchase import service
+
 
 async def seed_data():
     async with async_session_factory() as db:

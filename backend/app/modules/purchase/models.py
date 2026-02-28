@@ -1,8 +1,10 @@
 
-from typing import Optional, List
 from datetime import datetime
-from sqlmodel import SQLModel, Field, Relationship
+from typing import List, Optional
+
 from sqlalchemy import Text
+from sqlmodel import Field, Relationship, SQLModel
+
 
 # --- Premissas / Tax Rules ---
 class NcmTaxBase(SQLModel):

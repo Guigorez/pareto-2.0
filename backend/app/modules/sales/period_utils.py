@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 from typing import TypedDict
 
+
 class PeriodDict(TypedDict):
     number: int
     start: str

@@ -4,9 +4,10 @@ Notification Models
 In-app notifications stored in SQLite.
 """
 
-from typing import Optional
 from datetime import datetime
-from sqlmodel import SQLModel, Field
+from typing import Optional
+
+from sqlmodel import Field, SQLModel
 
 
 class Notification(SQLModel, table=True):
