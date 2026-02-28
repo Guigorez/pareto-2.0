@@ -22,6 +22,12 @@ def get_inventory_analytics(session: Session = Depends(get_session)):
     end_date = date.today()
     start_date = end_date - timedelta(days=30)
     
+    # Simple cache check
+    cache_key = f"inv_analytics_{start_date}_{end_date}"
+    cached_data = AnalyticsService._get_cached(cache_key)
+    if cached_data is not None:
+        return cached_data
+
     # 1. Global Sales Metics (for GMROI)
     # Fast aggregation via SQL
     sales_totals = session.exec(
@@ -143,13 +149,16 @@ def get_inventory_analytics(session: Session = Depends(get_session)):
     if total_daily_sales > 0:
         global_coverage = total_stock_units / total_daily_sales
 
-    return InventoryAnalytics(
+    result = InventoryAnalytics(
         gmroi=GlobalKPI(value=round(gmroi_val, 2), unit="x", status=gmroi_status),
         sell_through_rate=GlobalKPI(value=round(sell_through_val, 1), unit="%", status=sell_through_status),
         opportunity_cost=round(opportunity_cost, 2),
         aging_breakdown={k: round(v, 2) for k, v in aging_breakdown.items()},
         stock_coverage=round(global_coverage, 1)
     )
+
+    AnalyticsService._set_cached(cache_key, result)
+    return result
 
 
 @router.get("/", response_model=List[InventoryItem])

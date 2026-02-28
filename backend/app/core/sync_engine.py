@@ -146,10 +146,22 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame) -> int:
         return 0
         
     records = df.to_dicts()
-    count = 0
     now = datetime.utcnow()
     
+    params_list = []
     for record in records:
+        params_list.append({
+            "material_id": record["material_id"],
+            "product_name": record["product_name"] or "Sem Descrição",
+            "sku": record["sku"],
+            "barcode": record["barcode"],
+            "quantity": float(record["quantity"] or 0),
+            "reserved": float(record["reserved"] or 0),
+            "cost_price": get_cost_for_sku(record["sku"], float(record["cost_price"] or 0)),
+            "synced_at": now
+        })
+
+    if params_list:
         await db.execute(
             text("""
                 INSERT INTO inventory (material_id, product_name, sku, barcode, quantity, reserved, cost_price, synced_at)
@@ -163,20 +175,10 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame) -> int:
                     cost_price = :cost_price,
                     synced_at = :synced_at
             """),
-            {
-                "material_id": record["material_id"],
-                "product_name": record["product_name"] or "Sem Descrição",
-                "sku": record["sku"],
-                "barcode": record["barcode"],
-                "quantity": float(record["quantity"] or 0),
-                "reserved": float(record["reserved"] or 0),
-                "cost_price": get_cost_for_sku(record["sku"], float(record["cost_price"] or 0)),
-                "synced_at": now
-            }
+            params_list
         )
-        count += 1
         
-    return count
+    return len(params_list)
 
 
 async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame):
@@ -280,7 +282,9 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
     
     # Convert to list of dicts
     records = df.to_dicts()
-    count = 0
+    now = datetime.utcnow()
+
+    params_list = []
     
     for record in records:
         # Process items to apply cost overrides and recalculate total_cost
@@ -309,6 +313,23 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
             items_json = items_raw if isinstance(items_raw, str) else "[]"
             total_cost = float(record["total_cost"] or 0)
 
+        params_list.append({
+            "erp_order_id": record["erp_order_id"],
+            "issue_date": record["issue_date"],
+            "channel": record["channel"],
+            "status": record["status"],
+            "total_value": float(record["total_value"] or 0),
+            "total_cost": total_cost,
+            "items_count": int(record["items_count"] or 0),
+            "items": items_json,
+            "uf": record.get("uf"),
+            "city": record.get("city"),
+            "gender": record.get("gender"),
+            "freight_value": float(record.get("freight_value") or 0),
+            "synced_at": now
+        })
+
+    if params_list:
         # Use SQLite/Postgres compatible upsert
         # SQLite: INSERT OR REPLACE
         # Postgres: ON CONFLICT DO UPDATE
@@ -329,25 +350,10 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
                     freight_value = :freight_value,
                     synced_at = :synced_at
             """),
-            {
-                "erp_order_id": record["erp_order_id"],
-                "issue_date": record["issue_date"],
-                "channel": record["channel"],
-                "status": record["status"],
-                "total_value": float(record["total_value"] or 0),
-                "total_cost": total_cost,
-                "items_count": int(record["items_count"] or 0),
-                "items": items_json,
-                "uf": record.get("uf"),
-                "city": record.get("city"),
-                "gender": record.get("gender"),
-                "freight_value": float(record.get("freight_value") or 0),
-                "synced_at": datetime.utcnow()
-            }
+            params_list
         )
-        count += 1
     
-    return count
+    return len(params_list)
 
 
 async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: date):

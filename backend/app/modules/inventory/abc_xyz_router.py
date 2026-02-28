@@ -8,7 +8,7 @@ from app.modules.inventory.abc_xyz_service import ABCXYZService
 router = APIRouter()
 
 @router.get("/abc-xyz-analysis", response_model=List[Dict[str, Any]])
-async def get_abc_xyz_analysis(
+def get_abc_xyz_analysis(
     months: int = Query(6, gt=0, le=24),
     session: Session = Depends(get_session)
 ):
