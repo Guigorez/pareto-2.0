@@ -1,6 +1,7 @@
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import List, Optional
 
 from app.core.database import get_async_session
 from app.modules.purchase.repurchase_service import calculate_repurchase_suggestions

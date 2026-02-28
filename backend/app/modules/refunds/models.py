@@ -1,8 +1,9 @@
 from datetime import datetime
-from typing import Optional
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text
+from sqlalchemy import Column, DateTime, Float, Integer, String, Text
+
 from app.core.database import Base
+
 
 class Refund(Base):
     __tablename__ = "refunds"

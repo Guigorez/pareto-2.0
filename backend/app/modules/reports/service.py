@@ -11,9 +11,11 @@ Uses fpdf2 (pure Python, no system deps, works on Windows).
 """
 
 from __future__ import annotations
-from fpdf import FPDF, XPos, YPos
+
 from datetime import datetime
 from typing import TYPE_CHECKING
+
+from fpdf import FPDF, XPos, YPos
 
 # Avoid circular imports
 if TYPE_CHECKING:

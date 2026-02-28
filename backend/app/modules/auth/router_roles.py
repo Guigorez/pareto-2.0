@@ -8,8 +8,10 @@ from sqlalchemy.orm import selectinload
 from app.core.database import get_db
 from app.modules.auth.models import Role, RolePermission
 from app.modules.auth.schemas import (
-    RoleCreate, RoleUpdate, RoleResponse,
-    PermissionSchema
+    PermissionSchema,
+    RoleCreate,
+    RoleResponse,
+    RoleUpdate,
 )
 
 router = APIRouter()

@@ -3,13 +3,12 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any, Dict, List, Tuple
 
-from sqlmodel import Session, select
 from sqlalchemy import text
+from sqlmodel import Session, select
 
-from app.modules.sales.models import Sale
 from app.modules.config.models import AppConfig
+from app.modules.sales.models import Sale
 from app.modules.sales.schemas import (
-
     ElasticityPoint,
     ElasticityResponse,
     ElasticitySummary,

@@ -11,11 +11,12 @@ Architecture:
 - ERP DB: SQL Server (read-only) via ConnectorX -> Polars DataFrame
 """
 
-from urllib.parse import quote_plus
 from typing import AsyncGenerator
+from urllib.parse import quote_plus
 
 import polars as pl
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
 try:
     from sqlalchemy.orm import registry
     mapper_registry = registry()
@@ -25,7 +26,6 @@ except ImportError:
     Base = declarative_base()
 
 from app.core.config import settings
-
 
 # =============================================================================
 # 1. APP DATABASE - ASYNC ENGINE (CRUD Operations)
@@ -101,14 +101,26 @@ async def init_db():
     """
     # Import SQLModel models to register them with metadata
     from sqlmodel import SQLModel
-    from app.modules.tasks.models import Task, CalendarEvent
-    from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
-    from app.modules.sales.models import Sale, DailySummary, SmartGoal, GoalProduct  # noqa: F401
-    from app.modules.refunds.models import Refund  # noqa: F401
-    from app.modules.purchase.models import PurchaseOrder, PurchaseItem, NcmTax, ImportCost, SiscomexTax, OperationNote # noqa: F401
-    from app.modules.config.models import AppConfig
+
     from app.modules.auth.models import Role, RolePermission  # noqa: F401
+    from app.modules.config.models import AppConfig
+    from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
     from app.modules.notifications.models import Notification  # noqa: F401
+    from app.modules.purchase.models import (  # noqa: F401
+        ImportCost,
+        NcmTax,
+        OperationNote,
+        PurchaseItem,
+        PurchaseOrder,
+        SiscomexTax,
+    )
+    from app.modules.refunds.models import Refund  # noqa: F401
+    from app.modules.sales.models import (  # noqa: F401
+        DailySummary,
+        GoalProduct,
+        Sale,
+        SmartGoal,
+    )
 
 
     async with async_engine.begin() as conn:

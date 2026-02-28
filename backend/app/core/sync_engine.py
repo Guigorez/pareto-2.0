@@ -10,8 +10,8 @@ Modes:
 - Full: Complete day synchronization
 """
 
-import json
 import asyncio
+import json
 from datetime import date, datetime, timedelta
 from typing import Literal
 
@@ -21,8 +21,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session, read_erp_polars
-from app.modules.sales.models import DailySummary, Sale
-from app.modules.inventory.models import Inventory, InventoryHistory
 from app.modules.inventory.cost_overrides import get_cost_for_sku
 
 # Structured logger for sync operations

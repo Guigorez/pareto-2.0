@@ -1,5 +1,7 @@
 from typing import Optional
+
 from sqlmodel import Field, SQLModel
+
 
 class AppConfig(SQLModel, table=True):
     __tablename__ = "app_config"

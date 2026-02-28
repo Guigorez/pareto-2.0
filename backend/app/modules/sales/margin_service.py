@@ -2,13 +2,14 @@ import json
 from datetime import date
 from typing import List, Optional
 
-from sqlmodel import Session, select
 from sqlalchemy import func
+from sqlmodel import Session, select
 
+from app.modules.inventory.models import Inventory
 from app.modules.purchase.models import PurchaseItem
 from app.modules.sales.models import Sale
-from app.modules.inventory.models import Inventory
 from app.modules.sales.schemas import ProductMarginAnalysis
+
 
 class MarginAnalyticsService:
     @staticmethod
@@ -93,7 +94,7 @@ class MarginAnalyticsService:
                     sales_agg[canonical_name]["volume"] += qty
                     sales_agg[canonical_name]["revenue"] += total
 
-            except Exception as e:
+            except Exception:
                 # Ignora erros de parse no JSON
                 continue
                 

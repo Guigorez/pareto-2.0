@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from datetime import date, timedelta
 from typing import Optional
 
@@ -307,7 +306,7 @@ async def _interpret_forecast(
     if not settings.GEMINI_API_KEY:
         return "Configure GEMINI_API_KEY para obter interpretação AI do forecast."
 
-    risk = stockout.get("risk_level", "safe")
+    stockout.get("risk_level", "safe")
     days = stockout.get("days_until_stockout")
 
     prompt = f"""

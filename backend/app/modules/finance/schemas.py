@@ -1,6 +1,6 @@
-from enum import Enum
 from datetime import date, datetime
-from typing import Optional, List, Dict, Any
+from typing import List, Optional
+
 from pydantic import BaseModel
 
 # Re-export enums from models to avoid circular imports if strictly separated, 
@@ -9,7 +9,8 @@ from pydantic import BaseModel
 # Usually best to import if models.py is dependency free, but models depends on sqlmodel.
 # I'll redefine them or use strings in Pydantic to keep schemas clean, or import if clean.
 # Let's import from models for consistency.
-from .models import PostingType, PostingStatus
+from .models import PostingStatus, PostingType
+
 
 class CategoryBase(BaseModel):
     name: str

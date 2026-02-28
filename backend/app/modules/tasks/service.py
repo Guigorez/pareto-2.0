@@ -11,13 +11,15 @@ from typing import Any, List, Optional, cast
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
-from app.modules.tasks.models import Task, CalendarEvent, BoardColumn
+from app.modules.tasks.models import BoardColumn, CalendarEvent, Task
 from app.modules.tasks.schemas import (
-    TaskCreate, TaskUpdate, TaskResponse,
-    CalendarEventCreate, CalendarEventUpdate,
-    BoardColumnCreate, BoardColumnUpdate
+    BoardColumnCreate,
+    BoardColumnUpdate,
+    CalendarEventCreate,
+    CalendarEventUpdate,
+    TaskCreate,
+    TaskUpdate,
 )
-
 
 # =============================================================================
 # HELPERS FOR JSON SERIALIZATION

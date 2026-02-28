@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session
 
 from app.core.database import get_session
-from app.modules.sales.schemas import ProductMarginAnalysis
 from app.modules.sales.margin_service import MarginAnalyticsService
+from app.modules.sales.schemas import ProductMarginAnalysis
 
 router = APIRouter()
 

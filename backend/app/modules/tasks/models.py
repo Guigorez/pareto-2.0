@@ -6,6 +6,7 @@ SQLModel ORM models for persisting tasks and calendar events.
 
 from datetime import date, datetime
 from typing import ClassVar, Optional
+
 from sqlmodel import Field, SQLModel
 
 
