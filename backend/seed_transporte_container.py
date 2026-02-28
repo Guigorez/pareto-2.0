@@ -3,17 +3,20 @@
 Seed script to create a demo container in 'transporte' phase.
 This represents the transport phase from ship to warehouse.
 """
-import sys
 import os
+import sys
 from datetime import datetime
 
 # Ensure backend is in path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 import asyncio
-from app.core.database import async_session_factory
-from app.modules.purchase.models import PurchaseOrder, ImportOperation
+
 from sqlalchemy import select
+
+from app.core.database import async_session_factory
+from app.modules.purchase.models import ImportOperation, PurchaseOrder
+
 
 async def seed_transporte_container():
     async with async_session_factory() as session:

@@ -1,17 +1,18 @@
 
 import asyncio
-import sys
 import os
+import sys
 from datetime import datetime, timedelta
 
 # Ensure backend is in path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+
 from app.core.database import async_session_factory
-from app.modules.purchase.models import PurchaseOrder, ImportOperation, NcmTax
 from app.modules.purchase import service
-from app.modules.purchase.schemas import PurchaseOrderCreate, PurchaseItemCreate
-from sqlalchemy import select
+from app.modules.purchase.models import ImportOperation, PurchaseOrder
+from app.modules.purchase.schemas import PurchaseItemCreate
+
 
 async def seed_demo_data():
     async with async_session_factory() as db:

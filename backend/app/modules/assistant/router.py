@@ -4,10 +4,11 @@ Assistant Router
 POST /api/v1/assistant/ask
 """
 
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
-from typing import Optional, List
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session
 from app.modules.assistant.service import ask_assistant, generate_morning_briefing

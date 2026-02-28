@@ -1,20 +1,28 @@
 
 from typing import List, Optional
-from datetime import datetime
+
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy.orm import selectinload, joinedload
-from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 
-from app.modules.purchase.models import (
-    NcmTax, ImportCost, PurchaseOrder, PurchaseItem, SiscomexTax, ImportOperation
-)
 from app.modules.config.models import AppConfig
+from app.modules.purchase.models import (
+    ImportCost,
+    ImportOperation,
+    NcmTax,
+    PurchaseItem,
+    PurchaseOrder,
+    SiscomexTax,
+)
 from app.modules.purchase.schemas import (
-    NcmTaxCreate, NcmTaxUpdate,
-    ImportCostCreate, ImportCostUpdate,
-    PurchaseOrderCreate, PurchaseOrderUpdate,
-    PurchaseItemCreate, PurchaseItemUpdate
+    ImportCostUpdate,
+    NcmTaxCreate,
+    NcmTaxUpdate,
+    PurchaseItemCreate,
+    PurchaseItemUpdate,
+    PurchaseOrderCreate,
+    PurchaseOrderUpdate,
 )
 
 # =============================================================================
@@ -52,6 +60,7 @@ async def update_ncm_tax(db: AsyncSession, ncm_code: str, ncm_data: NcmTaxUpdate
         # We need to import PurchaseItem here to avoid circular dependencies 
         # but since it's already in the module, we just use it.
         from sqlalchemy import update
+
         from .models import PurchaseItem
         await db.execute(
             update(PurchaseItem)

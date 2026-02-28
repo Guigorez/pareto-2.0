@@ -1,11 +1,13 @@
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
 from app.core.database import Base
+
 
 @pytest_asyncio.fixture(scope="session")
 def event_loop_policy():
@@ -13,6 +15,7 @@ def event_loop_policy():
     return asyncio.DefaultEventLoopPolicy()
 
 from sqlmodel import SQLModel
+
 
 @pytest_asyncio.fixture(scope="session")
 async def test_engine():

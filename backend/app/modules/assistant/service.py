@@ -9,9 +9,8 @@ No API key billing — only requires GEMINI_API_KEY in .env
 """
 
 import json
-import re
-import os
 import logging
+import re
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -19,17 +18,16 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.assistant.safety import is_safe_sql, sanitize_sql
+from app.core.config import settings
 from app.modules.assistant.prompts import (
     DB_SCHEMA,
-    SQL_GENERATION_PROMPT,
     INTERPRETATION_PROMPT,
-    NO_ANSWER_RESPONSE,
-    SYSTEM_PERSONA,
     MORNING_BRIEFING_PROMPT,
+    NO_ANSWER_RESPONSE,
+    SQL_GENERATION_PROMPT,
+    SYSTEM_PERSONA,
 )
-
-from app.core.config import settings
+from app.modules.assistant.safety import is_safe_sql, sanitize_sql
 
 logger = logging.getLogger(__name__)
 

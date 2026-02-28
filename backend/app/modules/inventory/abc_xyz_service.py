@@ -1,13 +1,13 @@
-import json
 import math
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Dict, List, Any
 
 from sqlmodel import Session, select
-from app.modules.sales.models import Sale
+
 from app.modules.inventory.models import Inventory
 from app.modules.sales.analytics_service import AnalyticsService
+from app.modules.sales.models import Sale
+
 
 class ABCXYZService:
     @staticmethod

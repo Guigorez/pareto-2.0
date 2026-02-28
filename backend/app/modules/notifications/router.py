@@ -7,12 +7,12 @@ PATCH /api/v1/notifications/{id}/read → mark as read
 DELETE /api/v1/notifications/read-all → mark all as read
 """
 
-from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
-from pydantic import BaseModel
 from typing import Optional
-from datetime import datetime
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session
 from app.modules.notifications.models import Notification

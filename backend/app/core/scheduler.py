@@ -12,7 +12,7 @@ Schedule:
 - 23:59: Full sync (complete day)
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Callable, Optional
 
 import structlog

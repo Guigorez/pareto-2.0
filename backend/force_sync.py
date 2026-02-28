@@ -7,6 +7,7 @@ sys.path.append(os.getcwd())
 
 from app.core.sync_engine import sync_inventory_from_erp
 
+
 async def main():
     print("Forçando sincronização de inventário com os novos custos...")
     try:

@@ -1,5 +1,6 @@
 from app.core.database import read_erp_polars
 
+
 def main():
     print("Searching for customer-related tables in ERP...")
     query = """

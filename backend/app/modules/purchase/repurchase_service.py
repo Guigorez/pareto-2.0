@@ -2,14 +2,15 @@
 Service to calculate automatic repurchase recommendations.
 Crosses Forecast Demand (30 days) with Current Inventory and Average CIF Cost.
 """
-from typing import List, Dict, Any, Optional
-from datetime import date
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
 from app.modules.forecasting.service import _list_skus_with_sales, get_sku_forecast
 from app.modules.inventory.models import Inventory
 from app.modules.purchase.models import PurchaseItem
+
 
 async def calculate_repurchase_suggestions(
     db: AsyncSession,

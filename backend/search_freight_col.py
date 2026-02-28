@@ -1,5 +1,6 @@
 from app.core.database import read_erp_polars
 
+
 def main():
     print("Searching for freight columns in PEDIDO_MATERIAIS_CLIENTE...")
     query = """

@@ -1,16 +1,27 @@
 import json
-from typing import List, Optional
-from datetime import date, datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
-from fastapi.responses import FileResponse
 import shutil
+from datetime import date, datetime
 from pathlib import Path
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.database import get_async_session
-from .models import FinancialPosting, PostingStatus, PostingType, FinancialCategory
-from .schemas import PostingCreate, PostingRead, PostingUpdate, Attachment, CategoryCreate, CategoryRead, CategoryUpdate
-from .services import FinanceService, CategoryService
+
 from app.core.config import settings
+from app.core.database import get_async_session
+
+from .models import FinancialPosting, PostingStatus, PostingType
+from .schemas import (
+    Attachment,
+    CategoryCreate,
+    CategoryRead,
+    CategoryUpdate,
+    PostingCreate,
+    PostingRead,
+    PostingUpdate,
+)
+from .services import CategoryService, FinanceService
 
 router = APIRouter()
 

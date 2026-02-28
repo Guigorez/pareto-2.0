@@ -1,10 +1,13 @@
-from fastapi import Request, HTTPException
-import urllib.parse
 import time
+import urllib.parse
+
+from fastapi import Request
+from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
-from sqlalchemy import text
+
 from app.core.database import async_engine
+
 
 class BetterAuthMiddleware(BaseHTTPMiddleware):
     def add_cors_headers(self, response: JSONResponse):
@@ -53,7 +56,7 @@ class BetterAuthMiddleware(BaseHTTPMiddleware):
                 user = result.fetchone()
 
                 if not user:
-                    print(f"[AUTH_MIDDLEWARE] Sessão não encontrada.")
+                    print("[AUTH_MIDDLEWARE] Sessão não encontrada.")
                     return self.add_cors_headers(JSONResponse(
                         status_code=401,
                         content={"detail": "Sessão inválida ou expirada."},
@@ -65,7 +68,7 @@ class BetterAuthMiddleware(BaseHTTPMiddleware):
             print(f"[AUTH_MIDDLEWARE] ERRO FATAL: {type(e).__name__}: {str(e)}")
             return self.add_cors_headers(JSONResponse(
                 status_code=500,
-                content={"detail": f"Erro interno ao validar autenticação: {str(e)}"},
+                content={"detail": "Erro interno ao validar autenticação"},
             ))
 
         response = await call_next(request)

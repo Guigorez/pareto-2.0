@@ -1,11 +1,12 @@
 import asyncio
-import sys
 import os
+import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from app.db.session import SessionLocal
 from app.modules.purchase.service import recalculate_order
+
 
 async def run():
     async with SessionLocal() as db:
@@ -18,7 +19,7 @@ async def run():
             FROM purchase_item 
             WHERE order_id=20
         """))
-        print(f"NEW DB VALUES (PROFITS):")
+        print("NEW DB VALUES (PROFITS):")
         for row in result:
             print(f"Product: {row[0]}")
             print(f"  Markup: {row[1]:.4f}")

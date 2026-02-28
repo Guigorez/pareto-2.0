@@ -1,7 +1,9 @@
 from sqlalchemy import create_engine
 from sqlmodel import Session
+
 from app.core.config import settings
 from app.modules.sales.sync_service import SyncService
+
 
 def main():
     print("Starting manual sync for 2024, 2025, and 2026...")
