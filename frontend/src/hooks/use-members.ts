@@ -13,6 +13,7 @@ export interface Member {
 
 export function useMembers() {
     return useQuery<Member[]>({
+        staleTime: 10 * 60 * 1000,
         queryKey: ['members'],
         queryFn: async () => {
             const res = await api.get('/roles/users')

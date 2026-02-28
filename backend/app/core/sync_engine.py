@@ -12,7 +12,7 @@ Modes:
 
 import json
 import asyncio
-from datetime import date, datetime, timedelta
+from datetime import timezone, date, datetime, timedelta
 from typing import Literal
 
 import polars as pl
@@ -147,7 +147,7 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame) -> int:
         
     records = df.to_dicts()
     count = 0
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     
     for record in records:
         await db.execute(
@@ -204,7 +204,7 @@ async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame):
             "total_quantity": float(total_qty or 0),
             "total_value_cost": float(total_val or 0),
             "total_items_count": int(items_count),
-            "synced_at": datetime.utcnow()
+            "synced_at": datetime.now(timezone.utc)
         }
     )
 
@@ -342,7 +342,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
                 "city": record.get("city"),
                 "gender": record.get("gender"),
                 "freight_value": float(record.get("freight_value") or 0),
-                "synced_at": datetime.utcnow()
+                "synced_at": datetime.now(timezone.utc)
             }
         )
         count += 1
@@ -408,7 +408,7 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
                 "total_orders": data["total_orders"],
                 "avg_ticket": avg_ticket,
                 "channel_breakdown": channel_json,
-                "synced_at": datetime.utcnow()
+                "synced_at": datetime.now(timezone.utc)
             }
         )
 

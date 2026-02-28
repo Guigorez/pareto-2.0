@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import api from "@/services/api"
 import { DashboardResponse, Sale, ProductPerformance } from "@/types/dashboard"
 import { format } from "date-fns"
@@ -11,6 +11,7 @@ interface UseSalesParams {
 
 export function useSalesDashboard(params?: UseSalesParams) {
     return useQuery<DashboardResponse>({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['sales-dashboard', params],
         enabled: params?.enabled ?? true,
         queryFn: async () => {
@@ -26,6 +27,7 @@ export function useSalesDashboard(params?: UseSalesParams) {
 
 export function useSalesList(params?: UseSalesParams) {
     return useQuery<Sale[]>({
+        staleTime: 2 * 60 * 1000,
         queryKey: ['sales-list', params],
         queryFn: async () => {
             const queryParams = new URLSearchParams()
@@ -40,6 +42,7 @@ export function useSalesList(params?: UseSalesParams) {
 
 export function useSalesTopProducts(params?: UseSalesParams) {
     return useQuery<ProductPerformance[]>({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['sales-top-products', params],
         queryFn: async () => {
             const queryParams = new URLSearchParams()
@@ -61,6 +64,7 @@ export function useGoalPeriods(period: string) {
     const [year, month] = (period || "").split("-")
 
     return useQuery({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['goal-periods', period],
         enabled: !!period,
         queryFn: async () => {
@@ -74,6 +78,7 @@ export function useGoalProgress(period: string) {
     const [year, month] = (period || "").split("-")
 
     return useQuery({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['goal-progress', period],
         enabled: !!period,
         queryFn: async () => {
@@ -85,6 +90,7 @@ export function useGoalProgress(period: string) {
 
 export function useGoalCycles() {
     return useQuery({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['goal-cycles'],
         queryFn: async () => {
             const response = await api.get('/sales/goals/cycles')
@@ -98,6 +104,7 @@ export function useGoalByPeriod(period: string) {
     const [year, month] = (period || "").split("-")
 
     return useQuery({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['goal', period],
         enabled: !!period,
         queryFn: async () => {
@@ -111,6 +118,7 @@ export function useGoalContext(period: string) {
     const [year, month] = (period || "").split("-")
 
     return useQuery({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['goal-context', period],
         enabled: !!period,
         queryFn: async () => {
@@ -120,23 +128,41 @@ export function useGoalContext(period: string) {
     })
 }
 
-export async function saveGoal(period: string, products: any[], status: string = "draft") {
-    const [year, month] = (period || "").split("-")
-    const response = await api.post(`/sales/goals/${year}/${month}`, {
-        products,
-        status
+export function useSaveGoal() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationFn: async ({ period, products, status = "draft" }: { period: string, products: any[], status?: string }) => {
+            const [year, month] = (period || "").split("-")
+            const response = await api.post(`/sales/goals/${year}/${month}`, { products, status })
+            return response.data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['goal'] })
+            queryClient.invalidateQueries({ queryKey: ['goal-cycles'] })
+            queryClient.invalidateQueries({ queryKey: ['goal-progress'] })
+        }
     })
-    return response.data
 }
 
-export async function deleteGoal(period: string) {
-    const [year, month] = (period || "").split("-")
-    const response = await api.delete(`/sales/goals/${year}/${month}`)
-    return response.data
+export function useDeleteGoal() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationFn: async (period: string) => {
+            const [year, month] = (period || "").split("-")
+            const response = await api.delete(`/sales/goals/${year}/${month}`)
+            return response.data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['goal'] })
+            queryClient.invalidateQueries({ queryKey: ['goal-cycles'] })
+            queryClient.invalidateQueries({ queryKey: ['goal-progress'] })
+        }
+    })
 }
 
 export function useBuyerProfile(startDate?: Date, endDate?: Date) {
     return useQuery<import("@/types/dashboard").BuyerProfileMetrics>({
+        staleTime: 5 * 60 * 1000,
         queryKey: ['sales-buyer-profile', startDate, endDate],
         queryFn: async () => {
             const queryParams = new URLSearchParams()

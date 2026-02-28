@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Dict, Sequence, Any
 import json
 from sqlmodel import Session, select, desc
@@ -32,7 +32,7 @@ class GoalsService:
             session.refresh(goal)
         else:
             goal.status = status
-            goal.updated_at = datetime.utcnow()
+            goal.updated_at = datetime.now(timezone.utc)
             session.add(goal)
 
         # 2. Update Products

@@ -2,7 +2,7 @@
 import asyncio
 import sys
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 
 # Ensure backend is in path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -154,7 +154,7 @@ async def seed_demo_data():
             print(f"[{i}/{len(phases_data)}] {phase_data['status'].upper()}")
             
             # Criar operacao
-            created_at = datetime.utcnow() - timedelta(days=phase_data['days_ago'])
+            created_at = datetime.now(timezone.utc) - timedelta(days=phase_data['days_ago'])
             
             operation = ImportOperation(
                 name=phase_data['operation_name'],

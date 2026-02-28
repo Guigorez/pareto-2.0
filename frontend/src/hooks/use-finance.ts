@@ -59,6 +59,7 @@ const deletePosting = async (id: number) => {
 // --- Hooks ---
 export function usePostings(filters: PostingFilters = {}) {
     return useQuery({
+        staleTime: 2 * 60 * 1000,
         queryKey: postingKeys.list(filters),
         queryFn: () => fetchPostings(filters),
     });
@@ -66,6 +67,7 @@ export function usePostings(filters: PostingFilters = {}) {
 
 export function usePosting(id: number, enabled = true) {
     return useQuery({
+        staleTime: 5 * 60 * 1000,
         queryKey: postingKeys.detail(id),
         queryFn: () => fetchPosting(id),
         enabled,

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -28,7 +28,7 @@ async def create_refund(
         amount=refund_in.amount,
         reason=refund_in.reason,
         details=refund_in.details,
-        request_date=refund_in.request_date or datetime.utcnow(),
+        request_date=refund_in.request_date or datetime.now(timezone.utc),
         status="PENDING"
     )
     

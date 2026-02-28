@@ -15,7 +15,7 @@ import {
     TableRow
 } from "@/components/ui/table"
 import { useInventory } from "@/hooks/use-inventory"
-import { saveGoal, useGoalByPeriod, useGoalPeriods } from "@/hooks/use-sales"
+import { useSaveGoal, useGoalByPeriod, useGoalPeriods } from "@/hooks/use-sales"
 
 interface OverviewPageProps {
     params: Promise<{
@@ -45,6 +45,7 @@ export default function OverviewPage({ params }: OverviewPageProps) {
     }, [periodsData])
     const weekCount = weeks.length || 4
     const router = useRouter()
+    const { mutateAsync: saveGoal } = useSaveGoal()
     const { data: inventoryItems, isLoading: inventoryLoading } = useInventory(500)
     const { data: savedGoalData, isLoading: goalLoading } = useGoalByPeriod(period)
 
@@ -158,7 +159,7 @@ export default function OverviewPage({ params }: OverviewPageProps) {
                 }
             })
 
-            await saveGoal(period, productsPayload, "active")
+            await saveGoal({ period, products: productsPayload, status: "active" })
             localStorage.removeItem(`salesGoals_${period}`)
             router.push("/sales/goals")
         } catch (error) {

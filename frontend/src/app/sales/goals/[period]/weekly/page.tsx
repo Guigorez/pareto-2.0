@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/utils"
 import { GoalPriceSimulator } from "@/components/modules/sales/goals/GoalPriceSimulator"
 import { useInventory } from "@/hooks/use-inventory"
-import { useGoalByPeriod, saveGoal, useGoalPeriods } from "@/hooks/use-sales"
+import { useGoalByPeriod, useSaveGoal, useGoalPeriods } from "@/hooks/use-sales"
 import { useQueryClient } from "@tanstack/react-query"
 
 // ... imports
@@ -55,6 +55,7 @@ interface WeeklyGoalsPageProps {
 
 export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     const { period } = use(params)
+    const { mutateAsync: saveGoal } = useSaveGoal()
 
     // Fetch periods from API instead of locally
     const { data: periodsData, isLoading: periodsLoading, error: periodsError } = useGoalPeriods(period || "2026-01")
@@ -225,7 +226,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
             })
 
             // Save to DB as draft (Overview will confirm as active)
-            await saveGoal(period, productsPayload, "draft")
+            await saveGoal({ period, products: productsPayload, status: "draft" })
 
             // Invalidate cache
             await queryClient.invalidateQueries({ queryKey: ['goal'] })

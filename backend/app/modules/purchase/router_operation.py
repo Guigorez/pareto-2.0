@@ -121,7 +121,7 @@ from pathlib import Path
 import shutil
 from app.modules.purchase.models import OperationDefinitiveCost, OperationDocument
 from app.core.config import settings
-from datetime import datetime
+from datetime import datetime, timezone
 
 PURCHASE_UPLOAD_DIR = Path('uploads/purchase')
 PURCHASE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -171,7 +171,7 @@ async def upload_document(
     file: UploadFile = FastAPIFile(...),
     db: AsyncSession = Depends(get_async_session)
 ):
-    timestamp = int(datetime.utcnow().timestamp())
+    timestamp = int(datetime.now(timezone.utc).timestamp())
     safe_name = f'{timestamp}_{file.filename}'
     file_path = PURCHASE_UPLOAD_DIR / safe_name
     
