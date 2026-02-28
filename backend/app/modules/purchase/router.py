@@ -1,6 +1,6 @@
 
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.core.database import get_async_session
@@ -21,8 +21,12 @@ router = APIRouter()
 # =============================================================================
 
 @router.get("/ncms", response_model=List[NcmTaxResponse])
-async def list_ncms(db: AsyncSession = Depends(get_async_session)):
-    return await service.get_all_ncms(db)
+async def list_ncms(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: AsyncSession = Depends(get_async_session)
+):
+    return await service.get_all_ncms(db, offset, limit)
 
 @router.post("/ncms", response_model=NcmTaxResponse, status_code=status.HTTP_201_CREATED)
 async def create_ncm(ncm: NcmTaxCreate, db: AsyncSession = Depends(get_async_session)):
@@ -50,8 +54,12 @@ async def delete_ncm(ncm_code: str, db: AsyncSession = Depends(get_async_session
 # =============================================================================
 
 @router.get("/costs", response_model=List[ImportCostResponse])
-async def list_costs(db: AsyncSession = Depends(get_async_session)):
-    return await service.get_import_costs(db)
+async def list_costs(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: AsyncSession = Depends(get_async_session)
+):
+    return await service.get_import_costs(db, offset, limit)
 
 @router.put("/costs/{cost_id}", response_model=ImportCostResponse)
 async def update_cost(cost_id: int, cost: ImportCostUpdate, db: AsyncSession = Depends(get_async_session)):
@@ -69,12 +77,17 @@ async def list_siscomex_fees(db: AsyncSession = Depends(get_async_session)):
 # =============================================================================
 
 @router.get("/orders", response_model=List[PurchaseOrderResponse])
-async def list_orders(db: AsyncSession = Depends(get_async_session)):
-    # Basic listing, maybe add pagination later
+async def list_orders(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: AsyncSession = Depends(get_async_session)
+):
     from sqlalchemy import select
     from app.modules.purchase.models import PurchaseOrder
     result = await db.execute(
-        select(PurchaseOrder).options(selectinload(PurchaseOrder.items))
+        select(PurchaseOrder)
+        .options(selectinload(PurchaseOrder.items))
+        .offset(offset).limit(limit)
     )
     return result.scalars().all()
 
