@@ -319,10 +319,12 @@ def _get_erp_connection_string() -> str:
     password_encoded = quote_plus(settings.DB_PASSWORD)
     driver_encoded = quote_plus(settings.DB_DRIVER)
     
+    # Only append TrustServerCertificate for newer ODBC Drivers (17, 18)
+    trust_cert = "&TrustServerCertificate=yes" if "ODBC Driver" in settings.DB_DRIVER else ""
     return (
         f"mssql://{settings.DB_USER}:{password_encoded}@"
         f"{settings.DB_SERVER}/{settings.DB_NAME}?"
-        f"driver={driver_encoded}&TrustServerCertificate=yes"
+        f"driver={driver_encoded}{trust_cert}"
     )
 
 
@@ -350,13 +352,14 @@ def read_erp_polars(query: str) -> pl.DataFrame:
     import pyodbc
     
     # Build ODBC connection string
+    trust_cert = "TrustServerCertificate=yes;" if "ODBC Driver" in settings.DB_DRIVER else ""
     conn_str = (
         f"DRIVER={{{settings.DB_DRIVER}}};"
         f"SERVER={settings.DB_SERVER};"
         f"DATABASE={settings.DB_NAME};"
         f"UID={settings.DB_USER};"
         f"PWD={settings.DB_PASSWORD};"
-        "TrustServerCertificate=yes;"
+        f"{trust_cert}"
     )
     
     try:
@@ -448,13 +451,14 @@ def get_session():
 
 
 # ERP sync engine (legacy)
+_trust_cert_legacy = "TrustServerCertificate=yes;" if "ODBC Driver" in settings.DB_DRIVER else ""
 _erp_connection_string = (
     f"DRIVER={{{settings.DB_DRIVER}}};"
     f"SERVER={settings.DB_SERVER};"
     f"DATABASE={settings.DB_NAME};"
     f"UID={settings.DB_USER};"
     f"PWD={settings.DB_PASSWORD};"
-    "TrustServerCertificate=yes;"
+    f"{_trust_cert_legacy}"
 )
 _erp_mssql_url = f"mssql+pyodbc:///?odbc_connect={quote_plus(_erp_connection_string)}"
 erp_engine = create_engine(_erp_mssql_url, echo=False, pool_pre_ping=True)

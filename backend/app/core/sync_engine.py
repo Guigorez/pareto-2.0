@@ -49,8 +49,8 @@ async def sync_sales_from_erp(
     async for db in get_async_session():
         try:
             if sync_type == "delta":
-                # Last 24 hours
-                start_date = target - timedelta(days=1)
+                # Last 7 days (increased to prevent gaps from weekends/holidays)
+                start_date = target - timedelta(days=7)
                 # Fix: Extend end_date to tomorrow to ensure we cover all of "today" 
                 # regardless of timezones or "BETWEEN" boundary behaviors
                 end_date = target + timedelta(days=1)

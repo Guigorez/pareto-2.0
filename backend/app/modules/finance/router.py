@@ -27,7 +27,7 @@ def _map_to_schema(posting: FinancialPosting) -> PostingRead:
            data["attachments"] = [Attachment(**a) if isinstance(a, dict) else a for a in attachments_data]
         else:
            data["attachments"] = []
-    except:
+    except (json.JSONDecodeError, TypeError, KeyError):
         data["attachments"] = []
         
     return PostingRead(**data)

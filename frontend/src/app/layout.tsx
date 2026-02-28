@@ -33,6 +33,7 @@ import { UserProvider } from "@/context/UserContext";
 import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
 import { CommandPalette } from "@/components/CommandPalette";
 import { AssistantChatbox } from "@/components/AssistantChatbox";
+import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
 import { cn } from "@/lib/utils";
 
 export default function RootLayout({
@@ -56,10 +57,12 @@ export default function RootLayout({
           >
             <SidebarProvider>
               <UserProvider>
-                <MainLayoutWrapper>
-                  {children}
-                </MainLayoutWrapper>
-                <CommandPalette />
+                <CommandPaletteProvider>
+                  <MainLayoutWrapper>
+                    {children}
+                  </MainLayoutWrapper>
+                  <CommandPalette />
+                </CommandPaletteProvider>
                 <AssistantChatbox />
                 <Toaster />
               </UserProvider>

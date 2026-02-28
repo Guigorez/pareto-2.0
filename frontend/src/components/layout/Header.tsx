@@ -9,8 +9,10 @@ import { useSidebar } from "@/providers/SidebarProvider"
 import { useUserContext } from "@/context/UserContext"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
+import { useCommandPalette } from "@/providers/CommandPaletteProvider"
 
 export function Header() {
+    const { open } = useCommandPalette()
     const pathname = usePathname()
     const { isCollapsed, toggleSidebar, setMobileOpen } = useSidebar()
     const { currentUser } = useUserContext()
@@ -71,8 +73,11 @@ export function Header() {
                 <div className="relative hidden md:block w-64">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <Input
-                        placeholder="Pesquisar..."
-                        className="w-full bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 pl-9 h-9 rounded-lg text-sm placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-slate-300"
+                        placeholder="Pesquisar... (Ctrl+K)"
+                        readOnly
+                        onClick={open}
+                        onFocus={open}
+                        className="w-full bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 pl-9 h-9 rounded-lg text-sm placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-slate-300 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                     />
                 </div>
 

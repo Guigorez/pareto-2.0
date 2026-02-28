@@ -1,4 +1,4 @@
-from fastapi import Request, HTTPException, status
+from fastapi import Request, HTTPException, status, Depends
 from typing import Any, Dict, Optional
 
 async def get_current_user(request: Request) -> Dict[str, Any]:
