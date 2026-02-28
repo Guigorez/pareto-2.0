@@ -53,12 +53,7 @@ app.add_middleware(BetterAuthMiddleware)
 # 2. CORS (Outer - Security Headers)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000", 
-        "http://127.0.0.1:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000"
-    ],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -82,7 +77,8 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
         content={"message": "Erro de banco de dados", "path": request.url.path},
     )
     # Essential CORS for error responses
-    response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
+    req_origin = request.headers.get("origin")
+    response.headers["Access-Control-Allow-Origin"] = req_origin if req_origin in settings.CORS_ORIGINS else settings.CORS_ORIGINS[0]
     response.headers["Access-Control-Allow-Credentials"] = "true"
     response.headers["Access-Control-Allow-Methods"] = "*"
     response.headers["Access-Control-Allow-Headers"] = "*"
@@ -95,7 +91,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         content={"message": "Erro de validação", "detail": exc.errors(), "path": request.url.path},
     )
     # Essential CORS for error responses
-    response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
+    req_origin = request.headers.get("origin")
+    response.headers["Access-Control-Allow-Origin"] = req_origin if req_origin in settings.CORS_ORIGINS else settings.CORS_ORIGINS[0]
     response.headers["Access-Control-Allow-Credentials"] = "true"
     response.headers["Access-Control-Allow-Methods"] = "*"
     response.headers["Access-Control-Allow-Headers"] = "*"
@@ -112,7 +109,8 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"message": "Erro interno do servidor", "path": request.url.path},
     )
     # Essential CORS for error responses
-    response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
+    req_origin = request.headers.get("origin")
+    response.headers["Access-Control-Allow-Origin"] = req_origin if req_origin in settings.CORS_ORIGINS else settings.CORS_ORIGINS[0]
     response.headers["Access-Control-Allow-Credentials"] = "true"
     response.headers["Access-Control-Allow-Methods"] = "*"
     response.headers["Access-Control-Allow-Headers"] = "*"

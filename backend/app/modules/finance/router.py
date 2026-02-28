@@ -151,13 +151,31 @@ async def delete_category(
     await CategoryService.delete_category(session, category)
     return {"message": "Category deleted successfully"}
 
+import re
+
 @router.post("/upload", response_model=Attachment)
 async def upload_file(
     file: UploadFile = File(...)
 ):
+    ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".xlsx", ".csv"}
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+
+    ext = Path(file.filename).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(400, f"Extensão {ext} não permitida")
+
+    # Read the file content to verify size, then reset position
+    content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(400, "Arquivo excede o tamanho máximo de 10MB")
+    await file.seek(0)
+
+    # Sanitize filename
+    safe_filename = re.sub(r'[^a-zA-Z0-9_\-\.]', '_', file.filename)
+
     # Create unique filename to avoid collisions
     timestamp = int(datetime.utcnow().timestamp())
-    filename = f"{timestamp}_{file.filename}"
+    filename = f"{timestamp}_{safe_filename}"
     file_path = UPLOAD_DIR / filename
     
     with open(file_path, "wb") as buffer:

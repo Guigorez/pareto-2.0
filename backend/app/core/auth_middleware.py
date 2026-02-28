@@ -5,10 +5,12 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 from sqlalchemy import text
 from app.core.database import async_engine
+from app.core.config import settings
 
 class BetterAuthMiddleware(BaseHTTPMiddleware):
-    def add_cors_headers(self, response: JSONResponse):
-        response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
+    def add_cors_headers(self, response: JSONResponse, request: Request):
+        req_origin = request.headers.get("origin")
+        response.headers["Access-Control-Allow-Origin"] = req_origin if req_origin in settings.CORS_ORIGINS else settings.CORS_ORIGINS[0]
         response.headers["Access-Control-Allow-Credentials"] = "true"
         response.headers["Access-Control-Allow-Methods"] = "*"
         response.headers["Access-Control-Allow-Headers"] = "*"
@@ -36,7 +38,7 @@ class BetterAuthMiddleware(BaseHTTPMiddleware):
                  return self.add_cors_headers(JSONResponse(
                     status_code=401,
                     content={"detail": "Não autenticado. Cookie de sessão ausente."},
-                ))
+                ), request)
             return await call_next(request)
 
         try:
@@ -57,7 +59,7 @@ class BetterAuthMiddleware(BaseHTTPMiddleware):
                     return self.add_cors_headers(JSONResponse(
                         status_code=401,
                         content={"detail": "Sessão inválida ou expirada."},
-                    ))
+                ), request)
 
                 request.state.user = dict(user._mapping)
 
@@ -65,8 +67,8 @@ class BetterAuthMiddleware(BaseHTTPMiddleware):
             print(f"[AUTH_MIDDLEWARE] ERRO FATAL: {type(e).__name__}: {str(e)}")
             return self.add_cors_headers(JSONResponse(
                 status_code=500,
-                content={"detail": f"Erro interno ao validar autenticação: {str(e)}"},
-            ))
+                content={"detail": "Erro interno ao validar autenticação"},
+            ), request)
 
         response = await call_next(request)
         # Se a resposta for um erro gerado depois do middleware (ex: no endpoint), 
