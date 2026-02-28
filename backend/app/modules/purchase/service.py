@@ -63,8 +63,8 @@ async def update_ncm_tax(db: AsyncSession, ncm_code: str, ncm_data: NcmTaxUpdate
     await db.refresh(ncm)
     return ncm
 
-async def get_all_ncms(db: AsyncSession) -> List[NcmTax]:
-    result = await db.execute(select(NcmTax))
+async def get_all_ncms(db: AsyncSession, offset: int = 0, limit: int = 50) -> List[NcmTax]:
+    result = await db.execute(select(NcmTax).offset(offset).limit(limit))
     return result.scalars().all()
 
 async def delete_ncm_tax(db: AsyncSession, ncm_code: str) -> bool:
@@ -79,8 +79,8 @@ async def delete_ncm_tax(db: AsyncSession, ncm_code: str) -> bool:
 # IMPORT COST SERVICE (PREMISSAS)
 # =============================================================================
 
-async def get_import_costs(db: AsyncSession) -> List[ImportCost]:
-    result = await db.execute(select(ImportCost))
+async def get_import_costs(db: AsyncSession, offset: int = 0, limit: int = 50) -> List[ImportCost]:
+    result = await db.execute(select(ImportCost).offset(offset).limit(limit))
     return result.scalars().all()
 
 async def get_siscomex_fees(db: AsyncSession) -> List[SiscomexTax]:
