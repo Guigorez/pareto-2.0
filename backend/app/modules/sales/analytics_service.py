@@ -1,7 +1,7 @@
 import json
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Tuple, Optional
 
 from sqlmodel import Session, select
 from sqlalchemy import text
@@ -19,7 +19,30 @@ from app.modules.sales.schemas import (
 )
 
 
+import time
+
 class AnalyticsService:
+    # Simples cache em memória (TTL: 5 min)
+    _cache: Dict[str, Tuple[float, Any]] = {}
+    CACHE_TTL = 300  # segundos
+
+    @classmethod
+    def _get_cached(cls, key: str) -> Optional[Any]:
+        if key in cls._cache:
+            timestamp, data = cls._cache[key]
+            if time.time() - timestamp < cls.CACHE_TTL:
+                return data
+            else:
+                del cls._cache[key]
+        return None
+
+    @classmethod
+    def _set_cached(cls, key: str, data: Any):
+        # Limita o cache a 100 itens para não vazar memória
+        if len(cls._cache) >= 100:
+            cls._cache.clear()
+        cls._cache[key] = (time.time(), data)
+
     @staticmethod
     def _get_financial_configs(session: Session) -> Dict[str, float]:
         configs = session.exec(select(AppConfig)).all()
@@ -72,6 +95,11 @@ class AnalyticsService:
         Agrega vendas por nome de produto e ordena por receita.
         Aplica deduções financeiras globais (impostos, taxas, marketing, fixos) para Margem Real.
         """
+        cache_key = f"top_products_{start_date}_{end_date}_{top_n}"
+        cached_data = AnalyticsService._get_cached(cache_key)
+        if cached_data is not None:
+            return cached_data
+
         configs = AnalyticsService._get_financial_configs(session)
         
         # 1. Fetch Sales within period
@@ -141,7 +169,9 @@ class AnalyticsService:
         results.sort(key=lambda x: x["total_revenue"], reverse=True)
 
         # 4. Return Top N
-        return [ProductPerformance(**{**p, "margin_percent": p.get("margin_percent", 0.0)}) for p in results[:top_n]]
+        final_result = [ProductPerformance(**{**p, "margin_percent": p.get("margin_percent", 0.0)}) for p in results[:top_n]]
+        AnalyticsService._set_cached(cache_key, final_result)
+        return final_result
 
 
     @staticmethod
@@ -160,6 +190,11 @@ class AnalyticsService:
     def get_product_trends(
         session: Session, start_date: date, end_date: date, top_n: int = 8
     ) -> List[ProductTrendItem]:
+        cache_key = f"product_trends_{start_date}_{end_date}_{top_n}"
+        cached_data = AnalyticsService._get_cached(cache_key)
+        if cached_data is not None:
+            return cached_data
+
         window_days = (end_date - start_date).days + 1
         previous_end = start_date - timedelta(days=1)
         previous_start = previous_end - timedelta(days=window_days - 1)
@@ -273,6 +308,7 @@ class AnalyticsService:
                 )
             )
 
+        AnalyticsService._set_cached(cache_key, results)
         return results
 
     @staticmethod
