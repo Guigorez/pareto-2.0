@@ -32,7 +32,7 @@ async def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase
     Returns:
         Lista de SaleBase com dados de vendas
     """
-    query = f"""
+    query = """
         SELECT
             p.PEDIDO as order_id,
             p.DATA as date,
@@ -43,14 +43,14 @@ async def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(p.DATA as DATE) BETWEEN ? AND ?
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY p.PEDIDO, p.DATA, e.ORIGEM_NOME, p.STATUS
         ORDER BY p.DATA DESC
     """
     
     try:
-        df = await asyncio.to_thread(read_erp_polars, query)
+        df = await asyncio.to_thread(read_erp_polars, query, (start_date, end_date))
     except Exception as e:
         # Fallback: return empty list on connection error
         print(f"[ERP] Connection error: {e}")
@@ -102,14 +102,14 @@ async def get_product_performance(start_date: date, end_date: date, limit: Optio
             SUM(i.QUANT * i.VLR_UNIT) as total_revenue
         FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
-        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(p.DATA as DATE) BETWEEN ? AND ?
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY i.CODID
         ORDER BY total_revenue DESC
     """
     
     try:
-        df = await asyncio.to_thread(read_erp_polars, query)
+        df = await asyncio.to_thread(read_erp_polars, query, (start_date, end_date))
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return []
@@ -167,7 +167,7 @@ async def get_raw_sales_year(year: int) -> List[dict]:
     Returns:
         Lista de dicts com vendas completas + itens
     """
-    query = f"""
+    query = """
         SELECT
             p.PEDIDO as order_id,
             p.DATA as date,
@@ -193,13 +193,13 @@ async def get_raw_sales_year(year: int) -> List[dict]:
             FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
             GROUP BY MATERIAL_ID
         ) est ON i.CODID = est.MATERIAL_ID
-        WHERE YEAR(CAST(p.DATA as DATE)) = {year}
+        WHERE YEAR(CAST(p.DATA as DATE)) = ?
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         ORDER BY p.PEDIDO
     """
     
     try:
-        df = await asyncio.to_thread(read_erp_polars, query)
+        df = await asyncio.to_thread(read_erp_polars, query, (year,))
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return []
@@ -262,19 +262,19 @@ async def get_sales_summary_polars(start_date: date, end_date: date) -> dict:
     Returns:
         dict with total_revenue, total_orders, avg_ticket
     """
-    query = f"""
+    query = """
         SELECT
             p.PEDIDO as order_id,
             SUM(i.QUANT * i.VLR_UNIT) as order_value
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
-        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(p.DATA as DATE) BETWEEN ? AND ?
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY p.PEDIDO
     """
     
     try:
-        df = await asyncio.to_thread(read_erp_polars, query)
+        df = await asyncio.to_thread(read_erp_polars, query, (start_date, end_date))
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return {"total_revenue": 0, "total_orders": 0, "avg_ticket": 0}
@@ -301,7 +301,7 @@ async def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.D
     Returns:
         Polars DataFrame with channel, total_value, order_count
     """
-    query = f"""
+    query = """
         SELECT
             COALESCE(e.ORIGEM_NOME, 'Loja Física/Outros') as channel,
             SUM(i.QUANT * i.VLR_UNIT) as total_value,
@@ -309,14 +309,14 @@ async def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.D
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(p.DATA as DATE) BETWEEN ? AND ?
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY e.ORIGEM_NOME
         ORDER BY total_value DESC
     """
     
     try:
-        return await asyncio.to_thread(read_erp_polars, query)
+        return await asyncio.to_thread(read_erp_polars, query, (start_date, end_date))
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return pl.DataFrame()
@@ -326,7 +326,7 @@ def get_product_channel_performance(sku: str, start_date: date, end_date: date) 
     """
     Get channel breakdown for a specific product SKU.
     """
-    query = f"""
+    query = """
         SELECT
             COALESCE(e.ORIGEM_NOME, 'Loja Física/Outros') as channel,
             COUNT(DISTINCT p.PEDIDO) as orders_count,
@@ -335,15 +335,15 @@ def get_product_channel_performance(sku: str, start_date: date, end_date: date) 
         FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE LTRIM(RTRIM(i.CODID)) = '{sku}'
-          AND CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE LTRIM(RTRIM(i.CODID)) = ?
+          AND CAST(p.DATA as DATE) BETWEEN ? AND ?
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY e.ORIGEM_NOME
         ORDER BY total_revenue DESC
     """
     
     try:
-        df = read_erp_polars(query)
+        df = read_erp_polars(query, (sku, start_date, end_date))
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return []
