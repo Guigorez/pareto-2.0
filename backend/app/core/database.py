@@ -344,7 +344,7 @@ def _get_erp_connection_string() -> str:
 ERP_CONNECTION_STRING = _get_erp_connection_string()
 
 
-def read_erp_polars(query: str) -> pl.DataFrame:
+def read_erp_polars(query: str, params: tuple = None) -> pl.DataFrame:
     """
     Execute a read-only query against the ERP SQL Server database.
     Returns data directly as a Polars DataFrame.
@@ -353,12 +353,13 @@ def read_erp_polars(query: str) -> pl.DataFrame:
     
     Args:
         query: SQL SELECT statement
+        params: Tuple of parameters for the query
         
     Returns:
         pl.DataFrame with query results
         
     Example:
-        df = read_erp_polars("SELECT * FROM VW_ESTOQUE WHERE Estoque > 0")
+        df = read_erp_polars("SELECT * FROM VW_ESTOQUE WHERE Estoque > ?", (0,))
         total = df["Estoque"].sum()
     """
     import pyodbc
@@ -379,7 +380,10 @@ def read_erp_polars(query: str) -> pl.DataFrame:
         # timeout=10 sets the login timeout to 10 seconds
         conn = pyodbc.connect(conn_str, timeout=10)
         cursor = conn.cursor()
-        cursor.execute(query)
+        if params:
+            cursor.execute(query, params)
+        else:
+            cursor.execute(query)
         
         # Get column names
         columns = [column[0] for column in cursor.description]
