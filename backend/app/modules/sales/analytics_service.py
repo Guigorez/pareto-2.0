@@ -33,8 +33,6 @@ class AnalyticsService:
                 return data
             else:
                 del cls._cache[key]
-        return None
-
     @classmethod
     def _set_cached(cls, key: str, data: Any):
         # Limita o cache a 100 itens para não vazar memória
@@ -44,7 +42,7 @@ class AnalyticsService:
 
     @staticmethod
     def _get_financial_configs(session: Session) -> Dict[str, float]:
-        configs = session.exec(select(AppConfig)).all()
+        configs = session.execute(select(AppConfig)).scalars().all()
         result = {
             "taxes_percent": 0.108,
             "fees_percent": 0.15,
@@ -61,6 +59,24 @@ class AnalyticsService:
         return result
 
     @staticmethod
+    def _get_inventory_costs(session: Session) -> Dict[str, float]:
+        """
+        Recupera os custos reais dos produtos da tabela de inventário (source of truth).
+        """
+        from app.modules.inventory.models import Inventory
+        # Get SKUs, material_ids and costs from the local inventory table
+        items = session.execute(select(Inventory.material_id, Inventory.sku, Inventory.cost_price)).all()
+        # Map both ID and SKU to the cost for robust matching
+        costs = {}
+        for i in items:
+            c = float(i.cost_price or 0)
+            if i.material_id:
+                costs[str(i.material_id)] = c
+            if i.sku:
+                costs[str(i.sku).strip()] = c
+        return costs
+
+    @staticmethod
     def get_sales_by_period(
         session: Session, start_date: date, end_date: date
     ) -> List[Sale]:
@@ -70,7 +86,7 @@ class AnalyticsService:
         query = select(Sale).where(
             Sale.issue_date >= start_date, Sale.issue_date <= end_date
         )
-        return session.exec(query).all()
+        return session.execute(query).scalars().all()
 
     @staticmethod
     def get_raw_sales_data(
@@ -88,7 +104,7 @@ class AnalyticsService:
     @staticmethod
     def get_top_products_v2(
         session: Session, start_date: date, end_date: date, top_n: int = 10
-    ) -> List[ProductPerformance]:
+    ) -> Tuple[List[ProductPerformance], float, float]:
         """
         Calcula os Top N produtos (Curva A/Pareto) baseando-se nos dados sincronizados (Sale.items).
         Agrega vendas por nome de produto e ordena por receita.
@@ -100,12 +116,13 @@ class AnalyticsService:
             return cached_data
 
         configs = AnalyticsService._get_financial_configs(session)
+        inv_costs = AnalyticsService._get_inventory_costs(session)
         
         # 1. Fetch Sales within period
         query = select(Sale).where(
             Sale.issue_date >= start_date, Sale.issue_date <= end_date
         )
-        sales = session.exec(query).all()
+        sales = session.execute(query).scalars().all()
 
         # 2. Aggregate Data
         product_stats: Dict[str, Dict[str, Any]] = defaultdict(
@@ -121,9 +138,15 @@ class AnalyticsService:
                 # Use code as primary key, fallback to name if code missing
                 key = code if code else name
 
-                total = float(item.get("total") or 0)
+                total = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
                 qty = float(item.get("quantity") or 0)
-                cost_price = float(item.get("cost_price") or 0)
+                
+                # Priority: Inventory Table (local) > Items JSON/ERP Cost
+                cost_price = inv_costs.get(code)
+                if cost_price is None:
+                    # Fallback to what was in the item JSON if SKU not found in inventory
+                    cost_price = float(item.get("cost_price") or item.get("cost") or 0)
+                
                 total_cost = cost_price * qty
 
                 stats = product_stats[key]
@@ -167,10 +190,21 @@ class AnalyticsService:
         # Sort by Revenue Descending
         results.sort(key=lambda x: x["total_revenue"], reverse=True)
 
-        # 4. Return Top N
+        # 4. Global Totals (Calculated from items JSON)
+        total_revenue_accum = sum(p["total_revenue"] for p in results)
+        
+        # Calculate total cost of all products
+        # We need to sum up the cost of all products, not just top N
+        total_cost_accum = 0.0
+        for item_key, stats in product_stats.items():
+            total_cost_accum += float(stats["cost"])
+
+        # 5. Return Top N and Totals
         final_result = [ProductPerformance(**{**p, "margin_percent": p.get("margin_percent", 0.0)}) for p in results[:top_n]]
-        AnalyticsService._set_cached(cache_key, final_result)
-        return final_result
+        
+        return_data = (final_result, float(total_revenue_accum), float(total_cost_accum))
+        AnalyticsService._set_cached(cache_key, return_data)
+        return return_data
 
 
     @staticmethod
@@ -198,10 +232,12 @@ class AnalyticsService:
         previous_end = start_date - timedelta(days=1)
         previous_start = previous_end - timedelta(days=window_days - 1)
 
+        inv_costs = AnalyticsService._get_inventory_costs(session)
+
         query = select(Sale).where(
             Sale.issue_date >= previous_start, Sale.issue_date <= end_date
         )
-        sales = session.exec(query).all()
+        sales = session.execute(query).scalars().all()
 
         def aggregate(range_start: date, range_end: date) -> Tuple[dict, float, int]:
             stats: Dict[str, Dict[str, Any]] = defaultdict(
@@ -215,9 +251,14 @@ class AnalyticsService:
                 items = AnalyticsService._parse_sale_items(sale)
                 for item in items:
                     name = item.get("name") or "Produto Desconhecido"
-                    total = float(item.get("total") or 0)
+                    total = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
                     qty = float(item.get("quantity") or 0)
-                    cost_price = float(item.get("cost_price") or 0)
+                    
+                    code = str(item.get("code") or "").strip()
+                    cost_price = inv_costs.get(code)
+                    if cost_price is None:
+                        cost_price = float(item.get("cost_price") or item.get("cost") or 0)
+                        
                     total_cost = cost_price * qty
                     
                     stats_entry = stats[name]

@@ -13,7 +13,7 @@ from app.modules.sales.schemas import (
 class SalesAnalyticsService:
     @staticmethod
     def build_kpi_series(
-        sales_data: list, start_date: date, end_date: date
+        sales_data: list, start_date: date, end_date: date, inventory_costs: Optional[Dict[str, float]] = None
     ) -> KPISeries:
         daily_totals = {}
         daily_costs = {}
@@ -26,8 +26,28 @@ class SalesAnalyticsService:
                 daily_totals[sale_date] = 0.0
                 daily_costs[sale_date] = 0.0
                 daily_orders[sale_date] = 0
+            
+            # Safely calculate total cost for the sale
+            sale_total_cost = getattr(sale, "total_cost", 0.0) or 0.0
+                
+            if sale_total_cost <= 0:
+                # Fallback: calculate from items using central helper
+                from app.modules.sales.analytics_service import AnalyticsService
+                items = AnalyticsService._parse_sale_items(sale)
+                for item in items:
+                    code = str(item.get("code") or "").strip()
+                    # Priority: Inventory Table (provided in dict) > Items JSON
+                    c = 0.0
+                    if inventory_costs and code in inventory_costs:
+                        c = inventory_costs[code]
+                    else:
+                        c = float(item.get("cost") or item.get("cost_price") or 0)
+                        
+                    q = float(item.get("quantity") or 0)
+                    sale_total_cost += (c * q)
+
             daily_totals[sale_date] += sale.total_value
-            daily_costs[sale_date] += getattr(sale, "total_cost", 0.0)
+            daily_costs[sale_date] += sale_total_cost
             daily_orders[sale_date] += 1
 
         total_revenue_series = []
@@ -63,6 +83,9 @@ class SalesAnalyticsService:
         sales_data: list,
         top_products_data: Optional[list] = None,
         kpi_series: Optional[KPISeries] = None,
+        total_revenue_override: Optional[float] = None,
+        total_cost_override: Optional[float] = None,
+        inventory_costs: Optional[Dict[str, float]] = None,
     ) -> DashboardResponse:
         """
         Recebe lista de vendas (para KPIs e Gráficos) e lista de Top Produtos (já agregada).
@@ -89,8 +112,33 @@ class SalesAnalyticsService:
             )
 
         # 2. Calcular KPIs Gerais
-        total_revenue = sum(sale.total_value for sale in sales_data)
-        total_cost = sum(getattr(sale, "total_cost", 0.0) for sale in sales_data)
+        total_revenue = total_revenue_override if total_revenue_override is not None else sum(sale.total_value for sale in sales_data)
+        
+        if total_cost_override is not None:
+            total_cost = total_cost_override
+        else:
+            total_cost = 0.0
+            from app.modules.sales.analytics_service import AnalyticsService
+
+            for sale in sales_data:
+                # Safely get cost, ensuring it's a float
+                sale_cost = getattr(sale, "total_cost", 0.0) or 0.0
+                
+                if sale_cost <= 0:
+                    # Fallback from items JSON using the central helper
+                    items = AnalyticsService._parse_sale_items(sale)
+                    for item in items:
+                        code = str(item.get("code") or "").strip()
+                        c = 0.0
+                        if inventory_costs and code in inventory_costs:
+                            c = inventory_costs[code]
+                        else:
+                            # Checks both 'cost' (new sync) and 'cost_price' (legacy)
+                            c = float(item.get("cost") or item.get("cost_price") or 0)
+                        q = float(item.get("quantity") or 0)
+                        sale_cost += (c * q)
+                
+                total_cost += sale_cost
 
         total_orders = len(sales_data)
         average_ticket = total_revenue / total_orders if total_orders > 0 else 0

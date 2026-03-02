@@ -5,10 +5,12 @@ import { endOfMonth, isSameDay, startOfMonth, subMonths } from "date-fns"
 import { useSalesDashboard } from "@/hooks/use-sales"
 import { KPICards } from "@/components/modules/sales/KPICards"
 import { ProductRankingTable } from "@/components/modules/sales/ProductRankingTable"
-import { ChannelChart } from "@/components/modules/sales/ChannelChart"
+import { ChannelMiniBar } from "@/components/modules/sales/ChannelMiniBar"
 import { Loader2, AlertCircle } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
+import { StrategicDashboard } from "@/components/modules/sales/StrategicDashboard"
+import { BuyerDashboard } from "@/components/modules/sales/buyer/BuyerDashboard"
 
 export default function SalesPage() {
     const searchParams = useSearchParams()
@@ -77,10 +79,11 @@ export default function SalesPage() {
                         comparisonLabel={isCurrentMonth ? "vs. mês anterior" : "vs. ontem"}
                     />
 
-                    {/* Content Grid (Focado em Gestão) */}
-                    <div className="grid gap-6 grid-cols-1 xl:grid-cols-3">
-                        {/* Bloco 1: Tabela de Ranking (2/3 no XL) */}
-                        <div className="xl:col-span-2 space-y-4">
+                    {/* Content Section (Focado em Gestão) */}
+                    <div className="space-y-4">
+                        <ChannelMiniBar channels={data.channel_performance} />
+
+                        <div className="space-y-4">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 min-h-[40px]">
                                 <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
                                     Ranking de Produtos
@@ -91,17 +94,19 @@ export default function SalesPage() {
                                     </span>
                                 </h2>
                             </div>
-                            <div className="overflow-x-auto">
+                            <div className="overflow-x-auto w-full">
                                 <ProductRankingTable products={data.top_products} />
                             </div>
                         </div>
-
-                        {/* Bloco 2: Canais de Venda (1/3 no XL) */}
-                        <div className="xl:col-span-1 space-y-4 text-sm flex flex-col">
-                            <div className="hidden xl:block min-h-[40px]" /> {/* Spacer to align with column 1 header */}
-                            <ChannelChart channels={data.channel_performance} />
-                        </div>
                     </div>
+                </TabsContent>
+
+                <TabsContent value="estrategia" className="space-y-4 animate-in fade-in-50 duration-500">
+                    <StrategicDashboard />
+                </TabsContent>
+
+                <TabsContent value="buyer" className="space-y-4 animate-in fade-in-50 duration-500">
+                    <BuyerDashboard />
                 </TabsContent>
 
             </Tabs>

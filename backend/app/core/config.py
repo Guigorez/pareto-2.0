@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     DB_PASSWORD: str = ""
     DB_DRIVER: str = "ODBC Driver 17 for SQL Server"
 
-    SECRET_KEY: str = "supersecretkeyneedschange"  # Em produção, usar .env
+    SECRET_KEY: str # Em produção, DEVE ser definida via .env
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
     # Gemini AI

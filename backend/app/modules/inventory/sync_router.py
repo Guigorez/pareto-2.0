@@ -73,6 +73,4 @@ async def get_inventory_sync_status():
                 "total_value": 0.0,
                 "status": f"error: {str(e)}"
             }
-        
-        # Exit after first item (async generator)
         break

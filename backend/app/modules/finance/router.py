@@ -162,9 +162,12 @@ async def delete_category(
     await CategoryService.delete_category(session, category)
     return {"message": "Category deleted successfully"}
 
+from app.core.deps import get_current_active_superuser
+
 @router.post("/upload", response_model=Attachment)
 async def upload_file(
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_active_superuser)
 ):
     # Create unique filename to avoid collisions
     timestamp = int(datetime.utcnow().timestamp())

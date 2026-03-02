@@ -113,34 +113,41 @@ def get_sales_dashboard(
     print(f"[DEBUG] Dashboard called: {start_date} to {end_date}")
     
     try:
-        # Polars-powered reads (no session needed)
-        # 1. Use Local DB for main sales data (Cached)
+        # 1. Fetch sales data
         sales_data = AnalyticsService.get_sales_by_period(session, start_date, end_date)
-        print(f"[DEBUG] Sales count: {len(sales_data)}")
-
-        # 2. Use Local DB for Series too
         series_sales_data = AnalyticsService.get_sales_by_period(session, series_start, end_date)
+        
+        # 2. Fetch inventory costs as primary cost source of truth
+        inv_costs = AnalyticsService._get_inventory_costs(session)
+        
+        # 3. Build time-series (including Average Cost chart)
         kpi_series = SalesAnalyticsService.build_kpi_series(
-            series_sales_data, series_start, end_date
+            series_sales_data, series_start, end_date, inventory_costs=inv_costs
         )
         
-        # Use local AnalyticsService for Top Products to get REAL MARGINS
-        # (Instead of erp_repository which has placeholders)
-        top_products_data = AnalyticsService.get_top_products_v2(
+        # 4. Top Products and Aggregated Totals
+        top_products_data, total_rev_items, total_cost_items = AnalyticsService.get_top_products_v2(
             session=session,
             start_date=start_date, 
             end_date=end_date,
             top_n=10
         )
         
-        # Convert list of ProductPerformance objects to list of dicts for get_dashboard_metrics
         top_products_dicts = [p.model_dump() for p in top_products_data]
 
+        # 5. Final Dashboard Assembly
         result = SalesAnalyticsService.get_dashboard_metrics(
-            sales_data, top_products_dicts, kpi_series
+            sales_data, 
+            top_products_dicts, 
+            kpi_series,
+            total_revenue_override=total_rev_items,
+            total_cost_override=total_cost_items,
+            inventory_costs=inv_costs
         )
 
         print(f"[DEBUG] Result revenue: {result.kpis.total_revenue}")
+        print(f"[DEBUG] Total Rev Items: {total_rev_items}")
+        print(f"[DEBUG] Total Cost Items: {total_cost_items}")
         
         return result
     except Exception as e:

@@ -83,35 +83,69 @@ export function DateRangeFilter() {
     }, [date])
 
     return (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm h-10">
+            <button
+                onClick={setToday}
+                className={cn(
+                    "px-3 h-8 text-xs font-bold rounded-lg transition-all duration-200",
+                    isToday
+                        ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-700"
+                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50"
+                )}
+            >
+                Hoje
+            </button>
 
-            <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-1 shadow-sm h-9">
-                <Popover>
-                    <PopoverTrigger asChild>
-                        <Button
-                            id="date"
-                            variant="ghost"
-                            className={cn(
-                                "h-7 w-9 flex items-center justify-center font-semibold hover:bg-slate-50/50 dark:hover:bg-slate-700/50 transition-colors px-0 rounded-md",
-                                isToday || isYesterday || isCurrentMonth ? "text-slate-500" : "text-[#276ba1] dark:text-blue-400 bg-slate-50 dark:bg-slate-700 shadow-inner"
-                            )}
-                        >
-                            <CalendarIcon className="h-4 w-4 opacity-70" />
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0 rounded-lg shadow-xl border-slate-200 dark:border-slate-700" align="end">
-                        <Calendar
-                            initialFocus
-                            mode="range"
-                            defaultMonth={date?.from}
-                            selected={date}
-                            onSelect={(newDate) => updateParams(newDate?.from, newDate?.to)}
-                            numberOfMonths={2}
-                            locale={ptBR}
-                        />
-                    </PopoverContent>
-                </Popover>
-            </div>
+            <button
+                onClick={setYesterday}
+                className={cn(
+                    "px-3 h-8 text-xs font-bold rounded-lg transition-all duration-200",
+                    isYesterday
+                        ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-700"
+                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50"
+                )}
+            >
+                Ontem
+            </button>
+
+            <Popover>
+                <PopoverTrigger asChild>
+                    <button
+                        className={cn(
+                            "px-3 h-8 text-xs font-bold rounded-lg transition-all duration-200 flex items-center gap-2",
+                            (!isToday && !isYesterday && !isCurrentMonth)
+                                ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-700"
+                                : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50"
+                        )}
+                    >
+                        <CalendarIcon className="h-3.5 w-3.5 opacity-70" />
+                        Periodo
+                    </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0 rounded-xl shadow-2xl border-slate-200 dark:border-slate-800" align="center">
+                    <Calendar
+                        initialFocus
+                        mode="range"
+                        defaultMonth={date?.from}
+                        selected={date}
+                        onSelect={(newDate) => updateParams(newDate?.from, newDate?.to)}
+                        numberOfMonths={2}
+                        locale={ptBR}
+                    />
+                </PopoverContent>
+            </Popover>
+
+            <button
+                onClick={setMonth}
+                className={cn(
+                    "px-3 h-8 text-xs font-bold rounded-lg transition-all duration-200",
+                    isCurrentMonth
+                        ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-700"
+                        : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50"
+                )}
+            >
+                Mês
+            </button>
         </div>
     )
 }

@@ -135,6 +135,7 @@ export async function deleteGoal(period: string) {
     return response.data
 }
 
+
 export function useBuyerProfile(startDate?: Date, endDate?: Date) {
     return useQuery<import("@/types/dashboard").BuyerProfileMetrics>({
         queryKey: ['sales-buyer-profile', startDate, endDate],
@@ -144,6 +145,35 @@ export function useBuyerProfile(startDate?: Date, endDate?: Date) {
             if (endDate) queryParams.append('end_date', format(endDate, 'yyyy-MM-dd'))
 
             const response = await api.get(`/sales/analytics/buyer-profile?${queryParams.toString()}`)
+            return response.data
+        }
+    })
+}
+
+export function useSalesElasticity(endDate?: Date, weeks: number = 8) {
+    return useQuery({
+        queryKey: ['sales-elasticity', endDate, weeks],
+        queryFn: async () => {
+            const queryParams = new URLSearchParams()
+            if (endDate) queryParams.append('end_date', format(endDate, 'yyyy-MM-dd'))
+            queryParams.append('weeks', weeks.toString())
+
+            const response = await api.get(`/sales/analytics/elasticity?${queryParams.toString()}`)
+            return response.data
+        }
+    })
+}
+
+export function useProductTrends(params?: UseSalesParams & { top_n?: number }) {
+    return useQuery({
+        queryKey: ['sales-product-trends', params],
+        queryFn: async () => {
+            const queryParams = new URLSearchParams()
+            if (params?.startDate) queryParams.append('start_date', format(params.startDate, 'yyyy-MM-dd'))
+            if (params?.endDate) queryParams.append('end_date', format(params.endDate, 'yyyy-MM-dd'))
+            if (params?.top_n) queryParams.append('top_n', params.top_n.toString())
+
+            const response = await api.get(`/sales/analytics/product-trends?${queryParams.toString()}`)
             return response.data
         }
     })

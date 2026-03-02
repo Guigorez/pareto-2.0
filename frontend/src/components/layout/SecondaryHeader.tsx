@@ -331,6 +331,17 @@ export function SecondaryHeader() {
                                 >
                                     Estratégico
                                 </button>
+                                <button
+                                    onClick={() => handleTabChange('buyer')}
+                                    className={cn(
+                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        currentActiveTab === 'buyer'
+                                            ? "text-primary border-b-2 border-primary"
+                                            : "text-slate-400 hover:text-slate-600"
+                                    )}
+                                >
+                                    Perfil do Comprador
+                                </button>
                             </>
                         ) : (
                             <>

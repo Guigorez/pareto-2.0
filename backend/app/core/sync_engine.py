@@ -451,5 +451,4 @@ async def get_sync_status() -> dict:
                 "total_cached_sales": 0,
                 "status": "no_data"
             }
-        # Exit after first iteration
         break
