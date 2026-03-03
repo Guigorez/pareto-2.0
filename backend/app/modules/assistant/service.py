@@ -193,7 +193,10 @@ async def generate_morning_briefing(db: AsyncSession) -> dict:
     try:
         # Get sales data from yesterday
         yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-        sales_result = await db.execute(text(f"SELECT * FROM daily_summary WHERE summary_date = '{yesterday}'"))
+        sales_result = await db.execute(
+            text("SELECT * FROM daily_summary WHERE summary_date = :summary_date"),
+            {"summary_date": yesterday}
+        )
         sales_row = sales_result.fetchone()
         
         if sales_row:
