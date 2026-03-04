@@ -1,6 +1,6 @@
 import datetime
 import json
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import List, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -111,7 +111,7 @@ class FinanceService:
         for p in postings:
             if p.status == PostingStatus.PENDING and p.due_date < today:
                 p.status = PostingStatus.OVERDUE
-                p.updated_at = datetime.datetime.now(datetime.timezone.utc)
+                p.updated_at = datetime.now(timezone.utc)
                 session.add(p)
                 changed = True
         
@@ -138,7 +138,7 @@ class FinanceService:
         for key, value in data.items():
             setattr(db_posting, key, value)
             
-        db_posting.updated_at = datetime.datetime.now(datetime.timezone.utc)
+        db_posting.updated_at = datetime.now(timezone.utc)
         session.add(db_posting)
         await session.commit()
         await session.refresh(db_posting)
