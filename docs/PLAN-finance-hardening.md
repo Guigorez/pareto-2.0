@@ -113,10 +113,10 @@ Use sa_column com Numeric(12, 2) no SQLModel. Atualize os schemas Pydantic para 
 | 1 | T1 — Categorias Multi-Tenant | 🟢 Nós | **Crítico** — vazamento de dados |
 | 2 | T2 — Status "Vencido" automático | 🟢 Nós | **Alto** — UX incorreta |
 | 3 | T3 — Auto-pay | 🟢 Nós | **Médio** — conveniência |
-| 4 | T5 — Validações de Input | 🔵 Jules | **Alto** — segurança |
-| 5 | T4 — Testes Unitários | 🔵 Jules | **Médio** — qualidade |
-| 6 | T6 — Testes E2E | 🔵 Jules | **Médio** — confiança |
-| 7 | T7 — Float → Decimal | 🔵 Jules | **Baixo** — precisão |
+| 4 | T5 — Validações de Input | 🔵 Jules | ✅ Done |
+| 5 | T4 — Testes Unitários | 🔵 Jules | ✅ Done |
+| 6 | T6 — Testes E2E | 🔵 Jules | **Pendente** |
+| 7 | T7 — Float → Decimal | 🔵 Jules | **Pendente** |
 
 ---
 

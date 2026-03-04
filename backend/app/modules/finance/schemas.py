@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 from typing import List, Optional
 
 from pydantic import BaseModel, field_validator
@@ -40,9 +41,9 @@ class PostingBase(BaseModel):
     category: str
     due_date: date
     payment_date: Optional[date] = None
-    amount: float
-    fines: float = 0.0
-    interest: float = 0.0
+    amount: Decimal
+    fines: Decimal = Decimal("0.0")
+    interest: Decimal = Decimal("0.0")
     status: PostingStatus = PostingStatus.PENDING
     barcode: Optional[str] = None
     beneficiary: str
@@ -51,7 +52,7 @@ class PostingBase(BaseModel):
 
     @field_validator("amount")
     @classmethod
-    def validate_amount(cls, v: float) -> float:
+    def validate_amount(cls, v: Decimal) -> Decimal:
         if v <= 0:
             raise ValueError("amount must be > 0")
         return v
@@ -90,9 +91,9 @@ class PostingUpdate(BaseModel):
     category: Optional[str] = None
     due_date: Optional[date] = None
     payment_date: Optional[date] = None
-    amount: Optional[float] = None
-    fines: Optional[float] = None
-    interest: Optional[float] = None
+    amount: Optional[Decimal] = None
+    fines: Optional[Decimal] = None
+    interest: Optional[Decimal] = None
     status: Optional[PostingStatus] = None
     barcode: Optional[str] = None
     beneficiary: Optional[str] = None
@@ -101,7 +102,7 @@ class PostingUpdate(BaseModel):
 
     @field_validator("amount")
     @classmethod
-    def validate_amount(cls, v: Optional[float]) -> Optional[float]:
+    def validate_amount(cls, v: Optional[Decimal]) -> Optional[Decimal]:
         if v is not None and v <= 0:
             raise ValueError("amount must be > 0")
         return v

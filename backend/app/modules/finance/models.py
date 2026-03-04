@@ -2,6 +2,8 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
+from decimal import Decimal
+from sqlalchemy import Column, Numeric
 from sqlmodel import Field, SQLModel, Text, UniqueConstraint
 
 
@@ -39,9 +41,9 @@ class FinancialPosting(SQLModel, table=True):
     category: str = Field(index=True)
     due_date: date = Field(index=True)
     payment_date: Optional[date] = Field(default=None)
-    amount: float = Field(default=0.0)
-    fines: float = Field(default=0.0)
-    interest: float = Field(default=0.0)
+    amount: Decimal = Field(default=Decimal("0.0"), sa_column=Column(Numeric(12, 2)))
+    fines: Decimal = Field(default=Decimal("0.0"), sa_column=Column(Numeric(12, 2)))
+    interest: Decimal = Field(default=Decimal("0.0"), sa_column=Column(Numeric(12, 2)))
     status: str = Field(default="pending", index=True)
     
     # Payment details

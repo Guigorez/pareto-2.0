@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -17,6 +18,7 @@ from app.modules.finance.schemas import (
     PostingUpdate,
     RecurrenceCreate,
 )
+from pydantic import ValidationError
 from app.modules.finance.services import CategoryService, FinanceService
 
 
@@ -125,7 +127,7 @@ async def test_create_posting_single(mock_session):
         title="Internet Bill",
         category="Utilities",
         due_date=date(2023, 10, 15),
-        amount=100.50,
+        amount=Decimal("100.50"),
         beneficiary="ISP"
     )
     company_id = 1
@@ -135,7 +137,7 @@ async def test_create_posting_single(mock_session):
     assert isinstance(result, FinancialPosting)
     assert result.title == "Internet Bill"
     assert result.type == PostingType.PAYABLE.value
-    assert result.amount == 100.50
+    assert result.amount == Decimal("100.50")
     assert result.company_id == company_id
     assert result.status == PostingStatus.PENDING.value
 
@@ -150,7 +152,7 @@ async def test_create_posting_recurrence(mock_session):
         title="Monthly Rent",
         category="Income",
         due_date=date(2023, 1, 1),
-        amount=1500.0,
+        amount=Decimal("1500.0"),
         beneficiary="Tenant",
         recurrence=RecurrenceCreate(count=3, period="monthly")
     )
@@ -189,7 +191,7 @@ async def test_get_posting(mock_session):
     db_posting = FinancialPosting(
         id=posting_id, company_id=company_id, type="payable",
         title="Test", category="Test", due_date=date(2023, 1, 1),
-        amount=100.0, beneficiary="Test"
+        amount=Decimal("100.0"), beneficiary="Test"
     )
 
     mock_scalars = MagicMock()
@@ -214,7 +216,7 @@ async def test_list_postings_filters(mock_session):
         FinancialPosting(
             id=1, company_id=company_id, type="payable",
             title="Test", category="Test", due_date=date(2030, 1, 1),
-            amount=100.0, beneficiary="Test", status="pending"
+            amount=Decimal("100.0"), beneficiary="Test", status="pending"
         )
     ]
 
@@ -246,14 +248,14 @@ async def test_update_posting(mock_session):
     db_posting = FinancialPosting(
         id=1, company_id=1, type="payable",
         title="Old", category="Test", due_date=date(2023, 1, 1),
-        amount=100.0, beneficiary="Test", status="pending"
+        amount=Decimal("100.0"), beneficiary="Test", status="pending"
     )
-    posting_in = PostingUpdate(title="New", amount=200.0)
+    posting_in = PostingUpdate(title="New", amount=Decimal("200.0"))
 
     result = await FinanceService.update_posting(mock_session, db_posting, posting_in)
 
     assert result.title == "New"
-    assert result.amount == 200.0
+    assert result.amount == Decimal("200.0")
     mock_session.add.assert_called_once_with(db_posting)
     mock_session.commit.assert_awaited_once()
     mock_session.refresh.assert_awaited_once_with(db_posting)
@@ -263,7 +265,7 @@ async def test_delete_posting(mock_session):
     db_posting = FinancialPosting(
         id=1, company_id=1, type="payable",
         title="To Delete", category="Test", due_date=date(2023, 1, 1),
-        amount=100.0, beneficiary="Test", status="pending"
+        amount=Decimal("100.0"), beneficiary="Test", status="pending"
     )
 
     await FinanceService.delete_posting(mock_session, db_posting)
@@ -274,47 +276,30 @@ async def test_delete_posting(mock_session):
 
 @pytest.mark.asyncio
 async def test_create_posting_edge_case_count_0(mock_session):
-    # Recurrence with count=0 should be handled like a regular single posting
-    posting_in = PostingCreate(
-        type=PostingType.PAYABLE,
-        title="Zero Count",
-        category="Test",
-        due_date=date(2023, 1, 1),
-        amount=100.0,
-        beneficiary="Test",
-        recurrence=RecurrenceCreate(count=0, period="monthly")
-    )
-    company_id = 1
-
-    result = await FinanceService.create_posting(mock_session, posting_in, company_id)
-
-    assert isinstance(result, FinancialPosting)
-    assert result.title == "Zero Count"
-    assert result.recurrence_id is None
-
-    mock_session.add.assert_called_once_with(result)
-    mock_session.commit.assert_awaited_once()
-    mock_session.refresh.assert_awaited_once_with(result)
+    # Recurrence with count=0 is now blocked by Pydantic validator (min 1)
+    with pytest.raises(ValidationError):
+        PostingCreate(
+            type=PostingType.PAYABLE,
+            title="Zero Count",
+            category="Test",
+            due_date=date(2023, 1, 1),
+            amount=100.0,
+            beneficiary="Test",
+            recurrence=RecurrenceCreate(count=0, period="monthly")
+        )
 
 @pytest.mark.asyncio
 async def test_create_posting_edge_case_negative_amount(mock_session):
-    posting_in = PostingCreate(
-        type=PostingType.PAYABLE,
-        title="Negative Value",
-        category="Test",
-        due_date=date(2023, 1, 1),
-        amount=-50.0,
-        beneficiary="Test"
-    )
-    company_id = 1
-
-    result = await FinanceService.create_posting(mock_session, posting_in, company_id)
-
-    assert isinstance(result, FinancialPosting)
-    assert result.amount == -50.0
-
-    mock_session.add.assert_called_once_with(result)
-    mock_session.commit.assert_awaited_once()
+    # Negative amount is now blocked by Pydantic validator
+    with pytest.raises(ValidationError):
+        PostingCreate(
+            type=PostingType.PAYABLE,
+            title="Negative Value",
+            category="Test",
+            due_date=date(2023, 1, 1),
+            amount=-50.0,
+            beneficiary="Test"
+        )
 
 @pytest.mark.asyncio
 async def test_list_postings_dynamic_overdue(mock_session):
@@ -325,7 +310,7 @@ async def test_list_postings_dynamic_overdue(mock_session):
     db_posting = FinancialPosting(
         id=1, company_id=company_id, type="payable",
         title="Overdue Test", category="Test", due_date=past_date,
-        amount=100.0, beneficiary="Test", status="pending"
+        amount=Decimal("100.0"), beneficiary="Test", status="pending"
     )
 
     mock_scalars = MagicMock()
@@ -351,7 +336,7 @@ async def test_update_posting_auto_pay(mock_session):
     db_posting = FinancialPosting(
         id=1, company_id=1, type="payable",
         title="Auto Pay Test", category="Test", due_date=date(2023, 1, 1),
-        amount=100.0, beneficiary="Test", status="pending"
+        amount=Decimal("100.0"), beneficiary="Test", status="pending"
     )
 
     # Updating payment_date should automatically set status to PAID
