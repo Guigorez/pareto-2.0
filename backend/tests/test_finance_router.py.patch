@@ -1,0 +1,45 @@
+--- backend/tests/test_finance_router.py
++++ backend/tests/test_finance_router.py
+@@ -19,13 +19,6 @@
+ # Setup FastAPI test app
+ app = FastAPI()
+
+-# Middleware to mock request.state.company based on X-Test-Company-Id header
+-@app.middleware("http")
+-async def mock_company_middleware(request: Request, call_next):
+-    company_id = int(request.headers.get("X-Test-Company-Id", "1"))
+-    request.state.company = {"id": company_id}
+-    response = await call_next(request)
+-    return response
+
+ app.include_router(finance_router, prefix="/api/v1/finance")
+
+@@ -58,11 +51,26 @@
+     except RuntimeError:
+         asyncio.run(drop_db())
+
++class MockStateRequest(Request):
++    @property
++    def state(self):
++        class State:
++            company = {"id": getattr(self, "_test_company_id", 1)}
++        return State()
++
+ @pytest.fixture
+ def client():
+-    with TestClient(app) as c:
++    # A middleware-like approach injected via fixture:
++    def mock_middleware(request: Request, call_next):
++        company_id = int(request.headers.get("X-Test-Company-Id", "1"))
++        request.state.company = {"id": company_id}
++        return call_next(request)
++
++    test_app = FastAPI()
++    test_app.middleware("http")(mock_middleware)
++    test_app.include_router(finance_router, prefix="/api/v1/finance")
++    test_app.dependency_overrides[get_tenant_db] = override_get_tenant_db
++
++    with TestClient(test_app) as c:
+         yield c
+
+ def test_create_posting(client: TestClient):

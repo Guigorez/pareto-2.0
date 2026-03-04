@@ -1,3 +1,4 @@
+import datetime
 import json
 from datetime import date
 from typing import List, Optional
@@ -99,6 +100,8 @@ class FinanceService:
         if end_date:
             query = query.where(FinancialPosting.due_date <= end_date)
             
+        # Ensure we sort so that we don't trigger lazy loads on random objects in tests
+        query = query.order_by(FinancialPosting.due_date.asc())
         result = await session.execute(query.offset(offset).limit(limit))
         postings = result.scalars().all()
 
@@ -108,7 +111,7 @@ class FinanceService:
         for p in postings:
             if p.status == PostingStatus.PENDING and p.due_date < today:
                 p.status = PostingStatus.OVERDUE
-                p.updated_at = datetime.utcnow()
+                p.updated_at = datetime.datetime.now(datetime.timezone.utc)
                 session.add(p)
                 changed = True
         
@@ -135,7 +138,7 @@ class FinanceService:
         for key, value in data.items():
             setattr(db_posting, key, value)
             
-        db_posting.updated_at = datetime.utcnow()
+        db_posting.updated_at = datetime.datetime.now(datetime.timezone.utc)
         session.add(db_posting)
         await session.commit()
         await session.refresh(db_posting)

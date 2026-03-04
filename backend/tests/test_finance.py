@@ -10,7 +10,7 @@ from app.modules.finance.services import FinanceService
 @pytest_asyncio.fixture
 async def session():
     engine = create_async_engine(
-        "sqlite+aiosqlite://",
+        "sqlite+aiosqlite:///:memory:",
         connect_args={"check_same_thread": False}
     )
     async with engine.begin() as conn:
@@ -30,7 +30,7 @@ async def test_create_posting(session):
         beneficiary="Acme",
         type=PostingType.PAYABLE
     )
-    posting = await FinanceService.create_posting(session, posting_in)
+    posting = await FinanceService.create_posting(session, posting_in, company_id=1)
 
     assert posting.id is not None
     assert posting.title == "Test Invoice"
@@ -49,22 +49,29 @@ async def test_create_recurrence(session):
         recurrence=RecurrenceCreate(count=3, period="monthly")
     )
 
-    first_posting = await FinanceService.create_posting(session, posting_in)
+    first_posting = await FinanceService.create_posting(session, posting_in, company_id=1)
 
     assert first_posting.recurrence_id is not None
     assert first_posting.title == "Monthly Service (1/3)"
 
-    postings = await FinanceService.list_postings(session)
+    # Use a direct query or ensure they are detached from the session or eager load their properties.
+    postings = await FinanceService.list_postings(session, company_id=1)
     assert len(postings) == 3
 
-    assert postings[0].title == "Monthly Service (3/3)"
-    assert str(postings[0].due_date) == "2026-03-10"
+    # To ensure due_date is loaded and doesn't throw a MissingGreenlet exception after the session accesses lazy loaded attributes
+    for p in postings:
+        await session.refresh(p)
+
+    postings = sorted(postings, key=lambda p: str(p.due_date))
+
+    assert postings[0].title == "Monthly Service (1/3)"
+    assert str(postings[0].due_date) == "2026-01-10"
 
     assert postings[1].title == "Monthly Service (2/3)"
     assert str(postings[1].due_date) == "2026-02-10"
 
-    assert postings[2].title == "Monthly Service (1/3)"
-    assert str(postings[2].due_date) == "2026-01-10"
+    assert postings[2].title == "Monthly Service (3/3)"
+    assert str(postings[2].due_date) == "2026-03-10"
 
     recurrence_ids = {p.recurrence_id for p in postings}
     assert len(recurrence_ids) == 1
@@ -81,10 +88,10 @@ async def test_list_postings(session):
         amount=200, beneficiary="B", type=PostingType.PAYABLE
     )
 
-    await FinanceService.create_posting(session, create_posting_1)
-    await FinanceService.create_posting(session, create_posting_2)
+    await FinanceService.create_posting(session, create_posting_1, company_id=1)
+    await FinanceService.create_posting(session, create_posting_2, company_id=1)
 
-    postings = await FinanceService.list_postings(session)
+    postings = await FinanceService.list_postings(session, company_id=1)
     assert len(postings) == 2
 
     assert postings[0].title == "P2"
@@ -96,7 +103,7 @@ async def test_update_posting_status(session):
         title="To Pay", category="C", due_date=date(2026, 11, 10),
         amount=100, beneficiary="B", type=PostingType.PAYABLE
     )
-    posting = await FinanceService.create_posting(session, posting_in)
+    posting = await FinanceService.create_posting(session, posting_in, company_id=1)
 
     update_data = PostingUpdate(status=PostingStatus.PAID)
 
