@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 # Re-export enums from models to avoid circular imports if strictly separated, 
 # but here reusing the enum definition or redefining it is common. 
@@ -49,9 +49,37 @@ class PostingBase(BaseModel):
     observation: Optional[str] = None
     attachments: List[Attachment] = []
 
+    @field_validator("amount")
+    @classmethod
+    def validate_amount(cls, v: float) -> float:
+        if v <= 0:
+            raise ValueError("amount must be > 0")
+        return v
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, v: str) -> str:
+        if len(v) < 1 or len(v) > 200:
+            raise ValueError("title must be between 1 and 200 characters")
+        return v
+
+    @field_validator("beneficiary")
+    @classmethod
+    def validate_beneficiary(cls, v: str) -> str:
+        if len(v) < 1:
+            raise ValueError("beneficiary must be at least 1 character")
+        return v
+
 class RecurrenceCreate(BaseModel):
     count: int
     period: str = "monthly"
+
+    @field_validator("count")
+    @classmethod
+    def validate_count(cls, v: int) -> int:
+        if v < 1 or v > 60:
+            raise ValueError("recurrence count must be between 1 and 60")
+        return v
 
 class PostingCreate(PostingBase):
     recurrence: Optional[RecurrenceCreate] = None
@@ -70,6 +98,27 @@ class PostingUpdate(BaseModel):
     beneficiary: Optional[str] = None
     observation: Optional[str] = None
     attachments: Optional[List[Attachment]] = None
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and v <= 0:
+            raise ValueError("amount must be > 0")
+        return v
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and (len(v) < 1 or len(v) > 200):
+            raise ValueError("title must be between 1 and 200 characters")
+        return v
+
+    @field_validator("beneficiary")
+    @classmethod
+    def validate_beneficiary(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and len(v) < 1:
+            raise ValueError("beneficiary must be at least 1 character")
+        return v
 
 class PostingRead(PostingBase):
     id: int
