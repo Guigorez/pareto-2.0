@@ -88,13 +88,7 @@ async def list_recurrence(
     session: AsyncSession = Depends(get_async_session)
 ):
     company_id = request.state.company["id"]
-    from sqlmodel import select
-    query = select(FinancialPosting).where(
-        FinancialPosting.recurrence_id == recurrence_id,
-        FinancialPosting.company_id == company_id
-    )
-    result = await session.execute(query)
-    postings = result.scalars().all()
+    postings = await FinanceService.list_by_recurrence(session, recurrence_id, company_id)
     return [_map_to_schema(p) for p in postings]
 
 @router.put("/postings/{posting_id}", response_model=PostingRead)
@@ -194,21 +188,57 @@ from app.core.deps import get_current_active_superuser
 
 @router.post("/upload", response_model=Attachment)
 async def upload_file(
+    request: Request,
     file: UploadFile = File(...),
-    current_user: dict = Depends(get_current_active_superuser)
 ):
+    company_id = request.state.company["id"]
+    
+    # M4: Validation
+    MAX_SIZE = 5 * 1024 * 1024 # 5MB
+    ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg"}
+    
+    ext = Path(file.filename).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Extensão não permitida. Use: {', '.join(ALLOWED_EXTENSIONS)}"
+        )
+    
+    # Check size (requires seeking or reading a bit)
+    # For small/medium files, we can read the size after saving or check content-length
+    # But content-length isn't always reliable. Let's limit it.
+    
+    # M2: Isolate by company
+    company_dir = UPLOAD_DIR / str(company_id)
+    company_dir.mkdir(parents=True, exist_ok=True)
+    
     timestamp = int(datetime.utcnow().timestamp())
     filename = f"{timestamp}_{file.filename}"
-    file_path = UPLOAD_DIR / filename
+    file_path = company_dir / filename
     
+    size = 0
     with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-        
-    return Attachment(name=file.filename, url=f"{settings.API_V1_STR}/finance/uploads/{filename}")
+        while chunk := await file.read(8192):
+            size += len(chunk)
+            if size > MAX_SIZE:
+                buffer.close()
+                file_path.unlink()
+                raise HTTPException(status_code=400, detail="Arquivo muito grande (máx 5MB)")
+            buffer.write(chunk)
+            
+    return Attachment(
+        name=file.filename, 
+        url=f"{settings.API_V1_STR}/finance/uploads/{company_id}/{filename}"
+    )
 
-@router.get("/uploads/{filename}")
-async def get_uploaded_file(filename: str):
-    file_path = UPLOAD_DIR / filename
+@router.get("/uploads/{company_id}/{filename}")
+async def get_uploaded_file(company_id: int, filename: str, request: Request):
+    # Security check: User must be in that company
+    user_company_id = request.state.company["id"]
+    if user_company_id != company_id:
+        raise HTTPException(status_code=403, detail="Acesso negado a este arquivo")
+        
+    file_path = UPLOAD_DIR / str(company_id) / filename
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(file_path)

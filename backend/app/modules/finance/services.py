@@ -147,6 +147,15 @@ class FinanceService:
         await session.delete(db_posting)
         await session.commit()
 
+    @staticmethod
+    async def list_by_recurrence(session: AsyncSession, recurrence_id: str, company_id: int) -> List[FinancialPosting]:
+        query = select(FinancialPosting).where(
+            FinancialPosting.recurrence_id == recurrence_id,
+            FinancialPosting.company_id == company_id
+        ).order_by(FinancialPosting.due_date)
+        result = await session.execute(query)
+        return result.scalars().all()
+
 class CategoryService:
     @staticmethod
     async def create_category(session: AsyncSession, category_in: CategoryCreate, company_id: int) -> FinancialCategory:

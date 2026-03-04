@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from enum import Enum
 from typing import Optional
 
@@ -27,8 +27,8 @@ class FinancialCategory(SQLModel, table=True):
     name: str = Field(index=True)
     color: str = Field(default="#64748b") # Default slate-500
     description: Optional[str] = Field(default=None)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class FinancialPosting(SQLModel, table=True):
@@ -55,8 +55,8 @@ class FinancialPosting(SQLModel, table=True):
     # Stored as JSON string: [{"name": "file.pdf", "url": "..."}]
     attachments: str = Field(default="[]", sa_type=Text)
 
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     # Recurrence
     recurrence_id: Optional[str] = Field(default=None, index=True) # UUID string
