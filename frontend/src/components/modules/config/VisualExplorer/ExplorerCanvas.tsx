@@ -164,7 +164,7 @@ const ExplorerCanvas = () => {
                         columns: table.columns,
                         rowCount: table.rowCount,
                         modules: table.modules,
-                        onNodeClick: (id: string) => console.log('Clicked', id) // Placeholder for detail panel
+                        onNodeClick: (id: string) => { } // Placeholder for detail panel
                     },
                 });
             });

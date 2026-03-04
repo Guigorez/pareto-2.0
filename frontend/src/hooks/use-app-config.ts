@@ -31,6 +31,55 @@ export function useUpdateConfig() {
     })
 }
 
+export function useUpdateConfigsBatch() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (configs: AppConfig[]) => {
+            const response = await api.post('/config/batch', configs)
+            return response.data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['app-configs'] })
+        }
+    })
+}
+
+/**
+ * Hook to get multiple specific configurations for marketplaces
+ * Extracts configs prefixed with "marketplace_"
+ */
+export function useMarketplaceConfigs() {
+    const { data: configs, isLoading } = useAppConfigs()
+
+    const marketplaceConfigs: Record<string, { commission?: number, freight?: number }> = {}
+
+    if (configs) {
+        configs.forEach(c => {
+            if (c.key.startsWith('marketplace_')) {
+                // Example key: marketplace_SHOPEE_commission
+                const parts = c.key.split('_')
+                if (parts.length >= 3) {
+                    const marketplace = parts[1]
+                    const type = parts[2] // commission or freight
+
+                    if (!marketplaceConfigs[marketplace]) {
+                        marketplaceConfigs[marketplace] = {}
+                    }
+
+                    if (type === 'commission') {
+                        marketplaceConfigs[marketplace].commission = parseFloat(c.value)
+                    } else if (type === 'freight') {
+                        marketplaceConfigs[marketplace].freight = parseFloat(c.value)
+                    }
+                }
+            }
+        })
+    }
+
+    return { marketplaceConfigs, isLoading }
+}
+
 /**
  * Hook to get multiple specific configurations as a typed object
  */
@@ -38,21 +87,21 @@ export function useFinancialConfigs() {
     const { data: configs, isLoading } = useAppConfigs()
 
     const financial = {
-        taxes_percent: 0.108,
-        fees_percent: 0.15,
-        marketing_percent: 0.196,
-        fixed_cost_unit: 5.0,
-        freight_unit: 8.91,
+        tax_percent: 0.1085,
+        commission_percent: 0.175,
+        ads_percent: 0.0,
+        logistics_unit: 6.13,
+        freight_percent: 0.08,
         isLoading
     }
 
     if (configs) {
         configs.forEach(c => {
-            if (c.key === 'taxes_percent') financial.taxes_percent = parseFloat(c.value)
-            if (c.key === 'fees_percent') financial.fees_percent = parseFloat(c.value)
-            if (c.key === 'marketing_percent') financial.marketing_percent = parseFloat(c.value)
-            if (c.key === 'fixed_cost_unit') financial.fixed_cost_unit = parseFloat(c.value)
-            if (c.key === 'freight_unit') financial.freight_unit = parseFloat(c.value)
+            if (c.key === 'tax_percent') financial.tax_percent = parseFloat(c.value)
+            if (c.key === 'commission_percent') financial.commission_percent = parseFloat(c.value)
+            if (c.key === 'ads_percent') financial.ads_percent = parseFloat(c.value)
+            if (c.key === 'logistics_unit') financial.logistics_unit = parseFloat(c.value)
+            if (c.key === 'freight_percent') financial.freight_percent = parseFloat(c.value)
         })
     }
 

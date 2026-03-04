@@ -26,14 +26,37 @@ def get_config(key: str, session: Session = Depends(get_session)):
     config = session.exec(select(AppConfig).where(AppConfig.key == key)).first()
     return config
 
+from pydantic import BaseModel
+
+class ConfigUpdate(BaseModel):
+    key: str
+    value: str
+    description: Optional[str] = None
+
 @router.post("/")
 def set_config(config: AppConfig, session: Session = Depends(get_session)):
     existing = session.exec(select(AppConfig).where(AppConfig.key == config.key)).first()
     if existing:
         existing.value = config.value
-        existing.description = config.description
+        if config.description is not None:
+            existing.description = config.description
         session.add(existing)
     else:
         session.add(config)
     session.commit()
     return {"message": "Config updated", "key": config.key}
+
+@router.post("/batch")
+def set_configs_batch(configs: List[ConfigUpdate], session: Session = Depends(get_session)):
+    for config in configs:
+        existing = session.exec(select(AppConfig).where(AppConfig.key == config.key)).first()
+        if existing:
+            existing.value = config.value
+            if config.description is not None:
+                existing.description = config.description
+            session.add(existing)
+        else:
+            new_config = AppConfig(key=config.key, value=config.value, description=config.description)
+            session.add(new_config)
+    session.commit()
+    return {"message": "Configs batch updated"}

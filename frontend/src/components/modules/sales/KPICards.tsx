@@ -169,31 +169,75 @@ function KPICard({
     )
 }
 
+const getMarginTextColorClass = (value: number) => {
+    if (value >= 14) {
+        return "text-emerald-700 dark:text-emerald-400"
+    } else if (value >= 5) {
+        return "text-yellow-700 dark:text-yellow-400"
+    } else {
+        return "text-red-700 dark:text-red-400"
+    }
+}
+
+const getMarginTheme = (value: number) => {
+    if (value >= 20) return {
+        bg: "from-emerald-50 dark:from-emerald-900/20", border: "border-emerald-100 dark:border-emerald-800", blur: "bg-emerald-100 dark:bg-emerald-800/30", headerText: "text-emerald-800 dark:text-emerald-300", iconBg: "bg-emerald-100 dark:bg-emerald-900/40", iconColor: "text-emerald-600 dark:text-emerald-400", metaText: "text-emerald-600/70 dark:text-emerald-400/70", bar: "bg-emerald-500"
+    };
+    if (value >= 17) return {
+        bg: "from-emerald-50 dark:from-emerald-900/20", border: "border-emerald-100 dark:border-emerald-800", blur: "bg-emerald-100 dark:bg-emerald-800/30", headerText: "text-emerald-800 dark:text-emerald-300", iconBg: "bg-emerald-100 dark:bg-emerald-900/40", iconColor: "text-emerald-500 dark:text-emerald-400", metaText: "text-emerald-500/70 dark:text-emerald-400/70", bar: "bg-emerald-400"
+    };
+    if (value >= 14) return {
+        bg: "from-lime-50 dark:from-lime-900/20", border: "border-lime-100 dark:border-lime-800", blur: "bg-lime-100 dark:bg-lime-800/30", headerText: "text-lime-800 dark:text-lime-300", iconBg: "bg-lime-100 dark:bg-lime-900/40", iconColor: "text-lime-600 dark:text-lime-400", metaText: "text-lime-600/70 dark:text-lime-400/70", bar: "bg-lime-500"
+    };
+    if (value >= 10) return {
+        bg: "from-yellow-50 dark:from-yellow-900/20", border: "border-yellow-100 dark:border-yellow-800", blur: "bg-yellow-100 dark:bg-yellow-800/30", headerText: "text-yellow-800 dark:text-yellow-300", iconBg: "bg-yellow-100 dark:bg-yellow-900/40", iconColor: "text-yellow-600 dark:text-yellow-400", metaText: "text-yellow-600/70 dark:text-yellow-400/70", bar: "bg-yellow-500"
+    };
+    if (value >= 5) return {
+        bg: "from-orange-50 dark:from-orange-900/20", border: "border-orange-100 dark:border-orange-800", blur: "bg-orange-100 dark:bg-orange-800/30", headerText: "text-orange-800 dark:text-orange-300", iconBg: "bg-orange-100 dark:bg-orange-900/40", iconColor: "text-orange-600 dark:text-orange-400", metaText: "text-orange-600/70 dark:text-orange-400/70", bar: "bg-orange-500"
+    };
+    return {
+        bg: "from-red-50 dark:from-red-900/20", border: "border-red-100 dark:border-red-800", blur: "bg-red-100 dark:bg-red-800/30", headerText: "text-red-800 dark:text-red-300", iconBg: "bg-red-100 dark:bg-red-900/40", iconColor: "text-red-600 dark:text-red-400", metaText: "text-red-600/70 dark:text-red-400/70", bar: "bg-red-500"
+    };
+}
+
 function MarginCard({ value }: { value: number }) {
+
+    // Determine the label string based on user request scales
+    let label = "Horrível"
+    if (value >= 20) label = "Excelente"
+    else if (value >= 17) label = "Ótimo"
+    else if (value >= 14) label = "Bom"
+    else if (value >= 10) label = "OK"
+    else if (value >= 5) label = "Ruim"
+    else if (value >= 1) label = "Muito Ruim"
+
+    const textColor = getMarginTextColorClass(value)
+    const theme = getMarginTheme(value)
+
     return (
-        <div className="group bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-900/20 dark:to-slate-900 rounded-xl border border-emerald-100 dark:border-emerald-800 transition-all duration-300 p-5 relative overflow-hidden">
-            <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-emerald-100 dark:bg-emerald-800/30 rounded-full blur-2xl opacity-60"></div>
+        <div className={cn("group bg-gradient-to-br to-white dark:to-slate-900 rounded-xl border transition-all duration-300 p-5 relative overflow-hidden", theme.bg, theme.border)}>
+            <div className={cn("absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 rounded-full blur-2xl opacity-60", theme.blur)}></div>
 
             <div className="relative z-10 flex justify-between items-start mb-4">
                 <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 mb-1">Margem Líquida</p>
-                    <h3 className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">{value}%</h3>
+                    <p className={cn("text-xs font-bold uppercase tracking-wider mb-1", theme.headerText)}>Margem Líquida</p>
+                    <h3 className={cn("text-3xl font-extrabold", textColor)}>{value.toFixed(1)}%</h3>
                 </div>
-                <div className="p-2 bg-emerald-100 dark:bg-emerald-900/40 rounded-lg text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <div className={cn("p-2 rounded-lg flex items-center justify-center", theme.iconBg, theme.iconColor)}>
                     <Verified className="w-5 h-5" />
                 </div>
             </div>
 
             <div className="relative z-10 w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 mt-4 mb-2">
                 <div
-                    className="bg-emerald-500 h-1.5 rounded-full transition-all duration-1000 ease-out"
-                    style={{ width: `${Math.min(value, 100)}%` }}
+                    className={cn("h-1.5 rounded-full transition-all duration-1000 ease-out", theme.bar)}
+                    style={{ width: `${Math.min(Math.max(value, 0), 100)}%` }}
                 ></div>
             </div>
 
             <div className="relative z-10 flex items-center justify-between text-xs">
-                <span className="text-emerald-700 dark:text-emerald-400 font-medium">Excelente</span>
-                <span className="text-emerald-600/70 dark:text-emerald-400/70">Meta: 80%</span>
+                <span className={cn("font-medium", textColor)}>{label}</span>
+                <span className={cn(theme.metaText)}>Meta: 20%</span>
             </div>
         </div>
     )

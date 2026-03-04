@@ -135,11 +135,9 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
 
         // Priority 2: LocalStorage
         const raw = localStorage.getItem(`salesGoals_${period}`)
-        console.log("Weekly Loading - LocalStorage raw:", raw)
         if (!raw) return
         try {
             const parsed = JSON.parse(raw) as { selectedMonth?: string; monthlyGoals?: Record<string, number>; weeklyPrices?: Record<string, number[]> }
-            console.log("Weekly Loading - LocalStorage parsed:", parsed)
             // The monthly page saves using selectedMonth key which might differ from the URL period 
             // but the URL in the weekly page is already pushed with the selectedMonth as the period.
             // So the key should be `salesGoals_${period}` and it is correct.
@@ -152,7 +150,6 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
         }
     }, [savedGoalData, period, products])
 
-    console.log("Weekly State - Products:", products.length, "MonthlyGoals keys:", Object.keys(monthlyGoals).length, "Active:", products.filter((p) => (monthlyGoals[p.id] || 0) > 0).length)
 
     const weeklyVolumes = useMemo(() => {
         return products.reduce<Record<string, number[]>>((acc, product) => {

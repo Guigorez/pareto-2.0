@@ -32,7 +32,8 @@ import {
     Tags,
     Wallet,
     Calculator,
-    TrendingUp
+    TrendingUp,
+    Megaphone
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useUserContext } from "@/context/UserContext"
@@ -68,6 +69,7 @@ const navGroups = [
             { label: "Estoque", href: "/sales/inventory", icon: Database },
             { label: "Competição", href: "/sales/competition", icon: Trophy },
             { label: "Devoluções", href: "/sales/refunds", icon: RotateCcw },
+            { label: "ADS", href: "/sales/ads", icon: Megaphone },
             { label: "Previsão de Demanda", href: "/sales/forecast", icon: TrendingUp },
         ]
     },

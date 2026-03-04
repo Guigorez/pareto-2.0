@@ -20,13 +20,16 @@ import {
 } from "lucide-react"
 import { ProductChannelBreakdown } from "./ProductChannelBreakdown"
 import { Fragment, useState } from "react"
+import { cn, getMarginColorClass } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
 interface ProductRankingTableProps {
     products: ProductPerformance[]
+    startDate?: Date
+    endDate?: Date
 }
 
-export function ProductRankingTable({ products }: ProductRankingTableProps) {
+export function ProductRankingTable({ products, startDate, endDate }: ProductRankingTableProps) {
     const [expandedKey, setExpandedKey] = useState<string | null>(null)
 
     const toggleExpand = (key: string) => {
@@ -145,8 +148,11 @@ export function ProductRankingTable({ products }: ProductRankingTableProps) {
                                             </div>
                                         </TableCell>
                                         <TableCell className="text-center py-4 px-6">
-                                            {product.margin_percent ? (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/50">
+                                            {product.margin_percent !== undefined && product.margin_percent !== null ? (
+                                                <span className={cn(
+                                                    "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold",
+                                                    getMarginColorClass(product.margin_percent)
+                                                )}>
                                                     {product.margin_percent.toFixed(1)}%
                                                 </span>
                                             ) : (
@@ -157,14 +163,12 @@ export function ProductRankingTable({ products }: ProductRankingTableProps) {
 
                                     {/* Expanded Row */}
                                     {isExpanded && (
-                                        <TableRow className="bg-slate-50/30 dark:bg-slate-900/10 hover:bg-slate-50/30">
-                                            <TableCell colSpan={6} className="p-0 border-b border-slate-100 dark:border-slate-800">
-                                                <ProductChannelBreakdown
-                                                    sku={product.product_sku || ""}
-                                                    productName={product.product_name}
-                                                />
-                                            </TableCell>
-                                        </TableRow>
+                                        <ProductChannelBreakdown
+                                            sku={product.product_sku || ""}
+                                            productName={product.product_name}
+                                            startDate={startDate}
+                                            endDate={endDate}
+                                        />
                                     )}
                                 </Fragment>
                             )

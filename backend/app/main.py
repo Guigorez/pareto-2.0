@@ -148,6 +148,7 @@ from app.modules.purchase.router import router as purchase_router
 from app.modules.purchase.router_operation import router as operation_router
 from app.modules.refunds.router import router as refunds_router
 from app.modules.reports.router import router as reports_router
+from app.modules.sales.ads_router import router as ads_router
 from app.modules.sales.margin_router import router as margin_router
 from app.modules.sales.router import router as sales_router
 from app.modules.sales.sync_router import router as sales_sync_router
@@ -172,6 +173,7 @@ app.include_router(notifications_router, prefix=f"{settings.API_V1_STR}/notifica
 app.include_router(forecasting_router, prefix=f"{settings.API_V1_STR}/forecast", tags=["Forecast"])
 app.include_router(home_router, prefix=f"{settings.API_V1_STR}/home", tags=["Home Dashboard"])
 app.include_router(margin_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales Margin"])
+app.include_router(ads_router, prefix=f"{settings.API_V1_STR}/ads", tags=["ADS / Marketing"])
 app.include_router(repurchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Repurchase suggestions"])
 app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory Analytics"])
 

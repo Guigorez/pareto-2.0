@@ -5,15 +5,21 @@ import { Save, Loader2, Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
+import { useAppConfigs, useUpdateConfig, useUpdateConfigsBatch, useMarketplaceConfigs } from '@/hooks/use-app-config'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { toast } from 'sonner'
 
 export function ConfigSettings() {
   const { data: configs, isLoading } = useAppConfigs()
+  const { marketplaceConfigs } = useMarketplaceConfigs()
+
   const updateConfig = useUpdateConfig()
-  
+  const updateConfigsBatch = useUpdateConfigsBatch()
+
   const [localConfigs, setLocalConfigs] = useState<Record<string, string>>({})
+
+  // Marketplaces to show in the UI
+  const targetMarketplaces = ["SHOPEE", "MAGALU", "ML", "AMAZON"]
 
   useEffect(() => {
     if (configs) {
@@ -42,13 +48,47 @@ export function ConfigSettings() {
     }
   }
 
+  const handleSaveMarketplace = async (marketplace: string) => {
+    const commissionKey = `marketplace_${marketplace}_commission`
+    const freightKey = `marketplace_${marketplace}_freight`
+
+    // Only save what's available
+    const batch = []
+
+    // Accept missing/empty as well to clear it or handle it, but for simplicity we only save if present in local state
+    if (localConfigs[commissionKey] !== undefined) {
+      batch.push({
+        key: commissionKey,
+        value: localConfigs[commissionKey] || "0",
+        description: `Comissão do canal ${marketplace}`
+      })
+    }
+
+    if (localConfigs[freightKey] !== undefined) {
+      batch.push({
+        key: freightKey,
+        value: localConfigs[freightKey] || "0",
+        description: `Frete do canal ${marketplace}`
+      })
+    }
+
+    if (batch.length === 0) return;
+
+    try {
+      await updateConfigsBatch.mutateAsync(batch)
+      toast.success(`Taxas do ${marketplace} atualizadas`)
+    } catch (error) {
+      toast.error(`Erro ao atualizar ${marketplace}`)
+    }
+  }
+
   const getConfigDescription = (key: string) => {
     switch (key) {
-      case 'taxes_percent': return 'Percentual de impostos sobre venda (ex: 0.108 para 10.8%)'
-      case 'fees_percent': return 'Taxas de marketplace/cartão (ex: 0.15 para 15%)'
-      case 'marketing_percent': return 'Investimento em marketing planejado (ex: 0.196 para 19.6%)'
-      case 'fixed_cost_unit': return 'Custo fixo rateado por unidade (R$)'
-      case 'freight_unit': return 'Custo médio de frete por unidade (R$)'
+      case 'tax_percent': return 'Percentual de impostos sobre venda (ex: 0.1085 para 10.85%)'
+      case 'commission_percent': return 'Comissão global padrão (usada se o canal não tiver taxa)'
+      case 'ads_percent': return 'Investimento em ADS sobre a receita global'
+      case 'freight_percent': return 'Frete global padrão (usado se o canal não tiver taxa)'
+      case 'logistics_unit': return 'Custo logístico fixo por unidade (R$)'
       default: return ''
     }
   }
@@ -62,20 +102,20 @@ export function ConfigSettings() {
   }
 
   const configKeys = [
-    { key: 'taxes_percent', label: 'Impostos (%)', type: 'percent' },
-    { key: 'fees_percent', label: 'Taxas Marketplace (%)', type: 'percent' },
-    { key: 'marketing_percent', label: 'Marketing (%)', type: 'percent' },
-    { key: 'fixed_cost_unit', label: 'Custo Fixo (R$)', type: 'currency' },
-    { key: 'freight_unit', label: 'Frete Médio (R$)', type: 'currency' },
+    { key: 'commission_percent', label: 'Comissão Global (%)' },
+    { key: 'freight_percent', label: 'Frete Global (%)' },
+    { key: 'logistics_unit', label: 'Logística (R$/un)' },
+    { key: 'tax_percent', label: 'Imposto Global (%)' },
+    { key: 'ads_percent', label: 'ADS Global (%)' },
   ]
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Configurações Financeiras</CardTitle>
+          <CardTitle>Configurações Globais</CardTitle>
           <CardDescription>
-            Valores globais utilizados para cálculos de margem, DRE e simulações de preços.
+            Taxas padrão usadas quando um marketplace específico não tiver regras.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -88,13 +128,13 @@ export function ConfigSettings() {
                     id={item.key}
                     type="number"
                     step="0.001"
-                    className="w-32 h-8 text-right"
+                    className="w-32 h-8 text-right bg-slate-50"
                     value={localConfigs[item.key] || ''}
                     onChange={(e) => handleChange(item.key, e.target.value)}
                   />
-                  <Button 
-                    size="sm" 
-                    variant="ghost" 
+                  <Button
+                    size="sm"
+                    variant="ghost"
                     className="h-8 w-8 p-0"
                     onClick={() => handleSave(item.key)}
                     disabled={updateConfig.isPending}
@@ -114,29 +154,58 @@ export function ConfigSettings() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Resumo de Impacto</CardTitle>
+          <CardTitle>Taxas por Marketplace</CardTitle>
           <CardDescription>
-            Como essas taxas afetam sua margem atual.
+            Sobrescreve a taxa global de Comissão e Frete para cálculos de margem exatos.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            <div className="flex justify-between text-sm">
-              <span className="text-slate-600">Total Deduções (%)</span>
-              <span className="font-medium text-red-600">
-                {((parseFloat(localConfigs['taxes_percent'] || '0') + 
-                   parseFloat(localConfigs['fees_percent'] || '0') + 
-                   parseFloat(localConfigs['marketing_percent'] || '0')) * 100).toFixed(1)}%
-              </span>
-            </div>
-            <div className="flex justify-between text-sm border-t pt-3">
-              <span className="text-slate-600">Custos Fixos Totais (R$)</span>
-              <span className="font-medium text-slate-900">
-                R$ {(parseFloat(localConfigs['fixed_cost_unit'] || '0') + 
-                     parseFloat(localConfigs['freight_unit'] || '0')).toFixed(2)}
-              </span>
-            </div>
-          </div>
+        <CardContent className="space-y-6">
+          {targetMarketplaces.map((mkt) => {
+            const comKey = `marketplace_${mkt}_commission`;
+            const frKey = `marketplace_${mkt}_freight`;
+
+            return (
+              <div key={mkt} className="space-y-3 p-3 bg-slate-50/50 rounded-lg border border-slate-100 dark:bg-slate-900/50">
+                <div className="flex justify-between items-center mb-1">
+                  <Label className="font-bold text-slate-700 dark:text-slate-300">{mkt}</Label>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={() => handleSaveMarketplace(mkt)}
+                    disabled={updateConfigsBatch.isPending}
+                  >
+                    <Save className="h-3 w-3 mr-1" /> Salvar {mkt}
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-500">Comissão (%)</Label>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      placeholder="Global..."
+                      className="h-8 text-sm"
+                      value={localConfigs[comKey] ?? ''}
+                      onChange={(e) => handleChange(comKey, e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-500">Frete (%)</Label>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      placeholder="Global..."
+                      className="h-8 text-sm"
+                      value={localConfigs[frKey] ?? ''}
+                      onChange={(e) => handleChange(frKey, e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            )
+          })}
         </CardContent>
       </Card>
     </div>

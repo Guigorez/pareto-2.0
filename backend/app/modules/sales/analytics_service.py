@@ -44,18 +44,17 @@ class AnalyticsService:
     def _get_financial_configs(session: Session) -> Dict[str, float]:
         configs = session.execute(select(AppConfig)).scalars().all()
         result = {
-            "taxes_percent": 0.108,
-            "fees_percent": 0.15,
-            "marketing_percent": 0.196,
-            "fixed_cost_unit": 5.0,
-            "freight_unit": 8.91,
+            "tax_percent": 0.1085,
+            "commission_percent": 0.175,
+            "ads_percent": 0.0,
+            "logistics_unit": 6.13,
+            "freight_percent": 0.08,
         }
         for c in configs:
-            if c.key in result:
-                try:
-                    result[c.key] = float(c.value)
-                except:
-                    pass
+            try:
+                result[c.key] = float(c.value)
+            except:
+                pass
         return result
 
     @staticmethod
@@ -117,6 +116,10 @@ class AnalyticsService:
 
         configs = AnalyticsService._get_financial_configs(session)
         inv_costs = AnalyticsService._get_inventory_costs(session)
+
+        # Fetch real ads spend: {(sku, channel) -> total_spent} for the period
+        from app.modules.sales.ads_service import AdsService
+        ads_lookup = AdsService.get_ads_lookup(session, start_date, end_date)
         
         # 1. Fetch Sales within period
         query = select(Sale).where(
@@ -130,6 +133,11 @@ class AnalyticsService:
         )
 
         for sale in sales:
+            raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
+            channel_name = raw_ch if raw_ch else "OUTROS"
+            comm_rate = configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))
+            freight_rate = configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))
+            
             items = AnalyticsService._parse_sale_items(sale)
 
             for item in items:
@@ -149,12 +157,23 @@ class AnalyticsService:
                 
                 total_cost = cost_price * qty
 
+                item_deductions = (total * comm_rate) + \
+                                  (total * freight_rate) + \
+                                  (total * configs.get("tax_percent", 0.0)) + \
+                                  (qty * configs.get("logistics_unit", 0.0))
+
+                # Ads: track revenue per (sku, channel) to distribute later
                 stats = product_stats[key]
                 if not stats["name"]:
-                    stats["name"] = name  # Store first encountered name
+                    stats["name"] = name
+
+                # Accumulate per-channel revenue for ads distribution
+                ch_rev_key = f"_ch_{channel_name}"
+                stats[ch_rev_key] = float(stats.get(ch_rev_key, 0.0)) + total
                 
                 stats["revenue"] = float(stats["revenue"]) + total
                 stats["cost"] = float(stats["cost"]) + total_cost
+                stats["deductions"] = float(stats.get("deductions", 0.0)) + item_deductions
                 stats["quantity"] = int(stats["quantity"]) + int(qty)
                 stats["orders"].add(sale.id)
 
@@ -165,15 +184,16 @@ class AnalyticsService:
             revenue = float(stats["revenue"])
             cost = float(stats["cost"])
             qty = int(stats["quantity"])
+            deductions = float(stats.get("deductions", 0.0))
+
+            # Add real ads spend for this product across all channels
+            ads_total = 0.0
+            for ch_key, ch_spent in ads_lookup.items():
+                if ch_key[0] == key:  # matching SKU
+                    ads_total += ch_spent
             
-            # Real Margin calculation:
-            deductions = (revenue * configs["taxes_percent"]) + \
-                         (revenue * configs["fees_percent"]) + \
-                         (revenue * configs["marketing_percent"]) + \
-                         (qty * configs["fixed_cost_unit"]) + \
-                         (qty * configs["freight_unit"])
-            
-            real_profit = revenue - cost - deductions
+            # Real Margin calculation: CMV + deductions + real ads spend
+            real_profit = revenue - cost - deductions - ads_total
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
             
             results.append(
@@ -193,11 +213,14 @@ class AnalyticsService:
         # 4. Global Totals (Calculated from items JSON)
         total_revenue_accum = sum(p["total_revenue"] for p in results)
         
-        # Calculate total cost of all products
+        # Calculate total cost of all products (CMV + Deductions)
         # We need to sum up the cost of all products, not just top N
         total_cost_accum = 0.0
         for item_key, stats in product_stats.items():
-            total_cost_accum += float(stats["cost"])
+            cost = float(stats["cost"])
+            deductions = float(stats.get("deductions", 0.0))
+            
+            total_cost_accum += (cost + deductions)
 
         # 5. Return Top N and Totals
         final_result = [ProductPerformance(**{**p, "margin_percent": p.get("margin_percent", 0.0)}) for p in results[:top_n]]
@@ -206,6 +229,76 @@ class AnalyticsService:
         AnalyticsService._set_cached(cache_key, return_data)
         return return_data
 
+
+    @staticmethod
+    def get_product_channel_breakdown(
+        session: Session, sku: str, start_date: date, end_date: date
+    ) -> List[dict]:
+        configs = AnalyticsService._get_financial_configs(session)
+        inv_costs = AnalyticsService._get_inventory_costs(session)
+
+        query = select(Sale).where(
+            Sale.issue_date >= start_date, Sale.issue_date <= end_date
+        )
+        sales = session.execute(query).scalars().all()
+
+        channel_stats = defaultdict(
+            lambda: {"revenue": 0.0, "cost": 0.0, "deductions": 0.0, "quantity": 0, "orders": set()}
+        )
+
+        for sale in sales:
+            raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
+            channel_name = raw_ch if raw_ch else "OUTROS"
+            
+            comm_rate = configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))
+            freight_rate = configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))
+
+            items = AnalyticsService._parse_sale_items(sale)
+            for item in items:
+                code = str(item.get("code") or "").strip()
+                if code != sku:
+                    continue
+
+                total = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
+                qty = float(item.get("quantity") or 0)
+                
+                cost_price = inv_costs.get(code)
+                if cost_price is None:
+                    cost_price = float(item.get("cost_price") or item.get("cost") or 0)
+                
+                total_cost = cost_price * qty
+                
+                item_deductions = (total * comm_rate) + \
+                                  (total * freight_rate) + \
+                                  (total * configs.get("tax_percent", 0.0)) + \
+                                  (qty * configs.get("logistics_unit", 0.0)) + \
+                                  (total * configs.get("ads_percent", 0.0))
+                
+                stats = channel_stats[channel_name]
+                stats["revenue"] += total
+                stats["cost"] += total_cost
+                stats["deductions"] += item_deductions
+                stats["quantity"] += int(qty)
+                stats["orders"].add(sale.id)
+
+        results = []
+        for channel, stats in channel_stats.items():
+            revenue = float(stats["revenue"])
+            cost = float(stats["cost"])
+            deductions = float(stats["deductions"])
+            real_profit = revenue - cost - deductions
+            margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
+            
+            results.append({
+                "channel": channel,
+                "orders_count": len(stats["orders"]),
+                "items_sold": stats["quantity"],
+                "total_revenue": revenue,
+                "margin_percent": round(margin_pct, 1),
+            })
+
+        results.sort(key=lambda x: x["total_revenue"], reverse=True)
+        return results
 
     @staticmethod
     def _parse_sale_items(sale: Sale) -> list:
@@ -312,11 +405,11 @@ class AnalyticsService:
 
             # Real Margin calculation
             qty = int(current.get("items", 0))
-            deductions = (current_rev * configs["taxes_percent"]) + \
-                         (current_rev * configs["fees_percent"]) + \
-                         (current_rev * configs["marketing_percent"]) + \
-                         (qty * configs["fixed_cost_unit"]) + \
-                         (qty * configs["freight_unit"])
+            deductions = (current_rev * configs["commission_percent"]) + \
+                         (current_rev * configs["freight_percent"]) + \
+                         (current_rev * configs["tax_percent"]) + \
+                         (qty * configs["logistics_unit"]) + \
+                         (current_rev * configs["ads_percent"])
             
             real_profit = current_rev - current_cost - deductions
             margin_pct = (real_profit / current_rev * 100) if current_rev > 0 else 0.0

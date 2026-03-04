@@ -95,7 +95,7 @@ export default function SalesPage() {
                                 </h2>
                             </div>
                             <div className="overflow-x-auto w-full">
-                                <ProductRankingTable products={data.top_products} />
+                                <ProductRankingTable products={data.top_products} startDate={startDate} endDate={endDate} />
                             </div>
                         </div>
                     </div>

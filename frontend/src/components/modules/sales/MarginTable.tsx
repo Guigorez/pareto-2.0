@@ -8,6 +8,7 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
+import { cn, getMarginTextColorClass } from "@/lib/utils"
 
 interface MarginTableProps {
     data: ProductMarginAnalysis[]
@@ -75,12 +76,12 @@ export function MarginTable({ data }: MarginTableProps) {
                                     {formatCurrency(item.avg_sale_price)}
                                 </TableCell>
                                 <TableCell className="text-right font-bold">
-                                    <span className={item.margin_brl >= 0 ? 'text-emerald-600' : 'text-red-500'}>
+                                    <span className={cn(getMarginTextColorClass(item.margin_percent))}>
                                         {formatCurrency(item.margin_brl)}
                                     </span>
                                 </TableCell>
                                 <TableCell className="text-right font-bold">
-                                    <span className={item.margin_percent >= 0 ? 'text-emerald-600' : 'text-red-500'}>
+                                    <span className={cn(getMarginTextColorClass(item.margin_percent))}>
                                         {item.margin_percent.toFixed(2)}%
                                     </span>
                                 </TableCell>

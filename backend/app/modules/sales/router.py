@@ -110,7 +110,6 @@ def get_sales_dashboard(
 
     series_start = end_date - timedelta(days=6)
 
-    print(f"[DEBUG] Dashboard called: {start_date} to {end_date}")
     
     try:
         # 1. Fetch sales data
@@ -145,9 +144,7 @@ def get_sales_dashboard(
             inventory_costs=inv_costs
         )
 
-        print(f"[DEBUG] Result revenue: {result.kpis.total_revenue}")
-        print(f"[DEBUG] Total Rev Items: {total_rev_items}")
-        print(f"[DEBUG] Total Cost Items: {total_cost_items}")
+        pass
         
         return result
     except Exception as e:
@@ -246,14 +243,14 @@ def get_product_channels_breakdown(
     session: Session = Depends(get_session),
 ):
     """
-    Retorna performance detalhada por canal (Marketplace) para um produto.
+    Retorna performance detalhada e margem por canal (Marketplace) para um produto.
     """
     if not start_date or not end_date:
         start, end = get_default_date_range()
         start_date = start_date or start
         end_date = end_date or end
 
-    return get_product_channel_performance(sku, start_date, end_date)
+    return AnalyticsService.get_product_channel_breakdown(session, sku, start_date, end_date)
 
 
 @router.get("/analytics/product-trends", response_model=List[ProductTrendItem])

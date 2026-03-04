@@ -86,5 +86,23 @@ class GoalProduct(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class AdSpend(SQLModel, table=True):
+    """
+    Daily ad spend per product per marketplace.
+    Tracks budget vs actual spend for ROAS/TACoS calculations.
+    """
+    __tablename__ = "ad_spend"
+    __table_args__ = (
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    product_sku: str = Field(index=True)
+    channel: str = Field(index=True)
+    spend_date: date = Field(index=True)
+    budget: float = Field(default=0.0)
+    spent: float = Field(default=0.0)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 

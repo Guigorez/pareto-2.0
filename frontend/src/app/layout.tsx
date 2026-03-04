@@ -41,11 +41,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
-      <body className={cn(
-        "min-h-screen font-sans antialiased",
-        jakarta.variable,
-        geistMono.variable
-      )}>
+      <body
+        className={cn(
+          "min-h-screen font-sans antialiased",
+          jakarta.variable,
+          geistMono.variable
+        )}
+        suppressHydrationWarning
+      >
         <QueryProvider>
           <ThemeProvider
             attribute="class"

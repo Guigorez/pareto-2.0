@@ -72,6 +72,7 @@ class ProductChannelStats(BaseModel):
     orders_count: int
     items_sold: int
     total_revenue: float
+    margin_percent: float = 0.0
 
 
 class ProductPerformance(BaseModel):
@@ -196,3 +197,77 @@ class ProductMarginAnalysis(BaseModel):
     volume_sold: int
     total_revenue: float
     category_quadrant: str  # "Stars", "Cash Cows", "Question Marks", "Dogs"
+
+
+# ── ADS / Marketing ──────────────────────────────────────────────
+
+
+class AdSpendCreate(BaseModel):
+    product_sku: str
+    channel: str
+    spend_date: date
+    budget: float
+    spent: float
+
+
+class AdSpendWeeklyCreate(BaseModel):
+    product_sku: str
+    channel: str
+    week_start_date: date  # Should be a Monday
+    weekly_budget: float
+
+
+class AdSpendDailyGrid(BaseModel):
+    date: date
+    budget: float
+    spent: float
+
+
+class AdSpendWeeklyGrid(BaseModel):
+    product_sku: str
+    product_name: Optional[str] = None
+    channel: str
+    week_start_date: date
+    weekly_budget: float
+    weekly_spent: float
+    days: List[AdSpendDailyGrid]
+
+
+class AdSpendBatchCreate(BaseModel):
+    entries: List[AdSpendCreate]
+
+
+class AdSpendResponse(BaseModel):
+    id: int
+    product_sku: str
+    channel: str
+    spend_date: date
+    budget: float
+    spent: float
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdsDashboardKPIs(BaseModel):
+    total_budget: float
+    total_spent: float
+    budget_utilization: float
+    roas: float
+    tacos: float
+    acos: float
+    cpa: float
+    margin_with_ads: float
+    margin_without_ads: float
+
+
+class AdSpendByProduct(BaseModel):
+    product_sku: str
+    product_name: str
+    channel: str
+    total_budget: float
+    total_spent: float
+    revenue: float
+    orders_count: int
+    roas: float
+    acos: float
+    margin_percent: float
+

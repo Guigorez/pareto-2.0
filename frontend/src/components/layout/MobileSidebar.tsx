@@ -14,7 +14,8 @@ import {
     ArrowDownRight,
     ArrowUpRight,
     Tags,
-    Calculator
+    Calculator,
+    Megaphone
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
@@ -38,6 +39,7 @@ const menuGroups = [
             { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap, badge: "NEW" },
             { label: "Estoque (WMS)", href: "/sales/inventory", icon: Package },
             { label: "Concorrência", href: "/sales/competition", icon: Search, badge: "WORK" },
+            { label: "ADS", href: "/sales/ads", icon: Megaphone },
         ]
     },
     {
