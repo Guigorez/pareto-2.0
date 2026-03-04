@@ -125,7 +125,6 @@ OLD/
 # Debug scripts and dumps
 debug_*.py
 dump_*.py
-test_*.py
 # Windows reserved filenames (using wildcard to catch variants)
 [Nn][Uu][Ll]
 /nul
