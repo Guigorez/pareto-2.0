@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_async_session
+from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
 from app.modules.reports.service import (
     generate_operation_summary,

@@ -2,6 +2,8 @@
 
 import Link from "next/link"
 import { useState, useRef, useEffect } from 'react'
+import Cookies from 'js-cookie'
+import api from '@/services/api'
 import { usePathname } from "next/navigation"
 import {
     LayoutGrid,
@@ -98,6 +100,46 @@ export function Sidebar() {
     const companyLogo = appConfigs?.find(c => c.key === 'company_logo_base64')?.value || null
     const companyName = appConfigs?.find(c => c.key === 'company_trading_name')?.value || 'Pareto'
 
+    // --- Company Switcher State ---
+    const [companies, setCompanies] = useState<any[]>([])
+    const [activeCompanySlug, setActiveCompanySlug] = useState<string>('')
+
+    useEffect(() => {
+        if (!currentUser) return;
+
+        const fetchCompanies = async () => {
+            try {
+                const res = await api.get('/auth/me/companies');
+                const fetchedCompanies = res.data;
+                setCompanies(fetchedCompanies);
+
+                let currentSlug = Cookies.get('pareto_company_slug');
+                if (!currentSlug && fetchedCompanies.length > 0) {
+                    const defaultCompany = fetchedCompanies.find((c: any) => c.is_default) || fetchedCompanies[0];
+                    currentSlug = defaultCompany.slug;
+                    if (currentSlug) {
+                        Cookies.set('pareto_company_slug', currentSlug);
+                        window.location.reload();
+                    }
+                }
+                if (currentSlug) {
+                    setActiveCompanySlug(currentSlug);
+                }
+            } catch (err) {
+                console.error("Failed to fetch companies", err);
+            }
+        };
+        fetchCompanies();
+    }, [currentUser]);
+
+    const handleCompanySwitch = (slug: string) => {
+        Cookies.set('pareto_company_slug', slug);
+        setActiveCompanySlug(slug);
+        window.location.reload();
+    };
+
+    const activeCompany = companies.find(c => c.slug === activeCompanySlug);
+
     const isActive = (href: string) => {
         if (href === "/home") return pathname === "/home" || pathname === "/"
         return pathname === href
@@ -114,11 +156,11 @@ export function Sidebar() {
             isCollapsed ? "w-20" : "w-[280px]",
             "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"
         )}>
-            {/* Header Section 1: Logo (Matches Primary Header height: 64px) */}
+            {/* Header Section 1: Logo */}
             <div className="h-16 flex items-center justify-between px-4 border-b border-slate-100 dark:border-slate-700">
                 <div className="flex items-center gap-3">
                     <Link href="/">
-                        <div className="w-10 h-10 bg-[#1e2952] rounded-lg flex items-center justify-center text-white shrink-0 hover:scale-105 transition-transform cursor-pointer overflow-hidden">
+                        <div className="w-10 h-10 bg-[#1e2952] rounded-lg flex items-center justify-center text-white shrink-0 hover:scale-105 transition-transform cursor-pointer overflow-hidden shadow-md">
                             {companyLogo ? (
                                 <img src={companyLogo} alt="Logo" className="h-7 w-7 object-contain" />
                             ) : (
@@ -130,38 +172,83 @@ export function Sidebar() {
                     </Link>
                     {!isCollapsed && (
                         <div className="flex flex-col">
-                            <span className="text-sm font-bold text-slate-900 dark:text-white leading-tight">{companyName}</span>
+                            <span className="text-sm font-bold text-slate-900 dark:text-white leading-tight">Pareto</span>
                             <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium tracking-wide">ERP 2.0</span>
                         </div>
                     )}
                 </div>
-                <button onClick={toggleSidebar} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700">
+                <button onClick={toggleSidebar} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0">
                     <PanelLeft className={cn("h-5 w-5 transition-transform duration-300", isCollapsed ? "rotate-180" : "")} />
                 </button>
             </div>
 
-            {/* Header Section 2: Workspace (Matches Secondary Header height: 56px) */}
-            <div className="h-14 flex items-center px-4 border-b border-slate-100 dark:border-slate-700">
+            {/* Header Section 2: Workspace Switcher */}
+            <div className="flex items-center p-3 border-b border-slate-100 dark:border-slate-700">
                 {!isCollapsed ? (
-                    <button className="w-full bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg p-2 flex items-center justify-between group hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
-                        <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 bg-slate-100 dark:bg-slate-700 rounded flex items-center justify-center text-slate-600 dark:text-slate-300">
-                                <Network className="h-3.5 w-3.5" />
+                    <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
+                        <SelectTrigger className="w-full bg-white dark:bg-slate-900 border-2 border-blue-400 dark:border-blue-600 rounded-full px-3 h-10 flex items-center justify-between group hover:border-blue-500 dark:hover:border-blue-500 transition-colors focus:ring-0 focus:ring-offset-0 focus:border-blue-600 shadow-sm cursor-pointer">
+                            <div className="flex items-center gap-2">
+                                <div className="w-6 h-6 bg-slate-100 dark:bg-slate-800 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-400 shrink-0">
+                                    <Network className="h-3.5 w-3.5" />
+                                </div>
+                                <span className="text-sm font-semibold text-blue-700 dark:text-blue-400 truncate">
+                                    {activeCompany ? activeCompany.trading_name || activeCompany.name : "Carregando..."}
+                                </span>
                             </div>
-                            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Mesh</span>
-                        </div>
-                        <ChevronsUpDown className="h-4 w-4 text-slate-400" />
-                    </button>
+                        </SelectTrigger>
+                        <SelectContent position="popper" sideOffset={4} className="w-[15rem] rounded-xl border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden z-[200]">
+                            {companies.map((company) => (
+                                <SelectItem key={company.id} value={company.slug} className="py-2.5 rounded-lg focus:bg-slate-50 dark:focus:bg-slate-800 cursor-pointer">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-8 h-8 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                                            <Network className="h-4 w-4" />
+                                        </div>
+                                        <div className="flex flex-col">
+                                            <span className="text-sm font-semibold text-slate-900 dark:text-white leading-none mb-1">
+                                                {company.trading_name || company.name}
+                                            </span>
+                                            <span className="text-[10px] text-slate-500 font-medium leading-none">
+                                                {company.slug}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 ) : (
-                    <div className="w-full flex justify-center">
-                        <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded flex items-center justify-center text-slate-600 dark:text-slate-300">
-                            <Network className="h-4 w-4" />
-                        </div>
+                    <div className="w-full flex justify-center py-1">
+                        <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
+                            <SelectTrigger className="w-11 h-11 bg-white dark:bg-slate-900 border-2 border-blue-400 dark:border-blue-600 rounded-full flex items-center justify-center hover:border-blue-500 transition-colors shadow-sm focus:ring-0 p-0 [&>span]:hidden [&>svg]:hidden">
+                                <div className="flex items-center justify-center w-full h-full text-blue-600 dark:text-blue-400">
+                                    <Network className="h-5 w-5" />
+                                </div>
+                            </SelectTrigger>
+                            <SelectContent side="right" position="popper" sideOffset={8} className="ml-2 rounded-xl border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden w-[15rem] z-[200]">
+                                {companies.map((company) => (
+                                    <SelectItem key={company.id} value={company.slug} className="py-2.5 rounded-lg focus:bg-slate-50 dark:focus:bg-slate-800 cursor-pointer">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-8 h-8 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                                                <Network className="h-4 w-4" />
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-sm font-semibold text-slate-900 dark:text-white leading-none mb-1">
+                                                    {company.trading_name || company.name}
+                                                </span>
+                                                <span className="text-[10px] text-slate-500 font-medium leading-none">
+                                                    {company.slug}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
                 )}
             </div>
 
-            {/* Scrollable Content */}
+{/* Scrollable Content */}
             <div className="flex-1 overflow-y-auto px-2 pt-4 space-y-1 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
 
                 {/* Main Navigation with Categories */}

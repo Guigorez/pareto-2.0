@@ -4,7 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session
 
-from app.core.database import get_session
+from app.core.dependencies import get_tenant_db_sync
 from app.modules.sales.margin_service import MarginAnalyticsService
 from app.modules.sales.schemas import ProductMarginAnalysis
 
@@ -14,7 +14,7 @@ router = APIRouter()
 def get_margin_analysis(
     start_date: Optional[date] = Query(None, description="Data inicial (Opcional, ex: 2024-01-01)"),
     end_date: Optional[date] = Query(None, description="Data final (Opcional, ex: 2024-12-31)"),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
     """
     Retorna a tabela de Margem Real por Produto.

@@ -10,7 +10,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_async_session
+from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.tasks import service
 from app.modules.tasks.schemas import (
     BoardColumnCreate,

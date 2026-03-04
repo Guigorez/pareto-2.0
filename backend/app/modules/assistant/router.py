@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_async_session
+from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.assistant.service import ask_assistant, generate_morning_briefing
 
 router = APIRouter()

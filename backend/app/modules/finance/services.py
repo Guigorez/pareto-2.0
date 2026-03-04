@@ -11,7 +11,7 @@ from .schemas import CategoryCreate, CategoryUpdate, PostingCreate, PostingUpdat
 
 class FinanceService:
     @staticmethod
-    async def create_posting(session: AsyncSession, posting_in: PostingCreate) -> FinancialPosting:
+    async def create_posting(session: AsyncSession, posting_in: PostingCreate, company_id: int) -> FinancialPosting:
         import uuid
 
         from dateutil.relativedelta import relativedelta
@@ -25,13 +25,9 @@ class FinanceService:
                 data = posting_in.model_dump(exclude={"recurrence"})
                 attachments = data.pop("attachments", [])
                 
-                # Adjust fields for recurrence
-                # 1st posting keeps original date, subsequent ones add months
                 original_due = data["due_date"]
                 new_due = original_due + relativedelta(months=i)
                 data["due_date"] = new_due
-                
-                # Update title to indicate installment (e.g., "Invoice (1/3)")
                 data["title"] = f"{data['title']} ({i+1}/{posting_in.recurrence.count})"
                 
                 data["recurrence_id"] = recurrence_id
@@ -39,6 +35,7 @@ class FinanceService:
                 
                 data["type"] = posting_in.type.value
                 data["status"] = PostingStatus.PENDING.value
+                data["company_id"] = company_id
                 
                 db_posting = FinancialPosting(**data)
                 db_posting.attachments = json.dumps([a.model_dump() for a in attachments])
@@ -50,15 +47,15 @@ class FinanceService:
             await session.commit()
             if main_posting:
                 await session.refresh(main_posting)
-            return main_posting or FinancialPosting() # Should return the first one
+            return main_posting or FinancialPosting()
             
         else:
-            # Single posting (existing logic)
             data = posting_in.model_dump(exclude={"recurrence"})
             attachments = data.pop("attachments", [])
             
             data["type"] = posting_in.type.value
             data["status"] = PostingStatus.PENDING.value
+            data["company_id"] = company_id
 
             db_posting = FinancialPosting(**data)
             db_posting.attachments = json.dumps([a.model_dump() for a in attachments])
@@ -69,12 +66,19 @@ class FinanceService:
             return db_posting
 
     @staticmethod
-    async def get_posting(session: AsyncSession, posting_id: int) -> Optional[FinancialPosting]:
-        return await session.get(FinancialPosting, posting_id)
+    async def get_posting(session: AsyncSession, posting_id: int, company_id: int) -> Optional[FinancialPosting]:
+        result = await session.execute(
+            select(FinancialPosting).where(
+                FinancialPosting.id == posting_id,
+                FinancialPosting.company_id == company_id
+            )
+        )
+        return result.scalars().first()
 
     @staticmethod
     async def list_postings(
         session: AsyncSession,
+        company_id: int,
         status: Optional[PostingStatus] = None,
         type: Optional[PostingType] = None,
         start_date: Optional[date] = None,
@@ -82,7 +86,9 @@ class FinanceService:
         offset: int = 0,
         limit: int = 50
     ) -> List[FinancialPosting]:
-        query = select(FinancialPosting).order_by(desc(FinancialPosting.due_date))
+        query = select(FinancialPosting).where(
+            FinancialPosting.company_id == company_id
+        ).order_by(desc(FinancialPosting.due_date))
         
         if status:
             query = query.where(FinancialPosting.status == status)
@@ -94,7 +100,23 @@ class FinanceService:
             query = query.where(FinancialPosting.due_date <= end_date)
             
         result = await session.execute(query.offset(offset).limit(limit))
-        return result.scalars().all()
+        postings = result.scalars().all()
+
+        # T2: Dynamic overdue check
+        today = date.today()
+        changed = False
+        for p in postings:
+            if p.status == PostingStatus.PENDING and p.due_date < today:
+                p.status = PostingStatus.OVERDUE
+                p.updated_at = datetime.utcnow()
+                session.add(p)
+                changed = True
+        
+        if changed:
+            await session.commit()
+
+        return postings
+
 
     @staticmethod
     async def update_posting(
@@ -104,16 +126,21 @@ class FinanceService:
         
         if "attachments" in data:
             attachments = data.pop("attachments")
-            # Serialize list of Attachment models to JSON string
             db_posting.attachments = json.dumps([a for a in attachments])
             
+        # T3: Auto-pay logic
+        if "payment_date" in data and data["payment_date"] is not None:
+            data["status"] = PostingStatus.PAID.value
+
         for key, value in data.items():
             setattr(db_posting, key, value)
             
+        db_posting.updated_at = datetime.utcnow()
         session.add(db_posting)
         await session.commit()
         await session.refresh(db_posting)
         return db_posting
+
 
     @staticmethod
     async def delete_posting(session: AsyncSession, db_posting: FinancialPosting):
@@ -122,22 +149,33 @@ class FinanceService:
 
 class CategoryService:
     @staticmethod
-    async def create_category(session: AsyncSession, category_in: CategoryCreate) -> FinancialCategory:
-        db_category = FinancialCategory(**category_in.model_dump())
+    async def create_category(session: AsyncSession, category_in: CategoryCreate, company_id: int) -> FinancialCategory:
+        db_category = FinancialCategory(**category_in.model_dump(), company_id=company_id)
         session.add(db_category)
         await session.commit()
         await session.refresh(db_category)
         return db_category
 
-    @staticmethod
-    async def get_category(session: AsyncSession, category_id: int) -> Optional[FinancialCategory]:
-        return await session.get(FinancialCategory, category_id)
 
     @staticmethod
-    async def list_categories(session: AsyncSession) -> List[FinancialCategory]:
-        query = select(FinancialCategory).order_by(FinancialCategory.name)
+    async def get_category(session: AsyncSession, category_id: int, company_id: int) -> Optional[FinancialCategory]:
+        result = await session.execute(
+            select(FinancialCategory).where(
+                FinancialCategory.id == category_id,
+                FinancialCategory.company_id == company_id
+            )
+        )
+        return result.scalars().first()
+
+
+    @staticmethod
+    async def list_categories(session: AsyncSession, company_id: int) -> List[FinancialCategory]:
+        query = select(FinancialCategory).where(
+            FinancialCategory.company_id == company_id
+        ).order_by(FinancialCategory.name)
         result = await session.execute(query)
         return result.scalars().all()
+
 
     @staticmethod
     async def update_category(

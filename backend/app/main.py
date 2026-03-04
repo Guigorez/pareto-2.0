@@ -16,8 +16,8 @@ async def lifespan(app: FastAPI):
     # Setup scheduler for ERP sync (4x daily)
     try:
         from app.core.scheduler import setup_scheduler, shutdown_scheduler
-        from app.core.sync_engine import sync_sales_from_erp
-        await setup_scheduler(sync_sales_from_erp)
+        await setup_scheduler()
+
         print("[STARTUP] Scheduler initialized with 4 daily sync jobs")
     except Exception as e:
         print(f"[STARTUP] Scheduler setup failed (non-critical): {e}")
@@ -165,6 +165,10 @@ app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/ope
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
 app.include_router(refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"])
 app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles & Permissions"])
+from app.modules.auth.router_companies import router as auth_companies_router
+app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
+from app.modules.admin.router_companies import router as admin_companies_router
+app.include_router(admin_companies_router, prefix=f"{settings.API_V1_STR}/admin/companies", tags=["Admin Companies"])
 app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
 app.include_router(search_router, prefix=f"{settings.API_V1_STR}/search", tags=["Search"])
 app.include_router(assistant_router, prefix=f"{settings.API_V1_STR}/assistant", tags=["Assistant"])

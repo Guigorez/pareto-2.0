@@ -4,7 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session
 
-from app.core.database import get_session
+from app.core.dependencies import get_tenant_db_sync
 from app.modules.sales.schemas import (
     AdSpendCreate,
     AdSpendBatchCreate,
@@ -32,7 +32,7 @@ def list_ad_spend(
     end_date: Optional[date] = Query(None),
     product_sku: Optional[str] = Query(None),
     channel: Optional[str] = Query(None),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
     return AdsService.get_spend_list(session, start_date, end_date, product_sku, channel)
 
@@ -40,7 +40,7 @@ def list_ad_spend(
 @router.post("/spend/batch", response_model=List[AdSpendResponse])
 def batch_upsert_ad_spend(
     payload: AdSpendBatchCreate,
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
     return AdsService.upsert_batch(session, payload.entries)
 
@@ -48,7 +48,7 @@ def batch_upsert_ad_spend(
 @router.delete("/spend/{spend_id}")
 def delete_ad_spend(
     spend_id: int,
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
     success = AdsService.delete_spend(session, spend_id)
     if not success:
@@ -60,7 +60,7 @@ def delete_ad_spend(
 def get_ads_dashboard(
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
     sd, ed = get_default_date_range(start_date, end_date)
     return AdsService.get_dashboard(session, sd, ed)
@@ -70,7 +70,7 @@ def get_ads_dashboard(
 def get_ads_by_product(
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
     start, end = get_default_date_range(start_date, end_date)
     return AdsService.get_by_product(session, start, end)
@@ -79,7 +79,7 @@ def get_ads_by_product(
 @router.post("/spend/weekly", response_model=List[AdSpendResponse])
 def batch_upsert_weekly(
     entry: AdSpendWeeklyCreate,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_tenant_db_sync)
 ):
     """
     Creates/Updates 7 daily records from a single weekly budget.
@@ -91,7 +91,7 @@ def batch_upsert_weekly(
 @router.get("/spend/weekly-grid", response_model=List[AdSpendWeeklyGrid])
 def get_ads_weekly_grid(
     week_start_date: date,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_tenant_db_sync)
 ):
     """
     Returns a weekly grid (7 columns) for the UI.
@@ -105,7 +105,7 @@ def delete_weekly_spend(
     product_sku: str = Query(...),
     channel: str = Query(...),
     week_start_date: date = Query(...),
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_tenant_db_sync)
 ):
     """
     Deletes all 7 daily records for a given SKU, channel and week.

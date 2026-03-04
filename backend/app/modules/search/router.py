@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_async_session
+from app.core.dependencies import get_tenant_db as get_async_session
 
 # Models
 from app.modules.purchase.models import ImportOperation, PurchaseOrder

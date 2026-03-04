@@ -21,13 +21,18 @@ class BetterAuthMiddleware(BaseHTTPMiddleware):
         if request.method == "OPTIONS":
             return await call_next(request)
 
-        public_paths = ["/docs", "/redoc", "/openapi.json", "/api/v1/auth", "/api/v1/health", "/api/v1/status"]
+        public_paths = ["/docs", "/redoc", "/openapi.json", "/api/v1/health", "/api/v1/status"]
         if any(request.url.path.startswith(path) for path in public_paths):
             return await call_next(request)
 
         # print(f"[AUTH_DEBUG] Request path: {request.url.path}")
         session_token = request.cookies.get("better-auth.session_token")
         
+        if not session_token:
+            auth_header = request.headers.get("Authorization")
+            if auth_header and auth_header.startswith("Bearer "):
+                session_token = auth_header.replace("Bearer ", "")
+                
         if session_token:
             if "." in session_token:
                 session_token = session_token.split(".")[0]
@@ -63,6 +68,35 @@ class BetterAuthMiddleware(BaseHTTPMiddleware):
                     ))
 
                 request.state.user = dict(user._mapping)
+
+                # Find the active company for the context
+                company_slug = request.headers.get("x-company-slug")
+                if company_slug:
+                    company_query = text("""
+                        SELECT c.id, c.slug, c.name, c.erp_server, c.erp_database, c.erp_user, c.erp_password, c.erp_driver, c.schema_name, uc.role as company_role
+                        FROM companies c
+                        JOIN user_companies uc ON uc.company_id = c.id
+                        WHERE uc.user_id = :user_id AND c.slug = :slug AND c.is_active = true
+                    """)
+                    company_result = await conn.execute(company_query, {"user_id": user.id, "slug": company_slug})
+                else:
+                    company_query = text("""
+                        SELECT c.id, c.slug, c.name, c.erp_server, c.erp_database, c.erp_user, c.erp_password, c.erp_driver, c.schema_name, uc.role as company_role
+                        FROM companies c
+                        JOIN user_companies uc ON uc.company_id = c.id
+                        WHERE uc.user_id = :user_id AND c.is_active = true
+                        ORDER BY uc.is_default DESC, c.id ASC
+                        LIMIT 1
+                    """)
+                    company_result = await conn.execute(company_query, {"user_id": user.id})
+                
+                company = company_result.fetchone()
+                
+                company_dict = dict(company._mapping) if company else None
+                request.state.company = company_dict
+                
+                from app.core.context import company_context
+                company_context.set(company_dict)
 
         except Exception as e:
             print(f"[AUTH_MIDDLEWARE] ERRO FATAL: {type(e).__name__}: {str(e)}")

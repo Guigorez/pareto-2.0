@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_async_session
+from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.refunds.models import Refund
 from app.modules.refunds.schemas import (
     RefundCreate,

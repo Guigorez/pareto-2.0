@@ -41,8 +41,9 @@ class AnalyticsService:
         cls._cache[key] = (time.time(), data)
 
     @staticmethod
-    def _get_financial_configs(session: Session) -> Dict[str, float]:
-        configs = session.execute(select(AppConfig)).scalars().all()
+    def _get_financial_configs(session: Session, company_id: int) -> Dict[str, float]:
+        configs = session.execute(select(AppConfig).where(AppConfig.company_id == company_id)).scalars().all()
+
         result = {
             "tax_percent": 0.1085,
             "commission_percent": 0.175,
@@ -58,13 +59,15 @@ class AnalyticsService:
         return result
 
     @staticmethod
-    def _get_inventory_costs(session: Session) -> Dict[str, float]:
+    def _get_inventory_costs(session: Session, company_id: int) -> Dict[str, float]:
+
         """
         Recupera os custos reais dos produtos da tabela de inventário (source of truth).
         """
         from app.modules.inventory.models import Inventory
         # Get SKUs, material_ids and costs from the local inventory table
-        items = session.execute(select(Inventory.material_id, Inventory.sku, Inventory.cost_price)).all()
+        items = session.execute(select(Inventory.material_id, Inventory.sku, Inventory.cost_price).where(Inventory.company_id == company_id)).all()
+
         # Map both ID and SKU to the cost for robust matching
         costs = {}
         for i in items:
@@ -77,45 +80,54 @@ class AnalyticsService:
 
     @staticmethod
     def get_sales_by_period(
-        session: Session, start_date: date, end_date: date
+        session: Session, start_date: date, end_date: date, company_id: int
     ) -> List[Sale]:
+
         """
         Recupera vendas do período do banco local (Sincronizado).
         """
         query = select(Sale).where(
+            Sale.company_id == company_id,
             Sale.issue_date >= start_date, Sale.issue_date <= end_date
         )
+
         return session.execute(query).scalars().all()
 
     @staticmethod
     def get_raw_sales_data(
-        session: Session, start_date: date, end_date: date
+        session: Session, start_date: date, end_date: date, company_id: int
     ) -> List[Tuple[Any, ...]]:
+
         """
         High-performance fetch for large datasets.
         Returns tuples (issue_date, items_json) instead of Pydantic models.
         Bypasses ORM overhead.
         """
-        statement = text("SELECT issue_date, items FROM sales WHERE issue_date >= :start_date AND issue_date <= :end_date")
-        result = session.execute(statement, {"start_date": start_date, "end_date": end_date})
+        statement = text("SELECT issue_date, items FROM sales WHERE company_id = :company_id AND issue_date >= :start_date AND issue_date <= :end_date")
+        result = session.execute(statement, {"company_id": company_id, "start_date": start_date, "end_date": end_date})
         return result.fetchall()
+
 
     @staticmethod
     def get_top_products_v2(
-        session: Session, start_date: date, end_date: date, top_n: int = 10
+        session: Session, start_date: date, end_date: date, company_id: int, top_n: int = 10
     ) -> Tuple[List[ProductPerformance], float, float]:
+
         """
         Calcula os Top N produtos (Curva A/Pareto) baseando-se nos dados sincronizados (Sale.items).
         Agrega vendas por nome de produto e ordena por receita.
         Aplica deduções financeiras globais (impostos, taxas, marketing, fixos) para Margem Real.
         """
-        cache_key = f"top_products_{start_date}_{end_date}_{top_n}"
+        cache_key = f"top_products_{company_id}_{start_date}_{end_date}_{top_n}"
+
         cached_data = AnalyticsService._get_cached(cache_key)
         if cached_data is not None:
             return cached_data
 
-        configs = AnalyticsService._get_financial_configs(session)
-        inv_costs = AnalyticsService._get_inventory_costs(session)
+        configs = AnalyticsService._get_financial_configs(session, company_id)
+
+        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
+
 
         # Fetch real ads spend: {(sku, channel) -> total_spent} for the period
         from app.modules.sales.ads_service import AdsService
@@ -123,9 +135,11 @@ class AnalyticsService:
         
         # 1. Fetch Sales within period
         query = select(Sale).where(
+            Sale.company_id == company_id,
             Sale.issue_date >= start_date, Sale.issue_date <= end_date
         )
         sales = session.execute(query).scalars().all()
+
 
         # 2. Aggregate Data
         product_stats: Dict[str, Dict[str, Any]] = defaultdict(
@@ -232,14 +246,18 @@ class AnalyticsService:
 
     @staticmethod
     def get_product_channel_breakdown(
-        session: Session, sku: str, start_date: date, end_date: date
+        session: Session, sku: str, start_date: date, end_date: date, company_id: int
     ) -> List[dict]:
-        configs = AnalyticsService._get_financial_configs(session)
-        inv_costs = AnalyticsService._get_inventory_costs(session)
+
+        configs = AnalyticsService._get_financial_configs(session, company_id)
+
+        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
 
         query = select(Sale).where(
+            Sale.company_id == company_id,
             Sale.issue_date >= start_date, Sale.issue_date <= end_date
         )
+
         sales = session.execute(query).scalars().all()
 
         channel_stats = defaultdict(
@@ -314,9 +332,11 @@ class AnalyticsService:
 
     @staticmethod
     def get_product_trends(
-        session: Session, start_date: date, end_date: date, top_n: int = 8
+        session: Session, start_date: date, end_date: date, company_id: int, top_n: int = 8
     ) -> List[ProductTrendItem]:
-        cache_key = f"product_trends_{start_date}_{end_date}_{top_n}"
+
+        cache_key = f"product_trends_{company_id}_{start_date}_{end_date}_{top_n}"
+
         cached_data = AnalyticsService._get_cached(cache_key)
         if cached_data is not None:
             return cached_data
@@ -325,12 +345,14 @@ class AnalyticsService:
         previous_end = start_date - timedelta(days=1)
         previous_start = previous_end - timedelta(days=window_days - 1)
 
-        inv_costs = AnalyticsService._get_inventory_costs(session)
+        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
 
         query = select(Sale).where(
+            Sale.company_id == company_id,
             Sale.issue_date >= previous_start, Sale.issue_date <= end_date
         )
         sales = session.execute(query).scalars().all()
+
 
         def aggregate(range_start: date, range_end: date) -> Tuple[dict, float, int]:
             stats: Dict[str, Dict[str, Any]] = defaultdict(
@@ -366,7 +388,8 @@ class AnalyticsService:
         current_stats, current_total_revenue, _ = aggregate(start_date, end_date)
         previous_stats, previous_total_revenue, _ = aggregate(previous_start, previous_end)
         
-        configs = AnalyticsService._get_financial_configs(session)
+        configs = AnalyticsService._get_financial_configs(session, company_id)
+
 
         ranked = sorted(
             current_stats.items(), key=lambda item: item[1]["revenue"], reverse=True
@@ -446,12 +469,17 @@ class AnalyticsService:
 
     @staticmethod
     def get_price_elasticity_proxy(
-        session: Session, end_date: date, weeks: int = 8
+        session: Session, end_date: date, company_id: int, weeks: int = 8
     ) -> ElasticityResponse:
+
         start_date = end_date - timedelta(weeks=weeks - 1, days=end_date.weekday())
 
-        query = select(Sale).where(Sale.issue_date >= start_date, Sale.issue_date <= end_date)
+        query = select(Sale).where(
+            Sale.company_id == company_id,
+            Sale.issue_date >= start_date, Sale.issue_date <= end_date
+        )
         sales = session.exec(query).all()
+
 
         weekly = defaultdict(lambda: {"revenue": 0.0, "orders": 0, "items": 0})
         for sale in sales:

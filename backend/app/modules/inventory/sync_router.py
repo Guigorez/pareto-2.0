@@ -9,11 +9,13 @@ Provides API endpoints for:
 
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import BaseModel
 from sqlalchemy import text
+from app.core.context import company_context
 
-from app.core.database import get_async_session
+
+from app.core.dependencies import get_tenant_db as get_async_session
 
 router = APIRouter()
 
@@ -27,6 +29,7 @@ class InventorySyncStatusResponse(BaseModel):
 
 @router.post("/trigger")
 async def trigger_inventory_sync(
+    request: Request,
     background_tasks: BackgroundTasks
 ):
     """
@@ -34,7 +37,18 @@ async def trigger_inventory_sync(
     """
     from app.core.sync_engine import sync_inventory_from_erp
     
-    background_tasks.add_task(sync_inventory_from_erp)
+    company = request.state.company
+    company_id = company["id"]
+
+    async def sync_wrapper():
+        token = company_context.set(company)
+        try:
+            await sync_inventory_from_erp(company_id)
+        finally:
+            company_context.reset(token)
+
+    background_tasks.add_task(sync_wrapper)
+
     
     return {
         "message": "Inventory sync queued",
@@ -44,21 +58,24 @@ async def trigger_inventory_sync(
 
 
 @router.get("/status", response_model=InventorySyncStatusResponse)
-async def get_inventory_sync_status():
+async def get_inventory_sync_status(request: Request):
+
     """
     Get current inventory sync status.
     """
+    company_id = request.state.company["id"]
     async for db in get_async_session():
         try:
             # Last sync
-            result = await db.execute(text("SELECT MAX(synced_at) FROM inventory_history"))
+            result = await db.execute(text("SELECT MAX(synced_at) FROM inventory_history WHERE company_id = :company_id"), {"company_id": company_id})
             last_sync = result.scalar()
             
             # Current stats
-            result = await db.execute(text("SELECT COUNT(*), SUM(quantity * cost_price) FROM inventory"))
+            result = await db.execute(text("SELECT COUNT(*), SUM(quantity * cost_price) FROM inventory WHERE company_id = :company_id"), {"company_id": company_id})
             row = result.fetchone()
             total_items = row[0] if row else 0
             total_value = row[1] if row else 0.0
+
             
             return {
                 "last_sync": last_sync.isoformat() if last_sync else None,

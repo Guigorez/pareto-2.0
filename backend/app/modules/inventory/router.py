@@ -2,10 +2,11 @@ import json
 from datetime import date, timedelta
 from typing import List
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
+
 from sqlmodel import Session, func, select
 
-from app.core.database import get_session
+from app.core.dependencies import get_tenant_db_sync
 from app.modules.inventory.models import Inventory
 from app.modules.inventory.schemas import GlobalKPI, InventoryAnalytics, InventoryItem
 from app.modules.sales.analytics_service import AnalyticsService
@@ -15,15 +16,18 @@ router = APIRouter()
 
 
 @router.get("/analytics", response_model=InventoryAnalytics)
-def get_inventory_analytics(session: Session = Depends(get_session)):
+def get_inventory_analytics(request: Request, session: Session = Depends(get_tenant_db_sync)):
     """
     Calculates advanced retail analytics (GMROI, Sell-Through, etc.).
     """
+    company_id = request.state.company["id"]
+
     end_date = date.today()
     start_date = end_date - timedelta(days=30)
     
     # Simple cache check
-    cache_key = f"inv_analytics_{start_date}_{end_date}"
+    cache_key = f"inv_analytics_{company_id}_{start_date}_{end_date}"
+
     cached_data = AnalyticsService._get_cached(cache_key)
     if cached_data is not None:
         return cached_data
@@ -32,8 +36,9 @@ def get_inventory_analytics(session: Session = Depends(get_session)):
     # Fast aggregation via SQL
     sales_totals = session.exec(
         select(func.sum(Sale.total_value), func.sum(Sale.total_cost))
-        .where(Sale.issue_date >= start_date)
+        .where(Sale.company_id == company_id, Sale.issue_date >= start_date)
     ).first()
+
     
     total_revenue = sales_totals[0] or 0.0
     total_cogs = sales_totals[1] or 0.0
@@ -42,7 +47,9 @@ def get_inventory_analytics(session: Session = Depends(get_session)):
     # Sum of (quantity * cost_price)
     inv_totals = session.exec(
         select(func.sum(Inventory.quantity), func.sum(Inventory.quantity * Inventory.cost_price))
+        .where(Inventory.company_id == company_id)
     ).first()
+
     
     total_stock_units = inv_totals[0] or 0.0
     total_stock_cost = inv_totals[1] or 0.0
@@ -61,7 +68,8 @@ def get_inventory_analytics(session: Session = Depends(get_session)):
     
     # 3. Product-Level Analysis (Aging, Sell-Through, Opportunity)
     # Need item-level sales velocity
-    raw_sales = AnalyticsService.get_raw_sales_data(session, start_date, end_date)
+    raw_sales = AnalyticsService.get_raw_sales_data(session, start_date, end_date, company_id)
+
     
     sales_velocity = {} # code -> qty
     item_revenue = {}   # code -> revenue (estimated)
@@ -109,7 +117,8 @@ def get_inventory_analytics(session: Session = Depends(get_session)):
     opportunity_cost = 0.0
     
     # Fetch all inventory items to classify
-    all_inventory = session.exec(select(Inventory)).all()
+    all_inventory = session.exec(select(Inventory).where(Inventory.company_id == company_id)).all()
+
     
     for item in all_inventory:
         # Calculate Days of Inventory (DOI)
@@ -163,11 +172,13 @@ def get_inventory_analytics(session: Session = Depends(get_session)):
 
 @router.get("/", response_model=List[InventoryItem])
 def get_inventory(
+    request: Request,
     limit: int = Query(
         default=100, ge=1, le=1000, description="Limite de registros a retornar"
     ),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
+
     """
     Retorna o estoque atual lido do CACHE LOCAL (Sincronizado).
     
@@ -175,9 +186,11 @@ def get_inventory(
     
     Retorna lista de produtos em estoque ordenados por quantidade (maior primeiro).
     """
+    company_id = request.state.company["id"]
     # Query local database instead of ERP
-    query = select(Inventory).where(Inventory.quantity > 0).order_by(Inventory.quantity.desc()).limit(limit)
+    query = select(Inventory).where(Inventory.company_id == company_id, Inventory.quantity > 0).order_by(Inventory.quantity.desc()).limit(limit)
     results = session.exec(query).all()
+
     
     # Enrich with Sales Data (Last 30 days)
     # This allows checking "Dead Stock" vs "Active Stock"
@@ -187,7 +200,8 @@ def get_inventory(
     # Fetch sales for period to calculate velocity
     # We use the analytics service to get cached sales
     # OPTIMIZATION: Use raw data fetch to avoid ORM overhead for 14k+ rows
-    raw_sales_rows = AnalyticsService.get_raw_sales_data(session, start_date, end_date)
+    raw_sales_rows = AnalyticsService.get_raw_sales_data(session, start_date, end_date, company_id)
+
     
     # Aggregate sales quantity by product Material ID (Code) and Name
     sales_map_by_id = {}

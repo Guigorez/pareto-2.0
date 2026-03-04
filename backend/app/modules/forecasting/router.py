@@ -9,7 +9,7 @@ POST /api/v1/forecast/alerts      → Scan all SKUs + create notifications
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_async_session
+from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.forecasting.service import get_sku_forecast, get_top_risk_skus
 
 router = APIRouter()

@@ -11,19 +11,23 @@ from app.modules.sales.models import Sale
 
 class ABCXYZService:
     @staticmethod
-    def calculate_abc_xyz(session: Session, months: int = 6):
+    def calculate_abc_xyz(session: Session, months: int = 6, company_id: int = None):
         """
         Calcula a classificação ABC (por receita) e XYZ (por variabilidade) dos produtos.
         """
+        if company_id is None:
+             raise ValueError("company_id is required for ABC/XYZ analysis")
+
         # 1. Datas de referência
         end_date = date.today()
         start_date = end_date - timedelta(days=months * 30)
         
         # 2. Buscar vendas e estoque
-        query_sales = select(Sale).where(Sale.issue_date >= start_date)
+        query_sales = select(Sale).where(Sale.company_id == company_id, Sale.issue_date >= start_date)
         sales = session.exec(query_sales).all()
         
-        inventory_items = session.exec(select(Inventory)).all()
+        inventory_items = session.exec(select(Inventory).where(Inventory.company_id == company_id)).all()
+
         inventory_dict = {item.sku.strip() if item.sku else item.product_name.strip(): item for item in inventory_items}
         
         # 3. Agregação de Receita e Séries Semanais

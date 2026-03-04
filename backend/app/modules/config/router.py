@@ -3,7 +3,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends
 from sqlmodel import Session, select
 
-from app.core.database import get_session
+from app.core.dependencies import get_tenant_db_sync
 from app.modules.config.models import AppConfig
 
 router = APIRouter()
@@ -18,11 +18,11 @@ def get_erp_metadata():
     return get_database_schema()
 
 @router.get("/", response_model=List[AppConfig])
-def get_all_config(session: Session = Depends(get_session)):
+def get_all_config(session: Session = Depends(get_tenant_db_sync)):
     return session.exec(select(AppConfig)).all()
 
 @router.get("/{key}", response_model=Optional[AppConfig])
-def get_config(key: str, session: Session = Depends(get_session)):
+def get_config(key: str, session: Session = Depends(get_tenant_db_sync)):
     config = session.exec(select(AppConfig).where(AppConfig.key == key)).first()
     return config
 
@@ -34,7 +34,7 @@ class ConfigUpdate(BaseModel):
     description: Optional[str] = None
 
 @router.post("/")
-def set_config(config: AppConfig, session: Session = Depends(get_session)):
+def set_config(config: AppConfig, session: Session = Depends(get_tenant_db_sync)):
     existing = session.exec(select(AppConfig).where(AppConfig.key == config.key)).first()
     if existing:
         existing.value = config.value
@@ -47,7 +47,7 @@ def set_config(config: AppConfig, session: Session = Depends(get_session)):
     return {"message": "Config updated", "key": config.key}
 
 @router.post("/batch")
-def set_configs_batch(configs: List[ConfigUpdate], session: Session = Depends(get_session)):
+def set_configs_batch(configs: List[ConfigUpdate], session: Session = Depends(get_tenant_db_sync)):
     for config in configs:
         existing = session.exec(select(AppConfig).where(AppConfig.key == config.key)).first()
         if existing:

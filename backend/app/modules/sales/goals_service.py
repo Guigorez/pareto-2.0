@@ -9,9 +9,10 @@ from app.modules.sales.models import GoalProduct, SmartGoal
 
 class GoalsService:
     @staticmethod
-    def get_goal_by_period(session: Session, year: int, month: int) -> Optional[SmartGoal]:
-        statement = select(SmartGoal).where(SmartGoal.year == year, SmartGoal.month == month)
+    def get_goal_by_period(session: Session, year: int, month: int, company_id: int) -> Optional[SmartGoal]:
+        statement = select(SmartGoal).where(SmartGoal.company_id == company_id, SmartGoal.year == year, SmartGoal.month == month)
         return session.exec(statement).first()
+
 
     @staticmethod
     def get_goal_products(session: Session, goal_id: int) -> Sequence[GoalProduct]:
@@ -23,16 +24,19 @@ class GoalsService:
         session: Session, 
         year: int, 
         month: int, 
+        company_id: int,
         products_data: List[Dict],
         status: str = "draft"
     ) -> SmartGoal:
+
         # 1. Get or Create Goal
-        goal = GoalsService.get_goal_by_period(session, year, month)
+        goal = GoalsService.get_goal_by_period(session, year, month, company_id)
         if not goal:
-            goal = SmartGoal(year=year, month=month, status=status)
+            goal = SmartGoal(year=year, month=month, company_id=company_id, status=status)
             session.add(goal)
             session.commit()
             session.refresh(goal)
+
         else:
             goal.status = status
             goal.updated_at = datetime.utcnow()
@@ -67,11 +71,13 @@ class GoalsService:
                 
                 new_p = GoalProduct(
                     goal_id=goal.id,
+                    company_id=company_id,
                     product_code=p_data["product_code"],
                     product_name=p_data["product_name"],
                     target_volume=p_volume,
                     weekly_config=json.dumps(weekly_config)
                 )
+
                 session.add(new_p)
         
         # 3. Update Global Goal Totals
@@ -84,8 +90,9 @@ class GoalsService:
         return goal
 
     @staticmethod
-    def delete_goal(session: Session, year: int, month: int) -> bool:
-        goal = GoalsService.get_goal_by_period(session, year, month)
+    def delete_goal(session: Session, year: int, month: int, company_id: int) -> bool:
+        goal = GoalsService.get_goal_by_period(session, year, month, company_id)
+
         if not goal:
             return False
             
@@ -102,7 +109,8 @@ class GoalsService:
         return False
 
     @staticmethod
-    def get_goal_context(session: Session, year: int, month: int) -> Dict[str, Any]:
+    def get_goal_context(session: Session, year: int, month: int, company_id: int) -> Dict[str, Any]:
+
         """Calculates previous month sales and goals context."""
         import calendar
         from datetime import date
@@ -117,7 +125,8 @@ class GoalsService:
             prev_month = month - 1
             
         # 1. Get previous month goal
-        prev_goal = GoalsService.get_goal_by_period(session, prev_year, prev_month)
+        prev_goal = GoalsService.get_goal_by_period(session, prev_year, prev_month, company_id)
+
         prev_goal_products = {}
         if prev_goal and prev_goal.id is not None:
             products = GoalsService.get_goal_products(session, prev_goal.id)
@@ -129,7 +138,8 @@ class GoalsService:
         start_date = date(prev_year, prev_month, 1)
         end_date = date(prev_year, prev_month, last_day)
         
-        sales = AnalyticsService.get_sales_by_period(session, start_date, end_date)
+        sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
+
         
         product_sales = {}
         for sale in sales:
@@ -169,7 +179,8 @@ class GoalsService:
         }
 
     @staticmethod
-    def get_goal_progress(session: Session, year: int, month: int) -> Dict[str, Any]:
+    def get_goal_progress(session: Session, year: int, month: int, company_id: int) -> Dict[str, Any]:
+
         """Calculates current month progress crossing goals with real sales."""
         import calendar
         from datetime import date, datetime
@@ -181,7 +192,8 @@ class GoalsService:
         )
         
         # 1. Get the current month goal
-        goal = GoalsService.get_goal_by_period(session, year, month)
+        goal = GoalsService.get_goal_by_period(session, year, month, company_id)
+
         if not goal or goal.id is None:
             return {
                 "year": year,
@@ -227,7 +239,8 @@ class GoalsService:
         start_date = date(year, month, 1)
         end_date = date(year, month, last_day)
         
-        sales = AnalyticsService.get_sales_by_period(session, start_date, end_date)
+        sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
+
         
         # We need period evolution too
         month_periods = get_periods_for_month(year, month)
@@ -322,9 +335,10 @@ class GoalsService:
         }
 
     @staticmethod
-    def get_all_cycles(session: Session) -> List[Dict]:
-        statement = select(SmartGoal).order_by(desc(SmartGoal.year), desc(SmartGoal.month))
+    def get_all_cycles(session: Session, company_id: int) -> List[Dict]:
+        statement = select(SmartGoal).where(SmartGoal.company_id == company_id).order_by(desc(SmartGoal.year), desc(SmartGoal.month))
         goals = session.exec(statement).all()
+
         
         results = []
         month_names = {

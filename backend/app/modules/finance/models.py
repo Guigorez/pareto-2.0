@@ -2,7 +2,7 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
-from sqlmodel import Field, SQLModel, Text
+from sqlmodel import Field, SQLModel, Text, UniqueConstraint
 
 
 class PostingType(str, Enum):
@@ -16,18 +16,24 @@ class PostingStatus(str, Enum):
 
 class FinancialCategory(SQLModel, table=True):
     __tablename__ = "financial_categories"
+    __table_args__ = (
+        UniqueConstraint("company_id", "name", name="uq_category_company_name"),
+    )
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    name: str = Field(index=True, unique=True)
+    company_id: int = Field(index=True)
+    name: str = Field(index=True)
     color: str = Field(default="#64748b") # Default slate-500
     description: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
+
 class FinancialPosting(SQLModel, table=True):
     __tablename__ = "financial_postings"
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
     type: str = Field(index=True)
     title: str = Field(index=True)
     category: str = Field(index=True)

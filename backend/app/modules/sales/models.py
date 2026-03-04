@@ -1,16 +1,20 @@
 from datetime import date, datetime
 from typing import Optional
 
-from sqlmodel import Field, SQLModel, Text
+from sqlmodel import Field, SQLModel, Text, UniqueConstraint
+
 
 
 class Sale(SQLModel, table=True):
     __tablename__ = "sales"
+    __table_args__ = (
+        UniqueConstraint("company_id", "erp_order_id", name="uq_sale_company_order"),
+    )
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    erp_order_id: int = Field(
-        index=True, unique=True, sa_column_kwargs={"unique": True}
-    )
+    company_id: int = Field(index=True)
+    erp_order_id: int = Field(index=True)
+
     issue_date: date = Field(index=True)
     total_value: float
     total_cost: float = Field(default=0.0)
@@ -37,9 +41,14 @@ class DailySummary(SQLModel, table=True):
     Updated by sync jobs, never queried in real-time from ERP.
     """
     __tablename__ = "daily_summary"
+    __table_args__ = (
+        UniqueConstraint("company_id", "summary_date", name="uq_daily_summary_company_date"),
+    )
     
     id: Optional[int] = Field(default=None, primary_key=True)
-    summary_date: date = Field(unique=True, index=True)  # Renamed from 'date' to avoid conflict
+    company_id: int = Field(index=True)
+    summary_date: date = Field(index=True)  # Renamed from 'date' to avoid conflict
+
     total_revenue: float = Field(default=0)
     total_orders: int = Field(default=0)
     avg_ticket: float = Field(default=0)
@@ -54,10 +63,15 @@ class SmartGoal(SQLModel, table=True):
     Allows removing hardcoded values from code.
     """
     __tablename__ = "smart_goals"
+    __table_args__ = (
+        UniqueConstraint("company_id", "year", "month", name="uq_smart_goal_company_period"),
+    )
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
     year: int = Field(index=True)
     month: int = Field(index=True)
+
     target_revenue: float = Field(default=0.0)
     target_orders: int = Field(default=0)
     target_items: int = Field(default=0)
@@ -93,13 +107,16 @@ class AdSpend(SQLModel, table=True):
     """
     __tablename__ = "ad_spend"
     __table_args__ = (
+        UniqueConstraint("company_id", "product_sku", "channel", "spend_date", name="uq_ad_spend_company_product_channel_date"),
         {"sqlite_autoincrement": True},
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
     product_sku: str = Field(index=True)
     channel: str = Field(index=True)
     spend_date: date = Field(index=True)
+
     budget: float = Field(default=0.0)
     spent: float = Field(default=0.0)
     created_at: datetime = Field(default_factory=datetime.utcnow)

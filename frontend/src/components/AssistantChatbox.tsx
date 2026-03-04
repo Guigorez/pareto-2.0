@@ -93,8 +93,8 @@ function MessageBubble({ msg }: { msg: Message }) {
     return (
         <div className={cn('flex gap-2 mb-3', isUser ? 'justify-end' : 'justify-start')}>
             {!isUser && (
-                <div className="flex-shrink-0 w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center mt-0.5">
-                    <BotMessageSquare className="w-3.5 h-3.5 text-white" />
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-white flex items-center justify-center mt-0.5 border border-slate-100 overflow-hidden shadow-sm">
+                    <img src="/images/logo-pareto.png" alt="Pareto" className="w-full h-full object-cover scale-110" />
                 </div>
             )}
             <div
@@ -228,11 +228,11 @@ export function AssistantChatbox() {
             <button
                 onClick={() => setIsOpen((v) => !v)}
                 className={cn(
-                    'fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full shadow-lg',
-                    'bg-gradient-to-br from-indigo-600 to-purple-700',
-                    'flex items-center justify-center text-white',
+                    'fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full shadow-lg border border-slate-200',
+                    'bg-white',
+                    'flex items-center justify-center text-slate-600',
                     'hover:scale-105 active:scale-95 transition-all duration-200',
-                    'focus:outline-none focus:ring-4 focus:ring-indigo-300'
+                    'focus:outline-none focus:ring-4 focus:ring-slate-100'
                 )}
                 title="Assistente Inteligente"
                 aria-label="Abrir assistente"
@@ -240,7 +240,9 @@ export function AssistantChatbox() {
                 {isOpen ? (
                     <X className="w-6 h-6" />
                 ) : (
-                    <BotMessageSquare className="w-6 h-6" />
+                    <div className="w-full h-full flex items-center justify-center overflow-hidden rounded-full">
+                        <img src="/images/logo-pareto.png" alt="Pareto" className="w-full h-full object-cover scale-150" />
+                    </div>
                 )}
             </button>
 
@@ -255,19 +257,21 @@ export function AssistantChatbox() {
                     )}
                 >
                     {/* Header */}
-                    <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-indigo-600 to-purple-700 text-white">
+                    <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-slate-100 text-slate-800">
                         <div className="flex items-center gap-2">
-                            <BotMessageSquare className="w-5 h-5" />
+                            <div className="w-6 h-6 rounded flex items-center justify-center overflow-hidden">
+                                <img src="/images/logo-pareto.png" alt="Pareto Logo" className="w-full h-full object-contain" />
+                            </div>
                             <div>
-                                <p className="font-semibold text-sm">Copiloto Pareto</p>
-                                <p className="text-xs text-indigo-200">Seu analista de dados</p>
+                                <p className="font-bold text-sm">Copiloto Pareto</p>
+                                <p className="text-[10px] text-slate-500">Seu analista de dados</p>
                             </div>
                         </div>
                         <div className="flex gap-1">
                             {messages.length > 0 && (
                                 <button
                                     onClick={() => setMessages([])}
-                                    className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
+                                    className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400"
                                     title="Limpar conversa"
                                 >
                                     <Trash2 className="w-4 h-4" />
@@ -275,7 +279,7 @@ export function AssistantChatbox() {
                             )}
                             <button
                                 onClick={() => setIsOpen(false)}
-                                className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
+                                className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400"
                             >
                                 <X className="w-4 h-4" />
                             </button>
@@ -286,8 +290,8 @@ export function AssistantChatbox() {
                     <div className="flex-1 overflow-y-auto p-4 space-y-1 bg-slate-50/50">
                         {messages.length === 0 ? (
                             <div className="h-full flex flex-col items-center justify-center text-center gap-3">
-                                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center">
-                                    <BotMessageSquare className="w-8 h-8 text-indigo-500" />
+                                <div className="w-20 h-20 rounded-2xl bg-white border border-slate-100 flex items-center justify-center shadow-sm overflow-hidden">
+                                    <img src="/images/logo-pareto.png" alt="Pareto" className="w-full h-full object-cover scale-110" />
                                 </div>
                                 <div>
                                     <p className="font-semibold text-slate-700">Como posso ajudar?</p>

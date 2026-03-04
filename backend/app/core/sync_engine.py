@@ -28,6 +28,7 @@ log = structlog.get_logger("sync")
 
 
 async def sync_sales_from_erp(
+    company_id: int,
     sync_type: Literal["delta", "full"] = "delta",
     target_date: date = None
 ):
@@ -35,61 +36,71 @@ async def sync_sales_from_erp(
     Main sync function called by scheduler.
     
     Args:
+        company_id: The ID of the company to sync
         sync_type: "delta" for last 24h, "full" for complete day
         target_date: Specific date to sync (default: today)
     """
-    start_time = datetime.now()
+
     target = target_date or date.today()
     
-    log.info("sync_started", sync_type=sync_type, target_date=str(target))
-    
-    # Get async session
+    if sync_type == "delta":
+        start_date = target - timedelta(days=7)
+        end_date = target + timedelta(days=1)
+    else:
+        start_date = target
+        end_date = target
+        
+    await sync_sales_range(company_id, start_date, end_date)
+
+
+async def sync_sales_range(
+    company_id: int,
+    start_date: date,
+    end_date: date
+):
+    """
+    Syncs sales for a specific date range.
+    Efficiently handles multiple days.
+    """
+    start_time = datetime.now()
+    log.info("sync_range_started", company_id=company_id, start_date=str(start_date), end_date=str(end_date))
+
     async for db in get_async_session():
         try:
-            if sync_type == "delta":
-                # Last 7 days (increased to prevent gaps from weekends/holidays)
-                start_date = target - timedelta(days=7)
-                # Fix: Extend end_date to tomorrow to ensure we cover all of "today" 
-                # regardless of timezones or "BETWEEN" boundary behaviors
-                end_date = target + timedelta(days=1)
-            else:
-                # Full day (for nightly sync)
-                start_date = target
-                end_date = target
-            
-            # 1. Fetch from ERP via Polars (offloaded to thread to avoid blocking)
+            # 1. Fetch from ERP
             sales_df = await asyncio.to_thread(_fetch_sales_polars, start_date, end_date)
             
             if sales_df.is_empty():
-                log.info("sync_no_data", start_date=str(start_date), end_date=str(end_date))
+                log.info("sync_range_no_data", start_date=str(start_date), end_date=str(end_date))
                 return
             
             # 2. Bulk upsert to local DB
-            upserted = await _bulk_upsert_sales(db, sales_df)
+            upserted = await _bulk_upsert_sales(db, sales_df, company_id)
             
             # 3. Update daily aggregates
-            await _update_daily_summary(db, start_date, end_date)
+            await _update_daily_summary(db, start_date, end_date, company_id)
             
             # 4. Commit
             await db.commit()
             
             elapsed = (datetime.now() - start_time).total_seconds()
-            log.info("sync_complete", upserted=upserted, elapsed_seconds=round(elapsed, 1))
+            log.info("sync_range_complete", upserted=upserted, elapsed_seconds=round(elapsed, 1))
             
         except Exception as e:
             await db.rollback()
-            log.error("sync_error", error=str(e))
+            log.error("sync_range_error", error=str(e))
             raise
-        # Exit after first iteration (async generator pattern)
         break
 
 
-async def sync_inventory_from_erp():
+
+async def sync_inventory_from_erp(company_id: int):
     """
     Sync current inventory state from ERP.
     """
     start_time = datetime.now()
-    log.info("inventory_sync_started")
+    log.info("inventory_sync_started", company_id=company_id)
+
     
     async for db in get_async_session():
         try:
@@ -101,10 +112,11 @@ async def sync_inventory_from_erp():
                 return
 
             # 2. Bulk Upsert Current Inventory
-            upserted = await _bulk_upsert_inventory(db, df)
+            upserted = await _bulk_upsert_inventory(db, df, company_id)
             
             # 3. Create History Snapshot
-            await _create_inventory_snapshot(db, df)
+            await _create_inventory_snapshot(db, df, company_id)
+
             
             await db.commit()
             
@@ -138,7 +150,8 @@ def _fetch_inventory_polars() -> pl.DataFrame:
     return read_erp_polars(query)
 
 
-async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame) -> int:
+async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame, company_id: int) -> int:
+
     """Upsert inventory data."""
     if df.is_empty():
         return 0
@@ -149,6 +162,7 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame) -> int:
     params_list = []
     for record in records:
         params_list.append({
+            "company_id": company_id,
             "material_id": record["material_id"],
             "product_name": record["product_name"] or "Sem Descrição",
             "sku": record["sku"],
@@ -159,12 +173,13 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame) -> int:
             "synced_at": now
         })
 
+
     if params_list:
         await db.execute(
             text("""
-                INSERT INTO inventory (material_id, product_name, sku, barcode, quantity, reserved, cost_price, synced_at)
-                VALUES (:material_id, :product_name, :sku, :barcode, :quantity, :reserved, :cost_price, :synced_at)
-                ON CONFLICT (material_id) DO UPDATE SET
+                INSERT INTO inventory (company_id, material_id, product_name, sku, barcode, quantity, reserved, cost_price, synced_at)
+                VALUES (:company_id, :material_id, :product_name, :sku, :barcode, :quantity, :reserved, :cost_price, :synced_at)
+                ON CONFLICT (company_id, material_id) DO UPDATE SET
                     product_name = :product_name,
                     sku = :sku,
                     barcode = :barcode,
@@ -175,11 +190,13 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame) -> int:
             """),
             params_list
         )
+
         
     return len(params_list)
 
 
-async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame):
+async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame, company_id: int):
+
     """Create daily history snapshot."""
     today = date.today()
     
@@ -191,15 +208,16 @@ async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame):
     
     await db.execute(
         text("""
-            INSERT INTO inventory_history (snapshot_date, total_quantity, total_value_cost, total_items_count, synced_at)
-            VALUES (:snapshot_date, :total_quantity, :total_value_cost, :total_items_count, :synced_at)
-            ON CONFLICT (snapshot_date) DO UPDATE SET
+            INSERT INTO inventory_history (company_id, snapshot_date, total_quantity, total_value_cost, total_items_count, synced_at)
+            VALUES (:company_id, :snapshot_date, :total_quantity, :total_value_cost, :total_items_count, :synced_at)
+            ON CONFLICT (company_id, snapshot_date) DO UPDATE SET
                 total_quantity = :total_quantity,
                 total_value_cost = :total_value_cost,
                 total_items_count = :total_items_count,
                 synced_at = :synced_at
         """),
         {
+            "company_id": company_id,
             "snapshot_date": today,
             "total_quantity": float(total_qty or 0),
             "total_value_cost": float(total_val or 0),
@@ -207,6 +225,7 @@ async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame):
             "synced_at": datetime.utcnow()
         }
     )
+
 
 
 def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
@@ -270,7 +289,8 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
     return read_erp_polars(query)
 
 
-async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
+async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int) -> int:
+
     """
     Bulk upsert sales from Polars DataFrame to SQLite/Postgres.
     Uses raw SQL for performance.
@@ -312,6 +332,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
             total_cost = float(record["total_cost"] or 0)
 
         params_list.append({
+            "company_id": company_id,
             "erp_order_id": record["erp_order_id"],
             "issue_date": record["issue_date"],
             "channel": record["channel"],
@@ -327,15 +348,16 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
             "synced_at": now
         })
 
+
     if params_list:
         # Use SQLite/Postgres compatible upsert
         # SQLite: INSERT OR REPLACE
         # Postgres: ON CONFLICT DO UPDATE
         await db.execute(
             text("""
-                INSERT INTO sales (erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, synced_at)
-                VALUES (:erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :synced_at)
-                ON CONFLICT (erp_order_id) DO UPDATE SET
+                INSERT INTO sales (company_id, erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, synced_at)
+                VALUES (:company_id, :erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :synced_at)
+                ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
                     total_value = :total_value,
                     total_cost = :total_cost,
                     status = :status,
@@ -350,11 +372,13 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame) -> int:
             """),
             params_list
         )
+
     
     return len(params_list)
 
 
-async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: date):
+async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: date, company_id: int):
+
     """
     Recalculate daily aggregates for the synced date range.
     Reads from local cache, not ERP.
@@ -369,11 +393,12 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
                 channel,
                 SUM(total_value) as channel_revenue
             FROM sales
-            WHERE issue_date BETWEEN :start_date AND :end_date
+            WHERE company_id = :company_id AND issue_date BETWEEN :start_date AND :end_date
             GROUP BY issue_date, channel
         """),
-        {"start_date": start_date, "end_date": end_date}
+        {"company_id": company_id, "start_date": start_date, "end_date": end_date}
     )
+
     rows = result.fetchall()
     
     # Aggregate by date
@@ -397,9 +422,9 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
         
         await db.execute(
             text("""
-                INSERT INTO daily_summary (summary_date, total_revenue, total_orders, avg_ticket, channel_breakdown, synced_at)
-                VALUES (:summary_date, :total_revenue, :total_orders, :avg_ticket, :channel_breakdown, :synced_at)
-                ON CONFLICT (summary_date) DO UPDATE SET
+                INSERT INTO daily_summary (company_id, summary_date, total_revenue, total_orders, avg_ticket, channel_breakdown, synced_at)
+                VALUES (:company_id, :summary_date, :total_revenue, :total_orders, :avg_ticket, :channel_breakdown, :synced_at)
+                ON CONFLICT (company_id, summary_date) DO UPDATE SET
                     total_revenue = :total_revenue,
                     total_orders = :total_orders,
                     avg_ticket = :avg_ticket,
@@ -407,6 +432,7 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
                     synced_at = :synced_at
             """),
             {
+                "company_id": company_id,
                 "summary_date": d,
                 "total_revenue": data["total_revenue"],
                 "total_orders": data["total_orders"],
@@ -415,6 +441,7 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
                 "synced_at": datetime.utcnow()
             }
         )
+
 
 
 async def get_sync_status() -> dict:

@@ -46,8 +46,8 @@ export function MorningBriefing() {
         return (
             <Card className="border-indigo-100 bg-gradient-to-r from-indigo-50/50 to-purple-50/50 shadow-sm mt-4">
                 <CardContent className="p-4 sm:p-6 flex gap-4 items-start">
-                    <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
-                        <Bot className="w-5 h-5 text-indigo-600 animate-pulse" />
+                    <div className="w-10 h-10 rounded-full bg-white border border-indigo-100 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                        <img src="/images/logo-pareto.png" alt="Loading..." className="w-6 h-6 object-contain opacity-50 animate-pulse" />
                     </div>
                     <div className="space-y-3 w-full">
                         <Skeleton className="h-5 w-48 bg-indigo-100" />
@@ -102,18 +102,18 @@ export function MorningBriefing() {
     });
 
     return (
-        <Card className="border-indigo-100 bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/80 shadow-sm mt-4 relative overflow-hidden">
+        <Card className="border-slate-200 bg-white shadow-sm mt-4 relative overflow-hidden">
             {/* Top decorative accent */}
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-purple-500" />
+            <div className="absolute top-0 left-0 right-0 h-1 bg-[#1e2952]" />
 
             <CardContent className="p-5 sm:p-6">
                 <div className="flex flex-col sm:flex-row gap-5">
                     {/* Icon section */}
                     <div className="flex flex-col items-center gap-2 shrink-0">
-                        <div className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-200">
-                            <Bot className="w-6 h-6 text-white" />
+                        <div className="w-14 h-14 rounded-2xl bg-white border border-slate-100 flex items-center justify-center shadow-md shadow-indigo-50 overflow-hidden">
+                            <img src="/images/logo-pareto.png" alt="Pareto Logo" className="w-full h-full object-cover scale-110" />
                         </div>
-                        <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">Copiloto AI</span>
+                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pareto AI</span>
                     </div>
 
                     {/* Content section */}

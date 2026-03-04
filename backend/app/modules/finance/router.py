@@ -4,12 +4,12 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.database import get_async_session
+from app.core.dependencies import get_tenant_db as get_async_session
 
 from .models import FinancialPosting, PostingStatus, PostingType
 from .schemas import (
@@ -33,7 +33,6 @@ def _map_to_schema(posting: FinancialPosting) -> PostingRead:
     data = posting.model_dump()
     try:
         attachments_data = json.loads(posting.attachments)
-        # attachments_data should be a list of dicts
         if isinstance(attachments_data, list):
            data["attachments"] = [Attachment(**a) if isinstance(a, dict) else a for a in attachments_data]
         else:
@@ -45,14 +44,17 @@ def _map_to_schema(posting: FinancialPosting) -> PostingRead:
 
 @router.post("/postings", response_model=PostingRead)
 async def create_posting(
+    request: Request,
     posting_in: PostingCreate,
     session: AsyncSession = Depends(get_async_session)
 ):
-    posting = await FinanceService.create_posting(session, posting_in)
+    company_id = request.state.company["id"]
+    posting = await FinanceService.create_posting(session, posting_in, company_id)
     return _map_to_schema(posting)
 
 @router.get("/postings", response_model=List[PostingRead])
 async def list_postings(
+    request: Request,
     status: Optional[PostingStatus] = None,
     type: Optional[PostingType] = None,
     start_date: Optional[date] = None,
@@ -61,40 +63,49 @@ async def list_postings(
     limit: int = 50,
     session: AsyncSession = Depends(get_async_session)
 ):
+    company_id = request.state.company["id"]
     postings = await FinanceService.list_postings(
-        session, status, type, start_date, end_date, offset, limit
+        session, company_id, status, type, start_date, end_date, offset, limit
     )
     return [_map_to_schema(p) for p in postings]
 
 @router.get("/postings/{posting_id}", response_model=PostingRead)
 async def get_posting(
+    request: Request,
     posting_id: int,
     session: AsyncSession = Depends(get_async_session)
 ):
-    posting = await FinanceService.get_posting(session, posting_id)
+    company_id = request.state.company["id"]
+    posting = await FinanceService.get_posting(session, posting_id, company_id)
     if not posting:
         raise HTTPException(status_code=404, detail="Posting not found")
     return _map_to_schema(posting)
 
 @router.get("/postings/recurrence/{recurrence_id}", response_model=List[PostingRead])
 async def list_recurrence(
+    request: Request,
     recurrence_id: str,
     session: AsyncSession = Depends(get_async_session)
 ):
-    # This is a new helper for recurrence if needed
+    company_id = request.state.company["id"]
     from sqlmodel import select
-    query = select(FinancialPosting).where(FinancialPosting.recurrence_id == recurrence_id)
+    query = select(FinancialPosting).where(
+        FinancialPosting.recurrence_id == recurrence_id,
+        FinancialPosting.company_id == company_id
+    )
     result = await session.execute(query)
     postings = result.scalars().all()
     return [_map_to_schema(p) for p in postings]
 
 @router.put("/postings/{posting_id}", response_model=PostingRead)
 async def update_posting(
+    request: Request,
     posting_id: int,
     posting_in: PostingUpdate,
     session: AsyncSession = Depends(get_async_session)
 ):
-    posting = await FinanceService.get_posting(session, posting_id)
+    company_id = request.state.company["id"]
+    posting = await FinanceService.get_posting(session, posting_id, company_id)
     if not posting:
         raise HTTPException(status_code=404, detail="Posting not found")
     
@@ -103,10 +114,12 @@ async def update_posting(
 
 @router.delete("/postings/{posting_id}")
 async def delete_posting(
+    request: Request,
     posting_id: int,
     session: AsyncSession = Depends(get_async_session)
 ):
-    posting = await FinanceService.get_posting(session, posting_id)
+    company_id = request.state.company["id"]
+    posting = await FinanceService.get_posting(session, posting_id, company_id)
     if not posting:
         raise HTTPException(status_code=404, detail="Posting not found")
     
@@ -117,50 +130,65 @@ async def delete_posting(
 
 @router.post("/categories", response_model=CategoryRead)
 async def create_category(
+    request: Request,
     category_in: CategoryCreate,
     session: AsyncSession = Depends(get_async_session)
 ):
-    return await CategoryService.create_category(session, category_in)
+    company_id = request.state.company["id"]
+    return await CategoryService.create_category(session, category_in, company_id)
+
 
 @router.get("/categories", response_model=List[CategoryRead])
 async def list_categories(
+    request: Request,
     session: AsyncSession = Depends(get_async_session)
 ):
-    return await CategoryService.list_categories(session)
+    company_id = request.state.company["id"]
+    return await CategoryService.list_categories(session, company_id)
+
 
 @router.get("/categories/{category_id}", response_model=CategoryRead)
 async def get_category(
+    request: Request,
     category_id: int,
     session: AsyncSession = Depends(get_async_session)
 ):
-    category = await CategoryService.get_category(session, category_id)
+    company_id = request.state.company["id"]
+    category = await CategoryService.get_category(session, category_id, company_id)
     if not category:
         raise HTTPException(status_code=404, detail="Category not found")
     return category
 
+
 @router.put("/categories/{category_id}", response_model=CategoryRead)
 async def update_category(
+    request: Request,
     category_id: int,
     category_in: CategoryUpdate,
     session: AsyncSession = Depends(get_async_session)
 ):
-    category = await CategoryService.get_category(session, category_id)
+    company_id = request.state.company["id"]
+    category = await CategoryService.get_category(session, category_id, company_id)
     if not category:
         raise HTTPException(status_code=404, detail="Category not found")
     
     return await CategoryService.update_category(session, category, category_in)
 
+
 @router.delete("/categories/{category_id}")
 async def delete_category(
+    request: Request,
     category_id: int,
     session: AsyncSession = Depends(get_async_session)
 ):
-    category = await CategoryService.get_category(session, category_id)
+    company_id = request.state.company["id"]
+    category = await CategoryService.get_category(session, category_id, company_id)
     if not category:
         raise HTTPException(status_code=404, detail="Category not found")
     
     await CategoryService.delete_category(session, category)
     return {"message": "Category deleted successfully"}
+
 
 from app.core.deps import get_current_active_superuser
 
@@ -169,7 +197,6 @@ async def upload_file(
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_active_superuser)
 ):
-    # Create unique filename to avoid collisions
     timestamp = int(datetime.utcnow().timestamp())
     filename = f"{timestamp}_{file.filename}"
     file_path = UPLOAD_DIR / filename
@@ -177,9 +204,6 @@ async def upload_file(
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
         
-    # Return full URL or relative path depending on how frontend consumes it
-    # Assuming standard API proxying or direct access.
-    # We return the API path to serve it back.
     return Attachment(name=file.filename, url=f"{settings.API_V1_STR}/finance/uploads/{filename}")
 
 @router.get("/uploads/{filename}")

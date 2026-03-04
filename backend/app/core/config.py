@@ -15,12 +15,8 @@ class Settings(BaseSettings):
         "Importacao",
     ]
 
-    # SQL Server (AtonERP)
-    DB_SERVER: str = "localhost"
-    DB_NAME: str = "AmbarAnimoShop"
-    DB_USER: str = "sa"
-    DB_PASSWORD: str = ""
-    DB_DRIVER: str = "ODBC Driver 17 for SQL Server"
+    # ERP Connections are now managed per-tenant in the companies table.
+    
 
     SECRET_KEY: str # Em produção, DEVE ser definida via .env
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days

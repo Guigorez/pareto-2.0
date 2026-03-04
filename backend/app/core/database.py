@@ -94,6 +94,53 @@ async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
 get_db = get_async_session
 
 
+async def get_tenant_session(schema_name: str) -> AsyncGenerator[AsyncSession, None]:
+    """
+    Dependency: Yields an async session bound to a specific company schema.
+    For PostgreSQL, it sets the search_path. For SQLite, it ignores it.
+    """
+    async with async_session_factory() as session:
+        try:
+            if settings.DATABASE_URL.startswith("postgresql"):
+                from sqlalchemy import text
+                # Set the search path to the company's schema and public
+                await session.execute(text(f"SET search_path TO {schema_name}, public"))
+            else:
+                # SQLite fallback (no true schema separation)
+                pass
+                
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
+
+async def create_company_schema(schema_name: str):
+    """
+    Creates a new schema (company scope) in PostgreSQL if it doesn't exist,
+    and runs SQLModel metadata create_all specifically for that schema.
+    """
+    if not settings.DATABASE_URL.startswith("postgresql"):
+        print(f"[DB] Skipping schema creation for {schema_name} (Not PostgreSQL)")
+        return
+        
+    from sqlalchemy import text
+    from sqlalchemy.schema import CreateSchema
+    from sqlmodel import SQLModel
+    
+    async with async_engine.begin() as conn:
+        # Create the schema
+        await conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {schema_name}"))
+        # Temporarily set search_path to the new schema to create tables there
+        await conn.execute(text(f"SET search_path TO {schema_name}"))
+        # Create all tables (this will create them in the active schema)
+        await conn.run_sync(SQLModel.metadata.create_all)
+        # Reset search_path
+        await conn.execute(text("SET search_path TO public"))
+
+
+
 async def init_db():
     """
     Initialize database tables.
@@ -103,6 +150,7 @@ async def init_db():
     from sqlmodel import SQLModel
 
     from app.modules.auth.models import Role, RolePermission  # noqa: F401
+    from app.core.company import Company, UserCompany  # noqa: F401
     from app.modules.config.models import AppConfig
     from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
     from app.modules.notifications.models import Notification  # noqa: F401
@@ -124,7 +172,9 @@ async def init_db():
 
 
     async with async_engine.begin() as conn:
-        # Create SQLModel tables (registered above)
+        # Create SQLModel tables (registered above) in the public schema
+        if settings.DATABASE_URL.startswith("postgresql"):
+            await conn.execute(text("SET search_path TO public"))
         await conn.run_sync(SQLModel.metadata.create_all)
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
@@ -298,9 +348,15 @@ async def init_db():
                 print(f"[DB INIT] Error migrating users: {e}")
 
 
-    # Seed Initial Config
+    # Seed Initial Config for all companies
     async with async_session_factory() as session:
         from sqlmodel import select
+        from app.core.company import Company
+        
+        # Get all companies
+        companies_stmt = select(Company).where(Company.is_active == True)
+        companies_res = await session.execute(companies_stmt)
+        active_companies = companies_res.scalars().all()
         
         initial_configs = [
             {"key": "taxes_percent", "value": "0.108", "description": "Impostos (ex: 10.8%)"},
@@ -310,38 +366,60 @@ async def init_db():
             {"key": "freight_unit", "value": "8.91", "description": "Frete Médio por Unidade (R$)"},
         ]
         
-        for cfg in initial_configs:
-            stmt = select(AppConfig).where(AppConfig.key == cfg["key"])
-            res = await session.execute(stmt)
-            if not res.scalars().first():
-                session.add(AppConfig(**cfg))
+        for company in active_companies:
+            for cfg in initial_configs:
+                stmt = select(AppConfig).where(AppConfig.key == cfg["key"], AppConfig.company_id == company.id)
+                res = await session.execute(stmt)
+                if not res.scalars().first():
+                    session.add(AppConfig(**cfg, company_id=company.id))
         
         await session.commit()
+
 
 
 # =============================================================================
 # 2. ERP DATABASE - POLARS ENGINE (Analytics Reads)
 # =============================================================================
 
-def _get_erp_connection_string() -> str:
+def _get_erp_connection_string(format_type: str = "odbc") -> str:
     """
-    Build SQL Server ODBC connection string for ConnectorX.
-    Format: mssql://user:password@server/database?driver=ODBC+Driver+17+for+SQL+Server
+    Build SQL Server ODBC connection string dynamically from the request context.
+    format_type: "odbc" (for pyodbc) or "url" (for ConnectorX/SQLAlchemy)
     """
-    password_encoded = quote_plus(settings.DB_PASSWORD)
-    driver_encoded = quote_plus(settings.DB_DRIVER)
+    from app.core.context import company_context
+    company = company_context.get()
     
-    # Only append TrustServerCertificate for newer ODBC Drivers (17, 18)
-    trust_cert = "&TrustServerCertificate=yes" if "ODBC Driver" in settings.DB_DRIVER else ""
-    return (
-        f"mssql://{settings.DB_USER}:{password_encoded}@"
-        f"{settings.DB_SERVER}/{settings.DB_NAME}?"
-        f"driver={driver_encoded}{trust_cert}"
-    )
+    if not company:
+        raise ValueError("Contexto de empresa não encontrado. Não é possível conectar ao ERP.")
 
+    server = company.get("erp_server")
+    database = company.get("erp_database")
+    user = company.get("erp_user")
+    password = company.get("erp_password")
+    driver = company.get("erp_driver", "ODBC Driver 17 for SQL Server")
 
-# Cache the connection string
-ERP_CONNECTION_STRING = _get_erp_connection_string()
+    password_encoded = quote_plus(password)
+    driver_encoded = quote_plus(driver)
+    
+    trust_cert = "TrustServerCertificate=yes;" if "ODBC Driver" in driver else ""
+    trust_cert_url = "&TrustServerCertificate=yes" if "ODBC Driver" in driver else ""
+    
+    if format_type == "url":
+        return (
+            f"mssql://{user}:{password_encoded}@"
+            f"{server}/{database}?"
+            f"driver={driver_encoded}{trust_cert_url}"
+        )
+    else:
+        return (
+            f"DRIVER={{{driver}}};"
+            f"SERVER={server};"
+            f"DATABASE={database};"
+            f"UID={user};"
+            f"PWD={password};"
+            f"{trust_cert}"
+        )
+
 
 
 def read_erp_polars(query: str) -> pl.DataFrame:
@@ -364,15 +442,7 @@ def read_erp_polars(query: str) -> pl.DataFrame:
     import pyodbc
     
     # Build ODBC connection string
-    trust_cert = "TrustServerCertificate=yes;" if "ODBC Driver" in settings.DB_DRIVER else ""
-    conn_str = (
-        f"DRIVER={{{settings.DB_DRIVER}}};"
-        f"SERVER={settings.DB_SERVER};"
-        f"DATABASE={settings.DB_NAME};"
-        f"UID={settings.DB_USER};"
-        f"PWD={settings.DB_PASSWORD};"
-        f"{trust_cert}"
-    )
+    conn_str = _get_erp_connection_string(format_type="odbc")
     
     try:
         # Connect and execute query
@@ -423,8 +493,11 @@ def read_erp_polars_partitioned(
     """
     import connectorx as cx
     
+    # Fetch dynamic URL connection string
+    conn_str = _get_erp_connection_string(format_type="url")
+    
     return cx.read_sql(
-        conn=ERP_CONNECTION_STRING,
+        conn=conn_str,
         query=query,
         partition_on=partition_on,
         partition_num=partition_num,
@@ -462,24 +535,9 @@ def get_session():
         yield session
 
 
-# ERP sync engine (legacy)
-_trust_cert_legacy = "TrustServerCertificate=yes;" if "ODBC Driver" in settings.DB_DRIVER else ""
-_erp_connection_string = (
-    f"DRIVER={{{settings.DB_DRIVER}}};"
-    f"SERVER={settings.DB_SERVER};"
-    f"DATABASE={settings.DB_NAME};"
-    f"UID={settings.DB_USER};"
-    f"PWD={settings.DB_PASSWORD};"
-    f"{_trust_cert_legacy}"
-)
-_erp_mssql_url = f"mssql+pyodbc:///?odbc_connect={quote_plus(_erp_connection_string)}"
-erp_engine = create_engine(_erp_mssql_url, echo=False, pool_pre_ping=True)
-
-
 def get_erp_session():
     """
     DEPRECATED: Use read_erp_polars() for analytics queries.
-    Kept for legacy route compatibility during migration.
+    Legacy get_erp_session is no longer supported in multi-tenant mode natively.
     """
-    with SQLModelSession(erp_engine) as session:
-        yield session
+    raise NotImplementedError("Legacy get_erp_session is not supported in multi-tenant mode.")

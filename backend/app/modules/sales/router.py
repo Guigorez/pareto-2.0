@@ -2,10 +2,11 @@ import json
 from datetime import date, datetime, timedelta
 from typing import List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
+
 from sqlmodel import Session, desc, select
 
-from app.core.database import get_session
+from app.core.dependencies import get_tenant_db_sync
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.goals_service import GoalsService
 from app.modules.sales.integrations.erp_repository import (
@@ -43,17 +44,20 @@ def get_default_date_range() -> tuple[date, date]:
 
 @router.get("/", response_model=List[SaleBase])
 def list_sales_paginated(
+    request: Request,
     start_date: Optional[date] = Query(None, description="Data inicial (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(None, description="Data final (YYYY-MM-DD)"),
     offset: int = 0,
     limit: int = 50,
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
     """
     Retorna lista de vendas do banco local (Sincronizado).
     Ordenado por data decrescente.
     """
-    query = select(Sale).order_by(desc(Sale.issue_date))
+    company_id = request.state.company["id"]
+    query = select(Sale).where(Sale.company_id == company_id).order_by(desc(Sale.issue_date))
+
 
     if start_date and end_date:
         query = query.where(Sale.issue_date >= start_date, Sale.issue_date <= end_date)
@@ -94,10 +98,12 @@ def list_sales_paginated(
 
 @router.get("/dashboard", response_model=DashboardResponse)
 def get_sales_dashboard(
+    request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
+
     """
     Retorna KPIs e métricas do Dashboard de Vendas com DADOS REAIS.
     Usa Polars + ConnectorX para leitura ultra-rápida do ERP.
@@ -111,13 +117,15 @@ def get_sales_dashboard(
     series_start = end_date - timedelta(days=6)
 
     
+    company_id = request.state.company["id"]
+    
     try:
         # 1. Fetch sales data
-        sales_data = AnalyticsService.get_sales_by_period(session, start_date, end_date)
-        series_sales_data = AnalyticsService.get_sales_by_period(session, series_start, end_date)
+        sales_data = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
+        series_sales_data = AnalyticsService.get_sales_by_period(session, series_start, end_date, company_id)
         
         # 2. Fetch inventory costs as primary cost source of truth
-        inv_costs = AnalyticsService._get_inventory_costs(session)
+        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
         
         # 3. Build time-series (including Average Cost chart)
         kpi_series = SalesAnalyticsService.build_kpi_series(
@@ -129,8 +137,10 @@ def get_sales_dashboard(
             session=session,
             start_date=start_date, 
             end_date=end_date,
+            company_id=company_id,
             top_n=10
         )
+
         
         top_products_dicts = [p.model_dump() for p in top_products_data]
 
@@ -159,8 +169,8 @@ def get_sales_dashboard(
 
 def _sync_with_new_session(year: int):
     """Helper function that creates its own session for background sync."""
-    from app.core.database import get_session
-    session_gen = get_session()
+    from app.core.dependencies import get_tenant_db_sync
+    session_gen = get_tenant_db_sync()
     session = next(session_gen)
     try:
         print(f"[SYNC] Starting sync for year {year}...")
@@ -217,11 +227,13 @@ async def sync_sales(
 
 @router.get("/analytics/top-products", response_model=List[ProductPerformance])
 def get_analytics_top_products(
+    request: Request,
     top_n: int = 10,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
+
     """
     Retorna Top N produtos (Pareto) agregados do banco local.
     """
@@ -232,16 +244,20 @@ def get_analytics_top_products(
         if not end_date:
             end_date = end
 
-    return AnalyticsService.get_top_products_v2(session, start_date, end_date, top_n)
+    company_id = request.state.company["id"]
+    return AnalyticsService.get_top_products_v2(session, start_date, end_date, company_id, top_n)
+
 
 
 @router.get("/analytics/product/{sku}/channels", response_model=List[ProductChannelStats])
 def get_product_channels_breakdown(
+    request: Request,
     sku: str,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
+
     """
     Retorna performance detalhada e margem por canal (Marketplace) para um produto.
     """
@@ -250,16 +266,20 @@ def get_product_channels_breakdown(
         start_date = start_date or start
         end_date = end_date or end
 
-    return AnalyticsService.get_product_channel_breakdown(session, sku, start_date, end_date)
+    company_id = request.state.company["id"]
+    return AnalyticsService.get_product_channel_breakdown(session, sku, start_date, end_date, company_id)
+
 
 
 @router.get("/analytics/product-trends", response_model=List[ProductTrendItem])
 def get_analytics_product_trends(
+    request: Request,
     top_n: int = 8,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
+
     if not start_date or not end_date:
         start, end = get_default_date_range()
         if not start_date:
@@ -267,19 +287,25 @@ def get_analytics_product_trends(
         if not end_date:
             end_date = end
 
-    return AnalyticsService.get_product_trends(session, start_date, end_date, top_n)
+    company_id = request.state.company["id"]
+    return AnalyticsService.get_product_trends(session, start_date, end_date, company_id, top_n)
+
 
 
 @router.get("/analytics/elasticity", response_model=ElasticityResponse)
 def get_analytics_elasticity(
+    request: Request,
     end_date: Optional[date] = Query(None),
     weeks: int = 8,
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
+
     if not end_date:
         end_date = date.today()
 
-    return AnalyticsService.get_price_elasticity_proxy(session, end_date, weeks)
+    company_id = request.state.company["id"]
+    return AnalyticsService.get_price_elasticity_proxy(session, end_date, company_id, weeks)
+
 
 
 
@@ -287,7 +313,7 @@ def get_analytics_elasticity(
 def get_buyer_profile_metrics(
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_tenant_db_sync),
 ):
     """
     Retorna métricas de perfil do comprador: Demografia, Geografia e Frete.
@@ -306,9 +332,11 @@ def get_buyer_profile_metrics(
 # --- GOALS ENDPOINTS ---
 
 @router.get("/goals/cycles")
-def get_goal_cycles(session: Session = Depends(get_session)):
+def get_goal_cycles(request: Request, session: Session = Depends(get_tenant_db_sync)):
     """Retorna lista de meses com metas definidas."""
-    return GoalsService.get_all_cycles(session)
+    company_id = request.state.company["id"]
+    return GoalsService.get_all_cycles(session, company_id)
+
 
 @router.get("/goals/periods/{year}/{month}")
 def get_periods_for_month(
@@ -327,32 +355,41 @@ def get_periods_for_month(
 
 @router.get("/goals/context/{year}/{month}", response_model=GoalContextResponse)
 def get_goal_context_data(
+    request: Request,
     year: int,
     month: int,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_tenant_db_sync)
 ):
     """Retorna dados de contexto (vendas do mes passado) para o planejamento de metas."""
-    return GoalsService.get_goal_context(session, year, month)
+    company_id = request.state.company["id"]
+    return GoalsService.get_goal_context(session, year, month, company_id)
+
 
 @router.get("/goals/progress/{year}/{month}")
 def get_goal_progress_data(
+    request: Request,
     year: int,
     month: int,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_tenant_db_sync)
 ):
     """Retorna o progresso atual das metas cruzando com as vendas reais."""
-    return GoalsService.get_goal_progress(session, year, month)
+    company_id = request.state.company["id"]
+    return GoalsService.get_goal_progress(session, year, month, company_id)
+
 
 
 
 @router.get("/goals/{year}/{month}")
 def get_goal_by_month(
+    request: Request,
     year: int,
     month: int,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_tenant_db_sync)
 ):
     """Retorna meta global e produtos de um mês específico."""
-    goal = GoalsService.get_goal_by_period(session, year, month)
+    company_id = request.state.company["id"]
+    goal = GoalsService.get_goal_by_period(session, year, month, company_id)
+
     if not goal or goal.id is None:
         return {"goal": None, "products": []}
     
@@ -376,12 +413,14 @@ def get_goal_by_month(
 
 @router.post("/goals/{year}/{month}")
 def save_goal_by_month(
+    request: Request,
     year: int,
     month: int,
     data: dict,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_tenant_db_sync)
 ):
     """Salva ou atualiza metas para um mês."""
+    company_id = request.state.company["id"]
     products_data = data.get("products", [])
     status = data.get("status", "draft")
     
@@ -389,19 +428,24 @@ def save_goal_by_month(
         session=session,
         year=year,
         month=month,
+        company_id=company_id,
         products_data=products_data,
         status=status
     )
+
     return {"message": "Meta salva com sucesso", "goal_id": goal.id}
 
 @router.delete("/goals/{year}/{month}")
 def delete_goal_by_month(
+    request: Request,
     year: int,
     month: int,
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_tenant_db_sync)
 ):
     """Remove metas de um mês específico."""
-    success = GoalsService.delete_goal(session, year, month)
+    company_id = request.state.company["id"]
+    success = GoalsService.delete_goal(session, year, month, company_id)
+
     from fastapi import HTTPException
     if not success:
         raise HTTPException(status_code=404, detail="Meta não encontrada")
