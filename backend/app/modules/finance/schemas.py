@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 from typing import List, Optional
 
 from pydantic import BaseModel
@@ -40,9 +41,9 @@ class PostingBase(BaseModel):
     category: str
     due_date: date
     payment_date: Optional[date] = None
-    amount: float
-    fines: float = 0.0
-    interest: float = 0.0
+    amount: Decimal
+    fines: Decimal = Decimal("0.00")
+    interest: Decimal = Decimal("0.00")
     status: PostingStatus = PostingStatus.PENDING
     barcode: Optional[str] = None
     beneficiary: str
@@ -62,9 +63,9 @@ class PostingUpdate(BaseModel):
     category: Optional[str] = None
     due_date: Optional[date] = None
     payment_date: Optional[date] = None
-    amount: Optional[float] = None
-    fines: Optional[float] = None
-    interest: Optional[float] = None
+    amount: Optional[Decimal] = None
+    fines: Optional[Decimal] = None
+    interest: Optional[Decimal] = None
     status: Optional[PostingStatus] = None
     barcode: Optional[str] = None
     beneficiary: Optional[str] = None

@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import date, datetime
 from typing import List, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
