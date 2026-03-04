@@ -4,12 +4,6 @@ from typing import List, Optional
 
 from pydantic import BaseModel, field_validator
 
-# Re-export enums from models to avoid circular imports if strictly separated, 
-# but here reusing the enum definition or redefining it is common. 
-# Better to import or redefine? 
-# Usually best to import if models.py is dependency free, but models depends on sqlmodel.
-# I'll redefine them or use strings in Pydantic to keep schemas clean, or import if clean.
-# Let's import from models for consistency.
 from .models import PostingStatus, PostingType
 
 
