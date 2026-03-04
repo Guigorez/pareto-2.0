@@ -92,7 +92,7 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     response = JSONResponse(
         status_code=422,
-        content={"message": "Erro de validação", "detail": exc.errors(), "path": request.url.path},
+        content={"message": "Erro de validação", "detail": [{"loc": e.get("loc", []), "msg": e.get("msg", ""), "type": e.get("type", "")} for e in exc.errors()], "path": request.url.path},
     )
     # Essential CORS for error responses
     response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
