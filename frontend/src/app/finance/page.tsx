@@ -3,9 +3,12 @@
 import { usePostings } from "@/hooks/use-finance";
 import { ExecutiveSummary } from "@/components/modules/home/HomeWidgets";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { DollarSign, TrendingUp, TrendingDown, Clock, AlertCircle } from "lucide-react";
-import { startOfMonth, endOfMonth, isBefore, isAfter } from "date-fns";
+import { startOfMonth, endOfMonth, isBefore, isAfter, isSameMonth, subMonths, format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { useMemo } from "react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Legend } from "recharts";
 
 
 export default function FinanceDashboardPage() {
@@ -32,7 +35,38 @@ export default function FinanceDashboardPage() {
         const paidPayable = payable.filter(p => p.status === 'paid').reduce((acc, p) => acc + p.amount, 0);
         const paidReceivable = receivable.filter(p => p.status === 'paid').reduce((acc, p) => acc + p.amount, 0);
 
-        const overduePayable = payable.filter(p => p.status !== 'paid' && isBefore(new Date(p.due_date), now)).reduce((acc, p) => acc + p.amount, 0);
+        const payableThisMonth = payable
+            .filter(p => p.status === 'pending' && isSameMonth(parseISO(p.due_date), now))
+            .reduce((acc, p) => acc + p.amount, 0);
+
+        const receivableThisMonth = receivable
+            .filter(p => p.status === 'pending' && isSameMonth(parseISO(p.due_date), now))
+            .reduce((acc, p) => acc + p.amount, 0);
+
+        const overdueTotal = postings
+            .filter(p => p.status === 'overdue')
+            .reduce((acc, p) => acc + p.amount, 0);
+
+        // Chart Data (Last 6 months)
+        const last6MonthsData = [];
+        for (let i = 5; i >= 0; i--) {
+            const monthDate = subMonths(now, i);
+            const monthLabel = format(monthDate, 'MMM/yy', { locale: ptBR });
+
+            const monthReceitas = receivable
+                .filter(p => isSameMonth(parseISO(p.due_date), monthDate))
+                .reduce((acc, p) => acc + p.amount, 0);
+
+            const monthDespesas = payable
+                .filter(p => isSameMonth(parseISO(p.due_date), monthDate))
+                .reduce((acc, p) => acc + p.amount, 0);
+
+            last6MonthsData.push({
+                name: monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1),
+                Receitas: monthReceitas,
+                Despesas: monthDespesas,
+            });
+        }
 
         return {
             totalPayable,
@@ -41,8 +75,11 @@ export default function FinanceDashboardPage() {
             paidReceivable,
             pendingPayable: totalPayable - paidPayable,
             pendingReceivable: totalReceivable - paidReceivable,
-            overduePayable,
-            balance: totalReceivable - totalPayable
+            payableThisMonth,
+            receivableThisMonth,
+            overdueTotal,
+            balance: totalReceivable - totalPayable,
+            chartData: last6MonthsData
         };
     }, [postings]);
 
@@ -78,14 +115,14 @@ export default function FinanceDashboardPage() {
                         <TrendingDown size={48} className="text-red-500" />
                     </div>
                     <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">Total a Pagar</CardTitle>
+                        <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">Total a Pagar (Este Mês)</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold text-slate-900 dark:text-white">
-                            {formatCurrency(stats?.totalPayable || 0)}
+                            {formatCurrency(stats?.payableThisMonth || 0)}
                         </div>
                         <p className="text-[10px] text-slate-500 mt-1">
-                            <span className="font-bold text-rose-500">{formatCurrency(stats?.overduePayable || 0)}</span> vencidos
+                            Pendente no mês atual
                         </p>
                     </CardContent>
                 </Card>
@@ -95,30 +132,31 @@ export default function FinanceDashboardPage() {
                         <TrendingUp size={48} className="text-emerald-500" />
                     </div>
                     <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">Total a Receber</CardTitle>
+                        <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">Total a Receber (Este Mês)</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold text-slate-900 dark:text-white">
-                            {formatCurrency(stats?.totalReceivable || 0)}
+                            {formatCurrency(stats?.receivableThisMonth || 0)}
                         </div>
                         <p className="text-[10px] text-slate-500 mt-1">
-                            Aguardando <span className="font-bold text-blue-500">{formatCurrency(stats?.pendingReceivable || 0)}</span>
+                            Aguardando no mês atual
                         </p>
                     </CardContent>
                 </Card>
 
                 <Card className="border-none shadow-sm bg-white dark:bg-slate-900 overflow-hidden relative">
                     <div className="absolute top-0 right-0 p-3 opacity-10">
-                        <Clock size={48} className="text-amber-500" />
+                        <AlertCircle size={48} className="text-red-500" />
                     </div>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">Fluxo Pendente</CardTitle>
+                    <CardHeader className="pb-2 flex flex-row items-center justify-between">
+                        <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">Vencidos</CardTitle>
+                        <Badge variant="destructive" className="ml-2">Vencidos</Badge>
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold text-slate-900 dark:text-white">
-                            {formatCurrency((stats?.pendingReceivable || 0) - (stats?.pendingPayable || 0))}
+                            {formatCurrency(stats?.overdueTotal || 0)}
                         </div>
-                        <p className="text-[10px] text-slate-500 mt-1">Próximos compromissos</p>
+                        <p className="text-[10px] text-slate-500 mt-1">Títulos em atraso</p>
                     </CardContent>
                 </Card>
 
@@ -137,15 +175,36 @@ export default function FinanceDashboardPage() {
 
             {/* Quick Actions / Info Placeholder */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <Card className="border-none shadow-sm h-[300px] flex items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-                    <div className="text-center p-6">
-                        <AlertCircle className="mx-auto h-8 w-8 text-slate-300 mb-2" />
-                        <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-400">Gráfico de Fluxo de Caixa</h3>
-                        <p className="text-xs text-slate-400 mt-1">Em breve, acompanhe a evolução diária.</p>
-                    </div>
+                <Card className="border-none shadow-sm h-[350px] bg-white dark:bg-slate-900 overflow-hidden relative">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-bold text-slate-600 dark:text-slate-400">Evolução Mensal (Últimos 6 meses)</CardTitle>
+                    </CardHeader>
+                    <CardContent className="h-[280px]">
+                        {stats?.chartData && stats.chartData.length > 0 ? (
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={stats.chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" className="dark:stroke-slate-800" />
+                                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} dy={10} />
+                                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} tickFormatter={(value) => `R$ ${value >= 1000 ? (value / 1000).toFixed(0) + 'k' : value}`} />
+                                    <RechartsTooltip
+                                        formatter={(value: number) => formatCurrency(value)}
+                                        contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                        labelStyle={{ fontWeight: 'bold', color: '#0f172a' }}
+                                    />
+                                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+                                    <Bar dataKey="Receitas" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                                    <Bar dataKey="Despesas" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        ) : (
+                            <div className="w-full h-full flex items-center justify-center text-slate-400 text-sm">
+                                Sem dados para exibir
+                            </div>
+                        )}
+                    </CardContent>
                 </Card>
 
-                <Card className="border-none shadow-sm h-[300px] flex items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                <Card className="border-none shadow-sm h-[350px] flex items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
                     <div className="text-center p-6">
                         <AlertCircle className="mx-auto h-8 w-8 text-slate-300 mb-2" />
                         <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-400">Distribuição por Categoria</h3>
