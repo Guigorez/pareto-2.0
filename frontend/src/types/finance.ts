@@ -60,7 +60,6 @@ export interface PostingUpdate {
     barcode?: string | null;
     beneficiary?: string;
     observation?: string | null;
-    recurrence?: RecurrenceCreate;
     attachments?: Attachment[];
 }
 
