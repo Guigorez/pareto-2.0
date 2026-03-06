@@ -169,6 +169,7 @@ async def init_db():
         Sale,
         SmartGoal,
     )
+    from app.modules.finance.models import FinancialCategory, FinancialPosting  # noqa: F401
 
 
     async with async_engine.begin() as conn:
@@ -225,6 +226,51 @@ async def init_db():
                 for col, col_type in missing_finance_cols.items():
                     if col not in existing_finance_cols:
                         await conn.exec_driver_sql(f"ALTER TABLE financial_postings ADD COLUMN {col} {col_type}")
+
+                # Add dre_subcategory column
+                if "dre_subcategory" not in existing_finance_cols:
+                    await conn.exec_driver_sql(
+                        "ALTER TABLE financial_postings ADD COLUMN dre_subcategory TEXT"
+                    )
+                    print("[DB INIT] Added financial_postings.dre_subcategory column.")
+
+                # Migrate category (text) -> category_id (FK to financial_categories)
+                if "category_id" not in existing_finance_cols:
+                    print("[DB INIT] Migrating financial_postings.category -> category_id ...")
+                    await conn.exec_driver_sql(
+                        "ALTER TABLE financial_postings ADD COLUMN category_id INTEGER"
+                    )
+
+                    # Backfill: insert distinct (company_id, category) into financial_categories
+                    # then update category_id on each posting
+                    if "category" in existing_finance_cols:
+                        from datetime import datetime, timezone as tz
+                        now_str = datetime.now(tz.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+                        distinct = await conn.exec_driver_sql(
+                            "SELECT DISTINCT company_id, category FROM financial_postings "
+                            "WHERE category IS NOT NULL AND category != ''"
+                        )
+                        rows = distinct.fetchall()
+
+                        for company_id, cat_name in rows:
+                            await conn.exec_driver_sql(
+                                "INSERT OR IGNORE INTO financial_categories "
+                                "(company_id, name, color, created_at, updated_at) "
+                                "VALUES (?, ?, '#64748b', ?, ?)",
+                                (company_id, cat_name, now_str, now_str)
+                            )
+
+                        await conn.exec_driver_sql(
+                            "UPDATE financial_postings "
+                            "SET category_id = ("
+                            "  SELECT fc.id FROM financial_categories fc "
+                            "  WHERE fc.company_id = financial_postings.company_id "
+                            "  AND fc.name = financial_postings.category"
+                            ") "
+                            "WHERE category IS NOT NULL AND category != ''"
+                        )
+                        print(f"[DB INIT] category_id backfill complete ({len(rows)} distinct categories migrated).")
             except Exception as e:
                 print(f"[DB INIT] Error migrating financial_postings: {e}")
 

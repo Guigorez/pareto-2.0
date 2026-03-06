@@ -42,9 +42,10 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 interface PostingListProps {
     postings: FinancialPosting[];
     onSelectPosting: (posting: FinancialPosting) => void;
+    onEditPosting?: (posting: FinancialPosting) => void;
 }
 
-export function PostingList({ postings, onSelectPosting }: PostingListProps) {
+export function PostingList({ postings, onSelectPosting, onEditPosting }: PostingListProps) {
     const { mutateAsync: updatePosting } = useUpdatePosting();
     const { mutateAsync: deletePosting } = useDeletePosting();
 
@@ -254,12 +255,12 @@ export function PostingList({ postings, onSelectPosting }: PostingListProps) {
                                                     />
                                                 </div>
                                             </TableHead>
-                                            <TableHead className="py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400">Vencimento</TableHead>
+                                            <TableHead className="w-[140px] py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400">Vencimento</TableHead>
                                             <TableHead className="py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400">Descrição</TableHead>
-                                            <TableHead className="py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400">Categoria</TableHead>
-                                            <TableHead className="py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400 text-right">Valor</TableHead>
-                                            <TableHead className="py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400">Status</TableHead>
-                                            <TableHead className="py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400 text-center">Ações</TableHead>
+                                            <TableHead className="w-[160px] py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400">Categoria</TableHead>
+                                            <TableHead className="w-[140px] py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400 text-right">Valor</TableHead>
+                                            <TableHead className="w-[100px] py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400">Status</TableHead>
+                                            <TableHead className="w-[120px] py-4 font-bold text-[10px] uppercase tracking-widest text-gray-400 text-center">Ações</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -312,20 +313,27 @@ export function PostingList({ postings, onSelectPosting }: PostingListProps) {
                                                     </TableCell>
                                                     <TableCell className="py-4">
                                                         <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                                                            {posting.category}
+                                                            {posting.category_name ?? "—"}
                                                         </span>
                                                     </TableCell>
                                                     <TableCell className="py-4 text-right">
-                                                        <span className={cn(
-                                                            "font-bold text-sm tabular-nums tracking-tight",
-                                                            status.isOverdue ? "text-rose-600 dark:text-rose-400" : (posting.type === 'payable' ? "text-red-500" : "text-[#13ec5b]")
-                                                        )}>
-                                                            {posting.type === 'payable' ? "- " : "+ "}
-                                                            {new Intl.NumberFormat("pt-BR", {
-                                                                style: "currency",
-                                                                currency: "BRL",
-                                                            }).format(posting.amount)}
-                                                        </span>
+                                                        <div className="flex flex-col items-end justify-center">
+                                                            <span className={cn(
+                                                                "font-bold text-sm tabular-nums tracking-tight",
+                                                                status.isOverdue ? "text-rose-600 dark:text-rose-400" : (posting.type === 'payable' ? "text-red-500" : "text-[#13ec5b]")
+                                                            )}>
+                                                                {posting.type === 'payable' ? "- " : "+ "}
+                                                                {new Intl.NumberFormat("pt-BR", {
+                                                                    style: "currency",
+                                                                    currency: "BRL",
+                                                                }).format(Number(posting.amount) + Number(posting.fines || 0) + Number(posting.interest || 0))}
+                                                            </span>
+                                                            {((posting.fines || 0) > 0 || (posting.interest || 0) > 0) && (
+                                                                <span className="text-[10px] text-gray-500 font-medium mt-0.5">
+                                                                    (inclui taxas)
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </TableCell>
                                                     <TableCell className="py-4">
                                                         <Badge
@@ -383,12 +391,12 @@ export function PostingList({ postings, onSelectPosting }: PostingListProps) {
                                                                             variant="ghost"
                                                                             size="icon"
                                                                             className="h-8 w-8 rounded-full text-gray-500 hover:text-gray-900 border-transparent hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                                            onClick={() => onSelectPosting(posting)}
+                                                                            onClick={() => onEditPosting ? onEditPosting(posting) : onSelectPosting(posting)}
                                                                         >
                                                                             <Edit3 size={16} />
                                                                         </Button>
                                                                     </TooltipTrigger>
-                                                                    <TooltipContent>Detalhes / Editar</TooltipContent>
+                                                                    <TooltipContent>Editar</TooltipContent>
                                                                 </Tooltip>
 
                                                                 <Tooltip>

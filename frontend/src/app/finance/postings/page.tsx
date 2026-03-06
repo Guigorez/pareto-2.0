@@ -5,27 +5,31 @@ import { PostingList } from "@/components/modules/finance/PostingList";
 import { PostingDetailModal } from "@/components/modules/finance/PostingDetailModal";
 import { usePostings } from "@/hooks/use-finance";
 import { FinancialPosting, PostingType, PostingStatus } from "@/types/finance";
-import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
+
+import { startOfMonth, endOfMonth, format } from "date-fns";
 
 export default function FinancePostingsPage() {
     const [selectedPosting, setSelectedPosting] = useState<FinancialPosting | null>(null);
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [editPosting, setEditPosting] = useState<FinancialPosting | null>(null);
+    const [isEditOpen, setIsEditOpen] = useState(false);
 
     const searchParams = useSearchParams();
 
     // Filters state reactive to search params
+    const defaultStartDate = format(startOfMonth(new Date()), "yyyy-MM-dd");
+    const defaultEndDate = format(endOfMonth(new Date()), "yyyy-MM-dd");
+
     const filters = {
         offset: 0,
-        limit: 100,
+        limit: 500,
         type: searchParams.get("type") as PostingType || undefined,
         status: searchParams.get("status") as PostingStatus || undefined,
-        start_date: searchParams.get("start_date") || undefined,
-        end_date: searchParams.get("end_date") || undefined,
+        start_date: searchParams.get("start_date") || defaultStartDate,
+        end_date: searchParams.get("end_date") || defaultEndDate,
     };
 
     const { data: postings, isLoading, error } = usePostings(filters);
@@ -35,6 +39,11 @@ export default function FinancePostingsPage() {
     const handleSelectPosting = (posting: FinancialPosting) => {
         setSelectedPosting(posting);
         setIsDetailOpen(true);
+    };
+
+    const handleEditPosting = (posting: FinancialPosting) => {
+        setEditPosting(posting);
+        setIsEditOpen(true);
     };
 
     const handleCloseCreate = (open: boolean) => {
@@ -56,6 +65,7 @@ export default function FinancePostingsPage() {
                 <PostingList
                     postings={postings || []}
                     onSelectPosting={handleSelectPosting}
+                    onEditPosting={handleEditPosting}
                 />
             )}
 
@@ -68,6 +78,15 @@ export default function FinancePostingsPage() {
             <CreatePostingSheet
                 open={isCreateOpen || isCreateOpenFromUrl}
                 onOpenChange={handleCloseCreate}
+            />
+
+            <CreatePostingSheet
+                open={isEditOpen}
+                onOpenChange={(open) => {
+                    setIsEditOpen(open);
+                    if (!open) setEditPosting(null);
+                }}
+                editPosting={editPosting}
             />
         </div>
     );

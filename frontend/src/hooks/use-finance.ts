@@ -8,7 +8,10 @@ import {
     FinancialPosting,
     PostingCreate,
     PostingUpdate,
-    PostingFilters
+    PostingFilters,
+    FinancialCategory,
+    CategoryCreate,
+    CategoryUpdate
 } from "@/types/finance";
 
 // --- Keys ---
@@ -18,6 +21,11 @@ export const postingKeys = {
     list: (filters: PostingFilters) => [...postingKeys.lists(), { filters }] as const,
     details: () => [...postingKeys.all, "detail"] as const,
     detail: (id: number) => [...postingKeys.details(), id] as const,
+};
+
+export const categoryKeys = {
+    all: ["categories"] as const,
+    lists: () => [...categoryKeys.all, "list"] as const,
 };
 
 // --- API Functions ---
@@ -56,7 +64,67 @@ const deletePosting = async (id: number) => {
     await api.delete(`/finance/postings/${id}`);
 };
 
+// --- Category API Functions ---
+const fetchCategories = async () => {
+    const { data } = await api.get<FinancialCategory[]>("/finance/categories");
+    return data;
+};
+
+const createCategory = async (category: CategoryCreate) => {
+    const { data } = await api.post<FinancialCategory>("/finance/categories", category);
+    return data;
+};
+
+const updateCategory = async ({ id, data }: { id: number; data: CategoryUpdate }) => {
+    const response = await api.put<FinancialCategory>(`/finance/categories/${id}`, data);
+    return response.data;
+};
+
+const deleteCategory = async (id: number) => {
+    await api.delete(`/finance/categories/${id}`);
+};
+
 // --- Hooks ---
+export function useCategories() {
+    return useQuery({
+        queryKey: categoryKeys.lists(),
+        queryFn: fetchCategories,
+    });
+}
+
+export function useCreateCategory() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: createCategory,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+        },
+    });
+}
+
+export function useUpdateCategory() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: updateCategory,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+        },
+    });
+}
+
+export function useDeleteCategory() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: deleteCategory,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+        },
+    });
+}
+
 export function usePostings(filters: PostingFilters = {}) {
     return useQuery({
         queryKey: postingKeys.list(filters),

@@ -24,6 +24,7 @@ import {
     Edit2,
     TrendingUp,
     Package,
+    Trash2,
     Save,
     Loader2
 } from "lucide-react"
@@ -47,7 +48,7 @@ import { FilterPopover } from "@/components/modules/tasks/FilterPopover"
 import { LabelManager } from "@/components/modules/tasks/LabelManager"
 import { useSidebar } from "@/providers/SidebarProvider"
 import { Dialog, DialogTrigger } from "@/components/ui/dialog"
-import { CategoryManager } from "@/components/modules/finance/CategoryManager"
+import { CategoryManagementModal } from "@/components/modules/finance/CategoryManagementModal"
 import { toast } from "sonner"
 import { CreateOperationDialog } from "@/components/modules/purchases/CreateOperationDialog"
 
@@ -62,6 +63,8 @@ export function SecondaryHeader() {
     const { currentUser } = useUserContext()
     const { data: roles } = useRoles()
     const [isSaving, setIsSaving] = useState(false)
+    const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
+    const [categoryModalMode, setCategoryModalMode] = useState<"list" | "create">("list")
 
     // Listen for saving status from components
     useEffect(() => {
@@ -589,15 +592,57 @@ export function SecondaryHeader() {
                 </div>
 
                 <div className="flex items-center gap-4 pr-4">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => router.push('/finance/categories')}
-                        className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
-                    >
-                        <Tag className="h-4 w-4" />
-                        Categorias
-                    </Button>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
+                            >
+                                <Tag className="h-4 w-4" />
+                                Categorias
+                                <ChevronDown className="h-3 w-3 opacity-50" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem
+                                onClick={() => {
+                                    setCategoryModalMode("create");
+                                    setIsCategoryModalOpen(true);
+                                }}
+                                className="gap-2 cursor-pointer"
+                            >
+                                <Plus className="h-4 w-4 text-blue-500" />
+                                Adicionar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onClick={() => {
+                                    setCategoryModalMode("list");
+                                    setIsCategoryModalOpen(true);
+                                }}
+                                className="gap-2 cursor-pointer"
+                            >
+                                <Edit2 className="h-4 w-4 text-amber-500" />
+                                Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onClick={() => {
+                                    setCategoryModalMode("list");
+                                    setIsCategoryModalOpen(true);
+                                }}
+                                className="gap-2 cursor-pointer"
+                            >
+                                <Trash2 className="h-4 w-4 text-red-500" />
+                                Excluir
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    <CategoryManagementModal
+                        isOpen={isCategoryModalOpen}
+                        onOpenChange={setIsCategoryModalOpen}
+                        initialMode={categoryModalMode}
+                    />
                     <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
 
                     <Button

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -48,15 +48,21 @@ async def list_refunds(
     skip: int = 0,
     limit: int = 100,
     status: Optional[str] = None,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
     db: AsyncSession = Depends(get_async_session)
 ):
     """
-    List refunds with optional status filter.
+    List refunds with optional status and date range filters.
     """
     query = select(Refund).order_by(desc(Refund.request_date))
     
     if status:
         query = query.where(Refund.status == status)
+    if start_date:
+        query = query.where(Refund.request_date >= start_date)
+    if end_date:
+        query = query.where(Refund.request_date <= end_date)
         
     query = query.offset(skip).limit(limit)
     

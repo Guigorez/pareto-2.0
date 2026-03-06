@@ -1,6 +1,7 @@
 import {
     Sheet,
     SheetContent,
+    SheetTitle,
 } from "@/components/ui/sheet";
 import { FinancialPosting } from "@/types/finance";
 import { format } from "date-fns";
@@ -26,6 +27,7 @@ import {
 } from "@/hooks/use-finance";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { CreatePostingSheet } from "./CreatePostingSheet";
 
 interface PostingDetailModalProps {
     posting: FinancialPosting | null;
@@ -41,6 +43,7 @@ export function PostingDetailModal({
     const { mutateAsync: updatePosting, isPending: isUpdating } = useUpdatePosting();
     const { mutateAsync: deletePosting, isPending: isDeleting } = useDeletePosting();
     const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
+    const [isEditOpen, setIsEditOpen] = useState(false);
 
     if (!posting) return null;
 
@@ -80,6 +83,12 @@ export function PostingDetailModal({
         }
     };
 
+    const handleEditOpen = () => {
+        onOpenChange(false);
+        // Pequeno delay para a animação de fechar não colidir com a de abrir
+        setTimeout(() => setIsEditOpen(true), 150);
+    };
+
     const PRIMARY_COLOR = "#13ec5b";
 
     return (
@@ -92,9 +101,9 @@ export function PostingDetailModal({
                 <div className="px-6 pt-10 pb-4 flex items-start justify-between">
                     <div className="space-y-1">
                         <div className="flex items-center gap-3">
-                            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+                            <SheetTitle className="text-xl font-bold text-gray-900 dark:text-white">
                                 Detalhes do Lançamento
-                            </h1>
+                            </SheetTitle>
                         </div>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
                             #{posting.id} • Criado em {format(new Date(posting.created_at || new Date()), "dd MMM yyyy", { locale: ptBR })}
@@ -131,7 +140,7 @@ export function PostingDetailModal({
                             </div>
                             <div>
                                 <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Categoria</label>
-                                <p className="text-sm font-medium text-gray-900 dark:text-white">{posting.category}</p>
+                                <p className="text-sm font-medium text-gray-900 dark:text-white">{posting.category_name ?? "—"}</p>
                             </div>
                             <div>
                                 <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Vencimento</label>
@@ -167,13 +176,39 @@ export function PostingDetailModal({
                                     )}
                                 </div>
                             </div>
+                            {((posting.fines ?? 0) > 0 || (posting.interest ?? 0) > 0) && (
+                                <div className="space-y-2 pt-4 border-t border-gray-200 dark:border-gray-700">
+                                    <div className="flex justify-between items-center">
+                                        <label className="text-xs text-gray-500 dark:text-gray-400">Valor Base</label>
+                                        <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(posting.amount))}
+                                        </p>
+                                    </div>
+                                    {(posting.fines ?? 0) > 0 && (
+                                        <div className="flex justify-between items-center">
+                                            <label className="text-xs text-gray-500 dark:text-gray-400">Multa</label>
+                                            <p className="text-sm font-medium text-red-500 dark:text-red-400">
+                                                + {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(posting.fines || 0))}
+                                            </p>
+                                        </div>
+                                    )}
+                                    {(posting.interest ?? 0) > 0 && (
+                                        <div className="flex justify-between items-center">
+                                            <label className="text-xs text-gray-500 dark:text-gray-400">Juros</label>
+                                            <p className="text-sm font-medium text-red-500 dark:text-red-400">
+                                                + {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(posting.interest || 0))}
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                             <div className="pt-4 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center">
                                 <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Valor Total</label>
                                 <p className="text-2xl font-black text-gray-900 dark:text-white" style={{ color: posting.status === 'paid' ? PRIMARY_COLOR : undefined }}>
                                     {new Intl.NumberFormat("pt-BR", {
                                         style: "currency",
                                         currency: "BRL",
-                                    }).format(posting.amount)}
+                                    }).format(Number(posting.amount) + Number(posting.fines || 0) + Number(posting.interest || 0))}
                                 </p>
                             </div>
                         </div>
@@ -228,7 +263,7 @@ export function PostingDetailModal({
                         <Button
                             variant="outline"
                             className="h-11 rounded-xl font-bold text-xs border-gray-200 dark:border-gray-800 hover:bg-gray-50 active:scale-95 transition-all"
-                            onClick={() => toast.info("Funcionalidade de edição em breve")}
+                            onClick={handleEditOpen}
                         >
                             <Edit3 size={14} className="mr-2" /> Editar
                         </Button>
@@ -259,6 +294,12 @@ export function PostingDetailModal({
                 onConfirm={executeDelete}
                 title="Excluir Lançamento"
                 description={`Tem certeza que deseja remover o lançamento "${posting.title}"? Esta ação não pode ser desfeita.`}
+            />
+
+            <CreatePostingSheet
+                open={isEditOpen}
+                onOpenChange={setIsEditOpen}
+                editPosting={posting}
             />
         </Sheet>
     );

@@ -25,8 +25,8 @@ export function DateRangeFilter() {
         const start = searchParams.get('start_date')
         const end = searchParams.get('end_date')
         return {
-            from: start ? parseISO(start) : new Date(),
-            to: end ? parseISO(end) : new Date(),
+            from: start ? parseISO(start) : startOfMonth(new Date()),
+            to: end ? parseISO(end) : endOfMonth(new Date()),
         }
     })
 

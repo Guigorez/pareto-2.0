@@ -3,43 +3,53 @@ import {
     SheetContent,
     SheetTitle,
 } from "@/components/ui/sheet";
-import { FinancialPosting, PostingCreate, PostingType, Attachment } from "@/types/finance";
+import { FinancialPosting, PostingCreate, PostingUpdate, PostingType, Attachment, DRESubcategory, DRE_SUBCATEGORY_LABELS } from "@/types/finance";
 import api from "@/services/api";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import {
     X,
     Plus,
     QrCode,
     CloudUpload,
     Check,
-    Calendar as CalendarIcon,
-    AlertCircle,
     FileText,
     Trash2,
-    Loader2
+    Loader2,
+    ChevronsUpDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCreatePosting } from "@/hooks/use-finance";
+import { useCreatePosting, useUpdatePosting, useCategories } from "@/hooks/use-finance";
 import { toast } from "sonner";
-import { useState } from "react";
-import { Label } from "@/components/ui/label";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from "@/components/ui/command";
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover";
 
 interface CreatePostingSheetProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    editPosting?: FinancialPosting | null;
 }
 
 const createPostingSchema = z.object({
     type: z.enum(["payable", "receivable"]),
     title: z.string().min(1, "Título é obrigatório"),
-    category: z.string().min(1, "Categoria é obrigatória"),
+    category_id: z.number().nullable(),
+    dre_subcategory: z.string().nullable(),
     due_date: z.string().min(1, "Data de vencimento é obrigatória"),
     amount: z.string().min(1, "Valor é obrigatório"),
     fines: z.string().optional(),
@@ -58,21 +68,43 @@ const createPostingSchema = z.object({
 
 type CreatePostingForm = z.infer<typeof createPostingSchema>;
 
+// Converte número para string no formato brasileiro: 1234.56 -> "1.234,56"
+function numberToFormString(value: number | undefined | null): string {
+    if (value == null || value === 0) return "";
+    const fixed = Number(value).toFixed(2);
+    const [intPart, decPart] = fixed.split(".");
+    const intFormatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return `${intFormatted},${decPart}`;
+}
+
 export function CreatePostingSheet({
     open,
     onOpenChange,
+    editPosting,
 }: CreatePostingSheetProps) {
-    const { mutateAsync: createPosting, isPending } = useCreatePosting();
+    const isEditMode = !!editPosting;
+
+    const { mutateAsync: createPosting, isPending: isCreating } = useCreatePosting();
+    const { mutateAsync: updatePosting, isPending: isUpdating } = useUpdatePosting();
+    const isPending = isCreating || isUpdating;
+
+    const { data: categories = [], isLoading: isLoadingCategories } = useCategories();
+
     const [selectedType, setSelectedType] = useState<"payable" | "receivable">("payable");
     const [isUploading, setIsUploading] = useState(false);
     const [showAdditionalFees, setShowAdditionalFees] = useState(false);
+
+    // Combobox state
+    const [openCategory, setOpenCategory] = useState(false);
+    const [categorySearch, setCategorySearch] = useState("");
 
     const form = useForm<CreatePostingForm>({
         resolver: zodResolver(createPostingSchema),
         defaultValues: {
             type: "payable",
             title: "",
-            category: "",
+            category_id: null,
+            dre_subcategory: null,
             due_date: format(new Date(), "yyyy-MM-dd"),
             amount: "",
             fines: "",
@@ -85,6 +117,54 @@ export function CreatePostingSheet({
             attachments: [],
         },
     });
+
+    // Quando abre no modo edição, popula o form com os dados do posting
+    useEffect(() => {
+        if (open && editPosting) {
+            const type = editPosting.type as "payable" | "receivable";
+            setSelectedType(type);
+            const hasFees = (editPosting.fines ?? 0) > 0 || (editPosting.interest ?? 0) > 0;
+            setShowAdditionalFees(hasFees);
+
+            form.reset({
+                type,
+                title: editPosting.title,
+                category_id: editPosting.category_id ?? null,
+                dre_subcategory: editPosting.dre_subcategory ?? null,
+                due_date: editPosting.due_date,
+                amount: numberToFormString(editPosting.amount),
+                fines: numberToFormString(editPosting.fines),
+                interest: numberToFormString(editPosting.interest),
+                beneficiary: editPosting.beneficiary,
+                barcode: editPosting.barcode ?? "",
+                observation: editPosting.observation ?? "",
+                is_recurrent: false,
+                recurrence_count: "1",
+                recurrence_period: "monthly",
+                attachments: editPosting.attachments ?? [],
+            });
+        } else if (open && !editPosting) {
+            // Reset ao abrir no modo criação
+            setSelectedType("payable");
+            setShowAdditionalFees(false);
+            form.reset({
+                type: "payable",
+                title: "",
+                category_id: null,
+                dre_subcategory: null,
+                due_date: format(new Date(), "yyyy-MM-dd"),
+                amount: "",
+                fines: "",
+                interest: "",
+                beneficiary: "",
+                observation: "",
+                is_recurrent: false,
+                recurrence_count: "1",
+                recurrence_period: "monthly",
+                attachments: [],
+            });
+        }
+    }, [open, editPosting]);
 
     const attachments = form.watch("attachments");
 
@@ -145,30 +225,50 @@ export function CreatePostingSheet({
                 return;
             }
 
-            const payload: PostingCreate = {
-                type: data.type as PostingType,
-                title: data.title,
-                category: data.category,
-                due_date: data.due_date,
-                amount: amountFloat,
-                fines: finesFloat,
-                interest: interestFloat,
-                beneficiary: data.beneficiary,
-                barcode: data.barcode || undefined,
-                observation: data.observation || undefined,
-                recurrence: data.is_recurrent ? {
-                    count: parseInt(data.recurrence_count || "1"),
-                    period: data.recurrence_period,
-                } : undefined,
-                attachments: data.attachments || []
-            };
+            if (isEditMode && editPosting) {
+                const payload: PostingUpdate = {
+                    type: data.type as PostingType,
+                    title: data.title,
+                    category_id: data.category_id,
+                    dre_subcategory: (data.dre_subcategory as DRESubcategory | null) ?? null,
+                    due_date: data.due_date,
+                    amount: amountFloat,
+                    fines: finesFloat,
+                    interest: interestFloat,
+                    beneficiary: data.beneficiary,
+                    barcode: data.barcode || null,
+                    observation: data.observation || null,
+                    attachments: data.attachments || [],
+                };
+                await updatePosting({ id: editPosting.id, data: payload });
+                toast.success("Lançamento atualizado com sucesso!");
+            } else {
+                const payload: PostingCreate = {
+                    type: data.type as PostingType,
+                    title: data.title,
+                    category_id: data.category_id,
+                    dre_subcategory: (data.dre_subcategory as DRESubcategory | null) ?? null,
+                    due_date: data.due_date,
+                    amount: amountFloat,
+                    fines: finesFloat,
+                    interest: interestFloat,
+                    beneficiary: data.beneficiary,
+                    barcode: data.barcode || undefined,
+                    observation: data.observation || undefined,
+                    recurrence: data.is_recurrent ? {
+                        count: parseInt(data.recurrence_count || "1"),
+                        period: data.recurrence_period,
+                    } : undefined,
+                    attachments: data.attachments || []
+                };
+                await createPosting(payload);
+                toast.success("Lançamento criado com sucesso!");
+            }
 
-            await createPosting(payload);
-            toast.success("Lançamento criado com sucesso!");
             form.reset();
             onOpenChange(false);
         } catch (error) {
-            toast.error("Erro ao criar lançamento");
+            toast.error(isEditMode ? "Erro ao atualizar lançamento" : "Erro ao criar lançamento");
             console.error(error);
         }
     };
@@ -182,7 +282,9 @@ export function CreatePostingSheet({
         onChange(value);
     };
 
-    const PRIMARY_COLOR = "#13ec5b";
+    // Derive display name for the selected category
+    const selectedCategoryId = form.watch("category_id");
+    const selectedCategoryName = categories.find(c => c.id === selectedCategoryId)?.name ?? null;
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
@@ -192,7 +294,9 @@ export function CreatePostingSheet({
             >
                 {/* Header */}
                 <div className="px-6 pt-10 pb-4 flex items-center justify-between shrink-0">
-                    <SheetTitle className="text-xl font-bold text-gray-900 dark:text-white">Novo Lançamento</SheetTitle>
+                    <SheetTitle className="text-xl font-bold text-gray-900 dark:text-white">
+                        {isEditMode ? "Editar Lançamento" : "Novo Lançamento"}
+                    </SheetTitle>
                     <button
                         onClick={() => onOpenChange(false)}
                         className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
@@ -257,18 +361,74 @@ export function CreatePostingSheet({
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Categoria</label>
-                                        <select
-                                            className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3 outline-none"
-                                            {...form.register("category")}
-                                        >
-                                            <option value="">Selecione</option>
-                                            <option value="Despesas Fixas">Despesas Fixas</option>
-                                            <option value="Alimentação">Alimentação</option>
-                                            <option value="Transporte">Transporte</option>
-                                            <option value="Serviços">Serviços</option>
-                                            <option value="Outros">Outros</option>
-                                        </select>
-                                        {form.formState.errors.category && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.category.message}</p>}
+                                        <Controller
+                                            name="category_id"
+                                            control={form.control}
+                                            render={({ field }) => (
+                                                <Popover open={openCategory} onOpenChange={setOpenCategory}>
+                                                    <PopoverTrigger asChild>
+                                                        <Button
+                                                            variant="outline"
+                                                            role="combobox"
+                                                            aria-expanded={openCategory}
+                                                            className={cn(
+                                                                "w-full justify-between rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white font-normal hover:bg-transparent h-[42px] px-3",
+                                                                !selectedCategoryName && "text-muted-foreground"
+                                                            )}
+                                                            disabled={isLoadingCategories}
+                                                        >
+                                                            {selectedCategoryName || "Selecione"}
+                                                            {isLoadingCategories ? (
+                                                                <Loader2 className="ml-2 h-4 w-4 shrink-0 opacity-50 animate-spin" />
+                                                            ) : (
+                                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                            )}
+                                                        </Button>
+                                                    </PopoverTrigger>
+                                                    <PopoverContent className="w-[300px] p-0" align="start">
+                                                        <Command>
+                                                            <CommandInput
+                                                                placeholder="Buscar categoria..."
+                                                                value={categorySearch}
+                                                                onValueChange={setCategorySearch}
+                                                            />
+                                                            <CommandList>
+                                                                <CommandEmpty className="py-2 px-2">
+                                                                    <p className="text-sm text-center text-gray-500">Nenhuma categoria encontrada.</p>
+                                                                </CommandEmpty>
+                                                                <CommandGroup>
+                                                                    {categories.map((cat) => (
+                                                                        <CommandItem
+                                                                            key={cat.id}
+                                                                            value={cat.name}
+                                                                            onSelect={() => {
+                                                                                field.onChange(cat.id);
+                                                                                setOpenCategory(false);
+                                                                                setCategorySearch("");
+                                                                            }}
+                                                                        >
+                                                                            <div className="flex items-center gap-2 flex-1">
+                                                                                <Check
+                                                                                    className={cn(
+                                                                                        "h-4 w-4",
+                                                                                        cat.id === field.value ? "opacity-100" : "opacity-0"
+                                                                                    )}
+                                                                                />
+                                                                                <div
+                                                                                    className="w-2 h-2 rounded-full shrink-0"
+                                                                                    style={{ backgroundColor: cat.color }}
+                                                                                />
+                                                                                <span className="truncate">{cat.name}</span>
+                                                                            </div>
+                                                                        </CommandItem>
+                                                                    ))}
+                                                                </CommandGroup>
+                                                            </CommandList>
+                                                        </Command>
+                                                    </PopoverContent>
+                                                </Popover>
+                                            )}
+                                        />
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Vencimento</label>
@@ -280,6 +440,29 @@ export function CreatePostingSheet({
                                         {form.formState.errors.due_date && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.due_date.message}</p>}
                                     </div>
                                 </div>
+
+                                {/* DRE Subcategory — only for payable (saída) */}
+                                {selectedType === "payable" && (
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Subcategoria DRE</label>
+                                        <Controller
+                                            name="dre_subcategory"
+                                            control={form.control}
+                                            render={({ field }) => (
+                                                <select
+                                                    className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3 outline-none"
+                                                    value={field.value ?? ""}
+                                                    onChange={(e) => field.onChange(e.target.value || null)}
+                                                >
+                                                    <option value="">Não classificado</option>
+                                                    {(Object.entries(DRE_SUBCATEGORY_LABELS) as [DRESubcategory, string][]).map(([key, label]) => (
+                                                        <option key={key} value={key}>{label}</option>
+                                                    ))}
+                                                </select>
+                                            )}
+                                        />
+                                    </div>
+                                )}
                             </div>
                         </section>
 
@@ -458,6 +641,7 @@ export function CreatePostingSheet({
                                         </div>
                                     )}
                                 </div>
+                                {!isEditMode && (
                                 <div>
                                     <div className="flex items-center gap-2 mb-4">
                                         <div className="flex items-center gap-2">
@@ -495,6 +679,7 @@ export function CreatePostingSheet({
                                         </div>
                                     </div>
                                 </div>
+                                )}
                             </div>
                         </section>
                     </div>
@@ -507,7 +692,10 @@ export function CreatePostingSheet({
                             className="w-full py-3.5 bg-[#13ec5b] text-gray-900 rounded-xl font-bold text-sm hover:opacity-90 transition-opacity shadow-lg shadow-[#13ec5b]/20 flex items-center justify-center gap-2 group disabled:opacity-50"
                         >
                             <Check size={18} className="group-hover:scale-110 transition-transform" />
-                            {isPending ? "Salvando..." : "Salvar Lançamento"}
+                            {isPending
+                                ? (isEditMode ? "Salvando..." : "Criando...")
+                                : (isEditMode ? "Salvar Alterações" : "Salvar Lançamento")
+                            }
                         </button>
                     </div>
                 </form>

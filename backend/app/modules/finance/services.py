@@ -1,6 +1,6 @@
 import json
 from datetime import date, datetime, timezone
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import desc, select
@@ -47,7 +47,13 @@ class FinanceService:
             await session.commit()
             if main_posting:
                 await session.refresh(main_posting)
-            return main_posting or FinancialPosting()
+            return main_posting or FinancialPosting(
+                company_id=company_id,
+                type=posting_in.type.value,
+                title=posting_in.title,
+                due_date=posting_in.due_date,
+                beneficiary=posting_in.beneficiary,
+            )
             
         else:
             data = posting_in.model_dump(exclude={"recurrence"})
@@ -100,7 +106,7 @@ class FinanceService:
             query = query.where(FinancialPosting.due_date <= end_date)
             
         result = await session.execute(query.offset(offset).limit(limit))
-        postings = result.scalars().all()
+        postings = list(result.scalars().all())
 
         # T2: Dynamic overdue check
         today = date.today()
@@ -117,6 +123,15 @@ class FinanceService:
 
         return postings
 
+    @staticmethod
+    async def get_category_map(session: AsyncSession, company_id: int) -> Dict[int, str]:
+        """Return {category_id: category_name} for a company."""
+        result = await session.execute(
+            select(FinancialCategory.id, FinancialCategory.name).where(
+                FinancialCategory.company_id == company_id
+            )
+        )
+        return {row[0]: row[1] for row in result.all()}
 
     @staticmethod
     async def update_posting(
@@ -154,7 +169,7 @@ class FinanceService:
             FinancialPosting.company_id == company_id
         ).order_by(FinancialPosting.due_date)
         result = await session.execute(query)
-        return result.scalars().all()
+        return list(result.scalars().all())
 
 class CategoryService:
     @staticmethod
@@ -179,11 +194,12 @@ class CategoryService:
 
     @staticmethod
     async def list_categories(session: AsyncSession, company_id: int) -> List[FinancialCategory]:
+        # Return alphabetically
         query = select(FinancialCategory).where(
             FinancialCategory.company_id == company_id
         ).order_by(FinancialCategory.name)
         result = await session.execute(query)
-        return result.scalars().all()
+        return list(result.scalars().all())
 
 
     @staticmethod
@@ -193,6 +209,8 @@ class CategoryService:
         data = category_in.model_dump(exclude_unset=True)
         for key, value in data.items():
             setattr(db_category, key, value)
+        
+        db_category.updated_at = datetime.now(timezone.utc)
         session.add(db_category)
         await session.commit()
         await session.refresh(db_category)
@@ -202,3 +220,5 @@ class CategoryService:
     async def delete_category(session: AsyncSession, db_category: FinancialCategory):
         await session.delete(db_category)
         await session.commit()
+
+

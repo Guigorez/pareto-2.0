@@ -1,0 +1,86 @@
+"""
+DRE (Demonstrativo de Resultado do Exercício) schemas.
+
+Structures returned by the /finance/dre endpoint.
+"""
+from typing import List, Optional
+from pydantic import BaseModel
+
+
+class DRELineItem(BaseModel):
+    """A single line inside a DRE block."""
+    key: str                      # machine-readable key, e.g. "impostos"
+    label: str                    # display label in pt-BR
+    value: float                  # absolute monetary value (always positive)
+    is_deduction: bool = False    # True → renders as (-) negative line
+    is_result: bool = False       # True → renders as a sub-total/result line
+    is_subitem: bool = False      # True → rendered indented under parent
+    pct_gross: Optional[float] = None   # % of gross revenue (vertical analysis)
+
+
+class DREBlock(BaseModel):
+    """One of the 5 main DRE blocks."""
+    id: str            # "revenue" | "cogs" | "variable" | "fixed" | "financial"
+    label: str         # e.g. "1. BLOCO DE RECEITA"
+    items: List[DRELineItem]
+    result_value: float          # the block's bottom-line result
+    result_label: str            # e.g. "= RECEITA LÍQUIDA"
+    result_key: str              # e.g. "receita_liquida"
+    pct_gross: Optional[float] = None   # result as % of gross revenue
+
+
+class DREResponse(BaseModel):
+    """Single-month DRE response."""
+    year: int
+    month: int
+    period_label: str            # e.g. "Dezembro 2025"
+    gross_revenue: float
+    net_revenue: float
+    gross_profit: float
+    contribution_margin: float
+    ebitda: float
+    net_income: float
+    taxes_mode: str              # "estimated" | "actual" — which tax value is active
+    blocks: List[DREBlock]
+
+
+# ---------------------------------------------------------------------------
+# Multi-month comparative view
+# ---------------------------------------------------------------------------
+
+class DREMonthColumn(BaseModel):
+    """One month's values for a single DRE line, used in the comparative view."""
+    year: int
+    month: int
+    period_label: str
+    value: float
+    pct_gross: Optional[float] = None
+
+
+class DRELineComparative(BaseModel):
+    """A DRE line with values for multiple months."""
+    key: str
+    label: str
+    is_deduction: bool = False
+    is_result: bool = False
+    is_subitem: bool = False
+    months: List[DREMonthColumn]
+
+
+class DREBlockComparative(BaseModel):
+    """A DRE block in comparative view."""
+    id: str
+    label: str
+    result_label: str
+    result_key: str
+    items: List[DRELineComparative]
+    result_months: List[DREMonthColumn]
+
+
+class DREComparativeResponse(BaseModel):
+    """Multi-month comparative DRE response."""
+    year: int
+    month_start: int
+    month_end: int
+    period_labels: List[str]
+    blocks: List[DREBlockComparative]

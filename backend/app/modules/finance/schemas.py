@@ -6,6 +6,19 @@ from pydantic import BaseModel, field_validator
 
 from .models import PostingStatus, PostingType
 
+# Valid DRE subcategory keys — used to classify payable postings into DRE lines
+DRE_SUBCATEGORIES: set[str] = {
+    "salarios",
+    "pagamento_terceiros",
+    "tecnologia_sistemas",
+    "lisa_fixo",
+    "outras_despesas_admin",
+    "juros_pronampe",
+    "outras_despesas_financeiras",
+    # Special: real (paid) tax — used to replace the estimated tax in Block 1
+    "impostos_real",
+}
+
 
 class CategoryBase(BaseModel):
     name: str
@@ -25,6 +38,9 @@ class CategoryRead(CategoryBase):
     created_at: datetime
     updated_at: datetime
 
+
+
+
 class Attachment(BaseModel):
     name: str
     url: str
@@ -32,7 +48,8 @@ class Attachment(BaseModel):
 class PostingBase(BaseModel):
     type: PostingType
     title: str
-    category: str
+    category_id: Optional[int] = None
+    dre_subcategory: Optional[str] = None
     due_date: date
     payment_date: Optional[date] = None
     amount: Decimal
@@ -43,6 +60,13 @@ class PostingBase(BaseModel):
     beneficiary: str
     observation: Optional[str] = None
     attachments: List[Attachment] = []
+
+    @field_validator("dre_subcategory")
+    @classmethod
+    def validate_dre_subcategory(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in DRE_SUBCATEGORIES:
+            raise ValueError(f"dre_subcategory must be one of: {sorted(DRE_SUBCATEGORIES)}")
+        return v
 
     @field_validator("amount")
     @classmethod
@@ -82,7 +106,8 @@ class PostingCreate(PostingBase):
 class PostingUpdate(BaseModel):
     type: Optional[PostingType] = None
     title: Optional[str] = None
-    category: Optional[str] = None
+    category_id: Optional[int] = None
+    dre_subcategory: Optional[str] = None
     due_date: Optional[date] = None
     payment_date: Optional[date] = None
     amount: Optional[Decimal] = None
@@ -117,5 +142,6 @@ class PostingUpdate(BaseModel):
 
 class PostingRead(PostingBase):
     id: int
+    category_name: Optional[str] = None
     created_at: datetime
     updated_at: datetime
