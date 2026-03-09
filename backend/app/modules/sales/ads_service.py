@@ -1,12 +1,13 @@
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple, Union
-from collections import defaultdict
+from collections import defaultdict, Counter
 
 from sqlmodel import Session, select, and_
 from sqlalchemy import func
 import json
 
 from app.modules.sales.models import AdSpend, Sale, SaleItem
+from app.modules.inventory.models import Inventory
 from app.modules.sales.schemas import (
     AdSpendCreate,
     AdSpendResponse,
@@ -71,10 +72,10 @@ class AdsService:
                     product_sku=clean_sku,
                     channel=channel,
                     spend_date=d,
-                    budget=entry.budget if entry.budget is not None else 0.0,
-                    spent=entry.spent if entry.spent is not None else 0.0,
-                    orders_with_ads=entry.orders_with_ads if entry.orders_with_ads is not None else 0,
-                    total_orders=entry.total_orders if entry.total_orders is not None else 0,
+                    budget=entry.budget or 0.0,
+                    spent=entry.spent or 0.0,
+                    orders_with_ads=entry.orders_with_ads or 0,
+                    total_orders=entry.total_orders or 0,
                     marketplace=marketplace,
                 )
                 session.add(new_record)
@@ -113,8 +114,6 @@ class AdsService:
         """
         if isinstance(spend_date, str):
             spend_date = date.fromisoformat(spend_date[:10])
-
-        from app.modules.inventory.models import Inventory
 
         # 1. Setup SKU mapping (copy logic from get_weekly_grid)
         # We need to know which material_id corresponds to this SKU
@@ -231,8 +230,6 @@ class AdsService:
         to match ads spend directly against item codes without extra translation.
         Used by analytics_service to replace global ads_percent.
         """
-        from app.modules.inventory.models import Inventory
-        from sqlalchemy import func as sa_func
 
         query = select(AdSpend).where(
             AdSpend.company_id == company_id,
@@ -246,9 +243,9 @@ class AdsService:
         sku_to_mat: Dict[str, str] = {}
         if clean_skus:
             inv_rows = session.execute(
-                select(sa_func.trim(Inventory.sku), Inventory.material_id).where(
+                select(func.trim(Inventory.sku), Inventory.material_id).where(
                     Inventory.company_id == company_id,
-                    sa_func.trim(Inventory.sku).in_(clean_skus)
+                    func.trim(Inventory.sku).in_(clean_skus)
                 )
             ).all()
             for inv_sku, mat_id in inv_rows:
@@ -347,8 +344,6 @@ class AdsService:
     def get_by_product(
         session: Session, company_id: int, start_date: date, end_date: date
     ) -> List[AdSpendByProduct]:
-        from app.modules.inventory.models import Inventory
-        from sqlalchemy import func as sa_func
 
         # 1. Get ads spend aggregated by sku+channel
         spend_query = select(AdSpend).where(
@@ -363,9 +358,9 @@ class AdsService:
         sku_to_mat_bp: Dict[str, str] = {}
         if clean_skus_bp:
             inv_rows_bp = session.execute(
-                select(sa_func.trim(Inventory.sku), Inventory.material_id).where(
+                select(func.trim(Inventory.sku), Inventory.material_id).where(
                     Inventory.company_id == company_id,
-                    sa_func.trim(Inventory.sku).in_(clean_skus_bp)
+                    func.trim(Inventory.sku).in_(clean_skus_bp)
                 )
             ).all()
             for inv_sku, mat_id in inv_rows_bp:
@@ -517,38 +512,15 @@ class AdsService:
         return AdsService.upsert_batch(session, company_id, daily_entries)
 
     @staticmethod
-    def get_weekly_grid(session: Session, company_id: int, week_start: date, product_sku: Optional[str] = None) -> List[AdSpendWeeklyGrid]:
-        """
-        Returns data for a 7-day grid starting at week_start.
-        """
-        week_end = week_start + timedelta(days=6)
-        
-        # 1. Get spend records
-        query = select(AdSpend).where(
-            AdSpend.company_id == company_id,
-            AdSpend.spend_date >= week_start,
-            AdSpend.spend_date <= week_end,
-        )
-        if product_sku:
-            target = product_sku.strip()
-            query = query.where(func.trim(AdSpend.product_sku) == target)
-        records = session.execute(query).scalars().all()
-
-        # Group by sku (strip whitespace from CHAR columns)
-        grouped: Dict[str, List[AdSpend]] = defaultdict(list)
-        for r in records:
-            grouped[r.product_sku.strip()].append(r)
-
-        # 1.5 Get real sales for the week to populate total_orders automatically
+    def _fetch_real_sales_map(session: Session, company_id: int, week_start: date, week_end: date, grouped_skus: Dict[str, List[AdSpend]]) -> Dict[str, Counter]:
+        """Fetches raw sales data and maps it to a count of orders per SKU per day."""
         from app.modules.sales.analytics_service import AnalyticsService
-        from collections import Counter
-        from app.modules.inventory.models import Inventory
 
         # Sale.items JSON stores material_id (numeric) as "code", not the SKU string.
         # Build a reverse mapping: str(material_id) -> clean sku, for all tracked SKUs.
         mat_id_to_sku: Dict[str, str] = {}
-        if grouped:
-            clean_skus = list(grouped.keys())
+        if grouped_skus:
+            clean_skus = list(grouped_skus.keys())
             inv_rows = session.execute(
                 select(func.trim(Inventory.sku), Inventory.material_id).where(
                     Inventory.company_id == company_id,
@@ -579,7 +551,7 @@ class AdsService:
                     if raw_code is None:
                         continue
                     code_str = str(raw_code).strip()
-                    if code_str in grouped:
+                    if code_str in grouped_skus:
                         # Direct SKU match (future-proof)
                         skus_in_sale.add(code_str)
                     elif code_str in mat_id_to_sku:
@@ -590,8 +562,11 @@ class AdsService:
             except Exception:
                 continue
 
-        # 2. Get product names
-        unique_skus = list(grouped.keys())
+        return real_sales_map
+
+    @staticmethod
+    def _fetch_product_names(session: Session, company_id: int, unique_skus: List[str]) -> Dict[str, str]:
+        """Fetches product names mapping from SaleItem and Inventory."""
         name_map: Dict[str, str] = {}
         if unique_skus:
             # First try SaleItem (most recent sales)
@@ -611,7 +586,6 @@ class AdsService:
             # Then try Inventory for any remaining missing names
             missing_skus = [s for s in unique_skus if s not in name_map]
             if missing_skus:
-                from app.modules.inventory.models import Inventory
                 inv_query = select(func.trim(Inventory.sku), Inventory.product_name).where(
                     Inventory.company_id == company_id,
                     func.trim(Inventory.sku).in_(missing_skus)
@@ -620,6 +594,37 @@ class AdsService:
                 for sku, name in inv_results:
                     if sku and name and sku not in name_map:
                         name_map[sku] = name
+
+        return name_map
+
+    @staticmethod
+    def get_weekly_grid(session: Session, company_id: int, week_start: date, product_sku: Optional[str] = None) -> List[AdSpendWeeklyGrid]:
+        """
+        Returns data for a 7-day grid starting at week_start.
+        """
+        week_end = week_start + timedelta(days=6)
+
+        # 1. Get spend records
+        query = select(AdSpend).where(
+            AdSpend.company_id == company_id,
+            AdSpend.spend_date >= week_start,
+            AdSpend.spend_date <= week_end,
+        )
+        if product_sku:
+            target = product_sku.strip()
+            query = query.where(func.trim(AdSpend.product_sku) == target)
+        records = session.execute(query).scalars().all()
+
+        # Group by sku (strip whitespace from CHAR columns)
+        grouped: Dict[str, List[AdSpend]] = defaultdict(list)
+        for r in records:
+            grouped[r.product_sku.strip()].append(r)
+
+        # 1.5 Get real sales for the week to populate total_orders automatically
+        real_sales_map = AdsService._fetch_real_sales_map(session, company_id, week_start, week_end, grouped)
+
+        # 2. Get product names
+        name_map = AdsService._fetch_product_names(session, company_id, list(grouped.keys()))
 
         results = []
         for sku, day_records in grouped.items():
