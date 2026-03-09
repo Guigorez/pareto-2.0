@@ -94,6 +94,7 @@ class AdsService:
                 )
 
         session.commit()
+        AnalyticsService.clear_cache()
         return [AdSpendResponse.model_validate(r) for r in results]
 
     @staticmethod
@@ -215,6 +216,7 @@ class AdsService:
             return False
         session.delete(record)
         session.commit()
+        AnalyticsService.clear_cache()
         return True
 
     @staticmethod
@@ -705,4 +707,5 @@ class AdsService:
         for r in records:
             session.delete(r)
         session.commit()
+        AnalyticsService.clear_cache()
         return count

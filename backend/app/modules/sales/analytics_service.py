@@ -34,6 +34,11 @@ class AnalyticsService:
             else:
                 del cls._cache[key]
     @classmethod
+    def clear_cache(cls):
+        """Clears the analytics cache manually."""
+        cls._cache.clear()
+
+    @classmethod
     def _set_cached(cls, key: str, data: Any):
         # Limita o cache a 100 itens para não vazar memória
         if len(cls._cache) >= 100:
