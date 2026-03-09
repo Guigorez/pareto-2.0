@@ -1,16 +1,17 @@
+from typing import AsyncGenerator
+
+import httpx
 import pytest
 import pytest_asyncio
-import httpx
-from httpx import AsyncClient
-from typing import AsyncGenerator
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from fastapi import Request
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlmodel import SQLModel
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.main import app
-from app.core.dependencies import get_tenant_db
 from app.core.database import Base
-from sqlmodel import SQLModel
+from app.core.dependencies import get_tenant_db
+from app.main import app
 
 # Create an in-memory SQLite database for testing
 test_engine = create_async_engine(
@@ -43,6 +44,7 @@ class MockAuthMiddleware(BaseHTTPMiddleware):
 # Remove the actual BetterAuthMiddleware and insert our mock one
 # We do this to prevent the actual DB queries in BetterAuthMiddleware from failing
 from app.core.auth_middleware import BetterAuthMiddleware
+
 app.user_middleware = [m for m in app.user_middleware if m.cls is not BetterAuthMiddleware]
 app.add_middleware(MockAuthMiddleware)
 

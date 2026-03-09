@@ -4,7 +4,6 @@ from typing import Optional
 from sqlmodel import Field, SQLModel, Text, UniqueConstraint
 
 
-
 class Sale(SQLModel, table=True):
     __tablename__ = "sales"
     __table_args__ = (

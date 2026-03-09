@@ -1,9 +1,8 @@
 from typing import Optional
 
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-
-from sqlalchemy import UniqueConstraint
 
 class AppConfig(SQLModel, table=True):
     __tablename__ = "app_config"

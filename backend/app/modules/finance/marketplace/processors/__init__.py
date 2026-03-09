@@ -1,9 +1,9 @@
-from .shopee import ShopeeProcessor
 from .amazon import AmazonProcessor
-from .mercado_livre import MercadoLivreProcessor
-from .magalu import MagaluProcessor
-from .olist import OlistProcessor
 from .madeira_madeira import MadeiraMadeiraProcessor
+from .magalu import MagaluProcessor
+from .mercado_livre import MercadoLivreProcessor
+from .olist import OlistProcessor
+from .shopee import ShopeeProcessor
 
 __all__ = [
     "ShopeeProcessor",

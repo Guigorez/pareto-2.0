@@ -28,8 +28,8 @@ def get_tenant_db_sync(request: Request) -> Generator[Session, None, None]:
     FastAPI Dependency to get a synchronous Session bound to the current user's active company.
     Used for legacy synchronous routes that haven't been migrated to async yet.
     """
-    from app.core.database import _sync_engine
     from app.core.config import settings
+    from app.core.database import _sync_engine
     
     company = getattr(request.state, "company", None)
     if not company:

@@ -28,6 +28,7 @@ def get_config(key: str, session: Session = Depends(get_tenant_db_sync)):
 
 from pydantic import BaseModel
 
+
 class ConfigUpdate(BaseModel):
     key: str
     value: str

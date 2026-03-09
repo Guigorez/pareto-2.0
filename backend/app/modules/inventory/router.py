@@ -3,7 +3,6 @@ from datetime import date, timedelta
 from typing import List
 
 from fastapi import APIRouter, Depends, Query, Request
-
 from sqlmodel import Session, func, select
 
 from app.core.dependencies import get_tenant_db_sync

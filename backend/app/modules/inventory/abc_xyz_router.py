@@ -1,7 +1,6 @@
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, Query, Request
-
 from sqlmodel import Session
 
 from app.core.dependencies import get_tenant_db_sync

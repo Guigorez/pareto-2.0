@@ -1,22 +1,22 @@
+import json
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple, Union
-from collections import defaultdict
 
-from sqlmodel import Session, select, and_
 from sqlalchemy import func
-import json
+from sqlmodel import Session, and_, select
 
+from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.models import AdSpend, Sale, SaleItem
 from app.modules.sales.schemas import (
-    AdSpendCreate,
-    AdSpendResponse,
     AdsDashboardKPIs,
     AdSpendByProduct,
+    AdSpendCreate,
+    AdSpendDailyGrid,
+    AdSpendResponse,
     AdSpendWeeklyCreate,
     AdSpendWeeklyGrid,
-    AdSpendDailyGrid,
 )
-from app.modules.sales.analytics_service import AnalyticsService
 
 
 class AdsService:
@@ -229,8 +229,9 @@ class AdsService:
         to match ads spend directly against item codes without extra translation.
         Used by analytics_service to replace global ads_percent.
         """
-        from app.modules.inventory.models import Inventory
         from sqlalchemy import func as sa_func
+
+        from app.modules.inventory.models import Inventory
 
         query = select(AdSpend).where(
             AdSpend.company_id == company_id,
@@ -345,8 +346,9 @@ class AdsService:
     def get_by_product(
         session: Session, company_id: int, start_date: date, end_date: date
     ) -> List[AdSpendByProduct]:
-        from app.modules.inventory.models import Inventory
         from sqlalchemy import func as sa_func
+
+        from app.modules.inventory.models import Inventory
 
         # 1. Get ads spend aggregated by sku+channel
         spend_query = select(AdSpend).where(
@@ -538,9 +540,10 @@ class AdsService:
             grouped[r.product_sku.strip()].append(r)
 
         # 1.5 Get real sales for the week to populate total_orders automatically
-        from app.modules.sales.analytics_service import AnalyticsService
         from collections import Counter
+
         from app.modules.inventory.models import Inventory
+        from app.modules.sales.analytics_service import AnalyticsService
 
         # Sale.items JSON stores material_id (numeric) as "code", not the SKU string.
         # Build a reverse mapping: str(material_id) -> clean sku, for all tracked SKUs.
@@ -682,7 +685,8 @@ class AdsService:
         """
         Deletes all 7 daily records for a given SKU, channel and week.
         """
-        from datetime import date as dt_date, timedelta
+        from datetime import date as dt_date
+        from datetime import timedelta
         
         ws_date = week_start
         if isinstance(week_start, str):

@@ -14,15 +14,15 @@ Schedule:
 """
 
 from datetime import datetime
-from typing import Callable, Optional, Literal
+from typing import Literal, Optional
 
 import structlog
-from sqlalchemy import text
-from app.core.database import get_async_session
-from app.core.context import company_context
-
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy import text
+
+from app.core.context import company_context
+from app.core.database import get_async_session
 
 # Structured logger for scheduler
 log = structlog.get_logger("scheduler")
@@ -43,7 +43,6 @@ async def setup_scheduler():
     """
     Configure and start the scheduler with sync jobs.
     """
-    from app.core.sync_engine import sync_sales_from_erp, sync_inventory_from_erp
 
     sched = get_scheduler()
     
@@ -95,7 +94,6 @@ async def setup_scheduler():
 
 
     # --- INVENTORY SYNCS (5 min offset) ---
-    from app.core.sync_engine import sync_inventory_from_erp
 
     # 08:05 - Morning Inventory
     sched.add_job(

@@ -3,15 +3,11 @@ from datetime import date, datetime, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
-
 from sqlmodel import Session, desc, select
 
 from app.core.dependencies import get_tenant_db_sync
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.goals_service import GoalsService
-from app.modules.sales.integrations.erp_repository import (
-    get_product_channel_performance,
-)
 from app.modules.sales.models import Sale
 from app.modules.sales.schemas import (
     BuyerProfileMetrics,
@@ -24,7 +20,6 @@ from app.modules.sales.schemas import (
     SaleBase,
 )
 from app.modules.sales.services import SalesAnalyticsService
-from app.modules.sales.sync_service import SyncService
 
 router = APIRouter()
 
@@ -170,8 +165,8 @@ def get_sales_dashboard(
 async def _sync_with_new_session(company_id: int, year: int):
     """Helper function that performs sync using the high-performance sync_engine."""
     from datetime import date
+
     from app.core.sync_engine import sync_sales_range
-    from app.core.database import get_async_session
     
     start_date = date(year, 1, 1)
     end_date = date(year, 12, 31)

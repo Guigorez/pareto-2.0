@@ -12,9 +12,8 @@ from typing import Optional
 from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import BaseModel
 from sqlalchemy import text
+
 from app.core.context import company_context
-
-
 from app.core.dependencies import get_tenant_db as get_async_session
 
 router = APIRouter()

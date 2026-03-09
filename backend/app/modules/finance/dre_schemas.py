@@ -4,6 +4,7 @@ DRE (Demonstrativo de Resultado do Exercício) schemas.
 Structures returned by the /finance/dre endpoint.
 """
 from typing import List, Optional
+
 from pydantic import BaseModel
 
 

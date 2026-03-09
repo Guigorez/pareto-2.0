@@ -1,12 +1,15 @@
-import pytest_asyncio
-import pytest
 from datetime import date
 from decimal import Decimal
+
+import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlmodel import SQLModel
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from app.modules.finance.models import FinancialPosting, PostingStatus, PostingType
+
+from app.modules.finance.models import PostingStatus, PostingType
 from app.modules.finance.schemas import PostingCreate, PostingUpdate, RecurrenceCreate
 from app.modules.finance.services import FinanceService
+
 
 @pytest_asyncio.fixture
 async def session():
