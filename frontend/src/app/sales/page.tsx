@@ -16,8 +16,6 @@ export default function SalesPage() {
     const searchParams = useSearchParams()
 
     // Parse dates from URL or undefined
-    // Fix: Append T00:00:00 to force local time interpretation instead of UTC
-    // Without this, "2024-02-11" becomes "2024-02-11T00:00:00Z" which is "2024-02-10T21:00:00-03:00"
     const startDateParam = searchParams.get('start_date')
     const endDateParam = searchParams.get('end_date')
 
