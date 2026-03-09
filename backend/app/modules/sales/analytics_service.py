@@ -219,8 +219,8 @@ class AnalyticsService:
 
                 item_deductions = commission_amount + \
                                   item_freight + \
-                                  (total * configs.get("tax_percent", 0.0)) + \
-                                  (qty * configs.get("logistics_unit", 0.0))
+                                  (total * configs.get("taxes_percent", 0.108)) + \
+                                  (qty * configs.get("fixed_cost_unit", 5.0))
 
                 stats = product_stats[key]
                 if not stats["name"]:
@@ -247,14 +247,25 @@ class AnalyticsService:
 
             # Add real ads spend for this product across all channels
             ads_total = 0.0
+            # Force string key for matching logic
+            lookup_key = str(key)
             for ch_key, ch_spent in ads_lookup.items():
-                if ch_key[0] == key:  # matching SKU
+                if str(ch_key[0]) == lookup_key:  # matching SKU/MaterialID normalized to string
                     ads_total += ch_spent
             
             # Real Margin calculation: CMV + deductions + real ads spend
             real_profit = revenue - cost - deductions - ads_total
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
             
+            if margin_pct < 0 and revenue > 0:
+                print(f"[DEBUG MARGIN] SKU: {key} | Name: {name}")
+                print(f"  Revenue: {revenue:.2f}")
+                print(f"  Cost (CMV): {cost:.2f}")
+                print(f"  Deductions (TAX/COMM/FR/LOG): {deductions:.2f}")
+                print(f"  Ads Total: {ads_total:.2f}")
+                print(f"  Real Profit: {real_profit:.2f}")
+                print(f"  Margin %: {margin_pct:.1f}%")
+
             results.append(
                 {
                     "product_sku": key,
@@ -379,9 +390,8 @@ class AnalyticsService:
 
                 item_deductions = commission_amount + \
                                   item_freight + \
-                                  (total * configs.get("tax_percent", 0.0)) + \
-                                  (qty * configs.get("logistics_unit", 0.0)) + \
-                                  (total * configs.get("ads_percent", 0.0))
+                                  (total * configs.get("taxes_percent", 0.108)) + \
+                                  (qty * configs.get("fixed_cost_unit", 5.0))
 
                 stats = channel_stats[channel_name]
                 stats["revenue"] = float(stats["revenue"]) + total
@@ -390,19 +400,27 @@ class AnalyticsService:
                 stats["quantity"] = int(stats["quantity"]) + int(qty)
                 stats["orders"].add(sale.id)
 
+        from app.modules.sales.ads_service import AdsService
+        ads_lookup = AdsService.get_ads_lookup(session, company_id, start_date, end_date)
+
         results = []
-        for channel, stats in channel_stats.items():
+        for ch_name, stats in channel_stats.items():
             revenue = float(stats["revenue"])
             cost = float(stats["cost"])
             deductions = float(stats["deductions"])
-            real_profit = revenue - cost - deductions
+            # Normalize SKU key for lookup
+            ads_spent = ads_lookup.get((str(sku), ch_name), 0.0)
+            
+            real_profit = revenue - cost - deductions - ads_spent
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
 
             results.append({
-                "channel": channel,
+                "channel": ch_name,
                 "orders_count": len(stats["orders"]),
                 "items_sold": stats["quantity"],
                 "total_revenue": revenue,
+                "ads_spend": ads_spent,
+                "profit": real_profit,
                 "margin_percent": round(margin_pct, 1),
             })
 

@@ -6,10 +6,10 @@ export interface AdSpendEntry {
     product_sku: string
     channel: string
     spend_date: string
-    budget: number
-    spent: number
-    orders_with_ads: number
-    total_orders: number
+    budget?: number | null
+    spent?: number | null
+    orders_with_ads?: number | null
+    total_orders?: number | null
     marketplace?: string
 }
 

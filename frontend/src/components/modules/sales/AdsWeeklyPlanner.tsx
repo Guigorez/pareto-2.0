@@ -167,10 +167,10 @@ export function AdsWeeklyPlanner() {
             product_sku: sku,
             channel: 'GLOBAL',
             spend_date: date,
-            budget: budget,
-            spent: spent ?? 0,
-            orders_with_ads: ordersWithAds ?? 0,
-            total_orders: 0 // Backend will override this in grid view anyway
+            budget: null, // Don't overwrite budget when editing spent/orders
+            spent: spent ?? null,
+            orders_with_ads: ordersWithAds ?? null,
+            total_orders: null
         }])
 
         // Clear local state for this key

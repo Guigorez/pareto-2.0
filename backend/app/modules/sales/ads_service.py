@@ -30,11 +30,14 @@ class AdsService:
             if isinstance(d, str):
                 d = date.fromisoformat(d[:10])
 
+            # ALWAYS trim the SKU from the input
+            clean_sku = entry.product_sku.strip()
+
             existing = session.execute(
                 select(AdSpend).where(
                     and_(
                         AdSpend.company_id == company_id,
-                        AdSpend.product_sku == entry.product_sku,
+                        func.trim(AdSpend.product_sku) == clean_sku,
                         AdSpend.spend_date == d,
                         AdSpend.channel == "GLOBAL"
                     )
@@ -46,42 +49,48 @@ class AdsService:
             marketplace = entry.marketplace.upper() if entry.marketplace else None
             
             if existing:
-                existing.budget = entry.budget
                 existing.channel = channel
                 existing.marketplace = marketplace
                 existing.updated_at = datetime.utcnow()
-                # Partial update: preserve existing non-zero value when the incoming
-                # field is 0 (i.e. the user edited one field but not the other).
-                # This prevents "Valor Gasto" from zeroing out "ADS" and vice-versa.
-                if entry.spent > 0:
+                # Partial update: only overwrite a field when the incoming value is > 0.
+                # This prevents editing one field (e.g. "Valor Gasto") from accidentally
+                # zeroing out another field (e.g. "Orçamento" or "ADS").
+                if entry.budget is not None:
+                    existing.budget = entry.budget
+                if entry.spent is not None:
                     existing.spent = entry.spent
-                if entry.orders_with_ads > 0:
+                if entry.orders_with_ads is not None:
                     existing.orders_with_ads = entry.orders_with_ads
-                if entry.total_orders > 0:
+                if entry.total_orders is not None:
                     existing.total_orders = entry.total_orders
                 session.add(existing)
                 results.append(existing)
             else:
                 new_record = AdSpend(
                     company_id=company_id,
-                    product_sku=entry.product_sku,
+                    product_sku=clean_sku,
                     channel=channel,
                     spend_date=d,
-                    budget=entry.budget,
-                    spent=entry.spent,
-                    orders_with_ads=entry.orders_with_ads,
-                    total_orders=entry.total_orders,
+                    budget=entry.budget if entry.budget is not None else 0.0,
+                    spent=entry.spent if entry.spent is not None else 0.0,
+                    orders_with_ads=entry.orders_with_ads if entry.orders_with_ads is not None else 0,
+                    total_orders=entry.total_orders if entry.total_orders is not None else 0,
                     marketplace=marketplace,
                 )
                 session.add(new_record)
                 session.flush()
                 results.append(new_record)
             
-            # Apply ads cost to sales if orders_with_ads > 0
-            if entry.orders_with_ads > 0 and entry.spent > 0:
+            # Apply ads cost to sales if orders_with_ads is present and > 0
+            # Note: entry.spent might be 0, which is a valid update, so we use the local 'd' date
+            # and the current values from the entry if they are not None.
+            val_spent = entry.spent if entry.spent is not None else (existing.spent if existing else 0.0)
+            val_orders = entry.orders_with_ads if entry.orders_with_ads is not None else (existing.orders_with_ads if existing else 0)
+
+            if val_orders > 0 and val_spent >= 0:
                 AdsService.apply_ads_to_sales(
-                    session, company_id, entry.product_sku, d,
-                    entry.spent, entry.orders_with_ads
+                    session, company_id, clean_sku, d,
+                    val_spent, val_orders
                 )
 
         session.commit()

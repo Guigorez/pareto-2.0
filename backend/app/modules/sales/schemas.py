@@ -206,10 +206,10 @@ class AdSpendCreate(BaseModel):
     product_sku: str
     channel: str
     spend_date: Union[date, str]
-    budget: float
-    spent: float
-    orders_with_ads: int = 0
-    total_orders: int = 0
+    budget: Optional[float] = None
+    spent: Optional[float] = None
+    orders_with_ads: Optional[int] = None
+    total_orders: Optional[int] = None
     marketplace: Optional[str] = None
 
 
