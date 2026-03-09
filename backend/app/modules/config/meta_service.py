@@ -1,4 +1,5 @@
 import polars as pl
+
 from app.core.database import read_erp_polars
 
 # Static mapping of tables to modules

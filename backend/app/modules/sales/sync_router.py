@@ -12,9 +12,9 @@ from datetime import date
 from typing import Literal, Optional
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
-from app.core.context import company_context
-
 from pydantic import BaseModel
+
+from app.core.context import company_context
 
 router = APIRouter()
 

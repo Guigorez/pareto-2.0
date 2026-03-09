@@ -1,9 +1,9 @@
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from enum import Enum
 from typing import Optional
 
-from decimal import Decimal
-from sqlalchemy import Column, Integer, Numeric, ForeignKey
+from sqlalchemy import Column, ForeignKey, Integer, Numeric
 from sqlmodel import Field, SQLModel, Text, UniqueConstraint
 
 

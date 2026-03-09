@@ -134,9 +134,9 @@ async def add_process_time_header(request: Request, call_next):
 # --- ROUTERS ---
 
 from app.modules.assistant.router import router as assistant_router
-from app.modules.finance.marketplace.router import router as marketplace_router
 from app.modules.auth.router_roles import router as roles_router
 from app.modules.config.router import router as config_router
+from app.modules.finance.marketplace.router import router as marketplace_router
 from app.modules.finance.router import router as finance_router
 from app.modules.forecasting.router import router as forecasting_router
 from app.modules.home.router import router as home_router
@@ -168,8 +168,10 @@ app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["T
 app.include_router(refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"])
 app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles & Permissions"])
 from app.modules.auth.router_companies import router as auth_companies_router
+
 app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
 from app.modules.admin.router_companies import router as admin_companies_router
+
 app.include_router(admin_companies_router, prefix=f"{settings.API_V1_STR}/admin/companies", tags=["Admin Companies"])
 app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
 app.include_router(search_router, prefix=f"{settings.API_V1_STR}/search", tags=["Search"])

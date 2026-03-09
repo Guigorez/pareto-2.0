@@ -1,23 +1,19 @@
 from datetime import date
 from typing import List, Optional
-import json
-from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlmodel import Session, select, and_
+from sqlmodel import Session
 
 from app.core.dependencies import get_tenant_db_sync
+from app.modules.sales.ads_service import AdsService
 from app.modules.sales.schemas import (
-    AdSpendCreate,
-    AdSpendBatchCreate,
-    AdSpendWeeklyCreate,
-    AdSpendResponse,
     AdsDashboardKPIs,
+    AdSpendBatchCreate,
     AdSpendByProduct,
+    AdSpendResponse,
+    AdSpendWeeklyCreate,
     AdSpendWeeklyGrid,
 )
-from app.modules.sales.ads_service import AdsService
-from app.modules.sales.models import SaleItem
 
 router = APIRouter(tags=["ADS / Marketing"])
 

@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
+from pydantic import ValidationError
 
 from app.modules.finance.models import (
     FinancialCategory,
@@ -18,7 +19,6 @@ from app.modules.finance.schemas import (
     PostingUpdate,
     RecurrenceCreate,
 )
-from pydantic import ValidationError
 from app.modules.finance.services import CategoryService, FinanceService
 
 

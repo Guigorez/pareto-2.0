@@ -14,13 +14,13 @@ import calendar
 from datetime import date
 from typing import Dict, List, Optional, Tuple
 
-from sqlalchemy import func, select, and_
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.sales.models import Sale, AdSpend
-from app.modules.refunds.models import Refund
-from app.modules.finance.models import FinancialPosting
 from app.modules.config.models import AppConfig
+from app.modules.finance.models import FinancialPosting
+from app.modules.refunds.models import Refund
+from app.modules.sales.models import AdSpend, Sale
 
 from .dre_schemas import (
     DREBlock,

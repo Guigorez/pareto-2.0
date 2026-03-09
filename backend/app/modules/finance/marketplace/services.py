@@ -4,7 +4,6 @@ Recebe bytes de arquivo, instancia o processador correto, aplica segregacao
 AnimoShop/Novoon, persiste no PostgreSQL e retorna os schemas de resposta.
 """
 import json
-import re
 from datetime import date
 from decimal import Decimal
 from typing import Dict, List, Optional
@@ -277,7 +276,6 @@ class MarketplaceService:
 
         # Calcula confirmed_count: quantas sales estao consolidadas por upload
         # SaleItem.consolidation_upload_id liga sale_item -> upload
-        from sqlalchemy import distinct
         upload_ids = [u.id for u in uploads if u.id is not None]
         confirmed_counts: Dict[int, int] = {uid: 0 for uid in upload_ids}
 
@@ -560,8 +558,8 @@ class MarketplaceService:
         max_month = max(month_ints)
 
         # Build date range spanning all months in the upload
-        from datetime import date as date_cls
         import calendar
+        from datetime import date as date_cls
         start_date = date_cls(min_year, min_month, 1)
         last_day = calendar.monthrange(max_year, max_month)[1]
         end_date = date_cls(max_year, max_month, last_day)
@@ -851,7 +849,6 @@ class MarketplaceService:
         - consolidated_revenue: soma apenas de sales com consolidated_at IS NOT NULL
         - coverage_pct: percentual consolidado
         """
-        from datetime import date as date_cls
         channel_filter = None
         if marketplace:
             channel_key = MARKETPLACE_TO_CHANNEL.get(marketplace)
@@ -864,7 +861,6 @@ class MarketplaceService:
             Sale.issue_date <= end_date,
         )
         if channel_filter:
-            from sqlalchemy import func as sa_func
             base_query = base_query.where(
                 func.trim(Sale.channel) == channel_filter  # type: ignore[attr-defined]
             )

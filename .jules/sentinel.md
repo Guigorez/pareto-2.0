@@ -1,0 +1,4 @@
+## 2024-05-14 - Fix SQL Injection in PostgreSQL search_path setting
+**Vulnerability:** SQL Injection in `get_tenant_session` and `create_company_schema` via unvalidated `schema_name` parameter interpolated directly into a `SET search_path` query.
+**Learning:** Identifiers like PostgreSQL schema names cannot be safely parameterized using standard SQL placeholders (e.g., `?` or `:name`). Therefore, when these identifiers are derived dynamically (e.g., from an API parameter or database lookup), they must be strictly validated against a known whitelist or safe pattern (regex) before being incorporated into a query string.
+**Prevention:** Always validate dynamic identifiers (like schema names, table names, or column names) using a strict regex (e.g., `^[a-zA-Z0-9_]+$`) or a definitive whitelist before using them in raw SQL queries. Created and enforced the usage of a `validate_schema_name` utility function to encapsulate this logic.

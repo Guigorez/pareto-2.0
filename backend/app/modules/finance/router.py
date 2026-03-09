@@ -1,5 +1,4 @@
 import json
-import shutil
 from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -11,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.dependencies import get_tenant_db as get_async_session
 
+from .dre_schemas import DREComparativeResponse, DREResponse
+from .dre_service import DREService
 from .models import FinancialPosting, PostingStatus, PostingType
 from .schemas import (
     Attachment,
@@ -22,8 +23,6 @@ from .schemas import (
     PostingUpdate,
 )
 from .services import CategoryService, FinanceService
-from .dre_schemas import DREResponse, DREComparativeResponse
-from .dre_service import DREService
 
 router = APIRouter()
 
@@ -198,7 +197,6 @@ async def delete_category(
     return {"message": "Category deleted successfully"}
 
 
-from app.core.deps import get_current_active_superuser
 
 # DRE Endpoints
 

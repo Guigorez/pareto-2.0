@@ -1,11 +1,10 @@
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
 from app.core.company import Company, UserCompany
+from app.core.database import get_db
 
 router = APIRouter()
 

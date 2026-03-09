@@ -1,6 +1,12 @@
 import pytest
-from app.modules.purchase.models import PurchaseOrder, PurchaseItem, ImportOperation, ImportCost
+
+from app.modules.purchase.models import (
+    ImportOperation,
+    PurchaseItem,
+    PurchaseOrder,
+)
 from app.modules.purchase.service import recalculate_order
+
 
 @pytest.mark.asyncio
 async def test_cif_waterfall_calculation(test_db):
@@ -50,7 +56,7 @@ async def test_cif_waterfall_calculation(test_db):
     await test_db.refresh(order)
     await test_db.refresh(item)
     
-    print(f"DEBUG Dump:")
+    print("DEBUG Dump:")
     print(f"Order: total_products_value={order.total_products_value}, total_cif={order.total_cif}, exchange_rate={order.exchange_rate}")
     print(f"Item: unit_fob={item.unit_fob}, total_fob={item.total_fob}, payment_exw={item.payment_exw}, customs_value={item.customs_value}, freight_di={item.freight_di}, insurance_di={item.insurance_di}")
     

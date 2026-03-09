@@ -1,7 +1,8 @@
 import json
+import time
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any, Dict, List, Tuple, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import text
 from sqlmodel import Session, select
@@ -17,8 +18,6 @@ from app.modules.sales.schemas import (
     ProductTrendPoint,
 )
 
-
-import time
 
 class AnalyticsService:
     # Simples cache em memória (TTL: 5 min)

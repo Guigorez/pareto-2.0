@@ -11,6 +11,7 @@ Architecture:
 - ERP DB: SQL Server (read-only) via ConnectorX -> Polars DataFrame
 """
 
+import re
 from typing import AsyncGenerator
 from urllib.parse import quote_plus
 
@@ -31,6 +32,21 @@ from app.core.config import settings
 # =============================================================================
 # 1. APP DATABASE - ASYNC ENGINE (CRUD Operations)
 # =============================================================================
+
+def validate_schema_name(schema_name: str) -> str:
+    """
+    Validates a PostgreSQL schema name to prevent SQL injection.
+    Schema names cannot be easily parameterized in standard SQL (like search_path).
+    This function enforces a strict whitelist.
+    """
+    if not schema_name:
+        raise ValueError("Schema name cannot be empty")
+
+    # Allow only alphanumeric characters and underscores
+    if not re.match(r"^[a-zA-Z0-9_]+$", schema_name):
+        raise ValueError(f"Invalid schema name: '{schema_name}'. Only alphanumeric characters and underscores are allowed.")
+
+    return schema_name
 
 def _get_async_database_url() -> str:
     """Convert DATABASE_URL to async-compatible format."""
@@ -100,12 +116,15 @@ async def get_tenant_session(schema_name: str) -> AsyncGenerator[AsyncSession, N
     Dependency: Yields an async session bound to a specific company schema.
     For PostgreSQL, it sets the search_path. For SQLite, it ignores it.
     """
+    # Validate the schema name to prevent SQL Injection
+    valid_schema = validate_schema_name(schema_name)
+
     async with async_session_factory() as session:
         try:
             if settings.DATABASE_URL.startswith("postgresql"):
                 from sqlalchemy import text
                 # Set the search path to the company's schema and public
-                await session.execute(text(f"SET search_path TO {schema_name}, public"))
+                await session.execute(text(f"SET search_path TO {valid_schema}, public"))
             else:
                 # SQLite fallback (no true schema separation)
                 pass
@@ -122,19 +141,21 @@ async def create_company_schema(schema_name: str):
     Creates a new schema (company scope) in PostgreSQL if it doesn't exist,
     and runs SQLModel metadata create_all specifically for that schema.
     """
+    # Validate the schema name to prevent SQL Injection
+    valid_schema = validate_schema_name(schema_name)
+
     if not settings.DATABASE_URL.startswith("postgresql"):
-        print(f"[DB] Skipping schema creation for {schema_name} (Not PostgreSQL)")
+        print(f"[DB] Skipping schema creation for {valid_schema} (Not PostgreSQL)")
         return
         
     from sqlalchemy import text
-    from sqlalchemy.schema import CreateSchema
     from sqlmodel import SQLModel
     
     async with async_engine.begin() as conn:
         # Create the schema
-        await conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {schema_name}"))
+        await conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {valid_schema}"))
         # Temporarily set search_path to the new schema to create tables there
-        await conn.execute(text(f"SET search_path TO {schema_name}"))
+        await conn.execute(text(f"SET search_path TO {valid_schema}"))
         # Create all tables (this will create them in the active schema)
         await conn.run_sync(SQLModel.metadata.create_all)
         # Reset search_path
@@ -150,9 +171,13 @@ async def init_db():
     # Import SQLModel models to register them with metadata
     from sqlmodel import SQLModel
 
-    from app.modules.auth.models import Role, RolePermission  # noqa: F401
     from app.core.company import Company, UserCompany  # noqa: F401
+    from app.modules.auth.models import Role, RolePermission  # noqa: F401
     from app.modules.config.models import AppConfig
+    from app.modules.finance.models import (  # noqa: F401
+        FinancialCategory,
+        FinancialPosting,
+    )
     from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
     from app.modules.notifications.models import Notification  # noqa: F401
     from app.modules.purchase.models import (  # noqa: F401
@@ -171,7 +196,6 @@ async def init_db():
         SaleItem,
         SmartGoal,
     )
-    from app.modules.finance.models import FinancialCategory, FinancialPosting  # noqa: F401
 
 
     async with async_engine.begin() as conn:
@@ -280,7 +304,8 @@ async def init_db():
                     # Backfill: insert distinct (company_id, category) into financial_categories
                     # then update category_id on each posting
                     if "category" in existing_finance_cols:
-                        from datetime import datetime, timezone as tz
+                        from datetime import datetime
+                        from datetime import timezone as tz
                         now_str = datetime.now(tz.utc).strftime("%Y-%m-%d %H:%M:%S")
 
                         distinct = await conn.exec_driver_sql(
@@ -433,6 +458,7 @@ async def init_db():
     # Seed Initial Config for all companies
     async with async_session_factory() as session:
         from sqlmodel import select
+
         from app.core.company import Company
         
         # Get all companies
@@ -468,7 +494,7 @@ async def _migrate_sale_items_from_json():
     Runs at startup; fast if already done (COUNT check per batch).
     """
     import json as _json
-    from datetime import datetime
+
     from app.modules.inventory.cost_overrides import get_cost_for_sku
 
     BATCH = 500

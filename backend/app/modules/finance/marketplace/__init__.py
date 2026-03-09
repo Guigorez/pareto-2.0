@@ -1,11 +1,11 @@
-from .models import MarketplaceSalesUpload, MarketplaceSalesRecord
+from .models import MarketplaceSalesRecord, MarketplaceSalesUpload
 from .schemas import (
-    MarketplaceSalesRecordSchema,
-    MarketplaceUploadResponse,
-    MarketplaceUploadListItem,
-    MarketplaceSummaryItem,
-    SegregationSummary,
     MARKETPLACE_CHOICES,
+    MarketplaceSalesRecordSchema,
+    MarketplaceSummaryItem,
+    MarketplaceUploadListItem,
+    MarketplaceUploadResponse,
+    SegregationSummary,
 )
 
 __all__ = [
