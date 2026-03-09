@@ -25,16 +25,12 @@ class MadeiraMadeiraProcessor(MarketplaceProcessor):
     marketplace_name = "MadeiraMadeira"
 
     def _read_bytes(self, file_bytes: bytes, filename: str) -> Optional[pd.DataFrame]:
-        try:
-            return pd.read_csv(
-                io.BytesIO(file_bytes),
-                encoding="iso-8859-1",
-                sep=";",
-                on_bad_lines="skip",
-                engine="python",
-            )
-        except Exception:
-            return None
+        # Tenta CSV primeiro (padrao MadeiraMadeira)
+        df = self._read_csv_bytes(file_bytes, encoding="iso-8859-1", sep=";")
+        if df is not None:
+            return df
+        # Tenta Excel como fallback
+        return self._read_excel_bytes(file_bytes)
 
     def _filter_cancelations(self) -> None:
         if "Status Cliente Entrega" in self.df.columns:
@@ -51,31 +47,27 @@ class MadeiraMadeiraProcessor(MarketplaceProcessor):
 
     def _calculate_metrics(self) -> None:
         cols_numericas = ["Valor Pedido", "Comissão", "Valor Original", "% Desconto", "Valor", "Quantidade"]
-        for col in cols_numericas:
-            if col in self.df.columns:
-                self.df[col] = pd.to_numeric(
-                    self.df[col].astype(str).str.replace(",", "."), errors="coerce"
-                ).fillna(0.0)
-            else:
-                self.df[col] = 0.0
-
-        self.df["faturamento"] = self.df["Valor"]
-        self.df["frete"] = self.df["Valor Pedido"] - self.df["Valor"]
-        self.df["comissoes"] = self.df["Comissão"]
+        # Busca faturamento vs frete
+        val_total = pd.to_numeric(self.df.get("Valor", 0), errors="coerce").fillna(0.0)
+        val_pedido = pd.to_numeric(self.df.get("Valor Pedido", 0), errors="coerce").fillna(0.0)
+        
+        self.df["faturamento"] = val_total
+        self.df["frete"] = (val_pedido - val_total).abs()
+        self.df["comissoes"] = pd.to_numeric(self.df.get("Comissão", 0), errors="coerce").fillna(0.0).abs()
         self.df["lucro_liquido"] = self.df["faturamento"] - (self.df["frete"] + self.df["comissoes"])
-        self.df["contagem_pedidos"] = self.df["Quantidade"].astype(int)
+        self.df["contagem_pedidos"] = pd.to_numeric(self.df.get("Quantidade", 0), errors="coerce").fillna(1.0).astype(int)
 
         if "Pedido" in self.df.columns:
             self.df.rename(columns={"Pedido": "Id do Pedido Unificado"}, inplace=True)
+            self.df["Id do Pedido Unificado"] = self.df["Id do Pedido Unificado"].astype(str)
 
     def _extract_dates(self) -> None:
-        if "Data Aprovação" not in self.df.columns:
+        if "Data Aprovação" in self.df.columns:
+            datas = pd.to_datetime(self.df["Data Aprovação"], dayfirst=True, errors="coerce")
+            self.df["dia"] = datas.dt.day.astype("Int64")
+            self.df["ano"] = datas.dt.year.astype("Int64")
+            self.df["mes"] = datas.dt.month.map(MESES_MAP_LOCAL).fillna("Desconhecido")
+        else:
             self.df["dia"] = pd.NA
             self.df["mes"] = "Desconhecido"
             self.df["ano"] = pd.NA
-            return
-
-        datas = pd.to_datetime(self.df["Data Aprovação"], dayfirst=True, errors="coerce")
-        self.df["dia"] = datas.dt.day.astype("Int64")
-        self.df["ano"] = datas.dt.year.astype("Int64")
-        self.df["mes"] = datas.dt.month.map(MESES_MAP_LOCAL).fillna("Desconhecido")

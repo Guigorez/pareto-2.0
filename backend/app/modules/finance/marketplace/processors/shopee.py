@@ -13,7 +13,7 @@ class ShopeeProcessor(MarketplaceProcessor):
     COLUNAS_REMOVER = [
         "Cancelar Motivo", "Status da Devolução / Reembolso", "Número de rastreamento",
         "Opção de envio", "Método de envio", "Data prevista de envio", "Tempo de Envio",
-        "Data de criação do pedido", "Nome da variação", "Peso total SKU", "Quantidade",
+        "Nome da variação", "Peso total SKU", "Quantidade",
         "Peso total do pedido", "Código do Cupom", "Indicador da Leve Mais por Menos",
         "Total descontado Cartão de Crédito", "Nome de usuário (comprador)",
         "Nome do destinatário", "Telefone", "CPF do Comprador", "Endereço de entrega",
@@ -21,10 +21,12 @@ class ShopeeProcessor(MarketplaceProcessor):
     ]
 
     def _read_bytes(self, file_bytes: bytes, filename: str) -> Optional[pd.DataFrame]:
-        try:
-            return pd.read_excel(io.BytesIO(file_bytes), sheet_name=0, header=0, engine="openpyxl")
-        except Exception:
-            return None
+        # Tenta Excel primeiro
+        df = self._read_excel_bytes(file_bytes)
+        if df is not None:
+            return df
+        # Tenta CSV se falhar
+        return self._read_csv_bytes(file_bytes)
 
     def _filter_cancelations(self) -> None:
         if "Status do pedido" in self.df.columns:
@@ -51,13 +53,14 @@ class ShopeeProcessor(MarketplaceProcessor):
             "Taxa de comissão", "Taxa de comissão bruta", "Net Commission Fee",
             "Taxa de serviço", "Taxa de serviço bruta", "Taxa de serviço líquida",
             "Total global", "Reembolso Shopee", "Número de produtos pedidos",
+            "Preço acordado"
         ]
         for col in colunas_numericas:
             self._clean_numeric_col(col)
 
         def _get_abs(col: str) -> pd.Series:
             if col in self.df.columns:
-                return pd.to_numeric(self.df[col], errors="coerce").fillna(0).abs()
+                return pd.to_numeric(self.df[col].astype(object), errors="coerce").fillna(0).abs()
             return pd.Series(0.0, index=self.df.index)
 
         val_frete = pd.to_numeric(self.df.get("Valor estimado do frete", 0), errors="coerce").fillna(0)
@@ -65,20 +68,11 @@ class ShopeeProcessor(MarketplaceProcessor):
         self.df["frete"] = (val_frete - desc_frete).fillna(0.0)
 
         taxa_transacao = _get_abs("Taxa de transação")
-
-        # Commission: prefer net fee column when available; fall back to gross
-        # Old format: "Taxa de comissão" (net) + "Taxa de comissão bruta" (gross, avoid double-count)
-        # New format: "Net Commission Fee" (net) + "Taxa de comissão bruta" (gross, avoid double-count)
-        net_comissao_old = _get_abs("Taxa de comissão")
-        net_comissao_new = _get_abs("Net Commission Fee")
-        bruta_comissao = _get_abs("Taxa de comissão bruta")
-        # Use whichever net column is populated; if neither, fall back to gross
-        net_comissao = net_comissao_new if net_comissao_new.sum() > 0 else net_comissao_old
-        if net_comissao.sum() > 0:
-            taxa_comissao = net_comissao
-        else:
-            taxa_comissao = bruta_comissao
-
+        
+        # Lógica sincronizada com a versão mais atual (AnimoShop - Python)
+        # Soma as variações de nomes de colunas que a Shopee usa/usou
+        taxa_comissao = _get_abs("Taxa de comissão") + _get_abs("Taxa de comissão bruta") + _get_abs("Net Commission Fee")
+        
         taxa_servico = _get_abs("Taxa de serviço") + _get_abs("Taxa de serviço bruta")
         if _get_abs("Taxa de serviço bruta").sum() == 0:
             taxa_servico = taxa_servico + _get_abs("Taxa de serviço líquida")
@@ -124,7 +118,18 @@ class ShopeeProcessor(MarketplaceProcessor):
                 self.df = self.df.groupby("Id do Pedido Unificado", as_index=False).agg(agg_dict)
 
     def _extract_dates(self) -> None:
-        if "Hora do pagamento do pedido" not in self.df.columns:
+        # Colunas possiveis de data na Shopee
+        colunas_data = [
+            "Hora do pagamento do pedido", 
+            "Data de criação do pedido",
+            "Data do pedido",
+            "Order Paid Time",
+            "Order Creation Time"
+        ]
+        
+        col_encontrada = next((c for c in colunas_data if c in self.df.columns), None)
+        
+        if not col_encontrada:
             self.df["dia"] = pd.NA
             self.df["mes"] = "Desconhecido"
             self.df["ano"] = pd.NA
@@ -132,13 +137,17 @@ class ShopeeProcessor(MarketplaceProcessor):
 
         def _parse(x: object) -> pd.Timestamp:
             s = str(x).strip()
-            if not s or s == "-":
+            if not s or s == "-" or s.lower() == "nan":
                 return pd.NaT
-            if s[:4].isdigit() and "-" in s[:5]:
-                return pd.to_datetime(s, errors="coerce")
+            # Tenta formatos padroes do pandas primeiro (ISO)
+            ts = pd.to_datetime(s, errors="coerce")
+            if pd.notna(ts):
+                return ts
+            # Tenta formato brasileiro com /
             return pd.to_datetime(s, dayfirst=True, errors="coerce")
 
-        datas = self.df["Hora do pagamento do pedido"].apply(_parse)
+        datas = self.df[col_encontrada].astype(object).apply(_parse)
+        
         if datas.notna().any():
             self.df["dia"] = datas.dt.day.astype("Int64")
             self.df["ano"] = datas.dt.year.astype("Int64")
@@ -147,3 +156,7 @@ class ShopeeProcessor(MarketplaceProcessor):
             self.df["dia"] = pd.NA
             self.df["mes"] = "Desconhecido"
             self.df["ano"] = pd.NA
+
+        # Remove as colunas de data originais agora que ja extraimos
+        cols_to_drop = [c for c in colunas_data if c in self.df.columns]
+        self.df.drop(columns=cols_to_drop, inplace=True, errors="ignore")

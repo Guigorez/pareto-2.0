@@ -46,8 +46,8 @@ class MarketplaceProcessor(ABC):
         self._filter_cancelations()
         self._standardize_product_name()
         self._custom_preprocessing()
-        self._calculate_metrics()
         self._extract_dates()
+        self._calculate_metrics()
 
         # Arredondamento final
         for col in ["faturamento", "frete", "comissoes", "lucro_liquido"]:
@@ -102,8 +102,10 @@ class MarketplaceProcessor(ABC):
             self.df[col_name] = 0.0
             return
 
+        # Força cast para object antes de tratar strings para evitar conflitos de dtypes do pandas 3.0 (Arrow)
         s = (
             self.df[col_name]
+            .astype(object)
             .astype(str)
             .str.replace("R$", "", regex=False)
             .str.replace(" ", "", regex=False)
@@ -114,10 +116,12 @@ class MarketplaceProcessor(ABC):
         s_br = s[mask_comma].str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
         s_us = s[~mask_comma]
 
-        self.df.loc[mask_comma, col_name] = s_br
-        self.df.loc[~mask_comma, col_name] = s_us
-
-        self.df[col_name] = pd.to_numeric(self.df[col_name], errors="coerce").fillna(0.0)
+        # Criamos um Series temporario para o resultado numerico
+        numeric_series = pd.Series(0.0, index=self.df.index)
+        numeric_series[mask_comma] = pd.to_numeric(s_br, errors="coerce")
+        numeric_series[~mask_comma] = pd.to_numeric(s_us, errors="coerce")
+        
+        self.df[col_name] = numeric_series.fillna(0.0)
 
     def _standardize_product_name(self) -> None:
         """Garante que a coluna de produto se chame 'Produto'."""

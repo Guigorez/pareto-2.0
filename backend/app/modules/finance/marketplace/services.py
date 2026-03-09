@@ -5,12 +5,12 @@ AnimoShop/Novoon, persiste no PostgreSQL e retorna os schemas de resposta.
 """
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Dict, List, Optional
 
 import pandas as pd
-from sqlalchemy import func
+from sqlalchemy import func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import desc, select
 
@@ -571,12 +571,27 @@ class MarketplaceService:
             channel_key,
             f"{channel_key} ANIMO SHOP",
             channel_key.title(),
+            channel_key.upper(),
+            f"{channel_key.upper()} ANIMO SHOP",
         ]
+        # Collect all order IDs from upload to bypass date filter for exact matches
+        all_order_ids = {r.order_id for r in records if r.order_id}
+        if marketplace == "magalu":
+            all_order_ids.update({r.replace("LU-", "") for r in all_order_ids if r})
+
+        # Load Sales primarily by marketplace_order_id (SEUPEDIDO).
+        # We use a broad date range fallback (+/- 45 days) to identify ERP sales that 
+        # were NOT in the spreadsheet (unmatched) for the target period.
         sales_result = await session.execute(
             select(Sale).where(
                 Sale.company_id == company_id,
-                Sale.issue_date >= start_date,
-                Sale.issue_date <= end_date,
+                or_(
+                    Sale.marketplace_order_id.in_(list(all_order_ids)),
+                    and_(
+                        Sale.issue_date >= start_date - timedelta(days=45),
+                        Sale.issue_date <= end_date + timedelta(days=45)
+                    )
+                ),
                 func.trim(Sale.channel).in_(channel_variants),  # type: ignore[attr-defined]
             )
         )

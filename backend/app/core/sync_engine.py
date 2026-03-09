@@ -254,7 +254,7 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
     )
     SELECT
         p.PEDIDO as erp_order_id,
-        CAST(p.DATA as DATE) as issue_date,
+        CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) as issue_date,
         COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
         ISNULL(p.STATUS, 'Indefinido') as status,
         totals.total_value,
@@ -295,7 +295,7 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
         LEFT JOIN CostBase c2 ON i2.CODID = c2.MATERIAL_ID
         WHERE i2.PEDIDO = p.PEDIDO
     ) totals
-    WHERE CAST(p.DATA as DATE) BETWEEN '{start_str}' AND '{end_str}'
+    WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_str}' AND '{end_str}'
     {cancel_filter}
     """
 
@@ -414,6 +414,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                     INSERT INTO sales (company_id, erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, marketplace_order_id, synced_at)
                     VALUES (:company_id, :erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :marketplace_order_id, :synced_at)
                     ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
+                        issue_date = :issue_date,
                         total_value = :total_value,
                         total_cost = :total_cost,
                         status = :status,
@@ -426,9 +427,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                         freight_value = :freight_value,
                         marketplace_order_id = COALESCE(:marketplace_order_id, sales.marketplace_order_id),
                         synced_at = :synced_at
-                """),
-                batch_params
-            )
+                """),batch_params)
 
             # Fetch the sale IDs just upserted so we can upsert sale_items
             erp_ids = [p["erp_order_id"] for p in batch_params]

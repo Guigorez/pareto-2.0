@@ -35,7 +35,7 @@ async def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase
     query = f"""
         SELECT
             p.PEDIDO as order_id,
-            p.DATA as date,
+            COALESCE(p.DTAPROVACAO, p.DATA) as date,
             COALESCE(e.ORIGEM_NOME, 'Loja Física/Outros') as channel,
             ISNULL(p.STATUS, 'Indefinido') as status,
             SUM(i.QUANT * i.VLR_UNIT) as total_value,
@@ -43,9 +43,9 @@ async def get_sales_by_period(start_date: date, end_date: date) -> List[SaleBase
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
-        GROUP BY p.PEDIDO, p.DATA, e.ORIGEM_NOME, p.STATUS
+        GROUP BY p.PEDIDO, COALESCE(p.DTAPROVACAO, p.DATA), e.ORIGEM_NOME, p.STATUS
         ORDER BY p.DATA DESC
     """
     
@@ -102,7 +102,7 @@ async def get_product_performance(start_date: date, end_date: date, limit: Optio
             SUM(i.QUANT * i.VLR_UNIT) as total_revenue
         FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
-        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY i.CODID
         ORDER BY total_revenue DESC
@@ -141,13 +141,13 @@ async def get_daily_sales_for_forecast() -> pl.DataFrame:
     """
     query = """
         SELECT
-            CAST(p.DATA as DATE) as date,
+            CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) as date,
             SUM(i.QUANT * i.VLR_UNIT) as total_value
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         WHERE ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
-          AND p.DATA IS NOT NULL
-        GROUP BY CAST(p.DATA as DATE)
+          AND (p.DTAPROVACAO IS NOT NULL OR p.DATA IS NOT NULL)
+        GROUP BY CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE)
         ORDER BY date
     """
     
@@ -170,7 +170,7 @@ async def get_raw_sales_year(year: int) -> List[dict]:
     query = f"""
         SELECT
             p.PEDIDO as order_id,
-            p.DATA as date,
+            COALESCE(p.DTAPROVACAO, p.DATA) as date,
             COALESCE(e.ORIGEM_NOME, 'Outros') as channel,
             ISNULL(p.STATUS, 'Indefinido') as status,
             i.CODID as item_code,
@@ -193,7 +193,7 @@ async def get_raw_sales_year(year: int) -> List[dict]:
             FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
             GROUP BY MATERIAL_ID
         ) est ON i.CODID = est.MATERIAL_ID
-        WHERE YEAR(CAST(p.DATA as DATE)) = {year}
+        WHERE YEAR(CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE)) = {year}
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         ORDER BY p.PEDIDO
     """
@@ -268,7 +268,7 @@ async def get_sales_summary_polars(start_date: date, end_date: date) -> dict:
             SUM(i.QUANT * i.VLR_UNIT) as order_value
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
-        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY p.PEDIDO
     """
@@ -309,7 +309,7 @@ async def get_channel_breakdown_polars(start_date: date, end_date: date) -> pl.D
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        WHERE CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY e.ORIGEM_NOME
         ORDER BY total_value DESC
@@ -336,7 +336,7 @@ def get_product_channel_performance(sku: str, start_date: date, end_date: date) 
         JOIN dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK) ON i.PEDIDO = p.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
         WHERE LTRIM(RTRIM(i.CODID)) = '{sku}'
-          AND CAST(p.DATA as DATE) BETWEEN '{start_date}' AND '{end_date}'
+          AND CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) BETWEEN '{start_date}' AND '{end_date}'
           AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
         GROUP BY e.ORIGEM_NOME
         ORDER BY total_revenue DESC

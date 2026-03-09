@@ -39,7 +39,7 @@ class AmazonProcessor(MarketplaceProcessor):
     marketplace_name = "Amazon"
 
     def _read_bytes(self, file_bytes: bytes, filename: str) -> Optional[pd.DataFrame]:
-        """Leitura customizada Amazon: detecta linha de header nos metadados."""
+        """Leitura customizada Amazon: detecta linha de header nos metadados e limpa quotes."""
         try:
             text = file_bytes.decode("utf-8", errors="ignore")
             lines = text.splitlines()
@@ -52,19 +52,28 @@ class AmazonProcessor(MarketplaceProcessor):
                     break
 
             if header_idx == -1:
-                # Fallback: tenta CSV simples
-                return pd.read_csv(io.BytesIO(file_bytes), encoding="utf-8", engine="python", on_bad_lines="skip")
+                return self._read_csv_bytes(file_bytes)
 
-            # Reinicia leitura a partir do header_idx usando o motor do pandas para lidar com quotes
-            # Usamos engine="python" porque o separador e quotes podem ser complexos
-            return pd.read_csv(
-                io.BytesIO(file_bytes),
-                skiprows=header_idx,
-                encoding="utf-8",
-                engine="python",
-                on_bad_lines="skip",
-                quotechar='"'
+            # Limpeza de quotes duplicados comuns na Amazon
+            cleaned_lines = []
+            for line in lines[header_idx:]:
+                line = line.strip().rstrip(';')
+                if line.startswith('"') and line.endswith('"'):
+                    line = line[1:-1]
+                line = line.replace('""', '"')
+                cleaned_lines.append(line)
+
+            csv_data = "\n".join(cleaned_lines)
+            df = pd.read_csv(
+                io.StringIO(csv_data),
+                sep=',',
+                quotechar='"',
+                engine='python',
+                on_bad_lines='skip'
             )
+            # Limpa quotes residuais nos nomes das colunas
+            df.columns = [c.replace('"', '').strip() for c in df.columns]
+            return df
         except Exception:
             return None
 
@@ -105,11 +114,16 @@ class AmazonProcessor(MarketplaceProcessor):
             # Regex fallback: "3 de dez. de 2025"
             regex_data = r"(\d{1,2})\s+de\s+([a-zA-ZçÇ]+)\.?\s+de\s+(\d{4})"
             extracted = self.df["data/hora"].astype(str).str.lower().str.extract(regex_data)
-            if not extracted.empty:
-                self.df["dia"] = pd.to_numeric(extracted[0], errors="coerce").astype("Int64")
-                self.df["ano"] = pd.to_numeric(extracted[2], errors="coerce").astype("Int64")
-                mes_raw = extracted[1].str.replace(".", "", regex=False).str.strip()
+            if not extracted.empty and 0 in extracted.columns:
+                self.df["dia"] = pd.to_numeric(extracted[0].astype(object), errors="coerce").astype("Int64")
+                self.df["ano"] = pd.to_numeric(extracted[2].astype(object), errors="coerce").astype("Int64")
+                mes_raw = extracted[1].astype(str).str.replace(".", "", regex=False).str.strip()
                 self.df["mes"] = mes_raw.map(MESES_ABBR).fillna("Desconhecido")
+                
+                # Fallback para nomes curtos se Desconhecido
+                mask_desc = self.df["mes"] == "Desconhecido"
+                if mask_desc.any():
+                    self.df.loc[mask_desc, "mes"] = mes_raw[mask_desc].str[:3].map(MESES_ABBR).fillna("Desconhecido")
             else:
                 self.df["dia"] = pd.NA
                 self.df["mes"] = "Desconhecido"

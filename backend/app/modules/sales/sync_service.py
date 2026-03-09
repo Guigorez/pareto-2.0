@@ -60,6 +60,7 @@ class SyncService:
 
                 if existing:
                     # Update fields
+                    existing.issue_date = sale_data["issue_date"]
                     existing.total_value = sale_data["total_value"]
                     existing.total_cost = sale_data.get("total_cost", 0.0)
                     existing.status = sale_data["status"]

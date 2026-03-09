@@ -39,10 +39,12 @@ class MercadoLivreProcessor(MarketplaceProcessor):
     marketplace_name = "Mercado Livre"
 
     def _read_bytes(self, file_bytes: bytes, filename: str) -> Optional[pd.DataFrame]:
-        try:
-            return pd.read_excel(io.BytesIO(file_bytes), sheet_name=0, header=5, engine="openpyxl")
-        except Exception:
-            return None
+        # Tenta Excel primeiro (ML costuma ter header na linha 5)
+        df = self._read_excel_bytes(file_bytes, header=5)
+        if df is not None:
+            return df
+        # Tenta CSV se falhar
+        return self._read_csv_bytes(file_bytes)
 
     def _filter_cancelations(self) -> None:
         if "Estado" in self.df.columns:
@@ -88,11 +90,11 @@ class MercadoLivreProcessor(MarketplaceProcessor):
         )
         if "contagem_pedidos" in self.df.columns:
             self.df["contagem_pedidos"] = (
-                pd.to_numeric(self.df["contagem_pedidos"], errors="coerce").fillna(1).astype(int)
+                pd.to_numeric(self.df["contagem_pedidos"].astype(object), errors="coerce").fillna(1).astype(int)
             )
         if "Id do Pedido Unificado" in self.df.columns:
             self.df["Id do Pedido Unificado"] = pd.to_numeric(
-                self.df["Id do Pedido Unificado"], errors="coerce"
+                self.df["Id do Pedido Unificado"].astype(object), errors="coerce"
             ).astype("Int64")
 
         # Agregação por ID do pedido
@@ -120,26 +122,30 @@ class MercadoLivreProcessor(MarketplaceProcessor):
             self.df["ano"] = pd.NA
             return
 
+        # Regex robusto: "12 de dezembro de 2025" ou "12 de dez de 2025"
         regex_data = r"(\d+)\s+de\s+([a-zA-ZçÇ]+)\s+de\s+(\d{4})"
         datas_regex = self.df["Data da venda"].astype(str).str.lower().str.extract(regex_data)
-        self.df["dia"] = pd.to_numeric(datas_regex[0], errors="coerce").astype("Int64")
-        self.df["ano"] = pd.to_numeric(datas_regex[2], errors="coerce").astype("Int64")
-        mes_raw = datas_regex[1].str.strip()
-        self.df["mes"] = mes_raw.map(MESES_REGEX).fillna("Desconhecido")
+        
+        if not datas_regex.empty and 0 in datas_regex.columns:
+            self.df["dia"] = pd.to_numeric(datas_regex[0].astype(object), errors="coerce").astype("Int64")
+            self.df["ano"] = pd.to_numeric(datas_regex[2].astype(object), errors="coerce").astype("Int64")
+            
+            mes_raw = datas_regex[1].astype(str).str.strip()
+            self.df["mes"] = mes_raw.map(MESES_REGEX).fillna("Desconhecido")
+            
+            # Fallback para nomes curtos (dez -> Dezembro)
+            mask_desc = self.df["mes"] == "Desconhecido"
+            if mask_desc.any():
+                self.df.loc[mask_desc, "mes"] = (
+                    mes_raw[mask_desc].str[:3].map(lambda x: MESES_REGEX.get(x, "Desconhecido"))
+                )
 
-        # Fallback para nomes curtos (dez -> Dezembro)
-        mask_desc = self.df["mes"] == "Desconhecido"
-        if mask_desc.any():
-            self.df.loc[mask_desc, "mes"] = (
-                mes_raw[mask_desc].str[:3].map(lambda x: MESES_REGEX.get(x, "Desconhecido"))
-            )
-
-        # Fallback para DD/MM/YYYY
-        mask_fail = self.df["mes"] == "Desconhecido"
+        # Fallback para DD/MM/YYYY se ainda houver Desconhecido ou falhou regex
+        mask_fail = (self.df["mes"] == "Desconhecido") | (self.df["dia"].isna())
         if mask_fail.any():
             def _parse(x: object) -> pd.Timestamp:
                 s = str(x).strip()
-                if not s or s == "-":
+                if not s or s == "-" or s.lower() == "nan":
                     return pd.NaT
                 if s[:4].isdigit() and "-" in s[:5]:
                     return pd.to_datetime(s, errors="coerce")
