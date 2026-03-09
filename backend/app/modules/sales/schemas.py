@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import List, Optional
+from typing import List, Optional, Union
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -205,22 +205,31 @@ class ProductMarginAnalysis(BaseModel):
 class AdSpendCreate(BaseModel):
     product_sku: str
     channel: str
-    spend_date: date
+    spend_date: Union[date, str]
     budget: float
     spent: float
+    orders_with_ads: int = 0
+    total_orders: int = 0
+    marketplace: Optional[str] = None
 
 
 class AdSpendWeeklyCreate(BaseModel):
     product_sku: str
     channel: str
-    week_start_date: date  # Should be a Monday
+    week_start_date: Union[date, str]  # Should be a Monday
     weekly_budget: float
+    orders_with_ads: Optional[int] = None  # Optional: if provided, applied to each day
+    total_orders: Optional[int] = None
 
 
 class AdSpendDailyGrid(BaseModel):
     date: date
     budget: float
     spent: float
+    orders_with_ads: int = 0
+    total_orders: int = 0
+    acos: Optional[float] = None
+    tacos: Optional[float] = None
 
 
 class AdSpendWeeklyGrid(BaseModel):
@@ -230,6 +239,8 @@ class AdSpendWeeklyGrid(BaseModel):
     week_start_date: date
     weekly_budget: float
     weekly_spent: float
+    total_orders_with_ads: int = 0
+    total_orders: int = 0
     days: List[AdSpendDailyGrid]
 
 
@@ -244,6 +255,9 @@ class AdSpendResponse(BaseModel):
     spend_date: date
     budget: float
     spent: float
+    orders_with_ads: int = 0
+    total_orders: int = 0
+    marketplace: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
 

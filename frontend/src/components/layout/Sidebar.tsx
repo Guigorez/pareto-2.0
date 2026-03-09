@@ -35,7 +35,8 @@ import {
     Wallet,
     Calculator,
     TrendingUp,
-    Megaphone
+    Megaphone,
+    Store,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useUserContext } from "@/context/UserContext"
@@ -87,6 +88,7 @@ const navGroups = [
             { label: "Dashboard", href: "/finance", icon: PieChart },
             { label: "DRE (P&L)", href: "/finance/dre", icon: ArrowDownRight }, // Changed icon to distinguish
             { label: "Lançamentos", href: "/finance/postings", icon: Wallet },
+            { label: "Marketplaces", href: "/finance/marketplace", icon: Store },
         ]
     },
 ]

@@ -8,9 +8,10 @@ Provides API endpoints for:
 """
 
 import time
+from datetime import date
 from typing import Literal, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from app.core.context import company_context
 
 from pydantic import BaseModel
@@ -64,6 +65,45 @@ async def trigger_sync(
         "triggered_by": "dev_button"
     }
 
+
+@router.post("/resync-range")
+async def resync_range(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    start_date: date = Query(..., description="Data inicial (ex: 2024-01-01)"),
+    end_date: date = Query(..., description="Data final (ex: 2025-12-31)"),
+):
+    """
+    Re-sync vendas de um intervalo de datas usando o sync engine novo.
+    Popula marketplace_order_id a partir da coluna INTEGRACAO do ERP.
+    """
+    from app.core.sync_engine import sync_sales_range
+
+    if start_date > end_date:
+        raise HTTPException(status_code=400, detail="start_date deve ser anterior ou igual a end_date")
+
+    max_days = 365 * 3
+    if (end_date - start_date).days > max_days:
+        raise HTTPException(status_code=400, detail=f"Intervalo máximo permitido: {max_days} dias")
+
+    company = request.state.company
+    company_id = company["id"]
+
+    async def sync_wrapper():
+        token = company_context.set(company)
+        try:
+            await sync_sales_range(company_id, start_date, end_date)
+        finally:
+            company_context.reset(token)
+
+    background_tasks.add_task(sync_wrapper)
+
+    return {
+        "message": f"Re-sync em fila: {start_date} até {end_date}",
+        "status": "queued",
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
+    }
 
 
 @router.get("/status", response_model=SyncStatusResponse)

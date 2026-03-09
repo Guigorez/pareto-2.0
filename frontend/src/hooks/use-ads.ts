@@ -8,6 +8,9 @@ export interface AdSpendEntry {
     spend_date: string
     budget: number
     spent: number
+    orders_with_ads: number
+    total_orders: number
+    marketplace?: string
 }
 
 export interface AdsDashboardKPIs {
@@ -39,6 +42,10 @@ export interface AdSpendDailyGrid {
     date: string
     budget: number
     spent: number
+    orders_with_ads: number
+    total_orders: number
+    acos?: number
+    tacos?: number
 }
 
 export interface AdSpendWeeklyGrid {
@@ -48,6 +55,8 @@ export interface AdSpendWeeklyGrid {
     week_start_date: string
     weekly_budget: number
     weekly_spent: number
+    total_orders_with_ads: number
+    total_orders: number
     days: AdSpendDailyGrid[]
 }
 
@@ -56,6 +65,8 @@ export interface AdSpendWeeklyCreate {
     channel: string
     week_start_date: string
     weekly_budget: number
+    orders_with_ads?: number
+    total_orders?: number
 }
 
 interface AdsFilters {
@@ -142,11 +153,13 @@ export function useDeleteAdSpend() {
     })
 }
 
-export function useAdsWeeklyGrid(weekStartDate: string) {
+export function useAdsWeeklyGrid(weekStartDate: string, productSku?: string) {
     return useQuery({
-        queryKey: ['ads-weekly-grid', weekStartDate],
+        queryKey: ['ads-weekly-grid', weekStartDate, productSku],
         queryFn: async () => {
-            const { data } = await api.get<AdSpendWeeklyGrid[]>(`/ads/spend/weekly-grid?week_start_date=${weekStartDate}`)
+            const params = new URLSearchParams({ week_start_date: weekStartDate })
+            if (productSku) params.append('product_sku', productSku)
+            const { data } = await api.get<AdSpendWeeklyGrid[]>(`/ads/spend/weekly-grid?${params.toString()}`)
             return data
         },
     })
@@ -174,7 +187,11 @@ export function useDeleteAdsWeekly() {
 
     return useMutation({
         mutationFn: async (params: { product_sku: string; channel: string; week_start_date: string }) => {
-            const query = new URLSearchParams(params).toString()
+            const cleanParams = {
+                ...params,
+                product_sku: params.product_sku.trim(),
+            }
+            const query = new URLSearchParams(cleanParams).toString()
             await api.delete(`/ads/spend/weekly?${query}`)
         },
         onSuccess: () => {

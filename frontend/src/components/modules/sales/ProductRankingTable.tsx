@@ -83,8 +83,6 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                         {products.map((product, index) => {
                             // Use real SKU if available, else mock
                             const skuDisplay = product.product_sku || `SKU-${1000 + index * 45 + 23}`;
-                            const isRising = index % 2 === 0;
-                            const trendValue = Math.floor(Math.random() * 15) + 2;
                             const currentKey = product.product_sku || product.product_name;
                             const isExpanded = expandedKey === currentKey;
 
@@ -128,12 +126,6 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                                 <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                                                     {skuDisplay}
                                                 </span>
-                                                {index < 3 && (
-                                                    <span className={`flex items-center text-[10px] font-medium ${isRising ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                                        {isRising ? <TrendingUp className="h-3 w-3 mr-0.5" /> : <TrendingUp className="h-3 w-3 mr-0.5 rotate-180" />}
-                                                        {trendValue}%
-                                                    </span>
-                                                )}
                                             </div>
                                         </TableCell>
                                         <TableCell className="text-center font-medium text-slate-700 dark:text-slate-300 text-sm py-4">

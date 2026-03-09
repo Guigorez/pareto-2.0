@@ -221,7 +221,7 @@ function MarginCard({ value }: { value: number }) {
             <div className="relative z-10 flex justify-between items-start mb-4">
                 <div>
                     <p className={cn("text-xs font-bold uppercase tracking-wider mb-1", theme.headerText)}>Margem Líquida</p>
-                    <h3 className={cn("text-3xl font-extrabold", textColor)}>{value.toFixed(1)}%</h3>
+                    <h3 className={cn("text-3xl font-extrabold", textColor)}>{value.toFixed(2)}%</h3>
                 </div>
                 <div className={cn("p-2 rounded-lg flex items-center justify-center", theme.iconBg, theme.iconColor)}>
                     <Verified className="w-5 h-5" />

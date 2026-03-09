@@ -134,6 +134,7 @@ async def add_process_time_header(request: Request, call_next):
 # --- ROUTERS ---
 
 from app.modules.assistant.router import router as assistant_router
+from app.modules.finance.marketplace.router import router as marketplace_router
 from app.modules.auth.router_roles import router as roles_router
 from app.modules.config.router import router as config_router
 from app.modules.finance.router import router as finance_router
@@ -160,6 +161,7 @@ app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags
 app.include_router(inventory_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory"])
 app.include_router(inventory_sync_router, prefix=f"{settings.API_V1_STR}/inventory/sync", tags=["Inventory Sync"])
 app.include_router(finance_router, prefix=f"{settings.API_V1_STR}/finance", tags=["Finance"])
+app.include_router(marketplace_router, prefix=f"{settings.API_V1_STR}/finance/marketplace", tags=["Finance Marketplace"])
 app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"])
 app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
@@ -181,6 +183,7 @@ app.include_router(ads_router, prefix=f"{settings.API_V1_STR}/ads", tags=["ADS /
 app.include_router(repurchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Repurchase suggestions"])
 app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory Analytics"])
 
+# Force reload to apply router changes
 @app.get("/")
 async def root():
     return {

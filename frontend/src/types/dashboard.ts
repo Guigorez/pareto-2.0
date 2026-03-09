@@ -23,6 +23,7 @@ export interface ProductChannelStats {
     orders_count: number
     items_sold: number
     total_revenue: number
+    margin_percent?: number
 }
 
 export interface ProductPerformance {

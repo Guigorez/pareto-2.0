@@ -1,10 +1,12 @@
 from datetime import date, datetime, timedelta
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Union
 from collections import defaultdict
 
 from sqlmodel import Session, select, and_
+from sqlalchemy import func
+import json
 
-from app.modules.sales.models import AdSpend, Sale
+from app.modules.sales.models import AdSpend, Sale, SaleItem
 from app.modules.sales.schemas import (
     AdSpendCreate,
     AdSpendResponse,
@@ -20,55 +22,176 @@ from app.modules.sales.analytics_service import AnalyticsService
 class AdsService:
 
     @staticmethod
-    def upsert_batch(session: Session, entries: List[AdSpendCreate]) -> List[AdSpendResponse]:
+    def upsert_batch(session: Session, company_id: int, entries: List[AdSpendCreate]) -> List[AdSpendResponse]:
         results = []
         for entry in entries:
+            # Ensure spend_date is a date object (SQLite requirement)
+            d = entry.spend_date
+            if isinstance(d, str):
+                d = date.fromisoformat(d[:10])
+
             existing = session.execute(
                 select(AdSpend).where(
                     and_(
+                        AdSpend.company_id == company_id,
                         AdSpend.product_sku == entry.product_sku,
-                        AdSpend.channel == entry.channel.upper(),
-                        AdSpend.spend_date == entry.spend_date,
+                        AdSpend.spend_date == d,
+                        AdSpend.channel == "GLOBAL"
                     )
                 )
             ).scalar_one_or_none()
 
+            # Force channel to GLOBAL
+            channel = "GLOBAL"
+            marketplace = entry.marketplace.upper() if entry.marketplace else None
+            
             if existing:
                 existing.budget = entry.budget
-                existing.spent = entry.spent
+                existing.channel = channel
+                existing.marketplace = marketplace
                 existing.updated_at = datetime.utcnow()
+                # Partial update: preserve existing non-zero value when the incoming
+                # field is 0 (i.e. the user edited one field but not the other).
+                # This prevents "Valor Gasto" from zeroing out "ADS" and vice-versa.
+                if entry.spent > 0:
+                    existing.spent = entry.spent
+                if entry.orders_with_ads > 0:
+                    existing.orders_with_ads = entry.orders_with_ads
+                if entry.total_orders > 0:
+                    existing.total_orders = entry.total_orders
                 session.add(existing)
                 results.append(existing)
             else:
                 new_record = AdSpend(
+                    company_id=company_id,
                     product_sku=entry.product_sku,
-                    channel=entry.channel.upper(),
-                    spend_date=entry.spend_date,
+                    channel=channel,
+                    spend_date=d,
                     budget=entry.budget,
                     spent=entry.spent,
+                    orders_with_ads=entry.orders_with_ads,
+                    total_orders=entry.total_orders,
+                    marketplace=marketplace,
                 )
                 session.add(new_record)
                 session.flush()
                 results.append(new_record)
+            
+            # Apply ads cost to sales if orders_with_ads > 0
+            if entry.orders_with_ads > 0 and entry.spent > 0:
+                AdsService.apply_ads_to_sales(
+                    session, company_id, entry.product_sku, d,
+                    entry.spent, entry.orders_with_ads
+                )
 
         session.commit()
         return [AdSpendResponse.model_validate(r) for r in results]
 
     @staticmethod
+    def apply_ads_to_sales(
+        session: Session,
+        company_id: int,
+        product_sku: str,
+        spend_date: date,
+        spent: float,
+        orders_with_ads: int
+    ) -> int:
+        """
+        Distributes ads cost equally among orders that came from ads.
+        Only applies to Sales where the primary product matches product_sku.
+        Uses Inventory mapping for material_id -> SKU translation.
+        """
+        if isinstance(spend_date, str):
+            spend_date = date.fromisoformat(spend_date[:10])
+
+        from app.modules.inventory.models import Inventory
+
+        # 1. Setup SKU mapping (copy logic from get_weekly_grid)
+        # We need to know which material_id corresponds to this SKU
+        target_sku = product_sku.strip()
+        inv_row = session.execute(
+            select(Inventory.material_id).where(
+                Inventory.company_id == company_id,
+                func.trim(Inventory.sku) == target_sku
+            )
+        ).scalar_one_or_none()
+        
+        target_mat_id = str(inv_row) if inv_row is not None else None
+
+        # 2. Find Sales for this company on this specific date (optimized query)
+        # Filter by date directly in the database to avoid fetching ALL sales
+        sales_query = select(Sale).where(
+            Sale.company_id == company_id,
+            Sale.issue_date == spend_date,
+            Sale.items_count > 0,
+        )
+        sales = session.execute(sales_query).scalars().all()
+        
+        if not sales:
+            return 0
+        
+        # 3. First, RESET real_ads_cost for ALL sales containing this product on this day
+        # This prevents duplication if the user updates the spend values
+        for sale in sales:
+            has_product = False
+            items = AnalyticsService._parse_sale_items(sale)
+            for item in items:
+                code_str = str(item.get("code") or "").strip()
+                # Match by SKU directly or by translated material_id
+                if code_str == target_sku or (target_mat_id and code_str == target_mat_id):
+                    has_product = True
+                    break
+            
+            if has_product:
+                sale.real_ads_cost = 0.0
+                session.add(sale)
+
+        # 4. Find matching sales to distribute cost
+        matching_sales = []
+        for sale in sales:
+            items = AnalyticsService._parse_sale_items(sale)
+            for item in items:
+                code_str = str(item.get("code") or "").strip()
+                if code_str == target_sku or (target_mat_id and code_str == target_mat_id):
+                    matching_sales.append(sale.id)
+                    break
+        
+        if not matching_sales or orders_with_ads <= 0:
+            return 0
+            
+        # 5. Distribute spent equally among matching sales
+        cost_per_order = spent / orders_with_ads
+        consolidated_at = datetime.utcnow()
+        
+        updated_count = 0
+        # Apply to up to orders_with_ads sales
+        for sale_id in matching_sales[:orders_with_ads]:
+            sale = session.get(Sale, sale_id)
+            if sale:
+                sale.real_ads_cost = cost_per_order
+                sale.ads_consolidated_at = consolidated_at
+                session.add(sale)
+                updated_count += 1
+        
+        return updated_count
+
+    @staticmethod
     def get_spend_list(
         session: Session,
+        company_id: int,
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
         product_sku: Optional[str] = None,
         channel: Optional[str] = None,
     ) -> List[AdSpendResponse]:
-        query = select(AdSpend)
+        query = select(AdSpend).where(AdSpend.company_id == company_id)
         if start_date:
             query = query.where(AdSpend.spend_date >= start_date)
         if end_date:
             query = query.where(AdSpend.spend_date <= end_date)
         if product_sku:
-            query = query.where(AdSpend.product_sku == product_sku)
+            target = product_sku.strip()
+            query = query.where(func.trim(AdSpend.product_sku) == target)
         if channel:
             query = query.where(AdSpend.channel == channel.upper())
 
@@ -77,9 +200,9 @@ class AdsService:
         return [AdSpendResponse.model_validate(r) for r in records]
 
     @staticmethod
-    def delete_spend(session: Session, spend_id: int) -> bool:
+    def delete_spend(session: Session, company_id: int, spend_id: int) -> bool:
         record = session.get(AdSpend, spend_id)
-        if not record:
+        if not record or record.company_id != company_id:
             return False
         session.delete(record)
         session.commit()
@@ -87,29 +210,57 @@ class AdsService:
 
     @staticmethod
     def get_ads_lookup(
-        session: Session, start_date: date, end_date: date
+        session: Session, company_id: int, start_date: date, end_date: date
     ) -> Dict[Tuple[str, str], float]:
         """
-        Returns a dict of (product_sku, channel) -> total_spent for the period.
+        Returns a dict of (key, channel) -> total_spent for the period.
+        'key' is the material_id string (e.g. '419') when available, otherwise
+        the clean SKU string (e.g. '5003').
+        Sale.items JSON stores material_id as "code", so this allows analytics_service
+        to match ads spend directly against item codes without extra translation.
         Used by analytics_service to replace global ads_percent.
         """
+        from app.modules.inventory.models import Inventory
+        from sqlalchemy import func as sa_func
+
         query = select(AdSpend).where(
+            AdSpend.company_id == company_id,
             AdSpend.spend_date >= start_date,
             AdSpend.spend_date <= end_date,
         )
         records = session.execute(query).scalars().all()
 
+        # Build SKU -> material_id map for translation
+        clean_skus = list({r.product_sku.strip() for r in records if r.product_sku})
+        sku_to_mat: Dict[str, str] = {}
+        if clean_skus:
+            inv_rows = session.execute(
+                select(sa_func.trim(Inventory.sku), Inventory.material_id).where(
+                    Inventory.company_id == company_id,
+                    sa_func.trim(Inventory.sku).in_(clean_skus)
+                )
+            ).all()
+            for inv_sku, mat_id in inv_rows:
+                if mat_id is not None and inv_sku:
+                    sku_to_mat[inv_sku] = str(mat_id)
+
         lookup: Dict[Tuple[str, str], float] = defaultdict(float)
         for r in records:
-            lookup[(r.product_sku, r.channel.upper())] += r.spent
+            clean_sku = r.product_sku.strip()
+            channel = r.channel.upper()
+            # Prefer material_id as key (matches Sale.items JSON "code" field)
+            mat_id = sku_to_mat.get(clean_sku)
+            key = mat_id if mat_id else clean_sku
+            lookup[(key, channel)] += r.spent
         return dict(lookup)
 
     @staticmethod
     def get_dashboard(
-        session: Session, start_date: date, end_date: date
+        session: Session, company_id: int, start_date: date, end_date: date
     ) -> AdsDashboardKPIs:
         # 1. Get all ad spend in period
         spend_query = select(AdSpend).where(
+            AdSpend.company_id == company_id,
             AdSpend.spend_date >= start_date,
             AdSpend.spend_date <= end_date,
         )
@@ -119,10 +270,11 @@ class AdsService:
         total_spent = sum(r.spent for r in spend_records)
 
         # 2. Get sales data for revenue
-        configs = AnalyticsService._get_financial_configs(session)
-        inv_costs = AnalyticsService._get_inventory_costs(session)
+        configs = AnalyticsService._get_financial_configs(session, company_id)
+        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
 
         sales_query = select(Sale).where(
+            Sale.company_id == company_id,
             Sale.issue_date >= start_date,
             Sale.issue_date <= end_date,
         )
@@ -182,26 +334,48 @@ class AdsService:
 
     @staticmethod
     def get_by_product(
-        session: Session, start_date: date, end_date: date
+        session: Session, company_id: int, start_date: date, end_date: date
     ) -> List[AdSpendByProduct]:
+        from app.modules.inventory.models import Inventory
+        from sqlalchemy import func as sa_func
+
         # 1. Get ads spend aggregated by sku+channel
         spend_query = select(AdSpend).where(
+            AdSpend.company_id == company_id,
             AdSpend.spend_date >= start_date,
             AdSpend.spend_date <= end_date,
         )
         spend_records = session.execute(spend_query).scalars().all()
 
-        spend_agg: Dict[Tuple[str, str], Dict] = defaultdict(lambda: {"budget": 0.0, "spent": 0.0})
+        # Build SKU -> material_id map for translation
+        clean_skus_bp = list({r.product_sku.strip() for r in spend_records if r.product_sku})
+        sku_to_mat_bp: Dict[str, str] = {}
+        if clean_skus_bp:
+            inv_rows_bp = session.execute(
+                select(sa_func.trim(Inventory.sku), Inventory.material_id).where(
+                    Inventory.company_id == company_id,
+                    sa_func.trim(Inventory.sku).in_(clean_skus_bp)
+                )
+            ).all()
+            for inv_sku, mat_id in inv_rows_bp:
+                if mat_id is not None and inv_sku:
+                    sku_to_mat_bp[inv_sku] = str(mat_id)
+
+        # Aggregate by clean_sku; also track the material_id for matching with sale items
+        spend_agg: Dict[str, Dict] = defaultdict(lambda: {"budget": 0.0, "spent": 0.0, "mat_id": None})
         for r in spend_records:
-            key = (r.product_sku, r.channel.upper())
-            spend_agg[key]["budget"] += r.budget
-            spend_agg[key]["spent"] += r.spent
+            clean_sku = r.product_sku.strip()
+            spend_agg[clean_sku]["budget"] += r.budget
+            spend_agg[clean_sku]["spent"] += r.spent
+            if spend_agg[clean_sku]["mat_id"] is None:
+                spend_agg[clean_sku]["mat_id"] = sku_to_mat_bp.get(clean_sku)
 
         # 2. Get sales data
-        configs = AnalyticsService._get_financial_configs(session)
-        inv_costs = AnalyticsService._get_inventory_costs(session)
+        configs = AnalyticsService._get_financial_configs(session, company_id)
+        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
 
         sales_query = select(Sale).where(
+            Sale.company_id == company_id,
             Sale.issue_date >= start_date,
             Sale.issue_date <= end_date,
         )
@@ -240,24 +414,36 @@ class AdsService:
 
         # 3. Build results: only products that have ad spend
         results = []
-        for (sku, channel), spend_info in spend_agg.items():
-            pd = product_data.get((sku, channel), {"name": sku, "revenue": 0, "cost": 0, "orders": set()})
-            revenue = pd["revenue"]
-            cost = pd["cost"]
-            spent = spend_info["spent"]
-            orders = len(pd["orders"])
+        for sku, spend_info in spend_agg.items():
+            # Get data for this product across all channels for total margin context
+            revenue_sum = 0.0
+            cost_sum = 0.0
+            order_set = set()
+            p_name = sku
+            # Match by clean SKU or by material_id (Sale.items JSON uses material_id as "code")
+            mat_id_key = spend_info.get("mat_id")
 
-            roas = (revenue / spent) if spent > 0 else 0
-            acos = (spent / revenue * 100) if revenue > 0 else 0
-            margin = ((revenue - cost - spent) / revenue * 100) if revenue > 0 else 0
+            for (p_sku, p_chan), pd in product_data.items():
+                if p_sku == sku or (mat_id_key and p_sku == mat_id_key):
+                    if not p_name or p_name == sku: p_name = pd["name"]
+                    revenue_sum += pd["revenue"]
+                    cost_sum += pd["cost"]
+                    order_set.update(pd["orders"])
+
+            spent = spend_info["spent"]
+            orders = len(order_set)
+
+            roas = (revenue_sum / spent) if spent > 0 else 0
+            acos = (spent / revenue_sum * 100) if revenue_sum > 0 else 0
+            margin = ((revenue_sum - cost_sum - spent) / revenue_sum * 100) if revenue_sum > 0 else 0
 
             results.append(AdSpendByProduct(
                 product_sku=sku,
-                product_name=pd["name"] or sku,
-                channel=channel,
+                product_name=p_name or sku,
+                channel="GLOBAL",
                 total_budget=round(spend_info["budget"], 2),
                 total_spent=round(spent, 2),
-                revenue=round(revenue, 2),
+                revenue=round(revenue_sum, 2),
                 orders_count=orders,
                 roas=round(roas, 2),
                 acos=round(acos, 1),
@@ -268,7 +454,7 @@ class AdsService:
         return results
 
     @staticmethod
-    def upsert_weekly(session: Session, entry: AdSpendWeeklyCreate) -> List[AdSpendResponse]:
+    def upsert_weekly(session: Session, company_id: int, entry: AdSpendWeeklyCreate) -> List[AdSpendResponse]:
         """
         Divide weekly budget by 7 and upsert 7 daily records.
         """
@@ -276,16 +462,27 @@ class AdsService:
         total_assigned = daily_budget * 6
         last_day_budget = round(entry.weekly_budget - total_assigned, 2)
 
+        daily_orders_with_ads = entry.orders_with_ads if entry.orders_with_ads else 0
+        daily_total_orders = entry.total_orders if entry.total_orders else 0
+        orders_per_day = daily_orders_with_ads // 7 if daily_orders_with_ads else 0
+        total_orders_per_day = daily_total_orders // 7 if daily_total_orders else 0
+        
+        ws_date = entry.week_start_date
+        if isinstance(ws_date, str):
+            ws_date = date.fromisoformat(ws_date[:10])
+            
         daily_entries = []
         for i in range(7):
             budget = daily_budget if i < 6 else last_day_budget
-            current_date = entry.week_start_date + timedelta(days=i)
+            current_date = ws_date + timedelta(days=i)
             
             # Fetch existing to preserve 'spent' if it exists
+            target_sku = entry.product_sku.strip()
             existing = session.execute(
                 select(AdSpend).where(
                     and_(
-                        AdSpend.product_sku == entry.product_sku,
+                        AdSpend.company_id == company_id,
+                        func.trim(AdSpend.product_sku) == target_sku,
                         AdSpend.channel == entry.channel.upper(),
                         AdSpend.spend_date == current_date,
                     )
@@ -293,19 +490,23 @@ class AdsService:
             ).scalar_one_or_none()
 
             spent = existing.spent if existing else 0.0
+            orders_with_ads = existing.orders_with_ads if existing else orders_per_day
+            total_orders = existing.total_orders if existing else total_orders_per_day
             
             daily_entries.append(AdSpendCreate(
                 product_sku=entry.product_sku,
                 channel=entry.channel,
                 spend_date=current_date,
                 budget=budget,
-                spent=spent
+                spent=spent,
+                orders_with_ads=orders_with_ads,
+                total_orders=total_orders,
             ))
 
-        return AdsService.upsert_batch(session, daily_entries)
+        return AdsService.upsert_batch(session, company_id, daily_entries)
 
     @staticmethod
-    def get_weekly_grid(session: Session, week_start: date) -> List[AdSpendWeeklyGrid]:
+    def get_weekly_grid(session: Session, company_id: int, week_start: date, product_sku: Optional[str] = None) -> List[AdSpendWeeklyGrid]:
         """
         Returns data for a 7-day grid starting at week_start.
         """
@@ -313,65 +514,180 @@ class AdsService:
         
         # 1. Get spend records
         query = select(AdSpend).where(
+            AdSpend.company_id == company_id,
             AdSpend.spend_date >= week_start,
-            AdSpend.spend_date <= week_end
+            AdSpend.spend_date <= week_end,
         )
+        if product_sku:
+            target = product_sku.strip()
+            query = query.where(func.trim(AdSpend.product_sku) == target)
         records = session.execute(query).scalars().all()
 
-        # Group by (sku, channel)
-        grouped: Dict[Tuple[str, str], List[AdSpend]] = defaultdict(list)
+        # Group by sku (strip whitespace from CHAR columns)
+        grouped: Dict[str, List[AdSpend]] = defaultdict(list)
         for r in records:
-            grouped[(r.product_sku, r.channel.upper())].append(r)
+            grouped[r.product_sku.strip()].append(r)
 
-        # 2. Get product names for context
-        # We can borrow this from AnalyticsService inventory costs or similar
-        inv_costs = AnalyticsService._get_inventory_costs(session)
-        # Actually, let's just get the most common name from Sale.items if needed, 
-        # but for the grid, SKU+Channel is usually enough. 
-        # We'll try to find names from recent sales if possible.
-        
+        # 1.5 Get real sales for the week to populate total_orders automatically
+        from app.modules.sales.analytics_service import AnalyticsService
+        from collections import Counter
+        from app.modules.inventory.models import Inventory
+
+        # Sale.items JSON stores material_id (numeric) as "code", not the SKU string.
+        # Build a reverse mapping: str(material_id) -> clean sku, for all tracked SKUs.
+        mat_id_to_sku: Dict[str, str] = {}
+        if grouped:
+            clean_skus = list(grouped.keys())
+            inv_rows = session.execute(
+                select(func.trim(Inventory.sku), Inventory.material_id).where(
+                    Inventory.company_id == company_id,
+                    func.trim(Inventory.sku).in_(clean_skus)
+                )
+            ).all()
+            for inv_sku, mat_id in inv_rows:
+                if mat_id is not None and inv_sku:
+                    mat_id_to_sku[str(mat_id)] = inv_sku
+
+        raw_sales = AnalyticsService.get_raw_sales_data(session, week_start, week_end, company_id)
+
+        # Mapping: sku -> date -> count of orders (number of sales records containing the SKU)
+        real_sales_map = defaultdict(lambda: Counter())
+        for s_date, s_items in raw_sales:
+            try:
+                # Handle possible datetime vs date from raw SQL
+                actual_date = s_date.date() if hasattr(s_date, 'date') else s_date
+                if isinstance(actual_date, str):
+                    actual_date = date.fromisoformat(actual_date[:10])
+
+                items = json.loads(s_items) if isinstance(s_items, str) else s_items
+                # item["code"] is material_id (numeric int or str), NOT the sku.
+                # Translate via mat_id_to_sku; fall back to direct match if already a sku.
+                skus_in_sale = set()
+                for item in items:
+                    raw_code = item.get("code")
+                    if raw_code is None:
+                        continue
+                    code_str = str(raw_code).strip()
+                    if code_str in grouped:
+                        # Direct SKU match (future-proof)
+                        skus_in_sale.add(code_str)
+                    elif code_str in mat_id_to_sku:
+                        # Translate material_id -> sku
+                        skus_in_sale.add(mat_id_to_sku[code_str])
+                for s in skus_in_sale:
+                    real_sales_map[s][actual_date] += 1
+            except Exception:
+                continue
+
+        # 2. Get product names
+        unique_skus = list(grouped.keys())
+        name_map: Dict[str, str] = {}
+        if unique_skus:
+            # First try SaleItem (most recent sales)
+            name_query = (
+                select(func.trim(SaleItem.code), SaleItem.name)
+                .where(
+                    SaleItem.company_id == company_id,
+                    func.trim(SaleItem.code).in_(unique_skus)
+                )
+                .order_by(SaleItem.id.desc())
+            )
+            name_results = session.execute(name_query).all()
+            for code, name in name_results:
+                if code and name and code not in name_map:
+                    name_map[code] = name
+            
+            # Then try Inventory for any remaining missing names
+            missing_skus = [s for s in unique_skus if s not in name_map]
+            if missing_skus:
+                from app.modules.inventory.models import Inventory
+                inv_query = select(func.trim(Inventory.sku), Inventory.product_name).where(
+                    Inventory.company_id == company_id,
+                    func.trim(Inventory.sku).in_(missing_skus)
+                )
+                inv_results = session.execute(inv_query).all()
+                for sku, name in inv_results:
+                    if sku and name and sku not in name_map:
+                        name_map[sku] = name
+
         results = []
-        for (sku, channel), day_records in grouped.items():
+        for sku, day_records in grouped.items():
             # Build 7-day list
             days_map = {r.spend_date: r for r in day_records}
             days_list = []
             total_budget = 0.0
             total_spent = 0.0
+            total_orders_with_ads = 0
+            total_orders = 0
             
+            # Since multiple channels might have existed, we merge into one day
+            # (though with the new 'GLOBAL' logic it will be 1 record per day)
+            # We'll group day_records by date first just in case of overlaps during migration
+            merged_days = defaultdict(lambda: {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0})
+            for r in day_records:
+                d_key = r.spend_date
+                merged_days[d_key]["budget"] += r.budget
+                merged_days[d_key]["spent"] += r.spent
+                merged_days[d_key]["orders_with_ads"] += r.orders_with_ads
+                merged_days[d_key]["total_orders"] += r.total_orders
+
             for i in range(7):
                 d = week_start + timedelta(days=i)
-                r = days_map.get(d)
+                m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0})
+                
+                # Override total_orders with real sales if available
+                real_total = real_sales_map[sku][d] if sku in real_sales_map else m["total_orders"]
+
                 grid_day = AdSpendDailyGrid(
                     date=d,
-                    budget=r.budget if r else 0.0,
-                    spent=r.spent if r else 0.0
+                    budget=m["budget"],
+                    spent=m["spent"],
+                    orders_with_ads=m["orders_with_ads"],
+                    total_orders=real_total,
+                    acos=None,
+                    tacos=None,
                 )
                 days_list.append(grid_day)
                 total_budget += grid_day.budget
                 total_spent += grid_day.spent
+                total_orders_with_ads += grid_day.orders_with_ads
+                total_orders += grid_day.total_orders
 
+            clean_sku = sku.strip()
             results.append(AdSpendWeeklyGrid(
-                product_sku=sku,
-                channel=channel,
+                product_sku=clean_sku,
+                product_name=name_map.get(sku) or name_map.get(clean_sku),
+                channel="GLOBAL",
                 week_start_date=week_start,
                 weekly_budget=round(total_budget, 2),
                 weekly_spent=round(total_spent, 2),
+                total_orders_with_ads=total_orders_with_ads,
+                total_orders=total_orders,
                 days=days_list
             ))
 
         return results
 
     @staticmethod
-    def delete_weekly(session: Session, product_sku: str, channel: str, week_start: date) -> int:
+    def delete_weekly(session: Session, company_id: int, product_sku: str, channel: str, week_start: Union[date, str]) -> int:
         """
         Deletes all 7 daily records for a given SKU, channel and week.
         """
-        week_end = week_start + timedelta(days=6)
+        from datetime import date as dt_date, timedelta
+        
+        ws_date = week_start
+        if isinstance(week_start, str):
+            ws_date = dt_date.fromisoformat(week_start[:10])
+            
+        week_end = ws_date + timedelta(days=6)
+        target = product_sku.strip()
+        
         query = select(AdSpend).where(
             and_(
-                AdSpend.product_sku == product_sku,
+                AdSpend.company_id == company_id,
+                func.trim(AdSpend.product_sku) == target,
                 AdSpend.channel == channel.upper(),
-                AdSpend.spend_date >= week_start,
+                AdSpend.spend_date >= ws_date,
                 AdSpend.spend_date <= week_end,
             )
         )

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+
+# Data & Large Files
+Dados/
+OLD/
+*.sqlite3
+*.csv
+*.xlsx
+*.log
+
+# Allow DuckDB Warehouse
+!DADOS_VENDAS.duckdb
+
+# Dashboard / Node
+node_modules/
+dist/
+build/
+.DS_Store

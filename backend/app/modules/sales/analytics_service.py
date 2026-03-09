@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlmodel import Session, select
 
 from app.modules.config.models import AppConfig
-from app.modules.sales.models import Sale
+from app.modules.sales.models import Sale, SaleItem
 from app.modules.sales.schemas import (
     ElasticityPoint,
     ElasticityResponse,
@@ -131,7 +131,7 @@ class AnalyticsService:
 
         # Fetch real ads spend: {(sku, channel) -> total_spent} for the period
         from app.modules.sales.ads_service import AdsService
-        ads_lookup = AdsService.get_ads_lookup(session, start_date, end_date)
+        ads_lookup = AdsService.get_ads_lookup(session, company_id, start_date, end_date)
         
         # 1. Fetch Sales within period
         query = select(Sale).where(
@@ -140,6 +140,9 @@ class AnalyticsService:
         )
         sales = session.execute(query).scalars().all()
 
+        # Bulk-fetch SaleItem rows for all sales (one query)
+        sale_ids = [s.id for s in sales if s.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
 
         # 2. Aggregate Data
         product_stats: Dict[str, Dict[str, Any]] = defaultdict(
@@ -151,32 +154,74 @@ class AnalyticsService:
             channel_name = raw_ch if raw_ch else "OUTROS"
             comm_rate = configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))
             freight_rate = configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))
-            
-            items = AnalyticsService._parse_sale_items(sale)
 
-            for item in items:
-                code = str(item.get("code") or "").strip()
-                name = (item.get("name") or "Produto Desconhecido").strip()
-                # Use code as primary key, fallback to name if code missing
+            # Hybrid freight: real value if consolidated, else estimate
+            total_sale_value = float(sale.total_value or 0)
+            effective_freight = (
+                abs(float(sale.real_freight))
+                if sale.real_freight is not None
+                else total_sale_value * freight_rate
+            )
+            # Distribute freight proportionally across items in this sale
+            sale_item_rows = sale_items_map.get(sale.id or 0, [])
+
+            # If no sale_item rows yet, fall back to JSON parsing
+            if not sale_item_rows:
+                json_items = AnalyticsService._parse_sale_items(sale)
+                sale_item_rows_raw = json_items
+                use_raw = True
+            else:
+                sale_item_rows_raw = sale_item_rows  # type: ignore[assignment]
+                use_raw = False
+
+            # Compute sum of item totals for proportional freight distribution
+            item_totals: List[float] = []
+            for item in sale_item_rows_raw:
+                if use_raw:
+                    t = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))  # type: ignore[union-attr]
+                else:
+                    t = float(item.price or 0) * float(item.quantity or 0)  # type: ignore[union-attr]
+                item_totals.append(t)
+            items_revenue_sum = sum(item_totals) or 1.0
+
+            for idx, item in enumerate(sale_item_rows_raw):
+                if use_raw:
+                    code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
+                    name = (item.get("name") or "Produto Desconhecido").strip()  # type: ignore[union-attr]
+                    total = item_totals[idx]
+                    qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
+                    item_real_commission: Optional[float] = None
+                    item_cost_fallback = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
+                else:
+                    code = str(item.code or "").strip()  # type: ignore[union-attr]
+                    name = (item.name or "Produto Desconhecido").strip()  # type: ignore[union-attr]
+                    total = item_totals[idx]
+                    qty = float(item.quantity or 0)  # type: ignore[union-attr]
+                    item_real_commission = item.real_commission  # type: ignore[union-attr]
+                    item_cost_fallback = float(item.cost or 0)  # type: ignore[union-attr]
+
                 key = code if code else name
 
-                total = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
-                qty = float(item.get("quantity") or 0)
-                
-                # Priority: Inventory Table (local) > Items JSON/ERP Cost
+                # Priority: Inventory Table > SaleItem.cost > JSON cost
                 cost_price = inv_costs.get(code)
                 if cost_price is None:
-                    # Fallback to what was in the item JSON if SKU not found in inventory
-                    cost_price = float(item.get("cost_price") or item.get("cost") or 0)
-                
+                    cost_price = item_cost_fallback
                 total_cost = cost_price * qty
 
-                item_deductions = (total * comm_rate) + \
-                                  (total * freight_rate) + \
+                # Hybrid commission: real per-item if available, else rate-based estimate
+                commission_amount = (
+                    abs(float(item_real_commission))
+                    if item_real_commission is not None
+                    else total * comm_rate
+                )
+                # Proportional freight for this item
+                item_freight = effective_freight * (item_totals[idx] / items_revenue_sum)
+
+                item_deductions = commission_amount + \
+                                  item_freight + \
                                   (total * configs.get("tax_percent", 0.0)) + \
                                   (qty * configs.get("logistics_unit", 0.0))
 
-                # Ads: track revenue per (sku, channel) to distribute later
                 stats = product_stats[key]
                 if not stats["name"]:
                     stats["name"] = name
@@ -184,7 +229,7 @@ class AnalyticsService:
                 # Accumulate per-channel revenue for ads distribution
                 ch_rev_key = f"_ch_{channel_name}"
                 stats[ch_rev_key] = float(stats.get(ch_rev_key, 0.0)) + total
-                
+
                 stats["revenue"] = float(stats["revenue"]) + total
                 stats["cost"] = float(stats["cost"]) + total_cost
                 stats["deductions"] = float(stats.get("deductions", 0.0)) + item_deductions
@@ -227,14 +272,19 @@ class AnalyticsService:
         # 4. Global Totals (Calculated from items JSON)
         total_revenue_accum = sum(p["total_revenue"] for p in results)
         
-        # Calculate total cost of all products (CMV + Deductions)
-        # We need to sum up the cost of all products, not just top N
+        # Calculate total cost of all products (CMV + Deductions + Ads)
         total_cost_accum = 0.0
+        # Build a lookup for all ads to avoid O(N^2)
+        ads_by_sku = defaultdict(float)
+        for (sku, _), spent in ads_lookup.items():
+            ads_by_sku[sku] += spent
+
         for item_key, stats in product_stats.items():
             cost = float(stats["cost"])
             deductions = float(stats.get("deductions", 0.0))
+            ads_spent = ads_by_sku.get(item_key, 0.0)
             
-            total_cost_accum += (cost + deductions)
+            total_cost_accum += (cost + deductions + ads_spent)
 
         # 5. Return Top N and Totals
         final_result = [ProductPerformance(**{**p, "margin_percent": p.get("margin_percent", 0.0)}) for p in results[:top_n]]
@@ -260,43 +310,84 @@ class AnalyticsService:
 
         sales = session.execute(query).scalars().all()
 
-        channel_stats = defaultdict(
+        # Bulk-fetch SaleItem rows for all sales
+        sale_ids = [s.id for s in sales if s.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
+
+        channel_stats: Dict[str, Dict[str, Any]] = defaultdict(
             lambda: {"revenue": 0.0, "cost": 0.0, "deductions": 0.0, "quantity": 0, "orders": set()}
         )
 
         for sale in sales:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
-            
+
             comm_rate = configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))
             freight_rate = configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))
 
-            items = AnalyticsService._parse_sale_items(sale)
-            for item in items:
-                code = str(item.get("code") or "").strip()
-                if code != sku:
-                    continue
+            # Hybrid freight
+            total_sale_value = float(sale.total_value or 0)
+            effective_freight = (
+                abs(float(sale.real_freight))
+                if sale.real_freight is not None
+                else total_sale_value * freight_rate
+            )
 
-                total = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
-                qty = float(item.get("quantity") or 0)
-                
+            sale_item_rows = sale_items_map.get(sale.id or 0, [])
+            use_raw = not sale_item_rows
+            rows_to_iter = AnalyticsService._parse_sale_items(sale) if use_raw else sale_item_rows  # type: ignore[assignment]
+
+            # Compute item totals for proportional freight
+            item_totals_local: List[float] = []
+            for item in rows_to_iter:
+                if use_raw:
+                    t = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))  # type: ignore[union-attr]
+                else:
+                    t = float(item.price or 0) * float(item.quantity or 0)  # type: ignore[union-attr]
+                item_totals_local.append(t)
+            items_revenue_sum = sum(item_totals_local) or 1.0
+
+            for idx, item in enumerate(rows_to_iter):
+                if use_raw:
+                    code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
+                    if code != sku:
+                        continue
+                    total = item_totals_local[idx]
+                    qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
+                    item_real_commission_val: Optional[float] = None
+                    item_cost_fb = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
+                else:
+                    code = str(item.code or "").strip()  # type: ignore[union-attr]
+                    if code != sku:
+                        continue
+                    total = item_totals_local[idx]
+                    qty = float(item.quantity or 0)  # type: ignore[union-attr]
+                    item_real_commission_val = item.real_commission  # type: ignore[union-attr]
+                    item_cost_fb = float(item.cost or 0)  # type: ignore[union-attr]
+
                 cost_price = inv_costs.get(code)
                 if cost_price is None:
-                    cost_price = float(item.get("cost_price") or item.get("cost") or 0)
-                
+                    cost_price = item_cost_fb
                 total_cost = cost_price * qty
-                
-                item_deductions = (total * comm_rate) + \
-                                  (total * freight_rate) + \
+
+                commission_amount = (
+                    abs(float(item_real_commission_val))
+                    if item_real_commission_val is not None
+                    else total * comm_rate
+                )
+                item_freight = effective_freight * (item_totals_local[idx] / items_revenue_sum)
+
+                item_deductions = commission_amount + \
+                                  item_freight + \
                                   (total * configs.get("tax_percent", 0.0)) + \
                                   (qty * configs.get("logistics_unit", 0.0)) + \
                                   (total * configs.get("ads_percent", 0.0))
-                
+
                 stats = channel_stats[channel_name]
-                stats["revenue"] += total
-                stats["cost"] += total_cost
-                stats["deductions"] += item_deductions
-                stats["quantity"] += int(qty)
+                stats["revenue"] = float(stats["revenue"]) + total
+                stats["cost"] = float(stats["cost"]) + total_cost
+                stats["deductions"] = float(stats["deductions"]) + item_deductions
+                stats["quantity"] = int(stats["quantity"]) + int(qty)
                 stats["orders"].add(sale.id)
 
         results = []
@@ -306,7 +397,7 @@ class AnalyticsService:
             deductions = float(stats["deductions"])
             real_profit = revenue - cost - deductions
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
-            
+
             results.append({
                 "channel": channel,
                 "orders_count": len(stats["orders"]),
@@ -331,6 +422,28 @@ class AnalyticsService:
         return items or []
 
     @staticmethod
+    def _get_sale_items_map(
+        session: Session, sale_ids: List[int], company_id: int
+    ) -> Dict[int, List[SaleItem]]:
+        """
+        Bulk-fetches SaleItem rows for the given sale IDs.
+        Returns a dict: sale_id -> [SaleItem, ...]
+        Falls back gracefully to empty list when a sale has no rows yet.
+        """
+        if not sale_ids:
+            return {}
+        rows = session.execute(
+            select(SaleItem).where(
+                SaleItem.sale_id.in_(sale_ids),  # type: ignore[attr-defined]
+                SaleItem.company_id == company_id,
+            )
+        ).scalars().all()
+        result: Dict[int, List[SaleItem]] = defaultdict(list)
+        for row in rows:
+            result[row.sale_id].append(row)
+        return result
+
+    @staticmethod
     def get_product_trends(
         session: Session, start_date: date, end_date: date, company_id: int, top_n: int = 8
     ) -> List[ProductTrendItem]:
@@ -352,7 +465,19 @@ class AnalyticsService:
             Sale.issue_date >= previous_start, Sale.issue_date <= end_date
         )
         sales = session.execute(query).scalars().all()
+        # Bulk-fetch SaleItem rows for all sales in the extended window
+        sale_ids = [s.id for s in sales if s.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
 
+        # Fetch real ads spend for the period to avoid O(N^2) or multiple DB calls in the loop
+        from app.modules.sales.ads_service import AdsService
+        ads_lookup = AdsService.get_ads_lookup(session, company_id, start_date, end_date)
+        # Pre-aggregate ads by SKU/Name (matching 'name' used in trends)
+        ads_by_name = defaultdict(float)
+        for (sku, channel), spent in ads_lookup.items():
+            # In trends, we usually identify by product name as 'name'
+            # AdsService usually keys by (sku, channel)
+            ads_by_name[sku] += spent
 
         def aggregate(range_start: date, range_end: date) -> Tuple[dict, float, int]:
             stats: Dict[str, Dict[str, Any]] = defaultdict(
@@ -363,19 +488,28 @@ class AnalyticsService:
             for sale in sales:
                 if not (range_start <= sale.issue_date <= range_end):
                     continue
-                items = AnalyticsService._parse_sale_items(sale)
-                for item in items:
-                    name = item.get("name") or "Produto Desconhecido"
-                    total = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
-                    qty = float(item.get("quantity") or 0)
-                    
-                    code = str(item.get("code") or "").strip()
+                sale_item_rows = sale_items_map.get(sale.id or 0, [])
+                use_raw = not sale_item_rows
+                rows_to_iter = AnalyticsService._parse_sale_items(sale) if use_raw else sale_item_rows  # type: ignore[assignment]
+                for item in rows_to_iter:
+                    if use_raw:
+                        name = item.get("name") or "Produto Desconhecido"  # type: ignore[union-attr]
+                        total = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))  # type: ignore[union-attr]
+                        qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
+                        code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
+                        item_cost_fb = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
+                    else:
+                        name = item.name or "Produto Desconhecido"  # type: ignore[union-attr]
+                        total = float(item.price or 0) * float(item.quantity or 0)  # type: ignore[union-attr]
+                        qty = float(item.quantity or 0)  # type: ignore[union-attr]
+                        code = str(item.code or "").strip()  # type: ignore[union-attr]
+                        item_cost_fb = float(item.cost or 0)  # type: ignore[union-attr]
+
                     cost_price = inv_costs.get(code)
                     if cost_price is None:
-                        cost_price = float(item.get("cost_price") or item.get("cost") or 0)
-                        
+                        cost_price = item_cost_fb
                     total_cost = cost_price * qty
-                    
+
                     stats_entry = stats[name]
                     stats_entry["revenue"] = float(stats_entry["revenue"]) + total
                     stats_entry["cost"] = float(stats_entry["cost"]) + total_cost
@@ -402,11 +536,18 @@ class AnalyticsService:
         for sale in sales:
             if not (start_date <= sale.issue_date <= end_date):
                 continue
-            items = AnalyticsService._parse_sale_items(sale)
-            for item in items:
-                name = item.get("name") or "Produto Desconhecido"
-                total = float(item.get("total") or 0)
-                qty = float(item.get("quantity") or 0)
+            sale_item_rows = sale_items_map.get(sale.id or 0, [])
+            use_raw_daily = not sale_item_rows
+            rows_daily = AnalyticsService._parse_sale_items(sale) if use_raw_daily else sale_item_rows  # type: ignore[assignment]
+            for item in rows_daily:
+                if use_raw_daily:
+                    name = item.get("name") or "Produto Desconhecido"  # type: ignore[union-attr]
+                    total = float(item.get("total") or 0)  # type: ignore[union-attr]
+                    qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
+                else:
+                    name = item.name or "Produto Desconhecido"  # type: ignore[union-attr]
+                    total = float(item.price or 0) * float(item.quantity or 0)  # type: ignore[union-attr]
+                    qty = float(item.quantity or 0)  # type: ignore[union-attr]
                 day_entry = daily_stats[name][sale.issue_date]
                 day_entry["revenue"] += total
                 day_entry["items"] += int(qty)
@@ -428,11 +569,15 @@ class AnalyticsService:
 
             # Real Margin calculation
             qty = int(current.get("items", 0))
+            
+            # Get real ads spend for this product (aggregated above)
+            ads_total = ads_by_name.get(name, 0.0)
+            
             deductions = (current_rev * configs["commission_percent"]) + \
                          (current_rev * configs["freight_percent"]) + \
                          (current_rev * configs["tax_percent"]) + \
                          (qty * configs["logistics_unit"]) + \
-                         (current_rev * configs["ads_percent"])
+                         ads_total
             
             real_profit = current_rev - current_cost - deductions
             margin_pct = (real_profit / current_rev * 100) if current_rev > 0 else 0.0

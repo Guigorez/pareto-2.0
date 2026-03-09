@@ -86,6 +86,7 @@ export function SecondaryHeader() {
         r.name.toLowerCase() !== currentUser?.role?.toLowerCase()
     ) || []
 
+    const isAds = pathname === '/sales/ads'
     const isInventory = pathname === '/sales/inventory'
     const isSales = pathname === '/sales'
     const isTasks = pathname.startsWith('/tasks')
@@ -96,6 +97,8 @@ export function SecondaryHeader() {
     const isFinance = pathname.startsWith('/finance')
     const isSettings = pathname.startsWith('/settings')
     const isPurchases = pathname.startsWith('/purchases')
+
+    if (isAds) return null;
 
     const activeTab = searchParams.get('tab') || 'operacao'
     const taskTab = searchParams.get('tab') || 'tarefa'

@@ -74,7 +74,7 @@ async def sync_sales_range(
                 log.info("sync_range_no_data", start_date=str(start_date), end_date=str(end_date))
                 return
             
-            # 2. Bulk upsert to local DB
+            # 2. Bulk upsert to local DB (sales + sale_items)
             upserted = await _bulk_upsert_sales(db, sales_df, company_id)
             
             # 3. Update daily aggregates
@@ -228,18 +228,25 @@ async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame, company
 
 
 
-def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
+def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool = False) -> str:
     """
-    Fetch sales from ERP using Polars (blazing fast).
-    
-    Note: start_date and end_date are Python date objects,
-    so they're safely formatted as YYYY-MM-DD strings.
+    Build the ERP sales SQL query.
+
+    Args:
+        start_str: ISO date string for range start.
+        end_str: ISO date string for range end.
+        include_cancellations: When True, omits the NOT LIKE '%Cancel%' filter so
+            that previously-synced orders whose status changed to cancelled are
+            picked up and their local status can be updated.
     """
-    # Format dates safely (Python date objects are always YYYY-MM-DD)
-    start_str = start_date.isoformat()
-    end_str = end_date.isoformat()
-    
-    query = f"""
+    cancel_filter = "" if include_cancellations else """
+        AND ISNULL(p.POSICAO, '') NOT LIKE '%CANCEL%'
+        AND ISNULL(p.STATUS, '') NOT IN ('Refunded', 'CANCELED', 'CANCELLED', 'RETURNED', 'NotFound', 'TO_CONFIRM')
+        AND ISNULL(p.POSICAO_API, '') NOT IN ('CANCELLED', 'REFUNDED')
+        AND p.DTCANCELAMENTO IS NULL
+        AND ISNULL(p.ETAPA, '') <> 'C'
+    """
+    return f"""
     WITH CostBase AS (
         SELECT MATERIAL_ID, MAX(VLR_CUSTO) as VLR_CUSTO
         FROM dbo.ESTOQUE_MATERIAIS WITH (NOLOCK)
@@ -258,16 +265,21 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
         c.CIDADE as city,
         c.GENERO as gender,
         COALESCE(p.VLRFRETE, 0) as freight_value,
+        -- External marketplace order ID (market identification)
+        COALESCE(
+            NULLIF(LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))), ''),
+            NULLIF(LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100)))), '')
+        ) as marketplace_order_id,
         (
             SELECT 
                 i.CODID as code,
                 m.DESCRICAO as name,
                 i.QUANT as quantity,
                 i.VLR_UNIT as price,
-                ISNULL(c.VLR_CUSTO, 0) as cost
+                ISNULL(cb2.VLR_CUSTO, 0) as cost
             FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
             LEFT JOIN dbo.MATERIAIS m WITH (NOLOCK) ON i.CODID = m.CODID
-            LEFT JOIN CostBase c ON i.CODID = c.MATERIAL_ID
+            LEFT JOIN CostBase cb2 ON i.CODID = cb2.MATERIAL_ID
             WHERE i.PEDIDO = p.PEDIDO
             FOR JSON PATH
         ) as items
@@ -284,8 +296,25 @@ def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
         WHERE i2.PEDIDO = p.PEDIDO
     ) totals
     WHERE CAST(p.DATA as DATE) BETWEEN '{start_str}' AND '{end_str}'
-      AND ISNULL(p.STATUS, '') NOT LIKE '%Cancel%'
+    {cancel_filter}
     """
+
+
+def _fetch_sales_polars(start_date: date, end_date: date) -> pl.DataFrame:
+    """
+    Fetch sales from ERP using Polars (blazing fast).
+    Excludes cancelled orders — use _fetch_sales_polars_with_cancellations for re-sync.
+    """
+    query = _build_sales_query(start_date.isoformat(), end_date.isoformat(), include_cancellations=False)
+    return read_erp_polars(query)
+
+
+def _fetch_sales_polars_with_cancellations(start_date: date, end_date: date) -> pl.DataFrame:
+    """
+    Fetch sales from ERP including orders with cancelled status.
+    Used exclusively by the bi-weekly re-sync job to detect post-sync cancellations.
+    """
+    query = _build_sales_query(start_date.isoformat(), end_date.isoformat(), include_cancellations=True)
     return read_erp_polars(query)
 
 
@@ -294,16 +323,24 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
     """
     Bulk upsert sales from Polars DataFrame to SQLite/Postgres.
     Uses raw SQL for performance.
+    Also upserts sale_items (double-write strategy):
+      - JSON field kept for backward compatibility
+      - sale_items table kept in sync for real-values consolidation
     """
     if df.is_empty():
         return 0
     
     # Convert to list of dicts
     records = df.to_dicts()
+    if records:
+        print(f"DEBUG: Record keys found: {list(records[0].keys())}")
+        print(f"DEBUG: Sample record marketplace_order_id: {records[0].get('marketplace_order_id')}")
     now = datetime.utcnow()
 
     params_list = []
-    
+    # We'll collect (erp_order_id, items_list) pairs for the sale_items upsert
+    items_by_order: dict = {}
+
     for record in records:
         # Process items to apply cost overrides and recalculate total_cost
         items_raw = record["items"]
@@ -330,12 +367,16 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
             log.warning("sales_sync_item_process_error", error=str(e), order_id=record["erp_order_id"])
             items_json = items_raw if isinstance(items_raw, str) else "[]"
             total_cost = float(record["total_cost"] or 0)
+            processed_items = []
+
+        erp_order_id = record["erp_order_id"]
+        items_by_order[erp_order_id] = processed_items
 
         params_list.append({
             "company_id": company_id,
-            "erp_order_id": record["erp_order_id"],
+            "erp_order_id": erp_order_id,
             "issue_date": record["issue_date"],
-            "channel": record["channel"],
+            "channel": (record["channel"] or "").strip(),
             "status": record["status"],
             "total_value": float(record["total_value"] or 0),
             "total_cost": total_cost,
@@ -345,36 +386,157 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
             "city": record.get("city"),
             "gender": record.get("gender"),
             "freight_value": float(record.get("freight_value") or 0),
+            "marketplace_order_id": record.get("marketplace_order_id") or None,
             "synced_at": now
         })
 
 
     if params_list:
-        # Use SQLite/Postgres compatible upsert
-        # SQLite: INSERT OR REPLACE
-        # Postgres: ON CONFLICT DO UPDATE
+        # Determine DB dialect
+        db_url = str(db.get_bind().url) if hasattr(db, "get_bind") else ""
+        is_postgres = "postgresql" in db_url
+        
+        # Batch upsert to avoid SQLite parameter limits (~32k params, or 999 host variables)
+        # Using 50 to stay safely under the 999 total variables limit (50 * 15 cols = 750)
+        BATCH_SIZE = 50
+        total_upserted = 0
+        
+        for i in range(0, len(params_list), BATCH_SIZE):
+            batch_params = params_list[i:i + BATCH_SIZE]
+            
+            # Use SQLite/Postgres compatible upsert
+            print(f"DEBUG: Executing sales upsert batch {i//BATCH_SIZE} with {len(batch_params)} records...")
+            if len(batch_params) >= 2:
+                print(f"DEBUG: P0 marketplace_order_id: {batch_params[0].get('marketplace_order_id')}")
+                print(f"DEBUG: P1 marketplace_order_id: {batch_params[1].get('marketplace_order_id')}")
+            await db.execute(
+                text("""
+                    INSERT INTO sales (company_id, erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, marketplace_order_id, synced_at)
+                    VALUES (:company_id, :erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :marketplace_order_id, :synced_at)
+                    ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
+                        total_value = :total_value,
+                        total_cost = :total_cost,
+                        status = :status,
+                        channel = :channel,
+                        items_count = :items_count,
+                        items = :items,
+                        uf = :uf,
+                        city = :city,
+                        gender = :gender,
+                        freight_value = :freight_value,
+                        marketplace_order_id = COALESCE(:marketplace_order_id, sales.marketplace_order_id),
+                        synced_at = :synced_at
+                """),
+                batch_params
+            )
+
+            # Fetch the sale IDs just upserted so we can upsert sale_items
+            erp_ids = [p["erp_order_id"] for p in batch_params]
+            print(f"DEBUG: Fetching {len(erp_ids)} sale IDs for items upsert...")
+            
+            from sqlalchemy import bindparam
+            
+            if is_postgres:
+                id_rows = (await db.execute(
+                    text(
+                        "SELECT id, erp_order_id FROM sales "
+                        "WHERE company_id = :company_id AND erp_order_id = ANY(:ids)"
+                    ),
+                    {"company_id": company_id, "ids": erp_ids}
+                )).fetchall()
+            else:
+                stmt = text(
+                    "SELECT id, erp_order_id FROM sales "
+                    "WHERE company_id = :company_id AND erp_order_id IN :ids"
+                ).bindparams(bindparam("ids", expanding=True))
+                
+                id_rows = (await db.execute(
+                    stmt,
+                    {"company_id": company_id, "ids": erp_ids}
+                )).fetchall()
+
+            sale_id_map = {row[1]: row[0] for row in id_rows}
+            # Gather items for this batch
+            batch_items_by_order = {erp_id: items_by_order[erp_id] for erp_id in erp_ids}
+            print(f"DEBUG: Upserting items for {len(batch_items_by_order)} orders...")
+            await _upsert_sale_items(db, company_id, sale_id_map, batch_items_by_order, now)
+            
+            total_upserted += len(batch_params)
+
+    return len(params_list)
+
+
+async def _upsert_sale_items(
+    db: AsyncSession,
+    company_id: int,
+    sale_id_map: dict,
+    items_by_order: dict,
+    now: datetime,
+) -> None:
+    """
+    Upsert sale_items for all synced sales.
+
+    Strategy: INSERT ... ON CONFLICT (sale_id, code) DO UPDATE
+    - New items are inserted with real_commission = NULL.
+    - Existing non-consolidated items have name/qty/price/cost refreshed from ERP.
+    - Existing consolidated items (real_commission IS NOT NULL) have name/qty/price/cost
+      refreshed from ERP but real_commission / consolidated_at / consolidation_upload_id
+      are left untouched — those fields belong to the consolidation flow.
+
+    This replaces the old delete-then-insert pattern which caused duplicate rows
+    whenever a consolidated sale was re-synced (the consolidated row was preserved
+    by the DELETE WHERE real_commission IS NULL guard, then a second row was
+    immediately inserted by the unconditional INSERT).
+    """
+    if not sale_id_map:
+        return
+
+    item_params = []
+    for erp_order_id, items in items_by_order.items():
+        sale_id = sale_id_map.get(erp_order_id)
+        if sale_id is None:
+            continue
+        for item in items:
+            code = str(item.get("code") or "").strip() or None
+            qty = float(item.get("quantity") or 0)
+            price = float(item.get("price") or 0)
+            cost = float(item.get("cost") or 0)
+            item_params.append({
+                "sale_id": sale_id,
+                "company_id": company_id,
+                "code": code,
+                "name": (item.get("name") or "").strip() or None,
+                "quantity": qty,
+                "price": price,
+                "cost": cost,
+            })
+
+    if not item_params:
+        return
+
+    # Upsert in batches to stay within SQLite/PostgreSQL parameter limits.
+    # ON CONFLICT targets the unique index uq_sale_items_sale_code (sale_id, code).
+    # Fields belonging to the consolidation flow (real_commission, consolidated_at,
+    # consolidation_upload_id) are never touched by this upsert.
+    ITEM_BATCH_SIZE = 100
+    for i in range(0, len(item_params), ITEM_BATCH_SIZE):
+        batch = item_params[i:i + ITEM_BATCH_SIZE]
         await db.execute(
             text("""
-                INSERT INTO sales (company_id, erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, synced_at)
-                VALUES (:company_id, :erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :synced_at)
-                ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
-                    total_value = :total_value,
-                    total_cost = :total_cost,
-                    status = :status,
-                    channel = :channel,
-                    items_count = :items_count,
-                    items = :items,
-                    uf = :uf,
-                    city = :city,
-                    gender = :gender,
-                    freight_value = :freight_value,
-                    synced_at = :synced_at
+                INSERT INTO sale_items
+                    (sale_id, company_id, code, name, quantity, price, cost,
+                     real_commission, consolidated_at, consolidation_upload_id)
+                VALUES
+                    (:sale_id, :company_id, :code, :name, :quantity, :price, :cost,
+                     NULL, NULL, NULL)
+                ON CONFLICT (sale_id, code) DO UPDATE SET
+                    name     = excluded.name,
+                    quantity = excluded.quantity,
+                    price    = excluded.price,
+                    cost     = excluded.cost
             """),
-            params_list
+            batch
         )
-
-    
-    return len(params_list)
 
 
 async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: date, company_id: int):
@@ -479,3 +641,57 @@ async def get_sync_status() -> dict:
                 "status": "no_data"
             }
         break
+
+
+async def resync_recent_sales(company_id: int, months: int = 2) -> int:
+    """
+    Re-sync the last N months of sales **including cancelled orders**.
+
+    This is the ghost-sales detection pass: because the regular sync filters
+    out cancelled orders at query time, any sale cancelled after its initial
+    sync never gets its local status updated.  This job fetches the same
+    period without the cancellation filter so that:
+      - Rows that became cancelled get their ``status`` updated locally.
+      - No new duplicates are created (upsert on company_id + erp_order_id).
+      - Rows already consolidated (real_commission set) are preserved — the
+        sale_items upsert only deletes non-consolidated rows.
+
+    Returns the number of sales rows processed.
+    """
+    end_date = date.today()
+    # Go back to the 1st of the month N months ago
+    start_month = end_date.month - months
+    start_year = end_date.year + start_month // 12
+    start_month = start_month % 12 or 12
+    start_date = date(start_year, start_month, 1)
+
+    log.info(
+        "resync_recent_started",
+        company_id=company_id,
+        start_date=str(start_date),
+        end_date=str(end_date),
+    )
+
+    async for db in get_async_session():
+        try:
+            sales_df = await asyncio.to_thread(
+                _fetch_sales_polars_with_cancellations, start_date, end_date
+            )
+
+            if sales_df.is_empty():
+                log.info("resync_recent_no_data", company_id=company_id)
+                return 0
+
+            upserted = await _bulk_upsert_sales(db, sales_df, company_id)
+            await db.commit()
+
+            log.info("resync_recent_complete", company_id=company_id, upserted=upserted)
+            return upserted
+
+        except Exception as e:
+            await db.rollback()
+            log.error("resync_recent_error", company_id=company_id, error=str(e))
+            raise
+        break
+
+    return 0

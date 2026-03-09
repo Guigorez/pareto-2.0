@@ -15,6 +15,7 @@ from typing import AsyncGenerator
 from urllib.parse import quote_plus
 
 import polars as pl
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 try:
@@ -167,6 +168,7 @@ async def init_db():
         DailySummary,
         GoalProduct,
         Sale,
+        SaleItem,
         SmartGoal,
     )
     from app.modules.finance.models import FinancialCategory, FinancialPosting  # noqa: F401
@@ -177,6 +179,30 @@ async def init_db():
         if settings.DATABASE_URL.startswith("postgresql"):
             await conn.execute(text("SET search_path TO public"))
         await conn.run_sync(SQLModel.metadata.create_all)
+
+        # PostgreSQL inline migrations — ADD COLUMN IF NOT EXISTS is idempotent
+        if settings.DATABASE_URL.startswith("postgresql"):
+            pg_sales_cols = [
+                ("real_freight", "DOUBLE PRECISION"),
+                ("marketplace_order_id", "TEXT"),
+                ("consolidated_at", "TIMESTAMP"),
+            ]
+            for col, col_type in pg_sales_cols:
+                await conn.execute(text(
+                    f"ALTER TABLE sales ADD COLUMN IF NOT EXISTS {col} {col_type}"
+                ))
+            # sale_items table is created by create_all above; ensure FK index exists
+            await conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_sale_items_sale_id ON sale_items (sale_id)"
+            ))
+            await conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_sale_items_company_id ON sale_items (company_id)"
+            ))
+            # Normalize trailing spaces in channel (one-time, idempotent)
+            await conn.execute(text(
+                "UPDATE sales SET channel = TRIM(channel) WHERE channel != TRIM(channel)"
+            ))
+            print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
             # Check sales table
@@ -192,6 +218,16 @@ async def init_db():
                 await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN gender TEXT")
             if "freight_value" not in existing_sales_cols:
                 await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN freight_value REAL DEFAULT 0.0")
+            if "real_freight" not in existing_sales_cols:
+                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN real_freight REAL")
+            if "marketplace_order_id" not in existing_sales_cols:
+                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN marketplace_order_id TEXT")
+            if "consolidated_at" not in existing_sales_cols:
+                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN consolidated_at DATETIME")
+            # Normalize trailing spaces in channel (one-time, idempotent)
+            await conn.exec_driver_sql(
+                "UPDATE sales SET channel = TRIM(channel) WHERE channel != TRIM(channel)"
+            )
             
             # Check tasks table
             result = await conn.exec_driver_sql("PRAGMA table_info(tasks)")
@@ -420,6 +456,103 @@ async def init_db():
                     session.add(AppConfig(**cfg, company_id=company.id))
         
         await session.commit()
+
+    # Migrate existing Sale.items JSON → sale_items table (idempotent)
+    await _migrate_sale_items_from_json()
+
+
+async def _migrate_sale_items_from_json():
+    """
+    One-time migration: extract items from Sale.items JSON and populate sale_items.
+    Idempotent — skips sales that already have rows in sale_items.
+    Runs at startup; fast if already done (COUNT check per batch).
+    """
+    import json as _json
+    from datetime import datetime
+    from app.modules.inventory.cost_overrides import get_cost_for_sku
+
+    BATCH = 500
+
+    async with async_session_factory() as session:
+        try:
+            already_done = (await session.execute(
+                text("SELECT COUNT(DISTINCT sale_id) FROM sale_items")
+            )).scalar() or 0
+
+            total_sales = (await session.execute(
+                text("SELECT COUNT(*) FROM sales WHERE items != '[]' AND items IS NOT NULL")
+            )).scalar() or 0
+
+            if already_done >= total_sales:
+                print(f"[DB INIT] sale_items migration: already complete ({already_done} sales).")
+                return
+
+            print(f"[DB INIT] Migrating sale_items from JSON: {total_sales - already_done} sales to process...")
+
+            offset = 0
+            migrated = 0
+            while True:
+                rows = (await session.execute(
+                    text(
+                        "SELECT id, company_id, items FROM sales "
+                        "WHERE items != '[]' AND items IS NOT NULL "
+                        "AND id NOT IN (SELECT DISTINCT sale_id FROM sale_items) "
+                        "LIMIT :limit OFFSET :offset"
+                    ),
+                    {"limit": BATCH, "offset": offset}
+                )).fetchall()
+
+                if not rows:
+                    break
+
+                params = []
+                for sale_id, company_id, items_json in rows:
+                    try:
+                        items = _json.loads(items_json) if isinstance(items_json, str) else (items_json or [])
+                    except Exception:
+                        items = []
+
+                    for item in items:
+                        code = str(item.get("code") or "").strip() or None
+                        qty = float(item.get("quantity") or 0)
+                        price = float(item.get("price") or 0)
+                        raw_cost = float(item.get("cost") or item.get("cost_price") or 0)
+                        cost = get_cost_for_sku(code, raw_cost)
+                        params.append({
+                            "sale_id": sale_id,
+                            "company_id": company_id,
+                            "code": code,
+                            "name": (item.get("name") or "").strip() or None,
+                            "quantity": qty,
+                            "price": price,
+                            "cost": cost,
+                            "real_commission": None,
+                            "consolidated_at": None,
+                            "consolidation_upload_id": None,
+                        })
+
+                if params:
+                    await session.execute(
+                        text("""
+                            INSERT INTO sale_items
+                                (sale_id, company_id, code, name, quantity, price, cost,
+                                 real_commission, consolidated_at, consolidation_upload_id)
+                            VALUES
+                                (:sale_id, :company_id, :code, :name, :quantity, :price, :cost,
+                                 :real_commission, :consolidated_at, :consolidation_upload_id)
+                        """),
+                        params
+                    )
+                    await session.commit()
+                    migrated += len(rows)
+                    print(f"[DB INIT] sale_items migration: {migrated}/{total_sales} sales processed...")
+
+                offset += BATCH
+
+            print(f"[DB INIT] sale_items migration complete. {migrated} sales processed.")
+        except Exception as e:
+            await session.rollback()
+            print(f"[DB INIT] sale_items migration error (non-fatal): {e}")
 
 
 

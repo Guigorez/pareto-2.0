@@ -21,7 +21,7 @@ class Sale(SQLModel, table=True):
     channel: str = Field(index=True)
     status: str
     items_count: int = Field(default=0)
-    # Stored as JSON string
+    # Stored as JSON string (kept for backward compatibility)
     items: str = Field(default="[]", sa_type=Text)
 
     # Buyer Profile
@@ -30,8 +30,50 @@ class Sale(SQLModel, table=True):
     gender: Optional[str] = Field(default=None)
     freight_value: float = Field(default=0.0)
 
+    # Real values from marketplace spreadsheet (None = not consolidated yet, use estimates)
+    real_freight: Optional[float] = Field(default=None)
+    # marketplace_order_id: populated once we discover the ERP column (Phase 8)
+    marketplace_order_id: Optional[str] = Field(default=None, index=True)
+    # Consolidation metadata
+    consolidated_at: Optional[datetime] = Field(default=None)
+    
+    # Real ads cost from Ads module - allocated from AdSpend per product per day
+    real_ads_cost: Optional[float] = Field(default=None)
+    ads_consolidated_at: Optional[datetime] = Field(default=None)
+
     # Metadata
     synced_at: Optional[datetime] = Field(default_factory=datetime.utcnow)
+
+
+class SaleItem(SQLModel, table=True):
+    """
+    Normalized per-item table extracted from Sale.items JSON.
+    Allows storing real commission per item (from marketplace spreadsheets),
+    while the estimated commission is computed dynamically from AppConfig.
+    """
+    __tablename__ = "sale_items"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    sale_id: int = Field(foreign_key="sales.id", index=True)
+    company_id: int = Field(index=True)
+
+    # Product identifiers (from ERP)
+    code: Optional[str] = Field(default=None, index=True)   # CODID / material_id
+    name: Optional[str] = Field(default=None)
+    quantity: float = Field(default=0.0)
+    price: float = Field(default=0.0)    # unit price
+    cost: float = Field(default=0.0)     # unit cost
+
+    # Real financial values from marketplace spreadsheet
+    # NULL means "not consolidated yet — use estimated rates from AppConfig"
+    real_commission: Optional[float] = Field(default=None)
+
+    # Consolidation traceability
+    consolidated_at: Optional[datetime] = Field(default=None)
+    consolidation_upload_id: Optional[int] = Field(
+        default=None,
+        foreign_key="marketplace_sales_uploads.id"
+    )
 
 
 
@@ -104,6 +146,8 @@ class AdSpend(SQLModel, table=True):
     """
     Daily ad spend per product per marketplace.
     Tracks budget vs actual spend for ROAS/TACoS calculations.
+    User inputs: budget, spent, orders_with_ads, total_orders per product per day.
+    ACOS and TACOS are calculated automatically.
     """
     __tablename__ = "ad_spend"
     __table_args__ = (
@@ -116,9 +160,13 @@ class AdSpend(SQLModel, table=True):
     product_sku: str = Field(index=True)
     channel: str = Field(index=True)
     spend_date: date = Field(index=True)
+    marketplace: Optional[str] = Field(default=None, index=True)
 
     budget: float = Field(default=0.0)
     spent: float = Field(default=0.0)
+    orders_with_ads: int = Field(default=0)
+    total_orders: int = Field(default=0)
+    
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

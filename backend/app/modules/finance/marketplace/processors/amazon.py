@@ -1,0 +1,181 @@
+"""Processador Amazon - logica identica ao amazon_as.py original."""
+import io
+from typing import Optional
+
+import pandas as pd
+
+from .base import MESES_MAPA, MarketplaceProcessor
+
+MESES_ABBR = {
+    "jan": "Janeiro", "fev": "Fevereiro", "mar": "Março", "abr": "Abril",
+    "mai": "Maio", "jun": "Junho", "jul": "Julho", "ago": "Agosto",
+    "set": "Setembro", "out": "Outubro", "nov": "Novembro", "dez": "Dezembro",
+    "1": "Janeiro", "01": "Janeiro", "2": "Fevereiro", "02": "Fevereiro",
+    "3": "Março", "03": "Março", "4": "Abril", "04": "Abril",
+    "5": "Maio", "05": "Maio", "6": "Junho", "06": "Junho",
+    "7": "Julho", "07": "Julho", "8": "Agosto", "08": "Agosto",
+    "9": "Setembro", "09": "Setembro", "10": "Outubro",
+    "11": "Novembro", "12": "Dezembro",
+}
+
+TIPOS_MANTER = ["Reembolso", "Serviços de Envio", "Pedido", "Reembolsos", "Reembolso de estorno"]
+
+RENOMEAR = {
+    "id do pedido": "Id do Pedido Unificado",
+    "estado do pedido": "UF",
+    "cidade do pedido": "Cidade",
+    "descrição": "Produto",
+    "postal do pedido": "CEP",
+    "quantidade": "Contagem de pedidos",
+    "tipo": "Status",
+    "sku": "SKU",
+    "tipo de conta": "Metodo de pagamento",
+}
+
+COLUNAS_EXCLUIR = ["mercado", "id de liquidação", "data/hora", "atendimento"]
+
+
+class AmazonProcessor(MarketplaceProcessor):
+    marketplace_name = "Amazon"
+
+    def _read_bytes(self, file_bytes: bytes, filename: str) -> Optional[pd.DataFrame]:
+        """Leitura customizada Amazon: detecta linha de header nos metadados."""
+        try:
+            text = file_bytes.decode("utf-8", errors="ignore")
+            lines = text.splitlines()
+
+            header_idx = -1
+            for i, line in enumerate(lines[:15]):
+                low = line.lower()
+                if "data/hora" in low or "data-hora" in low or "date/time" in low:
+                    header_idx = i
+                    break
+
+            if header_idx == -1:
+                # Fallback: tenta CSV simples
+                return pd.read_csv(io.BytesIO(file_bytes), encoding="utf-8", engine="python", on_bad_lines="skip")
+
+            # Reinicia leitura a partir do header_idx usando o motor do pandas para lidar com quotes
+            # Usamos engine="python" porque o separador e quotes podem ser complexos
+            return pd.read_csv(
+                io.BytesIO(file_bytes),
+                skiprows=header_idx,
+                encoding="utf-8",
+                engine="python",
+                on_bad_lines="skip",
+                quotechar='"'
+            )
+        except Exception:
+            return None
+
+    def _filter_cancelations(self) -> None:
+        # Amazon: filtrar por tipo de transacao
+        if "tipo" in self.df.columns:
+            self.df = self.df[self.df["tipo"].isin(TIPOS_MANTER)]
+        if "descrição" in self.df.columns:
+            self.df = self.df[
+                ~self.df["descrição"].str.contains("Estorno do frete", case=False, na=False)
+            ]
+
+    def _custom_preprocessing(self) -> None:
+        # Extrai datas ANTES de renomear/dropar colunas (padrao do original)
+        self._extract_dates_early()
+        self.df.rename(columns=RENOMEAR, inplace=True)
+        self._remove_columns(COLUNAS_EXCLUIR)
+
+    def _extract_dates_early(self) -> None:
+        """Extrai datas da coluna 'data/hora' antes de ela ser removida."""
+        if "data/hora" not in self.df.columns:
+            return
+
+        def _parse(x: object) -> pd.Timestamp:
+            s = str(x).strip()
+            if not s or s == "-":
+                return pd.NaT
+            if s[:4].isdigit() and "-" in s[:5]:
+                return pd.to_datetime(s, errors="coerce")
+            return pd.to_datetime(s, dayfirst=True, errors="coerce")
+
+        datas = self.df["data/hora"].apply(_parse)
+        if datas.notna().any():
+            self.df["dia"] = datas.dt.day.astype("Int64")
+            self.df["ano"] = datas.dt.year.astype("Int64")
+            self.df["mes"] = datas.dt.month.map(MESES_MAPA).fillna("Desconhecido")
+        else:
+            # Regex fallback: "3 de dez. de 2025"
+            regex_data = r"(\d{1,2})\s+de\s+([a-zA-ZçÇ]+)\.?\s+de\s+(\d{4})"
+            extracted = self.df["data/hora"].astype(str).str.lower().str.extract(regex_data)
+            if not extracted.empty:
+                self.df["dia"] = pd.to_numeric(extracted[0], errors="coerce").astype("Int64")
+                self.df["ano"] = pd.to_numeric(extracted[2], errors="coerce").astype("Int64")
+                mes_raw = extracted[1].str.replace(".", "", regex=False).str.strip()
+                self.df["mes"] = mes_raw.map(MESES_ABBR).fillna("Desconhecido")
+            else:
+                self.df["dia"] = pd.NA
+                self.df["mes"] = "Desconhecido"
+                self.df["ano"] = pd.NA
+
+        self._dates_extracted = True
+
+    def _calculate_metrics(self) -> None:
+        cols_valor = [
+            "taxas de outras transações", "créditos de remessa",
+            "tarifas de venda", "vendas do produto", "descontos promocionais",
+            "taxas fba", "outro", "total"
+        ]
+        for col in cols_valor:
+            self._clean_numeric_col(col)
+
+        # Frete na Amazon costuma vir em 'taxas de outras transações' (custo) ou 'créditos de remessa' (ganho)
+        # Também incluímos 'taxas fba' aqui pois muitas vezes refletem custos de logística
+        self.df["frete"] = (
+            self.df.get("taxas de outras transações", 0) + 
+            self.df.get("créditos de remessa", 0) +
+            self.df.get("taxas fba", 0)
+        )
+        self.df["comissoes"] = self.df.get("tarifas de venda", 0)
+        self.df["faturamento"] = (
+            self.df.get("vendas do produto", 0) + self.df.get("descontos promocionais", 0)
+        )
+        
+        # Outras taxas que não se encaixam bem em Frete/Comissao (ex: taxas de conta, publicidade se vinculada a pedido)
+        # Mas para o lucro líquido, somamos tudo que for custo operacional
+        self.df["custo_operacional"] = self.df["comissoes"] + self.df["frete"] + self.df.get("outro", 0)
+        self.df["lucro_liquido"] = self.df["faturamento"] + self.df["custo_operacional"]
+
+        if "Status" in self.df.columns:
+            self.df["contagem_pedidos"] = (self.df["Status"] == "Pedido").astype(int)
+        else:
+            self.df["contagem_pedidos"] = 0
+
+        # Agregação por ID do pedido para consolidar componentes (Produto + Frete + Taxas)
+        if "Id do Pedido Unificado" in self.df.columns:
+            # Filtra IDs vazios (taxas de conta etc) se restarem
+            self.df = self.df[self.df["Id do Pedido Unificado"].notna() & (self.df["Id do Pedido Unificado"] != "")]
+            
+            agg_dict = {}
+            # Colunas financeiras: SOMA
+            for col in ["faturamento", "frete", "comissoes", "lucro_liquido", "custo_operacional", "contagem_pedidos"]:
+                if col in self.df.columns:
+                    agg_dict[col] = "sum"
+            
+            # Colunas de metadados: PRIMEIRO (Priorizando a linha de 'Pedido' se possível via sort)
+            # Ordenamos para que 'Pedido' suba, garantindo que o nome do produto real ganhe do nome da taxa
+            if "Status" in self.df.columns:
+                self.df["_sort_order"] = (self.df["Status"] != "Pedido").astype(int)
+                self.df = self.df.sort_values(["Id do Pedido Unificado", "_sort_order"])
+                self.df.drop(columns=["_sort_order"], inplace=True)
+
+            for col in ["Produto", "SKU", "UF", "Cidade", "CEP", "Metodo de pagamento", "Status", "dia", "mes", "ano"]:
+                if col in self.df.columns:
+                    agg_dict[col] = "first"
+            
+            if agg_dict:
+                self.df = self.df.groupby("Id do Pedido Unificado", as_index=False).agg(agg_dict)
+
+    def _extract_dates(self) -> None:
+        # Ja foi extraido em _extract_dates_early via _custom_preprocessing
+        if not getattr(self, "_dates_extracted", False):
+            self.df["dia"] = pd.NA
+            self.df["mes"] = "Desconhecido"
+            self.df["ano"] = pd.NA

@@ -167,62 +167,88 @@ def get_sales_dashboard(
 
 
 
-def _sync_with_new_session(year: int):
-    """Helper function that creates its own session for background sync."""
-    from app.core.dependencies import get_tenant_db_sync
-    session_gen = get_tenant_db_sync()
-    session = next(session_gen)
+async def _sync_with_new_session(company_id: int, year: int):
+    """Helper function that performs sync using the high-performance sync_engine."""
+    from datetime import date
+    from app.core.sync_engine import sync_sales_range
+    from app.core.database import get_async_session
+    
+    start_date = date(year, 1, 1)
+    end_date = date(year, 12, 31)
+    
     try:
-        print(f"[SYNC] Starting sync for year {year}...")
-        SyncService.sync_historical_sales(session, year)
+        print(f"[SYNC] Starting high-performance sync for year {year} (Company {company_id})...")
+        await sync_sales_range(company_id, start_date, end_date)
         print(f"[SYNC] Completed sync for year {year}")
     except Exception as e:
         print(f"[SYNC ERROR] Year {year}: {e}")
         import traceback
         traceback.print_exc()
-    finally:
-        session_gen.close()
 
 
 @router.post("/sync/bulk")
 async def sync_sales_bulk(
+    request: Request,
     background_tasks: BackgroundTasks,
     start_year: int = Query(..., description="Ano inicial (ex: 2024)"),
     end_year: int = Query(..., description="Ano final (ex: 2025)"),
 ):
     """
+    [DEPRECATED] Use POST /sales/sync/resync-range com start_date/end_date.
+    Este endpoint será removido em versão futura.
+
     Dispara sincronização de vendas em background para múltiplos anos.
-    Útil para re-popular items_count após correção do sync.
+    Usa o engine de alta performance (app.core.sync_engine).
 
     Exemplo: POST /sales/sync/bulk?start_year=2024&end_year=2025
     """
     if start_year > end_year:
         return {"error": "start_year deve ser menor ou igual a end_year"}
 
-    def sync_multiple_years():
-        for year in range(start_year, end_year + 1):
-            _sync_with_new_session(year)
+    company = request.state.company
+    company_id = company["id"]
+
+    async def sync_multiple_years():
+        from app.core.context import company_context
+        token = company_context.set(company)
+        try:
+            for year in range(start_year, end_year + 1):
+                await _sync_with_new_session(company_id, year)
+        finally:
+            company_context.reset(token)
 
     background_tasks.add_task(sync_multiple_years)
 
     years_list = list(range(start_year, end_year + 1))
     return {
-        "message": f"Sincronização em background iniciada para os anos: {years_list}",
+        "message": f"Sincronização em background (High-Performance) iniciada para os anos: {years_list}",
         "years": years_list,
-        "note": "Isso pode levar vários minutos. Verifique os logs para acompanhar o progresso."
+        "note": "Acompanhe os logs para verificar o progresso.",
+        "deprecated": True,
+        "deprecated_message": "Use POST /sales/sync/resync-range?start_date=YYYY-01-01&end_date=YYYY-12-31 para sincronização por intervalo de datas.",
     }
 
 
 @router.post("/sync/{year}")
 async def sync_sales(
     year: int,
+    request: Request,
     background_tasks: BackgroundTasks,
 ):
     """
+    [DEPRECATED] Use POST /sales/sync/resync-range com start_date/end_date.
+    Este endpoint será removido em versão futura.
+
     Dispara sincronização de vendas históricas em background.
     """
-    background_tasks.add_task(_sync_with_new_session, year)
-    return {"message": f"Sincronização de vendas de {year} iniciada em background."}
+    company = request.state.company
+    company_id = company["id"]
+    background_tasks.add_task(_sync_with_new_session, company_id, year)
+    return {
+        "message": f"Sincronização de vendas de {year} iniciada em background.",
+        "deprecated": True,
+        "deprecated_message": f"Use POST /sales/sync/resync-range?start_date={year}-01-01&end_date={year}-12-31 em vez deste endpoint.",
+    }
 
 
 @router.get("/analytics/top-products", response_model=List[ProductPerformance])

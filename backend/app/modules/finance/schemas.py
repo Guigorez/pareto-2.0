@@ -71,8 +71,8 @@ class PostingBase(BaseModel):
     @field_validator("amount")
     @classmethod
     def validate_amount(cls, v: Decimal) -> Decimal:
-        if v <= 0:
-            raise ValueError("amount must be > 0")
+        if v < 0:
+            raise ValueError("amount must be >= 0")
         return v
 
     @field_validator("title")
@@ -122,8 +122,8 @@ class PostingUpdate(BaseModel):
     @field_validator("amount")
     @classmethod
     def validate_amount(cls, v: Optional[Decimal]) -> Optional[Decimal]:
-        if v is not None and v <= 0:
-            raise ValueError("amount must be > 0")
+        if v is not None and v < 0:
+            raise ValueError("amount must be >= 0")
         return v
 
     @field_validator("title")

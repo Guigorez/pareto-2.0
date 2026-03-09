@@ -1,0 +1,175 @@
+"""
+Base class para todos os processadores de marketplace do Pareto.
+Adaptado do taxas-e-comissoes-main para funcionar em memoria (sem I/O de disco).
+Recebe bytes do arquivo e retorna DataFrame processado.
+"""
+import io
+import warnings
+from abc import ABC, abstractmethod
+from typing import Optional
+
+import pandas as pd
+
+warnings.filterwarnings("ignore")
+
+MESES_MAPA = {
+    1: "Janeiro", 2: "Fevereiro", 3: "Março", 4: "Abril",
+    5: "Maio", 6: "Junho", 7: "Julho", 8: "Agosto",
+    9: "Setembro", 10: "Outubro", 11: "Novembro", 12: "Dezembro",
+}
+
+# Regex para detectar produtos Novoon (AirFryer/Mixer) na AnimoShop
+NOVOON_PRODUCT_REGEX = r"air\s*fryer|mixer|misturador"
+
+
+class MarketplaceProcessor(ABC):
+    """
+    Classe base para processadores de marketplace no Pareto.
+    Toda logica de arquivo foi removida — recebe bytes em memoria.
+    """
+
+    marketplace_name: str = ""
+
+    def process_file(self, file_bytes: bytes, filename: str) -> pd.DataFrame:
+        """
+        Ponto de entrada principal. Recebe bytes do arquivo,
+        processa e retorna DataFrame padronizado.
+        """
+        df = self._read_bytes(file_bytes, filename)
+        if df is None or df.empty:
+            return pd.DataFrame()
+
+        # Padroniza nomes de colunas
+        df.columns = df.columns.astype(str).str.strip()
+        self.df = df
+
+        self._filter_cancelations()
+        self._standardize_product_name()
+        self._custom_preprocessing()
+        self._calculate_metrics()
+        self._extract_dates()
+
+        # Arredondamento final
+        for col in ["faturamento", "frete", "comissoes", "lucro_liquido"]:
+            if col in self.df.columns:
+                try:
+                    self.df[col] = self.df[col].round(2)
+                except Exception:
+                    pass
+
+        # Adiciona coluna MarketPlace
+        self.df["MarketPlace"] = self.marketplace_name
+
+        return self.df
+
+    # ------------------------------------------------------------------ #
+    #  Metodos abstratos — cada marketplace implementa o seu              #
+    # ------------------------------------------------------------------ #
+
+    @abstractmethod
+    def _read_bytes(self, file_bytes: bytes, filename: str) -> Optional[pd.DataFrame]:
+        """Le os bytes e retorna um DataFrame bruto."""
+        ...
+
+    def _filter_cancelations(self) -> None:
+        """Hook — sobrescrever se necessario."""
+        pass
+
+    def _custom_preprocessing(self) -> None:
+        """Hook — sobrescrever para limpar/renomear colunas especificas."""
+        pass
+
+    @abstractmethod
+    def _calculate_metrics(self) -> None:
+        """Calcula faturamento, frete, comissoes e lucro_liquido."""
+        ...
+
+    @abstractmethod
+    def _extract_dates(self) -> None:
+        """Extrai dia, mes (nome PT), ano."""
+        ...
+
+    # ------------------------------------------------------------------ #
+    #  Utilitarios compartilhados (identicos ao original)                 #
+    # ------------------------------------------------------------------ #
+
+    def _clean_numeric_col(self, col_name: str) -> None:
+        """
+        Converte coluna para float tratando R$ e formato brasileiro (1.234,56).
+        Mantido identico ao original para garantir mesmos resultados.
+        """
+        if col_name not in self.df.columns:
+            self.df[col_name] = 0.0
+            return
+
+        s = (
+            self.df[col_name]
+            .astype(str)
+            .str.replace("R$", "", regex=False)
+            .str.replace(" ", "", regex=False)
+            .str.strip()
+        )
+
+        mask_comma = s.str.contains(",", regex=False)
+        s_br = s[mask_comma].str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
+        s_us = s[~mask_comma]
+
+        self.df.loc[mask_comma, col_name] = s_br
+        self.df.loc[~mask_comma, col_name] = s_us
+
+        self.df[col_name] = pd.to_numeric(self.df[col_name], errors="coerce").fillna(0.0)
+
+    def _standardize_product_name(self) -> None:
+        """Garante que a coluna de produto se chame 'Produto'."""
+        if "Produto" not in self.df.columns:
+            for possible in [
+                "produto",
+                "Título do anúncio",
+                "Nome do Produto",
+                "Título do produto",
+                "TÃ­tulo do produto",
+            ]:
+                if possible in self.df.columns:
+                    self.df.rename(columns={possible: "Produto"}, inplace=True)
+                    break
+
+    def _remove_columns(self, columns_to_remove: list[str]) -> None:
+        cols_existing = set(self.df.columns)
+        cols_drop = [c for c in columns_to_remove if c in cols_existing]
+        if not cols_drop:
+            cols_lower = {c.lower(): c for c in self.df.columns}
+            for c_rem in columns_to_remove:
+                if c_rem.lower() in cols_lower:
+                    cols_drop.append(cols_lower[c_rem.lower()])
+        self.df.drop(columns=cols_drop, errors="ignore", inplace=True)
+
+    @staticmethod
+    def _read_excel_bytes(file_bytes: bytes, header: int = 0, engine: str = "openpyxl") -> Optional[pd.DataFrame]:
+        try:
+            return pd.read_excel(io.BytesIO(file_bytes), sheet_name=0, header=header, engine=engine)
+        except Exception:
+            return None
+
+    @staticmethod
+    def _read_csv_bytes(
+        file_bytes: bytes,
+        encoding: str = "utf-8-sig",
+        sep: Optional[str] = None,
+    ) -> Optional[pd.DataFrame]:
+        try:
+            return pd.read_csv(
+                io.BytesIO(file_bytes),
+                encoding=encoding,
+                sep=sep,
+                engine="python",
+            )
+        except Exception:
+            try:
+                return pd.read_csv(
+                    io.BytesIO(file_bytes),
+                    encoding="latin-1",
+                    sep=sep,
+                    engine="python",
+                )
+            except Exception:
+                return None

@@ -10,6 +10,7 @@ Schedule:
 - 14:00: Delta sync (morning orders)
 - 17:30: Delta sync (afternoon orders)
 - 23:59: Full sync (complete day)
+- Every 15 days at 02:00: Re-sync last 2 months (with cancellations) for ghost-sale detection
 """
 
 from datetime import datetime
@@ -136,6 +137,18 @@ async def setup_scheduler():
     )
 
     
+    # --- BI-WEEKLY RE-SYNC (ghost-sale detection) ---
+    # Runs on the 1st and 16th of every month at 02:00.
+    # Fetches last 2 months including cancelled orders so that sales cancelled
+    # after the initial sync get their local status updated.
+    sched.add_job(
+        resync_recent_all_companies,
+        CronTrigger(day="1,16", hour=2, minute=0),
+        id="resync_biweekly",
+        name="Bi-Weekly Ghost-Sale Re-Sync",
+        replace_existing=True
+    )
+
     # Start the scheduler if not running
     if not sched.running:
         sched.start()
@@ -199,6 +212,41 @@ async def sync_sales_all_companies(
                     
         except Exception as e:
             log.error("sync_all_companies_error", task="sales", error=str(e))
+        break
+
+
+async def resync_recent_all_companies():
+    """
+    Re-sync the last 2 months for all active companies, including cancelled orders.
+    Called by the bi-weekly APScheduler job for ghost-sale detection.
+    """
+    from app.core.sync_engine import resync_recent_sales
+
+    log.info("resync_recent_all_companies_started")
+
+    async for db in get_async_session():
+        try:
+            result = await db.execute(text("SELECT * FROM companies"))
+            companies = result.fetchall()
+            columns = result.keys()
+            company_dicts = [dict(zip(columns, row)) for row in companies]
+
+            for company in company_dicts:
+                token = company_context.set(company)
+                try:
+                    log.info("resync_recent_company_started", company_slug=company["slug"])
+                    await resync_recent_sales(company["id"], months=2)
+                except Exception as e:
+                    log.error(
+                        "resync_recent_company_error",
+                        company_slug=company["slug"],
+                        error=str(e),
+                    )
+                finally:
+                    company_context.reset(token)
+
+        except Exception as e:
+            log.error("resync_recent_all_companies_error", error=str(e))
         break
 
 

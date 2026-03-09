@@ -11,7 +11,7 @@ BATCH_SIZE = 1000
 
 class SyncService:
     @staticmethod
-    def sync_historical_sales(session: Session, year: int, erp_session: Optional[Session] = None):
+    async def sync_historical_sales(session: Session, year: int, erp_session: Optional[Session] = None):
 
         """
         Sincroniza vendas de um ano específico do ERP legado para o banco local.
@@ -28,7 +28,7 @@ class SyncService:
         # For now, fetching one year is acceptable (~50k orders).
         
         # Polars-based repository doesn't need session
-        raw_sales = get_raw_sales_year(year)
+        raw_sales = await get_raw_sales_year(year)
         total_sales = len(raw_sales)
         print(f"Fetched {total_sales} sales from ERP.")
 

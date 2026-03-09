@@ -36,12 +36,16 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     // Páginas que precisam de largura total (ALARGAAAA)
     const isFullWidth = pathname === '/finance/dre' || pathname.startsWith('/sales/goals');
 
+    // Páginas que não tem SecondaryHeader (precisam de menos padding topo)
+    const hasSecondaryHeader = pathname !== '/sales/ads';
+
     return (
         <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
             <Sidebar />
             <MobileSidebar />
             <div className={cn(
-                "flex-1 flex flex-col transition-all duration-300 pt-[120px]",
+                "flex-1 flex flex-col transition-all duration-300",
+                hasSecondaryHeader ? "pt-[120px]" : "pt-16",
                 isCollapsed ? "md:ml-20" : "md:ml-[280px]"
             )}>
                 <Header />

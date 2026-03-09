@@ -144,12 +144,10 @@ class SalesAnalyticsService:
         average_ticket = total_revenue / total_orders if total_orders > 0 else 0
         average_cost = total_cost / total_orders if total_orders > 0 else 0
 
-        gross_margin = 0.0
-        if top_products_data:
-            margins = [p.get("margin_percent", 0.0) for p in top_products_data]
-            gross_margin = sum(margins) / len(margins) if margins else 0.0
-        elif total_revenue > 0:
+        if total_revenue > 0:
             gross_margin = ((total_revenue - total_cost) / total_revenue) * 100
+        else:
+            gross_margin = 0.0
 
         kpis = DashboardKPIs(
             total_revenue=round(total_revenue, 2),

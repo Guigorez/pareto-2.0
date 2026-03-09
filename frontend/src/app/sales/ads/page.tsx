@@ -174,8 +174,8 @@ export default function AdsPage() {
             {byProduct && byProduct.length > 0 && (
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
                     <div className="p-4 border-b border-slate-100 dark:border-slate-800">
-                        <h2 className="text-lg font-bold tracking-tight">Performance por Produto × Marketplace</h2>
-                        <p className="text-xs text-muted-foreground">Análise de retorno real sobre investimento publicitário</p>
+                        <h2 className="text-lg font-bold tracking-tight">Performance Global por Produto</h2>
+                        <p className="text-xs text-muted-foreground">Análise consolidada de retorno sobre investimento publicitário</p>
                     </div>
 
                     <div className="overflow-x-auto">
@@ -183,7 +183,6 @@ export default function AdsPage() {
                             <TableHeader>
                                 <TableRow className="bg-slate-50/50 dark:bg-slate-800/30 hover:bg-transparent">
                                     <TableHead className="text-xs uppercase font-bold text-slate-500 py-3 px-4">Produto</TableHead>
-                                    <TableHead className="text-xs uppercase font-bold text-slate-500 py-3">Canal</TableHead>
                                     <TableHead className="text-xs uppercase font-bold text-slate-500 py-3 text-right">Orçamento</TableHead>
                                     <TableHead className="text-xs uppercase font-bold text-slate-500 py-3 text-right">Gasto</TableHead>
                                     <TableHead className="text-xs uppercase font-bold text-slate-500 py-3 text-right">Receita</TableHead>
@@ -201,11 +200,6 @@ export default function AdsPage() {
                                                 {item.product_name || item.product_sku}
                                             </div>
                                             <span className="text-[10px] text-muted-foreground font-mono">{item.product_sku}</span>
-                                        </TableCell>
-                                        <TableCell>
-                                            <span className="text-xs font-bold uppercase px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                                                {item.channel}
-                                            </span>
                                         </TableCell>
                                         <TableCell className="text-right text-sm">{formatCurrency(item.total_budget)}</TableCell>
                                         <TableCell className="text-right text-sm font-medium">{formatCurrency(item.total_spent)}</TableCell>
