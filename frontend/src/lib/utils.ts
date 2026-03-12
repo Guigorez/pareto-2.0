@@ -1,0 +1,26 @@
+import { clsx, type ClassValue } from "clsx"
+import { twMerge } from "tailwind-merge"
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+
+export function getMarginColorClass(margin: number): string {
+  if (margin >= 20) return "text-emerald-700 bg-emerald-100" // Excelente
+  if (margin >= 17) return "text-emerald-500 bg-emerald-50" // Ótimo
+  if (margin >= 14) return "text-lime-600 bg-lime-100" // Bom
+  if (margin >= 10) return "text-yellow-600 bg-yellow-100" // OK
+  if (margin >= 5) return "text-orange-500 bg-orange-50" // Ruim
+  if (margin >= 1) return "text-red-500 bg-red-50" // Muito Ruim
+  return "text-red-700 bg-red-100 font-bold" // Horrível (<= 0)
+}
+
+export function getMarginTextColorClass(margin: number): string {
+  if (margin >= 20) return "text-emerald-700"
+  if (margin >= 17) return "text-emerald-500"
+  if (margin >= 14) return "text-lime-600"
+  if (margin >= 10) return "text-yellow-600"
+  if (margin >= 5) return "text-orange-500"
+  if (margin >= 1) return "text-red-500"
+  return "text-red-700"
+}
