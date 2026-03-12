@@ -67,7 +67,29 @@ types/                  # Interfaces TypeScript (Espelho dos Schemas Pydantic)
 
 ---
 
-## 4. Workflow de Desenvolvimento (Regra de Ouro)
+## 4. Developer Experience & DevOps (Ferramentas CLI)
+
+O projeto conta com scripts interativos na raiz para otimizar o fluxo de trabalho. No Windows, use os atalhos `.bat`/`.ps1`:
+
+### 🚀 Dev Launcher (`.\dev`)
+Script interativo (`dev.py`) para gerenciar o ambiente local sem malabarismo de terminais.
+* **Full Stack:** Sobe Backend, Frontend e garante que a porta 8000/3000 está livre.
+* **Backend/Frontend Only:** Economiza RAM/CPU rodando apenas uma parte do sistema.
+* **Clean & Kill:** Mata processos pendentes nas portas do projeto e limpa o ambiente.
+
+### 📦 Deploy Pipeline (`.\deploy`)
+Script (`deploy.py`) com 5 fases de deploy seguro para o Git:
+1. **Pre-flight:** Verifica status do repo e branch.
+2. **Tests:** Roda `pytest` (bloqueia o deploy se falhar).
+3. **Commit:** Menu interativo de Conventional Commits (`feat:`, `fix:`, etc).
+4. **Push:** Envia para o GitHub analisando possíveis conflitos.
+5. **Post-Deploy:** Summary table com link direto para o commit.
+
+*(Nota: Ambos os scripts ativam automaticamente o ambiente virtual `venv` do Python).*
+
+---
+
+## 5. Workflow de Desenvolvimento (Regra de Ouro)
 
 Para evitar retrabalho, seguimos estritamente a ordem **BACK-TO-FRONT**:
 

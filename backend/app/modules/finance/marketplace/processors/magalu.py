@@ -72,7 +72,7 @@ class MagaluProcessor(MarketplaceProcessor):
         for c in cols_numericas:
             if c in self.df.columns:
                 self.df[c] = pd.to_numeric(
-                    self.df[c].astype(str).str.replace("R$", "", regex=False).str.strip(),
+                    self.df[c].astype(object).astype(str).str.replace("R$", "", regex=False).str.strip(),
                     errors="coerce",
                 ).fillna(0.0)
 

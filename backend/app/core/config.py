@@ -24,6 +24,9 @@ class Settings(BaseSettings):
 
     # Gemini AI
     GEMINI_API_KEY: str = ""
+    
+    # Sentry Observability
+    SENTRY_DSN: str = ""
 
     # Pydantic v2 style config
     model_config = SettingsConfigDict(

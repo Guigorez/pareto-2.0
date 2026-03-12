@@ -634,55 +634,68 @@ class MarketplaceService:
             configs.get("freight_percent", 0.08),
         )
 
-        # Index records by order_id for exact match
-        records_by_order: Dict[str, MarketplaceSalesRecord] = {}
-        for r in records:
-            if r.order_id:
-                oid = r.order_id
+        # Index sales by marketplace_order_id for exact match
+        sales_by_order: Dict[str, Sale] = {}
+        for s in sales:
+            if s.marketplace_order_id:
+                oid = s.marketplace_order_id.strip()
                 if marketplace == "magalu":
                     oid = oid.replace("LU-", "")
-                records_by_order[oid] = r
+                sales_by_order[oid] = s
+
+        # Group records by order_id
+        records_by_orderid: Dict[str, List[MarketplaceSalesRecord]] = {}
+        for r in records:
+            oid = (r.order_id or "").strip()
+            if marketplace == "magalu":
+                oid = oid.replace("LU-", "")
+            if oid:
+                records_by_orderid.setdefault(oid, []).append(r)
 
         matched_sale_ids: set = set()
         matched_record_ids: set = set()
         matched: List[ConsolidationMatch] = []
+        unmatched_records: List[MarketplaceSalesRecordSchema] = []
 
-        for sale in sales:
+        for oid, rec_list in records_by_orderid.items():
+            sale = sales_by_order.get(oid)
+            
+            if not sale:
+                # This order ID in spreadsheet was not found in ERP
+                for r in rec_list:
+                    unmatched_records.append(
+                        MarketplaceSalesRecordSchema(
+                            order_id=r.order_id, product_name=r.product_name, sku=r.sku,
+                            faturamento=r.faturamento, frete=r.frete, comissoes=r.comissoes,
+                            lucro_liquido=r.lucro_liquido, contagem_pedidos=r.contagem_pedidos,
+                            dia=r.dia, mes=r.mes, ano=r.ano, empresa_tag=r.empresa_tag,
+                            marketplace=r.marketplace,
+                        )
+                    )
+                continue
+
+            # Found a match!
             sale_items = items_by_sale.get(sale.id or 0, [])
             total_val = float(sale.total_value or 0)
             estimated_freight = total_val * freight_rate
-
-            # Match APENAS por marketplace_order_id (exato).
-            # Sem fuzzy: pedidos sem correspondência vão para unmatched_sales.
-            best_record: Optional[MarketplaceSalesRecord] = None
             
-            oid_to_check = sale.marketplace_order_id
-            if marketplace == "magalu" and oid_to_check:
-                oid_to_check = oid_to_check.replace("LU-", "")
+            # Aggregate totals from ALL records for this order ID in spreadsheet.
+            # We treat these as negative values because they are COSTS.
+            total_real_freight = -sum(float(r.frete or 0) for r in rec_list)
+            total_real_commission = -sum(float(r.comissoes or 0) for r in rec_list)
 
-            if oid_to_check and oid_to_check in records_by_order:
-                best_record = records_by_order[oid_to_check]
-
-            if best_record is None:
-                continue
-
-            # Build match items with hybrid commission
-            real_freight = float(best_record.frete or 0)
+            # Build match items with hybrid commission distribution
             match_items: List[ConsolidationMatchItem] = []
-
-            # Distribute total commission from record proportionally by item revenue
             total_item_revenue = sum(
                 float(si.price or 0) * float(si.quantity or 0) for si in sale_items
             ) or 1.0
-            total_real_commission = float(best_record.comissoes or 0)
 
             for si in sale_items:
                 item_total = float(si.price or 0) * float(si.quantity or 0)
                 share = item_total / total_item_revenue
                 item_real_commission = total_real_commission * share
-                # Estimated rates are usually positive in config (e.g. 0.175).
-                # We make them negative for comparison as costs.
                 item_estimated_commission = -(item_total * comm_rate)
+                
                 match_items.append(
                     ConsolidationMatchItem(
                         sale_item_id=si.id or 0,
@@ -696,29 +709,33 @@ class MarketplaceService:
                 )
 
             matched_sale_ids.add(sale.id)
-            matched_record_ids.add(best_record.id)
+            for r in rec_list:
+                matched_record_ids.add(r.id)
 
-            # Standardized estimated_freight as negative cost
             estimated_freight_cost = -estimated_freight
 
             matched.append(
                 ConsolidationMatch(
                     sale_id=sale.id or 0,
                     erp_order_id=int(sale.erp_order_id),
-                    marketplace_record_id=best_record.id or 0,
+                    marketplace_record_id=rec_list[0].id or 0, # Link to primary record
                     upload_id=upload_id,
                     match_type="exact",
                     issue_date=sale.issue_date.isoformat(),
                     channel=sale.channel,
                     estimated_freight=round(estimated_freight_cost, 2),
-                    real_freight=round(real_freight, 2),
-                    freight_delta=round(real_freight - estimated_freight_cost, 2),
+                    real_freight=round(total_real_freight, 2),
+                    freight_delta=round(total_real_freight - estimated_freight_cost, 2),
                     items=match_items,
                     is_ghost=False,
                 )
             )
 
-        # Unmatched sales (ghost sale candidates)
+        # Unmatched sales (ERP sales not found in spreadsheet)
+        # We restrict this MUCH MORE strictly to the spreadsheet range
+        ghost_start = start_date - timedelta(days=2)
+        ghost_end = end_date + timedelta(days=2)
+
         unmatched_sales = [
             ConsolidationUnmatchedSale(
                 sale_id=sale.id or 0,
@@ -728,21 +745,10 @@ class MarketplaceService:
                 total_value=float(sale.total_value or 0),
             )
             for sale in sales
-            if sale.id not in matched_sale_ids
+            if sale.id not in matched_sale_ids and ghost_start <= sale.issue_date <= ghost_end
         ]
 
-        # Unmatched records (no sale found in ERP for this record)
-        unmatched_records = [
-            MarketplaceSalesRecordSchema(
-                order_id=r.order_id, product_name=r.product_name, sku=r.sku,
-                faturamento=r.faturamento, frete=r.frete, comissoes=r.comissoes,
-                lucro_liquido=r.lucro_liquido, contagem_pedidos=r.contagem_pedidos,
-                dia=r.dia, mes=r.mes, ano=r.ano, empresa_tag=r.empresa_tag,
-                marketplace=r.marketplace,
-            )
-            for r in records
-            if r.id not in matched_record_ids
-        ]
+
 
         return ConsolidationPreviewResponse(
             upload_id=upload_id,

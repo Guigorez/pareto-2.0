@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useEffect, useState } from "react"
 import { startOfMonth, endOfMonth, format } from "date-fns"
@@ -24,6 +24,8 @@ export default function Home() {
   const today = new Date()
   const startDate = startOfMonth(today)
   const endDate = endOfMonth(today)
+  
+  const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === 'true';
 
   // --- Data Fetching ---
 
@@ -127,12 +129,14 @@ export default function Home() {
         <MyDay data={hubData?.my_day} />
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          <div className="xl:col-span-2">
+          <div className={IS_BETA ? "xl:col-span-3" : "xl:col-span-2"}>
             <MorningBriefing />
           </div>
-          <div className="xl:col-span-1 h-[400px]">
-            <MyAgenda tasks={tasks} events={events} />
-          </div>
+          {!IS_BETA && (
+            <div className="xl:col-span-1 h-[400px]">
+              <MyAgenda tasks={tasks} events={events} />
+            </div>
+          )}
         </div>
       </section>
 

@@ -55,7 +55,7 @@ import { Switch } from "@/components/ui/switch"
 import { useAppConfigs } from "@/hooks/use-app-config"
 
 // Navigation Groups Configuration
-const navGroups = [
+const baseNavGroups = [
     {
         category: null, // Home - sem título
         items: [
@@ -92,6 +92,24 @@ const navGroups = [
         ]
     },
 ]
+
+const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === 'true';
+const BETA_ALLOWED_ROUTES = [
+    "/home",
+    "/sales",
+    "/sales/simulator",
+    "/finance",
+    "/finance/dre",
+    "/finance/postings",
+    "/finance/marketplace"
+];
+
+const navGroups = IS_BETA 
+    ? baseNavGroups.map(group => ({
+        ...group,
+        items: group.items.filter(item => BETA_ALLOWED_ROUTES.includes(item.href))
+    })).filter(group => group.items.length > 0)
+    : baseNavGroups;
 
 export function Sidebar() {
     const pathname = usePathname()

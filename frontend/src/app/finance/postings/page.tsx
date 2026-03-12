@@ -7,7 +7,7 @@ import { usePostings } from "@/hooks/use-finance";
 import { FinancialPosting, PostingType, PostingStatus } from "@/types/finance";
 import { useSearchParams } from "next/navigation";
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
-
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { startOfMonth, endOfMonth, format } from "date-fns";
 
 export default function FinancePostingsPage() {
@@ -16,6 +16,7 @@ export default function FinancePostingsPage() {
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [editPosting, setEditPosting] = useState<FinancialPosting | null>(null);
     const [isEditOpen, setIsEditOpen] = useState(false);
+    const [activeTab, setActiveTab] = useState("inbox");
 
     const searchParams = useSearchParams();
 
@@ -23,16 +24,26 @@ export default function FinancePostingsPage() {
     const defaultStartDate = format(startOfMonth(new Date()), "yyyy-MM-dd");
     const defaultEndDate = format(endOfMonth(new Date()), "yyyy-MM-dd");
 
-    const filters = {
-        offset: 0,
-        limit: 500,
-        type: searchParams.get("type") as PostingType || undefined,
-        status: searchParams.get("status") as PostingStatus || undefined,
+    // Inbox fetches all data from the past up to the end of the current month
+    const inboxFilters = {
+        limit: 1000,
+        end_date: defaultEndDate, // Avoid showing future recurrence beyond this month
+    };
+
+    // History fetches specifically paid items within the selected month range
+    const historyFilters = {
+        limit: 1000,
+        status: "paid" as PostingStatus,
         start_date: searchParams.get("start_date") || defaultStartDate,
         end_date: searchParams.get("end_date") || defaultEndDate,
     };
 
-    const { data: postings, isLoading, error } = usePostings(filters);
+    const { data: inboxData, isLoading: isLoadingInbox, error: errorInbox } = usePostings(inboxFilters);
+    const { data: historyData, isLoading: isLoadingHistory, error: errorHistory } = usePostings(historyFilters);
+
+    // Filter purely for pending and overdue on the inbox tab
+    const pendingPostings = inboxData?.filter(p => p.status !== "paid") || [];
+    const historyPostings = historyData || [];
 
     const isCreateOpenFromUrl = searchParams.get("create") === "true";
 
@@ -57,17 +68,54 @@ export default function FinancePostingsPage() {
 
     return (
         <div className="p-8 space-y-6">
-            {isLoading ? (
-                <div className="py-10 text-center text-muted-foreground">Carregando lançamentos...</div>
-            ) : error ? (
-                <div className="py-10 text-center text-red-500">Erro ao carregar lançamentos.</div>
-            ) : (
-                <PostingList
-                    postings={postings || []}
-                    onSelectPosting={handleSelectPosting}
-                    onEditPosting={handleEditPosting}
-                />
-            )}
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                <div className="flex items-center justify-between mb-4">
+                    <TabsList className="grid w-full max-w-md grid-cols-2">
+                        <TabsTrigger value="inbox">
+                            A Pagar / Receber
+                            {pendingPostings.length > 0 && (
+                                <span className="ml-2 py-0.5 px-2 bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 rounded-full text-xs font-semibold">
+                                    {pendingPostings.length}
+                                </span>
+                            )}
+                        </TabsTrigger>
+                        <TabsTrigger value="history">Histórico (Pagos)</TabsTrigger>
+                    </TabsList>
+                </div>
+
+                <TabsContent value="inbox" className="mt-0">
+                    {isLoadingInbox ? (
+                        <div className="py-10 text-center text-muted-foreground">Carregando pendências...</div>
+                    ) : errorInbox ? (
+                        <div className="py-10 text-center text-red-500">Erro ao carregar lançamentos.</div>
+                    ) : (
+                        <PostingList
+                            postings={pendingPostings}
+                            onSelectPosting={handleSelectPosting}
+                            onEditPosting={handleEditPosting}
+                        />
+                    )}
+                </TabsContent>
+
+                <TabsContent value="history" className="mt-0">
+                    {isLoadingHistory ? (
+                        <div className="py-10 text-center text-muted-foreground">Carregando histórico...</div>
+                    ) : errorHistory ? (
+                        <div className="py-10 text-center text-red-500">Erro ao carregar lançamentos.</div>
+                    ) : (
+                        <div className="space-y-4">
+                            <div className="text-xs text-muted-foreground mb-4">
+                                Exibindo lançamentos pagos entre {format(new Date(historyFilters.start_date), "dd/MM/yyyy")} e {format(new Date(historyFilters.end_date), "dd/MM/yyyy")}.
+                            </div>
+                            <PostingList
+                                postings={historyPostings}
+                                onSelectPosting={handleSelectPosting}
+                                onEditPosting={handleEditPosting}
+                            />
+                        </div>
+                    )}
+                </TabsContent>
+            </Tabs>
 
             <PostingDetailModal
                 posting={selectedPosting}

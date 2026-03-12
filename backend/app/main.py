@@ -7,6 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import init_db
 
+import sentry_sdk
+
+if settings.SENTRY_DSN:
+    sentry_sdk.init(
+        dsn=settings.SENTRY_DSN,
+        traces_sample_rate=1.0,
+        profiles_sample_rate=1.0,
+    )
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -41,6 +50,7 @@ app = FastAPI(
 
 
 @app.get("/api/v1/health")
+@app.get("/health")
 async def health_check():
     return {"status": "ok", "timestamp": datetime.utcnow().isoformat()}
 # --- MIDDLEWARES ---

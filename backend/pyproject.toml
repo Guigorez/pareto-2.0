@@ -1,3 +1,14 @@
+[project]
+name = "pareto-backend"
+version = "0.1.0"
+description = "Pareto 2.0 Backend API"
+requires-python = ">=3.11"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [tool.ruff]
 line-length = 88
 target-version = "py310"

@@ -282,19 +282,19 @@ export function MarketplaceConsolidationPreview({
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span className="text-emerald-800 font-medium">{matchedCount} pedidos encontrados</span>
         </div>
-        {ghostCount > 0 && (
+        {unmatchedRecordsCount > 0 && (
           <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
             <span className="text-amber-800 font-medium">
-              {ghostCount} possivelmente cancelados (sem match na planilha)
+              {unmatchedRecordsCount} registros na planilha sem pedido no ERP
             </span>
           </div>
         )}
-        {unmatchedRecordsCount > 0 && (
+        {ghostCount > 0 && (
           <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs">
             <XCircle className="w-4 h-4 text-slate-400 shrink-0" />
             <span className="text-slate-600 font-medium">
-              {unmatchedRecordsCount} linhas da planilha sem pedido no ERP
+              {ghostCount} vendas no ERP sem match na planilha
             </span>
           </div>
         )}
@@ -350,52 +350,102 @@ export function MarketplaceConsolidationPreview({
         </div>
       )}
 
-      {/* Ghost sales table */}
-      {ghostCount > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold text-slate-800 mb-1">
-            Possiveis vendas fantasma
-          </h3>
-          <p className="text-xs text-slate-500 mb-2">
-            Estas vendas do ERP nao aparecem na planilha do marketplace.
-            Marque as que deseja cancelar (opcional).
-          </p>
-          <div className="overflow-x-auto rounded-lg border border-amber-200">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-amber-50 text-amber-700 uppercase tracking-wide text-[10px]">
-                <tr>
-                  <th className="px-3 py-2 text-center w-8">Cancelar</th>
-                  <th className="px-3 py-2 text-center">Data</th>
-                  <th className="px-3 py-2 text-center">Pedido ERP</th>
-                  <th className="px-3 py-2 text-center">Canal</th>
-                  <th className="px-3 py-2 text-center">Valor Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.unmatched_sales.map((sale: ConsolidationUnmatchedSale) => (
-                  <GhostSaleRow
-                    key={sale.sale_id}
-                    sale={sale}
-                    selected={cancelIds.has(sale.sale_id)}
-                    onToggle={() => toggleCancel(sale.sale_id)}
-                  />
-                ))}
-              </tbody>
-            </table>
+      {/* Section: Spreadsheet entries MISSING in ERP */}
+      <div className="pt-4">
+        <h3 className="text-sm font-semibold text-slate-800 mb-1">
+          Vendas na Planilha mas não estão no ERP ({unmatchedRecordsCount})
+        </h3>
+        {unmatchedRecordsCount > 0 ? (
+          <>
+            <p className="text-xs text-slate-500 mb-2">
+              Estas vendas existem na Planilha mas nao estao no ERP.
+              Pode indicar pedidos ainda nao sincronizados ou faturamentos pendentes.
+            </p>
+            <div className="overflow-x-auto rounded-lg border border-amber-200 max-h-[300px]">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-amber-50 text-amber-700 uppercase tracking-wide text-[10px] sticky top-0">
+                  <tr>
+                    <th className="px-3 py-2 text-center">Data</th>
+                    <th className="px-3 py-2 text-center">ID Pedido (Shopee)</th>
+                    <th className="px-3 py-2">Produto / SKU</th>
+                    <th className="px-3 py-2 text-right">Faturamento</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.unmatched_records.map((r, idx) => (
+                    <tr key={idx} className="border-b border-slate-100 text-[11px]">
+                      <td className="px-3 py-2 text-center text-slate-500">{r.ano}-{r.mes}-{r.dia}</td>
+                      <td className="px-3 py-2 text-center font-mono text-slate-700">{r.order_id}</td>
+                      <td className="px-3 py-2 text-slate-600 truncate max-w-[200px]" title={r.product_name || r.sku || undefined}>
+                        {r.product_name || r.sku}
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium text-slate-700">{fmt(Number(r.faturamento))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <div className="bg-emerald-50 border border-emerald-100 rounded-lg p-4 flex items-center gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+            <div className="text-xs text-emerald-800">
+              <p className="font-bold">Dados 100% integrados!</p>
+              <p>Todos os IDs desta planilha foram encontrados no seu ERP. Nenhum pedido ficou faltando.</p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Unmatched records (informational) */}
-      {unmatchedRecordsCount > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold text-slate-800 mb-1">
-            Linhas sem pedido correspondente no ERP ({unmatchedRecordsCount})
-          </h3>
-          <p className="text-xs text-slate-500">
-            Estas linhas da planilha do marketplace nao foram associadas a nenhum pedido.
-            Pode indicar pedidos ainda nao sincronizados.
-          </p>
+      {/* Discreet Section: ERP entries MISSING in Spreadsheet (Auditoria) */}
+      {ghostCount > 0 && (
+        <div className="pt-8 border-t border-slate-100 opacity-40 hover:opacity-100 transition-opacity">
+          <details className="group">
+            <summary className="flex items-center gap-2 cursor-pointer list-none text-slate-400 hover:text-slate-600 transition-colors">
+              <ChevronRight className="w-3.5 h-3.5 group-open:rotate-90 transition-transform" />
+              <span className="text-[10px] font-bold uppercase tracking-widest underline underline-offset-4">
+                Ver Auditoria Técnica: Pedidos do ERP sem match nesta planilha específica ({ghostCount})
+              </span>
+            </summary>
+            {/* ... rest of content same as before ... */}
+            <div className="mt-4">
+              <p className="text-[11px] text-slate-500 mb-3">
+                Estes pedidos constam no ERP, mas não foram encontrados nesta planilha específica.
+                Geralmente são pedidos cancelados ou de outros arquivos.
+              </p>
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full text-[11px] text-left">
+                  <thead className="bg-slate-50 text-slate-500 uppercase tracking-wide text-[9px]">
+                    <tr>
+                      <th className="px-3 py-2 text-center w-8">Marcar</th>
+                      <th className="px-3 py-2 text-center">Data</th>
+                      <th className="px-3 py-2 text-center">Pedido ERP</th>
+                      <th className="px-3 py-2 text-center">Canal</th>
+                      <th className="px-3 py-2 text-right">Valor</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.unmatched_sales.map((sale: ConsolidationUnmatchedSale) => (
+                      <tr key={sale.sale_id} className="border-b border-slate-50 last:border-0">
+                        <td className="px-3 py-2 text-center">
+                          <input
+                            type="checkbox"
+                            checked={cancelIds.has(sale.sale_id)}
+                            onChange={() => toggleCancel(sale.sale_id)}
+                            className="rounded border-slate-300 text-slate-400 focus:ring-slate-400"
+                          />
+                        </td>
+                        <td className="px-3 py-2 text-center text-slate-400">{sale.issue_date}</td>
+                        <td className="px-3 py-2 text-center font-mono text-slate-500">#{sale.erp_order_id}</td>
+                        <td className="px-3 py-2 text-center text-slate-400 uppercase">{sale.channel}</td>
+                        <td className="px-3 py-2 text-right text-slate-400">{fmt(sale.total_value)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
         </div>
       )}
 
