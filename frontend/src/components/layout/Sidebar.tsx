@@ -145,8 +145,10 @@ export function Sidebar() {
                 if (currentSlug) {
                     setActiveCompanySlug(currentSlug);
                 }
-            } catch (err) {
-                console.error("Failed to fetch companies", err);
+            } catch (err: any) {
+                if (err?.message !== 'Network Error') {
+                    console.error("Failed to fetch companies", err);
+                }
             }
         };
         fetchCompanies();
