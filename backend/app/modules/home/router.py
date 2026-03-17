@@ -65,7 +65,7 @@ async def get_home_hub(
 
     # 4. Menções Recentes (@usuario em notas de operações)
     # Como as menções no OperationNote estão num campo JSON text `mentions` 
-    # (ex: '["user_1", "user_2"]'), usar `like` provisório para SQLite
+    # (ex: '["user_1", "user_2"]'), usar `like` para busca em JSON
     stmt_mentions = select(OperationNote).where(
         OperationNote.mentions.like(f"%{user_id}%")
     ).order_by(OperationNote.created_at.desc()).limit(5)

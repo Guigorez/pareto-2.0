@@ -5,7 +5,7 @@ Uses Holt-Winters Exponential Smoothing (ETS) from statsmodels.
 No Prophet, no C++ compiler, no GPU needed. Pure pip install.
 
 Pipeline:
-1. Load + aggregate sales per SKU/day from local SQLite
+1. Load + aggregate sales per SKU/day from local Postgres
 2. Fit ETS model (adaptive based on data length)
 3. Generate 30/60/90 day forecast with confidence intervals
 4. Calculate stockout date from current inventory
