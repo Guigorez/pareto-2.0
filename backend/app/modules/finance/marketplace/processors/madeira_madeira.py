@@ -46,16 +46,20 @@ class MadeiraMadeiraProcessor(MarketplaceProcessor):
             self.df.rename(columns={"produto": "Produto"}, inplace=True)
 
     def _calculate_metrics(self) -> None:
-        cols_numericas = ["Valor Pedido", "Comissão", "Valor Original", "% Desconto", "Valor", "Quantidade"]
+        def _get_series(col: str, default_val: float = 0.0) -> pd.Series:
+            if col in self.df.columns:
+                return pd.to_numeric(self.df[col], errors="coerce").fillna(default_val)
+            return pd.Series(default_val, index=self.df.index)
+
         # Busca faturamento vs frete
-        val_total = pd.to_numeric(self.df.get("Valor", 0), errors="coerce").fillna(0.0)
-        val_pedido = pd.to_numeric(self.df.get("Valor Pedido", 0), errors="coerce").fillna(0.0)
+        val_total = _get_series("Valor")
+        val_pedido = _get_series("Valor Pedido")
         
         self.df["faturamento"] = val_total
         self.df["frete"] = (val_pedido - val_total).abs()
-        self.df["comissoes"] = pd.to_numeric(self.df.get("Comissão", 0), errors="coerce").fillna(0.0).abs()
+        self.df["comissoes"] = _get_series("Comissão").abs()
         self.df["lucro_liquido"] = self.df["faturamento"] - (self.df["frete"] + self.df["comissoes"])
-        self.df["contagem_pedidos"] = pd.to_numeric(self.df.get("Quantidade", 0), errors="coerce").fillna(1.0).astype(int)
+        self.df["contagem_pedidos"] = _get_series("Quantidade", 1.0).astype(int)
 
         if "Pedido" in self.df.columns:
             self.df.rename(columns={"Pedido": "Id do Pedido Unificado"}, inplace=True)

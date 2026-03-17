@@ -42,6 +42,8 @@ async def lifespan(app: FastAPI):
 
 
 
+print(f"[RELOAD] API started at {datetime.utcnow()}")
+
 app = FastAPI(
     title="Pareto 2.0 API",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
@@ -64,9 +66,8 @@ app.add_middleware(BetterAuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:3000", 
+        "http://localhost:3000",
         "http://127.0.0.1:3000",
-        "http://localhost:8000",
         "http://127.0.0.1:8000"
     ],
     allow_credentials=True,
@@ -91,11 +92,6 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
         status_code=500,
         content={"message": "Erro de banco de dados", "path": request.url.path},
     )
-    # Essential CORS for error responses
-    response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
-    response.headers["Access-Control-Allow-Credentials"] = "true"
-    response.headers["Access-Control-Allow-Methods"] = "*"
-    response.headers["Access-Control-Allow-Headers"] = "*"
     return response
 
 @app.exception_handler(RequestValidationError)
@@ -104,11 +100,6 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         status_code=422,
         content={"message": "Erro de validação", "detail": [{"loc": e.get("loc", []), "msg": e.get("msg", ""), "type": e.get("type", "")} for e in exc.errors()], "path": request.url.path},
     )
-    # Essential CORS for error responses
-    response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
-    response.headers["Access-Control-Allow-Credentials"] = "true"
-    response.headers["Access-Control-Allow-Methods"] = "*"
-    response.headers["Access-Control-Allow-Headers"] = "*"
     return response
 
 @app.exception_handler(Exception)
@@ -121,11 +112,6 @@ async def global_exception_handler(request: Request, exc: Exception):
         status_code=500,
         content={"message": "Erro interno do servidor", "path": request.url.path},
     )
-    # Essential CORS for error responses
-    response.headers["Access-Control-Allow-Origin"] = "http://localhost:3000"
-    response.headers["Access-Control-Allow-Credentials"] = "true"
-    response.headers["Access-Control-Allow-Methods"] = "*"
-    response.headers["Access-Control-Allow-Headers"] = "*"
     return response
 
 # 4. Custom timing header (Outermost - for observability)
@@ -176,8 +162,10 @@ app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", ta
 app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
 app.include_router(refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"])
-app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles & Permissions"])
+from app.modules.auth.router_members import router as members_router
 from app.modules.auth.router_companies import router as auth_companies_router
+app.include_router(members_router, prefix=f"{settings.API_V1_STR}/members", tags=["Members"])
+app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles"])
 app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
 from app.modules.admin.router_companies import router as admin_companies_router
 app.include_router(admin_companies_router, prefix=f"{settings.API_V1_STR}/admin/companies", tags=["Admin Companies"])

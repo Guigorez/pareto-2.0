@@ -193,14 +193,16 @@ def check_docker_container(container_name: str = "db") -> str:
 
 
 def needs_docker() -> bool:
-    """Check if the project is configured to use PostgreSQL (needs Docker)."""
+    """Check if the project is configured to use local Docker PostgreSQL."""
     env_file = BACKEND_DIR / ".env"
     if env_file.exists():
         content = env_file.read_text(encoding="utf-8", errors="ignore")
         for line in content.splitlines():
             stripped = line.strip()
-            if stripped.startswith("DATABASE_URL=") and "sqlite" in stripped:
-                return False
+            if stripped.startswith("DATABASE_URL="):
+                # If it's SQLite or remote Neon, we don't need local Docker
+                if "sqlite" in stripped or "neon.tech" in stripped:
+                    return False
     return True
 
 
@@ -563,15 +565,29 @@ def _show_status_dashboard(
             "—",
         )
 
-    # Docker row
-    if needs_docker():
-        docker_status = check_docker_container("db")
-        if docker_status == "running":
-            table.add_row("🐳 PostgreSQL (Docker)", "[green]● Running[/green]", "localhost:5432", "—")
-        else:
-            table.add_row("🐳 PostgreSQL (Docker)", "[yellow]● Not running[/yellow]", "—", "—")
-    else:
-        table.add_row("📦 SQLite", "[green]● Active[/green]", str(BACKEND_DIR / "pareto_app.db"), "—")
+    # Database row
+    env_file = BACKEND_DIR / ".env"
+    db_text = "📦 SQLite"
+    db_status = "[green]● Active[/green]"
+    db_url = str(BACKEND_DIR / "pareto_app.db")
+    
+    if env_file.exists():
+        content = env_file.read_text(encoding="utf-8", errors="ignore")
+        if "neon.tech" in content:
+            db_text = "🚀 Neon (Cloud)"
+            db_status = "[green]● Online[/green]"
+            db_url = "neon.tech"
+        elif needs_docker():
+            db_text = "🐳 PostgreSQL (Docker)"
+            docker_status = check_docker_container("db")
+            if docker_status == "running":
+                db_status = "[green]● Running[/green]"
+                db_url = "localhost:5432"
+            else:
+                db_status = "[yellow]● Not running[/yellow]"
+                db_url = "—"
+    
+    table.add_row(db_text, db_status, db_url, "—")
 
     console.print(table)
     console.print()

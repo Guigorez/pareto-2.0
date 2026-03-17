@@ -1,33 +1,30 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Users, Mail, Search, Shield, Loader2 } from 'lucide-react'
-import { useMembers } from '@/hooks/use-members'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Users, Mail, Search, Loader2, Plus } from 'lucide-react'
+import { useMembers, useAssignRole, useCreateMember } from '@/hooks/use-members'
 import { useRoles } from '@/hooks/use-roles'
-import { useAssignRole } from '@/hooks/use-members'
 import { toast } from 'sonner'
-import type { Member } from '@/hooks/use-members'
-
-const MOCK_MEMBERS: Member[] = [
-    { id: 1, email: 'carla.mendes@animoshop.com', full_name: 'Carla Mendes', is_active: true, is_superuser: false, role_id: null, avatar_base64: null },
-    { id: 2, email: 'rafael.costa@animoshop.com', full_name: 'Rafael Costa', is_active: true, is_superuser: false, role_id: null, avatar_base64: null },
-    { id: 3, email: 'juliana.souza@animoshop.com', full_name: 'Juliana Souza', is_active: true, is_superuser: false, role_id: null, avatar_base64: null },
-    { id: 4, email: 'lucas.oliveira@animoshop.com', full_name: 'Lucas Oliveira', is_active: true, is_superuser: false, role_id: null, avatar_base64: null },
-    { id: 5, email: 'mariana.alves@animoshop.com', full_name: 'Mariana Alves', is_active: false, is_superuser: false, role_id: null, avatar_base64: null },
-]
 
 export function MembersSettings() {
-    const { data: apiMembers, isLoading: loadingMembers } = useMembers()
+    const { data: members, isLoading: loadingMembers } = useMembers()
     const { data: roles, isLoading: loadingRoles } = useRoles()
     const assignRole = useAssignRole()
+    const createMember = useCreateMember()
     const [search, setSearch] = useState('')
-
-    const members = apiMembers && apiMembers.length > 0 ? apiMembers : MOCK_MEMBERS
+    
+    // Modal state
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+    const [newMemberName, setNewMemberName] = useState('')
+    const [newMemberEmail, setNewMemberEmail] = useState('')
+    const [newMemberRole, setNewMemberRole] = useState<string>('none')
 
     const filteredMembers = useMemo(() => {
         if (!members) return []
@@ -38,12 +35,38 @@ export function MembersSettings() {
         )
     }, [members, search])
 
-    const handleRoleChange = async (userId: number, roleId: string) => {
+    const handleRoleChange = async (userId: string, roleId: string) => {
         try {
             await assignRole.mutateAsync({ userId, roleId: roleId === 'none' ? null : parseInt(roleId) })
             toast.success('Função atualizada')
         } catch {
             toast.error('Erro ao atualizar função')
+        }
+    }
+
+    const handleCreateMember = async () => {
+        if (!newMemberName.trim() || !newMemberEmail.trim()) {
+            toast.error('Preencha os dados do membro')
+            return
+        }
+        if (!newMemberEmail.endsWith('@animoshop.com.br')) {
+            toast.error('Email deve ser corporativo (@animoshop.com.br)')
+            return
+        }
+
+        try {
+            await createMember.mutateAsync({
+                full_name: newMemberName.trim(),
+                email: newMemberEmail.trim(),
+                role_id: newMemberRole === 'none' ? null : parseInt(newMemberRole)
+            })
+            toast.success('Membro criado com sucesso')
+            setIsCreateModalOpen(false)
+            setNewMemberName('')
+            setNewMemberEmail('')
+            setNewMemberRole('none')
+        } catch (error: any) {
+            toast.error(error.response?.data?.detail || 'Erro ao criar membro')
         }
     }
 
@@ -55,10 +78,64 @@ export function MembersSettings() {
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-slate-900">Membros da Equipe</h2>
-                <Button className="gap-2">
-                    <Users className="h-4 w-4" />
-                    Novo Membro
-                </Button>
+                <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+                    <DialogTrigger asChild>
+                        <Button className="gap-2">
+                            <Plus className="h-4 w-4" />
+                            Novo Membro
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Adicionar Novo Membro</DialogTitle>
+                            <DialogDescription>
+                                O membro receberá acesso via Magic Link. Utilize o e-mail corporativo.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4 py-4">
+                            <div className="space-y-2">
+                                <Label>Nome Completo</Label>
+                                <Input 
+                                    placeholder="Ex: Ana Silva" 
+                                    value={newMemberName} 
+                                    onChange={(e) => setNewMemberName(e.target.value)}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Email</Label>
+                                <Input 
+                                    type="email" 
+                                    placeholder="nome@animoshop.com.br" 
+                                    value={newMemberEmail} 
+                                    onChange={(e) => setNewMemberEmail(e.target.value)}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Função (Acesso)</Label>
+                                <Select value={newMemberRole} onValueChange={setNewMemberRole}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Selecione uma função" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">Sem função (Acesso bloqueado)</SelectItem>
+                                        {roles?.map(role => (
+                                            <SelectItem key={role.id} value={role.id.toString()}>
+                                                {role.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                        <DialogFooter>
+                            <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>Cancelar</Button>
+                            <Button onClick={handleCreateMember} disabled={createMember.isPending}>
+                                {createMember.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                                Criar Membro
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
             </div>
 
             <Card>
@@ -102,7 +179,7 @@ export function MembersSettings() {
                                             <TableCell>
                                                 <div className="flex items-center gap-3">
                                                     <div className="h-9 w-9 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-600 border border-slate-200">
-                                                        {member.full_name?.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase() || '??'}
+                                                        {member.full_name?.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() || '??'}
                                                     </div>
                                                     <span className="text-sm font-semibold text-slate-800">{member.full_name || '—'}</span>
                                                 </div>
@@ -148,3 +225,4 @@ export function MembersSettings() {
         </div>
     )
 }
+

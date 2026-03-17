@@ -160,7 +160,10 @@ class MarketplaceService:
             raise RuntimeError(f"Erro ao processar arquivo: {exc}") from exc
 
         if df is None or df.empty:
-            raise RuntimeError("O arquivo processado esta vazio ou nao foi reconhecido.")
+            raise RuntimeError(
+                f"O arquivo '{filename}' nao possui as colunas esperadas para o marketplace '{marketplace}'. "
+                f"Verifique se o formato da planilha esta correto."
+            )
 
         # Segregacao AnimoShop
         is_animo = _is_animoshop(company_slug)

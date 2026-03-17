@@ -24,7 +24,7 @@ class Company(SQLModel, table=True):
     erp_password: str
     erp_driver: str = Field(default="ODBC Driver 17 for SQL Server")
     
-    schema_name: str = Field(unique=True, index=True) # e.g. "company_animoshop"
+    schema_name: str = Field(index=True) # All will be "public" in beta
     
     is_active: bool = Field(default=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)

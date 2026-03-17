@@ -22,12 +22,20 @@ TIPOS_MANTER = ["Reembolso", "Serviços de Envio", "Pedido", "Reembolsos", "Reem
 
 RENOMEAR = {
     "id do pedido": "Id do Pedido Unificado",
+    "order id": "Id do Pedido Unificado",
+    "order-id": "Id do Pedido Unificado",
     "estado do pedido": "UF",
+    "ship-state": "UF",
     "cidade do pedido": "Cidade",
+    "ship-city": "Cidade",
     "descrição": "Produto",
+    "description": "Produto",
     "postal do pedido": "CEP",
+    "ship-postal-code": "CEP",
     "quantidade": "Contagem de pedidos",
+    "quantity": "Contagem de pedidos",
     "tipo": "Status",
+    "transaction-type": "Status",
     "sku": "SKU",
     "tipo de conta": "Metodo de pagamento",
 }
@@ -45,9 +53,10 @@ class AmazonProcessor(MarketplaceProcessor):
             lines = text.splitlines()
 
             header_idx = -1
-            for i, line in enumerate(lines[:15]):
+            keywords = ["data/hora", "data-hora", "date/time", "date-time", "transaction-type", "tipo-de-transacao"]
+            for i, line in enumerate(lines[:20]):
                 low = line.lower()
-                if "data/hora" in low or "data-hora" in low or "date/time" in low:
+                if any(k in low for k in keywords):
                     header_idx = i
                     break
 
@@ -133,28 +142,43 @@ class AmazonProcessor(MarketplaceProcessor):
 
     def _calculate_metrics(self) -> None:
         cols_valor = [
-            "taxas de outras transações", "créditos de remessa",
-            "tarifas de venda", "vendas do produto", "descontos promocionais",
-            "taxas fba", "outro", "total"
+            "taxas de outras transações", "other-transaction-fees", "other transaction fees",
+            "créditos de remessa", "shipping-credits", "shipping credits",
+            "tarifas de venda", "selling-fees", "selling fees",
+            "vendas do produto", "product-sales", "product sales",
+            "descontos promocionais", "promotional-discounts", "promotional discounts",
+            "taxas fba", "fba-fees", "fba fees",
+            "outro", "other",
+            "total"
         ]
         for col in cols_valor:
             self._clean_numeric_col(col)
 
+        def _get_sum(cols: list[str]) -> pd.Series:
+            res = pd.Series(0.0, index=self.df.index)
+            for col in cols:
+                if col in self.df.columns:
+                    res += pd.to_numeric(self.df[col].astype(object), errors="coerce").fillna(0)
+            return res
+
         # Frete na Amazon costuma vir em 'taxas de outras transações' (custo) ou 'créditos de remessa' (ganho)
         # Também incluímos 'taxas fba' aqui pois muitas vezes refletem custos de logística
-        self.df["frete"] = (
-            self.df.get("taxas de outras transações", 0) + 
-            self.df.get("créditos de remessa", 0) +
-            self.df.get("taxas fba", 0)
-        )
-        self.df["comissoes"] = self.df.get("tarifas de venda", 0)
-        self.df["faturamento"] = (
-            self.df.get("vendas do produto", 0) + self.df.get("descontos promocionais", 0)
-        )
+        self.df["frete"] = _get_sum([
+            "taxas de outras transações", "other-transaction-fees", "other transaction fees",
+            "créditos de remessa", "shipping-credits", "shipping credits",
+            "taxas fba", "fba-fees", "fba fees"
+        ])
+        
+        self.df["comissoes"] = _get_sum(["tarifas de venda", "selling-fees", "selling fees"])
+        
+        self.df["faturamento"] = _get_sum([
+            "vendas do produto", "product-sales", "product sales",
+            "descontos promocionais", "promotional-discounts", "promotional discounts"
+        ])
         
         # Outras taxas que não se encaixam bem em Frete/Comissao (ex: taxas de conta, publicidade se vinculada a pedido)
         # Mas para o lucro líquido, somamos tudo que for custo operacional
-        self.df["custo_operacional"] = self.df["comissoes"] + self.df["frete"] + self.df.get("outro", 0)
+        self.df["custo_operacional"] = self.df["comissoes"] + self.df["frete"] + _get_sum(["outro", "other"])
         self.df["lucro_liquido"] = self.df["faturamento"] + self.df["custo_operacional"]
 
         if "Status" in self.df.columns:

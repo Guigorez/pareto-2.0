@@ -112,7 +112,7 @@ class PurchaseOrderBase(SQLModel):
     # Currency & Exchange Rate (Can override Operation)
     exchange_rate: float = Field(default=1.0, description="USD directly to BRL")
     
-    operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id")
+    # operation_id moved to table class to avoid metadata issues
 
     # Totals (Calculated waterfall)
     total_products_value: float = Field(default=0.0, description="TTL FOB")
@@ -132,6 +132,7 @@ class PurchaseOrderBase(SQLModel):
 class PurchaseOrder(PurchaseOrderBase, table=True):
     __tablename__ = "purchase_order"
     id: Optional[int] = Field(default=None, primary_key=True)
+    operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id")
     
     operation: Optional[ImportOperation] = Relationship(back_populates="containers")
     items: List["PurchaseItem"] = Relationship(back_populates="order")
@@ -261,11 +262,12 @@ class PurchaseItemBase(SQLModel):
     margin_no_difal: float = Field(default=0.0, description="MC Sem Difal")
     margin_no_difal_percent: float = Field(default=0.0, description="MC % sem Difal")
 
-    order_id: Optional[int] = Field(default=None, foreign_key="purchase_order.id")
+    # order_id moved to table class
 
 class PurchaseItem(PurchaseItemBase, table=True):
     __tablename__ = "purchase_item"
     id: Optional[int] = Field(default=None, primary_key=True)
+    order_id: Optional[int] = Field(default=None, foreign_key="purchase_order.id")
     
     order: Optional[PurchaseOrder] = Relationship(back_populates="items")
 
@@ -282,7 +284,7 @@ class PurchaseItem(PurchaseItemBase, table=True):
 class OperationDefinitiveCost(SQLModel, table=True):
     __tablename__ = 'purchase_definitive_cost'
     id: Optional[int] = Field(default=None, primary_key=True)
-    operation_id: int = Field(foreign_key='purchase_import_operation.id', unique=True)
+    operation_id: int = Field(foreign_key="purchase_import_operation.id", unique=True)
     ii_value: float = Field(default=0.0, description='II')
     ipi_value: float = Field(default=0.0, description='IPI')
     pis_value: float = Field(default=0.0, description='PIS')
@@ -313,7 +315,7 @@ class OperationDefinitiveCost(SQLModel, table=True):
 class OperationDocument(SQLModel, table=True):
     __tablename__ = 'purchase_operation_document'
     id: Optional[int] = Field(default=None, primary_key=True)
-    operation_id: int = Field(foreign_key='purchase_import_operation.id')
+    operation_id: int = Field(foreign_key="purchase_import_operation.id")
     doc_type: str = Field(description='ci, pl, bl')
     file_name: str = Field(description='Original file name')
     file_url: str = Field(description='URL to access file')

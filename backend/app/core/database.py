@@ -39,15 +39,28 @@ def _get_async_database_url() -> str:
     if url.startswith("sqlite:///"):
         # SQLite: sqlite:/// -> sqlite+aiosqlite:///
         return url.replace("sqlite:///", "sqlite+aiosqlite:///")
-    elif url.startswith("postgresql://"):
+    elif url.startswith("postgresql://") or url.startswith("postgres://"):
         # PostgreSQL: postgresql:// -> postgresql+asyncpg://
-        return url.replace("postgresql://", "postgresql+asyncpg://")
+        # Strip sslmode from query params (asyncpg handles SSL differently)
+        async_url = url.replace("postgresql://", "postgresql+asyncpg://").replace("postgres://", "postgresql+asyncpg://")
+        # Remove sslmode parameter as asyncpg doesn't accept it as URL param
+        import re
+        async_url = re.sub(r'[?&]sslmode=[^&]*', '', async_url)
+        # Clean up dangling ? or &
+        async_url = async_url.replace('?&', '?').rstrip('?')
+        return async_url
     elif url.startswith("postgresql+asyncpg://"):
         # Already async
         return url
     else:
         # Fallback: return as-is
         return url
+
+
+def _needs_ssl() -> bool:
+    """Check if the DATABASE_URL requires SSL (e.g., Neon, cloud PostgreSQL)."""
+    url = settings.DATABASE_URL
+    return "sslmode=require" in url or "neon.tech" in url
 
 
 # Create async engine
@@ -63,11 +76,21 @@ if _async_url.startswith("sqlite"):
         connect_args={"check_same_thread": False}
     )
 else:
-    async_engine = create_async_engine(
-        _async_url,
-        echo=False,
-        pool_pre_ping=True
-    )
+    _engine_kwargs = {
+        "echo": False,
+        "pool_pre_ping": True,
+    }
+    if _needs_ssl():
+        import ssl
+        ssl_ctx = ssl.create_default_context()
+        ssl_ctx.check_hostname = False
+        ssl_ctx.verify_mode = ssl.CERT_NONE
+        _engine_kwargs["connect_args"] = {"ssl": ssl_ctx}
+        print(f"[DATABASE] Connecting to PostgreSQL (SSL enabled)")
+    else:
+        print(f"[DATABASE] Connecting to PostgreSQL")
+    async_engine = create_async_engine(_async_url, **_engine_kwargs)
+
 
 # Session factory
 async_session_factory = async_sessionmaker(
@@ -158,7 +181,10 @@ async def init_db():
     from app.modules.purchase.models import (  # noqa: F401
         ImportCost,
         NcmTax,
+        ImportOperation,
         OperationNote,
+        OperationDocument,
+        OperationDefinitiveCost,
         PurchaseItem,
         PurchaseOrder,
         SiscomexTax,
@@ -205,229 +231,9 @@ async def init_db():
             print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
-            # Check sales table
-            result = await conn.exec_driver_sql("PRAGMA table_info(sales)")
-            existing_sales_cols = {row[1] for row in result.fetchall()}
-            if "total_cost" not in existing_sales_cols:
-                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN total_cost REAL DEFAULT 0.0")
-            if "uf" not in existing_sales_cols:
-                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN uf TEXT")
-            if "city" not in existing_sales_cols:
-                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN city TEXT")
-            if "gender" not in existing_sales_cols:
-                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN gender TEXT")
-            if "freight_value" not in existing_sales_cols:
-                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN freight_value REAL DEFAULT 0.0")
-            if "real_freight" not in existing_sales_cols:
-                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN real_freight REAL")
-            if "marketplace_order_id" not in existing_sales_cols:
-                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN marketplace_order_id TEXT")
-            if "consolidated_at" not in existing_sales_cols:
-                await conn.exec_driver_sql("ALTER TABLE sales ADD COLUMN consolidated_at DATETIME")
-            # Normalize trailing spaces in channel (one-time, idempotent)
-            await conn.exec_driver_sql(
-                "UPDATE sales SET channel = TRIM(channel) WHERE channel != TRIM(channel)"
-            )
-            
-            # Check tasks table
-            result = await conn.exec_driver_sql("PRAGMA table_info(tasks)")
-            existing_tasks_cols = {row[1] for row in result.fetchall()}
-            
-            missing_tasks_cols = {
-                "visibility_scope": "TEXT DEFAULT 'individual'",
-                "owner_id": "INTEGER",
-                "team_id": "INTEGER",
-                "edit_lock_user_id": "INTEGER",
-                "edit_lock_at": "DATETIME",
-                "assignees": "TEXT DEFAULT '[]'",
-                "subtasks": "TEXT DEFAULT '[]'"
-            }
-            
-            for col, col_type in missing_tasks_cols.items():
-                if col not in existing_tasks_cols:
-                    await conn.exec_driver_sql(f"ALTER TABLE tasks ADD COLUMN {col} {col_type}")
-
-            # Check financial_postings table
-            try:
-                result = await conn.exec_driver_sql("PRAGMA table_info(financial_postings)")
-                existing_finance_cols = {row[1] for row in result.fetchall()}
-                
-                missing_finance_cols = {
-                    "recurrence_id": "TEXT",
-                    "recurrence_period": "TEXT",
-                    "fines": "REAL DEFAULT 0.0",
-                    "interest": "REAL DEFAULT 0.0"
-                }
-                
-                for col, col_type in missing_finance_cols.items():
-                    if col not in existing_finance_cols:
-                        await conn.exec_driver_sql(f"ALTER TABLE financial_postings ADD COLUMN {col} {col_type}")
-
-                # Add dre_subcategory column
-                if "dre_subcategory" not in existing_finance_cols:
-                    await conn.exec_driver_sql(
-                        "ALTER TABLE financial_postings ADD COLUMN dre_subcategory TEXT"
-                    )
-                    print("[DB INIT] Added financial_postings.dre_subcategory column.")
-
-                # Migrate category (text) -> category_id (FK to financial_categories)
-                if "category_id" not in existing_finance_cols:
-                    print("[DB INIT] Migrating financial_postings.category -> category_id ...")
-                    await conn.exec_driver_sql(
-                        "ALTER TABLE financial_postings ADD COLUMN category_id INTEGER"
-                    )
-
-                    # Backfill: insert distinct (company_id, category) into financial_categories
-                    # then update category_id on each posting
-                    if "category" in existing_finance_cols:
-                        from datetime import datetime, timezone as tz
-                        now_str = datetime.now(tz.utc).strftime("%Y-%m-%d %H:%M:%S")
-
-                        distinct = await conn.exec_driver_sql(
-                            "SELECT DISTINCT company_id, category FROM financial_postings "
-                            "WHERE category IS NOT NULL AND category != ''"
-                        )
-                        rows = distinct.fetchall()
-
-                        for company_id, cat_name in rows:
-                            await conn.exec_driver_sql(
-                                "INSERT OR IGNORE INTO financial_categories "
-                                "(company_id, name, color, created_at, updated_at) "
-                                "VALUES (?, ?, '#64748b', ?, ?)",
-                                (company_id, cat_name, now_str, now_str)
-                            )
-
-                        await conn.exec_driver_sql(
-                            "UPDATE financial_postings "
-                            "SET category_id = ("
-                            "  SELECT fc.id FROM financial_categories fc "
-                            "  WHERE fc.company_id = financial_postings.company_id "
-                            "  AND fc.name = financial_postings.category"
-                            ") "
-                            "WHERE category IS NOT NULL AND category != ''"
-                        )
-                        print(f"[DB INIT] category_id backfill complete ({len(rows)} distinct categories migrated).")
-            except Exception as e:
-                print(f"[DB INIT] Error migrating financial_postings: {e}")
-
-            # Check purchase_item table
-            try:
-                result = await conn.exec_driver_sql("PRAGMA table_info(purchase_item)")
-                existing_item_cols = {row[1] for row in result.fetchall()}
-                
-                new_item_cols = {
-                    "photo_url": "TEXT",
-                    "description": "TEXT",
-                    "supplier": "TEXT",
-                    "exporter": "TEXT",
-                    "products_value_brl": "REAL DEFAULT 0.0",
-                    "fob_30_percent": "REAL DEFAULT 0.0",
-                    "fob_70_percent": "REAL DEFAULT 0.0",
-                    "payment_exw": "REAL DEFAULT 0.0",
-                    "payment_est": "REAL DEFAULT 0.0",
-                    "payment_100_usd": "REAL DEFAULT 0.0",
-                    "total_payment": "REAL DEFAULT 0.0",
-                    "payment_percent": "REAL DEFAULT 0.0",
-                    "enter_invoice": "REAL DEFAULT 0.0",
-                    "enter_invoice_percent": "REAL DEFAULT 0.0",
-                    "coaching_cost": "REAL DEFAULT 0.0",
-                    "fca_cost": "REAL DEFAULT 0.0",
-                    "total_extra_cost": "REAL DEFAULT 0.0",
-                    "real_total_import_cost": "REAL DEFAULT 0.0",
-                    "our_price": "REAL DEFAULT 0.0",
-                    "difal_venda_cost": "REAL DEFAULT 0.0",
-                    "icms_venda_cost": "REAL DEFAULT 0.0",
-                    "pis_cofins_venda_cost": "REAL DEFAULT 0.0",
-                    "shopee_cost": "REAL DEFAULT 0.0",
-                    "shopee_coupon_cost": "REAL DEFAULT 0.0",
-                    "other_sales_cost": "REAL DEFAULT 0.0",
-                    "margin_contribution_percent": "REAL DEFAULT 0.0",
-                    "icms_acre_cost": "REAL DEFAULT 0.0",
-                    "pis_cofins_acre_cost": "REAL DEFAULT 0.0",
-                    "pis_cofins_shopee_cost": "REAL DEFAULT 0.0",
-                    "inland_freight_cost": "REAL DEFAULT 0.0",
-                    "ipi_acre_cost": "REAL DEFAULT 0.0",
-                    "margin_net_percent": "REAL DEFAULT 0.0",
-                    "difal_cost": "REAL DEFAULT 0.0",
-                    "margin_no_difal": "REAL DEFAULT 0.0",
-                    "margin_no_difal_percent": "REAL DEFAULT 0.0",
-                    "markup": "REAL DEFAULT 0.0",
-                    "margin_contribution": "REAL DEFAULT 0.0",
-                    "margin_net": "REAL DEFAULT 0.0"
-                }
-                
-                for col, col_type in new_item_cols.items():
-                    if col not in existing_item_cols:
-                        await conn.exec_driver_sql(f"ALTER TABLE purchase_item ADD COLUMN {col} {col_type}")
-            except Exception as e:
-                print(f"[DB INIT] Error migrating purchase_item: {e}")
-
-            # Check purchase_order table
-            try:
-                result = await conn.exec_driver_sql("PRAGMA table_info(purchase_order)")
-                existing_order_cols = {row[1] for row in result.fetchall()}
-                
-                new_order_cols = {
-                    "operation_id": "INTEGER",
-                    "total_products_value": "REAL DEFAULT 0.0",
-                    "total_freight": "REAL DEFAULT 0.0",
-                    "total_insurance": "REAL DEFAULT 0.0",
-                    "total_cif": "REAL DEFAULT 0.0",
-                    "total_ii": "REAL DEFAULT 0.0",
-                    "total_ipi": "REAL DEFAULT 0.0",
-                    "total_pis": "REAL DEFAULT 0.0",
-                    "total_cofins": "REAL DEFAULT 0.0",
-                    "total_siscomex": "REAL DEFAULT 0.0",
-                    "total_di_taxes": "REAL DEFAULT 0.0",
-                    "total_handling": "REAL DEFAULT 0.0",
-                    "total_import_cost": "REAL DEFAULT 0.0",
-                    "final_total_cost": "REAL DEFAULT 0.0"
-                }
-
-                for col, col_type in new_order_cols.items():
-                    if col not in existing_order_cols:
-                        await conn.exec_driver_sql(f"ALTER TABLE purchase_order ADD COLUMN {col} {col_type}")
-            except Exception as e:
-                print(f"[DB INIT] Error migrating purchase_order: {e}")
-
-            # Check purchase_operation_notes table
-            try:
-                result = await conn.exec_driver_sql("PRAGMA table_info(purchase_operation_notes)")
-                existing_notes_cols = {row[1] for row in result.fetchall()}
-                
-                if not existing_notes_cols:
-                    await conn.exec_driver_sql("""
-                        CREATE TABLE purchase_operation_notes (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            operation_id INTEGER NOT NULL,
-                            author_id TEXT NOT NULL,
-                            author_name TEXT NOT NULL,
-                            content TEXT NOT NULL,
-                            mentions TEXT DEFAULT '[]',
-                            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                            FOREIGN KEY(operation_id) REFERENCES purchase_import_operation(id)
-                        )
-                    """)
-                    await conn.exec_driver_sql("CREATE INDEX ix_purchase_operation_notes_operation_id ON purchase_operation_notes (operation_id)")
-            except Exception as e:
-                print(f"[DB INIT] Error migrating purchase_operation_notes: {e}")
-
-            # Check users table
-            try:
-                result = await conn.exec_driver_sql("PRAGMA table_info(users)")
-                existing_user_cols = {row[1] for row in result.fetchall()}
-                
-                missing_user_cols = {
-                    "is_superuser": "BOOLEAN DEFAULT 0",
-                    "role_id": "INTEGER",
-                    "avatar_base64": "TEXT"
-                }
-                
-                for col, col_type in missing_user_cols.items():
-                    if col not in existing_user_cols:
-                        await conn.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {col} {col_type}")
-            except Exception as e:
-                print(f"[DB INIT] Error migrating users: {e}")
+            # Ensure essential columns for core tables if they were created before being SQLModel managed
+            # (Keeping only high-risk legacy migrations if any, but clean SQLModel usually handles this)
+            pass
 
 
     # Seed Initial Config for all companies
@@ -696,10 +502,20 @@ from sqlmodel import Session as SQLModelSession
 
 # Sync engine for legacy code (to be removed)
 _sync_url = settings.DATABASE_URL
-if _sync_url.startswith("sqlite"):
-    _sync_engine = create_engine(_sync_url, echo=False, connect_args={"check_same_thread": False})
-else:
-    _sync_engine = create_engine(_sync_url, echo=False, pool_pre_ping=True)
+# Ensure it uses postgresql:// (psycopg2) and not asyncpg
+_sync_url = _sync_url.replace("postgresql+asyncpg://", "postgresql://").replace("postgres://", "postgresql://")
+
+try:
+    if _sync_url.startswith("sqlite"):
+        _sync_engine = create_engine(_sync_url, echo=False, connect_args={"check_same_thread": False})
+    else:
+        _sync_kwargs = {"echo": False, "pool_pre_ping": True}
+        if _needs_ssl():
+            _sync_kwargs["connect_args"] = {"sslmode": "require"}
+        _sync_engine = create_engine(_sync_url, **_sync_kwargs)
+except Exception as _e:
+    print(f"[DATABASE] Sync engine creation failed: {_e}")
+    _sync_engine = None
 
 # Also expose as `engine` for SQLModel compatibility
 engine = _sync_engine
@@ -710,8 +526,11 @@ def get_session():
     DEPRECATED: Use get_async_session() instead.
     Kept for legacy route compatibility during migration.
     """
+    if _sync_engine is None:
+        raise RuntimeError("Sync engine not available. Use get_async_session() instead.")
     with SQLModelSession(_sync_engine) as session:
         yield session
+
 
 
 def get_erp_session():

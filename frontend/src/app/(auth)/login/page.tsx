@@ -6,47 +6,48 @@ import { authClient } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { AlertCircle, Loader2, ArrowRight, Lock, Mail } from 'lucide-react'
+import { AlertCircle, Loader2, ArrowRight, Mail, CheckCircle2 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
 export default function LoginPage() {
-    const router = useRouter()
-    const [email, setEmail] = useState('')
-    const [password, setPassword] = useState('')
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    const handleSignIn = async (e: React.FormEvent) => {
-        e.preventDefault()
+    const handleMicrosoftSignIn = async () => {
         setLoading(true)
         setError(null)
 
-        const { data, error: authError } = await authClient.signIn.email({
-            email,
-            password,
-            callbackURL: '/home'
-        })
-
-        if (authError) {
-            setError(authError.message || 'Erro ao realizar login. Verifique suas credenciais.')
-            toast.error(authError.message || 'Erro de autenticação.', {
-                description: 'Verifique suas credenciais e tente novamente.'
+        try {
+            await authClient.signIn.social({
+                provider: "microsoft",
+                callbackURL: "/home"
+            }, {
+                onError: (ctx) => {
+                    setError(ctx.error.message || 'Erro ao conectar com a Microsoft.')
+                    toast.error('Erro de autenticação.', {
+                        description: ctx.error.message || 'Verifique se você possui permissão e tente novamente.'
+                    })
+                    setLoading(false)
+                },
+                onSuccess: () => {
+                    // O redirecionamento é automático
+                }
             })
+        } catch (err) {
+            console.error(err)
+            setError('Um erro inesperado ocorreu.')
             setLoading(false)
-        } else {
-            // Redirect handled by callbackURL, but just in case
-            router.push('/home')
         }
     }
 
     return (
         <div className="space-y-6">
             <div className="space-y-2 text-center">
-                <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Bem-vindo de volta</h2>
+                <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Bem-vindo ao Pareto 2.0</h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Acesse sua conta para gerenciar operações
+                    Acesse sua conta corporativa para continuar
                 </p>
             </div>
 
@@ -57,69 +58,27 @@ export default function LoginPage() {
                 </Alert>
             )}
 
-            <form onSubmit={handleSignIn} className="space-y-4">
-                <div className="space-y-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="email" className="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">Email Corporativo</Label>
-                        <div className="relative group">
-                            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-primary transition-colors" />
-                            <Input
-                                id="email"
-                                type="email"
-                                placeholder="nome@animoshop.com.br"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                required
-                                className="pl-10 h-12 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
-                            />
-                        </div>
-                    </div>
-                    <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                            <Label htmlFor="password" className="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">Senha</Label>
-                            <button
-                                type="button"
-                                className="text-xs font-semibold text-primary hover:underline underline-offset-4"
-                                onClick={() => toast.info('Recuperação de Senha', {
-                                    description: 'Entre em contato com o administrador de TI para resetar suas credenciais.',
-                                })}
-                            >
-                                Esqueceu a senha?
-                            </button>
-                        </div>
-                        <div className="relative group">
-                            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-primary transition-colors" />
-                            <Input
-                                id="password"
-                                type="password"
-                                placeholder="••••••••"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                required
-                                className="pl-10 h-12 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
-                            />
-                        </div>
-                    </div>
-                </div>
-
+            <div className="space-y-4">
                 <Button
-                    type="submit"
+                    onClick={handleMicrosoftSignIn}
                     disabled={loading}
                     className={cn(
-                        "w-full h-12 text-sm font-bold bg-[#1e2952] hover:bg-[#2a3a75] text-white rounded-xl transition-all shadow-lg shadow-blue-900/20 active:scale-95",
+                        "w-full h-14 text-base font-bold bg-[#1e2952] hover:bg-[#2a3a75] text-white rounded-2xl transition-all shadow-xl shadow-blue-900/20 active:scale-95 flex items-center justify-center gap-3",
                         loading && "opacity-80"
                     )}
                 >
                     {loading ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        <Loader2 className="h-5 w-5 animate-spin" />
                     ) : (
                         <>
-                            Acessar Sistema
-                            <ArrowRight className="ml-2 h-4 w-4 shrink-0" />
+                            <svg className="h-5 w-5" viewBox="0 0 23 23" xmlns="http://www.w3.org/2000/svg">
+                                <path fill="#f3f3f3" d="M0 0h11v11H0z"/><path fill="#f3f3f3" d="M12 0h11v11H12z"/><path fill="#f3f3f3" d="M0 12h11v11H0z"/><path fill="#f3f3f3" d="M12 12h11v11H12z"/>
+                            </svg>
+                            Entrar com Microsoft
                         </>
                     )}
                 </Button>
-            </form>
+            </div>
 
             <div className="relative">
                 <div className="absolute inset-0 flex items-center">
@@ -130,7 +89,8 @@ export default function LoginPage() {
                 </div>
             </div>
 
-            <p className="text-center text-[11px] leading-relaxed text-slate-400 font-medium px-4">
+            <p className="text-center text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 font-medium px-4">
+                Sistema exclusivo para colaboradores <span className="text-slate-900 dark:text-slate-200">@animoshop.com.br</span>.
                 Ao continuar, você concorda com as políticas de segurança e monitoramento da rede corporativa ParetoERP.
             </p>
         </div>

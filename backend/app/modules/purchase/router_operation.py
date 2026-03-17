@@ -231,7 +231,7 @@ async def delete_document(document_id: int, db: AsyncSession = Depends(get_async
 
 @router.get('/users/mentionable')
 async def list_mentionable_users(db: AsyncSession = Depends(get_async_session)):
-    query = text("SELECT id, name, email FROM user")
+    query = text("SELECT id, name, email FROM \"user\"")
     result = await db.execute(query)
     users = [dict(row._mapping) for row in result.fetchall()]
     return users

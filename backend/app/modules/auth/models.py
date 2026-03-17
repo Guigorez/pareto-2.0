@@ -1,30 +1,29 @@
 from datetime import datetime
+from typing import List, Optional
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String
-from sqlalchemy.orm import relationship
-
-from app.core.database import Base
+from sqlalchemy import Column, DateTime
+from sqlmodel import Field, Relationship, SQLModel
 
 
-class Role(Base):
+class Role(SQLModel, table=True):
     __tablename__ = "roles"
 
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, unique=True, nullable=False)
-    description = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    name: str = Field(index=True, unique=True, nullable=False)
+    description: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow, sa_column=Column(DateTime, default=datetime.utcnow))
 
-    permissions = relationship("RolePermission", back_populates="role", cascade="all, delete-orphan")
+    permissions: List["RolePermission"] = Relationship(back_populates="role", sa_relationship_kwargs={"cascade": "all, delete-orphan"})
 
 
-class RolePermission(Base):
+class RolePermission(SQLModel, table=True):
     __tablename__ = "role_permissions"
 
-    id = Column(Integer, primary_key=True, index=True)
-    role_id = Column(Integer, ForeignKey("roles.id", ondelete="CASCADE"), nullable=False)
-    resource = Column(String, nullable=False)
-    can_view = Column(Boolean, default=False)
-    can_edit = Column(Boolean, default=False)
-    can_delete = Column(Boolean, default=False)
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    role_id: int = Field(foreign_key="roles.id", nullable=False)
+    resource: str = Field(nullable=False)
+    can_view: bool = Field(default=False)
+    can_edit: bool = Field(default=False)
+    can_delete: bool = Field(default=False)
 
-    role = relationship("Role", back_populates="permissions")
+    role: Optional[Role] = Relationship(back_populates="permissions")

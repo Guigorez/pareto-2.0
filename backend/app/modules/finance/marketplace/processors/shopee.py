@@ -36,10 +36,21 @@ class ShopeeProcessor(MarketplaceProcessor):
 
     def _custom_preprocessing(self) -> None:
         self._remove_columns(self.COLUNAS_REMOVER)
-        if "Nome do Produto" in self.df.columns:
-            self.df.rename(columns={"Nome do Produto": "Produto"}, inplace=True)
-        if "Número de referência SKU" in self.df.columns:
-            self.df.rename(columns={"Número de referência SKU": "SKU"}, inplace=True)
+        # Produto
+        for col in ["Nome do Produto", "Product Name", "Product"]:
+            if col in self.df.columns:
+                self.df.rename(columns={col: "Produto"}, inplace=True)
+                break
+        # SKU
+        for col in ["Número de referência SKU", "SKU Reference No.", "Reference No."]:
+            if col in self.df.columns:
+                self.df.rename(columns={col: "SKU"}, inplace=True)
+                break
+        # ID do pedido
+        for col in ["ID do pedido", "Order ID"]:
+            if col in self.df.columns:
+                self.df.rename(columns={col: "Id do Pedido Unificado"}, inplace=True)
+                break
 
     def _calculate_metrics(self) -> None:
         # The Shopee export format has changed over time. We normalise both old and
@@ -49,50 +60,46 @@ class ShopeeProcessor(MarketplaceProcessor):
         # New format:  "Net Commission Fee" (net), no reembolso column
         #              "Taxa de comissão bruta" exists in both formats
         colunas_numericas = [
-            "Valor estimado do frete", "Desconto de Frete Aproximado", "Taxa de transação",
-            "Taxa de comissão", "Taxa de comissão bruta", "Net Commission Fee",
-            "Taxa de serviço", "Taxa de serviço bruta", "Taxa de serviço líquida",
-            "Total global", "Reembolso Shopee", "Número de produtos pedidos",
-            "Preço acordado"
+            "Valor estimado do frete", "Estimated Freight Cost",
+            "Desconto de Frete Aproximado", "Shipping Fee Rebate (by Shopee)",
+            "Taxa de transação", "Transaction Fee",
+            "Taxa de comissão", "Taxa de comissão bruta", "Net Commission Fee", "Commission Fee",
+            "Taxa de serviço", "Taxa de serviço bruta", "Taxa de serviço líquida", "Service Fee",
+            "Total global", "Grand Total",
+            "Reembolso Shopee", "Shopee Rebate",
+            "Número de produtos pedidos", "Quantity",
+            "Preço acordado", "Deal Price"
         ]
         for col in colunas_numericas:
             self._clean_numeric_col(col)
 
-        def _get_abs(col: str) -> pd.Series:
-            if col in self.df.columns:
-                return pd.to_numeric(self.df[col].astype(object), errors="coerce").fillna(0).abs()
-            return pd.Series(0.0, index=self.df.index)
+        def _get_sum(cols: list[str]) -> pd.Series:
+            res = pd.Series(0.0, index=self.df.index)
+            for col in cols:
+                if col in self.df.columns:
+                    res += pd.to_numeric(self.df[col].astype(object), errors="coerce").fillna(0).abs()
+            return res
 
-        val_frete = pd.to_numeric(self.df.get("Valor estimado do frete", 0), errors="coerce").fillna(0)
-        desc_frete = pd.to_numeric(self.df.get("Desconto de Frete Aproximado", 0), errors="coerce").fillna(0)
+        val_frete = _get_sum(["Valor estimado do frete", "Estimated Freight Cost"])
+        desc_frete = _get_sum(["Desconto de Frete Aproximado", "Shipping Fee Rebate (by Shopee)"])
         self.df["frete"] = (val_frete - desc_frete).fillna(0.0)
 
-        taxa_transacao = _get_abs("Taxa de transação")
-        
-        # Lógica sincronizada com a versão mais atual (AnimoShop - Python)
-        # Soma as variações de nomes de colunas que a Shopee usa/usou
-        taxa_comissao = _get_abs("Taxa de comissão") + _get_abs("Taxa de comissão bruta") + _get_abs("Net Commission Fee")
-        
-        taxa_servico = _get_abs("Taxa de serviço") + _get_abs("Taxa de serviço bruta")
-        if _get_abs("Taxa de serviço bruta").sum() == 0:
-            taxa_servico = taxa_servico + _get_abs("Taxa de serviço líquida")
+        taxa_transacao = _get_sum(["Taxa de transação", "Transaction Fee"])
+        taxa_comissao = _get_sum(["Taxa de comissão", "Taxa de comissão bruta", "Net Commission Fee", "Commission Fee"])
+        taxa_servico = _get_sum(["Taxa de serviço", "Taxa de serviço bruta", "Taxa de serviço líquida", "Service Fee"])
 
         self.df["taxas_totais"] = (taxa_transacao + taxa_comissao + taxa_servico).fillna(0.0)
 
-        self.df["faturamento"] = (
-            pd.to_numeric(self.df.get("Total global", 0), errors="coerce").fillna(0.0)
-        )
+        self.df["faturamento"] = _get_sum(["Total global", "Grand Total"])
         # "Reembolso Shopee" was removed from newer Shopee exports — treat as 0 if absent
-        self.df["reembolso"] = _get_abs("Reembolso Shopee")
+        self.df["reembolso"] = _get_sum(["Reembolso Shopee", "Shopee Rebate"])
         self.df["comissoes"] = (self.df["taxas_totais"] - self.df["reembolso"]).fillna(0.0)
         self.df["lucro_liquido"] = (
             self.df["faturamento"] - (self.df["comissoes"] + self.df["frete"])
         ).fillna(0.0)
 
-        if "Número de produtos pedidos" in self.df.columns:
-            self.df["contagem_pedidos"] = pd.to_numeric(
-                self.df["Número de produtos pedidos"], errors="coerce"
-            ).fillna(0.0)
+        if "Número de produtos pedidos" in self.df.columns or "Quantity" in self.df.columns:
+            self.df["contagem_pedidos"] = _get_sum(["Número de produtos pedidos", "Quantity"])
         else:
             self.df["contagem_pedidos"] = 0.0
 
