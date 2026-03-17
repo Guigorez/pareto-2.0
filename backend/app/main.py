@@ -162,9 +162,9 @@ app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", ta
 app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
 app.include_router(refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"])
-from app.modules.auth.router_members import router as members_router
+
 from app.modules.auth.router_companies import router as auth_companies_router
-app.include_router(members_router, prefix=f"{settings.API_V1_STR}/members", tags=["Members"])
+
 app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles"])
 app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
 from app.modules.admin.router_companies import router as admin_companies_router

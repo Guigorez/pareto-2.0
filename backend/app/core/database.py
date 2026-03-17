@@ -7,7 +7,7 @@ This module implements a dual-engine strategy:
 2. POLARS ENGINE (ConnectorX) - For analytics reads (blazing fast)
 
 Architecture:
-- App DB: SQLite (dev) or PostgreSQL (prod) via async SQLAlchemy
+- App DB: PostgreSQL via async SQLAlchemy
 - ERP DB: SQL Server (read-only) via ConnectorX -> Polars DataFrame
 """
 
@@ -36,10 +36,7 @@ def _get_async_database_url() -> str:
     """Convert DATABASE_URL to async-compatible format."""
     url = settings.DATABASE_URL
     
-    if url.startswith("sqlite:///"):
-        # SQLite: sqlite:/// -> sqlite+aiosqlite:///
-        return url.replace("sqlite:///", "sqlite+aiosqlite:///")
-    elif url.startswith("postgresql://") or url.startswith("postgres://"):
+    if url.startswith("postgresql://") or url.startswith("postgres://"):
         # PostgreSQL: postgresql:// -> postgresql+asyncpg://
         # Strip sslmode from query params (asyncpg handles SSL differently)
         async_url = url.replace("postgresql://", "postgresql+asyncpg://").replace("postgres://", "postgresql+asyncpg://")
@@ -66,30 +63,20 @@ def _needs_ssl() -> bool:
 # Create async engine
 _async_url = _get_async_database_url()
 
-if _async_url.startswith("sqlite"):
-    import os
-    db_file = _async_url.split("///")[-1]
-    print(f"[DATABASE] Connecting to SQLite: {os.path.abspath(db_file)}")
-    async_engine = create_async_engine(
-        _async_url,
-        echo=False,
-        connect_args={"check_same_thread": False}
-    )
+_engine_kwargs = {
+    "echo": False,
+    "pool_pre_ping": True,
+}
+if _needs_ssl():
+    import ssl
+    ssl_ctx = ssl.create_default_context()
+    ssl_ctx.check_hostname = False
+    ssl_ctx.verify_mode = ssl.CERT_NONE
+    _engine_kwargs["connect_args"] = {"ssl": ssl_ctx}
+    print(f"[DATABASE] Connecting to PostgreSQL (SSL enabled)")
 else:
-    _engine_kwargs = {
-        "echo": False,
-        "pool_pre_ping": True,
-    }
-    if _needs_ssl():
-        import ssl
-        ssl_ctx = ssl.create_default_context()
-        ssl_ctx.check_hostname = False
-        ssl_ctx.verify_mode = ssl.CERT_NONE
-        _engine_kwargs["connect_args"] = {"ssl": ssl_ctx}
-        print(f"[DATABASE] Connecting to PostgreSQL (SSL enabled)")
-    else:
-        print(f"[DATABASE] Connecting to PostgreSQL")
-    async_engine = create_async_engine(_async_url, **_engine_kwargs)
+    print(f"[DATABASE] Connecting to PostgreSQL")
+async_engine = create_async_engine(_async_url, **_engine_kwargs)
 
 
 # Session factory
@@ -121,7 +108,7 @@ get_db = get_async_session
 async def get_tenant_session(schema_name: str) -> AsyncGenerator[AsyncSession, None]:
     """
     Dependency: Yields an async session bound to a specific company schema.
-    For PostgreSQL, it sets the search_path. For SQLite, it ignores it.
+    It sets the PostgreSQL search_path.
     """
     async with async_session_factory() as session:
         try:
@@ -129,9 +116,6 @@ async def get_tenant_session(schema_name: str) -> AsyncGenerator[AsyncSession, N
                 from sqlalchemy import text
                 # Set the search path to the company's schema and public
                 await session.execute(text(f"SET search_path TO {schema_name}, public"))
-            else:
-                # SQLite fallback (no true schema separation)
-                pass
                 
             yield session
             await session.commit()
@@ -229,11 +213,6 @@ async def init_db():
                 "UPDATE sales SET channel = TRIM(channel) WHERE channel != TRIM(channel)"
             ))
             print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
-
-        if settings.DATABASE_URL.startswith("sqlite:///"):
-            # Ensure essential columns for core tables if they were created before being SQLModel managed
-            # (Keeping only high-risk legacy migrations if any, but clean SQLModel usually handles this)
-            pass
 
 
     # Seed Initial Config for all companies
@@ -506,13 +485,10 @@ _sync_url = settings.DATABASE_URL
 _sync_url = _sync_url.replace("postgresql+asyncpg://", "postgresql://").replace("postgres://", "postgresql://")
 
 try:
-    if _sync_url.startswith("sqlite"):
-        _sync_engine = create_engine(_sync_url, echo=False, connect_args={"check_same_thread": False})
-    else:
-        _sync_kwargs = {"echo": False, "pool_pre_ping": True}
-        if _needs_ssl():
-            _sync_kwargs["connect_args"] = {"sslmode": "require"}
-        _sync_engine = create_engine(_sync_url, **_sync_kwargs)
+    _sync_kwargs = {"echo": False, "pool_pre_ping": True}
+    if _needs_ssl():
+        _sync_kwargs["connect_args"] = {"sslmode": "require"}
+    _sync_engine = create_engine(_sync_url, **_sync_kwargs)
 except Exception as _e:
     print(f"[DATABASE] Sync engine creation failed: {_e}")
     _sync_engine = None

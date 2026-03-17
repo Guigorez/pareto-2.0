@@ -152,7 +152,7 @@ class AdSpend(SQLModel, table=True):
     __tablename__ = "ad_spend"
     __table_args__ = (
         UniqueConstraint("company_id", "product_sku", "channel", "spend_date", name="uq_ad_spend_company_product_channel_date"),
-        {"sqlite_autoincrement": True},
+
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
