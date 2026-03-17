@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 MARKETPLACE_CHOICES = {
@@ -46,8 +46,8 @@ class MarketplaceSalesRecordSchema(BaseModel):
     empresa_tag: str
     marketplace: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 class SegregationSummary(BaseModel):
@@ -75,8 +75,8 @@ class MarketplaceUploadResponse(BaseModel):
     records: List[MarketplaceSalesRecordSchema]
     created_at: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 class MarketplaceUploadListItem(BaseModel):
@@ -95,8 +95,8 @@ class MarketplaceUploadListItem(BaseModel):
     confirmed_count: int = 0       # sales com consolidated_at IS NOT NULL neste upload
     consolidation_status: str = "none"  # "none" | "partial" | "confirmed"
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 class MarketplaceSummaryItem(BaseModel):
