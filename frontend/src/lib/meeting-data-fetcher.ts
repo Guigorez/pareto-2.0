@@ -283,7 +283,7 @@ async function fetchDREMetric(metricKey: string, params: { start_date: string; e
         params: { year, month, taxes_mode: "auto" }
     });
 
-    let kpiData = { value: 0, label: "", prefix: "R$ " };
+    let kpiData: { value: number | string; label: string; prefix?: string; suffix?: string } = { value: 0, label: "", prefix: "R$ " };
 
     if (metricKey === "dre_lucro_liquido") {
         kpiData = { value: data.net_income, label: `Lucro Líquido (${data.period_label})`, prefix: "R$ " };

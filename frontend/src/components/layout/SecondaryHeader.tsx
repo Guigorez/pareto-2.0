@@ -53,7 +53,7 @@ import { toast } from "sonner"
 import { CreateOperationDialog } from "@/components/modules/purchases/CreateOperationDialog"
 
 
-export function SecondaryHeader() {
+function SecondaryHeaderContent() {
     const pathname = usePathname()
     const router = useRouter()
     const searchParams = useSearchParams()
@@ -763,4 +763,14 @@ export function SecondaryHeader() {
             </div>
         </div>
     )
+}
+
+
+import { Suspense } from 'react';
+export function SecondaryHeader() {
+    return (
+        <Suspense fallback={null}>
+            <SecondaryHeaderContent />
+        </Suspense>
+    );
 }

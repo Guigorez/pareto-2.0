@@ -152,7 +152,7 @@ export function PresentationViewer({ isOpen, onClose, selectedMonth }: Presentat
               <XAxis type="number" hide />
               <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fill: '#e2e8f0', fontSize: 16 }} width={150} />
               <Tooltip
-                formatter={(val: number) => fCurrency(val)}
+                formatter={(val: number | undefined) => fCurrency(val || 0)}
                 contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#fff' }}
               />
               <Bar dataKey="Receita" radius={[0, 8, 8, 0]} maxBarSize={60}>

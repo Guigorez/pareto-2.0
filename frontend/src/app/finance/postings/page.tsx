@@ -10,7 +10,7 @@ import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSh
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { startOfMonth, endOfMonth, format } from "date-fns";
 
-export default function FinancePostingsPage() {
+function FinancePostingsPageContent() {
     const [selectedPosting, setSelectedPosting] = useState<FinancialPosting | null>(null);
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -137,5 +137,15 @@ export default function FinancePostingsPage() {
                 editPosting={editPosting}
             />
         </div>
+    );
+}
+
+import { Suspense } from 'react';
+import { Loader2 } from 'lucide-react';
+export default function FinancePostingsPage() {
+    return (
+        <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 text-blue-600 animate-spin" /></div>}>
+            <FinancePostingsPageContent />
+        </Suspense>
     );
 }

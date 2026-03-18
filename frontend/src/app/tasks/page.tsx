@@ -22,7 +22,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import * as tasksApi from "@/api/tasks"
 import { cn } from "@/lib/utils"
 
-export default function TasksPage() {
+function TasksPageContent() {
     const searchParams = useSearchParams()
     const { currentUser } = useUserContext() as any
     const { data: roles } = useRoles()
@@ -813,4 +813,14 @@ export default function TasksPage() {
             </section>
         </div>
     )
+}
+
+import { Suspense } from 'react';
+import { Loader2 } from 'lucide-react';
+export default function TasksPage() {
+    return (
+        <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 text-blue-600 animate-spin" /></div>}>
+            <TasksPageContent />
+        </Suspense>
+    );
 }

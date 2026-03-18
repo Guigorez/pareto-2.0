@@ -10,7 +10,7 @@ import { RolesSettings } from '@/components/modules/config/RolesSettings'
 import { ImportacaoSettings } from '@/components/modules/config/ImportacaoSettings'
 import { useSearchParams } from 'next/navigation'
 
-export default function SettingsPage() {
+function SettingsPageContent() {
   const searchParams = useSearchParams()
   const activeTab = searchParams.get('tab') || 'profile'
 
@@ -35,4 +35,14 @@ export default function SettingsPage() {
       </div>
     </div>
   )
+}
+
+import { Suspense } from 'react';
+import { Loader2 } from 'lucide-react';
+export default function SettingsPage() {
+    return (
+        <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 text-blue-600 animate-spin" /></div>}>
+            <SettingsPageContent />
+        </Suspense>
+    );
 }

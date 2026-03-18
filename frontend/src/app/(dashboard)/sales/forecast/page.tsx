@@ -77,7 +77,7 @@ function RiskCard({ item, onSelect }: { item: RiskItem; onSelect: (item: RiskIte
 }
 
 /* ---- Main Page ---- */
-export default function ForecastPage() {
+function ForecastPageContent() {
     const searchParams = useSearchParams();
 
     const [risks, setRisks] = useState<RiskItem[]>([]);
@@ -183,3 +183,12 @@ export default function ForecastPage() {
     );
 }
 
+
+import { Suspense } from 'react';
+export default function ForecastPage() {
+    return (
+        <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 text-blue-600 animate-spin" /></div>}>
+            <ForecastPageContent />
+        </Suspense>
+    );
+}
