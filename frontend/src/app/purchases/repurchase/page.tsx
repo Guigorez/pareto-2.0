@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+
+
+import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Loader2, AlertCircle, ShoppingCart } from 'lucide-react';
 
@@ -10,7 +12,7 @@ import { RepurchaseKPIs } from '@/components/modules/purchases/RepurchaseKPIs';
 import { SecondaryHeader } from '@/components/layout/SecondaryHeader';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-export default function RepurchasePage() {
+function RepurchasePageContent() {
     const searchParams = useSearchParams();
     const minUrgency = searchParams.get('urgency') || undefined;
 
@@ -66,8 +68,6 @@ export default function RepurchasePage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#fcfcfd]">
-            <SecondaryHeader />
             <div className="px-1 lg:px-8 py-4 max-w-7xl mx-auto space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
@@ -106,6 +106,18 @@ export default function RepurchasePage() {
 
                 {renderContent()}
             </div>
-        </div>
+    );
+}
+
+
+
+export default function RepurchasePage() {
+    return (
+        <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 text-blue-600 animate-spin" /></div>}>
+            <div className="min-h-screen bg-[#fcfcfd]">
+                <SecondaryHeader />
+                <RepurchasePageContent />
+            </div>
+        </Suspense>
     );
 }

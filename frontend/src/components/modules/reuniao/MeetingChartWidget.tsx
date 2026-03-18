@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { WidgetConfig } from "@/types/meeting";
+import { WidgetConfig } from "@/config/metric-catalog";
 import { fetchMetricData } from "@/lib/meeting-data-fetcher";
 import { getMetricDefinition } from "@/config/metric-catalog";
 import { Loader2, Trash2, GripHorizontal } from "lucide-react";

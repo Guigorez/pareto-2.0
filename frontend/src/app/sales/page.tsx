@@ -12,7 +12,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { StrategicDashboard } from "@/components/modules/sales/StrategicDashboard"
 import { BuyerDashboard } from "@/components/modules/sales/buyer/BuyerDashboard"
 
-export default function SalesPage() {
+function SalesPageContent() {
     const searchParams = useSearchParams()
 
     // Parse dates from URL or undefined
@@ -112,4 +112,13 @@ export default function SalesPage() {
             </Tabs>
         </div>
     )
+}
+
+import { Suspense } from 'react';
+export default function SalesPage() {
+    return (
+        <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 text-blue-600 animate-spin" /></div>}>
+            <SalesPageContent />
+        </Suspense>
+    );
 }

@@ -59,7 +59,7 @@ interface Product {
 // --- Real Data Hook ---
 import { useInventory } from "@/hooks/use-inventory"
 
-export default function InventoryPage() {
+function InventoryPageContent() {
     const searchParams = useSearchParams()
     const router = useRouter()
     const activeTab = searchParams.get('tab') || 'catalog'
@@ -544,4 +544,14 @@ export default function InventoryPage() {
             />
         </div>
     )
+}
+
+import { Suspense } from 'react';
+import { Loader2 } from 'lucide-react';
+export default function InventoryPage() {
+    return (
+        <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 text-blue-600 animate-spin" /></div>}>
+            <InventoryPageContent />
+        </Suspense>
+    );
 }

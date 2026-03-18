@@ -12,7 +12,7 @@ import { MarginScatterPlot } from "@/components/modules/sales/MarginScatterPlot"
 import { fetchMarginAnalysis, ProductMarginAnalysis } from "@/api/margin"
 import { MarginTable } from "@/components/modules/sales/MarginTable"
 
-export default function SalesMarginPage() {
+function SalesMarginPageContent() {
   const searchParams = useSearchParams()
   const startDate = searchParams.get('start_date') || undefined
   const endDate = searchParams.get('end_date') || undefined
@@ -111,4 +111,13 @@ export default function SalesMarginPage() {
       </div>
     </>
   )
+}
+
+import { Suspense } from 'react';
+export default function SalesMarginPage() {
+    return (
+        <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 text-blue-600 animate-spin" /></div>}>
+            <SalesMarginPageContent />
+        </Suspense>
+    );
 }
