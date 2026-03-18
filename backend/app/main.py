@@ -72,10 +72,10 @@ async def health_check():
     return {"status": "ok", "timestamp": datetime.utcnow().isoformat()}
 # --- MIDDLEWARES ---
 
-# 1. Better Auth Middleware (Inner - Authentication)
-from app.core.auth_middleware import BetterAuthMiddleware
+# 1. Company Middleware (Inner - Contexto)
+from app.core.auth_middleware import CompanyMiddleware
 
-app.add_middleware(BetterAuthMiddleware)
+app.add_middleware(CompanyMiddleware)
 
 # 2. CORS (Outer - Security Headers)
 app.add_middleware(

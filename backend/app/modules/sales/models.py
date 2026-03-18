@@ -52,6 +52,9 @@ class SaleItem(SQLModel, table=True):
     while the estimated commission is computed dynamically from AppConfig.
     """
     __tablename__ = "sale_items"
+    __table_args__ = (
+        UniqueConstraint("sale_id", "code", name="uq_sale_items_sale_code"),
+    )
 
     id: Optional[int] = Field(default=None, primary_key=True)
     sale_id: int = Field(foreign_key="sales.id", index=True)

@@ -18,24 +18,43 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.core.database import Base
+from sqlmodel import SQLModel
 
 from app.modules.auth.models import *
 from app.modules.config.models import *
 from app.modules.finance.models import *
+from app.modules.finance.marketplace.models import *
 from app.modules.inventory.models import *
 from app.modules.purchase.models import *
 from app.modules.refunds.models import *
 from app.modules.sales.models import *
 from app.modules.tasks.models import *
+from app.core.company import Company, UserCompany
 
-target_metadata = Base.metadata
+target_metadata = SQLModel.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
 # ... etc.
 
+
+from app.core.config import settings
+
+def get_sync_url():
+    """Convert async DATABASE_URL or neon URL to sync format for Alembic."""
+    url = settings.DATABASE_URL
+    if url.startswith("postgresql+asyncpg://"):
+        url = url.replace("postgresql+asyncpg://", "postgresql://")
+    elif url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://")
+    # Clean up sslmode for psycopg2 if needed, though psycopg2 supports it
+    return url
+
+def include_object(object, name, type_, reflected, compare_to):
+    if type_ == "table" and name in ("user", "session", "account", "verification"):
+        return False
+    return True
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
@@ -49,12 +68,13 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
+    url = get_sync_url()
     context.configure(
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -68,15 +88,21 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    configuration = config.get_section(config.config_ini_section)
+    if configuration:
+        configuration["sqlalchemy.url"] = get_sync_url()
+        
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection, 
+            target_metadata=target_metadata,
+            include_object=include_object,
         )
 
         with context.begin_transaction():

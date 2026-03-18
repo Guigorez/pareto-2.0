@@ -372,10 +372,19 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
         erp_order_id = record["erp_order_id"]
         items_by_order[erp_order_id] = processed_items
 
+        # Convert issue_date to date object (Polars returns str from ERP)
+        raw_date = record["issue_date"]
+        if isinstance(raw_date, str):
+            issue_date = date.fromisoformat(raw_date)
+        elif isinstance(raw_date, datetime):
+            issue_date = raw_date.date()
+        else:
+            issue_date = raw_date  # already a date
+
         params_list.append({
             "company_id": company_id,
             "erp_order_id": erp_order_id,
-            "issue_date": record["issue_date"],
+            "issue_date": issue_date,
             "channel": (record["channel"] or "").strip(),
             "status": record["status"],
             "total_value": float(record["total_value"] or 0),

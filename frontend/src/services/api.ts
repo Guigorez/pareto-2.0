@@ -13,25 +13,15 @@ api.interceptors.request.use((config) => {
         config.headers['X-Company-Slug'] = companySlug;
     }
 
-    // Fallback pass token directly as header to avoid cross-origin cookie drops
-    const sessionToken = Cookies.get('better-auth.session_token');
-    if (sessionToken) {
-        config.headers['Authorization'] = `Bearer ${sessionToken}`;
-    }
-
     return config;
 })
 
-// Interceptor para lidar com erro de autenticação (401)
+// Interceptor para tratamento de erros genéricos
 api.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
-            // Se a API retornar 401, redireciona para login
-            if (typeof window !== 'undefined') {
-                window.location.href = '/login'
-            }
-        }
+        // Log de erro centralizado
+        console.error("[API Error]", error.response?.status, error.response?.data);
         return Promise.reject(error)
     }
 )

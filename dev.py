@@ -270,7 +270,7 @@ def launch_backend() -> Optional[subprocess.Popen]:
             python_exe, "-m", "uvicorn",
             "app.main:app",
             "--reload",
-            "--host", "0.0.0.0",
+            "--host", "localhost",
             "--port", str(BACKEND_PORT),
         ],
         cwd=str(BACKEND_DIR),
@@ -559,6 +559,86 @@ def mode_bios_breakglass():
         console.print(f"[red]✗ Error launching Break-Glass script: {e}[/red]")
 
 
+def mode_sync():
+    """🔄 Sync Vendas & Estoque manually."""
+    console.print()
+    console.print(Rule("[bold magenta]🔄 Sales & Inventory Synchronizer[/bold magenta]"))
+    console.print()
+
+    table = Table(box=box.ROUNDED, show_header=False, border_style="magenta", padding=(0, 2))
+    table.add_column("Key", style="bold magenta", width=3, justify="center")
+    table.add_column("Mode", style="bold white")
+    table.add_column("Description", style="dim")
+    table.add_row("1", "Delta Sync", "Últimos 7 dias (Rápido)")
+    table.add_row("2", "Full Sync", "Dia atual completo")
+    table.add_row("3", "Deep Re-Sync", "Últimos 2 meses c/ detecção de cancelamentos")
+    table.add_row("0", "Cancel", "Voltar")
+    console.print(table)
+    console.print()
+    
+    choice = Prompt.ask(
+        "[bold magenta]?[/bold magenta] Select sync mode",
+        choices=["0", "1", "2", "3"],
+        default="1"
+    )
+    
+    if choice == "0":
+        return
+        
+    sync_code = ""
+    if choice == "1":
+        sync_code = (
+            "import asyncio\n"
+            "from app.core.scheduler import sync_sales_all_companies, sync_inventory_all_companies\n"
+            "async def main():\n"
+            "    await sync_inventory_all_companies()\n"
+            "    await sync_sales_all_companies('delta')\n"
+            "asyncio.run(main())\n"
+        )
+        mode_name = "Delta Sync"
+    elif choice == "2":
+        sync_code = (
+            "import asyncio\n"
+            "from app.core.scheduler import sync_sales_all_companies, sync_inventory_all_companies\n"
+            "async def main():\n"
+            "    await sync_inventory_all_companies()\n"
+            "    await sync_sales_all_companies('full')\n"
+            "asyncio.run(main())\n"
+        )
+        mode_name = "Full Sync"
+    elif choice == "3":
+        sync_code = (
+            "import asyncio\n"
+            "from app.core.scheduler import resync_recent_all_companies, sync_inventory_all_companies\n"
+            "async def main():\n"
+            "    await sync_inventory_all_companies()\n"
+            "    await resync_recent_all_companies()\n"
+            "asyncio.run(main())\n"
+        )
+        mode_name = "Deep Re-Sync"
+
+    console.print(f"\n[cyan]Starting {mode_name}... (This might take a minute depending on VPN/Database connection)[/cyan]")
+    
+    python_exe = get_python_executable()
+    env = os.environ.copy()
+    if platform.system() == "Windows":
+        venv_scripts = str(VENV_DIR / "Scripts")
+    else:
+        venv_scripts = str(VENV_DIR / "bin")
+    env["PATH"] = venv_scripts + os.pathsep + env.get("PATH", "")
+    env["VIRTUAL_ENV"] = str(VENV_DIR)
+
+    try:
+        subprocess.run(
+            [python_exe, "-c", sync_code],
+            cwd=str(BACKEND_DIR),
+            env=env,
+        )
+        console.print(f"\n[bold green]✓ {mode_name} completed.[/bold green]\n")
+    except Exception as e:
+        console.print(f"\n[red]✗ Sync failed: {e}[/red]\n")
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # UI COMPONENTS
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -607,6 +687,7 @@ def _show_menu() -> str:
     table.add_row("7", "🌐 BIOS Web Monitor", "Lightweight browser UI (Port 9000)")
     table.add_row("8", "🤖 Start Telegram Watchdog", "Background alerting service")
     table.add_row("9", "🧟 Kill Zombies", "Free up stuck ports (8000/3000)")
+    table.add_row("S", "🔄 Sync Vendas & Estoque", "Run ERP Sync manually")
     table.add_row("A", "🔨 Break-Glass", "Emergency direct database access")
     table.add_row("0", "❌ Exit", "Close launcher")
 
@@ -615,7 +696,7 @@ def _show_menu() -> str:
 
     choice = Prompt.ask(
         "[bold cyan]?[/bold cyan] Select mode",
-        choices=["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "A"],
+        choices=["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "s", "S", "a", "A"],
         default="1"
     ).upper()
     return choice
@@ -782,13 +863,14 @@ def main():
             "bios-bot": mode_bios_bot,
             "bios-zombies": mode_bios_kill_zombies,
             "bios-breakglass": mode_bios_breakglass,
+            "sync": mode_sync,
         }
         if arg in dispatch:
             dispatch[arg]()
             return
         else:
             console.print(f"[red]Unknown option: {sys.argv[1]}[/red]")
-            console.print("[dim]Valid: --full, --backend, --frontend, --clean, --restart[/dim]")
+            console.print("[dim]Valid: --full, --backend, --frontend, --clean, --restart, --sync[/dim]")
             return
 
     # Interactive menu mode
@@ -818,6 +900,7 @@ def main():
         "7": mode_bios_web,
         "8": mode_bios_bot,
         "9": mode_bios_kill_zombies,
+        "S": mode_sync,
         "A": mode_bios_breakglass,
         "0": lambda: console.print("[dim]Bye! 👋[/dim]"),
     }

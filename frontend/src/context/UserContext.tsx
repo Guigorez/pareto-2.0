@@ -1,7 +1,6 @@
 'use client'
 
 import { createContext, useContext, useMemo } from 'react'
-import { useSession, authClient } from '@/lib/auth-client'
 import { User } from '@/components/modules/tasks/types'
 
 type UserRole = 'admin' | 'supervisor' | 'user' | 'gerente'
@@ -21,29 +20,23 @@ interface UserContextValue {
 const UserContext = createContext<UserContextValue | null>(null)
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
-  const { data: session, isPending: isLoading } = useSession()
+  // Simulando loading inicial rápido
+  const isLoading = false;
 
   const currentUser = useMemo(() => {
-    if (!session?.user) return null
-
     return {
-      id: session.user.id,
-      name: session.user.name,
-      email: session.user.email,
-      avatar: session.user.image || `https://i.pravatar.cc/150?u=${session.user.id}`,
-      nickname: (session.user as any).nickname || session.user.email.split('@')[0],
-      role: (session.user as any).role as UserRole || 'user'
+      id: "dev_user_fixed_id",
+      name: "Desenvolvedor",
+      email: "dev@animoshop.com.br",
+      avatar: `https://ui-avatars.com/api/?name=Desenvolvedor&background=random`,
+      nickname: "Dev",
+      role: 'admin'
     } as AppUser
-  }, [session])
+  }, [])
 
   const logout = async () => {
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          window.location.href = '/login'
-        }
-      }
-    })
+    // Apenas redireciona já que auth foi removido
+    window.location.href = '/login'
   }
 
   const updateProfile = async (id: string, data: any) => {

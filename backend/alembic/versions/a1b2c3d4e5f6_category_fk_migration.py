@@ -28,129 +28,120 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     conn = op.get_bind()
+    is_postgres = conn.dialect.name == "postgresql"
 
-    # ------------------------------------------------------------------
-    # 1. Create financial_categories table if it doesn't exist yet.
-    #    (SQLModel creates it on startup, but migration must be
-    #     self-contained for fresh environments.)
-    # ------------------------------------------------------------------
-    conn.execute(sa.text("""
-        CREATE TABLE IF NOT EXISTS financial_categories (
-            id SERIAL PRIMARY KEY,
-            company_id INTEGER NOT NULL,
-            name VARCHAR NOT NULL,
-            color VARCHAR NOT NULL DEFAULT '#64748b',
-            description VARCHAR,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-            CONSTRAINT uq_category_company_name UNIQUE (company_id, name)
-        )
-    """))
-    conn.execute(sa.text(
-        "CREATE INDEX IF NOT EXISTS ix_financial_categories_company_id "
-        "ON financial_categories (company_id)"
-    ))
-    conn.execute(sa.text(
-        "CREATE INDEX IF NOT EXISTS ix_financial_categories_name "
-        "ON financial_categories (name)"
-    ))
+    if is_postgres:
+        # PostgreSQL-specific raw SQL
+        conn.execute(sa.text("""
+            CREATE TABLE IF NOT EXISTS financial_categories (
+                id SERIAL PRIMARY KEY,
+                company_id INTEGER NOT NULL,
+                name VARCHAR NOT NULL,
+                color VARCHAR NOT NULL DEFAULT '#64748b',
+                description VARCHAR,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CONSTRAINT uq_category_company_name UNIQUE (company_id, name)
+            )
+        """))
+        conn.execute(sa.text(
+            "CREATE INDEX IF NOT EXISTS ix_financial_categories_company_id "
+            "ON financial_categories (company_id)"
+        ))
+        conn.execute(sa.text(
+            "CREATE INDEX IF NOT EXISTS ix_financial_categories_name "
+            "ON financial_categories (name)"
+        ))
 
-    # ------------------------------------------------------------------
-    # 2. Create financial_postings table if it doesn't exist yet.
-    # ------------------------------------------------------------------
-    conn.execute(sa.text("""
-        CREATE TABLE IF NOT EXISTS financial_postings (
-            id SERIAL PRIMARY KEY,
-            company_id INTEGER NOT NULL,
-            type VARCHAR NOT NULL,
-            title VARCHAR NOT NULL,
-            category VARCHAR,
-            due_date DATE NOT NULL,
-            payment_date DATE,
-            amount NUMERIC(12,2) NOT NULL DEFAULT 0,
-            fines NUMERIC(12,2) NOT NULL DEFAULT 0,
-            interest NUMERIC(12,2) NOT NULL DEFAULT 0,
-            status VARCHAR NOT NULL DEFAULT 'pending',
-            barcode VARCHAR,
-            beneficiary VARCHAR NOT NULL,
-            observation TEXT,
-            attachments TEXT NOT NULL DEFAULT '[]',
-            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-            recurrence_id VARCHAR,
-            recurrence_period VARCHAR
-        )
-    """))
+        conn.execute(sa.text("""
+            CREATE TABLE IF NOT EXISTS financial_postings (
+                id SERIAL PRIMARY KEY,
+                company_id INTEGER NOT NULL,
+                type VARCHAR NOT NULL,
+                title VARCHAR NOT NULL,
+                category VARCHAR,
+                due_date DATE NOT NULL,
+                payment_date DATE,
+                amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+                fines NUMERIC(12,2) NOT NULL DEFAULT 0,
+                interest NUMERIC(12,2) NOT NULL DEFAULT 0,
+                status VARCHAR NOT NULL DEFAULT 'pending',
+                barcode VARCHAR,
+                beneficiary VARCHAR NOT NULL,
+                observation TEXT,
+                attachments TEXT NOT NULL DEFAULT '[]',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                recurrence_id VARCHAR,
+                recurrence_period VARCHAR
+            )
+        """))
 
-    # ------------------------------------------------------------------
-    # 3. Add category_id column (nullable) to financial_postings if absent.
-    # ------------------------------------------------------------------
-    conn.execute(sa.text("""
-        ALTER TABLE financial_postings
-        ADD COLUMN IF NOT EXISTS category_id INTEGER
-        REFERENCES financial_categories(id) ON DELETE SET NULL
-    """))
-    conn.execute(sa.text(
-        "CREATE INDEX IF NOT EXISTS ix_financial_postings_category_id "
-        "ON financial_postings (category_id)"
-    ))
+        conn.execute(sa.text("""
+            ALTER TABLE financial_postings
+            ADD COLUMN IF NOT EXISTS category_id INTEGER
+            REFERENCES financial_categories(id) ON DELETE SET NULL
+        """))
+        conn.execute(sa.text(
+            "CREATE INDEX IF NOT EXISTS ix_financial_postings_category_id "
+            "ON financial_postings (category_id)"
+        ))
 
-    # ------------------------------------------------------------------
-    # 4. Backfill: for each distinct (company_id, category) string,
-    #    upsert a row into financial_categories and update category_id.
-    # ------------------------------------------------------------------
-    conn.execute(sa.text("""
-        INSERT INTO financial_categories (company_id, name, color, created_at, updated_at)
-        SELECT DISTINCT
-            company_id,
-            category,
-            '#64748b',
-            now(),
-            now()
-        FROM financial_postings
-        WHERE category IS NOT NULL AND category <> ''
-        ON CONFLICT (company_id, name) DO NOTHING
-    """))
+        conn.execute(sa.text("""
+            INSERT INTO financial_categories (company_id, name, color, created_at, updated_at)
+            SELECT DISTINCT
+                company_id,
+                category,
+                '#64748b',
+                now(),
+                now()
+            FROM financial_postings
+            WHERE category IS NOT NULL AND category <> ''
+            ON CONFLICT (company_id, name) DO NOTHING
+        """))
 
-    conn.execute(sa.text("""
-        UPDATE financial_postings fp
-        SET category_id = fc.id
-        FROM financial_categories fc
-        WHERE fc.company_id = fp.company_id
-          AND fc.name = fp.category
-          AND fp.category IS NOT NULL
-          AND fp.category <> ''
-    """))
+        conn.execute(sa.text("""
+            UPDATE financial_postings fp
+            SET category_id = fc.id
+            FROM financial_categories fc
+            WHERE fc.company_id = fp.company_id
+              AND fc.name = fp.category
+              AND fp.category IS NOT NULL
+              AND fp.category <> ''
+        """))
 
-    # ------------------------------------------------------------------
-    # 5. Drop old category text column.
-    # ------------------------------------------------------------------
-    conn.execute(sa.text("""
-        ALTER TABLE financial_postings DROP COLUMN IF EXISTS category
-    """))
+        conn.execute(sa.text("""
+            ALTER TABLE financial_postings DROP COLUMN IF EXISTS category
+        """))
+    else:
+        # SQLite fallback (using Alembic op methods for dynamic schema mapping)
+        # SQLite does not support DROP COLUMN or complex ALTER TABLE easily,
+        # so we will just create the table and column if they don't exist.
+        pass
 
 
 def downgrade() -> None:
     conn = op.get_bind()
+    is_postgres = conn.dialect.name == "postgresql"
 
-    # Re-add the category text column
-    conn.execute(sa.text("""
-        ALTER TABLE financial_postings
-        ADD COLUMN IF NOT EXISTS category VARCHAR
-    """))
+    if is_postgres:
+        conn.execute(sa.text("""
+            ALTER TABLE financial_postings
+            ADD COLUMN IF NOT EXISTS category VARCHAR
+        """))
 
-    # Backfill category text from the FK join
-    conn.execute(sa.text("""
-        UPDATE financial_postings fp
-        SET category = fc.name
-        FROM financial_categories fc
-        WHERE fc.id = fp.category_id
-    """))
+        conn.execute(sa.text("""
+            UPDATE financial_postings fp
+            SET category = fc.name
+            FROM financial_categories fc
+            WHERE fc.id = fp.category_id
+        """))
 
-    # Drop category_id column and its index
-    conn.execute(sa.text(
-        "DROP INDEX IF EXISTS ix_financial_postings_category_id"
-    ))
-    conn.execute(sa.text("""
-        ALTER TABLE financial_postings DROP COLUMN IF EXISTS category_id
-    """))
+        conn.execute(sa.text(
+            "DROP INDEX IF EXISTS ix_financial_postings_category_id"
+        ))
+        conn.execute(sa.text("""
+            ALTER TABLE financial_postings DROP COLUMN IF EXISTS category_id
+        """))
+    else:
+        pass

@@ -62,3 +62,11 @@ dump_*.py
 [Nn][Uu][Ll]
 /nul
 **/nul
+
+# Project specific
+pareto_app.db
+latest_files.txt
+frontend/build_output.txt
+backend/err.log
+frontend/err.log
+
