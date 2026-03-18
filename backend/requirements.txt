@@ -24,3 +24,4 @@ fpdf2
 httpx
 rich
 sentry-sdk[fastapi]>=2.0.0
+slowapi

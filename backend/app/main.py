@@ -1,11 +1,19 @@
+import structlog
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.logging import setup_logging
+
 from app.core.config import settings
 from app.core.database import init_db
+
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 import sentry_sdk
 
@@ -41,14 +49,24 @@ async def lifespan(app: FastAPI):
         pass
 
 
+is_prod = getattr(settings, "ENV", "development") == "production"
+setup_logging(json_logs=is_prod)
+logger = structlog.get_logger(__name__)
+logger.info("api.started", environment=getattr(settings, "ENV", "development"))
 
-print(f"[RELOAD] API started at {datetime.utcnow()}")
+# Setup Rate Limiter
+limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
 
 app = FastAPI(
     title="Pareto 2.0 API",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     lifespan=lifespan,
 )
+
+# Apply Rate Limiter
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 
 @app.get("/api/v1/health")
