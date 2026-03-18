@@ -98,6 +98,39 @@ try:
             print(f"Table '{table}': {count} rows")
     except Exception as e:
          print(f"Error checking core tables: {e}")
+         session.rollback()
+
+    # 4. PostgreSQL Slow Query Monitor (APM / Diagnostics)
+    if "postgres" in sync_url:
+        print("\n--- PostgreSQL Slow Query Monitor ---")
+        try:
+            # Query pg_stat_statements for top 5 slowest queries by average execution time
+            slow_query_sql = text("""
+                SELECT substring(query, 1, 80) AS short_query,
+                       calls,
+                       round((total_exec_time / calls)::numeric, 2) AS avg_time_ms,
+                       round((total_exec_time / 1000 / 60)::numeric, 2) AS total_time_min
+                FROM pg_stat_statements
+                ORDER BY avg_time_ms DESC
+                LIMIT 5;
+            """)
+            slow_queries = session.execute(slow_query_sql).fetchall()
+
+            if not slow_queries:
+                print("No query statistics found. Your database might be brand new.")
+            else:
+                print(f"{'Avg Time (ms)':<15} | {'Calls':<8} | {'Query (Truncated)'}")
+                print("-" * 70)
+                for q in slow_queries:
+                    print(f"{q[2]:<15.2f} | {q[1]:<8} | {q[0]}...")
+
+            print("\n[Tip] If this fails, enable the extension as superuser: CREATE EXTENSION pg_stat_statements;")
+
+        except Exception as e:
+            session.rollback()
+            print(f"[!] Could not read slow queries: pg_stat_statements extension might not be enabled.")
+            print(f"    Error: {str(e).splitlines()[0]}")
+            print(f"    -> Run 'CREATE EXTENSION pg_stat_statements;' as a superuser in your DB to enable this feature.")
 
     session.close()
 
