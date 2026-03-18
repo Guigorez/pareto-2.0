@@ -41,7 +41,7 @@ async def ensure_role_id_column():
 
 @router.get("/", response_model=List[MemberResponse])
 async def list_members(db: AsyncSession = Depends(get_db)):
-    # Using raw SQL because 'user' is managed by Better Auth
+    # Using raw SQL
     query = text("""
         SELECT id, email, name as full_name, TRUE as is_active, FALSE as is_superuser, role_id, image as avatar_base64
         FROM "user"
@@ -113,7 +113,7 @@ async def assign_role(user_id: str, payload: MemberRoleUpdate, db: AsyncSession 
 
 @router.delete("/{user_id}")
 async def delete_member(user_id: str, db: AsyncSession = Depends(get_db)):
-    # Delete the user. Better Auth might depend on this table so cascading is important.
+    # Delete the user. Cascading is important.
     # The session table uses foreign keys.
     await db.execute(text('DELETE FROM "session" WHERE "userId" = :user_id'), {"user_id": user_id})
     await db.execute(text('DELETE FROM "account" WHERE "userId" = :user_id'), {"user_id": user_id})

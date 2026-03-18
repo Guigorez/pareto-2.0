@@ -65,33 +65,7 @@ try:
         print("[FAIL] Database returned unexpected result.")
         sys.exit(1)
 
-    # 2. Show Active BetterAuth Sessions
-    print("\n--- BetterAuth Active Sessions ---")
-    try:
-        # BetterAuth creates tables without a python model representation in this project.
-        # We query them directly via SQL.
-        sessions = session.execute(text("SELECT id, user_id, expires_at FROM session WHERE expires_at > NOW() LIMIT 5")).fetchall()
-        if not sessions:
-            print("No active BetterAuth sessions found.")
-        else:
-            for s in sessions:
-                print(f"Session ID: {s[0][:8]}... | User: {s[1]} | Expires: {s[2]}")
-
-        # Ask if user wants to clear sessions
-        if sessions:
-            print("\n[!] Do you want to CLEAR ALL active sessions? This will log everyone out.")
-            ans = input("Type 'YES' to confirm: ")
-            if ans == 'YES':
-                session.execute(text("DELETE FROM session"))
-                session.commit()
-                print("[OK] All BetterAuth sessions cleared successfully.")
-            else:
-                print("Operation cancelled.")
-
-    except Exception as e:
-        print(f"Could not query BetterAuth sessions (tables might not exist yet): {e}")
-
-    # 3. Quick Table Check
+    # 2. Quick Table Check
     print("\n--- Core Tables Check ---")
     try:
         tables_to_check = ["companies", "user", "user_companies"]
@@ -102,7 +76,7 @@ try:
          print(f"Error checking core tables: {e}")
          session.rollback()
 
-    # 4. PostgreSQL Slow Query Monitor (APM / Diagnostics)
+    # 3. PostgreSQL Slow Query Monitor (APM / Diagnostics)
     if "postgres" in sync_url:
         print("\n--- PostgreSQL Slow Query Monitor ---")
         try:
