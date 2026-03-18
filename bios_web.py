@@ -7,7 +7,6 @@ Serves a single page and a JSON health endpoint without external dependencies li
 
 import http.server
 import json
-import os
 import socketserver
 import time
 from urllib.parse import urlparse
@@ -268,8 +267,8 @@ def run():
     # Reuse address to prevent address already in use error
     socketserver.TCPServer.allow_reuse_address = True
 
-    with socketserver.TCPServer(("", PORT), BIOSRequestHandler) as httpd:
-        print(f"Retro Web BIOS Monitor starting on http://localhost:{PORT}")
+    with socketserver.TCPServer(("127.0.0.1", PORT), BIOSRequestHandler) as httpd:
+        print(f"Retro Web BIOS Monitor starting on http://127.0.0.1:{PORT}")
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
