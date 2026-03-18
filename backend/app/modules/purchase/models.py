@@ -326,7 +326,7 @@ class OperationNote(SQLModel, table=True):
     __tablename__ = "purchase_operation_notes"
     id: Optional[int] = Field(default=None, primary_key=True)
     operation_id: int = Field(foreign_key="purchase_import_operation.id", index=True)
-    author_id: str = Field(description="User ID from BetterAuth")
+    author_id: str = Field(description="User ID")
     author_name: str = Field(description="User display name (denormalized)")
     content: str = Field(sa_type=Text, description="Note body text")
     mentions: str = Field(default="[]", sa_type=Text, description="JSON array of mentioned user IDs")

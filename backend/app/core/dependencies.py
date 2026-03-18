@@ -10,7 +10,7 @@ from app.core.database import get_tenant_session
 async def get_tenant_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
     """
     FastAPI Dependency to get an AsyncSession bound to the current user's active company.
-    It reads the company context injected by BetterAuthMiddleware.
+    It reads the company context injected by CompanyMiddleware.
     """
     company = getattr(request.state, "company", None)
     if not company:

@@ -5,7 +5,7 @@ from fastapi import Depends, HTTPException, Request, status
 
 async def get_current_user(request: Request) -> Dict[str, Any]:
     """
-    Obtém o usuário atual do request.state (populado pelo BetterAuthMiddleware).
+    Obtém o usuário atual do request.state.
     """
     user = getattr(request.state, "user", None)
     if not user:
@@ -21,7 +21,6 @@ async def get_current_active_user(
     """
     Verifica se o usuário está ativo.
     """
-    # Better Auth 'banned' field ou similar
     if current_user.get("banned"):
         raise HTTPException(status_code=400, detail="Usuário inativo")
     return current_user

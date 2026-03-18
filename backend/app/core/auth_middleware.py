@@ -15,7 +15,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
         dev_user = {
             "id": "dev_user_fixed_id",
             "email": "dev@animoshop.com.br",
-            "name": "Desenvolvedor (Better Auth Removido)",
+            "name": "Desenvolvedor",
             "role": "admin"
         }
         request.state.user = dev_user

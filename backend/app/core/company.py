@@ -32,12 +32,12 @@ class Company(SQLModel, table=True):
 
 class UserCompany(SQLModel, table=True):
     """
-    Mapping table linking Better-Auth Users to Companies.
+    Mapping table linking Users to Companies.
     Stored in the 'public' schema.
     """
     __tablename__ = "user_companies"
 
-    user_id: str = Field(primary_key=True, max_length=64, description="better-auth user ID")
+    user_id: str = Field(primary_key=True, max_length=64, description="user ID")
     company_id: int = Field(primary_key=True, foreign_key="companies.id")
     role: str = Field(default="user")
     is_default: bool = Field(default=False, description="Whether this is the user's default active company")
