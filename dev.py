@@ -559,6 +559,71 @@ def mode_bios_breakglass():
         console.print(f"[red]✗ Error launching Break-Glass script: {e}[/red]")
 
 
+def mode_force_sync():
+    """🔄 Force Sales Data Synchronization."""
+    console.print()
+    console.print(Rule("[bold cyan]🔄 FORCE SALES SYNC[/bold cyan]"))
+    console.print()
+
+    if not is_port_in_use(BACKEND_PORT):
+        console.print(f"[red]✗ Backend is not running on port {BACKEND_PORT}. Cannot trigger sync.[/red]")
+        return
+
+    import urllib.request
+    import urllib.error
+    import json
+    from datetime import date
+
+    current_year = date.today().year
+    console.print("[dim]Choose sync type:[/dim]")
+    console.print("  [cyan]1[/cyan] - Delta Sync (Recent changes only)")
+    console.print("  [cyan]2[/cyan] - Full Sync (Everything)")
+    console.print(f"  [cyan]3[/cyan] - Current Year ({current_year})")
+    console.print("  [cyan]0[/cyan] - Cancel")
+    console.print()
+
+    choice = Prompt.ask("[bold cyan]?[/bold cyan] Type", choices=["0", "1", "2", "3"], default="1")
+
+    if choice == "0":
+        return
+
+    url = f"http://127.0.0.1:{BACKEND_PORT}/api/v1/sales/sync/trigger"
+    data = {"sync_type": "delta"}
+
+    if choice == "2":
+        data["sync_type"] = "full"
+    elif choice == "3":
+        # Uses the range endpoint for the current year
+        url = f"http://127.0.0.1:{BACKEND_PORT}/api/v1/sales/sync/resync-range?start_date={current_year}-01-01&end_date={current_year}-12-31"
+        data = None # It's a POST with query params
+
+    headers = {"Content-Type": "application/json"}
+
+    try:
+        console.print(f"\n[dim]Sending request to: {url}[/dim]")
+
+        if data:
+            req = urllib.request.Request(url, data=json.dumps(data).encode("utf-8"), headers=headers, method="POST")
+        else:
+            req = urllib.request.Request(url, method="POST")
+
+        with urllib.request.urlopen(req, timeout=10) as response:
+            result = json.loads(response.read().decode("utf-8"))
+            console.print("\n[bold green]✓ Sync Triggered Successfully![/bold green]")
+            console.print(f"Message: [italic]{result.get('message', 'No message')}[/italic]")
+            console.print("\n[dim]The synchronization is running in the background. Check backend logs for progress.[/dim]")
+
+    except urllib.error.HTTPError as e:
+        console.print(f"\n[bold red]✗ HTTP Error: {e.code}[/bold red]")
+        try:
+            error_msg = json.loads(e.read().decode("utf-8"))
+            console.print(f"Details: {error_msg}")
+        except:
+            pass
+    except Exception as e:
+        console.print(f"\n[bold red]✗ Connection Error: {e}[/bold red]")
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # UI COMPONENTS
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -607,6 +672,7 @@ def _show_menu() -> str:
     table.add_row("7", "🌐 BIOS Web Monitor", "Lightweight browser UI (Port 9000)")
     table.add_row("8", "🤖 Start Telegram Watchdog", "Background alerting service")
     table.add_row("9", "🧟 Kill Zombies", "Free up stuck ports (8000/3000)")
+    table.add_row("S", "🔄 Force Sync", "Manual trigger for ERP sales sync")
     table.add_row("A", "🔨 Break-Glass", "Emergency direct database access")
     table.add_row("0", "❌ Exit", "Close launcher")
 
@@ -615,7 +681,7 @@ def _show_menu() -> str:
 
     choice = Prompt.ask(
         "[bold cyan]?[/bold cyan] Select mode",
-        choices=["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "A"],
+        choices=["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "s", "S", "a", "A"],
         default="1"
     ).upper()
     return choice
@@ -782,6 +848,7 @@ def main():
             "bios-bot": mode_bios_bot,
             "bios-zombies": mode_bios_kill_zombies,
             "bios-breakglass": mode_bios_breakglass,
+            "sync": mode_force_sync,
         }
         if arg in dispatch:
             dispatch[arg]()
@@ -818,6 +885,7 @@ def main():
         "7": mode_bios_web,
         "8": mode_bios_bot,
         "9": mode_bios_kill_zombies,
+        "S": mode_force_sync,
         "A": mode_bios_breakglass,
         "0": lambda: console.print("[dim]Bye! 👋[/dim]"),
     }
