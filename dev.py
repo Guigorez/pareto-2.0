@@ -456,6 +456,66 @@ def mode_restart():
     mode_full_stack()
 
 
+def mode_bios_monitor():
+    """💻 BIOS Monitor: Open the retro system dashboard."""
+    console.print()
+    console.print(Rule("[bold cyan]💻 Starting BIOS Terminal Monitor...[/bold cyan]"))
+    console.print()
+
+    # Check if bios.py exists in the same directory
+    bios_path = ROOT_DIR / "bios.py"
+    if not bios_path.exists():
+        console.print(f"[red]✗ BIOS monitor script not found at {bios_path}[/red]")
+        return
+
+    try:
+        subprocess.run([sys.executable, str(bios_path)])
+    except Exception as e:
+        console.print(f"[red]✗ Error launching BIOS monitor: {e}[/red]")
+
+
+def mode_bios_web():
+    """🌐 BIOS Web Monitor: Start the lightweight browser UI."""
+    console.print()
+    console.print(Rule("[bold green]🌐 Starting BIOS Web Monitor...[/bold green]"))
+    console.print()
+
+    bios_web_path = ROOT_DIR / "bios_web.py"
+    if not bios_web_path.exists():
+        console.print(f"[red]✗ BIOS web script not found at {bios_web_path}[/red]")
+        return
+
+    proc = subprocess.Popen(
+        [sys.executable, str(bios_web_path)],
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if platform.system() == "Windows" else 0,
+    )
+    _active_processes.append(proc)
+
+    console.print("[green]✓ BIOS Web Monitor running in background → http://localhost:9000[/green]")
+    _wait_for_exit(None, None)
+
+
+def mode_bios_bot():
+    """🤖 Start Telegram Watchdog."""
+    console.print()
+    console.print(Rule("[bold magenta]🤖 Starting Telegram Watchdog...[/bold magenta]"))
+    console.print()
+
+    bios_bot_path = ROOT_DIR / "bios_bot.py"
+    if not bios_bot_path.exists():
+        console.print(f"[red]✗ BIOS bot script not found at {bios_bot_path}[/red]")
+        return
+
+    proc = subprocess.Popen(
+        [sys.executable, str(bios_bot_path)],
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if platform.system() == "Windows" else 0,
+    )
+    _active_processes.append(proc)
+
+    console.print("[green]✓ Telegram Watchdog running in background. Monitoring services...[/green]")
+    _wait_for_exit(None, None)
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # UI COMPONENTS
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -500,6 +560,9 @@ def _show_menu() -> str:
     table.add_row("3", "⚛️  Frontend Only", "Next.js only (needs API running)")
     table.add_row("4", "🧹 Clean & Kill", "Kill all processes on ports 3000/8000")
     table.add_row("5", "🔄 Restart All", "Clean + Full Stack")
+    table.add_row("6", "💻 BIOS Monitor", "Terminal TUI dashboard")
+    table.add_row("7", "🌐 BIOS Web Monitor", "Lightweight browser UI (Port 9000)")
+    table.add_row("8", "🤖 Start Telegram Watchdog", "Background alerting service")
     table.add_row("0", "❌ Exit", "Close launcher")
 
     console.print(table)
@@ -507,7 +570,7 @@ def _show_menu() -> str:
 
     choice = Prompt.ask(
         "[bold cyan]?[/bold cyan] Select mode",
-        choices=["0", "1", "2", "3", "4", "5"],
+        choices=["0", "1", "2", "3", "4", "5", "6", "7", "8"],
         default="1"
     )
     return choice
@@ -669,6 +732,9 @@ def main():
             "frontend": mode_frontend_only,
             "clean": mode_clean_kill,
             "restart": mode_restart,
+            "bios": mode_bios_monitor,
+            "bios-web": mode_bios_web,
+            "bios-bot": mode_bios_bot,
         }
         if arg in dispatch:
             dispatch[arg]()
@@ -701,6 +767,9 @@ def main():
         "3": mode_frontend_only,
         "4": mode_clean_kill,
         "5": mode_restart,
+        "6": mode_bios_monitor,
+        "7": mode_bios_web,
+        "8": mode_bios_bot,
         "0": lambda: console.print("[dim]Bye! 👋[/dim]"),
     }
 
