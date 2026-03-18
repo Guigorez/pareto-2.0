@@ -143,6 +143,13 @@ HTML_CONTENT = """<!DOCTYPE html>
             </div>
         </div>
 
+        <div class="panel-container" style="margin-top: 10px;">
+            <div class="panel" style="flex: 1;">
+                <span class="panel-title">RECENT API LOGS (TAILING)</span>
+                <pre id="logs-body" style="white-space: pre-wrap; margin: 0; font-size: 0.85em; opacity: 0.9;">Loading logs...</pre>
+            </div>
+        </div>
+
         <div class="footer">
             Auto-refreshing every 2s | <span id="last-update"></span>
         </div>
@@ -161,6 +168,7 @@ HTML_CONTENT = """<!DOCTYPE html>
                     <tr><td>Python:</td><td style="text-align:right">${data.health.python}</td></tr>
                     <tr><td>CPU Load:</td><td style="text-align:right">${data.health.load}</td></tr>
                     <tr><td>Memory:</td><td style="text-align:right">${data.health.memory}</td></tr>
+                    <tr><td>Disk (Root):</td><td style="text-align:right">${data.health.disk || "N/A"}</td></tr>
                 `;
 
                 // Update Services Panel
@@ -177,6 +185,27 @@ HTML_CONTENT = """<!DOCTYPE html>
                         </tr>
                     `;
                 }
+
+                // Add Env check
+                sBody.innerHTML += `<tr><td colspan="3"><br/><b>--- Env Check ---</b></td></tr>`;
+                for (const [desc, statusHtml] of Object.entries(data.env_status)) {
+                    // Extract text content from rich tag (e.g. "[bold green]OK (hint)[/bold green]" -> "OK (hint)")
+                    let rawStatus = statusHtml.replace(/\\[[^\\]]+\\]/g, '');
+                    let cssClass = rawStatus.includes('MISSING') ? 'status-down' : 'status-ok';
+                    sBody.innerHTML += `
+                        <tr>
+                            <td>Env: ${desc}</td>
+                            <td>-</td>
+                            <td class="${cssClass}">${rawStatus}</td>
+                        </tr>
+                    `;
+                }
+
+                // Update Logs Panel
+                let logText = data.logs;
+                // Strip rich tags for HTML display
+                logText = logText.replace(/\\[[^\\]]+\\]/g, '');
+                document.getElementById('logs-body').innerText = logText;
 
                 document.getElementById('last-update').innerText = "Last check: " + new Date().toLocaleTimeString();
 
@@ -212,6 +241,7 @@ class BIOSRequestHandler(http.server.SimpleHTTPRequestHandler):
 
             # Gather data
             health_data = bios.get_system_health()
+            env_status = bios.check_env_health()
             services_data = {}
             for name, port in bios.SERVICES.items():
                 services_data[name] = {
@@ -222,6 +252,8 @@ class BIOSRequestHandler(http.server.SimpleHTTPRequestHandler):
             payload = {
                 "health": health_data,
                 "services": services_data,
+                "env_status": env_status,
+                "logs": bios.get_recent_logs(),
                 "timestamp": time.time()
             }
             self.wfile.write(json.dumps(payload).encode("utf-8"))

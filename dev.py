@@ -516,6 +516,49 @@ def mode_bios_bot():
     _wait_for_exit(None, None)
 
 
+def mode_bios_kill_zombies():
+    """🧟 Kill Zombie Processes on ports 8000/3000."""
+    console.print()
+    console.print(Rule("[bold yellow]🧟 Hunting Zombie Processes...[/bold yellow]"))
+    console.print()
+
+    killed = 0
+    for port in [BACKEND_PORT, FRONTEND_PORT]:
+        if is_port_in_use(port):
+            console.print(f"  [cyan]Target found on port {port}. Eradicating...[/cyan]")
+            if kill_process_on_port(port):
+                console.print(f"  [green]✓ Port {port} cleared.[/green]")
+                killed += 1
+            else:
+                console.print(f"  [red]✗ Failed to kill process on port {port}.[/red]")
+        else:
+            console.print(f"  [dim]Port {port} is clear.[/dim]")
+
+    if killed > 0:
+        console.print(f"\n[bold green]Eliminated {killed} zombies.[/bold green]")
+    else:
+        console.print("\n[bold dim]No zombies found.[/bold dim]")
+
+
+def mode_bios_breakglass():
+    """🔨 Emergency Break-Glass: Access database directly to clear sessions."""
+    console.print()
+    console.print(Rule("[bold red]🔨 EMERGENCY BREAK-GLASS[/bold red]"))
+    console.print()
+
+    bios_bg_path = ROOT_DIR / "bios_breakglass.py"
+    if not bios_bg_path.exists():
+        console.print(f"[red]✗ Break-glass script not found at {bios_bg_path}[/red]")
+        return
+
+    python_exe = get_python_executable()
+    try:
+        # Run directly in foreground (blocks until user exits)
+        subprocess.run([python_exe, str(bios_bg_path)])
+    except Exception as e:
+        console.print(f"[red]✗ Error launching Break-Glass script: {e}[/red]")
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # UI COMPONENTS
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -563,6 +606,8 @@ def _show_menu() -> str:
     table.add_row("6", "💻 BIOS Monitor", "Terminal TUI dashboard")
     table.add_row("7", "🌐 BIOS Web Monitor", "Lightweight browser UI (Port 9000)")
     table.add_row("8", "🤖 Start Telegram Watchdog", "Background alerting service")
+    table.add_row("9", "🧟 Kill Zombies", "Free up stuck ports (8000/3000)")
+    table.add_row("A", "🔨 Break-Glass", "Emergency direct database access")
     table.add_row("0", "❌ Exit", "Close launcher")
 
     console.print(table)
@@ -570,9 +615,9 @@ def _show_menu() -> str:
 
     choice = Prompt.ask(
         "[bold cyan]?[/bold cyan] Select mode",
-        choices=["0", "1", "2", "3", "4", "5", "6", "7", "8"],
+        choices=["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "A"],
         default="1"
-    )
+    ).upper()
     return choice
 
 
@@ -735,6 +780,8 @@ def main():
             "bios": mode_bios_monitor,
             "bios-web": mode_bios_web,
             "bios-bot": mode_bios_bot,
+            "bios-zombies": mode_bios_kill_zombies,
+            "bios-breakglass": mode_bios_breakglass,
         }
         if arg in dispatch:
             dispatch[arg]()
@@ -770,6 +817,8 @@ def main():
         "6": mode_bios_monitor,
         "7": mode_bios_web,
         "8": mode_bios_bot,
+        "9": mode_bios_kill_zombies,
+        "A": mode_bios_breakglass,
         "0": lambda: console.print("[dim]Bye! 👋[/dim]"),
     }
 

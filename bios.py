@@ -14,8 +14,10 @@ import platform
 import socket
 import sys
 import time
+import shutil
 from datetime import datetime
 from typing import Dict, Any
+from pathlib import Path
 
 try:
     from rich.console import Console
@@ -98,7 +100,51 @@ def get_system_health() -> Dict[str, str]:
     except Exception:
         health["memory"] = "Unavailable"
 
+    # Disk Space (Root / or C:)
+    try:
+        path = "/" if platform.system() != "Windows" else "C:\\"
+        total, used, free = shutil.disk_usage(path)
+        percent = (used / total) * 100
+        health["disk"] = f"{used // (2**30)}GB / {total // (2**30)}GB ({percent:.1f}%)"
+    except Exception:
+        health["disk"] = "Unavailable"
+
     return health
+
+def check_env_health() -> Dict[str, str]:
+    """Check for essential environment variables without exposing their full values."""
+    env_status = {}
+
+    # Try to load .env manually if python-dotenv is missing
+    env_path = Path(__file__).parent / "backend" / ".env"
+    env_vars = os.environ.copy()
+
+    if env_path.exists():
+        with open(env_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    parts = line.split("=", 1)
+                    if len(parts) == 2:
+                        env_vars[parts[0]] = parts[1]
+
+    # Critical keys to verify
+    critical_keys = {
+        "DATABASE_URL": "Backend Database",
+        "BETTER_AUTH_SECRET": "Auth Secret",
+        "NEXT_PUBLIC_APP_URL": "Frontend URL",
+    }
+
+    for key, desc in critical_keys.items():
+        val = env_vars.get(key, "").strip()
+        if not val:
+            env_status[desc] = f"[{COLOR_FAIL}]MISSING[/{COLOR_FAIL}]"
+        else:
+            # Hide actual value, show a hint
+            hint = f"{val[:5]}..." if len(val) > 8 else "***"
+            env_status[desc] = f"[{COLOR_OK}]OK ({hint})[/{COLOR_OK}]"
+
+    return env_status
 
 
 def generate_header() -> Panel:
@@ -137,6 +183,7 @@ def generate_health_panel() -> Panel:
     table.add_row("Python:", health["python"])
     table.add_row("CPU Load:", health["load"])
     table.add_row("Memory:", health["memory"])
+    table.add_row("Disk (Root):", health.get("disk", "N/A"))
     table.add_row("System Time:", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
 
     return Panel(
@@ -144,7 +191,7 @@ def generate_health_panel() -> Panel:
         box=box.ROUNDED,
         border_style=COLOR_BORDER,
         title="[bold cyan]System Health[/bold cyan]",
-        padding=(1, 2)
+        padding=(1, 1)
     )
 
 
@@ -164,12 +211,20 @@ def generate_services_panel() -> Panel:
 
         table.add_row(name, str(port), status)
 
+    # Add ENV Check below services
+    table.add_row("", "", "")
+    table.add_row("[bold cyan]--- Env Check ---[/bold cyan]", "", "")
+
+    env_health = check_env_health()
+    for desc, status in env_health.items():
+        table.add_row(f"Env: {desc}", "-", status)
+
     return Panel(
         table,
         box=box.ROUNDED,
         border_style=COLOR_BORDER,
-        title="[bold cyan]Service Status[/bold cyan]",
-        padding=(1, 2)
+        title="[bold cyan]Service & Env Status[/bold cyan]",
+        padding=(1, 1)
     )
 
 
@@ -202,6 +257,62 @@ def update_layout(layout: Layout):
     layout["header"].update(generate_header())
     layout["left"].update(generate_health_panel())
     layout["right"].update(generate_services_panel())
+    layout["footer"].update(generate_footer())
+
+
+def get_recent_logs() -> str:
+    """Read the last 15 lines of the backend API log (if available)."""
+    log_path = Path(__file__).parent / "backend" / "api.log"
+    if not log_path.exists():
+        return "[dim]No recent error logs found.[/dim]"
+
+    try:
+        with open(log_path, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+            # Get last 15 lines
+            recent = lines[-15:]
+            if not recent:
+                return "[dim]Log is empty.[/dim]"
+            return "".join(recent).strip()
+    except Exception as e:
+        return f"[red]Error reading logs: {e}[/red]"
+
+def generate_logs_panel() -> Panel:
+    """Generate the recent logs panel."""
+    logs_text = get_recent_logs()
+
+    return Panel(
+        logs_text,
+        box=box.ROUNDED,
+        border_style=COLOR_BORDER,
+        title="[bold cyan]Recent API Logs (Tailing)[/bold cyan]",
+        padding=(1, 2)
+    )
+
+def make_layout() -> Layout:
+    """Create the main screen layout."""
+    layout = Layout(name="root")
+
+    layout.split(
+        Layout(name="header", size=10),
+        Layout(name="main"),
+        Layout(name="logs", size=15),
+        Layout(name="footer", size=3),
+    )
+
+    layout["main"].split_row(
+        Layout(name="left"),
+        Layout(name="right"),
+    )
+
+    return layout
+
+def update_layout(layout: Layout):
+    """Update all dynamic content in the layout."""
+    layout["header"].update(generate_header())
+    layout["left"].update(generate_health_panel())
+    layout["right"].update(generate_services_panel())
+    layout["logs"].update(generate_logs_panel())
     layout["footer"].update(generate_footer())
 
 
