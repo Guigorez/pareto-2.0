@@ -11,6 +11,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { AssistantChatbox } from "@/components/AssistantChatbox";
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
 import { cn } from "@/lib/utils";
+import Script from "next/script";
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -33,8 +34,6 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
 };
-
-import Script from "next/script";
 
 export default function RootLayout({
   children,

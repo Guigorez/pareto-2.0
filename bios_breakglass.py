@@ -40,12 +40,14 @@ except ImportError:
     print("    Hint: source backend/.venv/bin/activate && python bios_breakglass.py")
     sys.exit(1)
 
-# Fix asyncpg URLs for synchronous breakglass (if needed, use psycopg2 or fallback to asyncpg if we make this async)
-# Since this is a simple script, we'll try to use the provided URL directly or adapt it for sync psycopg2
+# For breakglass, try adapting to standard psycopg2. If it's unavailable, fallback to pg8000 which is more easily pip installable
 sync_url = DATABASE_URL
 if sync_url.startswith("postgresql+asyncpg://"):
-    # Attempt to use standard postgresql (psycopg2) for the sync engine
-    sync_url = sync_url.replace("postgresql+asyncpg://", "postgresql://")
+    try:
+        import psycopg2
+        sync_url = sync_url.replace("postgresql+asyncpg://", "postgresql://")
+    except ImportError:
+        sync_url = sync_url.replace("postgresql+asyncpg://", "postgresql+pg8000://")
 
 print(f"🔨 PARETO 2.0 EMERGENCY BREAK-GLASS")
 print(f"Connecting to database: {sync_url.split('@')[-1] if '@' in sync_url else 'SQLite'}")

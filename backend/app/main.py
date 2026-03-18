@@ -6,7 +6,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.logging import setup_logging
-
 from app.core.config import settings
 from app.core.database import init_db
 
@@ -57,6 +56,7 @@ logger.info("api.started", environment=getattr(settings, "ENV", "development"))
 # Setup Rate Limiter
 limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
 
+
 app = FastAPI(
     title="Pareto 2.0 API",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
@@ -67,7 +67,6 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
-
 
 @app.get("/api/v1/health")
 @app.get("/health")

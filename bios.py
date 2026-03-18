@@ -234,32 +234,6 @@ def generate_footer() -> Panel:
     return Panel(text, box=box.ROUNDED, border_style="dim cyan")
 
 
-def make_layout() -> Layout:
-    """Create the main screen layout."""
-    layout = Layout(name="root")
-
-    layout.split(
-        Layout(name="header", size=10),
-        Layout(name="main"),
-        Layout(name="footer", size=3),
-    )
-
-    layout["main"].split_row(
-        Layout(name="left"),
-        Layout(name="right"),
-    )
-
-    return layout
-
-
-def update_layout(layout: Layout):
-    """Update all dynamic content in the layout."""
-    layout["header"].update(generate_header())
-    layout["left"].update(generate_health_panel())
-    layout["right"].update(generate_services_panel())
-    layout["footer"].update(generate_footer())
-
-
 def get_recent_logs() -> str:
     """Read the last 15 lines of the backend API log (if available)."""
     log_path = Path(__file__).parent / "backend" / "api.log"
@@ -316,23 +290,8 @@ def update_layout(layout: Layout):
     layout["footer"].update(generate_footer())
 
 
-def init_sentry():
-    """Initialize Sentry if configured in environment."""
-    dsn = os.getenv("SENTRY_DSN")
-    if dsn:
-        try:
-            import sentry_sdk
-            sentry_sdk.init(
-                dsn=dsn,
-                traces_sample_rate=1.0,
-                profiles_sample_rate=1.0,
-            )
-        except ImportError:
-            pass
-
 def main():
     """Main loop for the BIOS monitor."""
-    init_sentry()
     console = Console()
     layout = make_layout()
     update_layout(layout)
