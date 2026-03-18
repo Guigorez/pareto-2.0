@@ -18,6 +18,7 @@ import bios
 # Config
 CHECK_INTERVAL = 10  # Seconds between checks
 TIMEOUT = 5
+DISK_WARNING_THRESHOLD = 90.0  # Percentage
 
 def send_telegram_message(message: str, token: str, chat_id: str):
     """Send a message using the Telegram Bot API."""
@@ -59,6 +60,8 @@ def run_watchdog():
     for name, port in bios.SERVICES.items():
         state[name] = bios.is_port_in_use(port)
 
+    disk_alerted = False
+
     print("Initial Service State:")
     for name, is_up in state.items():
         print(f" - {name}: {'UP' if is_up else 'DOWN'}")
@@ -67,6 +70,7 @@ def run_watchdog():
         while True:
             time.sleep(CHECK_INTERVAL)
 
+            # 1. Check Services
             for name, port in bios.SERVICES.items():
                 is_up = bios.is_port_in_use(port)
 
@@ -82,6 +86,29 @@ def run_watchdog():
                         send_telegram_message(msg, token, chat_id)
 
                     state[name] = is_up
+
+            # 2. Check Disk Space
+            health = bios.get_system_health()
+            disk_str = health.get("disk", "")
+            if disk_str != "Unavailable" and "%" in disk_str:
+                try:
+                    pct_str = disk_str.split("(")[1].split("%")[0]
+                    pct = float(pct_str)
+                    if pct >= DISK_WARNING_THRESHOLD and not disk_alerted:
+                        msg = f"💽 *Pareto Warning*\nDisk space is critically low: `{escape_md(disk_str)}`"
+                        print(f"[{time.strftime('%X')}] 💽 Disk Alert: {disk_str}")
+                        if token and chat_id:
+                            send_telegram_message(msg, token, chat_id)
+                        disk_alerted = True
+                    elif pct < DISK_WARNING_THRESHOLD and disk_alerted:
+                        # Recovered
+                        msg = f"💽 *Pareto Info*\nDisk space has recovered: `{escape_md(disk_str)}`"
+                        print(f"[{time.strftime('%X')}] 💽 Disk Recovered: {disk_str}")
+                        if token and chat_id:
+                            send_telegram_message(msg, token, chat_id)
+                        disk_alerted = False
+                except Exception as e:
+                    pass
 
     except KeyboardInterrupt:
         print("\nShutting down Watchdog...")

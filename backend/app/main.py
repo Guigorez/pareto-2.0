@@ -1,11 +1,18 @@
+import structlog
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.logging import setup_logging
 from app.core.config import settings
 from app.core.database import init_db
+
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 import sentry_sdk
 
@@ -41,8 +48,14 @@ async def lifespan(app: FastAPI):
         pass
 
 
+is_prod = getattr(settings, "ENV", "development") == "production"
+setup_logging(json_logs=is_prod)
+logger = structlog.get_logger(__name__)
+logger.info("api.started", environment=getattr(settings, "ENV", "development"))
 
-print(f"[RELOAD] API started at {datetime.utcnow()}")
+# Setup Rate Limiter
+limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
+
 
 app = FastAPI(
     title="Pareto 2.0 API",
@@ -50,6 +63,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Apply Rate Limiter
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 @app.get("/api/v1/health")
 @app.get("/health")
@@ -162,9 +179,7 @@ app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", ta
 app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
 app.include_router(refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"])
-from app.modules.auth.router_members import router as members_router
 from app.modules.auth.router_companies import router as auth_companies_router
-app.include_router(members_router, prefix=f"{settings.API_V1_STR}/members", tags=["Members"])
 app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles"])
 app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
 from app.modules.admin.router_companies import router as admin_companies_router
