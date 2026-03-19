@@ -1,8 +1,26 @@
 import axios from 'axios';
 import Cookies from 'js-cookie';
 
+export function getApiUrl(): string {
+    const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+    // Remove trailing slashes
+    const baseUrl = url.replace(/\/+$/, '');
+
+    // Check if the URL already ends with /api/v1
+    if (baseUrl.endsWith('/api/v1')) {
+        return baseUrl;
+    }
+
+    // Check if it ends with /api but not /api/v1
+    if (baseUrl.endsWith('/api')) {
+         return `${baseUrl}/v1`;
+    }
+
+    return `${baseUrl}/api/v1`;
+}
+
 const api = axios.create({
-    baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1',
+    baseURL: getApiUrl(),
     withCredentials: true,
 })
 
