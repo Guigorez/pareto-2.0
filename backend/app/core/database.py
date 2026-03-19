@@ -265,6 +265,7 @@ async def init_db():
                     
                     # Columns added recently to FinancialPosting
                     columns_to_add = [
+                        ("category_id", "INTEGER"),
                         ("dre_subcategory", "TEXT"),
                         ("recurrence_id", "TEXT"),
                         ("recurrence_period", "TEXT"),
@@ -280,6 +281,13 @@ async def init_db():
                         except Exception as e:
                             # If table doesn't exist yet, it's fine, create_all will handle it
                             pass
+
+                    try:
+                        await conn.execute(text(
+                            "CREATE INDEX IF NOT EXISTS ix_financial_postings_category_id ON financial_postings (category_id)"
+                        ))
+                    except Exception:
+                        pass
 
         # 2. Seed Initial Config
         initial_configs = [
