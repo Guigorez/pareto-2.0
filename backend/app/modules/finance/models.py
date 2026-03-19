@@ -1,9 +1,9 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime
+from decimal import Decimal
 from enum import Enum
 from typing import Optional
 
-from decimal import Decimal
-from sqlalchemy import Column, Integer, Numeric, ForeignKey
+from sqlalchemy import Column, ForeignKey, Integer, Numeric
 from sqlmodel import Field, SQLModel, Text, UniqueConstraint
 
 
@@ -27,8 +27,8 @@ class FinancialCategory(SQLModel, table=True):
     name: str = Field(index=True)
     color: str = Field(default="#64748b") # Default slate-500
     description: Optional[str] = Field(default=None)
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 
 
@@ -60,8 +60,8 @@ class FinancialPosting(SQLModel, table=True):
     # Stored as JSON string: [{"name": "file.pdf", "url": "..."}]
     attachments: str = Field(default="[]", sa_type=Text)
 
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
     # Recurrence
     recurrence_id: Optional[str] = Field(default=None, index=True) # UUID string
