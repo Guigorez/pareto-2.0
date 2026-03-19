@@ -246,11 +246,36 @@ async def init_db():
         companies_res = await session.execute(companies_stmt)
         active_companies = companies_res.scalars().all()
         
-        # 1. Ensure all company schemas have the latest tables
+        # 1. Ensure all company schemas have the latest tables and columns
         for company in active_companies:
-            if company.schema_name and company.schema_name != "public":
-                print(f"[DB INIT] Ensuring schema {company.schema_name} is up to date...")
-                await create_company_schema(company.schema_name)
+            schema = company.schema_name or "public"
+            if schema != "public":
+                print(f"[DB INIT] Ensuring schema {schema} is up to date...")
+                await create_company_schema(schema)
+            
+            # Ensure recent columns exist in financial_postings (Manual Migrations)
+            if settings.DATABASE_URL.startswith("postgresql"):
+                from sqlalchemy import text
+                async with async_engine.begin() as conn:
+                    print(f"[DB INIT] Syncing columns for {schema}.financial_postings...")
+                    await conn.execute(text(f"SET search_path TO {schema}"))
+                    
+                    # Columns added recently to FinancialPosting
+                    columns_to_add = [
+                        ("dre_subcategory", "TEXT"),
+                        ("recurrence_id", "TEXT"),
+                        ("recurrence_period", "TEXT"),
+                        ("payment_date", "DATE"),
+                        ("fines", "NUMERIC(12, 2)"),
+                        ("interest", "NUMERIC(12, 2)"),
+                    ]
+                    
+                    for col_name, col_type in columns_to_add:
+                        try:
+                            # Postgres 9.6+ supports ADD COLUMN IF NOT EXISTS
+                            await conn.execute(text(f"ALTER TABLE financial_postings ADD COLUMN IF NOT EXISTS {col_name} {col_type}"))
+                        except Exception as e:
+                            print(f"[DB INIT] Warning: Could not add column {col_name} to {schema}.financial_postings: {e}")
 
         # 2. Seed Initial Config
         initial_configs = [
