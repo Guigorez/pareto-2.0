@@ -236,7 +236,7 @@ async def init_db():
             pass
 
 
-    # Seed Initial Config for all companies
+    # Seed Initial Config and ensure company schemas are updated
     async with async_session_factory() as session:
         from sqlmodel import select
         from app.core.company import Company
@@ -246,6 +246,13 @@ async def init_db():
         companies_res = await session.execute(companies_stmt)
         active_companies = companies_res.scalars().all()
         
+        # 1. Ensure all company schemas have the latest tables
+        for company in active_companies:
+            if company.schema_name and company.schema_name != "public":
+                print(f"[DB INIT] Ensuring schema {company.schema_name} is up to date...")
+                await create_company_schema(company.schema_name)
+
+        # 2. Seed Initial Config
         initial_configs = [
             {"key": "taxes_percent", "value": "0.108", "description": "Impostos (ex: 10.8%)"},
             {"key": "fees_percent", "value": "0.15", "description": "Taxas Adicionais (ex: 15%)"},
