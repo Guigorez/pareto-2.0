@@ -15,7 +15,7 @@ services:
       - key: CLERK_JWKS_URL
         value: https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json
       - key: BACKEND_CORS_ORIGINS
-        value: "http://localhost:3000,http://127.0.0.1:3000,https://pareto-2-0.vercel.app,https://pareto-2-0-git-main-guigorezs-projects.vercel.app"
+        value: '["http://localhost:3000","http://127.0.0.1:3000","https://pareto-2-0.vercel.app","https://pareto-2-0-git-main-guigorezs-projects.vercel.app"]'
       - key: GEMINI_API_KEY
         sync: false
       - key: RESEND_API_KEY
