@@ -3,24 +3,35 @@ import Cookies from 'js-cookie';
 
 const api = axios.create({
     baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1',
-    withCredentials: true, // Importante: envia cookies de sessão
+    withCredentials: true,
 })
 
-// Intercept request to add headers
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
     const companySlug = Cookies.get('pareto_company_slug');
     if (companySlug) {
         config.headers['X-Company-Slug'] = companySlug;
     }
 
+    if (typeof window !== 'undefined') {
+        const clerk = (window as any).Clerk;
+        if (clerk && clerk.session) {
+            try {
+                const token = await clerk.session.getToken();
+                if (token) {
+                    config.headers['Authorization'] = `Bearer ${token}`;
+                }
+            } catch (e) {
+                console.error("Failed to get Clerk token", e);
+            }
+        }
+    }
+
     return config;
 })
 
-// Interceptor para tratamento de erros genéricos
 api.interceptors.response.use(
     (response) => response,
     (error) => {
-        // Log de erro centralizado
         console.error("[API Error]", error.response?.status, error.response?.data);
         return Promise.reject(error)
     }

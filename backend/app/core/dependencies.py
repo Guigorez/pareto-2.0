@@ -10,18 +10,16 @@ from app.core.database import get_tenant_session
 async def get_tenant_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
     """
     FastAPI Dependency to get an AsyncSession bound to the current user's active company.
-    It reads the company context injected by BetterAuthMiddleware.
     """
     company = getattr(request.state, "company", None)
     if not company:
-        raise HTTPException(status_code=400, detail="Múltiplas empresas ou contexto de empresa não fornecido.")
-    
-    schema_name = company.get("schema_name")
-    if not schema_name:
-        raise HTTPException(status_code=500, detail="Empresa sem schema configurado.")
+        raise HTTPException(status_code=400, detail="Contexto de empresa não fornecido.")
+
+    schema_name = company.get("schema_name") or "public"
 
     async for session in get_tenant_session(schema_name):
         yield session
+
 
 def get_tenant_db_sync(request: Request) -> Generator[Session, None, None]:
     """
@@ -30,14 +28,12 @@ def get_tenant_db_sync(request: Request) -> Generator[Session, None, None]:
     """
     from app.core.database import _sync_engine
     from app.core.config import settings
-    
+
     company = getattr(request.state, "company", None)
     if not company:
-        raise HTTPException(status_code=400, detail="Múltiplas empresas ou contexto de empresa não fornecido.")
-    
-    schema_name = company.get("schema_name")
-    if not schema_name:
-        raise HTTPException(status_code=500, detail="Empresa sem schema configurado.")
+        raise HTTPException(status_code=400, detail="Contexto de empresa não fornecido.")
+
+    schema_name = company.get("schema_name") or "public"
 
     with Session(_sync_engine) as session:
         try:

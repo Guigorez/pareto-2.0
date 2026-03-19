@@ -12,6 +12,8 @@ import { AssistantChatbox } from "@/components/AssistantChatbox";
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
 import { cn } from "@/lib/utils";
 import Script from "next/script";
+import { ClerkProvider } from '@clerk/nextjs'
+import { ptBR } from "@clerk/localizations";
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -43,54 +45,56 @@ export default function RootLayout({
   const clarityProjectId = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
 
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
-      <head>
-        {clarityProjectId && (
-          <Script
-            id="microsoft-clarity"
-            strategy="afterInteractive"
-            dangerouslySetInnerHTML={{
-              __html: `
-                (function(c,l,a,r,i,t,y){
-                    c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-                    t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-                    y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-                })(window, document, "clarity", "script", "${clarityProjectId}");
-              `,
-            }}
-          />
-        )}
-      </head>
-      <body
-        className={cn(
-          "min-h-screen font-sans antialiased",
-          jakarta.variable,
-          geistMono.variable
-        )}
-        suppressHydrationWarning
-      >
-        <QueryProvider>
-          <ThemeProvider
-            attribute="class"
-            defaultTheme="light"
-            enableSystem={false}
-            disableTransitionOnChange
-          >
-            <SidebarProvider>
-              <UserProvider>
-                <CommandPaletteProvider>
-                  <MainLayoutWrapper>
-                    {children}
-                  </MainLayoutWrapper>
-                  <CommandPalette />
-                </CommandPaletteProvider>
-                <AssistantChatbox />
-                <Toaster />
-              </UserProvider>
-            </SidebarProvider>
-          </ThemeProvider>
-        </QueryProvider>
-      </body>
-    </html>
+    <ClerkProvider localization={ptBR}>
+      <html lang="pt-BR" suppressHydrationWarning>
+        <head>
+          {clarityProjectId && (
+            <Script
+              id="microsoft-clarity"
+              strategy="afterInteractive"
+              dangerouslySetInnerHTML={{
+                __html: `
+                  (function(c,l,a,r,i,t,y){
+                      c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+                      t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+                      y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+                  })(window, document, "clarity", "script", "${clarityProjectId}");
+                `,
+              }}
+            />
+          )}
+        </head>
+        <body
+          className={cn(
+            "min-h-screen font-sans antialiased",
+            jakarta.variable,
+            geistMono.variable
+          )}
+          suppressHydrationWarning
+        >
+          <QueryProvider>
+            <ThemeProvider
+              attribute="class"
+              defaultTheme="light"
+              enableSystem={false}
+              disableTransitionOnChange
+            >
+              <SidebarProvider>
+                <UserProvider>
+                  <CommandPaletteProvider>
+                    <MainLayoutWrapper>
+                      {children}
+                    </MainLayoutWrapper>
+                    <CommandPalette />
+                  </CommandPaletteProvider>
+                  <AssistantChatbox />
+                  <Toaster />
+                </UserProvider>
+              </SidebarProvider>
+             </ThemeProvider>
+          </QueryProvider>
+        </body>
+      </html>
+    </ClerkProvider>
   )
 }

@@ -150,7 +150,16 @@ def kill_all_dev_processes():
             if kill_process_on_port(port):
                 killed_count += 1
 
+    # Cleanup Next.js lock file
+    next_lock = FRONTEND_DIR / ".next" / "dev" / "lock"
+    if next_lock.exists():
+        try:
+            next_lock.unlink(missing_ok=True)
+        except Exception:
+            pass
+
     # Fallback: kill python/node processes related to our project
+
     try:
         # Kill uvicorn processes
         subprocess.run(
@@ -538,6 +547,16 @@ def mode_bios_kill_zombies():
         console.print(f"\n[bold green]Eliminated {killed} zombies.[/bold green]")
     else:
         console.print("\n[bold dim]No zombies found.[/bold dim]")
+
+    # Ensure lock is gone
+    next_lock = FRONTEND_DIR / ".next" / "dev" / "lock"
+    if next_lock.exists():
+        try:
+            next_lock.unlink(missing_ok=True)
+            console.print("[green]✓ Next.js dev lock file cleared.[/green]")
+        except Exception:
+            pass
+
 
 
 def mode_bios_breakglass():

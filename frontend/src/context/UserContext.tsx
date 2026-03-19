@@ -1,7 +1,9 @@
 'use client'
 
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useContext, useMemo, useEffect } from 'react'
 import { User } from '@/components/modules/tasks/types'
+import { useUser, useClerk } from '@clerk/nextjs'
+import { toast } from 'sonner'
 
 type UserRole = 'admin' | 'supervisor' | 'user' | 'gerente'
 
@@ -20,22 +22,45 @@ interface UserContextValue {
 const UserContext = createContext<UserContextValue | null>(null)
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
-  // Simulando loading inicial rápido
-  const isLoading = false;
+  const { user, isLoaded: isClerkLoaded } = useUser();
+  const { signOut } = useClerk();
+
+  const isLoading = !isClerkLoaded;
+
+  // Domain restriction check
+  useEffect(() => {
+    if (isClerkLoaded && user) {
+      const email = user.primaryEmailAddress?.emailAddress || "";
+      if (email && !email.endsWith('@animoshop.com.br')) {
+        toast.error("Acesso Negado", { 
+          description: "O sistema Módulo ERP é restrito a e-mails corporativos (@animoshop.com.br)."
+        });
+        signOut().then(() => {
+          window.location.href = '/login';
+        });
+      }
+    }
+  }, [user, isClerkLoaded, signOut]);
 
   const currentUser = useMemo(() => {
+    if (!user) return null;
+    
+    // Se não for do domínio correto, não retorna o usuário (evita renderizar)
+    const email = user.primaryEmailAddress?.emailAddress || "";
+    if (email && !email.endsWith('@animoshop.com.br')) return null;
+
     return {
-      id: "dev_user_fixed_id",
-      name: "Desenvolvedor",
-      email: "dev@animoshop.com.br",
-      avatar: `https://ui-avatars.com/api/?name=Desenvolvedor&background=random`,
-      nickname: "Dev",
-      role: 'admin'
+      id: user.id,
+      name: user.fullName || user.firstName || "Usuário",
+      email: email,
+      avatar: user.imageUrl || `https://ui-avatars.com/api/?name=${user.firstName}&background=random`,
+      nickname: user.firstName || "Usuário",
+      role: 'admin' // Temporário até integrar role do banco/metadata
     } as AppUser
-  }, [])
+  }, [user])
 
   const logout = async () => {
-    // Apenas redireciona já que auth foi removido
+    await signOut();
     window.location.href = '/login'
   }
 
