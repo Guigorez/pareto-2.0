@@ -30,6 +30,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import axios from 'axios';
+import { getApiUrl } from '@/services/api';
 import routeMapData from './route-map.json';
 
 const nodeTypes = {
@@ -68,7 +69,7 @@ const ExplorerCanvas = () => {
         setError(null);
         try {
             const response = await axios.get(
-                `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1'}/config/erp-meta`,
+                `${getApiUrl()}/config/erp-meta`,
                 { timeout: 10000 } // 10s timeout
             );
             const data = response.data;
