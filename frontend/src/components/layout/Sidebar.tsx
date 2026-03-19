@@ -197,7 +197,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "fixed left-0 inset-y-0 z-40 transition-all duration-300 flex flex-col border-r",
+        "fixed left-0 inset-y-0 z-40 transition-all duration-300 hidden md:flex flex-col border-r",
         isCollapsed ? "w-20" : "w-[280px]",
         "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700",
       )}
