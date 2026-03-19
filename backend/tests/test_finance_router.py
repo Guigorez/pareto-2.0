@@ -40,10 +40,10 @@ class MockAuthMiddleware(BaseHTTPMiddleware):
 
         return await call_next(request)
 
-# Remove the actual BetterAuthMiddleware and insert our mock one
-# We do this to prevent the actual DB queries in BetterAuthMiddleware from failing
-from app.core.auth_middleware import BetterAuthMiddleware
-app.user_middleware = [m for m in app.user_middleware if m.cls is not BetterAuthMiddleware]
+# Remove the actual CompanyMiddleware and insert our mock one
+# We do this to prevent the actual DB queries in CompanyMiddleware from failing
+from app.core.auth_middleware import CompanyMiddleware
+app.user_middleware = [m for m in app.user_middleware if m.cls is not CompanyMiddleware]
 app.add_middleware(MockAuthMiddleware)
 
 @pytest_asyncio.fixture(autouse=True)
