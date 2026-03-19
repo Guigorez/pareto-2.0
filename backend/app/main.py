@@ -95,13 +95,19 @@ from sqlalchemy.exc import SQLAlchemyError
 
 @app.exception_handler(SQLAlchemyError)
 async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
+    # Log detailed error on server
     print(f"Database Exception on {request.url.path}: {exc}")
     import traceback
     traceback.print_exc()
     
+    # Return detail to frontend for debugging
     response = JSONResponse(
         status_code=500,
-        content={"message": "Erro de banco de dados", "path": request.url.path},
+        content={
+            "message": "Erro de banco de dados", 
+            "detail": str(exc),
+            "path": request.url.path
+        },
     )
     return response
 
