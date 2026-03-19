@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: pareto-backend
+    env: python
+    region: ohio # AWS us-east-2, good for Neon us-east-1
+    plan: starter
+    rootDirectory: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CLERK_JWKS_URL
+        value: https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json
+      - key: BACKEND_CORS_ORIGINS
+        value: "http://localhost:3000,http://127.0.0.1:3000,https://pareto-2-0.vercel.app,https://pareto-2-0-git-main-guigorezs-projects.vercel.app"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: ENV
+        value: production
