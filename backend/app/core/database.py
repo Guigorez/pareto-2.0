@@ -199,6 +199,8 @@ async def init_db():
     )
     from app.modules.finance.models import FinancialCategory, FinancialPosting  # noqa: F401
 
+    from sqlalchemy import text
+
 
     async with async_engine.begin() as conn:
         # Create SQLModel tables (registered above) in the public schema
