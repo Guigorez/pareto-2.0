@@ -1,8 +1,21 @@
 import axios from 'axios';
 import Cookies from 'js-cookie';
 
+export const getApiUrl = () => {
+    let url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+    if (url.endsWith('/')) {
+        url = url.slice(0, -1);
+    }
+    if (!url.endsWith('/api/v1')) {
+        url += '/api/v1';
+    }
+    return url;
+};
+
+const rawApiUrl = getApiUrl();
+
 const api = axios.create({
-    baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1',
+    baseURL: rawApiUrl,
     withCredentials: true,
 })
 

@@ -1,4 +1,6 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+import { getApiUrl } from '@/services/api';
+
+const API_URL = getApiUrl();
 
 export interface ABCXYZProduct {
     sku: string
