@@ -83,7 +83,7 @@ export function DateRangeFilter() {
     }, [date])
 
     return (
-        <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm h-10">
+        <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm h-10 shrink-0">
             <button
                 onClick={setToday}
                 className={cn(

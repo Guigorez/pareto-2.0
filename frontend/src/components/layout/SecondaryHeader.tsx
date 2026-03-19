@@ -175,7 +175,7 @@ export function SecondaryHeader() {
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-6 transition-all duration-300 left-0",
                 isCollapsed ? "md:left-20" : "md:left-[280px]"
             )}>
-                <div className="flex items-center gap-8 h-full">
+                <div className="flex items-center gap-8 h-full overflow-x-auto no-scrollbar w-full">
                     {OPERATION_TABS.map((tab) => (
                         <button
                             key={tab.id}
