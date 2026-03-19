@@ -22,11 +22,16 @@ class Settings(BaseSettings):
     SECRET_KEY: str # Em produção, DEVE ser definida via .env
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
-    # Gemini AI
-    GEMINI_API_KEY: str = ""
-    
     # Sentry Observability
     SENTRY_DSN: str = ""
+
+    # CORS
+    BACKEND_CORS_ORIGINS: list[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "https://pareto-2-0.vercel.app",
+        "https://pareto-2-0-git-main-guigorezs-projects.vercel.app"
+    ]
 
     # Pydantic v2 style config
     model_config = SettingsConfigDict(
