@@ -1,5 +1,6 @@
-import { getApiUrl } from "@/services/api";
 "use client";
+import { getApiUrl } from "@/services/api";
+
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
