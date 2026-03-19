@@ -1,21 +1,6 @@
-export type ChartType =
-    | 'bar'
-    | 'line'
-    | 'pie'
-    | 'area'
-    | 'kpi'
-    | 'table'
-    | 'horizontal_bar'
-    | 'composed';
+import { ChartType, TimePeriod } from "@/config/metric-catalog";
 
 export type MetricCategory = 'sales' | 'finance' | 'inventory';
-
-export type TimePeriod =
-    | 'current_month'
-    | 'last_month'
-    | 'last_3_months'
-    | 'last_6_months'
-    | 'ytd';
 
 export interface MetricDefinition {
     key: string;

@@ -4,15 +4,13 @@ import { toast } from "sonner";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
-export type ChartType = "bar" | "line" | "pie" | "area" | "kpi" | "table" | "horizontal_bar" | "composed";
-export type MetricCategory = "sales" | "finance" | "inventory";
-export type PeriodRange = "this_month" | "last_month" | "last_3_months" | "last_6_months" | "this_year";
+import { ChartType, TimePeriod, MetricCategory } from "@/config/metric-catalog";
 
 export interface DashboardWidget {
     id: string;
     metricKey: string;
     chartType: ChartType;
-    period: PeriodRange;
+    period: TimePeriod;
     title: string;
     width: "half" | "full";
 }

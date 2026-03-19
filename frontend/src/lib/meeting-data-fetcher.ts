@@ -273,6 +273,8 @@ async function fetchExpensesByCategory(params: { start_date: string; end_date: s
     };
 }
 
+import { KPIData } from "@/types/meeting";
+
 async function fetchDREMetric(metricKey: string, params: { start_date: string; end_date: string }) {
     // DRE is fetched by year/month. We need to extract the target month from the end_date
     const endDateObj = new Date(params.end_date);
@@ -283,7 +285,7 @@ async function fetchDREMetric(metricKey: string, params: { start_date: string; e
         params: { year, month, taxes_mode: "auto" }
     });
 
-    let kpiData = { value: 0, label: "", prefix: "R$ " };
+    let kpiData: KPIData = { value: 0, label: "", prefix: "R$ " };
 
     if (metricKey === "dre_lucro_liquido") {
         kpiData = { value: data.net_income, label: `Lucro Líquido (${data.period_label})`, prefix: "R$ " };
