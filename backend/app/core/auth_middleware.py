@@ -2,6 +2,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import select
+import os
 import jwt
 from jwt import PyJWKClient
 from app.core.database import async_session_factory as SessionLocal
@@ -9,7 +10,8 @@ from app.core.company import Company
 from app.core.context import company_context
 
 # A chave publica do Clerk da Vercel
-JWKS_URL = "https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json"
+DEFAULT_JWKS = "https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json"
+JWKS_URL = os.environ.get("CLERK_JWKS_URL", DEFAULT_JWKS)
 jwks_client = PyJWKClient(JWKS_URL)
 
 class CompanyMiddleware(BaseHTTPMiddleware):
