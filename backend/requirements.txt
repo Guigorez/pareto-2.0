@@ -27,3 +27,4 @@ sentry-sdk[fastapi]>=2.0.0
 slowapi
 PyJWT
 psycopg2-binary
+python-dateutil

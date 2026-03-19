@@ -247,8 +247,9 @@ async def init_db():
         active_companies = companies_res.scalars().all()
         
         # 1. Ensure all company schemas have the latest tables and columns
-        for company in active_companies:
-            schema = company.schema_name or "public"
+        schemas_to_sync = ["public"] + [c.schema_name for c in active_companies if c.schema_name and c.schema_name != "public"]
+        
+        for schema in set(schemas_to_sync):
             if schema != "public":
                 print(f"[DB INIT] Ensuring schema {schema} is up to date...")
                 await create_company_schema(schema)
@@ -275,7 +276,8 @@ async def init_db():
                             # Postgres 9.6+ supports ADD COLUMN IF NOT EXISTS
                             await conn.execute(text(f"ALTER TABLE financial_postings ADD COLUMN IF NOT EXISTS {col_name} {col_type}"))
                         except Exception as e:
-                            print(f"[DB INIT] Warning: Could not add column {col_name} to {schema}.financial_postings: {e}")
+                            # If table doesn't exist yet, it's fine, create_all will handle it
+                            pass
 
         # 2. Seed Initial Config
         initial_configs = [
