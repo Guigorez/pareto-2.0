@@ -114,7 +114,7 @@ class FinanceService:
         for p in postings:
             if p.status == PostingStatus.PENDING and p.due_date < today:
                 p.status = PostingStatus.OVERDUE
-                p.updated_at = datetime.now(timezone.utc)
+                p.updated_at = datetime.utcnow()
                 session.add(p)
                 changed = True
         
@@ -150,7 +150,7 @@ class FinanceService:
         for key, value in data.items():
             setattr(db_posting, key, value)
             
-        db_posting.updated_at = datetime.now(timezone.utc)
+        db_posting.updated_at = datetime.utcnow()
         session.add(db_posting)
         await session.commit()
         await session.refresh(db_posting)
@@ -210,7 +210,7 @@ class CategoryService:
         for key, value in data.items():
             setattr(db_category, key, value)
         
-        db_category.updated_at = datetime.now(timezone.utc)
+        db_category.updated_at = datetime.utcnow()
         session.add(db_category)
         await session.commit()
         await session.refresh(db_category)
