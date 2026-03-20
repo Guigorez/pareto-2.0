@@ -50,7 +50,9 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
     (response) => response,
     (error) => {
-        console.error("[API Error]", error.response?.status, error.response?.data);
+        const status = error.response?.status ?? 'Network Error';
+        const data = error.response?.data ?? error.message;
+        console.error("[API Error]", status, data);
         return Promise.reject(error)
     }
 )

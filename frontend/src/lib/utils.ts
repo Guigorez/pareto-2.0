@@ -24,3 +24,31 @@ export function getMarginTextColorClass(margin: number): string {
   if (margin >= 1) return "text-red-500"
   return "text-red-700"
 }
+export async function downloadFile(url: string, filename: string) {
+    try {
+        // Resolve URL if relative
+        let finalUrl = url;
+        if (url.startsWith('/')) {
+            const baseUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace('/api/v1', '').replace(/\/+$/, '');
+            finalUrl = `${baseUrl}${url}`;
+        }
+
+        const response = await fetch(finalUrl);
+        const blob = await response.blob();
+        const blobUrl = window.URL.createObjectURL(blob);
+        
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        
+        // Cleanup
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+        console.error("Download failed", error);
+        // Fallback to window.open if fetch fails
+        window.open(url, "_blank");
+    }
+}

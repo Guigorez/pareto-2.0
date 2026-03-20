@@ -6,6 +6,7 @@ import {
 import { FinancialPosting } from "@/types/finance";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { cn, downloadFile } from "@/lib/utils";
 import {
     CheckCircle2,
     Copy,
@@ -145,7 +146,7 @@ export function PostingDetailModal({
                             <div>
                                 <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">Vencimento</label>
                                 <p className="text-sm font-medium text-gray-900 dark:text-white">
-                                    {format(new Date(posting.due_date), "dd MMM yyyy", { locale: ptBR })}
+                                    {format(new Date(posting.due_date + "T00:00:00"), "dd MMM yyyy", { locale: ptBR })}
                                 </p>
                             </div>
                         </div>
@@ -239,8 +240,9 @@ export function PostingDetailModal({
                                                     </span>
                                                 </div>
                                                 <button
-                                                    className="p-1.5 rounded-lg transition-colors"
+                                                    className="p-1.5 rounded-lg transition-colors hover:scale-110"
                                                     style={{ backgroundColor: `${PRIMARY_COLOR}1A`, color: '#15803d' }}
+                                                    onClick={() => downloadFile(file.url, file.name)}
                                                 >
                                                     <FileDown size={20} />
                                                 </button>

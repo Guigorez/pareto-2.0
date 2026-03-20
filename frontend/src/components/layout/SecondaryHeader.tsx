@@ -590,8 +590,12 @@ export function SecondaryHeader() {
                     <span className="text-sm font-bold text-[#1e2952] dark:text-blue-400 tracking-widest opacity-80 uppercase">
                         Financeiro
                     </span>
-                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 shrink-0" />
-                    <DateRangeFilter />
+                    {!pathname.startsWith('/finance/postings') && (
+                        <>
+                            <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 shrink-0" />
+                            <DateRangeFilter />
+                        </>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-4 pr-4">

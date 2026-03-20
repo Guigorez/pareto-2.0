@@ -38,7 +38,7 @@ class FinanceService:
                 data["company_id"] = company_id
                 
                 db_posting = FinancialPosting(**data)
-                db_posting.attachments = json.dumps([a.model_dump() for a in attachments])
+                db_posting.attachments = json.dumps(attachments)
                 
                 session.add(db_posting)
                 if i == 0:
@@ -64,7 +64,7 @@ class FinanceService:
             data["company_id"] = company_id
 
             db_posting = FinancialPosting(**data)
-            db_posting.attachments = json.dumps([a.model_dump() for a in attachments])
+            db_posting.attachments = json.dumps(attachments)
             
             session.add(db_posting)
             await session.commit()

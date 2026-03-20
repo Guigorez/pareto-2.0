@@ -24,7 +24,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useCreatePosting, useUpdatePosting, useCategories } from "@/hooks/use-finance";
 import { toast } from "sonner";
 import { useState, useEffect } from "react";
-import { cn } from "@/lib/utils";
+import { cn, downloadFile } from "@/lib/utils";
 import {
     Command,
     CommandEmpty,
@@ -305,45 +305,12 @@ export function CreatePostingSheet({
                     </button>
                 </div>
 
-                {/* Type Selection Tabs */}
-                <div className="px-6 pb-6 shrink-0">
-                    <div className="bg-gray-100 dark:bg-gray-800 p-1 rounded-lg flex">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSelectedType("receivable");
-                                form.setValue("type", "receivable");
-                            }}
-                            className={cn(
-                                "flex-1 py-1.5 text-xs font-semibold rounded-md transition-all h-8 flex items-center justify-center",
-                                selectedType === "receivable"
-                                    ? "bg-white dark:bg-gray-700 text-green-600 dark:text-primary shadow-sm border border-gray-200 dark:border-gray-600"
-                                    : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                            )}
-                        >
-                            ENTRADA
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSelectedType("payable");
-                                form.setValue("type", "payable");
-                            }}
-                            className={cn(
-                                "flex-1 py-1.5 text-xs font-semibold rounded-md transition-all h-8 flex items-center justify-center",
-                                selectedType === "payable"
-                                    ? "bg-white dark:bg-gray-700 text-red-600 dark:text-red-400 shadow-sm border border-gray-200 dark:border-gray-600"
-                                    : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                            )}
-                        >
-                            SAÍDA
-                        </button>
-                    </div>
-                </div>
-
                 {/* Form Content */}
                 <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col min-h-0">
                     <div className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
+                        <div className="flex items-center justify-between mb-4 px-1">
+                            <span className="text-xs font-bold text-red-600 dark:text-red-400 uppercase tracking-widest bg-red-50 dark:bg-red-400/10 px-2 py-1 rounded">Saída / Despesa</span>
+                        </div>
                         {/* Section: Descrição */}
                         <section>
                             <h2 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4">Descrição</h2>
@@ -441,28 +408,25 @@ export function CreatePostingSheet({
                                     </div>
                                 </div>
 
-                                {/* DRE Subcategory — only for payable (saída) */}
-                                {selectedType === "payable" && (
-                                    <div>
-                                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Subcategoria DRE</label>
-                                        <Controller
-                                            name="dre_subcategory"
-                                            control={form.control}
-                                            render={({ field }) => (
-                                                <select
-                                                    className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3 outline-none"
-                                                    value={field.value ?? ""}
-                                                    onChange={(e) => field.onChange(e.target.value || null)}
-                                                >
-                                                    <option value="">Não classificado</option>
-                                                    {(Object.entries(DRE_SUBCATEGORY_LABELS) as [DRESubcategory, string][]).map(([key, label]) => (
-                                                        <option key={key} value={key}>{label}</option>
-                                                    ))}
-                                                </select>
-                                            )}
-                                        />
-                                    </div>
-                                )}
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Subcategoria DRE</label>
+                                    <Controller
+                                        name="dre_subcategory"
+                                        control={form.control}
+                                        render={({ field }) => (
+                                            <select
+                                                className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3 outline-none"
+                                                value={field.value ?? ""}
+                                                onChange={(e) => field.onChange(e.target.value || null)}
+                                            >
+                                                <option value="">Não classificado</option>
+                                                {(Object.entries(DRE_SUBCATEGORY_LABELS) as [DRESubcategory, string][]).map(([key, label]) => (
+                                                    <option key={key} value={key}>{label}</option>
+                                                ))}
+                                            </select>
+                                        )}
+                                    />
+                                </div>
                             </div>
                         </section>
 
@@ -622,10 +586,24 @@ export function CreatePostingSheet({
                                             {attachments.map((file, index) => (
                                                 <div key={index} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800">
                                                     <div className="flex items-center gap-2 overflow-hidden">
-                                                        <div className="h-8 w-8 rounded-lg bg-white dark:bg-gray-700 flex items-center justify-center shrink-0">
+                                                        <div 
+                                                            className="h-8 w-8 rounded-lg bg-white dark:bg-gray-700 flex items-center justify-center shrink-0 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                downloadFile(file.url, file.name);
+                                                            }}
+                                                            title="Baixar anexo"
+                                                        >
                                                             <FileText size={14} className="text-[#13ec5b]" />
                                                         </div>
-                                                        <span className="text-xs text-gray-600 dark:text-gray-300 truncate max-w-[180px]">
+                                                        <span 
+                                                            className="text-xs text-gray-600 dark:text-gray-300 truncate max-w-[180px] cursor-pointer hover:text-[#13ec5b] hover:underline transition-colors"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                downloadFile(file.url, file.name);
+                                                            }}
+                                                            title="Baixar anexo"
+                                                        >
                                                             {file.name}
                                                         </span>
                                                     </div>

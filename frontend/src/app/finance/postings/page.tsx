@@ -30,11 +30,11 @@ export default function FinancePostingsPage() {
         end_date: defaultEndDate, // Avoid showing future recurrence beyond this month
     };
 
-    // History fetches specifically paid items within the selected month range
+    // History fetches specifically paid items within the selected range
     const historyFilters = {
         limit: 1000,
         status: "paid" as PostingStatus,
-        start_date: searchParams.get("start_date") || defaultStartDate,
+        start_date: searchParams.get("start_date") || "2025-01-01",
         end_date: searchParams.get("end_date") || defaultEndDate,
     };
 
@@ -72,7 +72,7 @@ export default function FinancePostingsPage() {
                 <div className="flex items-center justify-between mb-4">
                     <TabsList className="grid w-full max-w-md grid-cols-2">
                         <TabsTrigger value="inbox">
-                            A Pagar / Receber
+                            A Pagar
                             {pendingPostings.length > 0 && (
                                 <span className="ml-2 py-0.5 px-2 bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 rounded-full text-xs font-semibold">
                                     {pendingPostings.length}
@@ -93,6 +93,7 @@ export default function FinancePostingsPage() {
                             postings={pendingPostings}
                             onSelectPosting={handleSelectPosting}
                             onEditPosting={handleEditPosting}
+                            isLoading={isLoadingInbox}
                         />
                     )}
                 </TabsContent>
@@ -111,6 +112,7 @@ export default function FinancePostingsPage() {
                                 postings={historyPostings}
                                 onSelectPosting={handleSelectPosting}
                                 onEditPosting={handleEditPosting}
+                                isLoading={isLoadingHistory}
                             />
                         </div>
                     )}
