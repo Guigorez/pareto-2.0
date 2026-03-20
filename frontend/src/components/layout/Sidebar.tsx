@@ -190,15 +190,15 @@ export function Sidebar() {
   // Don't render full sidebar if loading or no user (middleware should handle this, but defensive)
   if (isLoading || !currentUser) {
     return (
-      <div className="w-20 hidden md:flex bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 h-screen" />
+      <div className="hidden md:block w-20 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 h-screen" />
     );
   }
 
   return (
     <aside
       className={cn(
-        "fixed left-0 inset-y-0 z-40 transition-all duration-300 flex flex-col border-r",
-        isCollapsed ? "w-20 hidden md:flex" : "w-[280px] hidden md:flex",
+        "hidden md:flex fixed left-0 inset-y-0 z-40 transition-all duration-300 flex-col border-r",
+        isCollapsed ? "w-20" : "w-[280px]",
         "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700",
       )}
     >

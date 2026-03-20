@@ -175,7 +175,7 @@ export function SecondaryHeader() {
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-6 transition-all duration-300 left-0",
                 isCollapsed ? "md:left-20" : "md:left-[280px]"
             )}>
-                <div className="flex items-center gap-8 h-full">
+                <div className="flex items-center gap-8 h-full overflow-x-auto no-scrollbar pr-4 pl-2">
                     {OPERATION_TABS.map((tab) => (
                         <button
                             key={tab.id}
@@ -225,7 +225,7 @@ export function SecondaryHeader() {
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-6 transition-all duration-300 left-0",
                 isCollapsed ? "md:left-20" : "md:left-[280px]"
             )}>
-                <div className="flex items-center gap-8 h-full">
+                <div className="flex items-center gap-8 h-full overflow-x-auto no-scrollbar pr-4 pl-2">
                     <div className="flex items-center gap-6 h-full">
                         {PURCHASES_TABS.map((tab) => {
                             const isActive = tab.href === pathname;
@@ -311,8 +311,8 @@ export function SecondaryHeader() {
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
                 isCollapsed ? "md:left-20" : "md:left-[280px]"
             )}>
-                <div className="flex items-center gap-8 h-full">
-                    <div className="h-full flex items-center gap-8 overflow-x-auto no-scrollbar shrink-0 whitespace-nowrap px-4 md:px-0">
+                <div className="flex items-center gap-8 h-full overflow-x-auto no-scrollbar pr-4 pl-2">
+                    <div className="h-full flex items-center gap-8 whitespace-nowrap">
                         {isSales ? (
                             <>
                                 <button
@@ -417,8 +417,8 @@ export function SecondaryHeader() {
                 "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
                 isCollapsed ? "md:left-20" : "md:left-[280px]"
             )}>
-                <div className="flex items-center gap-8 h-full">
-                    <div className="h-full flex items-center gap-8 overflow-x-auto no-scrollbar shrink-0 whitespace-nowrap px-4 md:px-0">
+                <div className="flex items-center gap-8 h-full overflow-x-auto no-scrollbar pr-4 pl-2">
+                    <div className="h-full flex items-center gap-8 whitespace-nowrap">
                         <button
                             onClick={() => handleTabChange('schedule')}
                             className={cn(
