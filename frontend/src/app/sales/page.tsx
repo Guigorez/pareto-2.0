@@ -21,8 +21,8 @@ export default function SalesPage() {
     const startDateParam = searchParams.get('start_date')
     const endDateParam = searchParams.get('end_date')
 
-    const startDate = startDateParam ? new Date(`${startDateParam}T00:00:00`) : undefined
-    const endDate = endDateParam ? new Date(`${endDateParam}T00:00:00`) : undefined
+    const startDate = startDateParam ? new Date(`${startDateParam}T00:00:00`) : new Date(new Date().setHours(0,0,0,0))
+    const endDate = endDateParam ? new Date(`${endDateParam}T00:00:00`) : new Date(new Date().setHours(23,59,59,999))
 
     const { data, isLoading, error } = useSalesDashboard({ startDate, endDate })
     const today = new Date()
