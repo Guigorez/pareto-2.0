@@ -99,7 +99,8 @@ export function SecondaryHeader() {
     const isPurchases = pathname.startsWith('/purchases')
 
     const isSimulator = pathname === '/sales/simulator'
-    if (isAds || isSimulator) return null;
+    const isQuickGoal = pathname === '/sales/quick-goal'
+    if (isAds || isSimulator || isQuickGoal) return null;
 
     const activeTab = searchParams.get('tab') || 'operacao'
     const taskTab = searchParams.get('tab') || 'tarefa'
@@ -683,10 +684,6 @@ export function SecondaryHeader() {
         )}>
             {/* Left Actions */}
             <div className="flex items-center gap-3">
-                <Button className="h-9 bg-[#276ba1] hover:bg-blue-700 text-white rounded-lg gap-2 text-sm font-medium shadow-sm border-0">
-                    <Sparkles className="h-4 w-4" />
-                    Perguntar à IA
-                </Button>
 
                 {isDashboard ? (
                     <Button variant="outline" className="h-9 border-slate-200 dark:border-slate-700 rounded-lg gap-2 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 text-sm font-medium shadow-sm">
