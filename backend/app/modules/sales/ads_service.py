@@ -302,8 +302,8 @@ class AdsService:
             total_orders.add(sale.id)
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
-            comm_rate = configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))
-            freight_rate = configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))
+            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
+            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
             items = AnalyticsService._parse_sale_items(sale)
             for item in items:
@@ -316,8 +316,8 @@ class AdsService:
 
                 deductions_no_ads = (total_val * comm_rate) + \
                                     (total_val * freight_rate) + \
-                                    (total_val * configs.get("tax_percent", 0.0)) + \
-                                    (qty * configs.get("logistics_unit", 0.0))
+                                    (total_val * (float(configs.get("tax_percent", 0.0)) / 100.0)) + \
+                                    (total_val * (float(configs.get("logistics_percent", 0.0)) / 100.0))
 
                 total_revenue += total_val
                 total_cost_no_ads += item_cost + deductions_no_ads
@@ -400,8 +400,8 @@ class AdsService:
         for sale in sales:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
-            comm_rate = configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))
-            freight_rate = configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))
+            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
+            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
             items = AnalyticsService._parse_sale_items(sale)
             for item in items:
@@ -412,8 +412,8 @@ class AdsService:
 
                 cost_price = inv_costs.get(code, float(item.get("cost_price") or item.get("cost") or 0))
                 deductions = (total_val * comm_rate) + (total_val * freight_rate) + \
-                             (total_val * configs.get("tax_percent", 0.0)) + \
-                             (qty * configs.get("logistics_unit", 0.0))
+                             (total_val * (float(configs.get("tax_percent", 0.0)) / 100.0)) + \
+                             (total_val * (float(configs.get("logistics_percent", 0.0)) / 100.0))
 
                 key = (code, channel_name)
                 pd = product_data[key]

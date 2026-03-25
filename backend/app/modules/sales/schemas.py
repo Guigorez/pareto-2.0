@@ -73,6 +73,12 @@ class ProductChannelStats(BaseModel):
     items_sold: int
     total_revenue: float
     margin_percent: float = 0.0
+    commission_amount: float = 0.0
+    freight_amount: float = 0.0
+    tax_amount: float = 0.0
+    logistics_amount: float = 0.0
+    ads_spend: float = 0.0
+    cost: float = 0.0
 
 
 class ProductPerformance(BaseModel):

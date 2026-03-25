@@ -52,7 +52,7 @@ export function useUpdateConfigsBatch() {
 export function useMarketplaceConfigs() {
     const { data: configs, isLoading } = useAppConfigs()
 
-    const marketplaceConfigs: Record<string, { commission?: number, freight?: number }> = {}
+    const marketplaceConfigs: Record<string, { commission?: number, freight?: number, multiplier?: number }> = {}
 
     if (configs) {
         configs.forEach(c => {
@@ -71,6 +71,8 @@ export function useMarketplaceConfigs() {
                         marketplaceConfigs[marketplace].commission = parseFloat(c.value)
                     } else if (type === 'freight') {
                         marketplaceConfigs[marketplace].freight = parseFloat(c.value)
+                    } else if (type === 'multiplier') {
+                        marketplaceConfigs[marketplace].multiplier = parseFloat(c.value)
                     }
                 }
             }
@@ -90,7 +92,7 @@ export function useFinancialConfigs() {
         tax_percent: 0.1085,
         commission_percent: 0.175,
         ads_percent: 0.0,
-        logistics_unit: 6.13,
+        logistics_percent: 9.0,
         freight_percent: 0.08,
         isLoading
     }
@@ -100,7 +102,7 @@ export function useFinancialConfigs() {
             if (c.key === 'tax_percent') financial.tax_percent = parseFloat(c.value)
             if (c.key === 'commission_percent') financial.commission_percent = parseFloat(c.value)
             if (c.key === 'ads_percent') financial.ads_percent = parseFloat(c.value)
-            if (c.key === 'logistics_unit') financial.logistics_unit = parseFloat(c.value)
+            if (c.key === 'logistics_percent') financial.logistics_percent = parseFloat(c.value)
             if (c.key === 'freight_percent') financial.freight_percent = parseFloat(c.value)
         })
     }

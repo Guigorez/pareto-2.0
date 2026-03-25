@@ -252,7 +252,8 @@ export function PostingList({ postings, onSelectPosting, onEditPosting, isLoadin
                         }}
                         onMarkAsPaid={handleMarkAsPaid}
                         onDelete={setConfirmDeletePosting}
-                        onEdit={(p) => onEditPosting ? onEditPosting(p) : onSelectPosting(p)}
+                        onEdit={onEditPosting || (() => {})}
+                        onSelect={onSelectPosting}
                         onCopyWhatsApp={handleCopyWhatsApp}
                         getStatus={getStatusGravity}
                     />

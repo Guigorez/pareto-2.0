@@ -84,11 +84,11 @@ export function ConfigSettings() {
 
   const getConfigDescription = (key: string) => {
     switch (key) {
-      case 'tax_percent': return 'Percentual de impostos sobre venda (ex: 0.1085 para 10.85%)'
-      case 'commission_percent': return 'Comissão global padrão (usada se o canal não tiver taxa)'
-      case 'ads_percent': return 'Investimento em ADS sobre a receita global'
-      case 'freight_percent': return 'Frete global padrão (usado se o canal não tiver taxa)'
-      case 'logistics_unit': return 'Custo logístico fixo por unidade (R$)'
+      case 'tax_percent': return 'Percentual de impostos sobre venda (ex: 10 para 10%)'
+      case 'commission_percent': return 'Comissão global padrão (ex: 18 para 18%)'
+      case 'ads_percent': return 'Investimento em ADS sobre a receita global (ex: 5 para 5%)'
+      case 'freight_percent': return 'Frete global padrão (ex: 8 para 8%)'
+      case 'logistics_percent': return 'Custo logístico fixo por pedido (ex: 2 para 2% do faturamento)'
       default: return ''
     }
   }
@@ -104,7 +104,7 @@ export function ConfigSettings() {
   const configKeys = [
     { key: 'commission_percent', label: 'Comissão Global (%)' },
     { key: 'freight_percent', label: 'Frete Global (%)' },
-    { key: 'logistics_unit', label: 'Logística (R$/un)' },
+    { key: 'logistics_percent', label: 'Logística (%)' },
     { key: 'tax_percent', label: 'Imposto Global (%)' },
     { key: 'ads_percent', label: 'ADS Global (%)' },
   ]
@@ -127,7 +127,8 @@ export function ConfigSettings() {
                   <Input
                     id={item.key}
                     type="number"
-                    step="0.001"
+                    step="0.01"
+                    placeholder="10.0"
                     className="w-32 h-8 text-right bg-slate-50"
                     value={localConfigs[item.key] || ''}
                     onChange={(e) => handleChange(item.key, e.target.value)}
@@ -184,8 +185,8 @@ export function ConfigSettings() {
                     <Label className="text-xs text-slate-500">Comissão (%)</Label>
                     <Input
                       type="number"
-                      step="0.001"
-                      placeholder="Global..."
+                      step="0.01"
+                      placeholder="18.0"
                       className="h-8 text-sm"
                       value={localConfigs[comKey] ?? ''}
                       onChange={(e) => handleChange(comKey, e.target.value)}
@@ -195,8 +196,8 @@ export function ConfigSettings() {
                     <Label className="text-xs text-slate-500">Frete (%)</Label>
                     <Input
                       type="number"
-                      step="0.001"
-                      placeholder="Global..."
+                      step="0.01"
+                      placeholder="8.0"
                       className="h-8 text-sm"
                       value={localConfigs[frKey] ?? ''}
                       onChange={(e) => handleChange(frKey, e.target.value)}

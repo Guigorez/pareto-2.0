@@ -1,23 +1,24 @@
 'use client'
+ 
+import { useState, useMemo, useEffect } from "react"
 
-import { useState, useMemo } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { useFinancialConfigs } from "@/hooks/use-app-config"
+import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import {
     AlertTriangle,
     TrendingUp,
     LineChart,
     ShoppingCart,
     ArrowUpRight,
-    Search,
     Store,
     ShoppingBag,
-    Calculator
+    Calculator,
+    ChevronDown
 } from "lucide-react"
+import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 
 export default function SimulatorPage() {
@@ -25,46 +26,65 @@ export default function SimulatorPage() {
     const [volume, setVolume] = useState(100)
     const [cmv, setCmv] = useState(45.00)
     const [productName, setProductName] = useState("Produto Genérico")
+    const [otherCosts, setOtherCosts] = useState(0)
 
     const configs = useFinancialConfigs()
+    const { marketplaceConfigs } = useMarketplaceConfigs()
+    const [adsValue, setAdsValue] = useState(0)
+    const [expandedMkt, setExpandedMkt] = useState<number | null>(null)
+
+    // Sync adsValue with config if available and not yet set
+    useEffect(() => {
+        if (configs.ads_percent !== 0 && adsValue === 0) {
+            setAdsValue(price * configs.ads_percent)
+        }
+    }, [configs.ads_percent, price, adsValue])
 
     // --- Mock Data: Context (Left Column) ---
     // In a generic simulator, these could also be editable, but we'll leave them as placeholders for the clone
-    const contextData = {
-        sku: "SIM-001",
-        stock: 500,
-        lastMonthSales: 150,
-        lastMonthPrice: 95.00,
-        competitorPrice: 89.90, // Lowest Found
-        trend: "Estável",
-        trendDesc: "Demanda constante"
-    }
-
     // --- DRE Logic (Right Column) ---
     const financial = useMemo(() => {
-        const taxPct = configs.tax_percent
-        const commissionPct = configs.commission_percent
-        const freightPct = configs.freight_percent
-        const logisticsVal = configs.logistics_unit
-        const adsPct = configs.ads_percent
-
-        const taxVal = price * taxPct
-        const commissionVal = price * commissionPct
-        const freightVal = price * freightPct
-        const adsVal = price * adsPct
-
-        const totalCost = cmv + taxVal + commissionVal + freightVal + logisticsVal + adsVal
-        const profit = price - totalCost
-        const marginPct = price > 0 ? (profit / price) * 100 : 0
+        const taxPct = configs.tax_percent / 100
+        const commissionPct = configs.commission_percent / 100
+        const freightPct = configs.freight_percent / 100
+        const logisticsVal = price * (configs.logistics_percent / 100)
+        
+        // Unit values
+        const unitTax = price * taxPct
+        const unitCommission = price * commissionPct
+        const unitFreight = price * freightPct
+        
+        // Total values
         const totalRevenue = price * volume
+        const totalCmv = cmv * volume
+        const totalTax = unitTax * volume
+        const totalCommission = unitCommission * volume
+        const totalFreight = unitFreight * volume
+        const totalLogistics = logisticsVal * volume
+        const totalAds = adsValue // adsValue is already Total
+        const totalOther = otherCosts // otherCosts is already Total
+
+        const totalCosts = totalCmv + totalTax + totalCommission + totalFreight + totalLogistics + totalAds + totalOther
+        const totalProfit = totalRevenue - totalCosts
+        const marginPct = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0
 
         return {
-            taxVal, commissionVal, freightVal, logisticsVal, adsVal, totalCost, profit, marginPct, totalRevenue
+            totalRevenue,
+            totalCmv,
+            totalTax,
+            totalCommission,
+            totalFreight,
+            totalLogistics,
+            totalAds,
+            totalOther,
+            totalProfit,
+            marginPct,
+            // Unit values for reference if needed
+            unitProfit: volume > 0 ? totalProfit / volume : 0
         }
-    }, [price, volume, cmv, configs])
+    }, [price, volume, cmv, configs, adsValue, otherCosts])
 
-    const isProfitable = financial.profit > 0
-    const isPriceTooHigh = price > (contextData.competitorPrice * 1.20)
+    const isProfitable = financial.totalProfit > 0
 
     return (
         <div className="max-w-6xl mx-auto py-8 px-4 space-y-6">
@@ -112,7 +132,7 @@ export default function SimulatorPage() {
                                     <div className="space-y-1.5">
                                         <Label>Custo do Produto (CMV)</Label>
                                         <div className="relative">
-                                            <span className="absolute left-3 top-2.5 text-slate-500">R$</span>
+                                            <span className="absolute left-3 top-2.5 text-slate-500 text-xs">R$</span>
                                             <Input
                                                 type="number"
                                                 step="0.10"
@@ -123,24 +143,34 @@ export default function SimulatorPage() {
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <Separator className="bg-slate-200" />
-
-                        {/* Market Intel compacto */}
-                        <div className="space-y-3">
-                            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                <Search className="w-3 h-3" />
-                                Inteligência Artificial
-                            </h4>
-
-                            <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm flex justify-between items-center group hover:border-blue-100 transition-colors">
-                                <div>
-                                    <p className="text-[9px] text-muted-foreground uppercase font-semibold mb-0.5">Menor Concorr.</p>
-                                    <p className="font-bold text-slate-800 text-base">R$ {contextData.competitorPrice.toFixed(2)}</p>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-1.5">
+                                        <Label>Investimento ADS (Total)</Label>
+                                        <div className="relative">
+                                            <span className="absolute left-3 top-2.5 text-slate-500 text-xs">R$</span>
+                                            <Input
+                                                type="number"
+                                                step="0.10"
+                                                value={adsValue}
+                                                onChange={(e) => setAdsValue(Number(e.target.value))}
+                                                className="pl-9 bg-white"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label>Outros Custos (Total)</Label>
+                                        <div className="relative">
+                                            <span className="absolute left-3 top-2.5 text-slate-500 text-xs">R$</span>
+                                            <Input
+                                                type="number"
+                                                step="0.10"
+                                                value={otherCosts}
+                                                onChange={(e) => setOtherCosts(Number(e.target.value))}
+                                                className="pl-9 bg-white"
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
-                                {isPriceTooHigh && <Badge variant="destructive" className="h-4 text-[9px] px-1 animate-pulse">ALTO</Badge>}
                             </div>
                         </div>
 
@@ -152,21 +182,108 @@ export default function SimulatorPage() {
                             </h4>
                             <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
                                 {[
-                                    { name: 'Shopee', multiplier: 1.18, icon: ShoppingBag, color: 'text-orange-500' },
-                                    { name: 'Mercado Livre', multiplier: 1.16, icon: ShoppingCart, color: 'text-yellow-500' },
-                                    { name: 'Amazon', multiplier: 1.12, icon: Store, color: 'text-slate-700' },
-                                ].map((mkt, idx) => (
-                                    <div key={idx} className="flex justify-between items-center p-3 border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors text-[11px]">
-                                        <div className="flex items-center gap-2">
-                                            <mkt.icon className={cn("w-3 h-3", mkt.color)} />
-                                            <span className="font-bold text-slate-700 uppercase tracking-tight">{mkt.name}</span>
-                                            <span className="text-[9px] text-muted-foreground bg-slate-100 px-1 rounded">+{Math.round((mkt.multiplier - 1) * 100)}%</span>
+                                    { name: 'Shopee', multiplier: 1.18, icon: ShoppingBag, color: 'text-orange-500', key: 'SHOPEE' },
+                                    { name: 'Mercado Livre', multiplier: 1.16, icon: ShoppingCart, color: 'text-yellow-500', key: 'ML' },
+                                    { name: 'Magalu', multiplier: 1.15, icon: ShoppingCart, color: 'text-blue-600', key: 'MAGALU' },
+                                    { name: 'Amazon', multiplier: 1.12, icon: Store, color: 'text-slate-700', key: 'AMAZON' },
+                                ].map((mkt, idx) => {
+                                    // Get marketplace specific rates if available
+                                    const mktConfig = marketplaceConfigs[mkt.key] || {}
+                                    const mktMultiplier = mktConfig.multiplier ?? mkt.multiplier
+                                    const mktPrice = price * mktMultiplier
+                                    const isExpanded = expandedMkt === idx
+
+                                    const mktCommission = (mktConfig.commission ?? configs.commission_percent) / 100
+                                    const mktFreight = (mktConfig.freight ?? configs.freight_percent) / 100
+
+                                    // Calc values for this marketplace
+                                    const rawCommission = mktPrice * mktCommission
+                                    const rawFreight = mktPrice * mktFreight
+                                    const rawTax = mktPrice * (configs.tax_percent / 100)
+                                    
+                                    const unitAds = volume > 0 ? adsValue / volume : 0
+                                    const unitOther = volume > 0 ? otherCosts / volume : 0
+
+                                    const mktLogistics = mktPrice * (configs.logistics_percent / 100)
+                                    const mktProfit = mktPrice - rawCommission - rawFreight - mktLogistics - rawTax - cmv - unitAds - unitOther
+                                    const mktIsProfitable = mktProfit > 0
+
+                                    return (
+                                        <div key={idx} className="border-b border-slate-50 last:border-0">
+                                            <button
+                                                onClick={() => setExpandedMkt(isExpanded ? null : idx)}
+                                                className="w-full flex justify-between items-center p-3 hover:bg-slate-50 transition-colors text-[11px] outline-none"
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <mkt.icon className={cn("w-3 h-3", mkt.color)} />
+                                                    <span className="font-bold text-slate-700 uppercase tracking-tight">{mkt.name}</span>
+                                                </div>
+                                                <div className="flex items-center gap-3">
+                                                    <span className="font-bold text-slate-900 tabular-nums">
+                                                        R$ {mktPrice.toFixed(2)}
+                                                    </span>
+                                                    <ChevronDown className={cn("w-3 h-3 text-slate-400 transition-transform duration-300", isExpanded && "rotate-180")} />
+                                                </div>
+                                            </button>
+
+                                            <AnimatePresence>
+                                                {isExpanded && (
+                                                    <motion.div
+                                                        initial={{ height: 0, opacity: 0 }}
+                                                        animate={{ height: 'auto', opacity: 1 }}
+                                                        exit={{ height: 0, opacity: 0 }}
+                                                        transition={{ duration: 0.3, ease: 'easeInOut' }}
+                                                        className="overflow-hidden bg-slate-50/50"
+                                                    >
+                                                        <div className="p-3 pt-0 space-y-1.5 border-t border-slate-100/50">
+                                                            <div className="flex justify-between items-center text-[10px] text-slate-500">
+                                                                <span>Receita Bruta ({mkt.name})</span>
+                                                                <span className="font-medium text-slate-700">R$ {mktPrice.toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <span>(-) Comissão ({ (mktCommission * 100).toFixed(1) }%)</span>
+                                                                <span>R$ {rawCommission.toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <span>(-) Frete ({ (mktFreight * 100).toFixed(1) }%)</span>
+                                                                <span>R$ {rawFreight.toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <span>(-) Logística ({(configs.logistics_percent).toFixed(1)}%)</span>
+                                                                <span>R$ {mktLogistics.toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <span>(-) Impostos ({ (configs.tax_percent).toFixed(2) }%)</span>
+                                                                <span>R$ {rawTax.toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <span>(-) CMV (Custo Produto)</span>
+                                                                <span>R$ {cmv.toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <span>(-) ADS (Investimento)</span>
+                                                                <span>R$ {adsValue.toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <span>(-) Outros Custos</span>
+                                                                <span>R$ {otherCosts.toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="pt-1.5 mt-1.5 border-t border-slate-200 flex justify-between items-center">
+                                                                <span className="font-bold text-[10px] text-slate-600">Margem Líquida</span>
+                                                                <span className={cn(
+                                                                    "font-black text-[11px]",
+                                                                    mktIsProfitable ? "text-emerald-600" : "text-red-600"
+                                                                )}>
+                                                                    R$ {mktProfit.toFixed(2)} ({(mktProfit / mktPrice * 100).toFixed(1)}%)
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </motion.div>
+                                                )}
+                                            </AnimatePresence>
                                         </div>
-                                        <span className="font-bold text-slate-900 tabular-nums">
-                                            R$ {(price * mkt.multiplier).toFixed(2)}
-                                        </span>
-                                    </div>
-                                ))}
+                                    )
+                                })}
                             </div>
                         </div>
 
@@ -182,7 +299,7 @@ export default function SimulatorPage() {
                         )}>
                             <div>
                                 <h3 className="text-xl font-bold text-slate-900 leading-none">
-                                    Simulador DRE Unitário
+                                    Simulador DRE (Total)
                                 </h3>
                                 <p className="text-xs text-muted-foreground mt-1.5">
                                     Simulando: <span className="font-medium text-slate-700">{productName}</span>
@@ -229,18 +346,19 @@ export default function SimulatorPage() {
                             {/* DRE Lista */}
                             <div className="space-y-4">
                                 <div className="flex justify-between items-baseline text-sm pb-2 border-b border-dashed border-slate-200">
-                                    <span className="text-slate-500 font-medium">Receita Bruta (Preço Cheio)</span>
-                                    <span className="font-bold text-slate-900">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(price)}</span>
+                                    <span className="text-slate-500 font-medium tracking-tight">Receita Bruta Total ({volume} un)</span>
+                                    <span className="font-bold text-slate-900">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</span>
                                 </div>
 
                                 <div className="space-y-2.5 pl-4 border-l-2 border-slate-100 text-sm">
                                     {[
-                                        { label: `(-) Comissão (${((configs.commission_percent || 0) * 100).toFixed(1)}%)`, value: financial.commissionVal },
-                                        { label: `(-) Frete (${((configs.freight_percent || 0) * 100).toFixed(1)}%)`, value: financial.freightVal },
-                                        { label: "(-) Logística (R$)", value: financial.logisticsVal },
-                                        { label: `(-) Impostos (${((configs.tax_percent || 0) * 100).toFixed(2)}%)`, value: financial.taxVal },
-                                        { label: "(-) CMV (Custo Produto)", value: cmv },
-                                        { label: `(-) ADS (${((configs.ads_percent || 0) * 100).toFixed(1)}%)`, value: financial.adsVal },
+                                        { label: `(-) Comissão (${(configs.commission_percent || 0).toFixed(1)}%)`, value: financial.totalCommission },
+                                        { label: `(-) Frete (${(configs.freight_percent || 0).toFixed(1)}%)`, value: financial.totalFreight },
+                                         { label: `(-) Logística (${((configs.logistics_percent || 0)).toFixed(1)}%)`, value: financial.totalLogistics },
+                                        { label: `(-) Impostos (${(configs.tax_percent || 0).toFixed(2)}%)`, value: financial.totalTax },
+                                        { label: "(-) CMV Total (Custo Produto)", value: financial.totalCmv },
+                                        { label: `(-) ADS Total (Investimento)`, value: financial.totalAds },
+                                        { label: "(-) Outros Custos Totais", value: financial.totalOther },
                                     ].map((item, idx) => (
                                         <div key={idx} className="flex justify-between group">
                                             <span className="text-slate-500 group-hover:text-slate-900 transition-colors">{item.label}</span>
@@ -254,14 +372,14 @@ export default function SimulatorPage() {
                                 {/* Resultado Final */}
                                 <div className="mt-6 p-4 bg-slate-900 rounded-xl text-white shadow-xl flex justify-between items-center group transition-all hover:bg-black">
                                     <div className="space-y-1">
-                                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Resultado Líquido</span>
-                                        <p className="text-sm text-slate-300 opacity-80 leading-none">Lucro Limpo por Unidade</p>
+                                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Resultado Líquido Total</span>
+                                        <p className="text-sm text-slate-300 opacity-80 leading-none">Lucro Limpo para {volume} unidades</p>
                                     </div>
                                     <div className={cn(
                                         "text-3xl font-black tabular-nums drop-shadow-md",
                                         isProfitable ? "text-emerald-400" : "text-red-400"
                                     )}>
-                                        {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.profit)}
+                                        {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalProfit)}
                                     </div>
                                 </div>
                             </div>
@@ -281,7 +399,7 @@ export default function SimulatorPage() {
                                     "text-2xl font-black mt-1 text-right",
                                     isProfitable ? "text-emerald-600" : "text-red-600"
                                 )}>
-                                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.profit * volume)}
+                                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalProfit)}
                                 </p>
                             </div>
                         </div>

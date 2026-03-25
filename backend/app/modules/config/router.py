@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session, select
 
 from app.core.dependencies import get_tenant_db_sync
@@ -18,12 +18,18 @@ def get_erp_metadata():
     return get_database_schema()
 
 @router.get("/", response_model=List[AppConfig])
-def get_all_config(session: Session = Depends(get_tenant_db_sync)):
-    return session.exec(select(AppConfig)).all()
+def get_all_config(request: Request, session: Session = Depends(get_tenant_db_sync)):
+    company_id = request.state.company["id"]
+    return session.exec(select(AppConfig).where(AppConfig.company_id == company_id)).all()
 
 @router.get("/{key}", response_model=Optional[AppConfig])
-def get_config(key: str, session: Session = Depends(get_tenant_db_sync)):
-    config = session.exec(select(AppConfig).where(AppConfig.key == key)).first()
+def get_config(key: str, request: Request, session: Session = Depends(get_tenant_db_sync)):
+    company_id = request.state.company["id"]
+    config = session.exec(
+        select(AppConfig)
+        .where(AppConfig.key == key)
+        .where(AppConfig.company_id == company_id)
+    ).first()
     return config
 
 from pydantic import BaseModel
@@ -34,29 +40,48 @@ class ConfigUpdate(BaseModel):
     description: Optional[str] = None
 
 @router.post("/")
-def set_config(config: AppConfig, session: Session = Depends(get_tenant_db_sync)):
-    existing = session.exec(select(AppConfig).where(AppConfig.key == config.key)).first()
+def set_config(request: Request, config: AppConfig, session: Session = Depends(get_tenant_db_sync)):
+    company_id = request.state.company["id"]
+    existing = session.exec(
+        select(AppConfig)
+        .where(AppConfig.key == config.key)
+        .where(AppConfig.company_id == company_id)
+    ).first()
+    
     if existing:
         existing.value = config.value
         if config.description is not None:
             existing.description = config.description
         session.add(existing)
     else:
+        config.company_id = company_id
         session.add(config)
+    
     session.commit()
     return {"message": "Config updated", "key": config.key}
 
 @router.post("/batch")
-def set_configs_batch(configs: List[ConfigUpdate], session: Session = Depends(get_tenant_db_sync)):
+def set_configs_batch(request: Request, configs: List[ConfigUpdate], session: Session = Depends(get_tenant_db_sync)):
+    company_id = request.state.company["id"]
     for config in configs:
-        existing = session.exec(select(AppConfig).where(AppConfig.key == config.key)).first()
+        existing = session.exec(
+            select(AppConfig)
+            .where(AppConfig.key == config.key)
+            .where(AppConfig.company_id == company_id)
+        ).first()
+        
         if existing:
             existing.value = config.value
             if config.description is not None:
                 existing.description = config.description
             session.add(existing)
         else:
-            new_config = AppConfig(key=config.key, value=config.value, description=config.description)
+            new_config = AppConfig(
+                key=config.key, 
+                value=config.value, 
+                description=config.description,
+                company_id=company_id
+            )
             session.add(new_config)
     session.commit()
     return {"message": "Configs batch updated"}

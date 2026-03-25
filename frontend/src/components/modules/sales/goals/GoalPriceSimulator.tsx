@@ -76,11 +76,11 @@ export function GoalPriceSimulator({
     // --- DRE Logic (Right Column) ---
     const financial = useMemo(() => {
         const cmv = 139.20
-        const taxPct = configs.tax_percent
-        const commissionPct = configs.commission_percent
-        const freightPct = configs.freight_percent
-        const logisticsVal = configs.logistics_unit
-        const adsPct = configs.ads_percent
+        const taxPct = configs.tax_percent / 100
+        const commissionPct = configs.commission_percent / 100
+        const freightPct = configs.freight_percent / 100
+        const logisticsVal = price * (configs.logistics_percent / 100)
+        const adsPct = configs.ads_percent / 100
 
         const taxVal = price * taxPct
         const commissionVal = price * commissionPct
@@ -195,7 +195,6 @@ export function GoalPriceSimulator({
                                         <div className="flex items-center gap-2">
                                             <mkt.icon className={cn("w-3 h-3", mkt.color)} />
                                             <span className="font-bold text-slate-700 uppercase tracking-tight">{mkt.name}</span>
-                                            <span className="text-[9px] text-muted-foreground bg-slate-100 px-1 rounded">+{Math.round((mkt.multiplier - 1) * 100)}%</span>
                                         </div>
                                         <span className="font-bold text-slate-900 tabular-nums">
                                             R$ {(price * mkt.multiplier).toFixed(2)}
@@ -281,12 +280,12 @@ export function GoalPriceSimulator({
 
                                 <div className="space-y-1.5 pl-3 border-l-2 border-slate-100">
                                     {[
-                                        { label: `(-) Comissão (${(configs.commission_percent * 100).toFixed(1)}%)`, value: financial.commissionVal },
-                                        { label: `(-) Frete (${(configs.freight_percent * 100).toFixed(1)}%)`, value: financial.freightVal },
-                                        { label: "(-) Logística (R$)", value: financial.logisticsVal },
-                                        { label: `(-) Impostos (${(configs.tax_percent * 100).toFixed(2)}%)`, value: financial.taxVal },
+                                        { label: `(-) Comissão (${(configs.commission_percent).toFixed(1)}%)`, value: financial.commissionVal },
+                                        { label: `(-) Frete (${(configs.freight_percent).toFixed(1)}%)`, value: financial.freightVal },
+                                        { label: `(-) Logística (${(configs.logistics_percent).toFixed(1)}%)`, value: financial.logisticsVal },
+                                        { label: `(-) Impostos (${(configs.tax_percent).toFixed(2)}%)`, value: financial.taxVal },
                                         { label: "(-) CMV (Custo Produto)", value: financial.cmv },
-                                        { label: `(-) ADS (${(configs.ads_percent * 100).toFixed(1)}%)`, value: financial.adsVal },
+                                        { label: `(-) ADS (${(configs.ads_percent).toFixed(1)}%)`, value: financial.adsVal },
                                     ].map((item, idx) => (
 
                                         <div key={idx} className="flex justify-between text-[11px] group">

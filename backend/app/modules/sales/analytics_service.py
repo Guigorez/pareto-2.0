@@ -50,11 +50,11 @@ class AnalyticsService:
         configs = session.execute(select(AppConfig).where(AppConfig.company_id == company_id)).scalars().all()
 
         result = {
-            "tax_percent": 0.1085,
-            "commission_percent": 0.175,
+            "tax_percent": 0.0,
+            "commission_percent": 0.0,
             "ads_percent": 0.0,
-            "logistics_unit": 6.13,
-            "freight_percent": 0.08,
+            "logistics_percent": 0.0, # Now percentage
+            "freight_percent": 0.0,
         }
         for c in configs:
             try:
@@ -157,8 +157,10 @@ class AnalyticsService:
         for sale in sales:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
-            comm_rate = configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))
-            freight_rate = configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))
+            
+            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
+            
+            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
             # Hybrid freight: real value if consolidated, else estimate
             total_sale_value = float(sale.total_value or 0)
@@ -222,10 +224,17 @@ class AnalyticsService:
                 # Proportional freight for this item
                 item_freight = effective_freight * (item_totals[idx] / items_revenue_sum)
 
+                tax_rate = float(configs.get("taxes_percent", 0.1085)) / 100.0
+                
+                # Removed logistics_unit local variable to use dict get directly to ensure default is consistent
+
+                # Logistics cost: total * (logistics_percent / 100)
+                logistics_cost = total * (float(configs.get("logistics_percent", 0.0)) / 100.0)
+
                 item_deductions = commission_amount + \
                                   item_freight + \
-                                  (total * configs.get("taxes_percent", 0.108)) + \
-                                  (qty * configs.get("fixed_cost_unit", 5.0))
+                                  (total * tax_rate) + \
+                                  logistics_cost
 
                 stats = product_stats[key]
                 if not stats["name"]:
@@ -331,15 +340,27 @@ class AnalyticsService:
         sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
 
         channel_stats: Dict[str, Dict[str, Any]] = defaultdict(
-            lambda: {"revenue": 0.0, "cost": 0.0, "deductions": 0.0, "quantity": 0, "orders": set()}
+            lambda: {
+                "revenue": 0.0,
+                "cost": 0.0,
+                "commission": 0.0,
+                "freight": 0.0,
+                "taxes": 0.0,
+                "logistics": 0.0,
+                "quantity": 0,
+                "orders": set(),
+            }
         )
 
         for sale in sales:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
 
-            comm_rate = configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))
-            freight_rate = configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))
+            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
+                
+            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
+                
+            taxes_rate = float(configs.get("taxes_percent", 0.1085)) / 100.0
 
             # Hybrid freight
             total_sale_value = float(sale.total_value or 0)
@@ -392,16 +413,16 @@ class AnalyticsService:
                     else total * comm_rate
                 )
                 item_freight = effective_freight * (item_totals_local[idx] / items_revenue_sum)
-
-                item_deductions = commission_amount + \
-                                  item_freight + \
-                                  (total * configs.get("taxes_percent", 0.108)) + \
-                                  (qty * configs.get("fixed_cost_unit", 5.0))
+                item_taxes = total * taxes_rate
+                item_logistics = total * (float(configs.get("logistics_percent", 0.0)) / 100.0)
 
                 stats = channel_stats[channel_name]
                 stats["revenue"] = float(stats["revenue"]) + total
                 stats["cost"] = float(stats["cost"]) + total_cost
-                stats["deductions"] = float(stats["deductions"]) + item_deductions
+                stats["commission"] = float(stats["commission"]) + commission_amount
+                stats["freight"] = float(stats["freight"]) + item_freight
+                stats["taxes"] = float(stats["taxes"]) + item_taxes
+                stats["logistics"] = float(stats["logistics"]) + item_logistics
                 stats["quantity"] = int(stats["quantity"]) + int(qty)
                 stats["orders"].add(sale.id)
 
@@ -412,11 +433,15 @@ class AnalyticsService:
         for ch_name, stats in channel_stats.items():
             revenue = float(stats["revenue"])
             cost = float(stats["cost"])
-            deductions = float(stats["deductions"])
+            comm = float(stats["commission"])
+            freight = float(stats["freight"])
+            taxes = float(stats["taxes"])
+            logistics = float(stats["logistics"])
+            
             # Normalize SKU key for lookup
             ads_spent = ads_lookup.get((str(sku), ch_name), 0.0)
             
-            real_profit = revenue - cost - deductions - ads_spent
+            real_profit = revenue - cost - comm - freight - taxes - logistics - ads_spent
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
 
             results.append({
@@ -424,8 +449,12 @@ class AnalyticsService:
                 "orders_count": len(stats["orders"]),
                 "items_sold": stats["quantity"],
                 "total_revenue": revenue,
-                "ads_spend": ads_spent,
-                "profit": real_profit,
+                "commission_amount": round(comm, 2),
+                "freight_amount": round(freight, 2),
+                "tax_amount": round(taxes, 2),
+                "logistics_amount": round(logistics, 2),
+                "ads_spend": round(ads_spent, 2),
+                "cost": round(cost, 2),
                 "margin_percent": round(margin_pct, 1),
             })
 
@@ -596,10 +625,18 @@ class AnalyticsService:
             # Get real ads spend for this product (aggregated above)
             ads_total = ads_by_name.get(name, 0.0)
             
-            deductions = (current_rev * configs["commission_percent"]) + \
-                         (current_rev * configs["freight_percent"]) + \
-                         (current_rev * configs["tax_percent"]) + \
-                         (qty * configs["logistics_unit"]) + \
+            comm_rate = float(configs.get("commission_percent", 0.175)) / 100.0
+            
+            freight_rate = float(configs.get("freight_percent", 0.08)) / 100.0
+            
+            tax_rate = float(configs.get("tax_percent", 0.1085)) / 100.0
+            
+            logistics_percent = float(configs.get("logistics_percent", 0.0))
+            
+            deductions = (current_rev * comm_rate) + \
+                         (current_rev * freight_rate) + \
+                         (current_rev * tax_rate) + \
+                         (current_rev * (logistics_percent / 100.0)) + \
                          ads_total
             
             real_profit = current_rev - current_cost - deductions

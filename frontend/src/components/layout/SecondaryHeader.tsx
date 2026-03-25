@@ -98,7 +98,8 @@ export function SecondaryHeader() {
     const isSettings = pathname.startsWith('/settings')
     const isPurchases = pathname.startsWith('/purchases')
 
-    if (isAds) return null;
+    const isSimulator = pathname === '/sales/simulator'
+    if (isAds || isSimulator) return null;
 
     const activeTab = searchParams.get('tab') || 'operacao'
     const taskTab = searchParams.get('tab') || 'tarefa'

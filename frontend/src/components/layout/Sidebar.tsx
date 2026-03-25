@@ -37,6 +37,7 @@ import {
   TrendingUp,
   Megaphone,
   Store,
+  Zap,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useUserContext } from "@/context/UserContext";
@@ -79,6 +80,7 @@ const baseNavGroups = [
       { label: "Vendas", href: "/sales", icon: Handshake },
       { label: "Metas", href: "/sales/goals", icon: BarChart2 },
       { label: "Simulador DRE", href: "/sales/simulator", icon: Calculator },
+      { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap },
       { label: "Estoque", href: "/sales/inventory", icon: Database },
       { label: "Competição", href: "/sales/competition", icon: Trophy },
       { label: "Devoluções", href: "/sales/refunds", icon: RotateCcw },
@@ -110,6 +112,7 @@ const BETA_ALLOWED_ROUTES = [
   "/home",
   "/sales",
   "/sales/simulator",
+  "/sales/quick-goal",
   "/finance",
   "/finance/dre",
   "/finance/postings",

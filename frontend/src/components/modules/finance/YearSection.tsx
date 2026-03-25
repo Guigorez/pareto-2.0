@@ -17,6 +17,7 @@ interface YearSectionProps {
     onMarkAsPaid: (posting: FinancialPosting) => void;
     onDelete: (posting: FinancialPosting | any) => void;
     onEdit: (posting: FinancialPosting) => void;
+    onSelect: (posting: FinancialPosting) => void;
     onCopyWhatsApp: (posting: FinancialPosting) => void;
     getStatus: (posting: FinancialPosting) => { label: string; color: string; isOverdue: boolean };
 }
@@ -34,6 +35,7 @@ export function YearSection({
     onMarkAsPaid,
     onDelete,
     onEdit,
+    onSelect,
     onCopyWhatsApp,
     getStatus
 }: YearSectionProps) {
@@ -93,6 +95,7 @@ export function YearSection({
                                 onMarkAsPaid={onMarkAsPaid}
                                 onDelete={onDelete}
                                 onEdit={onEdit}
+                                onSelect={onSelect}
                                 onCopyWhatsApp={onCopyWhatsApp}
                                 getStatus={getStatus}
                             />

@@ -37,7 +37,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     const isFullWidth = pathname === '/finance/dre' || pathname.startsWith('/sales/goals');
 
     // Páginas que não tem SecondaryHeader (precisam de menos padding topo)
-    const hasSecondaryHeader = pathname !== '/sales/ads';
+    const hasSecondaryHeader = pathname !== '/sales/ads' && pathname !== '/sales/simulator';
 
     return (
         <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">

@@ -16,8 +16,9 @@ interface MonthSectionProps {
     onToggleSelectOne: (id: number) => void;
     onToggleSelectAll: (ids: number[], checked: boolean) => void;
     onMarkAsPaid: (posting: FinancialPosting) => void;
-    onDelete: (posting: FinancialPosting) => void;
+    onDelete: (posting: FinancialPosting | any) => void;
     onEdit: (posting: FinancialPosting) => void;
+    onSelect: (posting: FinancialPosting) => void;
     onCopyWhatsApp: (posting: FinancialPosting) => void;
     getStatus: (posting: FinancialPosting) => { label: string; color: string; isOverdue: boolean };
 }
@@ -34,6 +35,7 @@ export function MonthSection({
     onMarkAsPaid,
     onDelete,
     onEdit,
+    onSelect,
     onCopyWhatsApp,
     getStatus
 }: MonthSectionProps) {
@@ -109,6 +111,7 @@ export function MonthSection({
                                     onMarkAsPaid={onMarkAsPaid}
                                     onDelete={onDelete}
                                     onEdit={onEdit}
+                                    onSelect={onSelect}
                                     onCopyWhatsApp={onCopyWhatsApp}
                                     getStatus={getStatus}
                                 />

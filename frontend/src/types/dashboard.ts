@@ -23,6 +23,12 @@ export interface ProductChannelStats {
     orders_count: number
     items_sold: number
     total_revenue: number
+    commission_amount?: number
+    freight_amount?: number
+    tax_amount?: number
+    logistics_amount?: number
+    ads_spend?: number
+    cost?: number
     margin_percent?: number
 }
 

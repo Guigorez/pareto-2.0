@@ -32,7 +32,8 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 token,
                 signing_key.key,
                 algorithms=["RS256"],
-                options={"verify_aud": False} 
+                options={"verify_aud": False},
+                leeway=60
             )
             
             # Clerk user ID é o "sub"
