@@ -24,9 +24,9 @@ function ChannelDREDetails({ channel, marketplaceConfigs, globalConfigs }: Chann
     const rawName = channel.channel.split(' ')[0].toUpperCase()
     const mkpConfig = marketplaceConfigs[rawName] || {}
 
-    const commRate = mkpConfig.commission ?? (globalConfigs.commission_percent * 100)
-    const freightRate = mkpConfig.freight ?? (globalConfigs.freight_percent * 100)
-    const taxRate = globalConfigs.tax_percent * 100
+    const commRate = mkpConfig.commission ?? globalConfigs.commission_percent
+    const freightRate = mkpConfig.freight ?? globalConfigs.freight_percent
+    const taxRate = globalConfigs.tax_percent
     const logisticsRate = globalConfigs.logistics_percent
     const logisticsVal = channel.logistics_amount || 0
     
