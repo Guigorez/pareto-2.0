@@ -69,6 +69,7 @@ export default function QuickSimulatorPage() {
 
     const [adsValue, setAdsValue] = useState(0)
     const [expandedMkt, setExpandedMkt] = useState<number | null>(null)
+    const [suggestionMode, setSuggestionMode] = useState<'compare' | 'suggest'>('suggest')
     const [open, setOpen] = useState(false)
 
     // Sync adsValue with config if available and not yet set
@@ -366,6 +367,26 @@ export default function QuickSimulatorPage() {
                                     <Store className="w-3 h-3" />
                                     Sugestão Marketplaces
                                 </h4>
+                                <div className="flex bg-slate-100 p-1 rounded-md mb-2">
+                                    <button
+                                        onClick={() => setSuggestionMode('suggest')}
+                                        className={cn(
+                                            "flex-1 text-[10px] font-bold uppercase tracking-wider py-1.5 rounded-sm transition-all",
+                                            suggestionMode === 'suggest' ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                        )}
+                                    >
+                                        Manter Margem
+                                    </button>
+                                    <button
+                                        onClick={() => setSuggestionMode('compare')}
+                                        className={cn(
+                                            "flex-1 text-[10px] font-bold uppercase tracking-wider py-1.5 rounded-sm transition-all",
+                                            suggestionMode === 'compare' ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                        )}
+                                    >
+                                        Comparar
+                                    </button>
+                                </div>
                                 <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
                                     {[
                                         { name: 'Shopee', multiplier: 1.18, icon: ShoppingBag, color: 'text-orange-500', key: 'SHOPEE' },
@@ -375,24 +396,62 @@ export default function QuickSimulatorPage() {
                                     ].map((mkt, idx) => {
                                         // Get marketplace specific rates if available
                                         const mktConfig = marketplaceConfigs[mkt.key] || {}
-                                        const mktMultiplier = mktConfig.multiplier ?? mkt.multiplier
-                                        const mktPrice = price * mktMultiplier
-                                        const isExpanded = expandedMkt === idx
 
-                                        const mktCommission = (mktConfig.commission ?? configs.commission_percent) / 100
-                                        const mktFreight = (mktConfig.freight ?? configs.freight_percent) / 100
-
-                                        // Calc values for this marketplace
-                                        const rawCommission = mktPrice * mktCommission
-                                        const rawFreight = mktPrice * mktFreight
-                                        const rawTax = mktPrice * (configs.tax_percent / 100)
+                                        const mktCommissionRate = (mktConfig.commission ?? configs.commission_percent) / 100
+                                        const mktFreightRate = (mktConfig.freight ?? configs.freight_percent) / 100
+                                        const taxRate = configs.tax_percent / 100
+                                        const logisticsRate = configs.logistics_percent / 100
 
                                         const unitAds = volume > 0 ? adsValue / volume : 0
                                         const unitOther = volume > 0 ? otherCosts / volume : 0
+                                        const fixedUnitCosts = cmv + unitAds + unitOther
 
-                                        const mktLogistics = mktPrice * (configs.logistics_percent / 100)
-                                        const mktProfit = mktPrice - rawCommission - rawFreight - mktLogistics - rawTax - cmv - unitAds - unitOther
+                                        let mktPrice = 0
+                                        let mktProfit = 0
+                                        let mktMarginPct = 0
+                                        let mktCommission = 0
+                                        let mktFreight = 0
+                                        let mktLogistics = 0
+                                        let mktTax = 0
+
+                                        if (suggestionMode === 'compare') {
+                                            mktPrice = price
+                                            mktCommission = mktPrice * mktCommissionRate
+                                            mktFreight = mktPrice * mktFreightRate
+                                            mktLogistics = mktPrice * logisticsRate
+                                            mktTax = mktPrice * taxRate
+                                            mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - fixedUnitCosts
+                                            mktMarginPct = mktPrice > 0 ? (mktProfit / mktPrice) * 100 : 0
+                                        } else {
+                                            const targetMarginPct = financial.marginPct / 100
+                                            const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + logisticsRate + targetMarginPct
+
+                                            if (totalVariableRates >= 1) {
+                                                // Handle edge case where cost is 100% or more
+                                                mktPrice = fixedUnitCosts > 0 ? fixedUnitCosts * 2 : price // Fallback
+                                                mktProfit = 0
+                                                mktMarginPct = 0
+                                                mktCommission = mktPrice * mktCommissionRate
+                                                mktFreight = mktPrice * mktFreightRate
+                                                mktLogistics = mktPrice * logisticsRate
+                                                mktTax = mktPrice * taxRate
+                                            } else {
+                                                mktPrice = fixedUnitCosts / (1 - mktCommissionRate - mktFreightRate - taxRate - logisticsRate - targetMarginPct)
+                                                mktCommission = mktPrice * mktCommissionRate
+                                                mktFreight = mktPrice * mktFreightRate
+                                                mktLogistics = mktPrice * logisticsRate
+                                                mktTax = mktPrice * taxRate
+                                                mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - fixedUnitCosts
+                                                mktMarginPct = financial.marginPct
+                                            }
+                                        }
+
                                         const mktIsProfitable = mktProfit > 0
+                                        const isExpanded = expandedMkt === idx
+
+                                        const rawCommission = mktCommission
+                                        const rawFreight = mktFreight
+                                        const rawTax = mktTax
 
                                         return (
                                             <div key={idx} className="border-b border-slate-50 last:border-0">
@@ -460,7 +519,7 @@ export default function QuickSimulatorPage() {
                                                                         "font-black text-[11px]",
                                                                         mktIsProfitable ? "text-emerald-600" : "text-red-600"
                                                                     )}>
-                                                                        R$ {mktProfit.toFixed(2)} ({(mktProfit / mktPrice * 100).toFixed(1)}%)
+                                                                        R$ {mktProfit.toFixed(2)} ({mktMarginPct.toFixed(1)}%)
                                                                     </span>
                                                                 </div>
                                                             </div>
