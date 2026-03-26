@@ -134,7 +134,23 @@ async def diag_erp_sales(
     
     token = company_context.set(company)
     try:
-        query = f"SELECT PEDIDO, SEUPEDIDO, INTEGRACAO, DTAPROVACAO, DATA, STATUS, POSICAO FROM dbo.PEDIDO_MATERIAIS_CLIENTE WHERE CAST(COALESCE(DTAPROVACAO, DATA) as DATE) = '{target_date}'"
+        # Full query, no status filters
+        query = f"""
+        SELECT 
+            p.PEDIDO as erp_order_id, 
+            p.DTAPROVACAO, p.DATA, p.STATUS, p.POSICAO, p.POSICAO_API, p.DTCANCELAMENTO, p.ETAPA,
+            p.SEUPEDIDO, p.INTEGRACAO,
+            COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
+            totals.total_value
+        FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
+        LEFT JOIN dbo.PEDIDO_MATERIAIS_CLIENTE_EXTRAS e WITH (NOLOCK) ON p.PEDIDO = e.PEDIDO
+        LEFT JOIN (
+            SELECT PEDIDO, SUM(VALORTOTAL) as total_value
+            FROM dbo.PEDIDO_MATERIAIS_CLIENTE_ITENS WITH (NOLOCK)
+            GROUP BY PEDIDO
+        ) totals ON p.PEDIDO = totals.PEDIDO
+        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) = '{target_date}'
+        """
         df = read_erp_polars(query)
         return df.to_dicts()
     finally:
