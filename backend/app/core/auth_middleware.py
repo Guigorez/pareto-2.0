@@ -16,8 +16,12 @@ jwks_client = PyJWKClient(JWKS_URL)
 
 class CompanyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        # 1. Bypass para rotas públicas e de health
-        if request.url.path.startswith("/api/v1/health") or request.url.path in ["/health", "/"]:
+        # 1. Bypass para rotas públicas, health e cron (que tem auth própria)
+        if (
+            request.url.path.startswith("/api/v1/health") or 
+            request.url.path.startswith("/api/v1/cron") or 
+            request.url.path in ["/health", "/"]
+        ):
             return await call_next(request)
 
         # 2. Extrair e validar Token JWT do Clerk
