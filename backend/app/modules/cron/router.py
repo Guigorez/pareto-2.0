@@ -10,10 +10,7 @@ Authentication: Header `X-Cron-Secret: <CRON_SECRET env var>`
 
 import os
 from fastapi import APIRouter, Header, HTTPException, BackgroundTasks
-from typing import Optional, List, Dict, Any
-from app.core.database import read_erp_polars, get_async_session
-from sqlalchemy import text
-from app.core.context import company_context
+from typing import Optional
 
 router = APIRouter()
 
@@ -118,40 +115,5 @@ async def sync_status(
     """
     _require_cron_secret(x_cron_secret)
 
-
-@router.get("/diag/erp-sales")
-async def diag_erp_sales(
-    target_date: str,
-    company_id: int = 2
-):
-    # TEMPORARY DIAGNOSTIC
-    async for db in get_async_session():
-        res = await db.execute(text("SELECT * FROM companies WHERE id = :cid"), {"cid": company_id})
-        row = res.fetchone()
-        if row:
-            company = dict(row._mapping)
-        break
-    
-    token = company_context.set(company)
-    try:
-        # Full query, no status filters
-        query = f"""
-        SELECT 
-            p.PEDIDO as erp_order_id, 
-            p.DTAPROVACAO, p.DATA, p.STATUS, p.POSICAO, p.POSICAO_API, p.DTCANCELAMENTO, p.ETAPA,
-            p.SEUPEDIDO, p.INTEGRACAO,
-            COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
-            totals.total_value
-        FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
-        LEFT JOIN dbo.PEDIDO_MATERIAIS_CLIENTE_EXTRAS e WITH (NOLOCK) ON p.PEDIDO = e.PEDIDO
-        LEFT JOIN (
-            SELECT PEDIDO, SUM(VALORTOTAL) as total_value
-            FROM dbo.PEDIDO_MATERIAIS_CLIENTE_ITENS WITH (NOLOCK)
-            GROUP BY PEDIDO
-        ) totals ON p.PEDIDO = totals.PEDIDO
-        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) = '{target_date}'
-        """
-        df = read_erp_polars(query)
-        return df.to_dicts()
-    finally:
-        company_context.reset(token)
+    from app.core.sync_engine import get_sync_status
+    return await get_sync_status()
