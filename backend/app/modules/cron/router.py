@@ -142,3 +142,25 @@ async def diag_erp_items(
         return df.to_dicts()
     finally:
         company_context.reset(token)
+
+
+@router.get("/diag/erp-header")
+async def diag_erp_header(
+    pedido_id: int,
+    company_id: int = 2
+):
+    # TEMPORARY DIAGNOSTIC
+    async for db in get_async_session():
+        res = await db.execute(text("SELECT * FROM companies WHERE id = :cid"), {"cid": company_id})
+        row = res.fetchone()
+        if row:
+            company = dict(row._mapping)
+        break
+    
+    token = company_context.set(company)
+    try:
+        query = f"SELECT * FROM dbo.PEDIDO_MATERIAIS_CLIENTE WHERE PEDIDO = {pedido_id}"
+        df = read_erp_polars(query)
+        return df.to_dicts()
+    finally:
+        company_context.reset(token)
