@@ -122,9 +122,9 @@ async def sync_status(
     return await get_sync_status()
 
 
-@router.get("/diag/erp-items")
-async def diag_erp_items(
-    pedido_id: int,
+@router.get("/diag/erp-query")
+async def diag_erp_query(
+    query: str,
     company_id: int = 2
 ):
     # TEMPORARY DIAGNOSTIC
@@ -137,7 +137,6 @@ async def diag_erp_items(
     
     token = company_context.set(company)
     try:
-        query = f"SELECT * FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE WHERE PEDIDO = {pedido_id}"
         df = read_erp_polars(query)
         return df.to_dicts()
     finally:
