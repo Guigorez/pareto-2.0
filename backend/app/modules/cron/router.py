@@ -1,0 +1,112 @@
+"""
+Cron Router - Secure Sync Trigger Endpoints
+=============================================
+
+These endpoints are called exclusively by Render Cron Jobs.
+They are protected by a secret API key to prevent unauthorized triggering.
+
+Authentication: Header `X-Cron-Secret: <CRON_SECRET env var>`
+"""
+
+import os
+from fastapi import APIRouter, Header, HTTPException, BackgroundTasks
+from typing import Optional
+
+router = APIRouter()
+
+CRON_SECRET = os.getenv("CRON_SECRET", "")
+
+
+def _require_cron_secret(x_cron_secret: Optional[str]):
+    """Validate the cron secret header."""
+    if not CRON_SECRET:
+        raise HTTPException(
+            status_code=500,
+            detail="CRON_SECRET not configured on this server."
+        )
+    if x_cron_secret != CRON_SECRET:
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden. Invalid or missing X-Cron-Secret header."
+        )
+
+
+@router.post("/sync/sales")
+async def trigger_sales_sync(
+    background_tasks: BackgroundTasks,
+    sync_type: str = "delta",
+    x_cron_secret: Optional[str] = Header(None)
+):
+    """
+    Triggered by Render Cron Job to sync sales from ERP.
+    Protected by X-Cron-Secret header.
+    Accepts sync_type: 'delta' (default) or 'full'.
+    """
+    _require_cron_secret(x_cron_secret)
+
+    if sync_type not in ("delta", "full"):
+        raise HTTPException(status_code=400, detail="sync_type must be 'delta' or 'full'")
+
+    from app.core.scheduler import sync_sales_all_companies
+    background_tasks.add_task(sync_sales_all_companies, sync_type=sync_type)
+
+    return {
+        "status": "accepted",
+        "message": f"Sales sync ({sync_type}) started in background.",
+        "sync_type": sync_type,
+    }
+
+
+@router.post("/sync/inventory")
+async def trigger_inventory_sync(
+    background_tasks: BackgroundTasks,
+    x_cron_secret: Optional[str] = Header(None)
+):
+    """
+    Triggered by Render Cron Job to sync inventory from ERP.
+    Protected by X-Cron-Secret header.
+    """
+    _require_cron_secret(x_cron_secret)
+
+    from app.core.scheduler import sync_inventory_all_companies
+    background_tasks.add_task(sync_inventory_all_companies)
+
+    return {
+        "status": "accepted",
+        "message": "Inventory sync started in background.",
+    }
+
+
+@router.post("/sync/resync")
+async def trigger_resync(
+    background_tasks: BackgroundTasks,
+    x_cron_secret: Optional[str] = Header(None)
+):
+    """
+    Triggered by Render Cron Job (bi-weekly) for ghost-sale detection.
+    Re-syncs last 2 months including cancelled orders.
+    Protected by X-Cron-Secret header.
+    """
+    _require_cron_secret(x_cron_secret)
+
+    from app.core.scheduler import resync_recent_all_companies
+    background_tasks.add_task(resync_recent_all_companies)
+
+    return {
+        "status": "accepted",
+        "message": "Ghost-sale re-sync started in background.",
+    }
+
+
+@router.get("/sync/status")
+async def sync_status(
+    x_cron_secret: Optional[str] = Header(None)
+):
+    """
+    Returns current sync status (last sync time, next scheduled run).
+    Protected by X-Cron-Secret header.
+    """
+    _require_cron_secret(x_cron_secret)
+
+    from app.core.sync_engine import get_sync_status
+    return await get_sync_status()

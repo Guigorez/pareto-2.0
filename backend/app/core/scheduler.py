@@ -1,182 +1,28 @@
 """
-Scheduler Module - APScheduler Integration
-==========================================
+Scheduler Module - ERP Sync Wrappers
+=====================================
 
-Provides scheduled jobs for ERP data synchronization.
-Runs 4 times daily to keep local cache fresh.
+Provides async functions to sync ERP data for all active companies.
+These functions are called by the Render Cron Jobs via the /cron endpoints.
 
-Schedule:
-- 08:00: Delta sync (night orders)
-- 14:00: Delta sync (morning orders)
-- 17:30: Delta sync (afternoon orders)
-- 23:59: Full sync (complete day)
-- Every 15 days at 02:00: Re-sync last 2 months (with cancellations) for ghost-sale detection
+Schedule (managed by Render Cron Jobs, see render.yaml):
+- 08:00 BRT: Delta sync
+- 14:00 BRT: Delta sync
+- 17:30 BRT: Delta sync
+- 23:59 BRT: Full sync
+- 1st & 16th at 02:00 BRT: Bi-weekly ghost-sale re-sync
 """
 
 from datetime import datetime
-from typing import Callable, Optional, Literal
+from typing import Optional, Literal
 
 import structlog
 from sqlalchemy import text
 from app.core.database import get_async_session
 from app.core.context import company_context
 
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
-
-# Structured logger for scheduler
 log = structlog.get_logger("scheduler")
 
-# Global scheduler instance
-scheduler: Optional[AsyncIOScheduler] = None
-
-
-def get_scheduler() -> AsyncIOScheduler:
-    """Get or create the global scheduler instance."""
-    global scheduler
-    if scheduler is None:
-        scheduler = AsyncIOScheduler()
-    return scheduler
-
-
-async def setup_scheduler():
-    """
-    Configure and start the scheduler with sync jobs.
-    """
-    from app.core.sync_engine import sync_sales_from_erp, sync_inventory_from_erp
-
-    sched = get_scheduler()
-    
-    # Clear existing jobs (for hot reload)
-    sched.remove_all_jobs()
-    
-    # 08:00 - Delta sync (night orders)
-    sched.add_job(
-        sync_sales_all_companies,
-        CronTrigger(hour=8, minute=0),
-        id="sync_08_00",
-        name="Morning Delta Sync",
-        kwargs={"sync_type": "delta"},
-        replace_existing=True
-    )
-
-    
-    # 14:00 - Delta sync (morning orders)
-    sched.add_job(
-        sync_sales_all_companies,
-        CronTrigger(hour=14, minute=0),
-        id="sync_14_00",
-        name="Afternoon Delta Sync",
-        kwargs={"sync_type": "delta"},
-        replace_existing=True
-    )
-
-    
-    # 17:30 - Delta sync (afternoon orders)
-    sched.add_job(
-        sync_sales_all_companies,
-        CronTrigger(hour=17, minute=30),
-        id="sync_17_30",
-        name="Evening Delta Sync",
-        kwargs={"sync_type": "delta"},
-        replace_existing=True
-    )
-
-    
-    # 23:59 - Full sync (complete day)
-    sched.add_job(
-        sync_sales_all_companies,
-        CronTrigger(hour=23, minute=59),
-        id="sync_23_59",
-        name="Nightly Full Sync",
-        kwargs={"sync_type": "full"},
-        replace_existing=True
-    )
-
-
-    # --- INVENTORY SYNCS (5 min offset) ---
-    from app.core.sync_engine import sync_inventory_from_erp
-
-    # 08:05 - Morning Inventory
-    sched.add_job(
-        sync_inventory_all_companies,
-        CronTrigger(hour=8, minute=5),
-        id="sync_inv_08_05",
-        name="Morning Inventory Sync",
-        replace_existing=True
-    )
-
-
-    # 14:05 - Afternoon Inventory
-    sched.add_job(
-        sync_inventory_all_companies,
-        CronTrigger(hour=14, minute=5),
-        id="sync_inv_14_05",
-        name="Afternoon Inventory Sync",
-        replace_existing=True
-    )
-
-
-    # 17:35 - Evening Inventory
-    sched.add_job(
-        sync_inventory_all_companies,
-        CronTrigger(hour=17, minute=35),
-        id="sync_inv_17_35",
-        name="Evening Inventory Sync",
-        replace_existing=True
-    )
-
-
-    # 00:15 - Nightly Inventory
-    sched.add_job(
-        sync_inventory_all_companies,
-        CronTrigger(hour=0, minute=15),
-        id="sync_inv_00_15",
-        name="Nightly Inventory Sync",
-        replace_existing=True
-    )
-
-    
-    # --- BI-WEEKLY RE-SYNC (ghost-sale detection) ---
-    # Runs on the 1st and 16th of every month at 02:00.
-    # Fetches last 2 months including cancelled orders so that sales cancelled
-    # after the initial sync get their local status updated.
-    sched.add_job(
-        resync_recent_all_companies,
-        CronTrigger(day="1,16", hour=2, minute=0),
-        id="resync_biweekly",
-        name="Bi-Weekly Ghost-Sale Re-Sync",
-        replace_existing=True
-    )
-
-    # Start the scheduler if not running
-    if not sched.running:
-        sched.start()
-        log.info("scheduler_started", jobs=4, schedule="08:00, 14:00, 17:30, 23:59")
-    
-    return sched
-
-
-def shutdown_scheduler():
-    """Gracefully shutdown the scheduler."""
-    global scheduler
-    if scheduler and scheduler.running:
-        scheduler.shutdown(wait=False)
-        log.info("scheduler_shutdown")
-
-
-def get_next_sync_time() -> Optional[datetime]:
-    """Get the next scheduled sync time for display."""
-    sched = get_scheduler()
-    if not sched.running:
-        return None
-    
-    jobs = sched.get_jobs()
-    if not jobs:
-        return None
-    
-    next_runs = [job.next_run_time for job in jobs if job.next_run_time]
-    return min(next_runs) if next_runs else None
 
 
 async def sync_sales_all_companies(

@@ -15,10 +15,7 @@ polars
 pyarrow
 
 sqlmodel
-pyodbc
-connectorx
-numpy
-apscheduler
+pymssql
 pandas
 fpdf2
 httpx

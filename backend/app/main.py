@@ -26,24 +26,10 @@ if settings.SENTRY_DSN:
 async def lifespan(app: FastAPI):
     # Startup
     await init_db()
-    
-    # Setup scheduler for ERP sync (4x daily)
-    try:
-        from app.core.scheduler import setup_scheduler, shutdown_scheduler
-        await setup_scheduler()
-
-        print("[STARTUP] Scheduler initialized with 4 daily sync jobs")
-    except Exception as e:
-        print(f"[STARTUP] Scheduler setup failed (non-critical): {e}")
-    
+    print("[STARTUP] Application started. Sync jobs are managed by Render Cron Jobs.")
     yield
-    
     # Shutdown
-    try:
-        from app.core.scheduler import shutdown_scheduler
-        shutdown_scheduler()
-    except Exception:
-        pass
+    print("[SHUTDOWN] Application stopped.")
 
 
 is_prod = getattr(settings, "ENV", "development") == "production"
@@ -169,6 +155,8 @@ from app.modules.sales.sync_router import router as sales_sync_router
 from app.modules.search.router import router as search_router
 from app.modules.tasks.router import router as tasks_router
 
+from app.modules.cron.router import router as cron_router
+
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
 app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])
 app.include_router(inventory_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory"])
@@ -198,6 +186,7 @@ app.include_router(home_router, prefix=f"{settings.API_V1_STR}/home", tags=["Hom
 app.include_router(margin_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales Margin"])
 app.include_router(ads_router, prefix=f"{settings.API_V1_STR}/ads", tags=["ADS / Marketing"])
 app.include_router(repurchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Repurchase suggestions"])
+app.include_router(cron_router, prefix=f"{settings.API_V1_STR}/cron", tags=["Cron Jobs"])
 app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory Analytics"])
 
 # Force reload to apply router changes

@@ -23,3 +23,138 @@ services:
         sync: false
       - key: ENV
         value: production
+      - key: CRON_SECRET
+        sync: false
+
+  # ─── Cron Jobs ────────────────────────────────────────────────────────────────
+  # Times are UTC. BRT (UTC-3): 08:00=11:00, 14:00=17:00, 17:30=20:30, 23:59=02:59
+
+  - type: cron
+    name: sync-sales-morning
+    env: python
+    region: ohio
+    rootDir: backend
+    buildCommand: pip install httpx
+    schedule: "0 11 * * *"
+    startCommand: >
+      python -c "
+      import httpx, os;
+      r = httpx.post(
+        'https://pareto-backend.onrender.com/api/v1/cron/sync/sales',
+        params={'sync_type': 'delta'},
+        headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
+        timeout=300
+      );
+      print(r.status_code, r.text)
+      "
+    envVars:
+      - key: CRON_SECRET
+        sync: false
+
+  - type: cron
+    name: sync-sales-afternoon
+    env: python
+    region: ohio
+    rootDir: backend
+    buildCommand: pip install httpx
+    schedule: "0 17 * * *"
+    startCommand: >
+      python -c "
+      import httpx, os;
+      r = httpx.post(
+        'https://pareto-backend.onrender.com/api/v1/cron/sync/sales',
+        params={'sync_type': 'delta'},
+        headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
+        timeout=300
+      );
+      print(r.status_code, r.text)
+      "
+    envVars:
+      - key: CRON_SECRET
+        sync: false
+
+  - type: cron
+    name: sync-sales-evening
+    env: python
+    region: ohio
+    rootDir: backend
+    buildCommand: pip install httpx
+    schedule: "30 20 * * *"
+    startCommand: >
+      python -c "
+      import httpx, os;
+      r = httpx.post(
+        'https://pareto-backend.onrender.com/api/v1/cron/sync/sales',
+        params={'sync_type': 'delta'},
+        headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
+        timeout=300
+      );
+      print(r.status_code, r.text)
+      "
+    envVars:
+      - key: CRON_SECRET
+        sync: false
+
+  - type: cron
+    name: sync-sales-nightly-full
+    env: python
+    region: ohio
+    rootDir: backend
+    buildCommand: pip install httpx
+    schedule: "59 2 * * *"
+    startCommand: >
+      python -c "
+      import httpx, os;
+      r = httpx.post(
+        'https://pareto-backend.onrender.com/api/v1/cron/sync/sales',
+        params={'sync_type': 'full'},
+        headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
+        timeout=300
+      );
+      print(r.status_code, r.text)
+      "
+    envVars:
+      - key: CRON_SECRET
+        sync: false
+
+  - type: cron
+    name: sync-inventory-daily
+    env: python
+    region: ohio
+    rootDir: backend
+    buildCommand: pip install httpx
+    schedule: "5 11 * * *"
+    startCommand: >
+      python -c "
+      import httpx, os;
+      r = httpx.post(
+        'https://pareto-backend.onrender.com/api/v1/cron/sync/inventory',
+        headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
+        timeout=300
+      );
+      print(r.status_code, r.text)
+      "
+    envVars:
+      - key: CRON_SECRET
+        sync: false
+
+  - type: cron
+    name: resync-biweekly
+    env: python
+    region: ohio
+    rootDir: backend
+    buildCommand: pip install httpx
+    schedule: "0 5 1,16 * *"
+    startCommand: >
+      python -c "
+      import httpx, os;
+      r = httpx.post(
+        'https://pareto-backend.onrender.com/api/v1/cron/sync/resync',
+        headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
+        timeout=600
+      );
+      print(r.status_code, r.text)
+      "
+    envVars:
+      - key: CRON_SECRET
+        sync: false

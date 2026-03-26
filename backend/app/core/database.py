@@ -410,97 +410,60 @@ async def _migrate_sale_items_from_json():
 # 2. ERP DATABASE - POLARS ENGINE (Analytics Reads)
 # =============================================================================
 
-def _get_erp_connection_string(format_type: str = "odbc") -> str:
-    """
-    Build SQL Server ODBC connection string dynamically from the request context.
-    format_type: "odbc" (for pyodbc) or "url" (for ConnectorX/SQLAlchemy)
-    """
+def _get_erp_credentials() -> dict:
+    """Get ERP credentials from the current company context."""
     from app.core.context import company_context
     company = company_context.get()
-    
     if not company:
         raise ValueError("Contexto de empresa não encontrado. Não é possível conectar ao ERP.")
+    return {
+        "server": company.get("erp_server"),
+        "database": company.get("erp_database"),
+        "user": company.get("erp_user"),
+        "password": company.get("erp_password"),
+    }
 
-    server = company.get("erp_server")
-    database = company.get("erp_database")
-    user = company.get("erp_user")
-    password = company.get("erp_password")
-    driver = company.get("erp_driver", "ODBC Driver 17 for SQL Server")
 
-    password_encoded = quote_plus(password)
-    driver_encoded = quote_plus(driver)
-    
-    trust_cert = "TrustServerCertificate=yes;" if "ODBC Driver" in driver else ""
-    trust_cert_url = "&TrustServerCertificate=yes" if "ODBC Driver" in driver else ""
-    
+def _get_erp_connection_string(format_type: str = "odbc") -> str:
+    """Build SQL Server connection string from the current company context."""
+    creds = _get_erp_credentials()
+    password_encoded = quote_plus(creds["password"])
     if format_type == "url":
-        return (
-            f"mssql://{user}:{password_encoded}@"
-            f"{server}/{database}?"
-            f"driver={driver_encoded}{trust_cert_url}"
-        )
-    else:
-        return (
-            f"DRIVER={{{driver}}};"
-            f"SERVER={server};"
-            f"DATABASE={database};"
-            f"UID={user};"
-            f"PWD={password};"
-            f"{trust_cert}"
-        )
+        return f"mssql+pymssql://{creds['user']}:{password_encoded}@{creds['server']}/{creds['database']}"
+    return (
+        f"DRIVER={{ODBC Driver 17 for SQL Server}};SERVER={creds['server']};"
+        f"DATABASE={creds['database']};UID={creds['user']};PWD={creds['password']};TrustServerCertificate=yes;"
+    )
 
 
 
 def read_erp_polars(query: str) -> pl.DataFrame:
     """
     Execute a read-only query against the ERP SQL Server database.
-    Returns data directly as a Polars DataFrame.
-    
-    Uses pyodbc (reliable on Windows) and converts to Polars.
-    
-    Args:
-        query: SQL SELECT statement
-        
-    Returns:
-        pl.DataFrame with query results
-        
-    Example:
-        df = read_erp_polars("SELECT * FROM VW_ESTOQUE WHERE Estoque > 0")
-        total = df["Estoque"].sum()
+    Uses pymssql (pure Python, works on Linux/Render without ODBC drivers).
     """
-    import pyodbc
-    
-    # Build ODBC connection string
-    conn_str = _get_erp_connection_string(format_type="odbc")
-    
+    import pymssql
+
+    creds = _get_erp_credentials()
     try:
-        # Connect and execute query
-        # timeout=10 sets the login timeout to 10 seconds
-        conn = pyodbc.connect(conn_str, timeout=10)
-        cursor = conn.cursor()
+        conn = pymssql.connect(
+            server=creds["server"],
+            user=creds["user"],
+            password=creds["password"],
+            database=creds["database"],
+            login_timeout=15,
+            timeout=60,
+        )
+        cursor = conn.cursor(as_dict=True)
         cursor.execute(query)
-        
-        # Get column names
-        columns = [column[0] for column in cursor.description]
-        
-        # Fetch all rows
         rows = cursor.fetchall()
-        
-        # Convert to Polars DataFrame
-        if rows:
-            data = {col: [row[i] for row in rows] for i, col in enumerate(columns)}
-            df = pl.DataFrame(data)
-        else:
-            df = pl.DataFrame()
-        
         cursor.close()
         conn.close()
-        
-        return df
-        
+        return pl.DataFrame(rows) if rows else pl.DataFrame()
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
         return pl.DataFrame()
+
 
 
 def read_erp_polars_partitioned(
