@@ -333,7 +333,7 @@ export default function QuickSimulatorPage() {
                                     </Popover>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-3 gap-3">
                                     <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm transition-all hover:border-blue-100">
                                         <p className="text-[9px] text-slate-400 uppercase font-bold mb-1 flex items-center gap-1">
                                             <Package className="w-2.5 h-2.5" /> Vol. Vendido
@@ -346,6 +346,18 @@ export default function QuickSimulatorPage() {
                                             </p>
                                         )}
                                     </div>
+                                    <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm transition-all hover:border-blue-100">
+                                        <p className="text-[9px] text-slate-400 uppercase font-bold mb-1 flex items-center gap-1">
+                                            <ArrowUpRight className="w-2.5 h-2.5" /> Ticket Médio
+                                        </p>
+                                        {isLoadingSales ? (
+                                            <div className="h-5 w-12 animate-pulse bg-slate-100 rounded" />
+                                        ) : (
+                                            <p className="font-black text-slate-800 text-base">
+                                                R$ {(salesData?.volume && salesData.volume > 0 ? (salesData.revenue / salesData.volume) : 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </p>
+                                        )}
+                                    </div>
                                     <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm transition-all hover:border-emerald-100">
                                         <p className="text-[9px] text-slate-400 uppercase font-bold mb-1 flex items-center gap-1">
                                             <TrendingUp className="w-2.5 h-2.5" /> Receita
@@ -353,7 +365,7 @@ export default function QuickSimulatorPage() {
                                         {isLoadingSales ? (
                                             <div className="h-5 w-20 animate-pulse bg-slate-100 rounded" />
                                         ) : (
-                                            <p className="font-black text-slate-800 text-base">
+                                            <p className="font-black text-slate-800 text-base text-emerald-600">
                                                 R$ {salesData?.revenue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </p>
                                         )}
