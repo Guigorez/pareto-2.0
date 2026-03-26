@@ -10,7 +10,10 @@ Authentication: Header `X-Cron-Secret: <CRON_SECRET env var>`
 
 import os
 from fastapi import APIRouter, Header, HTTPException, BackgroundTasks
-from typing import Optional
+from typing import Optional, List, Dict, Any
+from app.core.database import read_erp_polars, get_async_session
+from sqlalchemy import text
+from app.core.context import company_context
 
 router = APIRouter()
 
@@ -115,5 +118,24 @@ async def sync_status(
     """
     _require_cron_secret(x_cron_secret)
 
-    from app.core.sync_engine import get_sync_status
-    return await get_sync_status()
+
+@router.get("/diag/erp-sales")
+async def diag_erp_sales(
+    target_date: str,
+    company_id: int = 2
+):
+    # TEMPORARY DIAGNOSTIC
+    async for db in get_async_session():
+        res = await db.execute(text("SELECT * FROM companies WHERE id = :cid"), {"cid": company_id})
+        row = res.fetchone()
+        if row:
+            company = dict(row._mapping)
+        break
+    
+    token = company_context.set(company)
+    try:
+        query = f"SELECT PEDIDO, SEUPEDIDO, INTEGRACAO, DTAPROVACAO, DATA, STATUS, POSICAO FROM dbo.PEDIDO_MATERIAIS_CLIENTE WHERE CAST(COALESCE(DTAPROVACAO, DATA) as DATE) = '{target_date}'"
+        df = read_erp_polars(query)
+        return df.to_dicts()
+    finally:
+        company_context.reset(token)
