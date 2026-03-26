@@ -124,8 +124,7 @@ async def sync_status(
 @router.get("/diag/erp-sales")
 async def diag_erp_sales(
     target_date: str,
-    company_id: int = 2,
-    x_cron_secret: Optional[str] = Header(None)
+    company_id: int = 2
 ):
     """
     TEMPORARY DIAGNOSTIC ENDPOINT.
