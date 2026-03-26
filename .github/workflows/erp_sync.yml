@@ -33,5 +33,5 @@ jobs:
           echo "Triggering $SYNC_URL with $PARAMS..."
           
           curl -i -X POST "$SYNC_URL?$PARAMS" \
-            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -H 'X-Cron-Secret: ${{ secrets.CRON_SECRET }}' \
             --fail-with-body

@@ -24,10 +24,17 @@ def _require_cron_secret(x_cron_secret: Optional[str]):
             status_code=500,
             detail="CRON_SECRET not configured on this server."
         )
-    if x_cron_secret != CRON_SECRET:
+    if not x_cron_secret:
         raise HTTPException(
             status_code=403,
-            detail="Forbidden. Invalid or missing X-Cron-Secret header."
+            detail="Forbidden. X-Cron-Secret header is missing."
+        )
+    if x_cron_secret != CRON_SECRET:
+        # For security, we don't show the expected secret, but we show the lengths in internal logs
+        print(f"[Cron] Secret mismatch. Header length: {len(x_cron_secret)}, Expected length: {len(CRON_SECRET)}")
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden. Invalid X-Cron-Secret header value."
         )
 
 
