@@ -27,7 +27,7 @@ services:
         sync: false
 
   # ─── Cron Jobs ────────────────────────────────────────────────────────────────
-  # Times are UTC. BRT (UTC-3): 08:00=11:00, 14:00=17:00, 17:30=20:30, 23:59=02:59
+  # Usando a URL específica detectada: https://pareto-backend-3c4k.onrender.com
 
   - type: cron
     name: sync-sales-morning
@@ -40,7 +40,7 @@ services:
       python -c "
       import httpx, os;
       r = httpx.post(
-        'https://pareto-backend.onrender.com/api/v1/cron/sync/sales',
+        'https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/sales',
         params={'sync_type': 'delta'},
         headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
         timeout=300
@@ -62,7 +62,7 @@ services:
       python -c "
       import httpx, os;
       r = httpx.post(
-        'https://pareto-backend.onrender.com/api/v1/cron/sync/sales',
+        'https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/sales',
         params={'sync_type': 'delta'},
         headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
         timeout=300
@@ -84,7 +84,7 @@ services:
       python -c "
       import httpx, os;
       r = httpx.post(
-        'https://pareto-backend.onrender.com/api/v1/cron/sync/sales',
+        'https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/sales',
         params={'sync_type': 'delta'},
         headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
         timeout=300
@@ -106,7 +106,7 @@ services:
       python -c "
       import httpx, os;
       r = httpx.post(
-        'https://pareto-backend.onrender.com/api/v1/cron/sync/sales',
+        'https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/sales',
         params={'sync_type': 'full'},
         headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
         timeout=300
@@ -128,7 +128,7 @@ services:
       python -c "
       import httpx, os;
       r = httpx.post(
-        'https://pareto-backend.onrender.com/api/v1/cron/sync/inventory',
+        'https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/inventory',
         headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
         timeout=300
       );
@@ -149,7 +149,7 @@ services:
       python -c "
       import httpx, os;
       r = httpx.post(
-        'https://pareto-backend.onrender.com/api/v1/cron/sync/resync',
+        'https://pareto-backend-3c4k.onrender.com/api/v1/cron/sync/resync',
         headers={'X-Cron-Secret': os.environ['CRON_SECRET']},
         timeout=600
       );
