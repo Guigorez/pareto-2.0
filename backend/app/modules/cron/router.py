@@ -10,10 +10,7 @@ Authentication: Header `X-Cron-Secret: <CRON_SECRET env var>`
 
 import os
 from fastapi import APIRouter, Header, HTTPException, BackgroundTasks
-from typing import Optional, List, Dict, Any
-from app.core.database import read_erp_polars, get_async_session
-from sqlalchemy import text
-from app.core.context import company_context
+from typing import Optional
 
 router = APIRouter()
 
@@ -120,70 +117,3 @@ async def sync_status(
 
     from app.core.sync_engine import get_sync_status
     return await get_sync_status()
-
-@router.get("/diag/erp-sales")
-async def diag_erp_sales(
-    target_date: str,
-    company_id: int = 2
-):
-    """
-    TEMPORARY DIAGNOSTIC ENDPOINT.
-    Queries the ERP directly for a specific date and returns ALL records.
-    Used to find discrepancies like missing orders or status filters.
-    """
-    # _require_cron_secret(x_cron_secret)  # TEMPORARILY DISABLED
-    
-    # 1. Fetch Company Credentials
-    company = None
-    async for db in get_async_session():
-        res = await db.execute(text("SELECT * FROM companies WHERE id = :cid"), {"cid": company_id})
-        row = res.fetchone()
-        if row:
-            company = dict(row._mapping)
-        break
-    
-    if not company:
-        raise HTTPException(status_code=404, detail=f"Company {company_id} not found.")
-
-    # 2. Set Context and Query ERP
-    token = company_context.set(company)
-    try:
-        # Full query, no status filters
-        query = f"""
-        SELECT 
-            p.PEDIDO as erp_order_id, 
-            p.DTAPROVACAO, p.DATA, p.STATUS, p.POSICAO, p.POSICAO_API, p.DTCANCELAMENTO, p.ETAPA,
-            COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
-            totals.total_value
-        FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
-        LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
-        OUTER APPLY (
-            SELECT SUM(i2.QUANT * i2.VLR_UNIT) as total_value
-            FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i2 WITH (NOLOCK)
-            WHERE i2.PEDIDO = p.PEDIDO
-        ) totals
-        WHERE CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) = '{target_date}'
-        """
-        df = read_erp_polars(query)
-        
-        # 3. Check what Pareto would filter
-        results = []
-        for r in df.to_dicts():
-            is_cancelled = (
-                'CANCEL' in str(r['POSICAO'] or '').upper() or
-                str(r['STATUS'] or '') in ['Refunded', 'CANCELED', 'CANCELLED', 'RETURNED', 'NotFound', 'TO_CONFIRM'] or
-                str(r['POSICAO_API'] or '') in ['CANCELLED', 'REFUNDED'] or
-                r['DTCANCELAMENTO'] is not None or
-                str(r['ETAPA'] or '') == 'C'
-            )
-            r['is_filtered_out'] = is_cancelled
-            results.append(r)
-            
-        return {
-            "target_date": target_date,
-            "company": company['name'],
-            "total_erp_records": len(results),
-            "records": results
-        }
-    finally:
-        company_context.reset(token)
