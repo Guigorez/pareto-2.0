@@ -17,9 +17,9 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     // Se estiver carregando a sessão, mostra um loader bonito
     if (isLoading) {
         return (
-            <div className="h-screen w-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+            <div className="h-screen w-screen flex items-center justify-center bg-background">
                 <div className="flex flex-col items-center gap-4">
-                    <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+                    <div className="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin" />
                     <p className="text-sm font-medium text-slate-500 animate-pulse">Carregando ambiente...</p>
                 </div>
             </div>
@@ -40,17 +40,28 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     const hasSecondaryHeader = pathname !== '/sales/ads' && pathname !== '/sales/simulator';
 
     return (
-        <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div className="flex min-h-screen bg-white">
             <Sidebar />
             <MobileSidebar />
+            <div
+                className={cn(
+                    "pointer-events-none fixed z-20 hidden w-px bg-[#ececf1] md:block",
+                    // Starts where the header's left border becomes straight,
+                    // so divider + header read as one continuous element.
+                    "top-[30px]",
+                    isCollapsed ? "left-[108px]" : "left-[284px]",
+                    "bottom-0"
+                )}
+                aria-hidden="true"
+            />
             <div className={cn(
                 "flex-1 flex flex-col transition-all duration-300",
-                hasSecondaryHeader ? "pt-[120px]" : "pt-16",
-                isCollapsed ? "md:ml-20" : "md:ml-[280px]"
+                hasSecondaryHeader ? "pt-[124px]" : "pt-[78px]",
+                isCollapsed ? "md:ml-24" : "md:ml-[272px]"
             )}>
                 <Header />
                 <SecondaryHeader />
-                <main className={cn("flex-1", isFullWidth ? "p-0" : "p-4 md:p-8")}>
+                <main className={cn("flex-1", isFullWidth ? "p-0" : "px-4 pb-6 md:px-4 md:pb-8")}>
                     <div className={cn("mx-auto", isFullWidth ? "min-w-full" : "max-w-7xl")}>
                         {children}
                     </div>

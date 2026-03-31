@@ -1,36 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Cookies from "js-cookie";
 import api from "@/services/api";
+import {
+  BarChart2,
+  Calculator,
+  CheckSquare,
+  Database,
+  Handshake,
+  LayoutGrid,
+  Megaphone,
+  Network,
+  Package,
+  PieChart,
+  RotateCcw,
+  Store,
+  TrendingUp,
+  Trophy,
+  Users,
+  Wallet,
+  Zap,
+  ArrowDownRight,
+} from "lucide-react";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import { useUserContext } from "@/context/UserContext";
-import {
-  ShoppingCart,
-  RotateCcw,
-  Target,
-  Zap,
-  Package,
-  Search,
-  DollarSign,
-  PieChart,
-  ArrowDownRight,
-  ArrowUpRight,
-  Tags,
-  Calculator,
-  Megaphone,
-  Network,
-  Presentation,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/providers/SidebarProvider";
 import {
@@ -39,64 +40,75 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-const menuGroups = [
+const baseNavGroups = [
   {
-    title: "GESTÃO",
+    category: null,
     items: [
-      {
-        label: "Reunião Mensal",
-        href: "/reuniao",
-        icon: Presentation,
-        badge: "NEW",
-      },
+      { label: "Home", href: "/home", icon: LayoutGrid },
+      { label: "Tarefas", href: "/tasks", icon: CheckSquare },
     ],
   },
   {
-    title: "COMERCIAL",
+    category: "Vendas",
     items: [
-      { label: "Vendas", href: "/sales", icon: ShoppingCart },
-      { label: "Reembolsos", href: "/sales/refunds", icon: RotateCcw },
-      { label: "Metas", href: "/sales/goals", icon: Target },
+      { label: "Vendas", href: "/sales", icon: Handshake },
+      { label: "Metas", href: "/sales/goals", icon: BarChart2 },
       { label: "Simulador DRE", href: "/sales/simulator", icon: Calculator },
-      {
-        label: "Meta Rápida",
-        href: "/sales/quick-goal",
-        icon: Zap,
-        badge: "NEW",
-      },
-      { label: "Estoque (WMS)", href: "/sales/inventory", icon: Package },
-      {
-        label: "Concorrência",
-        href: "/sales/competition",
-        icon: Search,
-        badge: "WORK",
-      },
+      { label: "Meta rapida", href: "/sales/quick-goal", icon: Zap },
+      { label: "Estoque", href: "/sales/inventory", icon: Package },
+      { label: "Competicao", href: "/sales/competition", icon: Trophy },
+      { label: "Devolucoes", href: "/sales/refunds", icon: RotateCcw },
       { label: "ADS", href: "/sales/ads", icon: Megaphone },
+      { label: "Previsao de demanda", href: "/sales/forecast", icon: TrendingUp },
     ],
   },
   {
-    title: "LOGÍSTICA",
-    items: [
-      { label: "Importação", href: "/purchases", icon: Package, badge: "BETA" },
-    ],
+    category: "Compras",
+    items: [{ label: "Importacao", href: "/purchases", icon: Package }],
   },
   {
-    title: "FINANCEIRO",
+    category: "Financeiro",
     items: [
       { label: "Dashboard", href: "/finance", icon: PieChart },
-      { label: "Lançamentos", href: "/finance/postings", icon: DollarSign },
+      { label: "DRE (P&L)", href: "/finance/dre", icon: ArrowDownRight },
+      { label: "Lancamentos", href: "/finance/postings", icon: Wallet },
+      { label: "Marketplaces", href: "/finance/marketplace", icon: Store },
     ],
   },
+  {
+    category: "Gestao",
+    items: [{ label: "Reuniao mensal", href: "/reuniao", icon: Users }],
+  },
 ];
+
+const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
+const BETA_ALLOWED_ROUTES = [
+  "/home",
+  "/sales",
+  "/sales/simulator",
+  "/sales/quick-goal",
+  "/sales/inventory",
+  "/finance",
+  "/finance/dre",
+  "/finance/postings",
+  "/finance/marketplace",
+  "/reuniao",
+];
+
+const navGroups = IS_BETA
+  ? baseNavGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => BETA_ALLOWED_ROUTES.includes(item.href)),
+      }))
+      .filter((group) => group.items.length > 0)
+  : baseNavGroups;
 
 export function MobileSidebar() {
   const pathname = usePathname();
   const { isMobileOpen, setMobileOpen } = useSidebar();
   const { currentUser } = useUserContext();
-
-  // --- Company Switcher State ---
   const [companies, setCompanies] = useState<any[]>([]);
   const [activeCompanySlug, setActiveCompanySlug] = useState<string>("");
 
@@ -105,28 +117,29 @@ export function MobileSidebar() {
 
     const fetchCompanies = async () => {
       try {
-        const res = await api.get("/auth/me/companies");
-        const fetchedCompanies = res.data;
+        const response = await api.get("/auth/me/companies");
+        const fetchedCompanies = response.data;
         setCompanies(fetchedCompanies);
 
         let currentSlug = Cookies.get("pareto_company_slug");
         if (!currentSlug && fetchedCompanies.length > 0) {
           const defaultCompany =
-            fetchedCompanies.find((c: any) => c.is_default) ||
-            fetchedCompanies[0];
+            fetchedCompanies.find((company: any) => company.is_default) || fetchedCompanies[0];
           currentSlug = defaultCompany.slug;
           if (currentSlug) {
             Cookies.set("pareto_company_slug", currentSlug);
             window.location.reload();
           }
         }
+
         if (currentSlug) {
           setActiveCompanySlug(currentSlug);
         }
-      } catch (err) {
-        console.error("Failed to fetch companies", err);
+      } catch (error) {
+        console.error("Failed to fetch companies", error);
       }
     };
+
     fetchCompanies();
   }, [currentUser]);
 
@@ -136,168 +149,103 @@ export function MobileSidebar() {
     window.location.reload();
   };
 
-  const activeCompany = companies.find((c) => c.slug === activeCompanySlug);
+  const activeCompany = companies.find((company) => company.slug === activeCompanySlug);
 
   const isActive = (href: string) => {
-    if (href === "/sales") {
-      return (
-        pathname.startsWith("/sales") &&
-        ![
-          "/sales/refunds",
-          "/sales/goals",
-          "/sales/inventory",
-          "/sales/competition",
-        ].some((p) => pathname.includes(p))
-      );
-    }
-    return pathname.includes(href);
+    if (href === "/home") return pathname === "/" || pathname === "/home";
+    if (href === "/sales") return pathname === "/sales";
+    return pathname.startsWith(href);
   };
 
   return (
     <Sheet open={isMobileOpen} onOpenChange={setMobileOpen}>
       <SheetContent
         side="left"
-        className="w-[85vw] sm:w-[350px] p-0 flex flex-col bg-sidebar border-r border-border"
+        className="w-[88vw] border-r-0 bg-transparent p-3 shadow-none sm:w-[360px]"
       >
-        <SheetHeader className="h-16 flex items-center justify-between border-b border-slate-100 dark:border-slate-700 px-6">
-          <SheetTitle className="text-xl font-bold tracking-tight text-foreground shadow-sm">
-            ANIMO
-          </SheetTitle>
-        </SheetHeader>
-
-        {/* Company Switcher for Mobile - Rounded-Full style */}
-        <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700">
-          <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
-            <SelectTrigger className="w-full bg-white dark:bg-slate-900 border-2 border-blue-400 dark:border-blue-600 rounded-full px-3 h-10 flex items-center justify-between group hover:border-blue-500 dark:hover:border-blue-500 transition-colors focus:ring-0 focus:ring-offset-0 focus:border-blue-600 shadow-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 bg-slate-100 dark:bg-slate-800 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-400 shrink-0">
-                  <Network className="h-3.5 w-3.5" />
+        <div className="flex h-full flex-col rounded-[28px] border border-[#e4e4e8] bg-[#f2f2f4] shadow-[0_18px_50px_rgba(15,23,42,0.04)]">
+          <SheetHeader className="px-5 pb-0 pt-5 text-left">
+            <SheetTitle className="flex items-center gap-3 text-slate-700">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#dedee3] text-slate-700">
+                <div className="flex items-center gap-1">
+                  <span className="block h-4 w-4 rounded-full bg-white/90" />
+                  <span className="-ml-2 block h-4 w-4 rounded-full bg-white/65" />
                 </div>
-                <span className="text-sm font-semibold text-blue-700 dark:text-blue-400 truncate">
-                  {activeCompany
-                    ? activeCompany.trading_name || activeCompany.name
-                    : "Carregando..."}
-                </span>
               </div>
-            </SelectTrigger>
-            <SelectContent
-              position="popper"
-              sideOffset={4}
-              className="w-[80vw] rounded-xl border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden z-[200]"
-            >
-              {companies.map((company) => (
-                <SelectItem
-                  key={company.id}
-                  value={company.slug}
-                  className="py-2.5 rounded-lg focus:bg-slate-50 dark:focus:bg-slate-800 cursor-pointer"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-blue-600 dark:text-blue-400">
-                      <Network className="h-4 w-4" />
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">Pareto OS</div>
+                <div className="text-2xl font-semibold leading-none">Pareto</div>
+              </div>
+            </SheetTitle>
+          </SheetHeader>
+
+          <div className="px-4 pt-4">
+            <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
+              <SelectTrigger className="h-12 rounded-2xl border border-[#e1e1e6] bg-[#f9f9f9] px-4 shadow-sm focus:ring-0">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#ececf0] text-slate-500">
+                    <Network className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 text-left">
+                    <div className="truncate text-[11px] uppercase tracking-[0.18em] text-slate-400">
+                      Workspace
                     </div>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-slate-900 dark:text-white leading-none mb-1">
-                        {company.trading_name || company.name}
-                      </span>
-                      <span className="text-[10px] text-slate-500 font-medium leading-none">
-                        {company.slug}
-                      </span>
+                    <div className="truncate text-sm font-medium text-slate-700">
+                      {activeCompany ? activeCompany.trading_name || activeCompany.name : "Carregando..."}
                     </div>
                   </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+                </div>
+              </SelectTrigger>
 
-        <div className="flex-1 overflow-y-auto py-6 px-4 space-y-6">
-          {menuGroups.map((group, groupIndex) => (
-            <div key={groupIndex}>
-              {group.title && (
-                <h3 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {group.title}
-                </h3>
-              )}
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const active = isActive(item.href);
+              <SelectContent className="rounded-2xl border-slate-200 bg-white p-1 shadow-xl">
+                {companies.map((company) => (
+                  <SelectItem key={company.id} value={company.slug} className="rounded-xl py-3 focus:bg-slate-50">
+                    {company.trading_name || company.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        "flex items-center justify-between rounded-md py-3 px-3 transition-colors",
-                        active
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <item.icon
+          <div className="flex-1 overflow-y-auto px-4 py-5">
+            <div className="space-y-5">
+              {navGroups.map((group, groupIndex) => (
+                <div key={groupIndex} className="space-y-1.5">
+                  {group.category && (
+                    <h3 className="px-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                      {group.category}
+                    </h3>
+                  )}
+
+                  <div className="space-y-1">
+                    {group.items.map((item) => {
+                      const active = isActive(item.href);
+
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setMobileOpen(false)}
                           className={cn(
-                            "h-5 w-5",
+                            "flex items-center gap-3 rounded-2xl px-3 py-3 text-[14px] font-medium transition-all",
                             active
-                              ? "text-primary-foreground"
-                              : "text-muted-foreground",
-                          )}
-                        />
-                        <span className="font-medium text-sm">
-                          {item.label}
-                        </span>
-                      </div>
-                      {item.badge && (
-                        <Badge
-                          variant="secondary"
-                          className={cn(
-                            "h-5 px-1.5 text-[10px] font-semibold tracking-wide",
-                            item.badge === "NEW"
-                              ? "bg-blue-500/20 text-blue-400"
-                              : "bg-red-500/20 text-red-400",
+                              ? "bg-[#f9f9f9] text-slate-900 shadow-[0_8px_22px_rgba(15,23,42,0.04)]"
+                              : "text-slate-500 hover:bg-[#f9f9f9] hover:text-slate-700"
                           )}
                         >
-                          {item.badge}
-                        </Badge>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="border-t border-border p-4 bg-sidebar">
-          <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
-            <SelectTrigger className="w-full bg-sidebar border border-border hover:bg-muted transition-colors rounded-md p-2 h-auto focus:ring-0 focus:ring-offset-0">
-              <div className="flex items-center gap-3">
-                <Avatar className="h-10 w-10 border border-border">
-                  <AvatarImage src="" alt="Empresa" />
-                  <AvatarFallback className="bg-primary/10 text-primary">
-                    AN
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex flex-col items-start">
-                  <span className="text-sm font-medium text-foreground">
-                    {activeCompany
-                      ? activeCompany.trading_name || activeCompany.name
-                      : "Carregando..."}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Trocar Empresa
-                  </span>
+                          <item.icon
+                            className={cn("h-[17px] w-[17px]", active ? "text-slate-700" : "text-slate-400")}
+                            strokeWidth={1.75}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            </SelectTrigger>
-            <SelectContent side="top">
-              {companies.map((company) => (
-                <SelectItem key={company.id} value={company.slug}>
-                  {company.trading_name || company.name}
-                </SelectItem>
               ))}
-            </SelectContent>
-          </Select>
+            </div>
+          </div>
         </div>
       </SheetContent>
     </Sheet>

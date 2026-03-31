@@ -174,19 +174,19 @@ export function SecondaryHeader() {
 
         return (
             <div className={cn(
-                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-6 transition-all duration-300 left-0",
-                isCollapsed ? "md:left-20" : "md:left-[280px]"
+                "fixed top-[4.75rem] right-4 z-20 h-12 rounded-[22px] border border-[#e4e4e8] bg-[#f9f9f9] px-6 shadow-[0_10px_26px_rgba(15,23,42,0.03)] backdrop-blur-xl transition-all duration-300 left-4",
+                isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
             )}>
-                <div className="flex items-center gap-8 h-full overflow-x-auto no-scrollbar w-full">
+                <div className="flex items-center gap-2 h-full overflow-x-auto no-scrollbar w-full">
                     {OPERATION_TABS.map((tab) => (
                         <button
                             key={tab.id}
                             onClick={() => handleOperationTabChange(tab.id)}
                             className={cn(
-                                "h-full px-1 text-sm font-medium transition-all duration-200 relative",
+                                "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap",
                                 planningTab === tab.id
-                                    ? "text-blue-600 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-blue-600"
-                                    : "text-slate-400 hover:text-slate-600"
+                                    ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                    : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                             )}
                         >
                             {tab.label}
@@ -224,29 +224,27 @@ export function SecondaryHeader() {
 
         return (
             <div className={cn(
-                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-6 transition-all duration-300 left-0",
-                isCollapsed ? "md:left-20" : "md:left-[280px]"
+                "fixed top-[4.75rem] right-4 z-20 h-12 rounded-[22px] border border-[#e4e4e8] bg-[#f9f9f9] px-6 shadow-[0_10px_26px_rgba(15,23,42,0.03)] backdrop-blur-xl transition-all duration-300 left-4",
+                isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
             )}>
-                <div className="flex items-center gap-8 h-full">
-                    <div className="flex items-center gap-6 h-full">
-                        {PURCHASES_TABS.map((tab) => {
-                            const isActive = tab.href === pathname;
-                            return (
-                                <button
-                                    key={tab.id}
-                                    onClick={() => router.push(tab.href)}
-                                    className={cn(
-                                        "h-full px-1 text-sm font-medium transition-all duration-200 relative",
-                                        isActive
-                                            ? "text-blue-600 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-blue-600"
-                                            : "text-slate-400 hover:text-slate-600"
-                                    )}
-                                >
-                                    {tab.label}
-                                </button>
-                            );
-                        })}
-                    </div>
+                <div className="flex items-center gap-2 h-full">
+                    {PURCHASES_TABS.map((tab) => {
+                        const isActive = tab.href === pathname;
+                        return (
+                            <button
+                                key={tab.id}
+                                onClick={() => router.push(tab.href)}
+                                className={cn(
+                                    "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap",
+                                    isActive
+                                        ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                        : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
+                                )}
+                            >
+                                {tab.label}
+                            </button>
+                        );
+                    })}
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -275,24 +273,24 @@ export function SecondaryHeader() {
 
         return (
             <div className={cn(
-                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
-                isCollapsed ? "md:left-20" : "md:left-[280px]"
+                "fixed top-[4.75rem] right-4 z-20 h-12 rounded-[22px] border border-[#e4e4e8] bg-[#f9f9f9] px-6 shadow-[0_10px_26px_rgba(15,23,42,0.03)] backdrop-blur-xl transition-all duration-300 left-4",
+                isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
             )}>
                 {isSettings && (
-                    <div className="flex items-center h-full px-4 overflow-x-auto no-scrollbar">
-                        <div className="flex items-center gap-1 h-full">
+                    <div className="flex items-center h-full overflow-x-auto no-scrollbar">
+                        <div className="flex items-center gap-2 h-full">
                             {SETTINGS_TABS.map((tab) => (
                                 <button
                                     key={tab.id}
                                     onClick={() => handleTabChange(tab.id)}
                                     className={cn(
-                                        "h-full px-4 text-sm font-medium transition-all duration-200 relative flex items-center gap-2 whitespace-nowrap",
+                                        "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap flex items-center gap-2",
                                         currentTab === tab.id
-                                            ? "text-primary after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
-                                            : "text-slate-500 hover:text-slate-700 hover:bg-slate-50/50"
+                                            ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                            : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                                     )}
                                 >
-                                    <tab.icon className={cn("h-4 w-4", currentTab === tab.id ? "text-primary" : "text-slate-400")} />
+                                    <tab.icon className={cn("h-4 w-4", currentTab === tab.id ? "text-indigo-900" : "text-slate-400")} />
                                     {tab.label}
                                 </button>
                             ))}
@@ -310,20 +308,20 @@ export function SecondaryHeader() {
 
         return (
             <div className={cn(
-                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
-                isCollapsed ? "md:left-20" : "md:left-[280px]"
+                "fixed top-[4.75rem] right-4 z-20 h-12 rounded-[22px] border border-[#e4e4e8] bg-[#f9f9f9] px-6 shadow-[0_10px_26px_rgba(15,23,42,0.03)] backdrop-blur-xl transition-all duration-300 left-4",
+                isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
             )}>
                 <div className="flex items-center gap-8 h-full">
-                    <div className="h-full flex items-center gap-8">
+                    <div className="h-full flex items-center gap-2">
                         {isSales ? (
                             <>
                                 <button
                                     onClick={() => handleTabChange('operacao')}
                                     className={cn(
-                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap",
                                         currentActiveTab === 'operacao'
-                                            ? "text-primary border-b-2 border-primary"
-                                            : "text-slate-400 hover:text-slate-600"
+                                            ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                            : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                                     )}
                                 >
                                     Operacional
@@ -331,10 +329,10 @@ export function SecondaryHeader() {
                                 <button
                                     onClick={() => handleTabChange('estrategia')}
                                     className={cn(
-                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap",
                                         currentActiveTab === 'estrategia'
-                                            ? "text-primary border-b-2 border-primary"
-                                            : "text-slate-400 hover:text-slate-600"
+                                            ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                            : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                                     )}
                                 >
                                     Estratégico
@@ -342,10 +340,10 @@ export function SecondaryHeader() {
                                 <button
                                     onClick={() => handleTabChange('buyer')}
                                     className={cn(
-                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap",
                                         currentActiveTab === 'buyer'
-                                            ? "text-primary border-b-2 border-primary"
-                                            : "text-slate-400 hover:text-slate-600"
+                                            ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                            : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                                     )}
                                 >
                                     Perfil do Comprador
@@ -356,10 +354,10 @@ export function SecondaryHeader() {
                                 <button
                                     onClick={() => handleTabChange('catalog')}
                                     className={cn(
-                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap",
                                         currentActiveTab === 'catalog'
-                                            ? "text-primary border-b-2 border-primary"
-                                            : "text-slate-400 hover:text-slate-600"
+                                            ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                            : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                                     )}
                                 >
                                     Catálogo
@@ -367,10 +365,10 @@ export function SecondaryHeader() {
                                 <button
                                     onClick={() => handleTabChange('analytics')}
                                     className={cn(
-                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap",
                                         currentActiveTab === 'analytics'
-                                            ? "text-primary border-b-2 border-primary"
-                                            : "text-slate-400 hover:text-slate-600"
+                                            ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                            : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                                     )}
                                 >
                                     Analytics
@@ -378,10 +376,10 @@ export function SecondaryHeader() {
                                 <button
                                     onClick={() => handleTabChange('abc-xyz')}
                                     className={cn(
-                                        "h-full px-1 text-sm font-medium transition-all duration-300 relative",
+                                        "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap",
                                         currentActiveTab === 'abc-xyz'
-                                            ? "text-primary border-b-2 border-primary"
-                                            : "text-slate-400 hover:text-slate-600"
+                                            ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                            : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                                     )}
                                 >
                                     ABC/XYZ
@@ -416,18 +414,18 @@ export function SecondaryHeader() {
         const taskScope = searchParams.get('scope') || 'general'
         return (
             <div className={cn(
-                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
-                isCollapsed ? "md:left-20" : "md:left-[280px]"
+                "fixed top-[4.75rem] right-4 z-20 h-12 rounded-[22px] border border-[#e4e4e8] bg-[#f9f9f9] px-6 shadow-[0_10px_26px_rgba(15,23,42,0.03)] backdrop-blur-xl transition-all duration-300 left-4",
+                isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
             )}>
                 <div className="flex items-center gap-8 h-full">
-                    <div className="h-full flex items-center gap-8">
+                    <div className="h-full flex items-center gap-2">
                         <button
                             onClick={() => handleTabChange('schedule')}
                             className={cn(
-                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
+                                "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap flex items-center gap-2",
                                 taskTab === 'schedule'
-                                    ? "text-primary border-b-2 border-primary"
-                                    : "text-slate-400 hover:text-slate-600"
+                                    ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                    : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                             )}
                         >
                             <Users className="h-4 w-4" />
@@ -436,10 +434,10 @@ export function SecondaryHeader() {
                         <button
                             onClick={() => handleTabChange('checklist')}
                             className={cn(
-                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
+                                "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap flex items-center gap-2",
                                 taskTab === 'checklist'
-                                    ? "text-primary border-b-2 border-primary"
-                                    : "text-slate-400 hover:text-slate-600"
+                                    ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                    : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                             )}
                         >
                             <span className="h-4 w-4 rounded-full border-2 border-current opacity-50" />
@@ -448,10 +446,10 @@ export function SecondaryHeader() {
                         <button
                             onClick={() => handleTabChange('kanban')}
                             className={cn(
-                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
+                                "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap flex items-center gap-2",
                                 taskTab === 'kanban'
-                                    ? "text-primary border-b-2 border-primary"
-                                    : "text-slate-400 hover:text-slate-600"
+                                    ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                    : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                             )}
                         >
                             <KanbanIcon className="h-4 w-4" />
@@ -460,10 +458,10 @@ export function SecondaryHeader() {
                         <button
                             onClick={() => handleTabChange('timeline')}
                             className={cn(
-                                "h-full px-1 text-sm font-medium transition-all duration-300 relative flex items-center gap-2",
+                                "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap flex items-center gap-2",
                                 taskTab === 'timeline'
-                                    ? "text-primary border-b-2 border-primary"
-                                    : "text-slate-400 hover:text-slate-600"
+                                    ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white shadow-sm"
+                                    : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
                             )}
                         >
                             <TimelineIcon className="h-4 w-4" />
@@ -585,8 +583,8 @@ export function SecondaryHeader() {
 
         return (
             <div className={cn(
-                "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
-                isCollapsed ? "md:left-20" : "md:left-[280px]"
+                "fixed top-[4.75rem] right-4 z-20 h-12 rounded-[22px] border border-[#e4e4e8] bg-[#f9f9f9] px-6 shadow-[0_10px_26px_rgba(15,23,42,0.03)] backdrop-blur-xl transition-all duration-300 left-4",
+                isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
             )}>
                 <div className="flex items-center gap-8 h-full pl-4 overflow-x-auto no-scrollbar">
                     <span className="text-sm font-bold text-[#1e2952] dark:text-blue-400 tracking-widest opacity-80 uppercase">
@@ -679,8 +677,8 @@ export function SecondaryHeader() {
 
     return (
         <div className={cn(
-            "fixed top-16 right-0 z-20 h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between px-2 transition-all duration-300 left-0",
-            isCollapsed ? "md:left-20" : "md:left-[280px]"
+            "fixed top-[4.75rem] right-4 z-20 h-12 rounded-[22px] border border-[#e4e4e8] bg-[#f9f9f9] px-6 shadow-[0_10px_26px_rgba(15,23,42,0.03)] backdrop-blur-xl transition-all duration-300 left-4",
+            isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
         )}>
             {/* Left Actions */}
             <div className="flex items-center gap-3">

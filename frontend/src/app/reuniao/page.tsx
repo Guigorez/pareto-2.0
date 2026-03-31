@@ -79,6 +79,8 @@ type MarginItem = {
   margin_brl: number;
   volume_sold: number;
   category_quadrant: string;
+  avg_cif_cost?: number;
+  avg_sale_price?: number;
 };
 
 type BuyerProfileResponse = {
@@ -120,6 +122,10 @@ type DREComparativeResponse = {
   blocks: Array<{
     result_key: string;
     result_months: DREMonthColumn[];
+    items?: Array<{
+      key: string;
+      months: DREMonthColumn[];
+    }>;
   }>;
 };
 
@@ -142,6 +148,16 @@ type GenderProductRow = {
   unknown_share: number;
 };
 
+type CategoryMonthlyRow = {
+  month_key: string;
+  month_label: string;
+  category: string;
+  revenue: number;
+  quantity: number;
+  margin_brl: number;
+  margin_percent: number;
+};
+
 type MonthlyMeetingData = {
   salesDashboard: SalesDashboardResponse;
   salesList: SalesListItem[];
@@ -152,6 +168,7 @@ type MonthlyMeetingData = {
   dreComparative?: DREComparativeResponse;
   inventory: InventoryAnalyticsResponse;
   genderRows: GenderProductRow[];
+  categoryMonthlyRows: CategoryMonthlyRow[];
   dreUnavailable: boolean;
 };
 
@@ -229,6 +246,18 @@ function findDreResultMonths(
   return block?.result_months ?? [];
 }
 
+function findDreItemMonths(
+  dreComparative: DREComparativeResponse | undefined,
+  key: string,
+) {
+  if (!dreComparative) return [];
+  for (const block of dreComparative.blocks) {
+    const item = block.items?.find((line) => line.key === key);
+    if (item) return item.months ?? [];
+  }
+  return [];
+}
+
 export default function ReuniaoPage() {
   const monthOptions = useMemo(() => buildMonthOptions(), []);
   const [selectedPeriod, setSelectedPeriod] = useState<string>(
@@ -245,7 +274,7 @@ export default function ReuniaoPage() {
   const startDate = format(startOfMonth(selectedDate), "yyyy-MM-dd");
   const endDate = format(endOfMonth(selectedDate), "yyyy-MM-dd");
   const historyStartDate = format(
-    startOfMonth(subMonths(selectedDate, 11)),
+    startOfMonth(subMonths(selectedDate, 23)),
     "yyyy-MM-dd",
   );
 
@@ -262,6 +291,7 @@ export default function ReuniaoPage() {
         marginRes,
         buyerRes,
         genderRes,
+        categoryRes,
         dreRes,
         dreComparativeRes,
         inventoryRes,
@@ -287,6 +317,9 @@ export default function ReuniaoPage() {
         }),
         api.get("/sales/analytics/gender-product-marketplace", {
           params: { start_date: startDate, end_date: endDate, top_n: 30 },
+        }),
+        api.get("/sales/analytics/category-monthly", {
+          params: { start_date: historyStartDate, end_date: endDate },
         }),
         api.get("/finance/dre", {
           params: {
@@ -343,6 +376,8 @@ export default function ReuniaoPage() {
         marginAnalysis: marginRes.value.data,
         buyerProfile: buyerRes.value.data,
         genderRows: genderRes.status === "fulfilled" ? genderRes.value.data : [],
+        categoryMonthlyRows:
+          categoryRes.status === "fulfilled" ? categoryRes.value.data : [],
         dre: dreData,
         dreComparative:
           dreComparativeRes.status === "fulfilled"
@@ -428,6 +463,51 @@ export default function ReuniaoPage() {
         date: format(new Date(`${dateKey}T00:00:00`), "dd/MM"),
         value: values.value,
         quantity: values.quantity,
+      }));
+  }, [filteredSalesCurrent]);
+
+  const channelVolumeSeries = useMemo(() => {
+    const grouped = new Map<string, number>();
+    for (const sale of filteredSalesCurrent) {
+      const channel = sale.channel || "Outros";
+      grouped.set(channel, (grouped.get(channel) ?? 0) + Number(sale.items_count ?? 1));
+    }
+    return Array.from(grouped.entries())
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+  }, [filteredSalesCurrent]);
+
+  const topProductsVolumeSeries = useMemo(() => {
+    const grouped = new Map<string, number>();
+    for (const row of data?.genderRows ?? []) {
+      const channelOk =
+        genderChannelFilter === "all" || row.channel === genderChannelFilter;
+      const productOk =
+        genderProductFilter === "all" || row.product_name === genderProductFilter;
+      if (!channelOk || !productOk) continue;
+      grouped.set(
+        row.product_name,
+        (grouped.get(row.product_name) ?? 0) + Number(row.total_qty ?? 0),
+      );
+    }
+    return Array.from(grouped.entries())
+      .map(([product_name, qty]) => ({ product_name, qty }))
+      .sort((a, b) => b.qty - a.qty)
+      .slice(0, 20);
+  }, [data?.genderRows, genderChannelFilter, genderProductFilter]);
+
+  const dailyVolumeSeries = useMemo(() => {
+    const grouped = new Map<string, number>();
+    for (const sale of filteredSalesCurrent) {
+      const day = sale.date?.slice(0, 10);
+      if (!day) continue;
+      grouped.set(day, (grouped.get(day) ?? 0) + Number(sale.items_count ?? 1));
+    }
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([dateKey, qty]) => ({
+        date: format(new Date(`${dateKey}T00:00:00`), "dd/MM"),
+        qty,
       }));
   }, [filteredSalesCurrent]);
 
@@ -706,8 +786,80 @@ export default function ReuniaoPage() {
       .slice(0, 8);
   }, [filteredGenderRows]);
 
+  const productMarketplaceRevenueSeries = useMemo(() => {
+    const grouped = new Map<string, number>();
+    for (const row of filteredGenderRows) {
+      const key = `${row.product_name}@@${row.channel}`;
+      grouped.set(key, (grouped.get(key) ?? 0) + Number(row.revenue ?? 0));
+    }
+    return Array.from(grouped.entries())
+      .map(([key, revenue]) => {
+        const [product, channel] = key.split("@@");
+        return { product, channel, revenue };
+      })
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 15);
+  }, [filteredGenderRows]);
+
+  const ticketIdealMetrics = useMemo(() => {
+    const rows = filteredMarginAnalysis.filter(
+      (row) => Number(row.volume_sold ?? 0) > 0,
+    );
+    const totalQty = rows.reduce((sum, row) => sum + Number(row.volume_sold ?? 0), 0);
+    const totalRevenue = rows.reduce(
+      (sum, row) => sum + Number(row.total_revenue ?? 0),
+      0,
+    );
+    const weightedCost = rows.reduce(
+      (sum, row) =>
+        sum + Number(row.avg_cif_cost ?? 0) * Number(row.volume_sold ?? 0),
+      0,
+    );
+    const ticketReal = totalQty > 0 ? totalRevenue / totalQty : 0;
+    const avgCost = totalQty > 0 ? weightedCost / totalQty : 0;
+    const idealTicket = avgCost * 1.9;
+    return {
+      ticketReal,
+      idealTicket,
+      totalQty,
+      totalRevenue,
+      spread: ticketReal - idealTicket,
+    };
+  }, [filteredMarginAnalysis]);
+
+  const ticketIdealBar = useMemo(
+    () => [
+      { name: "Ticket Real", value: ticketIdealMetrics.ticketReal },
+      { name: "Ticket Ideal", value: ticketIdealMetrics.idealTicket },
+    ],
+    [ticketIdealMetrics],
+  );
+
+  const idealScatterSeries = useMemo(
+    () =>
+      filteredMarginAnalysis
+        .filter((row) => Number(row.volume_sold ?? 0) > 0)
+        .map((row) => {
+          const qty = Number(row.volume_sold ?? 0);
+          const real = Number(row.avg_sale_price ?? 0);
+          const cost = Number(row.avg_cif_cost ?? 0);
+          const ideal = cost * 1.9;
+          return {
+            product: row.product_name,
+            quantity: qty,
+            delta: real - ideal,
+            realTicket: real,
+            idealTicket: ideal,
+            revenue: Number(row.total_revenue ?? 0),
+          };
+        }),
+    [filteredMarginAnalysis],
+  );
+
   const selectedMonthKey = format(selectedDate, "yyyy-MM");
   const previousMonthKey = format(subMonths(selectedDate, 1), "yyyy-MM");
+  const selectedYear = selectedDate.getFullYear();
+  const previousYear = selectedYear - 1;
 
   const selectedMonthData = monthSeries.find((item) => item.monthKey === selectedMonthKey);
   const previousMonthData = monthSeries.find((item) => item.monthKey === previousMonthKey);
@@ -798,6 +950,211 @@ export default function ReuniaoPage() {
         };
       });
   }, [data?.dreComparative]);
+
+  const cmvInvestmentSeries = useMemo(() => {
+    const cmvMonths = findDreItemMonths(data?.dreComparative, "cmv");
+    const feesMonths = findDreItemMonths(data?.dreComparative, "taxas_marketplace");
+    const freightMonths = findDreItemMonths(data?.dreComparative, "frete");
+    const adsMonths = findDreItemMonths(data?.dreComparative, "ads");
+
+    const keys = new Set<string>();
+    cmvMonths.forEach((m) => keys.add(`${m.year}-${m.month}`));
+    feesMonths.forEach((m) => keys.add(`${m.year}-${m.month}`));
+    freightMonths.forEach((m) => keys.add(`${m.year}-${m.month}`));
+    adsMonths.forEach((m) => keys.add(`${m.year}-${m.month}`));
+
+    return Array.from(keys)
+      .sort((a, b) => {
+        const [aYear, aMonth] = a.split("-").map(Number);
+        const [bYear, bMonth] = b.split("-").map(Number);
+        return new Date(aYear, aMonth - 1, 1).getTime() - new Date(bYear, bMonth - 1, 1).getTime();
+      })
+      .map((key) => {
+        const [year, month] = key.split("-").map(Number);
+        const findValue = (arr: DREMonthColumn[]) =>
+          arr.find((m) => m.year === year && m.month === month)?.value ?? 0;
+        return {
+          monthLabel: format(new Date(year, month - 1, 1), "MMM/yy", { locale: ptBR }),
+          cmv: findValue(cmvMonths),
+          taxas: findValue(feesMonths),
+          frete: findValue(freightMonths),
+          ads: findValue(adsMonths),
+        };
+      });
+  }, [data?.dreComparative]);
+
+  const freightTicketMonthlySeries = useMemo(() => {
+    const freightMonths = findDreItemMonths(data?.dreComparative, "frete");
+    const monthByKey = new Map(monthSeries.map((item) => [item.monthKey, item]));
+
+    return monthSeries.map((item) => {
+      const [year, month] = item.monthKey.split("-").map(Number);
+      const freight =
+        freightMonths.find((m) => m.year === year && m.month === month)?.value ?? 0;
+      const ticketWithFreight = item.ticket;
+      const avgFreight = item.orders > 0 ? Math.abs(freight) / item.orders : 0;
+      const ticketWithoutFreight = Math.max(0, ticketWithFreight - avgFreight);
+      const row = monthByKey.get(item.monthKey) ?? item;
+      return {
+        monthLabel: row.monthLabel,
+        ticketWithFreight,
+        ticketWithoutFreight,
+        avgFreight,
+      };
+    });
+  }, [data?.dreComparative, monthSeries]);
+
+  const storeShareSeries = useMemo(() => {
+    const grouped = new Map<
+      string,
+      { totalRevenue: number; storeRevenue: number; marketplaceRevenue: number }
+    >();
+    for (const sale of filteredSalesHistory) {
+      const monthKey = sale.date?.slice(0, 7);
+      if (!monthKey) continue;
+      const channel = (sale.channel || "").toUpperCase();
+      const isStore =
+        channel.includes("ANIMO") ||
+        channel.includes("LOJA") ||
+        channel.includes("SITE");
+      const current = grouped.get(monthKey) ?? {
+        totalRevenue: 0,
+        storeRevenue: 0,
+        marketplaceRevenue: 0,
+      };
+      const value = Number(sale.total_value ?? 0);
+      current.totalRevenue += value;
+      if (isStore) {
+        current.storeRevenue += value;
+      } else {
+        current.marketplaceRevenue += value;
+      }
+      grouped.set(monthKey, current);
+    }
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([monthKey, values]) => ({
+        monthLabel: format(new Date(`${monthKey}-01T00:00:00`), "MMM/yy", {
+          locale: ptBR,
+        }),
+        storeRevenue: values.storeRevenue,
+        marketplaceRevenue: values.marketplaceRevenue,
+        storeShare:
+          values.totalRevenue > 0
+            ? (values.storeRevenue / values.totalRevenue) * 100
+            : 0,
+      }));
+  }, [filteredSalesHistory]);
+
+  const annualRevenueComparisonSeries = useMemo(() => {
+    const grouped = new Map<string, number>();
+    for (const sale of filteredSalesHistory) {
+      const saleDate = new Date(sale.date);
+      if (Number.isNaN(saleDate.getTime())) continue;
+      const key = `${saleDate.getFullYear()}-${saleDate.getMonth() + 1}`;
+      grouped.set(key, (grouped.get(key) ?? 0) + Number(sale.total_value ?? 0));
+    }
+
+    const monthLabels = [
+      "Jan",
+      "Fev",
+      "Mar",
+      "Abr",
+      "Mai",
+      "Jun",
+      "Jul",
+      "Ago",
+      "Set",
+      "Out",
+      "Nov",
+      "Dez",
+    ];
+
+    return Array.from({ length: 12 }).map((_, index) => {
+      const month = index + 1;
+      return {
+        month: monthLabels[index],
+        atual: Number(grouped.get(`${selectedYear}-${month}`) ?? 0),
+        anterior: Number(grouped.get(`${previousYear}-${month}`) ?? 0),
+      };
+    });
+  }, [filteredSalesHistory, selectedYear, previousYear]);
+
+  const annualRevenueYtd = useMemo(() => {
+    const selectedMonthNumber = selectedDate.getMonth() + 1;
+    const values = annualRevenueComparisonSeries.slice(0, selectedMonthNumber);
+    const atual = values.reduce((sum, item) => sum + item.atual, 0);
+    const anterior = values.reduce((sum, item) => sum + item.anterior, 0);
+    const delta = getChangePercent(atual, anterior);
+    return { atual, anterior, delta };
+  }, [annualRevenueComparisonSeries, selectedDate]);
+
+  const filteredCategoryRows = useMemo(
+    () => data?.categoryMonthlyRows ?? [],
+    [data?.categoryMonthlyRows],
+  );
+
+  const activeCategoryKeys = useMemo(() => {
+    const grouped = new Map<string, number>();
+    for (const row of filteredCategoryRows) {
+      grouped.set(
+        row.category,
+        (grouped.get(row.category) ?? 0) + Number(row.revenue ?? 0),
+      );
+    }
+    return Array.from(grouped.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([category]) => category);
+  }, [filteredCategoryRows]);
+
+  const categoryRevenueSeries = useMemo(() => {
+    const grouped = new Map<string, Record<string, number | string>>();
+    for (const row of filteredCategoryRows) {
+      if (!activeCategoryKeys.includes(row.category)) continue;
+      const current = grouped.get(row.month_key) ?? {
+        monthKey: row.month_key,
+        monthLabel: row.month_label,
+      };
+      current[row.category] = Number(row.revenue ?? 0);
+      grouped.set(row.month_key, current);
+    }
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, row]) => row);
+  }, [filteredCategoryRows, activeCategoryKeys]);
+
+  const categoryMarginSeries = useMemo(() => {
+    const grouped = new Map<string, Record<string, number | string>>();
+    for (const row of filteredCategoryRows) {
+      if (!activeCategoryKeys.includes(row.category)) continue;
+      const current = grouped.get(row.month_key) ?? {
+        monthKey: row.month_key,
+        monthLabel: row.month_label,
+      };
+      current[row.category] = Number(row.margin_percent ?? 0);
+      grouped.set(row.month_key, current);
+    }
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, row]) => row);
+  }, [filteredCategoryRows, activeCategoryKeys]);
+
+  const categoryQtySeries = useMemo(() => {
+    const grouped = new Map<string, Record<string, number | string>>();
+    for (const row of filteredCategoryRows) {
+      if (!activeCategoryKeys.includes(row.category)) continue;
+      const current = grouped.get(row.month_key) ?? {
+        monthKey: row.month_key,
+        monthLabel: row.month_label,
+      };
+      current[row.category] = Number(row.quantity ?? 0);
+      grouped.set(row.month_key, current);
+    }
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, row]) => row);
+  }, [filteredCategoryRows, activeCategoryKeys]);
 
   if (isLoading) {
     return (
@@ -912,12 +1269,30 @@ export default function ReuniaoPage() {
           <TabsList className="w-max min-w-full">
             <TabsTrigger value="simplificada">Visualizacao Simplificada</TabsTrigger>
             <TabsTrigger value="volume-local">Volume por Local</TabsTrigger>
+            <TabsTrigger value="volume-marketplace">
+              Volume por Marketplace
+            </TabsTrigger>
             <TabsTrigger value="evolucao">Evolucao Geral</TabsTrigger>
+            <TabsTrigger value="cmv-investimento">CMV x Investimento</TabsTrigger>
+            <TabsTrigger value="geral-complementar">
+              Geral Complementar
+            </TabsTrigger>
             <TabsTrigger value="marketplaces">Marketplaces</TabsTrigger>
+            <TabsTrigger value="produto-marketplace">
+              Faturamento Produto x Marketplace
+            </TabsTrigger>
+            <TabsTrigger value="ticket-ideal">Ticket e Valor Ideal</TabsTrigger>
+            <TabsTrigger value="dispersao-ideal">Dispersao Valor Ideal</TabsTrigger>
             <TabsTrigger value="geografia">Geografia e Genero</TabsTrigger>
             <TabsTrigger value="produto">Produto e Margem</TabsTrigger>
             <TabsTrigger value="genero-produto">Genero por Produto</TabsTrigger>
             <TabsTrigger value="genero-relativo">Genero Relativo</TabsTrigger>
+            <TabsTrigger value="resultado-categoria">
+              Resultado por Categoria
+            </TabsTrigger>
+            <TabsTrigger value="comparacao-anual">
+              Comparacao Faturamento Anual
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -1126,6 +1501,104 @@ export default function ReuniaoPage() {
           )}
         </TabsContent>
 
+        <TabsContent value="volume-marketplace" className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <Card className="border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">
+                  Top Produtos por Quantidade Vendida
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="h-[420px] pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={topProductsVolumeSeries}
+                    layout="vertical"
+                    margin={{ top: 10, right: 20, left: 55, bottom: 10 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis type="number" tickFormatter={(v) => fNumber(Number(v))} />
+                    <YAxis
+                      dataKey="product_name"
+                      type="category"
+                      width={180}
+                      tickFormatter={(value) => String(value).slice(0, 26)}
+                    />
+                    <Tooltip formatter={(value) => fNumber(Number(value ?? 0))} />
+                    <Bar
+                      dataKey="qty"
+                      name="Quantidade Vendida"
+                      fill="#2563eb"
+                      radius={[0, 6, 6, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Quantidade por Origem</CardTitle>
+              </CardHeader>
+              <CardContent className="h-[420px] pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={channelVolumeSeries}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={78}
+                      outerRadius={128}
+                    >
+                      {channelVolumeSeries.map((entry, index) => (
+                        <Cell
+                          key={`${entry.name}-${index}`}
+                          fill={PIE_COLORS[index % PIE_COLORS.length]}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => fNumber(Number(value ?? 0))} />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">
+                Quantidade Vendida por Dia (Marketplace)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="h-[360px] pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={dailyVolumeSeries}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="date" />
+                  <YAxis tickFormatter={(v) => fNumber(Number(v))} />
+                  <Tooltip formatter={(value) => fNumber(Number(value ?? 0))} />
+                  <Legend />
+                  <Bar
+                    dataKey="qty"
+                    name="Quantidade Vendida"
+                    fill="#ec4899"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="qty"
+                    name="Tendencia"
+                    stroke="#9333ea"
+                    strokeWidth={2.6}
+                    dot={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="evolucao" className="space-y-6">
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <Card className="border-slate-200 dark:border-slate-800">
@@ -1239,6 +1712,215 @@ export default function ReuniaoPage() {
           </div>
         </TabsContent>
 
+        <TabsContent value="cmv-investimento" className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <MetricCard
+              title="GMROI"
+              value={`${Number(data.inventory.gmroi.value ?? 0).toFixed(2)}x`}
+              icon={TrendingUp}
+            />
+            <MetricCard
+              title="Sell Through"
+              value={`${Number(data.inventory.sell_through_rate.value ?? 0).toFixed(1)}%`}
+              icon={BarChart3}
+            />
+            <MetricCard
+              title="Custo de Oportunidade"
+              value={fCurrency(Number(data.inventory.opportunity_cost ?? 0))}
+              icon={CircleDollarSign}
+            />
+          </div>
+
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">
+                Evolucao de CMV, Taxas, Frete e Ads
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="h-[420px] pt-2">
+              {cmvInvestmentSeries.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={cmvInvestmentSeries}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="monthLabel" />
+                    <YAxis tickFormatter={(v) => fCompactCurrency(Number(v))} />
+                    <Tooltip formatter={(value) => fCurrency(Number(value ?? 0))} />
+                    <Legend />
+                    <Bar
+                      dataKey="cmv"
+                      name="CMV"
+                      fill="#475569"
+                      radius={[6, 6, 0, 0]}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="taxas"
+                      name="Taxas Marketplace"
+                      stroke="#0ea5e9"
+                      strokeWidth={2.5}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="frete"
+                      name="Frete"
+                      stroke="#16a34a"
+                      strokeWidth={2.5}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="ads"
+                      name="Ads"
+                      stroke="#f59e0b"
+                      strokeWidth={2.5}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">
+                  Sem historico de CMV/taxas/frete/ads no DRE comparativo para esta competencia.
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="geral-complementar" className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <Card className="border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Faturamento x Pedidos</CardTitle>
+              </CardHeader>
+              <CardContent className="h-[360px] pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={monthSeries}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="monthLabel" />
+                    <YAxis
+                      yAxisId="left"
+                      tickFormatter={(v) => fCompactCurrency(Number(v))}
+                    />
+                    <YAxis yAxisId="right" orientation="right" />
+                    <Tooltip
+                      formatter={(value, name) =>
+                        name === "Faturamento"
+                          ? [fCurrency(Number(value ?? 0)), String(name)]
+                          : [fNumber(Number(value ?? 0)), String(name)]
+                      }
+                    />
+                    <Legend />
+                    <Bar
+                      yAxisId="left"
+                      dataKey="revenue"
+                      name="Faturamento"
+                      fill="#16a34a"
+                      radius={[6, 6, 0, 0]}
+                    />
+                    <Line
+                      yAxisId="right"
+                      type="monotone"
+                      dataKey="orders"
+                      name="Pedidos"
+                      stroke="#1e3a8a"
+                      strokeWidth={2.7}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Frete Medio x Ticket Medio</CardTitle>
+              </CardHeader>
+              <CardContent className="h-[360px] pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={freightTicketMonthlySeries}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="monthLabel" />
+                    <YAxis tickFormatter={(v) => fCompactCurrency(Number(v))} />
+                    <Tooltip formatter={(value) => fCurrency(Number(value ?? 0))} />
+                    <Legend />
+                    <Line
+                      type="monotone"
+                      dataKey="ticketWithFreight"
+                      name="Ticket Medio com Frete"
+                      stroke="#16a34a"
+                      strokeWidth={2.6}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="ticketWithoutFreight"
+                      name="Ticket Medio sem Frete"
+                      stroke="#1e3a8a"
+                      strokeWidth={2.6}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="avgFreight"
+                      name="Frete Medio"
+                      stroke="#eab308"
+                      strokeWidth={2.6}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Participacao da Loja Virtual</CardTitle>
+            </CardHeader>
+            <CardContent className="h-[360px] pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={storeShareSeries}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="monthLabel" />
+                  <YAxis
+                    yAxisId="left"
+                    tickFormatter={(v) => fCompactCurrency(Number(v))}
+                  />
+                  <YAxis
+                    yAxisId="right"
+                    orientation="right"
+                    tickFormatter={(v) => `${Number(v).toFixed(0)}%`}
+                  />
+                  <Tooltip
+                    formatter={(value, name) =>
+                      name === "Share Loja Virtual %"
+                        ? [`${Number(value).toFixed(2)}%`, String(name)]
+                        : [fCurrency(Number(value ?? 0)), String(name)]
+                    }
+                  />
+                  <Legend />
+                  <Bar
+                    yAxisId="left"
+                    dataKey="marketplaceRevenue"
+                    name="Faturamento Marketplace"
+                    fill="#1e3a8a"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Bar
+                    yAxisId="left"
+                    dataKey="storeRevenue"
+                    name="Faturamento Loja Virtual"
+                    fill="#16a34a"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Line
+                    yAxisId="right"
+                    type="monotone"
+                    dataKey="storeShare"
+                    name="Share Loja Virtual %"
+                    stroke="#eab308"
+                    strokeWidth={2.8}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="marketplaces" className="space-y-6">
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <Card className="border-slate-200 dark:border-slate-800">
@@ -1342,6 +2024,168 @@ export default function ReuniaoPage() {
                     />
                   ))}
                 </ComposedChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="produto-marketplace" className="space-y-6">
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">
+                Faturamento por Produto x Marketplace
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="h-[430px] pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={productMarketplaceRevenueSeries}
+                  layout="vertical"
+                  margin={{ top: 10, right: 25, left: 65, bottom: 10 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    type="number"
+                    tickFormatter={(v) => fCompactCurrency(Number(v))}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="product"
+                    width={180}
+                    tickFormatter={(value) => String(value).slice(0, 26)}
+                  />
+                  <Tooltip
+                    formatter={(value, name) =>
+                      name === "Faturamento"
+                        ? [fCurrency(Number(value ?? 0)), "Faturamento"]
+                        : [String(value), "Marketplace"]
+                    }
+                    labelFormatter={(_, payload) =>
+                      payload && payload[0]
+                        ? `${payload[0].payload.product} - ${payload[0].payload.channel}`
+                        : ""
+                    }
+                  />
+                  <Bar
+                    dataKey="revenue"
+                    name="Faturamento"
+                    fill="#0ea5e9"
+                    radius={[0, 6, 6, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="ticket-ideal" className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <MetricCard
+              title="Ticket Medio Real"
+              value={fCurrency(ticketIdealMetrics.ticketReal)}
+              icon={BarChart3}
+            />
+            <MetricCard
+              title="Ticket Medio Ideal"
+              value={fCurrency(ticketIdealMetrics.idealTicket)}
+              icon={TrendingUp}
+            />
+            <MetricCard
+              title="Spread Real x Ideal"
+              value={fCurrency(ticketIdealMetrics.spread)}
+              icon={CircleDollarSign}
+              highlightClassName={
+                ticketIdealMetrics.spread >= 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
+              }
+            />
+            <MetricCard
+              title="Quantidade Considerada"
+              value={fNumber(ticketIdealMetrics.totalQty)}
+              icon={ShoppingCart}
+            />
+          </div>
+
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Ticket Medio x Valor Ideal</CardTitle>
+            </CardHeader>
+            <CardContent className="h-[360px] pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={ticketIdealBar}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="name" />
+                  <YAxis tickFormatter={(v) => fCompactCurrency(Number(v))} />
+                  <Tooltip formatter={(value) => fCurrency(Number(value ?? 0))} />
+                  <Bar dataKey="value" fill="#8b5cf6" radius={[8, 8, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="dispersao-ideal" className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <MetricCard
+              title="Produtos no Modelo"
+              value={fNumber(idealScatterSeries.length)}
+              icon={ShoppingCart}
+            />
+            <MetricCard
+              title="Receita Analisada"
+              value={fCurrency(ticketIdealMetrics.totalRevenue)}
+              icon={CircleDollarSign}
+            />
+            <MetricCard
+              title="Ticket Real Medio"
+              value={fCurrency(ticketIdealMetrics.ticketReal)}
+              icon={BarChart3}
+            />
+            <MetricCard
+              title="Ticket Ideal Medio"
+              value={fCurrency(ticketIdealMetrics.idealTicket)}
+              icon={TrendingUp}
+            />
+          </div>
+
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">
+                Dispersao do Valor Ideal (Quantidade x Delta)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="h-[420px] pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <ScatterChart margin={{ top: 20, right: 20, left: 5, bottom: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis
+                    type="number"
+                    dataKey="quantity"
+                    name="Quantidade"
+                    tickFormatter={(v) => fNumber(Number(v))}
+                  />
+                  <YAxis
+                    type="number"
+                    dataKey="delta"
+                    name="Delta"
+                    tickFormatter={(v) => fCompactCurrency(Number(v))}
+                  />
+                  <ZAxis dataKey="revenue" range={[80, 420]} />
+                  <Tooltip
+                    formatter={(value, name) =>
+                      name === "revenue"
+                        ? [fCurrency(Number(value ?? 0)), "Receita"]
+                        : name === "quantity"
+                          ? [fNumber(Number(value ?? 0)), "Quantidade"]
+                          : [fCurrency(Number(value ?? 0)), "Real - Ideal"]
+                    }
+                    labelFormatter={(_, payload) =>
+                      payload && payload[0] ? payload[0].payload.product : ""
+                    }
+                  />
+                  <Scatter data={idealScatterSeries} fill="#9333ea" name="Produto" />
+                </ScatterChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
@@ -1722,6 +2566,171 @@ export default function ReuniaoPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="resultado-categoria" className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <Card className="border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Faturamento por Categoria</CardTitle>
+              </CardHeader>
+              <CardContent className="h-[360px] pt-2">
+                {categoryRevenueSeries.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={categoryRevenueSeries}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="monthLabel" />
+                      <YAxis tickFormatter={(v) => fCompactCurrency(Number(v))} />
+                      <Tooltip formatter={(value) => fCurrency(Number(value ?? 0))} />
+                      <Legend />
+                      {activeCategoryKeys.map((category, index) => (
+                        <Line
+                          key={category}
+                          type="monotone"
+                          dataKey={category}
+                          stroke={PIE_COLORS[index % PIE_COLORS.length]}
+                          strokeWidth={2.5}
+                          dot={{ r: 2 }}
+                        />
+                      ))}
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">
+                    Sem dados suficientes de categoria para o periodo selecionado.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 dark:border-slate-800">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">
+                  Margem de Contribuicao por Categoria (%)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="h-[360px] pt-2">
+                {categoryMarginSeries.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={categoryMarginSeries}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="monthLabel" />
+                      <YAxis tickFormatter={(v) => `${Number(v).toFixed(0)}%`} />
+                      <Tooltip
+                        formatter={(value) => `${Number(value ?? 0).toFixed(2)}%`}
+                      />
+                      <Legend />
+                      {activeCategoryKeys.map((category, index) => (
+                        <Line
+                          key={category}
+                          type="monotone"
+                          dataKey={category}
+                          stroke={PIE_COLORS[index % PIE_COLORS.length]}
+                          strokeWidth={2.5}
+                          dot={{ r: 2 }}
+                        />
+                      ))}
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">
+                    Sem dados suficientes de categoria para o periodo selecionado.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Produtos Vendidos por Categoria</CardTitle>
+            </CardHeader>
+            <CardContent className="h-[360px] pt-2">
+              {categoryQtySeries.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={categoryQtySeries}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="monthLabel" />
+                    <YAxis tickFormatter={(v) => fNumber(Number(v))} />
+                    <Tooltip formatter={(value) => fNumber(Number(value ?? 0))} />
+                    <Legend />
+                    {activeCategoryKeys.map((category, index) => (
+                      <Line
+                        key={category}
+                        type="monotone"
+                        dataKey={category}
+                        stroke={PIE_COLORS[index % PIE_COLORS.length]}
+                        strokeWidth={2.5}
+                        dot={{ r: 2 }}
+                      />
+                    ))}
+                  </ComposedChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">
+                  Sem dados suficientes de categoria para o periodo selecionado.
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="comparacao-anual" className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <MetricCard
+              title={`Faturamento ${selectedYear} (YTD)`}
+              value={fCurrency(annualRevenueYtd.atual)}
+              icon={TrendingUp}
+              delta={annualRevenueYtd.delta}
+            />
+            <MetricCard
+              title={`Faturamento ${previousYear} (YTD)`}
+              value={fCurrency(annualRevenueYtd.anterior)}
+              icon={BarChart3}
+            />
+            <MetricCard
+              title="Diferenca Absoluta (YTD)"
+              value={fCurrency(annualRevenueYtd.atual - annualRevenueYtd.anterior)}
+              icon={CircleDollarSign}
+              highlightClassName={
+                annualRevenueYtd.atual >= annualRevenueYtd.anterior
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
+              }
+            />
+          </div>
+
+          <Card className="border-slate-200 dark:border-slate-800">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">
+                Comparacao Mensal: {selectedYear} x {previousYear}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="h-[420px] pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={annualRevenueComparisonSeries}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="month" />
+                  <YAxis tickFormatter={(v) => fCompactCurrency(Number(v))} />
+                  <Tooltip formatter={(value) => fCurrency(Number(value ?? 0))} />
+                  <Legend />
+                  <Bar
+                    dataKey="atual"
+                    name={`${selectedYear}`}
+                    fill="#2563eb"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="anterior"
+                    name={`${previousYear}`}
+                    stroke="#f59e0b"
+                    strokeWidth={2.8}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
     </div>
   );
@@ -1764,7 +2773,7 @@ function MetricCard({
                     : "text-rose-600 dark:text-rose-400"
                 }`}
               >
-                {positive ? "▲" : "▼"} {Math.abs(delta ?? 0).toFixed(1)}% vs mes anterior
+                {positive ? "+" : "-"} {Math.abs(delta ?? 0).toFixed(1)}% vs mes anterior
               </p>
             )}
           </div>

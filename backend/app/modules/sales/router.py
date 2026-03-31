@@ -15,6 +15,7 @@ from app.modules.sales.integrations.erp_repository import (
 from app.modules.sales.models import Sale
 from app.modules.sales.schemas import (
     BuyerProfileMetrics,
+    CategoryMonthlyRow,
     DashboardResponse,
     ElasticityResponse,
     GenderProductRow,
@@ -381,6 +382,32 @@ def get_gender_product_marketplace(
         end_date=end_date,
         company_id=company_id,
         top_n=top_n,
+    )
+
+
+@router.get("/analytics/category-monthly", response_model=List[CategoryMonthlyRow])
+def get_category_monthly(
+    request: Request,
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna serie mensal por categoria de produto (receita, quantidade e margem).
+    """
+    if not start_date or not end_date:
+        start, end = get_default_date_range()
+        if not start_date:
+            start_date = start
+        if not end_date:
+            end_date = end
+
+    company_id = request.state.company["id"]
+    return AnalyticsService.get_category_monthly_summary(
+        session=session,
+        start_date=start_date,
+        end_date=end_date,
+        company_id=company_id,
     )
 
 

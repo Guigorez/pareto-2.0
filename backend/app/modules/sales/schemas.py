@@ -221,6 +221,16 @@ class GenderProductRow(BaseModel):
 # ── ADS / Marketing ──────────────────────────────────────────────
 
 
+class CategoryMonthlyRow(BaseModel):
+    month_key: str
+    month_label: str
+    category: str
+    revenue: float
+    quantity: float
+    margin_brl: float
+    margin_percent: float
+
+
 class AdSpendCreate(BaseModel):
     product_sku: str
     channel: str

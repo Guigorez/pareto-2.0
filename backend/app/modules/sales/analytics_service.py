@@ -1,4 +1,6 @@
 import json
+import re
+import unicodedata
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any, Dict, List, Tuple, Optional
@@ -781,6 +783,163 @@ class AnalyticsService:
             )
 
         results.sort(key=lambda item: item["total_qty"], reverse=True)
+        AnalyticsService._set_cached(cache_key, results)
+        return results
+
+    @staticmethod
+    def _normalize_text(value: str) -> str:
+        raw = str(value or "").strip().lower()
+        if not raw:
+            return ""
+        normalized = unicodedata.normalize("NFKD", raw)
+        normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+        normalized = re.sub(r"\s+", " ", normalized)
+        return normalized
+
+    @staticmethod
+    def _classify_product_category(product_name: str) -> str:
+        name = AnalyticsService._normalize_text(product_name)
+
+        pet_keywords = [
+            "pet",
+            "cachorro",
+            "gato",
+            "areia",
+            "sanitario",
+            "coleira",
+            "racao",
+            "arranhador",
+            "veter",
+            "cao",
+        ]
+        home_keywords = [
+            "cozinha",
+            "organizador",
+            "mesa",
+            "luminaria",
+            "casa",
+            "banheiro",
+            "decor",
+        ]
+        sports_keywords = [
+            "boxe",
+            "treino",
+            "crossfit",
+            "academia",
+            "fitness",
+            "esporte",
+        ]
+        fashion_keywords = [
+            "bolsa",
+            "moda",
+            "camisa",
+            "vestido",
+            "tenis",
+            "umbigo",
+            "joia",
+            "pulseira",
+        ]
+
+        if any(keyword in name for keyword in pet_keywords):
+            return "Pet"
+        if any(keyword in name for keyword in home_keywords):
+            return "Casa e Cozinha"
+        if any(keyword in name for keyword in sports_keywords):
+            return "Esporte e Lazer"
+        if any(keyword in name for keyword in fashion_keywords):
+            return "Moda e Acessorios"
+        return "Outros"
+
+    @staticmethod
+    def get_category_monthly_summary(
+        session: Session, start_date: date, end_date: date, company_id: int
+    ) -> List[dict]:
+        cache_key = f"category_monthly_{company_id}_{start_date}_{end_date}"
+        cached_data = AnalyticsService._get_cached(cache_key)
+        if cached_data is not None:
+            return cached_data
+
+        query = select(Sale).where(
+            Sale.company_id == company_id,
+            Sale.issue_date >= start_date,
+            Sale.issue_date <= end_date,
+        )
+        sales = session.execute(query).scalars().all()
+
+        sale_ids = [s.id for s in sales if s.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
+
+        month_names = [
+            "jan",
+            "fev",
+            "mar",
+            "abr",
+            "mai",
+            "jun",
+            "jul",
+            "ago",
+            "set",
+            "out",
+            "nov",
+            "dez",
+        ]
+
+        grouped: Dict[Tuple[str, str], Dict[str, Any]] = defaultdict(
+            lambda: {"revenue": 0.0, "quantity": 0.0, "margin_brl": 0.0}
+        )
+
+        for sale in sales:
+            month_key = f"{sale.issue_date.year:04d}-{sale.issue_date.month:02d}"
+            month_label = f"{month_names[sale.issue_date.month - 1]}/{str(sale.issue_date.year)[-2:]}"
+
+            sale_item_rows = sale_items_map.get(sale.id or 0, [])
+            use_raw = not sale_item_rows
+            rows_to_iter = AnalyticsService._parse_sale_items(sale) if use_raw else sale_item_rows  # type: ignore[assignment]
+
+            for item in rows_to_iter:
+                if use_raw:
+                    product_name = str(item.get("name") or "Produto").strip()  # type: ignore[union-attr]
+                    qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
+                    unit_price = float(item.get("price") or 0)  # type: ignore[union-attr]
+                    total = float(item.get("total") or 0)  # type: ignore[union-attr]
+                    if total == 0:
+                        total = unit_price * qty
+                    unit_cost = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
+                else:
+                    product_name = str(item.name or "Produto").strip()  # type: ignore[union-attr]
+                    qty = float(item.quantity or 0)  # type: ignore[union-attr]
+                    unit_price = float(item.price or 0)  # type: ignore[union-attr]
+                    total = unit_price * qty
+                    unit_cost = float(item.cost or 0)  # type: ignore[union-attr]
+
+                if qty <= 0 and total <= 0:
+                    continue
+
+                category = AnalyticsService._classify_product_category(product_name)
+                key = (month_key, category)
+                grouped[key]["revenue"] += total
+                grouped[key]["quantity"] += qty
+                grouped[key]["margin_brl"] += total - (unit_cost * qty)
+                grouped[key]["month_label"] = month_label
+
+        results: List[dict] = []
+        for (month_key, category), values in grouped.items():
+            revenue = float(values.get("revenue", 0.0))
+            margin_brl = float(values.get("margin_brl", 0.0))
+            margin_percent = (margin_brl / revenue * 100) if revenue > 0 else 0.0
+            results.append(
+                {
+                    "month_key": month_key,
+                    "month_label": str(values.get("month_label", month_key)),
+                    "category": category,
+                    "revenue": round(revenue, 2),
+                    "quantity": round(float(values.get("quantity", 0.0)), 2),
+                    "margin_brl": round(margin_brl, 2),
+                    "margin_percent": round(margin_percent, 2),
+                }
+            )
+
+        results.sort(key=lambda row: (row["month_key"], row["category"]))
         AnalyticsService._set_cached(cache_key, results)
         return results
 
