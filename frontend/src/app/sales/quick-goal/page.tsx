@@ -46,6 +46,7 @@ import {
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
+import { estimateMarketplaceTargetPrice, resolveMarketplaceCommission } from "@/lib/marketplace-rules"
 
 export default function QuickSimulatorPage() {
     const [price, setPrice] = useState(100.00)
@@ -54,6 +55,7 @@ export default function QuickSimulatorPage() {
     const [productName, setProductName] = useState("")
     const [selectedSku, setSelectedSku] = useState<string | null>(null)
     const [otherCosts, setOtherCosts] = useState(0)
+    const [stock, setStock] = useState<number | null>(null)
 
     // Sales Analysis State
     const [date, setDate] = useState<DateRange | undefined>({
@@ -205,7 +207,7 @@ export default function QuickSimulatorPage() {
                                                         {inventory.map((item) => (
                                                             <CommandItem
                                                                 key={item.material_id}
-                                                                value={item.product_name || ""}
+                                                                value={`${item.product_name} ${item.sku || ""}`}
                                                                 onSelect={() => {
                                                                     const selectedName = item.product_name || "";
                                                                     setProductName(selectedName)
@@ -214,17 +216,29 @@ export default function QuickSimulatorPage() {
                                                                     // Fix: Use material_id instead of SKU.
                                                                     // The ERP sales items JSON stores the material_id (e.g., 493) in the 'code' field, not the SKU (e.g., 5019).
                                                                     setSelectedSku(item.material_id.toString())
+                                                                    setStock(item.quantity)
                                                                     
                                                                     setOpen(false)
                                                                 }}
                                                             >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        productName === item.product_name ? "opacity-100" : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {item.product_name || `Produto ${item.material_id}`}
+                                                                <div className="flex items-center w-full">
+                                                                    <Check
+                                                                        className={cn(
+                                                                            "mr-2 h-4 w-4 shrink-0",
+                                                                            productName === item.product_name ? "opacity-100" : "opacity-0"
+                                                                        )}
+                                                                    />
+                                                                    <div className="flex flex-col min-w-0">
+                                                                        <span className="font-medium truncate">
+                                                                            {item.product_name || `Produto ${item.material_id}`}
+                                                                        </span>
+                                                                        {item.sku && (
+                                                                            <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-tight">
+                                                                                SKU: {item.sku}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
                                                             </CommandItem>
                                                         ))}
                                                     </CommandGroup>
@@ -333,10 +347,21 @@ export default function QuickSimulatorPage() {
                                     </Popover>
                                 </div>
 
-                                <div className="grid grid-cols-3 gap-3">
+                                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                                     <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm transition-all hover:border-blue-100">
                                         <p className="text-[9px] text-slate-400 uppercase font-bold mb-1 flex items-center gap-1">
-                                            <Package className="w-2.5 h-2.5" /> Vol. Vendido
+                                            <Package className="w-2.5 h-2.5" /> Saldo em Estoque
+                                        </p>
+                                        <p className={cn(
+                                            "font-black text-base",
+                                            stock !== null && stock <= 0 ? "text-rose-600" : "text-slate-800"
+                                        )}>
+                                            {stock !== null ? stock : "--"} <span className="text-[10px] font-normal text-slate-400">un</span>
+                                        </p>
+                                    </div>
+                                    <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm transition-all hover:border-blue-100">
+                                        <p className="text-[9px] text-slate-400 uppercase font-bold mb-1 flex items-center gap-1">
+                                            <History className="w-2.5 h-2.5" /> Vol. Vendido
                                         </p>
                                         {isLoadingSales ? (
                                             <div className="h-5 w-12 animate-pulse bg-slate-100 rounded" />
@@ -409,14 +434,20 @@ export default function QuickSimulatorPage() {
                                         // Get marketplace specific rates if available
                                         const mktConfig = marketplaceConfigs[mkt.key] || {}
 
-                                        const mktCommissionRate = (mktConfig.commission ?? configs.commission_percent) / 100
+                                        const resolvedCommission = resolveMarketplaceCommission(
+                                            price,
+                                            mktConfig,
+                                            configs.commission_percent
+                                        )
+                                        const mktCommissionRate = resolvedCommission.commissionPercent / 100
                                         const mktFreightRate = (mktConfig.freight ?? configs.freight_percent) / 100
                                         const taxRate = configs.tax_percent / 100
                                         const logisticsRate = configs.logistics_percent / 100
+                                        const mktAdsRate = financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0
+                                        const mktPixRate = resolvedCommission.pixSubsidyPercent / 100
 
-                                        const unitAds = volume > 0 ? adsValue / volume : 0
                                         const unitOther = volume > 0 ? otherCosts / volume : 0
-                                        const fixedUnitCosts = cmv + unitAds + unitOther
+                                        const fixedUnitCosts = cmv + unitOther
 
                                         let mktPrice = 0
                                         let mktProfit = 0
@@ -425,35 +456,63 @@ export default function QuickSimulatorPage() {
                                         let mktFreight = 0
                                         let mktLogistics = 0
                                         let mktTax = 0
+                                        let mktAds = 0
+                                        let mktPixSubsidy = 0
 
                                         if (suggestionMode === 'compare') {
                                             mktPrice = price
-                                            mktCommission = mktPrice * mktCommissionRate
+                                            mktCommission = resolvedCommission.commissionAmount
                                             mktFreight = mktPrice * mktFreightRate
                                             mktLogistics = mktPrice * logisticsRate
                                             mktTax = mktPrice * taxRate
-                                            mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - fixedUnitCosts
+                                            mktAds = mktPrice * mktAdsRate
+                                            mktPixSubsidy = resolvedCommission.pixSubsidyAmount
+                                            mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts
                                             mktMarginPct = mktPrice > 0 ? (mktProfit / mktPrice) * 100 : 0
                                         } else {
                                             const targetMarginPct = financial.marginPct / 100
-                                            const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + logisticsRate + targetMarginPct
+                                            const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + logisticsRate + mktAdsRate + mktPixRate + targetMarginPct
 
                                             if (totalVariableRates >= 1) {
                                                 // Handle edge case where cost is 100% or more
                                                 mktPrice = fixedUnitCosts > 0 ? fixedUnitCosts * 2 : price // Fallback
                                                 mktProfit = 0
                                                 mktMarginPct = 0
-                                                mktCommission = mktPrice * mktCommissionRate
+                                                const fallbackResolvedCommission = resolveMarketplaceCommission(
+                                                    mktPrice,
+                                                    mktConfig,
+                                                    configs.commission_percent
+                                                )
+                                                mktCommission = fallbackResolvedCommission.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
                                                 mktLogistics = mktPrice * logisticsRate
                                                 mktTax = mktPrice * taxRate
+                                                mktAds = mktPrice * mktAdsRate
+                                                mktPixSubsidy = fallbackResolvedCommission.pixSubsidyAmount
                                             } else {
-                                                mktPrice = fixedUnitCosts / (1 - mktCommissionRate - mktFreightRate - taxRate - logisticsRate - targetMarginPct)
-                                                mktCommission = mktPrice * mktCommissionRate
+                                                mktPrice = estimateMarketplaceTargetPrice({
+                                                    seedPrice: price,
+                                                    fixedUnitCosts,
+                                                    freightRate: mktFreightRate,
+                                                    taxRate,
+                                                    logisticsRate,
+                                                    adsRate: mktAdsRate,
+                                                    targetMarginPct,
+                                                    marketplaceConfig: mktConfig,
+                                                    fallbackCommissionPercent: configs.commission_percent,
+                                                })
+                                                const pricedResolvedCommission = resolveMarketplaceCommission(
+                                                    mktPrice,
+                                                    mktConfig,
+                                                    configs.commission_percent
+                                                )
+                                                mktCommission = pricedResolvedCommission.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
                                                 mktLogistics = mktPrice * logisticsRate
                                                 mktTax = mktPrice * taxRate
-                                                mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - fixedUnitCosts
+                                                mktAds = mktPrice * mktAdsRate
+                                                mktPixSubsidy = pricedResolvedCommission.pixSubsidyAmount
+                                                mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts
                                                 mktMarginPct = financial.marginPct
                                             }
                                         }
@@ -464,6 +523,7 @@ export default function QuickSimulatorPage() {
                                         const rawCommission = mktCommission
                                         const rawFreight = mktFreight
                                         const rawTax = mktTax
+                                        const rawPixSubsidy = mktPixSubsidy
 
                                         return (
                                             <div key={idx} className="border-b border-slate-50 last:border-0">
@@ -498,11 +558,11 @@ export default function QuickSimulatorPage() {
                                                                     <span className="font-medium text-slate-700">R$ {mktPrice.toFixed(2)}</span>
                                                                 </div>
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
-                                                                    <span>(-) Comissão ({ (mktCommission * 100).toFixed(1) }%)</span>
+                                                                    <span>(-) Comissão ({ (mktCommissionRate * 100).toFixed(1) }%)</span>
                                                                     <span>R$ {rawCommission.toFixed(2)}</span>
                                                                 </div>
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
-                                                                    <span>(-) Frete ({ (mktFreight * 100).toFixed(1) }%)</span>
+                                                                    <span>(-) Frete ({ (mktFreightRate * 100).toFixed(1) }%)</span>
                                                                     <span>R$ {rawFreight.toFixed(2)}</span>
                                                                 </div>
                                                                  <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
@@ -518,9 +578,15 @@ export default function QuickSimulatorPage() {
                                                                     <span>R$ {cmv.toFixed(2)}</span>
                                                                 </div>
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
-                                                                    <span>(-) ADS (Investimento)</span>
-                                                                    <span>R$ {adsValue.toFixed(2)}</span>
+                                                                    <span>(-) ADS (Valor Absoluto)</span>
+                                                                    <span>R$ {mktAds.toFixed(2)}</span>
                                                                 </div>
+                                                                {rawPixSubsidy > 0 && (
+                                                                    <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                        <span>(-) SubsÃ­dio Pix ({resolvedCommission.pixSubsidyPercent.toFixed(1)}%)</span>
+                                                                        <span>R$ {rawPixSubsidy.toFixed(2)}</span>
+                                                                    </div>
+                                                                )}
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
                                                                     <span>(-) Outros Custos</span>
                                                                     <span>R$ {otherCosts.toFixed(2)}</span>

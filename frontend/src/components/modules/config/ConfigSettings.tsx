@@ -1,24 +1,42 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Save, Loader2, Info } from 'lucide-react'
+import { Save, Loader2, Info, ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useAppConfigs, useUpdateConfig, useUpdateConfigsBatch, useMarketplaceConfigs } from '@/hooks/use-app-config'
+import { useAppConfigs, useUpdateConfig, useUpdateConfigsBatch } from '@/hooks/use-app-config'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import {
+  MarketplaceCommissionRule,
+  parseMarketplaceCommissionRules,
+  serializeMarketplaceCommissionRules,
+} from '@/lib/marketplace-rules'
+
+function createEmptyCommissionRule(): MarketplaceCommissionRule {
+  return {
+    id: `rule-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    minPrice: null,
+    maxPrice: null,
+    percent: 0,
+    fixedFee: 0,
+    pixSubsidyPercent: 0,
+  }
+}
 
 export function ConfigSettings() {
   const { data: configs, isLoading } = useAppConfigs()
-  const { marketplaceConfigs } = useMarketplaceConfigs()
 
   const updateConfig = useUpdateConfig()
   const updateConfigsBatch = useUpdateConfigsBatch()
 
   const [localConfigs, setLocalConfigs] = useState<Record<string, string>>({})
+  const [expandedAdvancedMarketplaces, setExpandedAdvancedMarketplaces] = useState<Record<string, boolean>>({
+    SHOPEE: true,
+  })
 
-  // Marketplaces to show in the UI
   const targetMarketplaces = ["SHOPEE", "MAGALU", "ML", "AMAZON"]
 
   useEffect(() => {
@@ -43,7 +61,7 @@ export function ConfigSettings() {
         description: getConfigDescription(key)
       })
       toast.success(`Configuração ${key} atualizada com sucesso`)
-    } catch (error) {
+    } catch {
       toast.error(`Erro ao atualizar ${key}`)
     }
   }
@@ -51,16 +69,15 @@ export function ConfigSettings() {
   const handleSaveMarketplace = async (marketplace: string) => {
     const commissionKey = `marketplace_${marketplace}_commission`
     const freightKey = `marketplace_${marketplace}_freight`
+    const rulesKey = `marketplace_${marketplace}_commission_rules`
 
-    // Only save what's available
     const batch = []
 
-    // Accept missing/empty as well to clear it or handle it, but for simplicity we only save if present in local state
     if (localConfigs[commissionKey] !== undefined) {
       batch.push({
         key: commissionKey,
         value: localConfigs[commissionKey] || "0",
-        description: `Comissão do canal ${marketplace}`
+        description: `Comissão base do canal ${marketplace}`
       })
     }
 
@@ -72,12 +89,20 @@ export function ConfigSettings() {
       })
     }
 
-    if (batch.length === 0) return;
+    if (localConfigs[rulesKey] !== undefined) {
+      batch.push({
+        key: rulesKey,
+        value: localConfigs[rulesKey] || "[]",
+        description: `Regras avançadas de comissão do canal ${marketplace}`
+      })
+    }
+
+    if (batch.length === 0) return
 
     try {
       await updateConfigsBatch.mutateAsync(batch)
       toast.success(`Taxas do ${marketplace} atualizadas`)
-    } catch (error) {
+    } catch {
       toast.error(`Erro ao atualizar ${marketplace}`)
     }
   }
@@ -91,6 +116,53 @@ export function ConfigSettings() {
       case 'logistics_percent': return 'Custo logístico fixo por pedido (ex: 2 para 2% do faturamento)'
       default: return ''
     }
+  }
+
+  const getRulesKey = (marketplace: string) => `marketplace_${marketplace}_commission_rules`
+
+  const getMarketplaceRules = (marketplace: string) =>
+    parseMarketplaceCommissionRules(localConfigs[getRulesKey(marketplace)])
+
+  const updateMarketplaceRules = (marketplace: string, rules: MarketplaceCommissionRule[]) => {
+    handleChange(getRulesKey(marketplace), serializeMarketplaceCommissionRules(rules))
+  }
+
+  const toggleAdvancedMarketplace = (marketplace: string) => {
+    setExpandedAdvancedMarketplaces((prev) => ({
+      ...prev,
+      [marketplace]: !prev[marketplace],
+    }))
+  }
+
+  const addMarketplaceRule = (marketplace: string) => {
+    const nextRules = [...getMarketplaceRules(marketplace), createEmptyCommissionRule()]
+    updateMarketplaceRules(marketplace, nextRules)
+    setExpandedAdvancedMarketplaces((prev) => ({ ...prev, [marketplace]: true }))
+  }
+
+  const updateMarketplaceRule = (
+    marketplace: string,
+    ruleId: string,
+    field: keyof MarketplaceCommissionRule,
+    value: string
+  ) => {
+    const nextRules = getMarketplaceRules(marketplace).map((rule) => {
+      if (rule.id !== ruleId) return rule
+      if (field === 'id') return rule
+
+      if (field === 'minPrice' || field === 'maxPrice') {
+        return { ...rule, [field]: value === '' ? null : Number(value) }
+      }
+
+      return { ...rule, [field]: Number(value) }
+    })
+
+    updateMarketplaceRules(marketplace, nextRules)
+  }
+
+  const removeMarketplaceRule = (marketplace: string, ruleId: string) => {
+    const nextRules = getMarketplaceRules(marketplace).filter((rule) => rule.id !== ruleId)
+    updateMarketplaceRules(marketplace, nextRules)
   }
 
   if (isLoading) {
@@ -162,13 +234,16 @@ export function ConfigSettings() {
         </CardHeader>
         <CardContent className="space-y-6">
           {targetMarketplaces.map((mkt) => {
-            const comKey = `marketplace_${mkt}_commission`;
-            const frKey = `marketplace_${mkt}_freight`;
+            const comKey = `marketplace_${mkt}_commission`
+            const frKey = `marketplace_${mkt}_freight`
+            const rules = getMarketplaceRules(mkt)
+            const hasAdvancedRules = mkt === 'SHOPEE'
+            const isExpanded = expandedAdvancedMarketplaces[mkt] ?? false
 
             return (
-              <div key={mkt} className="space-y-3 p-3 bg-slate-50/50 rounded-lg border border-slate-100 dark:bg-slate-900/50">
-                <div className="flex justify-between items-center mb-1">
-                  <Label className="font-bold text-slate-700 dark:text-slate-300">{mkt}</Label>
+              <div key={mkt} className="space-y-3 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <Label className="font-bold text-slate-700">{mkt}</Label>
                   <Button
                     size="sm"
                     variant="outline"
@@ -176,13 +251,15 @@ export function ConfigSettings() {
                     onClick={() => handleSaveMarketplace(mkt)}
                     disabled={updateConfigsBatch.isPending}
                   >
-                    <Save className="h-3 w-3 mr-1" /> Salvar {mkt}
+                    <Save className="mr-1 h-3 w-3" /> Salvar {mkt}
                   </Button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <Label className="text-xs text-slate-500">Comissão (%)</Label>
+                    <Label className="text-xs text-slate-500">
+                      {hasAdvancedRules ? 'Comissão base (%)' : 'Comissão (%)'}
+                    </Label>
                     <Input
                       type="number"
                       step="0.01"
@@ -204,6 +281,130 @@ export function ConfigSettings() {
                     />
                   </div>
                 </div>
+
+                {hasAdvancedRules && (
+                  <>
+                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                      <button
+                        type="button"
+                        onClick={() => toggleAdvancedMarketplace(mkt)}
+                        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-slate-50"
+                      >
+                        <div>
+                          <p className="text-sm font-semibold text-slate-700">Comissões (+)</p>
+                          <p className="text-[11px] text-slate-500">
+                            Regras por faixa com percentual, valor fixo e subsídio Pix.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              addMarketplaceRule(mkt)
+                            }}
+                          >
+                            <Plus className="mr-1 h-3 w-3" />
+                            Adicionar
+                          </Button>
+                          <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", isExpanded && "rotate-180")} />
+                        </div>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="space-y-3 border-t border-slate-100 bg-slate-50/70 p-3">
+                          {rules.length === 0 && (
+                            <div className="rounded-md border border-dashed border-slate-200 bg-white px-3 py-4 text-sm text-slate-500">
+                              Nenhuma regra cadastrada. Use "Adicionar" para montar a tabela real da Shopee.
+                            </div>
+                          )}
+
+                          {rules.map((rule, index) => (
+                            <div key={rule.id} className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
+                              <div className="flex items-center justify-between">
+                                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                                  Regra {index + 1}
+                                </p>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 w-7 p-0 text-slate-500 hover:text-rose-600"
+                                  onClick={() => removeMarketplaceRule(mkt, rule.id)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+
+                              <div className="grid gap-3 md:grid-cols-2">
+                                <div className="space-y-1">
+                                  <Label className="text-xs text-slate-500">Valor mínimo (R$)</Label>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="80"
+                                    value={rule.minPrice ?? ''}
+                                    onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'minPrice', e.target.value)}
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-xs text-slate-500">Valor máximo (R$)</Label>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="99.99"
+                                    value={rule.maxPrice ?? ''}
+                                    onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'maxPrice', e.target.value)}
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid gap-3 md:grid-cols-3">
+                                <div className="space-y-1">
+                                  <Label className="text-xs text-slate-500">Comissão (%)</Label>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="14"
+                                    value={rule.percent}
+                                    onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'percent', e.target.value)}
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-xs text-slate-500">Valor fixo (R$)</Label>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="16"
+                                    value={rule.fixedFee}
+                                    onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'fixedFee', e.target.value)}
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-xs text-slate-500">Subsídio Pix (%)</Label>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="5"
+                                    value={rule.pixSubsidyPercent}
+                                    onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'pixSubsidyPercent', e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-slate-500">
+                      A comissão base continua como fallback. Se o preço cair em alguma faixa avançada, a regra da faixa passa a valer.
+                    </p>
+                  </>
+                )}
               </div>
             )
           })}

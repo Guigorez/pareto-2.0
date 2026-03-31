@@ -19,6 +19,12 @@ MESES_MAPA = {
 }
 
 # Regex para detectar produtos Novoon (AirFryer/Mixer) na AnimoShop
+# Lógica idêntica ao legacy: AirFryer é sempre Novoon.
+# Mixer/Misturador é Novoon EXCETO se for de "bebidas", "portátil" ou "oikos" (esses são AnimoShop).
+NOVOON_AIRFRYER_REGEX = r"air\s*fryer"
+NOVOON_MIXER_REGEX = r"mixer|misturador"
+NOVOON_MIXER_EXCLUSION_REGEX = r"bebidas|portátil|portatil|oikos"
+# Regex simplificada (sem exclusão) para uso em contextos que não suportam lógica composta
 NOVOON_PRODUCT_REGEX = r"air\s*fryer|mixer|misturador"
 
 
@@ -35,6 +41,16 @@ class MarketplaceProcessor(ABC):
         Ponto de entrada principal. Recebe bytes do arquivo,
         processa e retorna DataFrame padronizado.
         """
+        self.filename = filename
+        self._forced_year = None
+        self._forced_month_num = None
+        
+        import re
+        match = re.search(r'(\d{4})[.-](\d{1,2})', filename)
+        if match:
+            self._forced_year = int(match.group(1))
+            self._forced_month_num = int(match.group(2))
+
         df = self._read_bytes(file_bytes, filename)
         if df is None or df.empty:
             return pd.DataFrame()
@@ -152,6 +168,11 @@ class MarketplaceProcessor(ABC):
         try:
             return pd.read_excel(io.BytesIO(file_bytes), sheet_name=0, header=header, engine=engine)
         except Exception:
+            if engine == "openpyxl":
+                try:
+                    return pd.read_excel(io.BytesIO(file_bytes), sheet_name=0, header=header, engine="xlrd")
+                except Exception:
+                    pass
             return None
 
     @staticmethod

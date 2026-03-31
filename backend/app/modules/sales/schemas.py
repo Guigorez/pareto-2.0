@@ -205,6 +205,19 @@ class ProductMarginAnalysis(BaseModel):
     category_quadrant: str  # "Stars", "Cash Cows", "Question Marks", "Dogs"
 
 
+class GenderProductRow(BaseModel):
+    product_name: str
+    channel: str
+    revenue: float
+    total_qty: float
+    male_qty: float
+    female_qty: float
+    unknown_qty: float
+    male_share: float
+    female_share: float
+    unknown_share: float
+
+
 # ── ADS / Marketing ──────────────────────────────────────────────
 
 

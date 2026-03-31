@@ -288,12 +288,13 @@ async def init_db():
                         ))
                     except Exception:
                         pass
-
+        
         # 2. Seed Initial Config
         initial_configs = [
-            {"key": "taxes_percent", "value": "0.108", "description": "Impostos (ex: 10.8%)"},
-            {"key": "fees_percent", "value": "0.15", "description": "Taxas Adicionais (ex: 15%)"},
-            {"key": "marketing_percent", "value": "0.196", "description": "Custo de Marketing (ex: 19.6%)"},
+            {"key": "tax_percent", "value": "10.85", "description": "Impostos (ex: 10.85% → divide por 100 no código)"},
+            {"key": "commission_percent", "value": "16.12", "description": "Comissão marketplace (ex: 16.12%)"},
+            {"key": "freight_percent", "value": "5.61", "description": "Frete (ex: 5.61%)"},
+            {"key": "logistics_percent", "value": "4.60", "description": "Logística (ex: 4.60%)"},
             {"key": "fixed_cost_unit", "value": "5.0", "description": "Custo Fixo por Unidade (R$)"},
             {"key": "freight_unit", "value": "8.91", "description": "Frete Médio por Unidade (R$)"},
         ]
@@ -309,8 +310,6 @@ async def init_db():
 
     # Migrate existing Sale.items JSON → sale_items table (idempotent)
     await _migrate_sale_items_from_json()
-
-
 async def _migrate_sale_items_from_json():
     """
     One-time migration: extract items from Sale.items JSON and populate sale_items.

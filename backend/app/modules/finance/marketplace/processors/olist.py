@@ -78,18 +78,29 @@ class OlistProcessor(MarketplaceProcessor):
             self.df["Id do Pedido Unificado"] = self.df["Id do Pedido Unificado"].astype(str)
 
     def _extract_dates(self) -> None:
-        # Formato Olist: dd/mm/YYYY HHhMM (ex: 25/08/2025 02h16)
-        if "data do pedido" in self.df.columns:
-            # Tenta o formato específico do Olist ou o padrão do pandas
-            datas = pd.to_datetime(self.df["data do pedido"], format="%d/%m/%Y %Hh%M", errors="coerce")
-            mask_fail = datas.isna()
-            if mask_fail.any():
-                datas.loc[mask_fail] = pd.to_datetime(self.df.loc[mask_fail, "data do pedido"], dayfirst=True, errors="coerce")
-            
-            self.df["dia"] = datas.dt.day.astype("Int64")
-            self.df["ano"] = datas.dt.year.astype("Int64")
-            self.df["mes"] = datas.dt.month.map(MESES_MAP_LOCAL).fillna("Desconhecido")
+        # Formato específico do Olist: dd/mm/YYYY HHhMM (ex: 25/08/2025 02h16)
+        # Ou coluna 'data da transação'
+        col_data = next((c for c in self.df.columns if 'data' in c), None)
+        
+        if col_data:
+            # Tenta converter com o formato específico ou padrão
+            datas = pd.to_datetime(self.df[col_data], format='%d/%m/%Y %Hh%M', errors='coerce')
+            # Fallback para data ISO ou padrão se falhar
+            mask_nat = datas.isna()
+            if mask_nat.any():
+                datas.loc[mask_nat] = pd.to_datetime(self.df.loc[mask_nat, col_data], dayfirst=True, errors='coerce')
+
+            self.df['dia'] = datas.dt.day.astype('Int64')
+            self.df['ano'] = datas.dt.year.astype('Int64')
+            self.df['mes'] = datas.dt.month.map(MESES_MAP_LOCAL).fillna('Desconhecido')
         else:
-            self.df["dia"] = pd.NA
-            self.df["mes"] = "Desconhecido"
-            self.df["ano"] = pd.NA
+            self.df['dia'] = pd.NA
+            self.df['mes'] = 'Desconhecido'
+            self.df['ano'] = pd.NA
+
+        # OVERRIDE: Prioriza data do nome do arquivo
+        forced_year = getattr(self, "_forced_year", None)
+        forced_month = getattr(self, "_forced_month_num", None)
+        if forced_year and forced_month:
+            self.df['ano'] = forced_year
+            self.df['mes'] = MESES_MAP_LOCAL.get(forced_month, 'Desconhecido')

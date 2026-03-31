@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import api from "@/services/api"
 import { AppConfig } from "@/types/config"
+import { MarketplaceConfig, parseMarketplaceCommissionRules } from "@/lib/marketplace-rules"
 
 export function useAppConfigs() {
     return useQuery<AppConfig[]>({
@@ -52,7 +53,7 @@ export function useUpdateConfigsBatch() {
 export function useMarketplaceConfigs() {
     const { data: configs, isLoading } = useAppConfigs()
 
-    const marketplaceConfigs: Record<string, { commission?: number, freight?: number, multiplier?: number }> = {}
+    const marketplaceConfigs: Record<string, MarketplaceConfig> = {}
 
     if (configs) {
         configs.forEach(c => {
@@ -61,7 +62,7 @@ export function useMarketplaceConfigs() {
                 const parts = c.key.split('_')
                 if (parts.length >= 3) {
                     const marketplace = parts[1]
-                    const type = parts[2] // commission or freight
+                    const type = parts.slice(2).join('_')
 
                     if (!marketplaceConfigs[marketplace]) {
                         marketplaceConfigs[marketplace] = {}
@@ -73,6 +74,8 @@ export function useMarketplaceConfigs() {
                         marketplaceConfigs[marketplace].freight = parseFloat(c.value)
                     } else if (type === 'multiplier') {
                         marketplaceConfigs[marketplace].multiplier = parseFloat(c.value)
+                    } else if (type === 'commission_rules') {
+                        marketplaceConfigs[marketplace].commissionRules = parseMarketplaceCommissionRules(c.value)
                     }
                 }
             }
@@ -89,11 +92,11 @@ export function useFinancialConfigs() {
     const { data: configs, isLoading } = useAppConfigs()
 
     const financial = {
-        tax_percent: 0.1085,
-        commission_percent: 0.175,
+        tax_percent: 0.0,
+        commission_percent: 0.0,
         ads_percent: 0.0,
-        logistics_percent: 9.0,
-        freight_percent: 0.08,
+        logistics_percent: 0.0,
+        freight_percent: 0.0,
         isLoading
     }
 

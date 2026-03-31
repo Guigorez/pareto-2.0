@@ -224,7 +224,7 @@ class AnalyticsService:
                 # Proportional freight for this item
                 item_freight = effective_freight * (item_totals[idx] / items_revenue_sum)
 
-                tax_rate = float(configs.get("taxes_percent", 0.1085)) / 100.0
+                tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
                 
                 # Removed logistics_unit local variable to use dict get directly to ensure default is consistent
 
@@ -360,7 +360,7 @@ class AnalyticsService:
                 
             freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
                 
-            taxes_rate = float(configs.get("taxes_percent", 0.1085)) / 100.0
+            taxes_rate = float(configs.get("tax_percent", 0.0)) / 100.0
 
             # Hybrid freight
             total_sale_value = float(sale.total_value or 0)
@@ -625,11 +625,11 @@ class AnalyticsService:
             # Get real ads spend for this product (aggregated above)
             ads_total = ads_by_name.get(name, 0.0)
             
-            comm_rate = float(configs.get("commission_percent", 0.175)) / 100.0
+            comm_rate = float(configs.get("commission_percent", 0.0)) / 100.0
             
-            freight_rate = float(configs.get("freight_percent", 0.08)) / 100.0
+            freight_rate = float(configs.get("freight_percent", 0.0)) / 100.0
             
-            tax_rate = float(configs.get("tax_percent", 0.1085)) / 100.0
+            tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
             
             logistics_percent = float(configs.get("logistics_percent", 0.0))
             
@@ -669,6 +669,118 @@ class AnalyticsService:
                 )
             )
 
+        AnalyticsService._set_cached(cache_key, results)
+        return results
+
+    @staticmethod
+    def get_gender_by_product_marketplace(
+        session: Session, start_date: date, end_date: date, company_id: int, top_n: int = 25
+    ) -> List[dict]:
+        cache_key = f"gender_product_marketplace_{company_id}_{start_date}_{end_date}_{top_n}"
+        cached_data = AnalyticsService._get_cached(cache_key)
+        if cached_data is not None:
+            return cached_data
+
+        query = select(Sale).where(
+            Sale.company_id == company_id,
+            Sale.issue_date >= start_date,
+            Sale.issue_date <= end_date,
+        )
+        sales = session.execute(query).scalars().all()
+
+        sale_ids = [s.id for s in sales if s.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
+
+        product_totals: Dict[str, float] = defaultdict(float)
+        grouped: Dict[Tuple[str, str], Dict[str, float]] = defaultdict(
+            lambda: {
+                "revenue": 0.0,
+                "total_qty": 0.0,
+                "male_qty": 0.0,
+                "female_qty": 0.0,
+                "unknown_qty": 0.0,
+            }
+        )
+
+        def normalize_gender(raw_gender: Any) -> str:
+            text = str(raw_gender or "").strip().upper()
+            if text in ("M", "MASCULINO", "HOMEM"):
+                return "male"
+            if text in ("F", "FEMININO", "MULHER"):
+                return "female"
+            return "unknown"
+
+        for sale in sales:
+            gender_bucket = normalize_gender(sale.gender)
+            channel = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip()
+            channel = channel if channel else "Outros"
+
+            sale_item_rows = sale_items_map.get(sale.id or 0, [])
+            use_raw = not sale_item_rows
+            rows_to_iter = AnalyticsService._parse_sale_items(sale) if use_raw else sale_item_rows  # type: ignore[assignment]
+
+            for item in rows_to_iter:
+                if use_raw:
+                    product_name = (
+                        str(item.get("name") or "Produto Desconhecido").strip()  # type: ignore[union-attr]
+                    )
+                    qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
+                    revenue = float(item.get("total") or 0)  # type: ignore[union-attr]
+                    if revenue == 0:
+                        revenue = (
+                            float(item.get("price") or 0) * qty  # type: ignore[union-attr]
+                        )
+                else:
+                    product_name = str(item.name or "Produto Desconhecido").strip()  # type: ignore[union-attr]
+                    qty = float(item.quantity or 0)  # type: ignore[union-attr]
+                    revenue = float(item.price or 0) * qty  # type: ignore[union-attr]
+
+                if qty <= 0 and revenue <= 0:
+                    continue
+
+                key = (product_name, channel)
+                grouped[key]["revenue"] += revenue
+                grouped[key]["total_qty"] += qty
+                grouped[key][f"{gender_bucket}_qty"] += qty
+                product_totals[product_name] += qty
+
+        top_products = {
+            name
+            for name, _ in sorted(
+                product_totals.items(),
+                key=lambda item: item[1],
+                reverse=True,
+            )[:top_n]
+        }
+
+        results: List[dict] = []
+        for (product_name, channel), values in grouped.items():
+            if product_name not in top_products:
+                continue
+            total_qty = float(values["total_qty"] or 0.0)
+            if total_qty <= 0:
+                continue
+
+            male_qty = float(values["male_qty"] or 0.0)
+            female_qty = float(values["female_qty"] or 0.0)
+            unknown_qty = float(values["unknown_qty"] or 0.0)
+
+            results.append(
+                {
+                    "product_name": product_name,
+                    "channel": channel,
+                    "revenue": round(float(values["revenue"] or 0.0), 2),
+                    "total_qty": round(total_qty, 2),
+                    "male_qty": round(male_qty, 2),
+                    "female_qty": round(female_qty, 2),
+                    "unknown_qty": round(unknown_qty, 2),
+                    "male_share": round((male_qty / total_qty) * 100, 2),
+                    "female_share": round((female_qty / total_qty) * 100, 2),
+                    "unknown_share": round((unknown_qty / total_qty) * 100, 2),
+                }
+            )
+
+        results.sort(key=lambda item: item["total_qty"], reverse=True)
         AnalyticsService._set_cached(cache_key, results)
         return results
 

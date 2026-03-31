@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
+import { estimateMarketplaceTargetPrice, resolveMarketplaceCommission } from "@/lib/marketplace-rules"
 
 export default function SimulatorPage() {
     const [price, setPrice] = useState(100.00)
@@ -210,11 +211,16 @@ export default function SimulatorPage() {
                                 ].map((mkt, idx) => {
                                     // Get marketplace specific rates if available
                                     const mktConfig = marketplaceConfigs[mkt.key] || {}
-
-                                        const mktCommissionRate = (mktConfig.commission ?? configs.commission_percent) / 100
+                                        const resolvedCommission = resolveMarketplaceCommission(
+                                            price,
+                                            mktConfig,
+                                            configs.commission_percent
+                                        )
+                                        const mktCommissionRate = resolvedCommission.commissionPercent / 100
                                         const mktFreightRate = (mktConfig.freight ?? configs.freight_percent) / 100
                                         const taxRate = configs.tax_percent / 100
                                         const logisticsRate = configs.logistics_percent / 100
+                                        const mktPixRate = resolvedCommission.pixSubsidyPercent / 100
 
                                         const unitAds = volume > 0 ? adsValue / volume : 0
                                         const unitOther = volume > 0 ? otherCosts / volume : 0
@@ -227,35 +233,59 @@ export default function SimulatorPage() {
                                         let mktFreight = 0
                                         let mktLogistics = 0
                                         let mktTax = 0
+                                        let mktPixSubsidy = 0
 
                                         if (suggestionMode === 'compare') {
                                             mktPrice = price
-                                            mktCommission = mktPrice * mktCommissionRate
+                                            mktCommission = resolvedCommission.commissionAmount
                                             mktFreight = mktPrice * mktFreightRate
                                             mktLogistics = mktPrice * logisticsRate
                                             mktTax = mktPrice * taxRate
-                                            mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - fixedUnitCosts
+                                            mktPixSubsidy = resolvedCommission.pixSubsidyAmount
+                                            mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktPixSubsidy - fixedUnitCosts
                                             mktMarginPct = mktPrice > 0 ? (mktProfit / mktPrice) * 100 : 0
                                         } else {
                                             const targetMarginPct = financial.marginPct / 100
-                                            const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + logisticsRate + targetMarginPct
+                                            const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + logisticsRate + mktPixRate + targetMarginPct
 
                                             if (totalVariableRates >= 1) {
                                                 // Handle edge case where cost is 100% or more
                                                 mktPrice = fixedUnitCosts > 0 ? fixedUnitCosts * 2 : price // Fallback
                                                 mktProfit = 0
                                                 mktMarginPct = 0
-                                                mktCommission = mktPrice * mktCommissionRate
+                                                const fallbackResolvedCommission = resolveMarketplaceCommission(
+                                                    mktPrice,
+                                                    mktConfig,
+                                                    configs.commission_percent
+                                                )
+                                                mktCommission = fallbackResolvedCommission.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
                                                 mktLogistics = mktPrice * logisticsRate
                                                 mktTax = mktPrice * taxRate
+                                                mktPixSubsidy = fallbackResolvedCommission.pixSubsidyAmount
                                             } else {
-                                                mktPrice = fixedUnitCosts / (1 - mktCommissionRate - mktFreightRate - taxRate - logisticsRate - targetMarginPct)
-                                                mktCommission = mktPrice * mktCommissionRate
+                                                mktPrice = estimateMarketplaceTargetPrice({
+                                                    seedPrice: price,
+                                                    fixedUnitCosts,
+                                                    freightRate: mktFreightRate,
+                                                    taxRate,
+                                                    logisticsRate,
+                                                    adsRate: 0,
+                                                    targetMarginPct,
+                                                    marketplaceConfig: mktConfig,
+                                                    fallbackCommissionPercent: configs.commission_percent,
+                                                })
+                                                const pricedResolvedCommission = resolveMarketplaceCommission(
+                                                    mktPrice,
+                                                    mktConfig,
+                                                    configs.commission_percent
+                                                )
+                                                mktCommission = pricedResolvedCommission.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
                                                 mktLogistics = mktPrice * logisticsRate
                                                 mktTax = mktPrice * taxRate
-                                                mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - fixedUnitCosts
+                                                mktPixSubsidy = pricedResolvedCommission.pixSubsidyAmount
+                                                mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktPixSubsidy - fixedUnitCosts
                                                 mktMarginPct = financial.marginPct
                                             }
                                         }
@@ -266,6 +296,7 @@ export default function SimulatorPage() {
                                         const rawCommission = mktCommission
                                         const rawFreight = mktFreight
                                         const rawTax = mktTax
+                                        const rawPixSubsidy = mktPixSubsidy
 
                                         return (
                                         <div key={idx} className="border-b border-slate-50 last:border-0">
@@ -323,6 +354,12 @@ export default function SimulatorPage() {
                                                                 <span>(-) ADS (Investimento)</span>
                                                                 <span>R$ {adsValue.toFixed(2)}</span>
                                                             </div>
+                                                            {rawPixSubsidy > 0 && (
+                                                                <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                    <span>(-) SubsÃ­dio Pix ({resolvedCommission.pixSubsidyPercent.toFixed(1)}%)</span>
+                                                                    <span>R$ {rawPixSubsidy.toFixed(2)}</span>
+                                                                </div>
+                                                            )}
                                                             <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
                                                                 <span>(-) Outros Custos</span>
                                                                 <span>R$ {otherCosts.toFixed(2)}</span>

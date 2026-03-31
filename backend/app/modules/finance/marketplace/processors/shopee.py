@@ -53,76 +53,74 @@ class ShopeeProcessor(MarketplaceProcessor):
                 break
 
     def _calculate_metrics(self) -> None:
-        # The Shopee export format has changed over time. We normalise both old and
-        # new column names so the processor is resilient to either format.
-        #
-        # Old format:  "Taxa de comissão" (net),  "Reembolso Shopee"
-        # New format:  "Net Commission Fee" (net), no reembolso column
-        #              "Taxa de comissão bruta" exists in both formats
         colunas_numericas = [
-            "Valor estimado do frete", "Estimated Freight Cost",
-            "Desconto de Frete Aproximado", "Shipping Fee Rebate (by Shopee)",
-            "Taxa de transação", "Transaction Fee",
-            "Taxa de comissão", "Taxa de comissão bruta", "Net Commission Fee", "Commission Fee",
-            "Taxa de serviço", "Taxa de serviço bruta", "Taxa de serviço líquida", "Service Fee",
-            "Total global", "Grand Total",
-            "Reembolso Shopee", "Shopee Rebate",
-            "Número de produtos pedidos", "Quantity",
-            "Preço acordado", "Deal Price"
+            'Valor estimado do frete', 'Desconto de Frete Aproximado', 'Taxa de transação',
+            'Taxa de comissão', 'Taxa de comissão bruta', 'Taxa de serviço', 
+            'Taxa de serviço bruta', 'Taxa de serviço líquida',
+            'Taxa de comissão líquida', 'Taxa de envio pagas pelo comprador',
+            'Total global', 'Reembolso Shopee', 'Valor Total',
+            'Preço acordado', 'Número de produtos pedidos', 'Quantity'
         ]
         for col in colunas_numericas:
-            self._clean_numeric_col(col)
+            if col in self.df.columns:
+                self._clean_numeric_col(col)
 
-        def _get_sum(cols: list[str]) -> pd.Series:
-            res = pd.Series(0.0, index=self.df.index)
-            for col in cols:
-                if col in self.df.columns:
-                    res += pd.to_numeric(self.df[col].astype(object), errors="coerce").fillna(0).abs()
-            return res
+        def get_series(col_name):
+            if col_name in self.df.columns:
+                return pd.to_numeric(self.df[col_name], errors='coerce').fillna(0.0)
+            return pd.Series([0.0] * len(self.df), index=self.df.index)
 
-        val_frete = _get_sum(["Valor estimado do frete", "Estimated Freight Cost"])
-        desc_frete = _get_sum(["Desconto de Frete Aproximado", "Shipping Fee Rebate (by Shopee)"])
-        self.df["frete"] = (val_frete - desc_frete).fillna(0.0)
+        def get_series_abs(col_name):
+            return get_series(col_name).abs()
 
-        taxa_transacao = _get_sum(["Taxa de transação", "Transaction Fee"])
-        taxa_comissao = _get_sum(["Taxa de comissão", "Taxa de comissão bruta", "Net Commission Fee", "Commission Fee"])
-        taxa_servico = _get_sum(["Taxa de serviço", "Taxa de serviço bruta", "Taxa de serviço líquida", "Service Fee"])
+        taxa_envio_comprador = get_series('Taxa de envio pagas pelo comprador')
+        desc_frete = get_series('Desconto de Frete Aproximado')
+        val_frete_estimado = get_series('Valor estimado do frete')
 
-        self.df["taxas_totais"] = (taxa_transacao + taxa_comissao + taxa_servico).fillna(0.0)
+        self.df['frete'] = (taxa_envio_comprador + desc_frete) - val_frete_estimado
+        self.df['frete'] = self.df['frete'].fillna(0.0)
 
-        self.df["faturamento"] = _get_sum(["Total global", "Grand Total"])
-        # "Reembolso Shopee" was removed from newer Shopee exports — treat as 0 if absent
-        self.df["reembolso"] = _get_sum(["Reembolso Shopee", "Shopee Rebate"])
-        self.df["comissoes"] = (self.df["taxas_totais"] - self.df["reembolso"]).fillna(0.0)
-        self.df["lucro_liquido"] = (
-            self.df["faturamento"] - (self.df["comissoes"] + self.df["frete"])
-        ).fillna(0.0)
+        taxa_comissao_liq = get_series('Taxa de comissão líquida')
+        taxa_servico_liq = get_series('Taxa de serviço líquida')
 
-        if "Número de produtos pedidos" in self.df.columns or "Quantity" in self.df.columns:
-            self.df["contagem_pedidos"] = _get_sum(["Número de produtos pedidos", "Quantity"])
+        if (taxa_comissao_liq == 0).all() and (taxa_servico_liq == 0).all():
+            taxa_transacao = get_series_abs('Taxa de transação')
+            taxa_comissao = get_series_abs('Taxa de comissão') + get_series_abs('Taxa de comissão bruta')
+            taxa_servico = get_series_abs('Taxa de serviço') + get_series_abs('Taxa de serviço bruta')
+            
+            ts_bruta = get_series_abs('Taxa de serviço bruta')
+            if ts_bruta.sum() == 0:
+                 taxa_servico += get_series_abs('Taxa de serviço líquida')
+            
+            self.df['comissoes'] = (taxa_transacao + taxa_comissao + taxa_servico) - get_series_abs('Reembolso Shopee')
+        else:
+            self.df['comissoes'] = (taxa_comissao_liq + taxa_servico_liq).abs()
+
+        self.df['comissoes'] = self.df['comissoes'].fillna(0.0)
+
+        if 'Total global' in self.df.columns:
+             self.df['faturamento'] = pd.to_numeric(self.df['Total global'], errors='coerce').fillna(0.0)
+        elif 'Valor Total' in self.df.columns:
+             self.df['faturamento'] = pd.to_numeric(self.df['Valor Total'], errors='coerce').fillna(0.0)
+        else:
+             self.df['faturamento'] = 0.0
+
+        self.df['lucro_liquido'] = (self.df['faturamento'] - (self.df['comissoes'] + self.df['frete'])).fillna(0.0)
+
+        if "Número de produtos pedidos" in self.df.columns:
+            self.df["contagem_pedidos"] = get_series("Número de produtos pedidos")
+        elif "Quantity" in self.df.columns:
+             self.df["contagem_pedidos"] = get_series("Quantity")
         else:
             self.df["contagem_pedidos"] = 0.0
 
-        if "ID do pedido" in self.df.columns:
-            self.df.rename(columns={"ID do pedido": "Id do Pedido Unificado"}, inplace=True)
-            self.df["Id do Pedido Unificado"] = self.df["Id do Pedido Unificado"].astype(str)
-
-        # Agregação por ID do pedido para consolidar múltiplos itens por pedido
+        for col in ["ID do pedido", "Order ID"]:
+            if col in self.df.columns:
+                self.df.rename(columns={col: "Id do Pedido Unificado"}, inplace=True)
+                break
+                
         if "Id do Pedido Unificado" in self.df.columns:
-            self.df = self.df[self.df["Id do Pedido Unificado"].notna() & (self.df["Id do Pedido Unificado"] != "")]
-            
-            agg_dict = {}
-            for col in ["faturamento", "frete", "comissoes", "lucro_liquido", "taxas_totais", "reembolso", "contagem_pedidos"]:
-                if col in self.df.columns:
-                    agg_dict[col] = "sum"
-            
-            # Metadados
-            for col in ["Produto", "SKU", "UF", "Cidade", "dia", "mes", "ano", "Status do pedido"]:
-                if col in self.df.columns:
-                    agg_dict[col] = "first"
-            
-            if agg_dict:
-                self.df = self.df.groupby("Id do Pedido Unificado", as_index=False).agg(agg_dict)
+            self.df["Id do Pedido Unificado"] = self.df["Id do Pedido Unificado"].astype(str)
 
     def _extract_dates(self) -> None:
         # Colunas possiveis de data na Shopee

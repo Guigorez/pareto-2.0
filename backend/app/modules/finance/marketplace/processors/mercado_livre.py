@@ -95,25 +95,8 @@ class MercadoLivreProcessor(MarketplaceProcessor):
         if "Id do Pedido Unificado" in self.df.columns:
             self.df["Id do Pedido Unificado"] = pd.to_numeric(
                 self.df["Id do Pedido Unificado"].astype(object), errors="coerce"
-            ).astype("Int64")
-
-        # Agregação por ID do pedido
-        if "Id do Pedido Unificado" in self.df.columns:
-            # Filtra IDs nulos se houver
-            self.df = self.df[self.df["Id do Pedido Unificado"].notna()]
-            
-            agg_dict = {}
-            for col in ["faturamento", "comissoes", "frete", "cancelamentos", "lucro_liquido", "contagem_pedidos"]:
-                if col in self.df.columns:
-                    agg_dict[col] = "sum"
-            
-            # Metadados
-            for col in ["Produto", "SKU", "Estado", "dia", "mes", "ano"]:
-                if col in self.df.columns:
-                    agg_dict[col] = "first"
-                    
-            if agg_dict:
-                self.df = self.df.groupby("Id do Pedido Unificado", as_index=False).agg(agg_dict)
+            ).astype("Int64").astype(str)
+            self.df["Id do Pedido Unificado"] = self.df["Id do Pedido Unificado"].replace('<NA>', '')
 
     def _extract_dates(self) -> None:
         if "Data da venda" not in self.df.columns:

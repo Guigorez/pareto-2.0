@@ -17,6 +17,7 @@ from app.modules.sales.schemas import (
     BuyerProfileMetrics,
     DashboardResponse,
     ElasticityResponse,
+    GenderProductRow,
     GoalContextResponse,
     ProductChannelStats,
     ProductPerformance,
@@ -353,6 +354,34 @@ def get_buyer_profile_metrics(
 
     from app.modules.sales.buyer_service import BuyerAnalyticsService
     return BuyerAnalyticsService.get_buyer_metrics(session, start_date, end_date)
+
+
+@router.get("/analytics/gender-product-marketplace", response_model=List[GenderProductRow])
+def get_gender_product_marketplace(
+    request: Request,
+    top_n: int = 25,
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna distribuicao de genero por produto e marketplace.
+    """
+    if not start_date or not end_date:
+        start, end = get_default_date_range()
+        if not start_date:
+            start_date = start
+        if not end_date:
+            end_date = end
+
+    company_id = request.state.company["id"]
+    return AnalyticsService.get_gender_by_product_marketplace(
+        session=session,
+        start_date=start_date,
+        end_date=end_date,
+        company_id=company_id,
+        top_n=top_n,
+    )
 
 
 # --- GOALS ENDPOINTS ---

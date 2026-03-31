@@ -46,20 +46,22 @@ class MadeiraMadeiraProcessor(MarketplaceProcessor):
             self.df.rename(columns={"produto": "Produto"}, inplace=True)
 
     def _calculate_metrics(self) -> None:
-        def _get_series(col: str, default_val: float = 0.0) -> pd.Series:
+        cols_numericas = ['Valor Pedido', 'Comissão', 'Valor Original', '% Desconto', 'Valor', 'Quantidade']
+        for col in cols_numericas:
             if col in self.df.columns:
-                return pd.to_numeric(self.df[col], errors="coerce").fillna(default_val)
-            return pd.Series(default_val, index=self.df.index)
+                self.df[col] = pd.to_numeric(
+                    self.df[col].astype(str).str.replace(',', '.'), 
+                    errors='coerce'
+                ).fillna(0.0)
+            else:
+                self.df[col] = 0.0
 
-        # Busca faturamento vs frete
-        val_total = _get_series("Valor")
-        val_pedido = _get_series("Valor Pedido")
+        self.df['faturamento'] = self.df['Valor']
+        self.df['frete'] = self.df['Valor Pedido'] - self.df['Valor']
+        self.df['comissoes'] = self.df['Comissão']
+        self.df['lucro_liquido'] = self.df['faturamento'] - (self.df['frete'] + self.df['comissoes'])
         
-        self.df["faturamento"] = val_total
-        self.df["frete"] = (val_pedido - val_total).abs()
-        self.df["comissoes"] = _get_series("Comissão").abs()
-        self.df["lucro_liquido"] = self.df["faturamento"] - (self.df["frete"] + self.df["comissoes"])
-        self.df["contagem_pedidos"] = _get_series("Quantidade", 1.0).astype(int)
+        self.df['contagem_pedidos'] = self.df['Quantidade'].astype(int)
 
         if "Pedido" in self.df.columns:
             self.df.rename(columns={"Pedido": "Id do Pedido Unificado"}, inplace=True)

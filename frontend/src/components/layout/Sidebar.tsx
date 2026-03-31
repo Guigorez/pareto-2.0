@@ -105,6 +105,12 @@ const baseNavGroups = [
       { label: "Marketplaces", href: "/finance/marketplace", icon: Store },
     ],
   },
+  {
+    category: "Gestão",
+    items: [
+      { label: "Reunião Mensal", href: "/reuniao", icon: Users },
+    ],
+  },
 ];
 
 const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
@@ -113,6 +119,7 @@ const BETA_ALLOWED_ROUTES = [
   "/sales",
   "/sales/simulator",
   "/sales/quick-goal",
+  "/sales/inventory",
   "/finance",
   "/finance/dre",
   "/finance/postings",

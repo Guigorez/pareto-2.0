@@ -25,7 +25,7 @@ from .processors import (
     OlistProcessor,
     ShopeeProcessor,
 )
-from .processors.base import NOVOON_PRODUCT_REGEX
+from .processors.base import NOVOON_AIRFRYER_REGEX, NOVOON_MIXER_REGEX, NOVOON_MIXER_EXCLUSION_REGEX, NOVOON_PRODUCT_REGEX
 from .schemas import (
     MARKETPLACE_CHOICES,
     MARKETPLACE_TO_CHANNEL,
@@ -71,6 +71,10 @@ def _apply_segregation(df: pd.DataFrame, is_animo: bool, company_name: str) -> p
     - Se nao e AnimoShop: todos recebem o nome da empresa logada (ex: "Novoon").
     - Se e AnimoShop: produtos Novoon (AirFryer/Mixer) recebem
       "Novoon na AnimoShop", os demais "AnimoShop".
+    
+    Logica identica ao legacy (marketplace_base_as.py save_and_segregate):
+      - AirFryer -> sempre Novoon
+      - Mixer/Misturador -> Novoon, EXCETO se contem "bebidas", "portátil", "portatil", "oikos"
     """
     if not is_animo:
         df["empresa_tag"] = company_name
@@ -78,9 +82,23 @@ def _apply_segregation(df: pd.DataFrame, is_animo: bool, company_name: str) -> p
 
     produto_col = "Produto" if "Produto" in df.columns else None
     if produto_col:
-        mask_novoon = df[produto_col].astype(str).str.contains(
-            NOVOON_PRODUCT_REGEX, case=False, regex=True, na=False
+        produto_str = df[produto_col].astype(str)
+
+        # AirFryer é sempre Novoon
+        mask_airfryer = produto_str.str.contains(
+            NOVOON_AIRFRYER_REGEX, case=False, regex=True, na=False
         )
+        # Mixer/Misturador é Novoon...
+        mask_mixer = produto_str.str.contains(
+            NOVOON_MIXER_REGEX, case=False, regex=True, na=False
+        )
+        # ...EXCETO se for de bebidas/portátil/oikos (esses são AnimoShop)
+        mask_exclusion = produto_str.str.contains(
+            NOVOON_MIXER_EXCLUSION_REGEX, case=False, regex=True, na=False
+        )
+        
+        mask_novoon = mask_airfryer | (mask_mixer & ~mask_exclusion)
+        
         df["empresa_tag"] = "AnimoShop"
         df.loc[mask_novoon, "empresa_tag"] = "Novoon na AnimoShop"
     else:
