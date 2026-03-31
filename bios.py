@@ -16,20 +16,20 @@ import sys
 import time
 import shutil
 from datetime import datetime
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from pathlib import Path
 
 try:
-    from rich.console import Console
+    from rich.console import Console, Group
     from rich.layout import Layout
     from rich.live import Live
-    from rich.panel import Panel
     from rich.table import Table
     from rich.text import Text
-    from rich.align import Align
     from rich import box
 except ImportError:
-    print("\n[!] 'rich' library not found. Please run 'python -m pip install rich' first.")
+    print(
+        "\n[!] 'rich' library not found. Please run 'python -m pip install rich' first."
+    )
     sys.exit(1)
 
 # Ports to monitor
@@ -37,15 +37,19 @@ SERVICES = {
     "Backend (FastAPI)": 8000,
     "Frontend (Next.js)": 3000,
     "Database (PostgreSQL)": 5432,
+    "Telegram Watchdog": None,  # Background process, no specific port
 }
 
-# Theme colors (retro BIOS)
-COLOR_BG = "on black"  # Standard terminal bg
-COLOR_BORDER = "cyan"
+# Theme colors (retro BIOS / clean cyan)
+COLOR_TITLE = "bold #88c0d0"
+COLOR_LINE = "dim white"
 COLOR_TEXT = "white"
-COLOR_OK = "bold green"
-COLOR_WARN = "bold yellow"
-COLOR_FAIL = "bold red"
+COLOR_OK = "bold #a3be8c"
+COLOR_WARN = "bold #ebcb8b"
+COLOR_FAIL = "bold #bf616a"
+COLOR_BAR = "#88c0d0"
+COLOR_BAR_BG = "dim"
+COLOR_HIGHLIGHT = "bold #8fbcbb"
 
 
 def is_port_in_use(port: int) -> bool:
@@ -55,25 +59,77 @@ def is_port_in_use(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
-def get_system_health() -> Dict[str, str]:
+def ping_tcp(port: int, timeout: float = 0.5) -> Optional[float]:
+    """Ping a TCP port and return the response time in milliseconds."""
+    start = time.time()
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(timeout)
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                elapsed = (time.time() - start) * 1000
+                return elapsed
+    except Exception:
+        pass
+    return None
+
+
+def check_bot_running() -> bool:
+    """Check if the telegram watchdog is running using simple pgrep/tasklist."""
+    try:
+        if platform.system() == "Windows":
+            output = os.popen('tasklist /FI "IMAGENAME eq python.exe" /V').read()
+            return "bios_bot.py" in output
+        else:
+            output = os.popen('pgrep -f "bios_bot.py"').read()
+            return bool(output.strip())
+    except Exception:
+        return False
+
+
+def get_uptime_native() -> str:
+    """Get system uptime natively."""
+    try:
+        if platform.system() == "Windows":
+            import ctypes
+
+            uptime_ms = ctypes.windll.kernel32.GetTickCount64()
+            uptime_sec = uptime_ms / 1000
+        else:
+            with open("/proc/uptime", "r") as f:
+                uptime_sec = float(f.readline().split()[0])
+
+        hours = int(uptime_sec // 3600)
+        minutes = int((uptime_sec % 3600) // 60)
+        return f"{hours}h {minutes}m"
+    except Exception:
+        return "N/A"
+
+
+def get_system_health() -> Dict[str, Any]:
     """Get basic system health metrics using native os/platform modules."""
     health = {
         "os": platform.system(),
         "release": platform.release(),
         "python": platform.python_version(),
+        "uptime": get_uptime_native(),
     }
 
-    # Try to get CPU load avg (Unix only)
+    # CPU Load
     try:
         if hasattr(os, "getloadavg"):
             load1, load5, load15 = os.getloadavg()
             health["load"] = f"{load1:.2f}, {load5:.2f}, {load15:.2f}"
+            health["load_pct"] = (
+                min((load1 / os.cpu_count()) * 100, 100) if os.cpu_count() else 0
+            )
         else:
             health["load"] = "N/A (Windows)"
+            health["load_pct"] = 0
     except Exception:
         health["load"] = "Unavailable"
+        health["load_pct"] = 0
 
-    # Try to get basic memory info (Linux)
+    # Memory
     try:
         if platform.system() == "Linux":
             with open("/proc/meminfo", "r") as f:
@@ -91,31 +147,25 @@ def get_system_health() -> Dict[str, str]:
 
                 used = total - free - buffers - cached
                 percent = (used / total) * 100 if total > 0 else 0
-                total_mb = total // 1024
-                used_mb = used // 1024
-                health["memory"] = f"{used_mb}MB / {total_mb}MB ({percent:.1f}%)"
+                total_gb = total / (1024 * 1024)
+                used_gb = used / (1024 * 1024)
+                health["memory"] = (
+                    f"{used_gb:.1f}GB / {total_gb:.1f}GB ({percent:.1f}%)"
+                )
+                health["memory_pct"] = percent
         else:
-            # Fallback for Mac/Windows without psutil
             health["memory"] = "N/A (Requires psutil)"
+            health["memory_pct"] = 0
     except Exception:
         health["memory"] = "Unavailable"
-
-    # Disk Space (Root / or C:)
-    try:
-        path = "/" if platform.system() != "Windows" else "C:\\"
-        total, used, free = shutil.disk_usage(path)
-        percent = (used / total) * 100
-        health["disk"] = f"{used // (2**30)}GB / {total // (2**30)}GB ({percent:.1f}%)"
-    except Exception:
-        health["disk"] = "Unavailable"
+        health["memory_pct"] = 0
 
     return health
+
 
 def check_env_health() -> Dict[str, str]:
     """Check for essential environment variables without exposing their full values."""
     env_status = {}
-
-    # Try to load .env manually if python-dotenv is missing
     env_path = Path(__file__).parent / "backend" / ".env"
     env_vars = os.environ.copy()
 
@@ -128,11 +178,9 @@ def check_env_health() -> Dict[str, str]:
                     if len(parts) == 2:
                         env_vars[parts[0]] = parts[1]
 
-    # Critical keys to verify
     critical_keys = {
         "DATABASE_URL": "Backend Database",
-        "BETTER_AUTH_SECRET": "Auth Secret",
-        "NEXT_PUBLIC_APP_URL": "Frontend URL",
+        "NEXT_PUBLIC_API_URL": "Frontend API URL",
     }
 
     for key, desc in critical_keys.items():
@@ -140,154 +188,181 @@ def check_env_health() -> Dict[str, str]:
         if not val:
             env_status[desc] = f"[{COLOR_FAIL}]MISSING[/{COLOR_FAIL}]"
         else:
-            # Hide actual value, show a hint
             hint = f"{val[:5]}..." if len(val) > 8 else "***"
             env_status[desc] = f"[{COLOR_OK}]OK ({hint})[/{COLOR_OK}]"
 
     return env_status
 
 
-def generate_header() -> Panel:
-    """Generate the ASCII art header panel."""
-    ascii_art = r"""
-   ___  ___  ___  ______________   ___   ____
-  / _ \/ _ |/ _ \/ __/_  __/ __ \ |_  | / __ \
- / ___/ __ / , _/ _/  / / / /_/ / / __// /_/ /
-/_/  /_/ |_/_/|_/___/ /_/  \____/ /____/\____/
-
-    """
-
-    text = Text(ascii_art, style=f"bold {COLOR_TEXT}")
-    subtitle = Text("\nSYSTEM BIOS v2.0", style="dim cyan", justify="center")
-
-    content = Text.assemble(text, subtitle)
-
-    return Panel(
-        Align.center(content, vertical="middle"),
-        box=box.DOUBLE,
-        border_style=COLOR_BORDER,
-        title="[bold cyan]Main Board[/bold cyan]",
-        padding=(1, 2)
-    )
-
-
-def generate_health_panel() -> Panel:
-    """Generate the system health metrics panel."""
-    health = get_system_health()
-
-    table = Table(box=None, expand=True, show_header=False)
-    table.add_column("Metric", style=f"bold {COLOR_TEXT}")
-    table.add_column("Value", style="cyan", justify="right")
-
-    table.add_row("OS:", f"{health['os']} {health['release']}")
-    table.add_row("Python:", health["python"])
-    table.add_row("CPU Load:", health["load"])
-    table.add_row("Memory:", health["memory"])
-    table.add_row("Disk (Root):", health.get("disk", "N/A"))
-    table.add_row("System Time:", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-
-    return Panel(
-        table,
-        box=box.ROUNDED,
-        border_style=COLOR_BORDER,
-        title="[bold cyan]System Health[/bold cyan]",
-        padding=(1, 1)
-    )
-
-
-def generate_services_panel() -> Panel:
-    """Generate the services status panel."""
-    table = Table(box=box.SIMPLE, expand=True)
-    table.add_column("Service", style=f"bold {COLOR_TEXT}")
-    table.add_column("Port", style="dim")
-    table.add_column("Status", justify="right")
-
-    for name, port in SERVICES.items():
-        is_up = is_port_in_use(port)
-        if is_up:
-            status = f"[{COLOR_OK}]● OK[/{COLOR_OK}]"
-        else:
-            status = f"[{COLOR_FAIL}]○ DOWN[/{COLOR_FAIL}]"
-
-        table.add_row(name, str(port), status)
-
-    # Add ENV Check below services
-    table.add_row("", "", "")
-    table.add_row("[bold cyan]--- Env Check ---[/bold cyan]", "", "")
-
-    env_health = check_env_health()
-    for desc, status in env_health.items():
-        table.add_row(f"Env: {desc}", "-", status)
-
-    return Panel(
-        table,
-        box=box.ROUNDED,
-        border_style=COLOR_BORDER,
-        title="[bold cyan]Service & Env Status[/bold cyan]",
-        padding=(1, 1)
-    )
-
-
-def generate_footer() -> Panel:
-    """Generate the footer panel with instructions."""
-    text = Text("Press [Ctrl+C] to Exit | Auto-refreshing every 2s", style="dim white", justify="center")
-    return Panel(text, box=box.ROUNDED, border_style="dim cyan")
+def create_bar(percentage: float, width: int = 30, color: str = COLOR_BAR) -> str:
+    """Create a solid block bar chart for a percentage."""
+    percentage = max(0, min(100, percentage))
+    filled_chars = int((percentage / 100) * width)
+    empty_chars = width - filled_chars
+    return f"[{color}]{'█' * filled_chars}[/{color}][{COLOR_BAR_BG}]{'░' * empty_chars}[/{COLOR_BAR_BG}]"
 
 
 def get_recent_logs() -> str:
     """Read the last 15 lines of the backend API log (if available)."""
     log_path = Path(__file__).parent / "backend" / "api.log"
     if not log_path.exists():
-        return "[dim]No recent error logs found.[/dim]"
+        return f"[{COLOR_LINE}]No recent error logs found.[/]"
 
     try:
         with open(log_path, "r", encoding="utf-8") as f:
             lines = f.readlines()
-            # Get last 15 lines
             recent = lines[-15:]
             if not recent:
-                return "[dim]Log is empty.[/dim]"
+                return f"[{COLOR_LINE}]Log is empty.[/]"
             return "".join(recent).strip()
     except Exception as e:
-        return f"[red]Error reading logs: {e}[/red]"
+        return f"[{COLOR_FAIL}]Error reading logs: {e}[/]"
 
-def generate_logs_panel() -> Panel:
-    """Generate the recent logs panel."""
-    logs_text = get_recent_logs()
 
-    return Panel(
-        logs_text,
-        box=box.ROUNDED,
-        border_style=COLOR_BORDER,
-        title="[bold cyan]Recent API Logs (Tailing)[/bold cyan]",
-        padding=(1, 2)
+def generate_global_scope(health: Dict[str, Any]) -> Group:
+    """Generate the top section: System Health and Pings."""
+
+    # Calculate global latency
+    api_ping = ping_tcp(SERVICES["Backend (FastAPI)"])
+    db_ping = ping_tcp(SERVICES["Database (PostgreSQL)"])
+
+    api_str = f"{api_ping:.0f}ms" if api_ping is not None else "N/A"
+    db_str = f"{db_ping:.0f}ms" if db_ping is not None else "N/A"
+
+    # Calculate a composite "Efficiency" or "System Load" score based on memory and cpu
+    # Lower load means higher efficiency.
+    sys_load = max(health.get("load_pct", 0), health.get("memory_pct", 0))
+    efficiency = max(0, 100 - sys_load)
+    if efficiency == 100 and sys_load == 0:
+        # If we couldn't measure, pretend it's perfect or N/A
+        efficiency = 100
+
+    meter_color = (
+        COLOR_OK if efficiency > 60 else (COLOR_WARN if efficiency > 30 else COLOR_FAIL)
     )
+
+    table = Table(box=None, expand=True, show_header=False, padding=(0, 2))
+    table.add_column("Label", style=COLOR_TEXT)
+    table.add_column("Value", style="bold " + COLOR_TEXT)
+
+    table.add_row("OS:", f"{health['os']} {health['release']}")
+    table.add_row("Uptime:", health["uptime"])
+    table.add_row("Memory Usage:", health["memory"])
+    table.add_row("CPU Load Avg:", health["load"])
+    table.add_row("API Latency:", api_str)
+    table.add_row("DB Latency:", db_str)
+
+    meter_str = f"{create_bar(efficiency, 30, meter_color)} [bold {meter_color}]{efficiency:.1f}%[/]"
+    table.add_row("System Health:", meter_str)
+
+    header = Text("System Health (Global Scope)", style=COLOR_TITLE)
+    line = Text("═" * 80, style=COLOR_LINE)
+
+    return Group(header, line, table, Text("\n"))
+
+
+def generate_services_table() -> Group:
+    """Generate the Component Status table with bar impacts."""
+
+    header = Text("Component Status", style=COLOR_TITLE)
+    line = Text("─" * 80, style=COLOR_LINE)
+
+    table = Table(
+        box=box.SIMPLE, expand=True, border_style=COLOR_LINE, header_style=COLOR_LINE
+    )
+    table.add_column("#", justify="right", style=COLOR_TEXT)
+    table.add_column("Component", style=COLOR_HIGHLIGHT)
+    table.add_column("Status", justify="right")
+    table.add_column("Ping", justify="right", style=COLOR_TEXT)
+    table.add_column("Impact", style=COLOR_BAR)
+
+    idx = 1
+    for name, port in SERVICES.items():
+        ping_time = None
+        is_up = False
+
+        if port is not None:
+            is_up = is_port_in_use(port)
+            if is_up:
+                ping_time = ping_tcp(port)
+        else:
+            if name == "Telegram Watchdog":
+                is_up = check_bot_running()
+
+        status_text = (
+            f"[{COLOR_OK}]Operational[/]" if is_up else f"[{COLOR_FAIL}]Offline[/]"
+        )
+        ping_text = f"{ping_time:.0f}ms" if ping_time is not None else "N/A"
+
+        # Calculate visual impact: Database is heavy (100%), Backend is 80%, Frontend 40%, Bot 10%
+        # If offline, impact drops
+        base_impact = 100
+        if "Database" in name:
+            base_impact = 100
+        elif "Backend" in name:
+            base_impact = 80
+        elif "Frontend" in name:
+            base_impact = 50
+        elif "Watchdog" in name:
+            base_impact = 10
+
+        actual_impact = base_impact if is_up else 0
+        impact_bar = create_bar(actual_impact, 20)
+
+        table.add_row(f"{idx}.", name, status_text, ping_text, impact_bar)
+        idx += 1
+
+    # Env variables inside the component list (as an infrastructure component)
+    env_health = check_env_health()
+    all_ok = all("OK" in status for status in env_health.values())
+    env_status = f"[{COLOR_OK}]Valid[/]" if all_ok else f"[{COLOR_FAIL}]Missing Keys[/]"
+    table.add_row(
+        f"{idx}.",
+        "Environment Keys",
+        env_status,
+        "N/A",
+        create_bar(100 if all_ok else 20, 20),
+    )
+
+    return Group(header, line, table, Text("\n"))
+
+
+def generate_logs_section() -> Group:
+    header = Text("Recent Logs (Tailing)", style=COLOR_TITLE)
+    line = Text("─" * 80, style=COLOR_LINE)
+
+    logs = get_recent_logs()
+
+    return Group(header, line, Text(logs, style="dim white"))
+
 
 def make_layout() -> Layout:
     """Create the main screen layout."""
     layout = Layout(name="root")
 
-    layout.split(
-        Layout(name="header", size=10),
-        Layout(name="main"),
-        Layout(name="logs", size=15),
-        Layout(name="footer", size=3),
+    # We use a single vertical layout stack
+    layout.split_column(
+        Layout(name="global", size=11),
+        Layout(name="services", size=12),
+        Layout(name="logs"),
+        Layout(name="footer", size=1),
     )
-
-    layout["main"].split_row(
-        Layout(name="left"),
-        Layout(name="right"),
-    )
-
     return layout
+
 
 def update_layout(layout: Layout):
     """Update all dynamic content in the layout."""
-    layout["header"].update(generate_header())
-    layout["left"].update(generate_health_panel())
-    layout["right"].update(generate_services_panel())
-    layout["logs"].update(generate_logs_panel())
-    layout["footer"].update(generate_footer())
+    health = get_system_health()
+    layout["global"].update(generate_global_scope(health))
+    layout["services"].update(generate_services_table())
+    layout["logs"].update(generate_logs_section())
+
+    footer_text = Text(
+        f"Press [Ctrl+C] to Exit | Auto-refreshing | Last Update: {datetime.now().strftime('%H:%M:%S')}",
+        style="dim white",
+        justify="center",
+    )
+    layout["footer"].update(footer_text)
 
 
 def main():
@@ -297,9 +372,9 @@ def main():
     update_layout(layout)
 
     try:
-        with Live(layout, refresh_per_second=1, screen=True, console=console):
+        with Live(layout, refresh_per_second=2, screen=True, console=console):
             while True:
-                time.sleep(2)
+                time.sleep(1)
                 update_layout(layout)
     except KeyboardInterrupt:
         pass
