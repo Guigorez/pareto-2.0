@@ -82,7 +82,7 @@ const baseNavGroups = [
   },
 ];
 
-const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
+const IS_BETA = false;
 const BETA_ALLOWED_ROUTES = [
   "/home",
   "/sales",
