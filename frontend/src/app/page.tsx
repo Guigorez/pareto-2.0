@@ -25,7 +25,7 @@ export default function Home() {
   const startDate = startOfMonth(today)
   const endDate = endOfMonth(today)
   
-  const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === 'true';
+  const IS_BETA = false;
 
   // --- Data Fetching ---
 
