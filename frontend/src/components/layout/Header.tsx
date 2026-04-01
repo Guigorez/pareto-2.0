@@ -71,12 +71,6 @@ export function Header() {
     return (
         <header
             className={cn(
-<<<<<<< HEAD
-                "sticky top-0 z-30 flex h-[60px] items-center justify-between border-b border-slate-200 bg-background px-8 transition-all duration-300"
-            )}
-        >
-            <div className="flex min-w-0 items-center gap-3">
-=======
                 "fixed top-3 right-4 z-30 flex h-[52px] items-center justify-between rounded-t-[18px] rounded-b-0 border border-[#ececf1] border-b-0 bg-white px-6 transition-all duration-300 left-4",
                 isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
             )}
@@ -84,7 +78,6 @@ export function Header() {
             {/* Linha inferior com gap de 24px (left-6) que não encosta na borda esquerda, encontrando o canto reto do header */}
             <div className="absolute bottom-0 left-6 right-0 h-px bg-[#ececf1]" />
             <div className="flex min-w-0 items-center gap-2.5">
->>>>>>> 225452f (feat: refatoração estética 'Data Brutalism' e remoção do SecondaryHeader nas abas Financeiro e Vendas)
                 <Button
                     variant="ghost"
                     size="icon"
