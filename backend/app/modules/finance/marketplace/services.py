@@ -58,6 +58,15 @@ _PROCESSOR_MAP = {
     "madeira_madeira": MadeiraMadeiraProcessor,
 }
 
+_CHANNEL_ALIASES: Dict[str, List[str]] = {
+    "mercado_livre": [
+        "ML",
+        "ML ANIMO SHOP",
+        "MERCADO LIVRE",
+        "MERCADO LIVRE ANIMO SHOP",
+    ],
+}
+
 
 def _is_animoshop(company_slug: Optional[str]) -> bool:
     if not company_slug:
@@ -147,6 +156,20 @@ def _safe_str(val: object) -> Optional[str]:
         return None
     s = str(val).strip()
     return s if s and s.lower() not in ("nan", "none", "nat") else None
+
+
+def _channel_variants_for_marketplace(marketplace: str) -> List[str]:
+    base = MARKETPLACE_TO_CHANNEL.get(marketplace, marketplace.upper()).strip()
+    variants = {
+        base,
+        base.upper(),
+        base.title(),
+        f"{base} ANIMO SHOP",
+        f"{base.upper()} ANIMO SHOP",
+        f"{base.title()} Animo Shop",
+    }
+    variants.update(alias.strip() for alias in _CHANNEL_ALIASES.get(marketplace, []))
+    return sorted(v for v in variants if v)
 
 
 class MarketplaceService:
@@ -588,13 +611,7 @@ class MarketplaceService:
         end_date = date_cls(max_year, max_month, last_day)
 
         # Load Sales in date range for this channel
-        channel_variants = [
-            channel_key,
-            f"{channel_key} ANIMO SHOP",
-            channel_key.title(),
-            channel_key.upper(),
-            f"{channel_key.upper()} ANIMO SHOP",
-        ]
+        channel_variants = _channel_variants_for_marketplace(marketplace)
         # Collect all order IDs from upload to bypass date filter for exact matches
         all_order_ids = {r.order_id for r in records if r.order_id}
         if marketplace == "magalu":
@@ -895,20 +912,21 @@ class MarketplaceService:
         """
         from datetime import date as date_cls
         channel_filter = None
+        channel_variants: Optional[List[str]] = None
         if marketplace:
             channel_key = MARKETPLACE_TO_CHANNEL.get(marketplace)
             if channel_key:
                 channel_filter = channel_key
+                channel_variants = _channel_variants_for_marketplace(marketplace)
 
         base_query = select(Sale).where(
             Sale.company_id == company_id,
             Sale.issue_date >= start_date,
             Sale.issue_date <= end_date,
         )
-        if channel_filter:
-            from sqlalchemy import func as sa_func
+        if channel_filter and channel_variants:
             base_query = base_query.where(
-                func.trim(Sale.channel) == channel_filter  # type: ignore[attr-defined]
+                func.trim(Sale.channel).in_(channel_variants)  # type: ignore[attr-defined]
             )
 
         result = await session.execute(base_query)
@@ -948,12 +966,7 @@ class MarketplaceService:
         Retorna pedidos no ERP que NAO foram consolidados no periodo indicado.
         Util para identificar pedidos em trânsito ou ausentes na planilha.
         """
-        channel_key = MARKETPLACE_TO_CHANNEL.get(marketplace, marketplace.upper())
-        channel_variants = [
-            channel_key,
-            f"{channel_key} ANIMO SHOP",
-            channel_key.title(),
-        ]
+        channel_variants = _channel_variants_for_marketplace(marketplace)
 
         sales_result = await session.execute(
             select(Sale).where(

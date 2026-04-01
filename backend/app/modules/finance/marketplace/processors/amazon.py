@@ -53,26 +53,23 @@ class AmazonProcessor(MarketplaceProcessor):
             lines = text.splitlines()
 
             header_idx = -1
-            keywords = ["data/hora", "data-hora", "date/time", "date-time", "transaction-type", "tipo-de-transacao"]
-            for i, line in enumerate(lines[:20]):
+            required_groups = [
+                ["data/hora", "date/time", "date-time"],
+                ["id do pedido", "order id", "order-id"],
+                ["tipo", "transaction-type", "tipo-de-transacao"],
+                ["vendas do produto", "product-sales"],
+            ]
+            for i, line in enumerate(lines[:30]):
                 low = line.lower()
-                if any(k in low for k in keywords):
+                matches = sum(1 for group in required_groups if any(token in low for token in group))
+                if matches >= 3 and low.count(",") >= 8:
                     header_idx = i
                     break
 
             if header_idx == -1:
                 return self._read_csv_bytes(file_bytes)
 
-            # Limpeza de quotes duplicados comuns na Amazon
-            cleaned_lines = []
-            for line in lines[header_idx:]:
-                line = line.strip().rstrip(';')
-                if line.startswith('"') and line.endswith('"'):
-                    line = line[1:-1]
-                line = line.replace('""', '"')
-                cleaned_lines.append(line)
-
-            csv_data = "\n".join(cleaned_lines)
+            csv_data = "\n".join(line.rstrip(";") for line in lines[header_idx:])
             df = pd.read_csv(
                 io.StringIO(csv_data),
                 sep=',',

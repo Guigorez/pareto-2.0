@@ -92,6 +92,14 @@ def _pct(value: float, gross: float) -> Optional[float]:
 class DREService:
 
     @staticmethod
+    def _normalize_rate(raw: object, fallback: float) -> float:
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            return fallback
+        return value / 100 if value > 1 else value
+
+    @staticmethod
     async def _table_exists(session: AsyncSession, table_name: str) -> bool:
         result = await session.execute(
             text("SELECT to_regclass(:table_name)"),
@@ -127,14 +135,11 @@ class DREService:
         for key, val in config_map.items():
             if key.startswith("marketplace_") and key.endswith("_commission"):
                 channel = key[len("marketplace_"):-len("_commission")].upper()
-                try:
-                    marketplace_commissions[channel] = float(val)
-                except ValueError:
-                    pass
+                marketplace_commissions[channel] = DREService._normalize_rate(val, 0.175)
 
         return {
-            "taxes_percent": float(config_map.get("taxes_percent", "0.108")),
-            "commission_percent": float(config_map.get("commission_percent", "0.175")),
+            "taxes_percent": DREService._normalize_rate(config_map.get("taxes_percent", "0.108"), 0.108),
+            "commission_percent": DREService._normalize_rate(config_map.get("commission_percent", "0.175"), 0.175),
             **{f"commission_{ch}": v for ch, v in marketplace_commissions.items()},
         }
 

@@ -29,6 +29,11 @@ class MagaluProcessor(MarketplaceProcessor):
     marketplace_name = "Magalu"
 
     def _read_bytes(self, file_bytes: bytes, filename: str) -> Optional[pd.DataFrame]:
+        # Magalu costuma vir em Excel, mas mantemos CSV como fallback.
+        df = self._read_excel_bytes(file_bytes, header=0)
+        if df is not None and not df.empty:
+            return df
+
         try:
             return pd.read_csv(io.BytesIO(file_bytes), encoding="utf-8", sep=",")
         except Exception:

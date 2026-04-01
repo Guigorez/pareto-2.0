@@ -71,7 +71,7 @@ export function Header() {
     return (
         <header
             className={cn(
-                "fixed top-3 right-4 z-30 flex h-[52px] items-center justify-between rounded-t-[18px] rounded-b-0 border border-[#ececf1] border-b-0 bg-white px-6 transition-all duration-300 left-4",
+                "fixed top-3 right-4 z-30 flex h-[52px] items-center justify-between rounded-t-[18px] rounded-b-0 border border-[#ececf1] border-b-0 bg-background px-6 transition-all duration-300 left-4 shadow-sm",
                 isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
             )}
         >

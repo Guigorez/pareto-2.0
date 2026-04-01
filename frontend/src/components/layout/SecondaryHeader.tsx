@@ -73,7 +73,7 @@ export function SecondaryHeader() {
     const isRefunds = pathname.startsWith('/sales/refunds')
 
     // If these routes, they have their OWN embedded header, so return null
-    if (isAds || isSimulator || isQuickGoal || isReuniao || isDre || isLisaLog || isMarketplace || isPostings || isSales) return null;
+    if (isAds || isSimulator || isQuickGoal || isReuniao || isDre || isLisaLog || isMarketplace || isPostings || isSales || isSettings) return null;
 
     const handleTabChange = (tab: string) => {
         const params = new URLSearchParams(searchParams.toString())
@@ -129,7 +129,7 @@ export function SecondaryHeader() {
         ];
         return (
             <div className={cn(
-                "fixed top-[4.75rem] right-4 z-20 h-14 rounded-xl border-t border-x border-[#ececf1] bg-[#f9f9f9] px-6 transition-all duration-300 left-4",
+                "fixed top-[4.75rem] right-4 z-20 h-14 rounded-xl border-t border-x border-[#ececf1] bg-background px-6 transition-all duration-300 left-4",
                 isCollapsed ? "md:left-[86px]" : "md:left-[270px]"
             )}>
                 <div className="flex items-center gap-2 h-full overflow-x-auto no-scrollbar w-full">
@@ -161,7 +161,7 @@ export function SecondaryHeader() {
         ];
         return (
             <div className={cn(
-                "fixed top-[4.75rem] right-4 z-20 h-14 rounded-xl border-t border-x border-[#ececf1] bg-[#f9f9f9] px-6 transition-all duration-300 left-4",
+                "fixed top-[4.75rem] right-4 z-20 h-14 rounded-xl border-t border-x border-[#ececf1] bg-background px-6 transition-all duration-300 left-4",
                 isCollapsed ? "md:left-[86px]" : "md:left-[270px]"
             )}>
                 <div className="flex items-center gap-2 h-full">
@@ -187,44 +187,22 @@ export function SecondaryHeader() {
         )
     }
 
-    if (isHome || isSettings) {
-        const currentTab = searchParams.get('tab') || (isSettings ? 'profile' : '')
+    if (isHome) {
         return (
             <div className={cn(
-                "fixed top-[4.75rem] right-4 z-20 h-14 rounded-xl border-t border-x border-[#ececf1] bg-[#f9f9f9] px-6 transition-all duration-300 left-4",
+                "fixed top-[4.75rem] right-4 z-20 h-14 rounded-xl border-t border-x border-[#ececf1] bg-background px-6 transition-all duration-300 left-4",
                 isCollapsed ? "md:left-[86px]" : "md:left-[270px]"
             )}>
-                {isSettings && (
-                    <div className="flex items-center h-full overflow-x-auto no-scrollbar">
-                        <div className="flex items-center gap-2 h-full">
-                            {SETTINGS_TABS.map((tab) => (
-                                <button
-                                    key={tab.id}
-                                    onClick={() => handleTabChange(tab.id)}
-                                    className={cn(
-                                        "px-4 py-1.5 text-[13px] transition-all duration-200 rounded-full whitespace-nowrap flex items-center gap-2",
-                                        currentTab === tab.id
-                                            ? "font-semibold border-[1.5px] border-indigo-950 text-slate-900 bg-white"
-                                            : "font-medium border border-slate-200 text-slate-600 bg-transparent hover:bg-slate-50"
-                                    )}
-                                >
-                                    <tab.icon className={cn("h-4 w-4", currentTab === tab.id ? "text-indigo-900" : "text-slate-400")} />
-                                    {tab.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                )}
             </div>
         )
     }
 
     // Default return
     return (
-        <div className={cn(
-            "fixed top-[4.75rem] right-4 z-20 h-14 rounded-xl border-t border-x border-[#ececf1] bg-[#f9f9f9] px-6 transition-all duration-300 left-4",
-            isCollapsed ? "md:left-[86px]" : "md:left-[270px]"
-        )}>
+            <div className={cn(
+                "fixed top-[4.75rem] right-4 z-20 h-14 rounded-xl border-t border-x border-[#ececf1] bg-background px-6 transition-all duration-300 left-4",
+                isCollapsed ? "md:left-[86px]" : "md:left-[270px]"
+            )}>
              {/* Left Actions */}
              <div className="flex items-center gap-2">
                 {isDashboard ? (

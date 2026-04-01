@@ -34,13 +34,14 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     }
 
     // Páginas que precisam de largura total (ALARGAAAA)
-    const isFullWidth = pathname === '/finance/dre' || pathname.startsWith('/sales/goals');
+    const isFullWidth = pathname === '/finance/dre' || pathname.startsWith('/sales/goals') || pathname.startsWith('/settings');
 
     // Páginas que não tem SecondaryHeader (precisam de menos padding topo)
     const hasSecondaryHeader = 
         pathname !== '/sales/ads' && 
         pathname !== '/sales/simulator' && 
         pathname !== '/sales' && 
+        !pathname.startsWith('/settings') &&
         !pathname.includes('/finance/dre') && 
         !pathname.includes('/finance/marketplace') &&
         !pathname.includes('/finance/postings') &&
@@ -52,7 +53,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
             <MobileSidebar />
             
             {/* Top curtain to mask leaking scrolling content behind the floating header gap */}
-            <div className="fixed top-0 left-0 right-0 z-10 h-3 bg-white" />
+            <div className="fixed top-0 left-0 right-0 z-10 h-3 bg-background" />
 
             <div
                 className={cn(
@@ -67,15 +68,12 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
             />
             <div className={cn(
                 "flex-1 flex flex-col transition-all duration-300 min-h-screen",
-                isCollapsed ? "md:ml-24" : "md:ml-[272px]"
+                isCollapsed ? "md:ml-24" : "md:ml-[272px]",
+                hasSecondaryHeader ? "pt-[144px]" : "pt-[76px]"
             )}>
                 <Header />
 
-                {hasSecondaryHeader && (
-                    <div className="sticky top-[60px] z-20 w-full bg-background border-b border-slate-200 shadow-sm">
-                        <SecondaryHeader />
-                    </div>
-                )}
+                {hasSecondaryHeader && <SecondaryHeader />}
 
                 <main className={cn(
                     "flex-1 overflow-x-hidden",
