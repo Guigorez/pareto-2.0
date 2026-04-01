@@ -47,7 +47,7 @@ export function SecondaryHeader() {
 
     if (isFinance) {
         return (
-            <div className="flex h-[52px] items-center justify-between px-6 bg-white w-full">
+            <div className="flex h-[52px] items-center justify-between px-6 bg-background w-full">
                 <div className="flex items-center gap-4">
                     <div className="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
                         <Button
@@ -57,7 +57,7 @@ export function SecondaryHeader() {
                             className={cn(
                                 "h-7 px-4 rounded-md text-sm font-medium transition-all",
                                 pathname === '/finance/postings'
-                                    ? "bg-white text-slate-900 shadow-sm"
+                                    ? "bg-background text-slate-900 shadow-sm"
                                     : "text-slate-500 hover:text-slate-800"
                             )}
                         >
@@ -70,7 +70,7 @@ export function SecondaryHeader() {
                             className={cn(
                                 "h-7 px-4 rounded-md text-sm font-medium transition-all",
                                 pathname === '/finance/dre'
-                                    ? "bg-white text-slate-900 shadow-sm"
+                                    ? "bg-background text-slate-900 shadow-sm"
                                     : "text-slate-500 hover:text-slate-800"
                             )}
                         >
@@ -92,7 +92,7 @@ export function SecondaryHeader() {
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8 border-slate-200 text-slate-600 gap-2 bg-white"
+                                className="h-8 border-slate-200 text-slate-600 gap-2 bg-background"
                             >
                                 <Tag className="h-3.5 w-3.5" />
                                 Categorias
@@ -152,25 +152,25 @@ export function SecondaryHeader() {
     }
 
     return (
-        <div className="flex h-[52px] items-center justify-between px-6 bg-white w-full">
+        <div className="flex h-[52px] items-center justify-between px-6 bg-background w-full">
             {/* Left Actions */}
             <div className="flex items-center gap-2">
                 {isDashboard ? (
-                    <Button variant="outline" className="h-8 border-slate-200 rounded-md gap-2 text-slate-600 bg-white text-xs font-medium shadow-sm">
+                    <Button variant="outline" className="h-8 border-slate-200 rounded-md gap-2 text-slate-600 bg-background text-xs font-medium shadow-sm">
                         <Settings2 className="h-3.5 w-3.5" />
                         Personalizar Widget
                     </Button>
                 ) : (
                     <>
-                        <Button variant="outline" className="h-8 border-slate-200 rounded-md gap-2 text-slate-600 bg-white text-xs font-medium shadow-sm">
+                        <Button variant="outline" className="h-8 border-slate-200 rounded-md gap-2 text-slate-600 bg-background text-xs font-medium shadow-sm">
                             <Filter className="h-3.5 w-3.5" />
                             Filtrar
                         </Button>
-                        <Button variant="outline" className="h-8 border-slate-200 rounded-md gap-2 text-slate-600 bg-white text-xs font-medium shadow-sm">
+                        <Button variant="outline" className="h-8 border-slate-200 rounded-md gap-2 text-slate-600 bg-background text-xs font-medium shadow-sm">
                             <ArrowUpDown className="h-3.5 w-3.5" />
                             Ordenar
                         </Button>
-                        <Button variant="outline" className="h-8 border-slate-200 rounded-md gap-2 text-slate-600 bg-white text-xs font-medium shadow-sm">
+                        <Button variant="outline" className="h-8 border-slate-200 rounded-md gap-2 text-slate-600 bg-background text-xs font-medium shadow-sm">
                             <Layers className="h-3.5 w-3.5" />
                             Agrupar
                             <ChevronDown className="h-3 w-3 opacity-50" />
@@ -187,7 +187,7 @@ export function SecondaryHeader() {
                             <Check className="h-3.5 w-3.5" />
                             Atualizado agora
                         </div>
-                        <div className="flex items-center border border-slate-200 rounded-md overflow-hidden bg-white shadow-sm h-8">
+                        <div className="flex items-center border border-slate-200 rounded-md overflow-hidden bg-background shadow-sm h-8">
                             <button className="flex items-center gap-2 px-3 h-full text-xs font-medium text-slate-600 hover:bg-slate-50 border-r border-slate-200">
                                 Importações
                             </button>
@@ -206,7 +206,7 @@ export function SecondaryHeader() {
                     </>
                 ) : (
                     <>
-                        <div className="flex items-center border border-slate-200 rounded-md overflow-hidden bg-white shadow-sm h-8">
+                        <div className="flex items-center border border-slate-200 rounded-md overflow-hidden bg-background shadow-sm h-8">
                             <button className="flex items-center gap-1.5 px-3 h-full text-xs font-medium text-slate-500 hover:text-slate-800 border-r border-slate-200">
                                 <LayoutList className="h-3.5 w-3.5" />
                                 Lista

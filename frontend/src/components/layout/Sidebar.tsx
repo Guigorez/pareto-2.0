@@ -72,7 +72,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-40 hidden flex-col bg-white border-r border-slate-200 transition-all duration-300 md:flex",
+        "fixed inset-y-0 left-0 z-40 hidden flex-col bg-background transition-all duration-300 md:flex",
         isCollapsed ? "w-24" : "w-[272px]"
       )}
     >
@@ -147,7 +147,7 @@ export function Sidebar() {
               <div className="mt-2 text-xs font-medium leading-relaxed text-slate-600">
                 Ative recursos premium para destravar mais automacoes e visoes.
               </div>
-              <Button className="mt-4 h-8 w-full rounded-md bg-white border border-indigo-200 text-indigo-700 text-xs shadow-sm hover:bg-indigo-50">
+              <Button className="mt-4 h-8 w-full rounded-md bg-white border-indigo-200 text-indigo-700 text-xs shadow-sm hover:bg-indigo-50">
                 Upgrade to Pro
               </Button>
             </div>
@@ -188,7 +188,7 @@ export function Sidebar() {
               side="right"
               align="end"
               sideOffset={12}
-              className="w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+              className="w-56 rounded-xl border border-slate-200 bg-card p-1.5 shadow-lg"
             >
               <Link
                 href="/settings?tab=profile"
