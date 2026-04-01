@@ -95,8 +95,8 @@
     --chart-4: hsl(48 96% 53%); /* Amarelo do Emails */
     --chart-5: hsl(0 84% 60%); /* Vermelho do Companies */
 
-    /* Sidebar - Branco puro, sem bordas pesadas */
-    --sidebar: hsl(0 0% 100%); /* #ffffff */
+    /* Sidebar - Match the background so it blends seamlessly */
+    --sidebar: hsl(210 20% 98%); /* #f8f9fa - Same as --background */
     --sidebar-foreground: hsl(215 16% 47%); /* slate-500 */
     --sidebar-primary: hsl(245 58% 51%);
     --sidebar-primary-foreground: hsl(0 0% 100%);
@@ -134,7 +134,7 @@
     --chart-4: hsl(48 96% 53%);
     --chart-5: hsl(0 84% 60%);
 
-    --sidebar: hsl(240 10% 12%);
+    --sidebar: hsl(240 10% 10%); /* Same as --background */
     --sidebar-foreground: hsl(0 0% 98%);
     --sidebar-primary: hsl(245 58% 51%);
     --sidebar-primary-foreground: hsl(0 0% 98%);
