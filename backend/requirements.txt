@@ -13,6 +13,8 @@ email-validator
 structlog
 polars
 pyarrow
+pypdf
+openpyxl
 
 sqlmodel
 pymssql

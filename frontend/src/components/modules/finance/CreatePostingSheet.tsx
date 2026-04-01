@@ -5,7 +5,7 @@ import {
 } from "@/components/ui/sheet";
 import { FinancialPosting, PostingCreate, PostingUpdate, PostingType, Attachment, DRESubcategory, DRE_SUBCATEGORY_LABELS } from "@/types/finance";
 import api from "@/services/api";
-import { format } from "date-fns";
+import { format, startOfMonth, subMonths } from "date-fns";
 import {
     X,
     Plus,
@@ -50,6 +50,7 @@ const createPostingSchema = z.object({
     title: z.string().min(1, "Título é obrigatório"),
     category_id: z.number().nullable(),
     dre_subcategory: z.string().nullable(),
+    competence_date: z.string().nullable(),
     due_date: z.string().min(1, "Data de vencimento é obrigatória"),
     amount: z.string().min(1, "Valor é obrigatório"),
     fines: z.string().optional(),
@@ -67,6 +68,20 @@ const createPostingSchema = z.object({
 });
 
 type CreatePostingForm = z.infer<typeof createPostingSchema>;
+
+function defaultCompetenceDate(): string {
+    return format(startOfMonth(subMonths(new Date(), 1)), "yyyy-MM-dd");
+}
+
+function dateToMonthValue(value?: string | null): string {
+    if (!value) return "";
+    return value.slice(0, 7);
+}
+
+function monthValueToDate(value?: string | null): string | null {
+    if (!value) return null;
+    return `${value}-01`;
+}
 
 // Converte número para string no formato brasileiro: 1234.56 -> "1.234,56"
 function numberToFormString(value: number | undefined | null): string {
@@ -105,6 +120,7 @@ export function CreatePostingSheet({
             title: "",
             category_id: null,
             dre_subcategory: null,
+            competence_date: defaultCompetenceDate(),
             due_date: format(new Date(), "yyyy-MM-dd"),
             amount: "",
             fines: "",
@@ -131,6 +147,7 @@ export function CreatePostingSheet({
                 title: editPosting.title,
                 category_id: editPosting.category_id ?? null,
                 dre_subcategory: editPosting.dre_subcategory ?? null,
+                competence_date: dateToMonthValue(editPosting.competence_date ?? defaultCompetenceDate()),
                 due_date: editPosting.due_date,
                 amount: numberToFormString(editPosting.amount),
                 fines: numberToFormString(editPosting.fines),
@@ -152,6 +169,7 @@ export function CreatePostingSheet({
                 title: "",
                 category_id: null,
                 dre_subcategory: null,
+                competence_date: dateToMonthValue(defaultCompetenceDate()),
                 due_date: format(new Date(), "yyyy-MM-dd"),
                 amount: "",
                 fines: "",
@@ -231,6 +249,7 @@ export function CreatePostingSheet({
                     title: data.title,
                     category_id: data.category_id,
                     dre_subcategory: (data.dre_subcategory as DRESubcategory | null) ?? null,
+                    competence_date: monthValueToDate(data.competence_date),
                     due_date: data.due_date,
                     amount: amountFloat,
                     fines: finesFloat,
@@ -248,6 +267,7 @@ export function CreatePostingSheet({
                     title: data.title,
                     category_id: data.category_id,
                     dre_subcategory: (data.dre_subcategory as DRESubcategory | null) ?? null,
+                    competence_date: monthValueToDate(data.competence_date),
                     due_date: data.due_date,
                     amount: amountFloat,
                     fines: finesFloat,
@@ -406,6 +426,14 @@ export function CreatePostingSheet({
                                         />
                                         {form.formState.errors.due_date && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.due_date.message}</p>}
                                     </div>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Competencia (mes/ano)</label>
+                                    <input
+                                        className="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-white focus:border-[#13ec5b] focus:ring-[#13ec5b] text-sm py-2.5 px-3"
+                                        type="month"
+                                        {...form.register("competence_date")}
+                                    />
                                 </div>
 
                                 <div>

@@ -12,6 +12,7 @@ class DRELineItem(BaseModel):
     key: str                      # machine-readable key, e.g. "impostos"
     label: str                    # display label in pt-BR
     value: float                  # absolute monetary value (always positive)
+    display_mode: str = "currency"  # "currency" | "percent"
     is_deduction: bool = False    # True → renders as (-) negative line
     is_result: bool = False       # True → renders as a sub-total/result line
     is_subitem: bool = False      # True → rendered indented under parent
@@ -61,6 +62,7 @@ class DRELineComparative(BaseModel):
     """A DRE line with values for multiple months."""
     key: str
     label: str
+    display_mode: str = "currency"
     is_deduction: bool = False
     is_result: bool = False
     is_subitem: bool = False

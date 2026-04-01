@@ -1,5 +1,6 @@
 import json
 from datetime import date, datetime, timedelta
+from types import SimpleNamespace
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
@@ -13,6 +14,11 @@ from app.modules.sales.integrations.erp_repository import (
     get_product_channel_performance,
 )
 from app.modules.sales.models import Sale
+from app.modules.sales.product_filters import (
+    filter_items_excluding_products,
+    is_animoshop_company,
+    parse_items,
+)
 from app.modules.sales.schemas import (
     BuyerProfileMetrics,
     CategoryMonthlyRow,
@@ -49,6 +55,7 @@ def list_sales_paginated(
     request: Request,
     start_date: Optional[date] = Query(None, description="Data inicial (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(None, description="Data final (YYYY-MM-DD)"),
+    exclude_air_fryer: bool = Query(False),
     offset: int = 0,
     limit: int = 50,
     session: Session = Depends(get_tenant_db_sync),
@@ -58,6 +65,7 @@ def list_sales_paginated(
     Ordenado por data decrescente.
     """
     company_id = request.state.company["id"]
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
     query = select(Sale).where(Sale.company_id == company_id).order_by(desc(Sale.issue_date))
 
 
@@ -73,16 +81,21 @@ def list_sales_paginated(
     results = []
 
     for sale in sales_local:
-        # Calculate items count from JSON or default
-        items_count = 0
-        try:
-            if isinstance(sale.items, str):
-                items_list = json.loads(sale.items)
-                items_count = len(items_list)
-            elif isinstance(sale.items, list):
-                items_count = len(sale.items)
-        except:
-            pass
+        items_list = parse_items(sale.items)
+        if apply_exclusion:
+            items_list = filter_items_excluding_products(items_list)
+            if not items_list:
+                continue
+            sale_total_value = 0.0
+            for item in items_list:
+                qty = float(item.get("quantity") or 0)
+                line_total = float(item.get("total") or 0)
+                if line_total == 0:
+                    line_total = float(item.get("price") or 0) * qty
+                sale_total_value += line_total
+        else:
+            sale_total_value = float(sale.total_value or 0)
+        items_count = len(items_list)
 
         results.append(
             SaleBase(
@@ -90,7 +103,7 @@ def list_sales_paginated(
                 date=datetime.combine(sale.issue_date, datetime.min.time()),
                 channel=sale.channel,
                 status=sale.status,
-                total_value=sale.total_value,
+                total_value=sale_total_value,
                 items_count=items_count,
             )
         )
@@ -103,6 +116,7 @@ def get_sales_dashboard(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
+    exclude_air_fryer: bool = Query(False),
     session: Session = Depends(get_tenant_db_sync),
 ):
 
@@ -120,44 +134,77 @@ def get_sales_dashboard(
 
     
     company_id = request.state.company["id"]
-    
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
+
     try:
-        # 1. Fetch sales data
-        sales_data = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
-        series_sales_data = AnalyticsService.get_sales_by_period(session, series_start, end_date, company_id)
-        
-        # 2. Fetch inventory costs as primary cost source of truth
+        sales_data = AnalyticsService.get_sales_by_period(
+            session, start_date, end_date, company_id
+        )
+        series_sales_data = AnalyticsService.get_sales_by_period(
+            session, series_start, end_date, company_id
+        )
+
+        if apply_exclusion:
+            def _filtered_sales(rows: List[Sale]) -> list[SimpleNamespace]:
+                clean_rows: list[SimpleNamespace] = []
+                for sale in rows:
+                    items = filter_items_excluding_products(parse_items(sale.items))
+                    if not items:
+                        continue
+                    total_value = 0.0
+                    total_cost = 0.0
+                    for item in items:
+                        qty = float(item.get("quantity") or 0)
+                        line_total = float(item.get("total") or 0)
+                        if line_total == 0:
+                            line_total = float(item.get("price") or 0) * qty
+                        unit_cost = float(item.get("cost_price") or item.get("cost") or 0)
+                        total_value += line_total
+                        total_cost += unit_cost * qty
+                    clean_rows.append(
+                        SimpleNamespace(
+                            id=sale.id,
+                            issue_date=sale.issue_date,
+                            total_value=float(total_value),
+                            total_cost=float(total_cost),
+                            items_count=len(items),
+                            items=json.dumps(items),
+                            channel=sale.channel,
+                            status=sale.status,
+                            uf=sale.uf,
+                            city=sale.city,
+                            gender=sale.gender,
+                            freight_value=sale.freight_value,
+                            real_freight=sale.real_freight,
+                        )
+                    )
+                return clean_rows
+
+            sales_data = _filtered_sales(sales_data)
+            series_sales_data = _filtered_sales(series_sales_data)
+
         inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
-        
-        # 3. Build time-series (including Average Cost chart)
         kpi_series = SalesAnalyticsService.build_kpi_series(
             series_sales_data, series_start, end_date, inventory_costs=inv_costs
         )
-        
-        # 4. Top Products and Aggregated Totals
         top_products_data, total_rev_items, total_cost_items = AnalyticsService.get_top_products_v2(
             session=session,
-            start_date=start_date, 
+            start_date=start_date,
             end_date=end_date,
             company_id=company_id,
-            top_n=10
+            top_n=10,
+            exclude_air_fryer=apply_exclusion,
         )
 
-        
         top_products_dicts = [p.model_dump() for p in top_products_data]
-
-        # 5. Final Dashboard Assembly
         result = SalesAnalyticsService.get_dashboard_metrics(
-            sales_data, 
-            top_products_dicts, 
+            sales_data,
+            top_products_dicts,
             kpi_series,
             total_revenue_override=total_rev_items,
             total_cost_override=total_cost_items,
-            inventory_costs=inv_costs
+            inventory_costs=inv_costs,
         )
-
-        pass
-        
         return result
     except Exception as e:
         print(f"[ERROR] Dashboard failed: {e}")
@@ -339,8 +386,10 @@ def get_analytics_elasticity(
 
 @router.get("/analytics/buyer-profile", response_model=BuyerProfileMetrics)
 def get_buyer_profile_metrics(
+    request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
+    exclude_air_fryer: bool = Query(False),
     session: Session = Depends(get_tenant_db_sync),
 ):
     """
@@ -354,7 +403,15 @@ def get_buyer_profile_metrics(
             end_date = end
 
     from app.modules.sales.buyer_service import BuyerAnalyticsService
-    return BuyerAnalyticsService.get_buyer_metrics(session, start_date, end_date)
+    company_id = request.state.company["id"]
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
+    return BuyerAnalyticsService.get_buyer_metrics(
+        session,
+        start_date,
+        end_date,
+        company_id=company_id,
+        exclude_air_fryer=apply_exclusion,
+    )
 
 
 @router.get("/analytics/gender-product-marketplace", response_model=List[GenderProductRow])
@@ -363,6 +420,7 @@ def get_gender_product_marketplace(
     top_n: int = 25,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
+    exclude_air_fryer: bool = Query(False),
     session: Session = Depends(get_tenant_db_sync),
 ):
     """
@@ -376,12 +434,14 @@ def get_gender_product_marketplace(
             end_date = end
 
     company_id = request.state.company["id"]
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
     return AnalyticsService.get_gender_by_product_marketplace(
         session=session,
         start_date=start_date,
         end_date=end_date,
         company_id=company_id,
         top_n=top_n,
+        exclude_air_fryer=apply_exclusion,
     )
 
 
@@ -390,6 +450,7 @@ def get_category_monthly(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
+    exclude_air_fryer: bool = Query(False),
     session: Session = Depends(get_tenant_db_sync),
 ):
     """
@@ -403,11 +464,13 @@ def get_category_monthly(
             end_date = end
 
     company_id = request.state.company["id"]
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
     return AnalyticsService.get_category_monthly_summary(
         session=session,
         start_date=start_date,
         end_date=end_date,
         company_id=company_id,
+        exclude_air_fryer=apply_exclusion,
     )
 
 

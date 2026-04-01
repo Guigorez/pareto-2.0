@@ -56,7 +56,8 @@ async def sync_sales_from_erp(
 async def sync_sales_range(
     company_id: int,
     start_date: date,
-    end_date: date
+    end_date: date,
+    include_cancellations: bool = False,
 ):
     """
     Syncs sales for a specific date range.
@@ -68,7 +69,12 @@ async def sync_sales_range(
     async for db in get_async_session():
         try:
             # 1. Fetch from ERP
-            sales_df = await asyncio.to_thread(_fetch_sales_polars, start_date, end_date)
+            fetcher = (
+                _fetch_sales_polars_with_cancellations
+                if include_cancellations
+                else _fetch_sales_polars
+            )
+            sales_df = await asyncio.to_thread(fetcher, start_date, end_date)
             
             if sales_df.is_empty():
                 log.info("sync_range_no_data", start_date=str(start_date), end_date=str(end_date))
@@ -691,6 +697,7 @@ async def resync_recent_sales(company_id: int, months: int = 2) -> int:
                 return 0
 
             upserted = await _bulk_upsert_sales(db, sales_df, company_id)
+            await _update_daily_summary(db, start_date, end_date, company_id)
             await db.commit()
 
             log.info("resync_recent_complete", company_id=company_id, upserted=upserted)

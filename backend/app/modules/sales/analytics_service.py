@@ -10,6 +10,7 @@ from sqlmodel import Session, select
 
 from app.modules.config.models import AppConfig
 from app.modules.sales.models import Sale, SaleItem
+from app.modules.sales.product_filters import is_excluded_product_name
 from app.modules.sales.schemas import (
     ElasticityPoint,
     ElasticityResponse,
@@ -117,7 +118,12 @@ class AnalyticsService:
 
     @staticmethod
     def get_top_products_v2(
-        session: Session, start_date: date, end_date: date, company_id: int, top_n: int = 10
+        session: Session,
+        start_date: date,
+        end_date: date,
+        company_id: int,
+        top_n: int = 10,
+        exclude_air_fryer: bool = False,
     ) -> Tuple[List[ProductPerformance], float, float]:
 
         """
@@ -195,15 +201,19 @@ class AnalyticsService:
 
             for idx, item in enumerate(sale_item_rows_raw):
                 if use_raw:
-                    code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
                     name = (item.get("name") or "Produto Desconhecido").strip()  # type: ignore[union-attr]
+                    if exclude_air_fryer and is_excluded_product_name(name):
+                        continue
+                    code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
                     total = item_totals[idx]
                     qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
                     item_real_commission: Optional[float] = None
                     item_cost_fallback = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
                 else:
-                    code = str(item.code or "").strip()  # type: ignore[union-attr]
                     name = (item.name or "Produto Desconhecido").strip()  # type: ignore[union-attr]
+                    if exclude_air_fryer and is_excluded_product_name(name):
+                        continue
+                    code = str(item.code or "").strip()  # type: ignore[union-attr]
                     total = item_totals[idx]
                     qty = float(item.quantity or 0)  # type: ignore[union-attr]
                     item_real_commission = item.real_commission  # type: ignore[union-attr]
@@ -676,7 +686,12 @@ class AnalyticsService:
 
     @staticmethod
     def get_gender_by_product_marketplace(
-        session: Session, start_date: date, end_date: date, company_id: int, top_n: int = 25
+        session: Session,
+        start_date: date,
+        end_date: date,
+        company_id: int,
+        top_n: int = 25,
+        exclude_air_fryer: bool = False,
     ) -> List[dict]:
         cache_key = f"gender_product_marketplace_{company_id}_{start_date}_{end_date}_{top_n}"
         cached_data = AnalyticsService._get_cached(cache_key)
@@ -726,6 +741,8 @@ class AnalyticsService:
                     product_name = (
                         str(item.get("name") or "Produto Desconhecido").strip()  # type: ignore[union-attr]
                     )
+                    if exclude_air_fryer and is_excluded_product_name(product_name):
+                        continue
                     qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
                     revenue = float(item.get("total") or 0)  # type: ignore[union-attr]
                     if revenue == 0:
@@ -734,6 +751,8 @@ class AnalyticsService:
                         )
                 else:
                     product_name = str(item.name or "Produto Desconhecido").strip()  # type: ignore[union-attr]
+                    if exclude_air_fryer and is_excluded_product_name(product_name):
+                        continue
                     qty = float(item.quantity or 0)  # type: ignore[union-attr]
                     revenue = float(item.price or 0) * qty  # type: ignore[union-attr]
 
@@ -852,7 +871,11 @@ class AnalyticsService:
 
     @staticmethod
     def get_category_monthly_summary(
-        session: Session, start_date: date, end_date: date, company_id: int
+        session: Session,
+        start_date: date,
+        end_date: date,
+        company_id: int,
+        exclude_air_fryer: bool = False,
     ) -> List[dict]:
         cache_key = f"category_monthly_{company_id}_{start_date}_{end_date}"
         cached_data = AnalyticsService._get_cached(cache_key)
@@ -868,6 +891,7 @@ class AnalyticsService:
 
         sale_ids = [s.id for s in sales if s.id is not None]
         sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
+        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
 
         month_names = [
             "jan",
@@ -899,21 +923,31 @@ class AnalyticsService:
             for item in rows_to_iter:
                 if use_raw:
                     product_name = str(item.get("name") or "Produto").strip()  # type: ignore[union-attr]
+                    if exclude_air_fryer and is_excluded_product_name(product_name):
+                        continue
                     qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
                     unit_price = float(item.get("price") or 0)  # type: ignore[union-attr]
                     total = float(item.get("total") or 0)  # type: ignore[union-attr]
                     if total == 0:
                         total = unit_price * qty
+                    code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
                     unit_cost = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
                 else:
                     product_name = str(item.name or "Produto").strip()  # type: ignore[union-attr]
+                    if exclude_air_fryer and is_excluded_product_name(product_name):
+                        continue
                     qty = float(item.quantity or 0)  # type: ignore[union-attr]
                     unit_price = float(item.price or 0)  # type: ignore[union-attr]
                     total = unit_price * qty
+                    code = str(item.code or "").strip()  # type: ignore[union-attr]
                     unit_cost = float(item.cost or 0)  # type: ignore[union-attr]
 
                 if qty <= 0 and total <= 0:
                     continue
+
+                inv_cost = inv_costs.get(code)
+                if inv_cost is not None and float(inv_cost) > 0:
+                    unit_cost = float(inv_cost)
 
                 category = AnalyticsService._classify_product_category(product_name)
                 key = (month_key, category)

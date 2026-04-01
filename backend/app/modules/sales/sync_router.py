@@ -72,10 +72,14 @@ async def resync_range(
     background_tasks: BackgroundTasks,
     start_date: date = Query(..., description="Data inicial (ex: 2024-01-01)"),
     end_date: date = Query(..., description="Data final (ex: 2025-12-31)"),
+    include_cancellations: bool = Query(
+        True,
+        description="Inclui pedidos cancelados para atualizar status local",
+    ),
 ):
     """
     Re-sync vendas de um intervalo de datas usando o sync engine novo.
-    Popula marketplace_order_id a partir da coluna INTEGRACAO do ERP.
+    Por padrão inclui pedidos cancelados para atualizar status local.
     """
     from app.core.sync_engine import sync_sales_range
 
@@ -92,7 +96,12 @@ async def resync_range(
     async def sync_wrapper():
         token = company_context.set(company)
         try:
-            await sync_sales_range(company_id, start_date, end_date)
+            await sync_sales_range(
+                company_id,
+                start_date,
+                end_date,
+                include_cancellations=include_cancellations,
+            )
         finally:
             company_context.reset(token)
 
@@ -103,6 +112,7 @@ async def resync_range(
         "status": "queued",
         "start_date": start_date.isoformat(),
         "end_date": end_date.isoformat(),
+        "include_cancellations": include_cancellations,
     }
 
 

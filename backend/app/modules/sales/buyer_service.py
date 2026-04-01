@@ -4,6 +4,10 @@ from sqlalchemy import desc, func
 from sqlmodel import Session, select
 
 from app.modules.sales.models import Sale
+from app.modules.sales.product_filters import (
+    filter_items_excluding_products,
+    parse_items,
+)
 from app.modules.sales.schemas import (
     BuyerProfileMetrics,
     RegionPerformance,
@@ -13,7 +17,13 @@ from app.modules.sales.schemas import (
 
 class BuyerAnalyticsService:
     @staticmethod
-    def get_buyer_metrics(session: Session, start_date: date, end_date: date) -> BuyerProfileMetrics:
+    def get_buyer_metrics(
+        session: Session,
+        start_date: date,
+        end_date: date,
+        company_id: int,
+        exclude_air_fryer: bool = False,
+    ) -> BuyerProfileMetrics:
         """
         Aggregates buyer profile data from local synced sales.
         Analysis includes:
@@ -24,14 +34,37 @@ class BuyerAnalyticsService:
         
         # 1. Demographics (Gender)
         # Group by gender and sum revenue
-        gender_stats = session.exec(
+        excluded_sale_ids: set[int] = set()
+        if exclude_air_fryer:
+            sales_rows = session.exec(
+                select(Sale.id, Sale.items)
+                .where(
+                    Sale.company_id == company_id,
+                    Sale.issue_date >= start_date,
+                    Sale.issue_date <= end_date,
+                )
+            ).all()
+            for sale_id, raw_items in sales_rows:
+                items = parse_items(raw_items)
+                filtered = filter_items_excluding_products(items)
+                if len(filtered) != len(items):
+                    excluded_sale_ids.add(int(sale_id))
+
+        gender_query = (
             select(
                 Sale.gender,
                 func.sum(Sale.total_value).label("revenue")
             )
-            .where(Sale.issue_date >= start_date, Sale.issue_date <= end_date)
+            .where(
+                Sale.company_id == company_id,
+                Sale.issue_date >= start_date,
+                Sale.issue_date <= end_date,
+            )
             .group_by(Sale.gender)
-        ).all()
+        )
+        if excluded_sale_ids:
+            gender_query = gender_query.where(~Sale.id.in_(excluded_sale_ids))  # type: ignore[attr-defined]
+        gender_stats = session.exec(gender_query).all()
         
         # Normalize gender keys
         gender_map = {g: (r or 0.0) for g, r in gender_stats}
@@ -47,18 +80,25 @@ class BuyerAnalyticsService:
         total_u = sum(v for k, v in gender_map.items() if str(k).upper() not in valid_m and str(k).upper() not in valid_f)
 
         # 2. Geographic (Top States)
-        state_stats = session.exec(
+        state_query = (
              select(
                 Sale.uf,
                 func.sum(Sale.total_value).label("revenue"),
                 func.count(Sale.id).label("orders"),
                 func.sum(Sale.freight_value).label("freight")
              )
-             .where(Sale.issue_date >= start_date, Sale.issue_date <= end_date)
+             .where(
+                Sale.company_id == company_id,
+                Sale.issue_date >= start_date,
+                Sale.issue_date <= end_date,
+             )
              .where(Sale.uf != None)
              .group_by(Sale.uf)
              .order_by(desc("revenue"))
-        ).all()
+        )
+        if excluded_sale_ids:
+            state_query = state_query.where(~Sale.id.in_(excluded_sale_ids))  # type: ignore[attr-defined]
+        state_stats = session.exec(state_query).all()
         
         # Calculate total revenue for share %
         total_period_revenue = sum((s[1] or 0.0) for s in state_stats)

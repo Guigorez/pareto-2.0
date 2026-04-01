@@ -11,6 +11,16 @@ from .schemas import CategoryCreate, CategoryUpdate, PostingCreate, PostingUpdat
 
 class FinanceService:
     @staticmethod
+    def _default_competence(due_date: date) -> date:
+        # Regra operacional padrao: competencia no mes anterior ao vencimento.
+        year = due_date.year
+        month = due_date.month - 1
+        if month == 0:
+            month = 12
+            year -= 1
+        return date(year, month, 1)
+
+    @staticmethod
     async def create_posting(session: AsyncSession, posting_in: PostingCreate, company_id: int) -> FinancialPosting:
         import uuid
 
@@ -28,6 +38,8 @@ class FinanceService:
                 original_due = data["due_date"]
                 new_due = original_due + relativedelta(months=i)
                 data["due_date"] = new_due
+                base_comp = data.get("competence_date") or FinanceService._default_competence(original_due)
+                data["competence_date"] = base_comp + relativedelta(months=i)
                 data["title"] = f"{data['title']} ({i+1}/{posting_in.recurrence.count})"
                 
                 data["recurrence_id"] = recurrence_id
@@ -58,6 +70,8 @@ class FinanceService:
         else:
             data = posting_in.model_dump(exclude={"recurrence"})
             attachments = data.pop("attachments", [])
+            if not data.get("competence_date"):
+                data["competence_date"] = FinanceService._default_competence(data["due_date"])
             
             data["type"] = posting_in.type.value
             data["status"] = PostingStatus.PENDING.value
@@ -138,6 +152,8 @@ class FinanceService:
         session: AsyncSession, db_posting: FinancialPosting, posting_in: PostingUpdate
     ) -> FinancialPosting:
         data = posting_in.model_dump(exclude_unset=True)
+        if "due_date" in data and "competence_date" not in data:
+            data["competence_date"] = FinanceService._default_competence(data["due_date"])
         
         if "attachments" in data:
             attachments = data.pop("attachments")

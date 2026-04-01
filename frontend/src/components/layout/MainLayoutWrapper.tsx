@@ -36,15 +36,35 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     // Páginas que precisam de largura total (ALARGAAAA)
     const isFullWidth = pathname === '/finance/dre' || pathname.startsWith('/sales/goals');
 
-    // Páginas que não tem SecondaryHeader
-    const hasSecondaryHeader = pathname !== '/sales/ads' && pathname !== '/sales/simulator';
+    // Páginas que não tem SecondaryHeader (precisam de menos padding topo)
+    const hasSecondaryHeader = 
+        pathname !== '/sales/ads' && 
+        pathname !== '/sales/simulator' && 
+        pathname !== '/sales' && 
+        !pathname.includes('/finance/dre') && 
+        !pathname.includes('/finance/marketplace') &&
+        !pathname.includes('/finance/postings') &&
+        !pathname.includes('/finance/lisalog');
 
     return (
         <div className="flex min-h-screen bg-background">
             <Sidebar />
             <MobileSidebar />
+            
+            {/* Top curtain to mask leaking scrolling content behind the floating header gap */}
+            <div className="fixed top-0 left-0 right-0 z-10 h-3 bg-white" />
 
-            {/* Main Content Area */}
+            <div
+                className={cn(
+                    "pointer-events-none fixed z-20 hidden w-px bg-[#ececf1] md:block",
+                    // Starts where the header's left border becomes straight,
+                    // so divider + header read as one continuous element.
+                    "top-[30px]",
+                    isCollapsed ? "left-[108px]" : "left-[284px]",
+                    "bottom-0"
+                )}
+                aria-hidden="true"
+            />
             <div className={cn(
                 "flex-1 flex flex-col transition-all duration-300 min-h-screen",
                 isCollapsed ? "md:ml-24" : "md:ml-[272px]"

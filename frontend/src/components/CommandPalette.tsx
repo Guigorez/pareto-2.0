@@ -44,11 +44,16 @@ type SearchResult = {
 
 export function CommandPalette() {
     const { isOpen, setOpen, toggle } = useCommandPalette()
+    const [mounted, setMounted] = React.useState(false)
     const [query, setQuery] = React.useState("")
     const [results, setResults] = React.useState<SearchResult[]>([])
     const [loading, setLoading] = React.useState(false)
 
     const router = useRouter()
+
+    React.useEffect(() => {
+        setMounted(true)
+    }, [])
 
     React.useEffect(() => {
         const down = (e: KeyboardEvent) => {
@@ -86,11 +91,15 @@ export function CommandPalette() {
     const runCommand = React.useCallback((command: () => unknown) => {
         setOpen(false)
         command()
-    }, [])
+    }, [setOpen])
 
     const operations = results.filter(r => r.type === "operation")
     const containers = results.filter(r => r.type === "container")
     const tasks = results.filter(r => r.type === "task")
+
+    if (!mounted) {
+        return null
+    }
 
     return (
         <Dialog open={isOpen} onOpenChange={setOpen}>

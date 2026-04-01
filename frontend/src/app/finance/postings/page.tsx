@@ -9,6 +9,22 @@ import { useSearchParams } from "next/navigation";
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { startOfMonth, endOfMonth, format } from "date-fns";
+import { 
+    Tag, 
+    ChevronDown, 
+    Plus, 
+    Edit2, 
+    Trash2 
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { CategoryManagementModal } from "@/components/modules/finance/CategoryManagementModal";
+import { useRouter } from "next/navigation";
 
 export default function FinancePostingsPage() {
     const [selectedPosting, setSelectedPosting] = useState<FinancialPosting | null>(null);
@@ -17,6 +33,9 @@ export default function FinancePostingsPage() {
     const [editPosting, setEditPosting] = useState<FinancialPosting | null>(null);
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [activeTab, setActiveTab] = useState("inbox");
+    const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+    const [categoryModalMode, setCategoryModalMode] = useState<"list" | "create">("list");
+    const router = useRouter();
 
     const searchParams = useSearchParams();
 
@@ -81,6 +100,71 @@ export default function FinancePostingsPage() {
                         </TabsTrigger>
                         <TabsTrigger value="history">Histórico (Pagos)</TabsTrigger>
                     </TabsList>
+                    
+                    <div className="flex items-center gap-3">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-10 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
+                                >
+                                    <Tag className="h-4 w-4" />
+                                    <span className="hidden sm:inline">Categorias</span>
+                                    <ChevronDown className="h-3 w-3 opacity-50 font-bold" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                                <DropdownMenuItem
+                                    onClick={() => {
+                                        setCategoryModalMode("create");
+                                        setIsCategoryModalOpen(true);
+                                    }}
+                                    className="gap-2 cursor-pointer"
+                                >
+                                    <Plus className="h-4 w-4 text-blue-500" />
+                                    Adicionar
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() => {
+                                        setCategoryModalMode("list");
+                                        setIsCategoryModalOpen(true);
+                                    }}
+                                    className="gap-2 cursor-pointer"
+                                >
+                                    <Edit2 className="h-4 w-4 text-amber-500" />
+                                    Editar
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() => {
+                                        setCategoryModalMode("list");
+                                        setIsCategoryModalOpen(true);
+                                    }}
+                                    className="gap-2 cursor-pointer"
+                                >
+                                    <Trash2 className="h-4 w-4 text-red-500" />
+                                    Excluir
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
+
+                        <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => {
+                                const params = new URLSearchParams(searchParams.toString());
+                                params.set("create", "true");
+                                router.push(`${window.location.pathname}?${params.toString()}`);
+                            }}
+                            className="h-10 bg-[#1e2952] hover:bg-slate-800 text-white gap-2 font-bold px-4"
+                        >
+                            <Plus className="h-4 w-4" />
+                            <span className="hidden sm:inline">Novo Lançamento</span>
+                            <span className="sm:hidden">Novo</span>
+                        </Button>
+                    </div>
                 </div>
 
                 <TabsContent value="inbox" className="mt-0">
@@ -137,6 +221,12 @@ export default function FinancePostingsPage() {
                     if (!open) setEditPosting(null);
                 }}
                 editPosting={editPosting}
+            />
+
+            <CategoryManagementModal
+                isOpen={isCategoryModalOpen}
+                onOpenChange={setIsCategoryModalOpen}
+                initialMode={categoryModalMode}
             />
         </div>
     );

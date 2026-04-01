@@ -44,6 +44,8 @@ class FinancialPosting(SQLModel, table=True):
         default=None,
         sa_column=Column("category_id", Integer, ForeignKey("financial_categories.id", ondelete="SET NULL"), index=True, nullable=True)
     )
+    # Competencia contabil (mes de reconhecimento no DRE), pode diferir do vencimento
+    competence_date: Optional[date] = Field(default=None, index=True)
     due_date: date = Field(index=True)
     payment_date: Optional[date] = Field(default=None)
     amount: Decimal = Field(default=Decimal("0.0"), sa_column=Column(Numeric(12, 2)))
@@ -72,3 +74,34 @@ class FinancialPosting(SQLModel, table=True):
     #   outras_despesas_admin, juros_pronampe, outras_despesas_financeiras
     # None = unclassified (won't appear in any DRE fixed/financial block)
     dre_subcategory: Optional[str] = Field(default=None, index=True)
+
+
+class LisaLogUpload(SQLModel, table=True):
+    __tablename__ = "lisalog_uploads"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    original_filename: str
+    reference_start: Optional[date] = Field(default=None, index=True)
+    reference_end: Optional[date] = Field(default=None, index=True)
+    total_services: Decimal = Field(default=Decimal("0"), sa_column=Column(Numeric(14, 4)))
+    fixed_suggested_total: Decimal = Field(default=Decimal("0"), sa_column=Column(Numeric(14, 4)))
+    variable_suggested_total: Decimal = Field(default=Decimal("0"), sa_column=Column(Numeric(14, 4)))
+    status: str = Field(default="parsed", index=True)  # parsed | applied
+    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+    applied_at: Optional[datetime] = Field(default=None)
+
+
+class LisaLogUploadLine(SQLModel, table=True):
+    __tablename__ = "lisalog_upload_lines"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    upload_id: int = Field(index=True, foreign_key="lisalog_uploads.id")
+    company_id: int = Field(index=True)
+    service_name: str = Field(sa_type=Text)
+    unit_price: Decimal = Field(default=Decimal("0"), sa_column=Column(Numeric(14, 4)))
+    quantity: Decimal = Field(default=Decimal("0"), sa_column=Column(Numeric(14, 4)))
+    line_total: Decimal = Field(default=Decimal("0"), sa_column=Column(Numeric(14, 4)))
+    suggested_class: str = Field(default="ignore", index=True)  # fixed | variable | ignore
+    final_class: str = Field(default="ignore", index=True)      # fixed | variable | ignore
+    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())

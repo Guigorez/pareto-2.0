@@ -36,18 +36,7 @@ export default function MarketplacePage() {
 
   return (
     <div className="p-6 md:p-8 space-y-6 max-w-screen-xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-          <Store className="h-5 w-5 text-slate-600" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 leading-tight">Marketplaces</h1>
-          <p className="text-sm text-slate-500">
-            Faca o upload das planilhas de vendas e visualize as metricas financeiras.
-          </p>
-        </div>
-      </div>
+
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-slate-200">

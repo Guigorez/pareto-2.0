@@ -24,6 +24,7 @@ import {
   Wallet,
   Zap,
   ArrowDownRight,
+  Boxes,
 } from "lucide-react";
 import {
   Select,
@@ -74,6 +75,7 @@ const baseNavGroups = [
       { label: "DRE (P&L)", href: "/finance/dre", icon: ArrowDownRight },
       { label: "Lancamentos", href: "/finance/postings", icon: Wallet },
       { label: "Marketplaces", href: "/finance/marketplace", icon: Store },
+      { label: "Extrato LisaLog", href: "/finance/lisalog", icon: Boxes },
     ],
   },
   {
@@ -93,6 +95,7 @@ const BETA_ALLOWED_ROUTES = [
   "/finance/dre",
   "/finance/postings",
   "/finance/marketplace",
+  "/finance/lisalog",
   "/reuniao",
 ];
 

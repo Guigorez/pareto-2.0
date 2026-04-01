@@ -24,6 +24,16 @@ type DRETableProps =
 const formatCurrency = (value: number) =>
     new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 
+const formatValue = (
+    value: number,
+    displayMode: "currency" | "percent" = "currency",
+) => {
+    if (displayMode === "percent") {
+        return `${value.toFixed(2)}%`;
+    }
+    return formatCurrency(value);
+};
+
 const formatPercent = (pct: number | null) => {
     if (pct == null) return "—";
     return pct.toFixed(1) + "%";
@@ -127,7 +137,7 @@ function SingleTable({ data }: { data: DREResponse }) {
                                                             (isResult && item.value < 0) ? "text-rose-600" :
                                                                 "text-slate-700 dark:text-slate-300"
                                                 )}>
-                                                    {formatCurrency(item.value)}
+                                                    {formatValue(item.value, item.display_mode)}
                                                 </div>
                                                 <div className="w-24 text-right text-xs text-slate-400 font-mono">
                                                     {isResult ? formatPercent(item.pct_gross) : ""}
@@ -245,7 +255,7 @@ function ComparativeTable({ data }: { data: DREComparativeResponse }) {
                                                                         "text-slate-700 dark:text-slate-300"
                                                         )}
                                                     >
-                                                        {formatCurrency(col.value)}
+                                                        {formatValue(col.value, item.display_mode)}
                                                     </div>
                                                 ))}
                                             </div>

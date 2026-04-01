@@ -197,7 +197,12 @@ async def init_db():
         SaleItem,
         SmartGoal,
     )
-    from app.modules.finance.models import FinancialCategory, FinancialPosting  # noqa: F401
+    from app.modules.finance.models import (
+        FinancialCategory,
+        FinancialPosting,
+        LisaLogUpload,
+        LisaLogUploadLine,
+    )  # noqa: F401
 
     from sqlalchemy import text
 
@@ -235,7 +240,10 @@ async def init_db():
         if settings.DATABASE_URL.startswith("sqlite:///"):
             # Ensure essential columns for core tables if they were created before being SQLModel managed
             # (Keeping only high-risk legacy migrations if any, but clean SQLModel usually handles this)
-            pass
+            try:
+                await conn.execute(text("ALTER TABLE financial_postings ADD COLUMN competence_date DATE"))
+            except Exception:
+                pass
 
 
     # Seed Initial Config and ensure company schemas are updated
@@ -267,6 +275,7 @@ async def init_db():
                     columns_to_add = [
                         ("category_id", "INTEGER"),
                         ("dre_subcategory", "TEXT"),
+                        ("competence_date", "DATE"),
                         ("recurrence_id", "TEXT"),
                         ("recurrence_period", "TEXT"),
                         ("payment_date", "DATE"),
@@ -436,7 +445,7 @@ def _get_erp_connection_string(format_type: str = "odbc") -> str:
 
 
 
-def read_erp_polars(query: str) -> pl.DataFrame:
+def read_erp_polars(query: str, raise_on_error: bool = True) -> pl.DataFrame:
     """
     Execute a read-only query against the ERP SQL Server database.
     Uses pymssql (pure Python, works on Linux/Render without ODBC drivers).
@@ -461,6 +470,8 @@ def read_erp_polars(query: str) -> pl.DataFrame:
         return pl.DataFrame(rows) if rows else pl.DataFrame()
     except Exception as e:
         print(f"[ERP] Connection error: {e}")
+        if raise_on_error:
+            raise RuntimeError(f"ERP query failed: {e}") from e
         return pl.DataFrame()
 
 

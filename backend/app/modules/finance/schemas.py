@@ -12,7 +12,12 @@ DRE_SUBCATEGORIES: set[str] = {
     "pagamento_terceiros",
     "tecnologia_sistemas",
     "lisa_fixo",
+    "lisa_variavel",
     "outras_despesas_admin",
+    "juros_pronampe_caixa",
+    "juros_pronampe_santander",
+    "juros_bndes_santander",
+    "juros_emprestimo_caixa_fgi",
     "juros_pronampe",
     "outras_despesas_financeiras",
     # Special: real (paid) tax — used to replace the estimated tax in Block 1
@@ -50,6 +55,7 @@ class PostingBase(BaseModel):
     title: str
     category_id: Optional[int] = None
     dre_subcategory: Optional[str] = None
+    competence_date: Optional[date] = None
     due_date: date
     payment_date: Optional[date] = None
     amount: Decimal
@@ -108,6 +114,7 @@ class PostingUpdate(BaseModel):
     title: Optional[str] = None
     category_id: Optional[int] = None
     dre_subcategory: Optional[str] = None
+    competence_date: Optional[date] = None
     due_date: Optional[date] = None
     payment_date: Optional[date] = None
     amount: Optional[Decimal] = None

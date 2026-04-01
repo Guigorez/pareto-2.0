@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { endOfMonth, format, startOfMonth, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import Cookies from "js-cookie";
 import {
   Bar,
   BarChart,
@@ -281,6 +282,10 @@ export default function ReuniaoPage() {
   const { data, isLoading, isError } = useQuery<MonthlyMeetingData>({
     queryKey: ["monthly-meeting-bi", selectedPeriod],
     queryFn: async () => {
+      const companySlug = (Cookies.get("pareto_company_slug") || "")
+        .toLowerCase()
+        .replace(/[-_]/g, "");
+      const excludeAirFryer = companySlug === "animoshop";
       const selectedMonthNumber = selectedDate.getMonth() + 1;
       const dreMonthStart = Math.max(1, selectedMonthNumber - 11);
 
@@ -297,46 +302,85 @@ export default function ReuniaoPage() {
         inventoryRes,
       ] = await Promise.allSettled([
         api.get("/sales/dashboard", {
-          params: { start_date: startDate, end_date: endDate },
+          params: {
+            start_date: startDate,
+            end_date: endDate,
+            exclude_air_fryer: excludeAirFryer,
+          },
         }),
         api.get("/sales/", {
-          params: { start_date: startDate, end_date: endDate, limit: 5000 },
+          params: {
+            start_date: startDate,
+            end_date: endDate,
+            limit: 5000,
+            exclude_air_fryer: excludeAirFryer,
+          },
         }),
         api.get("/sales/", {
           params: {
             start_date: historyStartDate,
             end_date: endDate,
             limit: 50000,
+            exclude_air_fryer: excludeAirFryer,
           },
         }),
         api.get("/sales/margin-analysis", {
-          params: { start_date: startDate, end_date: endDate },
+          params: {
+            start_date: startDate,
+            end_date: endDate,
+            exclude_air_fryer: excludeAirFryer,
+          },
         }),
         api.get("/sales/analytics/buyer-profile", {
-          params: { start_date: startDate, end_date: endDate },
+          params: {
+            start_date: startDate,
+            end_date: endDate,
+            exclude_air_fryer: excludeAirFryer,
+          },
         }),
         api.get("/sales/analytics/gender-product-marketplace", {
-          params: { start_date: startDate, end_date: endDate, top_n: 30 },
+          params: {
+            start_date: startDate,
+            end_date: endDate,
+            top_n: 30,
+            exclude_air_fryer: excludeAirFryer,
+          },
         }),
         api.get("/sales/analytics/category-monthly", {
-          params: { start_date: historyStartDate, end_date: endDate },
-        }),
-        api.get("/finance/dre", {
           params: {
-            year: selectedDate.getFullYear(),
-            month: selectedMonthNumber,
-            taxes_mode: "auto",
+            start_date: historyStartDate,
+            end_date: endDate,
+            exclude_air_fryer: excludeAirFryer,
           },
         }),
-        api.get("/finance/dre/comparative", {
-          params: {
-            year: selectedDate.getFullYear(),
-            month_start: dreMonthStart,
-            month_end: selectedMonthNumber,
-            taxes_mode: "auto",
-          },
-        }),
-        api.get("/inventory/analytics"),
+        excludeAirFryer
+          ? Promise.reject(new Error("DRE disabled for AnimoShop exclusion mode"))
+          : api.get("/finance/dre", {
+              params: {
+                year: selectedDate.getFullYear(),
+                month: selectedMonthNumber,
+                taxes_mode: "auto",
+              },
+            }),
+        excludeAirFryer
+          ? Promise.reject(new Error("DRE comparative disabled for AnimoShop exclusion mode"))
+          : api.get("/finance/dre/comparative", {
+              params: {
+                year: selectedDate.getFullYear(),
+                month_start: dreMonthStart,
+                month_end: selectedMonthNumber,
+                taxes_mode: "auto",
+              },
+            }),
+        excludeAirFryer
+          ? Promise.resolve({
+              data: {
+                gmroi: { value: 0 },
+                sell_through_rate: { value: 0 },
+                opportunity_cost: 0,
+              },
+            })
+          : api.get("/inventory/analytics"),
       ]);
 
       if (salesDashboardRes.status !== "fulfilled") {
@@ -906,6 +950,19 @@ export default function ReuniaoPage() {
       ? filteredSalesCurrent.length
       : data?.salesDashboard?.kpis?.total_orders ?? 0;
   const kpiTicket = kpiOrders > 0 ? kpiRevenue / kpiOrders : 0;
+  const productContributionMargin = useMemo(
+    () =>
+      filteredMarginAnalysis.reduce(
+        (sum, item) =>
+          sum + Number(item.margin_brl ?? 0) * Number(item.volume_sold ?? 0),
+        0,
+      ),
+    [filteredMarginAnalysis],
+  );
+  const displayedContributionMargin =
+    Number(data?.dre?.contribution_margin ?? 0) !== 0
+      ? Number(data?.dre?.contribution_margin ?? 0)
+      : productContributionMargin;
 
   const dreEvolution = useMemo<DreEvolutionItem[]>(() => {
     const contributionMonths = findDreResultMonths(
@@ -1318,7 +1375,7 @@ export default function ReuniaoPage() {
             />
             <MetricCard
               title="Margem Contribuicao"
-              value={fCurrency(data.dre.contribution_margin)}
+              value={fCurrency(displayedContributionMargin)}
               icon={CircleDollarSign}
               highlightClassName="text-emerald-600 dark:text-emerald-400"
             />

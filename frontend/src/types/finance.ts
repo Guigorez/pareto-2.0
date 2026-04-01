@@ -7,19 +7,29 @@ export type DRESubcategory =
     | 'pagamento_terceiros'
     | 'tecnologia_sistemas'
     | 'lisa_fixo'
+    | 'lisa_variavel'
     | 'outras_despesas_admin'
+    | 'juros_pronampe_caixa'
+    | 'juros_pronampe_santander'
+    | 'juros_bndes_santander'
+    | 'juros_emprestimo_caixa_fgi'
     | 'juros_pronampe'
     | 'outras_despesas_financeiras'
     | 'impostos_real';
 
 export const DRE_SUBCATEGORY_LABELS: Record<DRESubcategory, string> = {
-    salarios: 'Salários Novoon',
+    salarios: 'Pessoal: Salários Animoshop',
     pagamento_terceiros: 'Pagamento de Terceiros',
     tecnologia_sistemas: 'Tecnologia e Sistemas',
     lisa_fixo: 'Logística: Lisa Fixo',
+    lisa_variavel: 'Logistica: Lisa Variavel',
     outras_despesas_admin: 'Outras Despesas Admin',
-    juros_pronampe: 'Juros Pronampe/BNDES',
-    outras_despesas_financeiras: 'Outras Despesas Financeiras',
+    juros_pronampe_caixa: 'Juros Pronampe Caixa',
+    juros_pronampe_santander: 'Juros Pronampe Santander',
+    juros_bndes_santander: 'Juros BNDES Santander',
+    juros_emprestimo_caixa_fgi: 'Juros Empréstimo Caixa FGI',
+    juros_pronampe: 'Juros Pronampe (Legado)',
+    outras_despesas_financeiras: 'Outros custos financeiros',
     impostos_real: 'Impostos (Real Pago)',
 };
 
@@ -58,6 +68,7 @@ export interface FinancialPosting {
     category_id?: number | null;
     category_name?: string | null;
     dre_subcategory?: DRESubcategory | null;
+    competence_date?: string | null; // ISO Date
     due_date: string; // ISO Date
     payment_date?: string | null; // ISO Date
     amount: number;
@@ -82,6 +93,7 @@ export interface PostingCreate {
     title: string;
     category_id?: number | null;
     dre_subcategory?: DRESubcategory | null;
+    competence_date?: string | null;
     due_date: string;
     payment_date?: string | null;
     amount: number;
@@ -100,6 +112,7 @@ export interface PostingUpdate {
     title?: string;
     category_id?: number | null;
     dre_subcategory?: DRESubcategory | null;
+    competence_date?: string | null;
     due_date?: string;
     payment_date?: string | null;
     amount?: number;
@@ -127,6 +140,7 @@ export interface DRELineItem {
     key: string;
     label: string;
     value: number;
+    display_mode: "currency" | "percent";
     is_deduction: boolean;
     is_result: boolean;
     is_subitem: boolean;
@@ -168,6 +182,7 @@ export interface DREMonthColumn {
 export interface DRELineComparative {
     key: string;
     label: string;
+    display_mode: "currency" | "percent";
     is_deduction: boolean;
     is_result: boolean;
     is_subitem: boolean;

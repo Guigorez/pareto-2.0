@@ -136,6 +136,7 @@ from app.modules.assistant.router import router as assistant_router
 from app.modules.auth.router_roles import router as roles_router
 from app.modules.config.router import router as config_router
 from app.modules.finance.marketplace.router import router as marketplace_router
+from app.modules.finance.lisalog.router import router as lisalog_router
 from app.modules.finance.router import router as finance_router
 from app.modules.forecasting.router import router as forecasting_router
 from app.modules.home.router import router as home_router
@@ -163,6 +164,7 @@ app.include_router(inventory_router, prefix=f"{settings.API_V1_STR}/inventory", 
 app.include_router(inventory_sync_router, prefix=f"{settings.API_V1_STR}/inventory/sync", tags=["Inventory Sync"])
 app.include_router(finance_router, prefix=f"{settings.API_V1_STR}/finance", tags=["Finance"])
 app.include_router(marketplace_router, prefix=f"{settings.API_V1_STR}/finance/marketplace", tags=["Finance Marketplace"])
+app.include_router(lisalog_router, prefix=f"{settings.API_V1_STR}/finance/lisalog", tags=["Finance LisaLog"])
 app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"])
 app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
