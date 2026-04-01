@@ -74,7 +74,7 @@ export default function DREPage() {
                                 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
                                 : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
                         )}>
-                            Imposto {activeTaxesMode === "actual" ? "Real" : "Previsto"}
+                            Base {activeTaxesMode === "actual" ? "Real" : activeTaxesMode === "estimated" ? "Prevista" : "Automática"}
                         </span>
                     )}
                 </p>
@@ -167,7 +167,7 @@ export default function DREPage() {
 
                 {/* Taxes Mode Toggle */}
                 <div className="ml-auto flex items-center gap-2">
-                    <span className="text-xs text-slate-400">Impostos:</span>
+                    <span className="text-xs text-slate-400">Base de cálculo:</span>
                     <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-lg flex text-xs font-semibold">
                         {(["auto", "estimated", "actual"] as TaxesMode[]).map((m) => (
                             <button
