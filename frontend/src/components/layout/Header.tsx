@@ -71,81 +71,73 @@ export function Header() {
     return (
         <header
             className={cn(
-                "fixed top-3 right-4 z-30 flex h-[52px] items-center justify-between rounded-[18px] border border-[#ececf1] bg-white px-6 shadow-[0_8px_24px_rgba(15,23,42,0.03)] transition-all duration-300 left-4",
-                isCollapsed ? "md:left-[108px]" : "md:left-[284px]"
+                "sticky top-0 z-30 flex h-[60px] items-center justify-between border-b border-slate-200 bg-background px-8 transition-all duration-300"
             )}
         >
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-3">
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7 rounded-full text-slate-500 hover:bg-[#f5f5f7] md:hidden"
+                    className="h-8 w-8 rounded-full text-slate-500 hover:bg-slate-100 md:hidden"
                     onClick={() => setMobileOpen(true)}
                 >
-                    <PanelLeft className="h-3.5 w-3.5" />
+                    <PanelLeft className="h-4 w-4" />
                 </Button>
 
-                <div className="hidden items-center gap-0 md:flex">
+                <div className="hidden items-center gap-1 md:flex text-slate-400">
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="h-6 w-6 rounded-full text-slate-300 hover:bg-[#f5f5f7] hover:text-slate-500"
+                        className="h-7 w-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                     >
-                        <ChevronLeft className="h-3 w-3" />
+                        <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="h-6 w-6 rounded-full text-slate-300 hover:bg-[#f5f5f7] hover:text-slate-500"
+                        className="h-7 w-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                     >
-                        <ChevronRight className="h-3 w-3" />
+                        <ChevronRight className="h-4 w-4" />
                     </Button>
                 </div>
 
-                <div className="min-w-0">
-                    <div className="hidden items-center gap-2 text-[12.5px] md:flex">
-                        <Icon className="h-3.5 w-3.5 text-slate-300" strokeWidth={1.7} />
-                        <span className="font-medium text-slate-300">{section}</span>
-                        <span className="text-slate-300">/</span>
-                        <span className="font-medium text-slate-700">{page}</span>
+                <div className="min-w-0 ml-2 flex items-center gap-3 text-sm">
+                    {/* Opcional: mostrar icone se quiser, mas na ref ta limpo */}
+                    {/* <Icon className="h-4 w-4 text-slate-400" strokeWidth={1.5} /> */}
+                    <div className="hidden items-center gap-2 md:flex font-medium">
+                        <span className="text-slate-400">{section}</span>
+                        <span className="text-slate-300 font-light">/</span>
+                        <span className="text-slate-800">{page}</span>
                     </div>
+
+                    {/* Mobile version */}
                     <div className="flex flex-col md:hidden">
                         <span className="text-sm font-semibold leading-tight text-slate-800">{page}</span>
-                        <span className="text-[10px] uppercase tracking-[0.18em] text-slate-400">{section}</span>
+                        <span className="text-[10px] uppercase tracking-wider text-slate-500">{section}</span>
                     </div>
                 </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-4">
                 <button
                     type="button"
                     onClick={open}
-                    className="hidden items-center gap-1.5 text-[12.5px] font-medium text-slate-400 transition-colors hover:text-slate-600 md:flex"
+                    className="hidden items-center gap-2 text-sm font-medium text-slate-400 transition-colors hover:text-slate-600 md:flex border border-slate-200 rounded-full px-3 py-1.5 hover:bg-slate-50"
                 >
-                    <Search className="h-3.5 w-3.5" />
+                    <Search className="h-4 w-4" />
                     <span>Pesquisar</span>
-                    <span className="text-slate-300">Ctrl+K</span>
+                    <span className="ml-2 text-xs font-semibold bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded-md border border-slate-200">⌘K</span>
                 </button>
 
-                <div className="flex h-7 items-center rounded-full px-0.5">
+                <div className="flex items-center justify-center">
                     <NotificationBell />
                 </div>
 
                 <button
                     type="button"
-                    className="flex h-8 items-center gap-2 rounded-full pl-1 pr-0 transition-colors"
+                    className="flex items-center justify-center h-8 w-8 rounded-full bg-indigo-100 text-indigo-700 font-semibold text-xs border border-indigo-200 transition-transform hover:scale-105"
                 >
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f2f2f4] text-[10px] font-semibold text-slate-700">
-                        {currentUser?.name?.slice(0, 1) || "P"}
-                    </div>
-                    <div className="hidden text-left md:block">
-                        <div className="max-w-[140px] truncate text-[12px] font-medium leading-none text-slate-700">
-                            {currentUser?.name || "Visitante"}
-                        </div>
-                        <div className="pt-1 text-[10px] uppercase tracking-[0.16em] text-slate-300">
-                            {currentUser?.role || "user"}
-                        </div>
-                    </div>
+                    {currentUser?.name?.slice(0, 2).toUpperCase() || "JD"}
                 </button>
             </div>
         </header>

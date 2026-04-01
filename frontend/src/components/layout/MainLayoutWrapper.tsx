@@ -36,32 +36,31 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     // Páginas que precisam de largura total (ALARGAAAA)
     const isFullWidth = pathname === '/finance/dre' || pathname.startsWith('/sales/goals');
 
-    // Páginas que não tem SecondaryHeader (precisam de menos padding topo)
+    // Páginas que não tem SecondaryHeader
     const hasSecondaryHeader = pathname !== '/sales/ads' && pathname !== '/sales/simulator';
 
     return (
-        <div className="flex min-h-screen bg-white">
+        <div className="flex min-h-screen bg-background">
             <Sidebar />
             <MobileSidebar />
-            <div
-                className={cn(
-                    "pointer-events-none fixed z-20 hidden w-px bg-[#ececf1] md:block",
-                    // Starts where the header's left border becomes straight,
-                    // so divider + header read as one continuous element.
-                    "top-[30px]",
-                    isCollapsed ? "left-[108px]" : "left-[284px]",
-                    "bottom-0"
-                )}
-                aria-hidden="true"
-            />
+
+            {/* Main Content Area */}
             <div className={cn(
-                "flex-1 flex flex-col transition-all duration-300",
-                hasSecondaryHeader ? "pt-[124px]" : "pt-[78px]",
+                "flex-1 flex flex-col transition-all duration-300 min-h-screen",
                 isCollapsed ? "md:ml-24" : "md:ml-[272px]"
             )}>
                 <Header />
-                <SecondaryHeader />
-                <main className={cn("flex-1", isFullWidth ? "p-0" : "px-4 pb-6 md:px-4 md:pb-8")}>
+
+                {hasSecondaryHeader && (
+                    <div className="sticky top-[60px] z-20 w-full bg-background border-b border-slate-200 shadow-sm">
+                        <SecondaryHeader />
+                    </div>
+                )}
+
+                <main className={cn(
+                    "flex-1 overflow-x-hidden",
+                    isFullWidth ? "p-0" : "p-6 md:p-8"
+                )}>
                     <div className={cn("mx-auto", isFullWidth ? "min-w-full" : "max-w-7xl")}>
                         {children}
                     </div>
