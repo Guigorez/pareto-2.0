@@ -1,306 +1,117 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import Cookies from "js-cookie";
-import api from "@/services/api";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  BarChart2,
-  Calculator,
   Check,
-  CheckSquare,
   ChevronRight,
   ChevronsUpDown,
-  Database,
-  Handshake,
   Headphones,
   LayoutGrid,
   LogOut,
-  Megaphone,
   Network,
-  Package,
   PanelLeft,
-  PieChart,
-  RotateCcw,
   Settings,
-  Store,
-  TrendingUp,
-  Trophy,
-  Users,
-  Wallet,
-  Zap,
-  ArrowDownRight,
+  ShoppingBag,
   Sparkles,
+  SquareCheckBig,
+  Wallet,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useUserContext } from "@/context/UserContext";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select";
-import { cn } from "@/lib/utils";
-import { useSidebar } from "@/providers/SidebarProvider";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { useAppConfigs } from "@/hooks/use-app-config";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useSidebar } from "@/providers/SidebarProvider";
+import { useUserContext } from "@/context/UserContext";
+import { cn } from "@/lib/utils";
+import { useState } from "react";
 
-const baseNavGroups = [
+const navGroups = [
   {
-    category: null,
+    category: "",
+    items: [{ label: "Dashboard", href: "/home", icon: LayoutGrid }],
+  },
+  {
+    category: "Operacao",
     items: [
-      { label: "Home", href: "/home", icon: LayoutGrid },
-      { label: "Tarefas", href: "/tasks", icon: CheckSquare },
+      { label: "Vendas", href: "/sales", icon: ShoppingBag },
+      { label: "Financeiro", href: "/finance", icon: Wallet },
+      { label: "Tarefas", href: "/tasks", icon: SquareCheckBig },
     ],
   },
   {
-    category: "Vendas",
+    category: "Sistema",
     items: [
-      { label: "Vendas", href: "/sales", icon: Handshake },
-      { label: "Metas", href: "/sales/goals", icon: BarChart2 },
-      { label: "Simulador DRE", href: "/sales/simulator", icon: Calculator },
-      { label: "Meta rapida", href: "/sales/quick-goal", icon: Zap },
-      { label: "Estoque", href: "/sales/inventory", icon: Database },
-      { label: "Competicao", href: "/sales/competition", icon: Trophy },
-      { label: "Devolucoes", href: "/sales/refunds", icon: RotateCcw },
-      { label: "ADS", href: "/sales/ads", icon: Megaphone },
-      { label: "Previsao de demanda", href: "/sales/forecast", icon: TrendingUp },
+      { label: "Configuracoes", href: "/settings", icon: Settings },
+      { label: "Suporte", href: "/help", icon: Headphones },
     ],
-  },
-  {
-    category: "Compras",
-    items: [{ label: "Importacao", href: "/purchases", icon: Package }],
-  },
-  {
-    category: "Financeiro",
-    items: [
-      { label: "Dashboard", href: "/finance", icon: PieChart },
-      { label: "DRE (P&L)", href: "/finance/dre", icon: ArrowDownRight },
-      { label: "Lancamentos", href: "/finance/postings", icon: Wallet },
-      { label: "Marketplaces", href: "/finance/marketplace", icon: Store },
-    ],
-  },
-  {
-    category: "Gestao",
-    items: [{ label: "Reuniao mensal", href: "/reuniao", icon: Users }],
   },
 ];
-
-const IS_BETA = false;
-const BETA_ALLOWED_ROUTES = [
-  "/home",
-  "/sales",
-  "/sales/simulator",
-  "/sales/quick-goal",
-  "/sales/inventory",
-  "/finance",
-  "/finance/dre",
-  "/finance/postings",
-  "/finance/marketplace",
-  "/reuniao",
-];
-
-const navGroups = IS_BETA
-  ? baseNavGroups
-      .map((group) => ({
-        ...group,
-        items: group.items.filter((item) => BETA_ALLOWED_ROUTES.includes(item.href)),
-      }))
-      .filter((group) => group.items.length > 0)
-  : baseNavGroups;
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { isCollapsed, toggleSidebar } = useSidebar();
-  const { currentUser, logout, isLoading } = useUserContext();
-  const { data: appConfigs } = useAppConfigs();
+  const { currentUser, logout } = useUserContext();
+
   const [collapsedCategories, setCollapsedCategories] = useState<string[]>([]);
-  const [companies, setCompanies] = useState<any[]>([]);
-  const [activeCompanySlug, setActiveCompanySlug] = useState<string>("");
-
-  const companyLogo =
-    appConfigs?.find((config) => config.key === "company_logo_base64")?.value || null;
-
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const fetchCompanies = async () => {
-      try {
-        const response = await api.get("/auth/me/companies");
-        const fetchedCompanies = response.data;
-        setCompanies(fetchedCompanies);
-
-        let currentSlug = Cookies.get("pareto_company_slug");
-        if (!currentSlug && fetchedCompanies.length > 0) {
-          const defaultCompany =
-            fetchedCompanies.find((company: any) => company.is_default) || fetchedCompanies[0];
-          currentSlug = defaultCompany.slug;
-          if (currentSlug) {
-            Cookies.set("pareto_company_slug", currentSlug);
-            window.location.reload();
-          }
-        }
-
-        if (currentSlug) {
-          setActiveCompanySlug(currentSlug);
-        }
-      } catch (error) {
-        console.error("Failed to fetch companies", error);
-      }
-    };
-
-    fetchCompanies();
-  }, [currentUser]);
-
-  const toggleCategory = (category: string) => {
-    setCollapsedCategories((current) =>
-      current.includes(category)
-        ? current.filter((item) => item !== category)
-        : [...current, category]
-    );
-  };
-
-  const handleCompanySwitch = (slug: string) => {
-    Cookies.set("pareto_company_slug", slug);
-    setActiveCompanySlug(slug);
-    window.location.reload();
-  };
-
-  const activeCompany = companies.find((company) => company.slug === activeCompanySlug);
 
   const isActive = (href: string) => {
-    if (href === "/home") return pathname === "/" || pathname === "/home";
-    if (href === "/sales") return pathname === "/sales";
+    if (href === "/home") return pathname === "/home" || pathname === "/";
+    if (href === "/settings") return pathname.startsWith("/settings") || pathname.startsWith("/config");
     return pathname.startsWith(href);
   };
 
-  if (isLoading || !currentUser) {
-    return <div className="hidden h-screen w-[256px] md:block" />;
-  }
+  const toggleCategory = (category: string) => {
+    setCollapsedCategories((prev) =>
+      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
+    );
+  };
 
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-40 hidden p-4 transition-all duration-300 md:flex",
+        "fixed inset-y-0 left-0 z-40 hidden flex-col bg-white border-r border-slate-200 transition-all duration-300 md:flex",
         isCollapsed ? "w-24" : "w-[272px]"
       )}
     >
-      <div className="flex w-full flex-col rounded-[30px] border border-[#e4e4e8] bg-[#f2f2f4] shadow-[0_18px_50px_rgba(15,23,42,0.04)]">
-        <div className={cn("flex items-center justify-between px-5 pt-5", isCollapsed && "px-3")}>
-          <Link href="/" className="flex items-center gap-3 overflow-hidden">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#dedee3] text-slate-700 shadow-sm">
-              {companyLogo ? (
-                <img src={companyLogo} alt="Logo" className="h-6 w-6 object-contain" />
-              ) : (
-                <div className="flex items-center gap-1">
-                  <span className="block h-4 w-4 rounded-full bg-slate-600" />
-                  <span className="-ml-2 block h-4 w-4 rounded-full bg-slate-400" />
-                </div>
-              )}
-            </div>
-            {!isCollapsed && (
-              <div className="min-w-0">
-                <div className="truncate text-[13px] uppercase tracking-[0.22em] text-slate-400">
-                  Pareto OS
-                </div>
-                <div className="truncate text-[24px] font-semibold leading-none text-slate-700">
-                  Pareto
-                </div>
+      <div className="flex h-full flex-col">
+        {/* Header da Sidebar (Logo / Expand) */}
+        <div className={cn("flex items-center justify-between px-6 pt-6 pb-4", isCollapsed && "px-4 justify-center")}>
+          {!isCollapsed && (
+            <div className="flex items-center gap-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
+                <Network className="h-4 w-4" />
               </div>
-            )}
-          </Link>
+              <span className="text-lg font-bold text-slate-800 tracking-tight">Pareto</span>
+            </div>
+          )}
 
           <button
             type="button"
             onClick={toggleSidebar}
-            className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#e1e1e6] bg-[#f9f9f9] text-slate-400 shadow-sm transition-colors hover:text-slate-700"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 transition-colors"
           >
             <PanelLeft className={cn("h-4 w-4 transition-transform", isCollapsed && "rotate-180")} />
           </button>
         </div>
 
-        <div className={cn("px-4 pt-4", isCollapsed && "px-3")}>
-          <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
-            <SelectTrigger
-              className={cn(
-                "h-12 rounded-2xl border border-[#e1e1e6] bg-[#f9f9f9] px-4 text-left shadow-sm focus:ring-0",
-                isCollapsed && "h-11 justify-center px-0 [&>span]:hidden [&>svg]:hidden"
-              )}
-            >
-              {isCollapsed ? (
-                <Network className="h-5 w-5 text-slate-500" />
-              ) : (
-                <div className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#ececf0] text-slate-500">
-                    <Network className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-[11px] uppercase tracking-[0.18em] text-slate-400">
-                      Workspace
-                    </div>
-                    <div className="truncate text-sm font-medium text-slate-700">
-                      {activeCompany ? activeCompany.trading_name || activeCompany.name : "Carregando..."}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </SelectTrigger>
-
-            <SelectContent
-              position="popper"
-              sideOffset={8}
-              className="w-[15rem] rounded-2xl border-[#e1e1e6] bg-[#f9f9f9] p-1 shadow-xl"
-            >
-              {companies.map((company) => (
-                <SelectItem
-                  key={company.id}
-                  value={company.slug}
-                  className="rounded-xl py-3 focus:bg-slate-50"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#ececf0] text-slate-500">
-                      <Network className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-slate-800">
-                        {company.trading_name || company.name}
-                      </div>
-                      <div className="truncate text-[11px] text-slate-400">{company.slug}</div>
-                    </div>
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className={cn("mt-5 flex-1 overflow-y-auto px-4 pb-4", isCollapsed && "px-3")}>
-          <nav className="space-y-5">
+        {/* Navigation */}
+        <div className={cn("mt-4 flex-1 overflow-y-auto px-4", isCollapsed && "px-3")}>
+          <nav className="space-y-6">
             {navGroups.map((group, index) => {
               const groupCollapsed = group.category
                 ? collapsedCategories.includes(group.category)
                 : false;
 
               return (
-                <div key={index} className="space-y-1.5">
+                <div key={index} className="space-y-1">
                   {group.category && !isCollapsed && (
                     <button
                       type="button"
                       onClick={() => toggleCategory(group.category)}
-                      className="flex w-full items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400"
+                      className="flex w-full items-center justify-between px-3 pb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-600 transition-colors"
                     >
                       <span>{group.category}</span>
                       <ChevronsUpDown className="h-3 w-3" />
@@ -308,7 +119,7 @@ export function Sidebar() {
                   )}
 
                   {(!groupCollapsed || isCollapsed) && (
-                    <div className="space-y-1">
+                    <div className="space-y-0.5">
                       {group.items.map((item) => (
                         <NavItem
                           key={item.href}
@@ -323,34 +134,20 @@ export function Sidebar() {
               );
             })}
           </nav>
-
-          <div className="my-5 h-px bg-slate-200/70" />
-
-          <nav className="space-y-1">
-            <NavItem
-              item={{ label: "Configuracoes", href: "/settings", icon: Settings }}
-              isActive={isActive("/settings")}
-              isCollapsed={isCollapsed}
-            />
-            <NavItem
-              item={{ label: "Central de ajuda", href: "/help", icon: Headphones }}
-              isActive={isActive("/help")}
-              isCollapsed={isCollapsed}
-            />
-          </nav>
         </div>
 
-        <div className={cn("space-y-3 px-4 pb-4", isCollapsed && "px-3")}>
+        {/* User Footer */}
+        <div className={cn("mt-auto space-y-3 px-4 pb-6", isCollapsed && "px-3")}>
           {!isCollapsed && (
-            <div className="rounded-[24px] border border-[#e1e1e6] bg-[#f9f9f9] p-4 shadow-sm">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
-                Upgrade
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+              <div className="flex items-center gap-2 text-[10px] uppercase font-bold tracking-wider text-indigo-600">
+                <Sparkles className="h-3 w-3" />
+                <span>Upgrade</span>
               </div>
-              <div className="mt-2 text-sm font-medium leading-6 text-slate-700">
+              <div className="mt-2 text-xs font-medium leading-relaxed text-slate-600">
                 Ative recursos premium para destravar mais automacoes e visoes.
               </div>
-              <Button className="mt-4 h-10 w-full rounded-2xl border border-[#e1e1e6] bg-[#f2f2f4] text-slate-700 shadow-sm hover:bg-[#ebebef]">
-                <Sparkles className="mr-2 h-4 w-4" />
+              <Button className="mt-4 h-8 w-full rounded-md bg-white border border-indigo-200 text-indigo-700 text-xs shadow-sm hover:bg-indigo-50">
                 Upgrade to Pro
               </Button>
             </div>
@@ -361,52 +158,47 @@ export function Sidebar() {
               <button
                 type="button"
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-[22px] border border-[#e1e1e6] bg-[#f9f9f9] p-3 shadow-sm transition-colors hover:border-slate-200",
+                  "flex w-full items-center gap-3 rounded-xl p-2 transition-colors hover:bg-slate-50",
                   isCollapsed && "justify-center px-0"
                 )}
               >
-                <Avatar className="h-10 w-10 border border-slate-200">
-                  <AvatarImage src={currentUser.avatar} className="object-cover" />
-                  <AvatarFallback>
-                    {currentUser.name
-                      .split(" ")
-                      .map((name) => name[0])
-                      .slice(0, 2)
-                      .join("")}
+                <Avatar className="h-8 w-8 rounded-full border border-slate-200">
+                  <AvatarImage src={currentUser?.avatar} className="object-cover" />
+                  <AvatarFallback className="bg-slate-100 text-slate-600 text-xs font-semibold">
+                    {currentUser?.name?.slice(0, 2).toUpperCase() || 'JD'}
                   </AvatarFallback>
                 </Avatar>
 
                 {!isCollapsed && (
                   <>
                     <div className="min-w-0 flex-1 text-left">
-                      <div className="truncate text-sm font-semibold text-slate-800">
-                        {currentUser.name}
+                      <div className="truncate text-sm font-medium text-slate-800">
+                        {currentUser?.name || 'Visitante'}
                       </div>
-                      <div className="truncate text-[11px] uppercase tracking-[0.16em] text-slate-400">
-                        @{currentUser.nickname}
+                      <div className="truncate text-xs text-slate-400">
+                        @{currentUser?.nickname || 'user'}
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-slate-400" />
                   </>
                 )}
               </button>
             </PopoverTrigger>
 
             <PopoverContent
-              side="top"
-              align="start"
+              side="right"
+              align="end"
               sideOffset={12}
-              className="w-72 rounded-[24px] border border-slate-200 bg-white p-2 shadow-2xl"
+              className="w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
             >
               <Link
                 href="/settings?tab=profile"
-                className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
               >
                 <Settings className="h-4 w-4 text-slate-400" />
                 Editar perfil
               </Link>
 
-              <div className="flex items-center justify-between rounded-2xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
+              <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
                 <div className="flex items-center gap-3">
                   <Sparkles className="h-4 w-4 text-slate-400" />
                   Modo escuro
@@ -414,9 +206,11 @@ export function Sidebar() {
                 <Switch className="scale-75 origin-right" />
               </div>
 
+              <div className="my-1 h-px bg-slate-100" />
+
               <Button
                 variant="ghost"
-                className="mt-1 flex w-full justify-start gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium text-red-500 hover:bg-red-50 hover:text-red-600"
+                className="flex w-full justify-start gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-700"
                 onClick={logout}
               >
                 <LogOut className="h-4 w-4" />
@@ -446,27 +240,26 @@ function NavItem({
           <Link
             href={item.href}
             className={cn(
-              "group flex items-center gap-3 rounded-2xl px-3 py-3 text-[13px] font-medium transition-all duration-200",
+              "group flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-200",
               isCollapsed && "justify-center px-0",
               isActive
-                ? "bg-[#f9f9f9] text-slate-900 shadow-[0_8px_22px_rgba(15,23,42,0.04)]"
-                : "text-slate-500 hover:bg-[#f9f9f9] hover:text-slate-700"
+                ? "bg-slate-50 text-indigo-700"
+                : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
             )}
           >
             <item.icon
               className={cn(
-                "h-[17px] w-[17px] shrink-0",
-                isActive ? "text-slate-700" : "text-slate-400"
+                "h-[18px] w-[18px] shrink-0",
+                isActive ? "text-indigo-600" : "text-slate-400"
               )}
               strokeWidth={1.75}
             />
             {!isCollapsed && <span className="truncate">{item.label}</span>}
-            {!isCollapsed && isActive && <Check className="ml-auto h-4 w-4 text-slate-500" />}
           </Link>
         </TooltipTrigger>
 
         {isCollapsed && (
-          <TooltipContent side="right" className="border-0 bg-slate-900 font-medium text-white">
+          <TooltipContent side="right" className="border-0 bg-slate-900 font-medium text-white shadow-xl">
             {item.label}
           </TooltipContent>
         )}
