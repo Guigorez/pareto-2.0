@@ -198,6 +198,7 @@ async def init_db():
         SmartGoal,
     )
     from app.modules.finance.models import (
+        DRESubcategoryDefinition,
         FinancialCategory,
         FinancialPosting,
         LisaLogUpload,

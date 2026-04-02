@@ -16,6 +16,9 @@ async def get_my_companies(request: Request, db: AsyncSession = Depends(get_db))
     Usado no frontend (Sidebar) para popular o Company Switcher.
     """
     user = getattr(request.state, "user", None)
+    user_id = user.get("id") if user else "Nenhum"
+    print(f"[AUTH] get_my_companies - user_id: {user_id}")
+    
     if not user:
         raise HTTPException(status_code=401, detail="Não autenticado.")
 

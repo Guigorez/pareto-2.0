@@ -11,7 +11,8 @@ import {
     PostingFilters,
     FinancialCategory,
     CategoryCreate,
-    CategoryUpdate
+    CategoryUpdate,
+    DRESubcategoryDefinition,
 } from "@/types/finance";
 
 // --- Keys ---
@@ -26,6 +27,11 @@ export const postingKeys = {
 export const categoryKeys = {
     all: ["categories"] as const,
     lists: () => [...categoryKeys.all, "list"] as const,
+};
+
+export const dreSubcategoryKeys = {
+    all: ["dre-subcategories"] as const,
+    lists: () => [...dreSubcategoryKeys.all, "list"] as const,
 };
 
 // --- API Functions ---
@@ -70,6 +76,11 @@ const fetchCategories = async () => {
     return data;
 };
 
+const fetchDRESubcategories = async () => {
+    const { data } = await api.get<DRESubcategoryDefinition[]>("/finance/dre/subcategories");
+    return data;
+};
+
 const createCategory = async (category: CategoryCreate) => {
     const { data } = await api.post<FinancialCategory>("/finance/categories", category);
     return data;
@@ -89,6 +100,13 @@ export function useCategories() {
     return useQuery({
         queryKey: categoryKeys.lists(),
         queryFn: fetchCategories,
+    });
+}
+
+export function useDRESubcategories() {
+    return useQuery({
+        queryKey: dreSubcategoryKeys.lists(),
+        queryFn: fetchDRESubcategories,
     });
 }
 

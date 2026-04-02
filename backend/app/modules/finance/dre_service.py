@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.config.models import AppConfig
 from app.modules.finance.marketplace.models import MarketplaceSalesRecord
-from app.modules.finance.models import FinancialPosting
+from app.modules.finance.models import DRESubcategoryDefinition, FinancialPosting
 from app.modules.refunds.models import Refund
 from app.modules.sales.models import AdSpend, Sale, SaleItem
 
@@ -49,36 +49,20 @@ MONTH_NAMES_PT = [
     "Dezembro",
 ]
 
-FIXED_SUBCATEGORIES = {
-    "salarios",
-    "pagamento_terceiros",
-    "tecnologia_sistemas",
-    "lisa_fixo",
-    "outras_despesas_admin",
-}
-
-FINANCIAL_SUBCATEGORIES = {
-    "juros_pronampe_caixa",
-    "juros_pronampe_santander",
-    "juros_bndes_santander",
-    "juros_emprestimo_caixa_fgi",
-    "juros_pronampe",
-    "outras_despesas_financeiras",
-}
-
-DRE_SUBCATEGORY_LABELS: Dict[str, str] = {
-    "salarios": "Pessoal: Salarios Animoshop",
-    "pagamento_terceiros": "Pagamento de Terceiros",
-    "tecnologia_sistemas": "Tecnologia e Sistemas",
-    "lisa_fixo": "Logistica: Lisa Fixo",
-    "outras_despesas_admin": "Outras Despesas Admin",
-    "juros_pronampe_caixa": "Juros Pronampe Caixa",
-    "juros_pronampe_santander": "Juros Pronampe Santander",
-    "juros_bndes_santander": "Juros BNDES Santander",
-    "juros_emprestimo_caixa_fgi": "Juros Emprestimo Caixa FGI",
-    "juros_pronampe": "Juros Pronampe (Legado)",
-    "outras_despesas_financeiras": "Outros custos financeiros",
-}
+DEFAULT_DRE_SUBCATEGORIES = [
+    {"code": "lisa_variavel", "label": "Lisa Variavel", "block": "cogs", "sort_order": 10},
+    {"code": "lisa_fixo", "label": "Logistica: Lisa Fixo", "block": "fixed", "sort_order": 10},
+    {"code": "salarios", "label": "Pessoal: Salarios Animoshop", "block": "fixed", "sort_order": 20},
+    {"code": "pagamento_terceiros", "label": "Pagamento de Terceiros", "block": "fixed", "sort_order": 30},
+    {"code": "tecnologia_sistemas", "label": "Tecnologia e Sistemas", "block": "fixed", "sort_order": 40},
+    {"code": "outras_despesas_admin", "label": "Outras Despesas Admin", "block": "fixed", "sort_order": 50},
+    {"code": "juros_pronampe_caixa", "label": "Juros Pronampe Caixa", "block": "financial", "sort_order": 10},
+    {"code": "juros_pronampe_santander", "label": "Juros Pronampe Santander", "block": "financial", "sort_order": 20},
+    {"code": "juros_bndes_santander", "label": "Juros BNDES Santander", "block": "financial", "sort_order": 30},
+    {"code": "juros_emprestimo_caixa_fgi", "label": "Juros Emprestimo Caixa FGI", "block": "financial", "sort_order": 40},
+    {"code": "outras_despesas_financeiras", "label": "Outros custos financeiros", "block": "financial", "sort_order": 50},
+    {"code": "juros_pronampe", "label": "Juros Pronampe (Legado)", "block": "financial", "sort_order": 60},
+]
 
 MARKETPLACE_CHANNEL_TOKENS = (
     "SHOPEE",
@@ -99,6 +83,44 @@ def _pct(value: float, gross: float) -> Optional[float]:
 
 
 class DREService:
+    @staticmethod
+    async def _get_dynamic_subcategories(
+        session: AsyncSession, company_id: int
+    ) -> Dict[str, List[DRESubcategoryDefinition]]:
+        existing = (
+            await session.execute(
+                select(DRESubcategoryDefinition).where(
+                    DRESubcategoryDefinition.company_id == company_id
+                )
+            )
+        ).scalars().all()
+
+        existing_codes = {item.code for item in existing}
+        created = False
+        for item in DEFAULT_DRE_SUBCATEGORIES:
+            if item["code"] in existing_codes:
+                continue
+            session.add(DRESubcategoryDefinition(company_id=company_id, **item))
+            created = True
+
+        if created:
+            await session.commit()
+            existing = (
+                await session.execute(
+                    select(DRESubcategoryDefinition).where(
+                        DRESubcategoryDefinition.company_id == company_id
+                    )
+                )
+            ).scalars().all()
+
+        active = [item for item in existing if item.is_active]
+        active.sort(key=lambda row: (row.block, row.sort_order, row.label))
+        grouped: Dict[str, List[DRESubcategoryDefinition]] = {"cogs": [], "fixed": [], "financial": []}
+        for item in active:
+            if item.block in grouped:
+                grouped[item.block].append(item)
+        return grouped
+
     @staticmethod
     def _normalize_rate(raw: object, fallback: float) -> float:
         try:
@@ -169,6 +191,10 @@ class DREService:
     ) -> Dict:
         first_day, last_day = await DREService._get_period_bounds(year, month)
         configs = await DREService._get_configs(session, company_id)
+        dynamic_subcategories = await DREService._get_dynamic_subcategories(session, company_id)
+        cogs_defs = dynamic_subcategories["cogs"]
+        fixed_defs = dynamic_subcategories["fixed"]
+        financial_defs = dynamic_subcategories["financial"]
 
         rev_stmt = select(func.coalesce(func.sum(Sale.total_value), 0.0)).where(
             Sale.company_id == company_id,
@@ -223,16 +249,27 @@ class DREService:
         )
         cmv = float((await session.execute(cmv_stmt)).scalar())
 
-        lisa_variavel_stmt = select(func.coalesce(func.sum(FinancialPosting.amount), 0.0)).where(
-            FinancialPosting.company_id == company_id,
-            FinancialPosting.type == "payable",
-            FinancialPosting.dre_subcategory == "lisa_variavel",
-            func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
-            >= first_day,
-            func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
-            <= last_day,
-        )
-        lisa_variavel = float((await session.execute(lisa_variavel_stmt)).scalar())
+        cogs_codes = [item.code for item in cogs_defs]
+        cogs_by_sub: Dict[str, float] = {}
+        lisa_variavel = 0.0
+        if cogs_codes:
+            cogs_stmt = (
+                select(
+                    FinancialPosting.dre_subcategory,
+                    func.coalesce(func.sum(FinancialPosting.amount), 0.0).label("total"),
+                )
+                .where(
+                    FinancialPosting.company_id == company_id,
+                    FinancialPosting.type == "payable",
+                    FinancialPosting.dre_subcategory.in_(cogs_codes),
+                    func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date) >= first_day,
+                    func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date) <= last_day,
+                )
+                .group_by(FinancialPosting.dre_subcategory)
+            )
+            cogs_rows = (await session.execute(cogs_stmt)).all()
+            cogs_by_sub = {row.dre_subcategory: float(row.total) for row in cogs_rows}
+            lisa_variavel = sum(cogs_by_sub.values())
 
         gross_profit = net_revenue - cmv - lisa_variavel
 
@@ -347,46 +384,52 @@ class DREService:
 
         contribution_margin = gross_profit - taxas_marketplace - frete - ads
 
-        fixed_stmt = (
-            select(
-                FinancialPosting.dre_subcategory,
-                func.coalesce(func.sum(FinancialPosting.amount), 0.0).label("total"),
+        fixed_by_sub: Dict[str, float] = {}
+        fixed_codes = [item.code for item in fixed_defs]
+        if fixed_codes:
+            fixed_stmt = (
+                select(
+                    FinancialPosting.dre_subcategory,
+                    func.coalesce(func.sum(FinancialPosting.amount), 0.0).label("total"),
+                )
+                .where(
+                    FinancialPosting.company_id == company_id,
+                    FinancialPosting.type == "payable",
+                    FinancialPosting.dre_subcategory.in_(fixed_codes),
+                    func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
+                    >= first_day,
+                    func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
+                    <= last_day,
+                )
+                .group_by(FinancialPosting.dre_subcategory)
             )
-            .where(
-                FinancialPosting.company_id == company_id,
-                FinancialPosting.type == "payable",
-                FinancialPosting.dre_subcategory.in_(list(FIXED_SUBCATEGORIES)),
-                func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
-                >= first_day,
-                func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
-                <= last_day,
-            )
-            .group_by(FinancialPosting.dre_subcategory)
-        )
-        fixed_rows = (await session.execute(fixed_stmt)).all()
-        fixed_by_sub = {row.dre_subcategory: float(row.total) for row in fixed_rows}
+            fixed_rows = (await session.execute(fixed_stmt)).all()
+            fixed_by_sub = {row.dre_subcategory: float(row.total) for row in fixed_rows}
 
         total_fixed = sum(fixed_by_sub.values())
         ebitda = contribution_margin - total_fixed
 
-        fin_stmt = (
-            select(
-                FinancialPosting.dre_subcategory,
-                func.coalesce(func.sum(FinancialPosting.amount), 0.0).label("total"),
+        fin_by_sub: Dict[str, float] = {}
+        financial_codes = [item.code for item in financial_defs]
+        if financial_codes:
+            fin_stmt = (
+                select(
+                    FinancialPosting.dre_subcategory,
+                    func.coalesce(func.sum(FinancialPosting.amount), 0.0).label("total"),
+                )
+                .where(
+                    FinancialPosting.company_id == company_id,
+                    FinancialPosting.type == "payable",
+                    FinancialPosting.dre_subcategory.in_(financial_codes),
+                    func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
+                    >= first_day,
+                    func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
+                    <= last_day,
+                )
+                .group_by(FinancialPosting.dre_subcategory)
             )
-            .where(
-                FinancialPosting.company_id == company_id,
-                FinancialPosting.type == "payable",
-                FinancialPosting.dre_subcategory.in_(list(FINANCIAL_SUBCATEGORIES)),
-                func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
-                >= first_day,
-                func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
-                <= last_day,
-            )
-            .group_by(FinancialPosting.dre_subcategory)
-        )
-        fin_rows = (await session.execute(fin_stmt)).all()
-        fin_by_sub = {row.dre_subcategory: float(row.total) for row in fin_rows}
+            fin_rows = (await session.execute(fin_stmt)).all()
+            fin_by_sub = {row.dre_subcategory: float(row.total) for row in fin_rows}
 
         total_financial = sum(fin_by_sub.values())
         net_income = ebitda - total_financial
@@ -407,6 +450,7 @@ class DREService:
             "net_revenue": net_revenue,
             "cmv": cmv,
             "lisa_variavel": lisa_variavel,
+            "cogs_by_sub": cogs_by_sub,
             "gross_profit": gross_profit,
             "gross_margin_percent": gross_margin_percent,
             "taxas_marketplace": taxas_marketplace,
@@ -418,6 +462,9 @@ class DREService:
             "total_fixed": total_fixed,
             "ebitda": ebitda,
             "fin_by_sub": fin_by_sub,
+            "cogs_defs": cogs_defs,
+            "fixed_defs": fixed_defs,
+            "financial_defs": financial_defs,
             "total_financial": total_financial,
             "net_income": net_income,
             "net_margin_percent": net_margin_percent,
@@ -436,10 +483,22 @@ class DREService:
 
         cogs_items = [
             DRELineItem(key="cmv", label="(-) CMV (Custo Mercadoria Vendida)", value=data["cmv"], is_deduction=True, pct_gross=_pct(data["cmv"], gross)),
-            DRELineItem(key="lisa_variavel", label="(-) Lisa Variavel", value=data["lisa_variavel"], is_deduction=True, pct_gross=_pct(data["lisa_variavel"], gross)),
+        ]
+        for item in data["cogs_defs"]:
+            value = data["cogs_by_sub"].get(item.code, 0.0)
+            cogs_items.append(
+                DRELineItem(
+                    key=item.code,
+                    label=f"(-) {item.label}",
+                    value=value,
+                    is_deduction=True,
+                    pct_gross=_pct(value, gross),
+                )
+            )
+        cogs_items.extend([
             DRELineItem(key="lucro_bruto", label="(=) LUCRO BRUTO", value=data["gross_profit"], is_result=True, pct_gross=_pct(data["gross_profit"], gross)),
             DRELineItem(key="margem_bruta_percent", label="% Margem Bruta", value=data["gross_margin_percent"], display_mode="percent"),
-        ]
+        ])
 
         variable_items = [
             DRELineItem(key="taxas_marketplace", label="(-) Taxas Marketplace / Comissoes", value=data["taxas_marketplace"], is_deduction=True, pct_gross=_pct(data["taxas_marketplace"], gross)),
@@ -452,17 +511,17 @@ class DREService:
         fixed_items: List[DRELineItem] = [
             DRELineItem(key="gastos_fixos_totais", label="(-) GASTOS FIXOS TOTAIS", value=data["total_fixed"], is_deduction=True)
         ]
-        for sub in ["lisa_fixo", "salarios", "pagamento_terceiros", "tecnologia_sistemas", "outras_despesas_admin"]:
-            val = data["fixed_by_sub"].get(sub, 0.0)
-            fixed_items.append(DRELineItem(key=sub, label=DRE_SUBCATEGORY_LABELS[sub], value=val, is_deduction=True, is_subitem=True, pct_gross=_pct(val, gross)))
+        for item in data["fixed_defs"]:
+            val = data["fixed_by_sub"].get(item.code, 0.0)
+            fixed_items.append(DRELineItem(key=item.code, label=item.label, value=val, is_deduction=True, is_subitem=True, pct_gross=_pct(val, gross)))
         fixed_items.append(DRELineItem(key="ebitda", label="(=) EBITDA (RESULTADO OPERACIONAL)", value=data["ebitda"], is_result=True, pct_gross=_pct(data["ebitda"], gross)))
 
         fin_items: List[DRELineItem] = [
             DRELineItem(key="despesas_financeiras_totais", label="(-) DESPESAS FINANCEIRAS TOTAIS", value=data["total_financial"], is_deduction=True)
         ]
-        for sub in ["juros_pronampe_caixa", "juros_pronampe_santander", "juros_bndes_santander", "juros_emprestimo_caixa_fgi", "outras_despesas_financeiras", "juros_pronampe"]:
-            val = data["fin_by_sub"].get(sub, 0.0)
-            fin_items.append(DRELineItem(key=sub, label=DRE_SUBCATEGORY_LABELS[sub], value=val, is_deduction=True, is_subitem=True, pct_gross=_pct(val, gross)))
+        for item in data["financial_defs"]:
+            val = data["fin_by_sub"].get(item.code, 0.0)
+            fin_items.append(DRELineItem(key=item.code, label=item.label, value=val, is_deduction=True, is_subitem=True, pct_gross=_pct(val, gross)))
         fin_items.append(DRELineItem(key="lucro_liquido", label="(=) LUCRO LIQUIDO DO EXERCICIO", value=data["net_income"], is_result=True, pct_gross=_pct(data["net_income"], gross)))
         fin_items.append(DRELineItem(key="margem_liquida_real", label="% Margem Liquida Real", value=data["net_margin_percent"], display_mode="percent"))
 
@@ -565,7 +624,15 @@ class DREService:
                 result_key="lucro_bruto",
                 items=[
                     DRELineComparative(key="cmv", label="(-) CMV (Custo Mercadoria Vendida)", is_deduction=True, months=month_cols_for(lambda d: d["cmv"])),
-                    DRELineComparative(key="lisa_variavel", label="(-) Lisa Variavel", is_deduction=True, months=month_cols_for(lambda d: d["lisa_variavel"])),
+                    *[
+                        DRELineComparative(
+                            key=item.code,
+                            label=f"(-) {item.label}",
+                            is_deduction=True,
+                            months=item_cols(item.code, "cogs_by_sub"),
+                        )
+                        for item in (all_data[0]["cogs_defs"] if all_data else [])
+                    ],
                     DRELineComparative(key="lucro_bruto", label="(=) LUCRO BRUTO", is_result=True, months=month_cols_for(lambda d: d["gross_profit"])),
                     DRELineComparative(key="margem_bruta_percent", label="% Margem Bruta", display_mode="percent", months=month_cols_for(lambda d: d["gross_margin_percent"])),
                 ],
@@ -593,8 +660,8 @@ class DREService:
                 items=[
                     DRELineComparative(key="gastos_fixos_totais", label="(-) GASTOS FIXOS TOTAIS", is_deduction=True, months=month_cols_for(lambda d: d["total_fixed"])),
                     *[
-                        DRELineComparative(key=sub, label=DRE_SUBCATEGORY_LABELS[sub], is_deduction=True, is_subitem=True, months=item_cols(sub, "fixed_by_sub"))
-                        for sub in ["lisa_fixo", "salarios", "pagamento_terceiros", "tecnologia_sistemas", "outras_despesas_admin"]
+                        DRELineComparative(key=item.code, label=item.label, is_deduction=True, is_subitem=True, months=item_cols(item.code, "fixed_by_sub"))
+                        for item in (all_data[0]["fixed_defs"] if all_data else [])
                     ],
                     DRELineComparative(key="ebitda", label="(=) EBITDA (RESULTADO OPERACIONAL)", is_result=True, months=month_cols_for(lambda d: d["ebitda"])),
                 ],
@@ -608,8 +675,8 @@ class DREService:
                 items=[
                     DRELineComparative(key="despesas_financeiras_totais", label="(-) DESPESAS FINANCEIRAS TOTAIS", is_deduction=True, months=month_cols_for(lambda d: d["total_financial"])),
                     *[
-                        DRELineComparative(key=sub, label=DRE_SUBCATEGORY_LABELS[sub], is_deduction=True, is_subitem=True, months=item_cols(sub, "fin_by_sub"))
-                        for sub in ["juros_pronampe_caixa", "juros_pronampe_santander", "juros_bndes_santander", "juros_emprestimo_caixa_fgi", "outras_despesas_financeiras", "juros_pronampe"]
+                        DRELineComparative(key=item.code, label=item.label, is_deduction=True, is_subitem=True, months=item_cols(item.code, "fin_by_sub"))
+                        for item in (all_data[0]["financial_defs"] if all_data else [])
                     ],
                     DRELineComparative(key="lucro_liquido", label="(=) LUCRO LIQUIDO DO EXERCICIO", is_result=True, months=month_cols_for(lambda d: d["net_income"])),
                     DRELineComparative(key="margem_liquida_real", label="% Margem Liquida Real", display_mode="percent", months=month_cols_for(lambda d: d["net_margin_percent"])),

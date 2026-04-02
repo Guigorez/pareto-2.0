@@ -17,6 +17,9 @@ from .schemas import (
     CategoryCreate,
     CategoryRead,
     CategoryUpdate,
+    DRESubcategoryCreate,
+    DRESubcategoryRead,
+    DRESubcategoryUpdate,
     PostingCreate,
     PostingRead,
     PostingUpdate,
@@ -150,6 +153,53 @@ async def list_categories(
 ):
     company_id = request.state.company["id"]
     return await CategoryService.list_categories(session, company_id)
+
+
+@router.get("/dre/subcategories", response_model=List[DRESubcategoryRead])
+async def list_dre_subcategories(
+    request: Request,
+    session: AsyncSession = Depends(get_async_session),
+):
+    company_id = request.state.company["id"]
+    return await FinanceService.list_dre_subcategories(session, company_id)
+
+
+@router.post("/dre/subcategories", response_model=DRESubcategoryRead)
+async def create_dre_subcategory(
+    request: Request,
+    payload: DRESubcategoryCreate,
+    session: AsyncSession = Depends(get_async_session),
+):
+    company_id = request.state.company["id"]
+    return await FinanceService.create_dre_subcategory(session, company_id, payload)
+
+
+@router.put("/dre/subcategories/{subcategory_id}", response_model=DRESubcategoryRead)
+async def update_dre_subcategory(
+    request: Request,
+    subcategory_id: int,
+    payload: DRESubcategoryUpdate,
+    session: AsyncSession = Depends(get_async_session),
+):
+    company_id = request.state.company["id"]
+    item = await FinanceService.get_dre_subcategory(session, company_id, subcategory_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="DRE subcategory not found")
+    return await FinanceService.update_dre_subcategory(session, item, payload)
+
+
+@router.delete("/dre/subcategories/{subcategory_id}")
+async def delete_dre_subcategory(
+    request: Request,
+    subcategory_id: int,
+    session: AsyncSession = Depends(get_async_session),
+):
+    company_id = request.state.company["id"]
+    item = await FinanceService.get_dre_subcategory(session, company_id, subcategory_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="DRE subcategory not found")
+    await FinanceService.delete_dre_subcategory(session, item)
+    return {"message": "DRE subcategory deleted successfully"}
 
 
 @router.get("/categories/{category_id}", response_model=CategoryRead)
@@ -304,4 +354,3 @@ async def get_uploaded_file(company_id: int, filename: str, request: Request):
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(file_path)
-

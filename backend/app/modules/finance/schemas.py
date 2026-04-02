@@ -6,21 +6,7 @@ from pydantic import BaseModel, field_validator
 
 from .models import PostingStatus, PostingType
 
-# Valid DRE subcategory keys — used to classify payable postings into DRE lines
-DRE_SUBCATEGORIES: set[str] = {
-    "salarios",
-    "pagamento_terceiros",
-    "tecnologia_sistemas",
-    "lisa_fixo",
-    "lisa_variavel",
-    "outras_despesas_admin",
-    "juros_pronampe_caixa",
-    "juros_pronampe_santander",
-    "juros_bndes_santander",
-    "juros_emprestimo_caixa_fgi",
-    "juros_pronampe",
-    "outras_despesas_financeiras",
-    # Special: real (paid) tax — used to replace the estimated tax in Block 1
+SYSTEM_DRE_SUBCATEGORIES: set[str] = {
     "impostos_real",
 }
 
@@ -30,13 +16,16 @@ class CategoryBase(BaseModel):
     color: str = "#64748b"
     description: Optional[str] = None
 
+
 class CategoryCreate(CategoryBase):
     pass
+
 
 class CategoryUpdate(BaseModel):
     name: Optional[str] = None
     color: Optional[str] = None
     description: Optional[str] = None
+
 
 class CategoryRead(CategoryBase):
     id: int
@@ -44,11 +33,10 @@ class CategoryRead(CategoryBase):
     updated_at: datetime
 
 
-
-
 class Attachment(BaseModel):
     name: str
     url: str
+
 
 class PostingBase(BaseModel):
     type: PostingType
@@ -66,13 +54,6 @@ class PostingBase(BaseModel):
     beneficiary: str
     observation: Optional[str] = None
     attachments: List[Attachment] = []
-
-    @field_validator("dre_subcategory")
-    @classmethod
-    def validate_dre_subcategory(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None and v not in DRE_SUBCATEGORIES:
-            raise ValueError(f"dre_subcategory must be one of: {sorted(DRE_SUBCATEGORIES)}")
-        return v
 
     @field_validator("amount")
     @classmethod
@@ -95,6 +76,7 @@ class PostingBase(BaseModel):
             raise ValueError("beneficiary must be at least 1 character")
         return v
 
+
 class RecurrenceCreate(BaseModel):
     count: int
     period: str = "monthly"
@@ -106,8 +88,10 @@ class RecurrenceCreate(BaseModel):
             raise ValueError("recurrence count must be between 1 and 60")
         return v
 
+
 class PostingCreate(PostingBase):
     recurrence: Optional[RecurrenceCreate] = None
+
 
 class PostingUpdate(BaseModel):
     type: Optional[PostingType] = None
@@ -147,8 +131,33 @@ class PostingUpdate(BaseModel):
             raise ValueError("beneficiary must be at least 1 character")
         return v
 
+
 class PostingRead(PostingBase):
     id: int
     category_name: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+
+
+class DRESubcategoryRead(BaseModel):
+    id: int
+    code: str
+    label: str
+    block: str
+    sort_order: int
+    is_active: bool
+
+
+class DRESubcategoryCreate(BaseModel):
+    code: str
+    label: str
+    block: str
+    sort_order: int = 0
+    is_active: bool = True
+
+
+class DRESubcategoryUpdate(BaseModel):
+    label: Optional[str] = None
+    block: Optional[str] = None
+    sort_order: Optional[int] = None
+    is_active: Optional[bool] = None

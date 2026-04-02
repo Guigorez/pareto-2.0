@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { DRETable } from "./DRETable";
-import { DREWaterfall } from "./DREWaterfall";
 import { useDRE, useDREComparative } from "@/hooks/use-dre";
 import { DREResponse, DREComparativeResponse } from "@/types/finance";
 import { Loader2, AlertCircle } from "lucide-react";
@@ -205,24 +204,14 @@ export default function DREPage() {
 
             {/* Content */}
             {!isLoading && !isError && (
-                <>
-                    {/* Waterfall Chart — only for single month (needs a flat number series) */}
+                <div className="space-y-6">
                     {mode === "single" && singleData && (
-                        <div className="h-[700px]">
-                            <DREWaterfall data={singleData} />
-                        </div>
+                        <DRETable mode="single" singleData={singleData} />
                     )}
-
-                    {/* DRE Table */}
-                    <div className="space-y-6">
-                        {mode === "single" && singleData && (
-                            <DRETable mode="single" singleData={singleData} />
-                        )}
-                        {mode === "comparative" && comparativeData && (
-                            <DRETable mode="comparative" comparativeData={comparativeData} />
-                        )}
-                    </div>
-                </>
+                    {mode === "comparative" && comparativeData && (
+                        <DRETable mode="comparative" comparativeData={comparativeData} />
+                    )}
+                </div>
             )}
         </div>
     );

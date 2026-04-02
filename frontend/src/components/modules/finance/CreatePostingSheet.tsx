@@ -3,7 +3,7 @@ import {
     SheetContent,
     SheetTitle,
 } from "@/components/ui/sheet";
-import { FinancialPosting, PostingCreate, PostingUpdate, PostingType, Attachment, DRESubcategory, DRE_SUBCATEGORY_LABELS } from "@/types/finance";
+import { FinancialPosting, PostingCreate, PostingUpdate, PostingType, Attachment, DRESubcategory } from "@/types/finance";
 import api from "@/services/api";
 import { format, startOfMonth, subMonths } from "date-fns";
 import {
@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCreatePosting, useUpdatePosting, useCategories } from "@/hooks/use-finance";
+import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories } from "@/hooks/use-finance";
 import { toast } from "sonner";
 import { useState, useEffect } from "react";
 import { cn, downloadFile } from "@/lib/utils";
@@ -104,6 +104,7 @@ export function CreatePostingSheet({
     const isPending = isCreating || isUpdating;
 
     const { data: categories = [], isLoading: isLoadingCategories } = useCategories();
+    const { data: dreSubcategories = [] } = useDRESubcategories();
 
     const [selectedType, setSelectedType] = useState<"payable" | "receivable">("payable");
     const [isUploading, setIsUploading] = useState(false);
@@ -448,9 +449,10 @@ export function CreatePostingSheet({
                                                 onChange={(e) => field.onChange(e.target.value || null)}
                                             >
                                                 <option value="">Não classificado</option>
-                                                {(Object.entries(DRE_SUBCATEGORY_LABELS) as [DRESubcategory, string][]).map(([key, label]) => (
-                                                    <option key={key} value={key}>{label}</option>
+                                                {dreSubcategories.map((item) => (
+                                                    <option key={item.code} value={item.code}>{item.label}</option>
                                                 ))}
+                                                <option value="impostos_real">Impostos (Real Pago)</option>
                                             </select>
                                         )}
                                     />

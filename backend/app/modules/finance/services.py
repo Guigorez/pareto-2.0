@@ -5,11 +5,134 @@ from typing import Dict, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import desc, select
 
-from .models import FinancialCategory, FinancialPosting, PostingStatus, PostingType
-from .schemas import CategoryCreate, CategoryUpdate, PostingCreate, PostingUpdate
+from .models import (
+    DRESubcategoryDefinition,
+    FinancialCategory,
+    FinancialPosting,
+    PostingStatus,
+    PostingType,
+)
+from .schemas import (
+    SYSTEM_DRE_SUBCATEGORIES,
+    CategoryCreate,
+    CategoryUpdate,
+    DRESubcategoryCreate,
+    DRESubcategoryUpdate,
+    PostingCreate,
+    PostingUpdate,
+)
+
+
+DEFAULT_DRE_SUBCATEGORIES = [
+    {"code": "lisa_variavel", "label": "Lisa Variavel", "block": "cogs", "sort_order": 10},
+    {"code": "lisa_fixo", "label": "Logistica: Lisa Fixo", "block": "fixed", "sort_order": 10},
+    {"code": "salarios", "label": "Pessoal: Salarios Animoshop", "block": "fixed", "sort_order": 20},
+    {"code": "pagamento_terceiros", "label": "Pagamento de Terceiros", "block": "fixed", "sort_order": 30},
+    {"code": "tecnologia_sistemas", "label": "Tecnologia e Sistemas", "block": "fixed", "sort_order": 40},
+    {"code": "outras_despesas_admin", "label": "Outras Despesas Admin", "block": "fixed", "sort_order": 50},
+    {"code": "juros_pronampe_caixa", "label": "Juros Pronampe Caixa", "block": "financial", "sort_order": 10},
+    {"code": "juros_pronampe_santander", "label": "Juros Pronampe Santander", "block": "financial", "sort_order": 20},
+    {"code": "juros_bndes_santander", "label": "Juros BNDES Santander", "block": "financial", "sort_order": 30},
+    {"code": "juros_emprestimo_caixa_fgi", "label": "Juros Emprestimo Caixa FGI", "block": "financial", "sort_order": 40},
+    {"code": "outras_despesas_financeiras", "label": "Outros custos financeiros", "block": "financial", "sort_order": 50},
+    {"code": "juros_pronampe", "label": "Juros Pronampe (Legado)", "block": "financial", "sort_order": 60},
+]
 
 
 class FinanceService:
+    @staticmethod
+    async def ensure_dre_subcategories(session: AsyncSession, company_id: int) -> List[DRESubcategoryDefinition]:
+        existing = (
+            await session.execute(
+                select(DRESubcategoryDefinition).where(
+                    DRESubcategoryDefinition.company_id == company_id
+                )
+            )
+        ).scalars().all()
+
+        existing_codes = {item.code for item in existing}
+        created = False
+        for item in DEFAULT_DRE_SUBCATEGORIES:
+            if item["code"] in existing_codes:
+                continue
+            session.add(DRESubcategoryDefinition(company_id=company_id, **item))
+            created = True
+
+        if created:
+            await session.commit()
+            existing = (
+                await session.execute(
+                    select(DRESubcategoryDefinition).where(
+                        DRESubcategoryDefinition.company_id == company_id
+                    )
+                )
+            ).scalars().all()
+
+        return sorted(existing, key=lambda row: (row.block, row.sort_order, row.label))
+
+    @staticmethod
+    async def list_dre_subcategories(session: AsyncSession, company_id: int) -> List[DRESubcategoryDefinition]:
+        definitions = await FinanceService.ensure_dre_subcategories(session, company_id)
+        return [item for item in definitions if item.is_active]
+
+    @staticmethod
+    async def get_dre_subcategory(
+        session: AsyncSession, company_id: int, subcategory_id: int
+    ) -> Optional[DRESubcategoryDefinition]:
+        result = await session.execute(
+            select(DRESubcategoryDefinition).where(
+                DRESubcategoryDefinition.company_id == company_id,
+                DRESubcategoryDefinition.id == subcategory_id,
+            )
+        )
+        return result.scalars().first()
+
+    @staticmethod
+    async def create_dre_subcategory(
+        session: AsyncSession, company_id: int, data: DRESubcategoryCreate
+    ) -> DRESubcategoryDefinition:
+        db_item = DRESubcategoryDefinition(company_id=company_id, **data.model_dump())
+        session.add(db_item)
+        await session.commit()
+        await session.refresh(db_item)
+        return db_item
+
+    @staticmethod
+    async def update_dre_subcategory(
+        session: AsyncSession,
+        db_item: DRESubcategoryDefinition,
+        data: DRESubcategoryUpdate,
+    ) -> DRESubcategoryDefinition:
+        for key, value in data.model_dump(exclude_unset=True).items():
+            setattr(db_item, key, value)
+        db_item.updated_at = datetime.utcnow()
+        session.add(db_item)
+        await session.commit()
+        await session.refresh(db_item)
+        return db_item
+
+    @staticmethod
+    async def delete_dre_subcategory(
+        session: AsyncSession,
+        db_item: DRESubcategoryDefinition,
+    ) -> None:
+        await session.delete(db_item)
+        await session.commit()
+
+    @staticmethod
+    async def validate_dre_subcategory(
+        session: AsyncSession, company_id: int, dre_subcategory: Optional[str]
+    ) -> None:
+        if not dre_subcategory:
+            return
+        if dre_subcategory in SYSTEM_DRE_SUBCATEGORIES:
+            return
+
+        definitions = await FinanceService.list_dre_subcategories(session, company_id)
+        allowed_codes = {item.code for item in definitions}
+        if dre_subcategory not in allowed_codes:
+            raise ValueError(f"dre_subcategory '{dre_subcategory}' is not configured for this company")
+
     @staticmethod
     def _default_competence(due_date: date) -> date:
         # Regra operacional padrao: competencia no mes anterior ao vencimento.
@@ -25,6 +148,8 @@ class FinanceService:
         import uuid
 
         from dateutil.relativedelta import relativedelta
+
+        await FinanceService.validate_dre_subcategory(session, company_id, posting_in.dre_subcategory)
         
         # Check for recurrence
         if posting_in.recurrence and posting_in.recurrence.count > 1:
@@ -152,6 +277,11 @@ class FinanceService:
         session: AsyncSession, db_posting: FinancialPosting, posting_in: PostingUpdate
     ) -> FinancialPosting:
         data = posting_in.model_dump(exclude_unset=True)
+        await FinanceService.validate_dre_subcategory(
+            session,
+            db_posting.company_id,
+            data.get("dre_subcategory", db_posting.dre_subcategory),
+        )
         if "due_date" in data and "competence_date" not in data:
             data["competence_date"] = FinanceService._default_competence(data["due_date"])
         

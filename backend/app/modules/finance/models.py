@@ -76,6 +76,23 @@ class FinancialPosting(SQLModel, table=True):
     dre_subcategory: Optional[str] = Field(default=None, index=True)
 
 
+class DRESubcategoryDefinition(SQLModel, table=True):
+    __tablename__ = "dre_subcategory_definitions"
+    __table_args__ = (
+        UniqueConstraint("company_id", "code", name="uq_dre_subcategory_company_code"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    code: str = Field(index=True)
+    label: str
+    block: str = Field(index=True)  # cogs | fixed | financial | revenue_special
+    sort_order: int = Field(default=0, index=True)
+    is_active: bool = Field(default=True, index=True)
+    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+    updated_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+
+
 class LisaLogUpload(SQLModel, table=True):
     __tablename__ = "lisalog_uploads"
 
