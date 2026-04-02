@@ -111,48 +111,7 @@ const navGroups = IS_BETA
 export function MobileSidebar() {
   const pathname = usePathname();
   const { isMobileOpen, setMobileOpen } = useSidebar();
-  const { currentUser } = useUserContext();
-  const [companies, setCompanies] = useState<any[]>([]);
-  const [activeCompanySlug, setActiveCompanySlug] = useState<string>("");
-
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const fetchCompanies = async () => {
-      try {
-        const response = await api.get("/auth/me/companies");
-        const fetchedCompanies = response.data;
-        setCompanies(fetchedCompanies);
-
-        let currentSlug = Cookies.get("pareto_company_slug");
-        if (!currentSlug && fetchedCompanies.length > 0) {
-          const defaultCompany =
-            fetchedCompanies.find((company: any) => company.is_default) || fetchedCompanies[0];
-          currentSlug = defaultCompany.slug;
-          if (currentSlug) {
-            Cookies.set("pareto_company_slug", currentSlug);
-            window.location.reload();
-          }
-        }
-
-        if (currentSlug) {
-          setActiveCompanySlug(currentSlug);
-        }
-      } catch (error) {
-        console.error("Failed to fetch companies", error);
-      }
-    };
-
-    fetchCompanies();
-  }, [currentUser]);
-
-  const handleCompanySwitch = (slug: string) => {
-    Cookies.set("pareto_company_slug", slug);
-    setActiveCompanySlug(slug);
-    window.location.reload();
-  };
-
-  const activeCompany = companies.find((company) => company.slug === activeCompanySlug);
+  const { currentUser, companies, activeCompany, activeCompanySlug, handleCompanySwitch } = useUserContext();
 
   const isActive = (href: string) => {
     if (href === "/home") return pathname === "/" || pathname === "/home";

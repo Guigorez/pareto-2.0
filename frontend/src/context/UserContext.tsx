@@ -1,9 +1,11 @@
 'use client'
 
-import { createContext, useContext, useMemo, useEffect } from 'react'
+import { createContext, useContext, useMemo, useEffect, useState } from 'react'
 import { User } from '@/components/modules/tasks/types'
 import { useUser, useClerk } from '@clerk/nextjs'
 import { toast } from 'sonner'
+import Cookies from 'js-cookie'
+import api from '@/services/api'
 
 type UserRole = 'admin' | 'supervisor' | 'user' | 'gerente'
 
@@ -17,6 +19,10 @@ interface UserContextValue {
   isLoading: boolean
   logout: () => Promise<void>
   updateProfile?: (id: string, data: any) => Promise<void>
+  companies: any[]
+  activeCompany: any | null
+  activeCompanySlug: string
+  handleCompanySwitch: (slug: string) => void
 }
 
 const UserContext = createContext<UserContextValue | null>(null)
@@ -68,12 +74,60 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     console.warn("Update profile is not fully implemented yet in current context API.")
   }
 
+  const [companies, setCompanies] = useState<any[]>([]);
+  const [activeCompanySlug, setActiveCompanySlug] = useState<string>("");
+
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const fetchCompanies = async () => {
+      try {
+        const response = await api.get("/auth/me/companies");
+        const fetchedCompanies = response.data;
+        setCompanies(fetchedCompanies);
+
+        let currentSlug = Cookies.get("pareto_company_slug");
+        if (!currentSlug && fetchedCompanies.length > 0) {
+          const defaultCompany =
+            fetchedCompanies.find((company: any) => company.is_default) || fetchedCompanies[0];
+          currentSlug = defaultCompany.slug;
+          if (currentSlug) {
+            Cookies.set("pareto_company_slug", currentSlug);
+            window.location.reload();
+          }
+        }
+
+        if (currentSlug) {
+          setActiveCompanySlug(currentSlug);
+        }
+      } catch (error) {
+        console.error("Failed to fetch companies", error);
+      }
+    };
+
+    fetchCompanies();
+  }, [currentUser]);
+
+  const handleCompanySwitch = (slug: string) => {
+    Cookies.set("pareto_company_slug", slug);
+    setActiveCompanySlug(slug);
+    window.location.reload();
+  };
+
+  const activeCompany = useMemo(() => {
+    return companies.find((company) => company.slug === activeCompanySlug) || null;
+  }, [companies, activeCompanySlug]);
+
   const value = useMemo(() => ({
     currentUser,
     isLoading,
     logout,
-    updateProfile
-  }), [currentUser, isLoading])
+    updateProfile,
+    companies,
+    activeCompany,
+    activeCompanySlug,
+    handleCompanySwitch
+  }), [currentUser, isLoading, companies, activeCompany, activeCompanySlug])
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>
 }
