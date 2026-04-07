@@ -1,18 +1,144 @@
 import json
 from datetime import date, timedelta
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from sqlmodel import Session, func, select
 
 from app.core.dependencies import get_tenant_db_sync
 from app.modules.inventory.models import Inventory
-from app.modules.inventory.schemas import GlobalKPI, InventoryAnalytics, InventoryItem
+from app.modules.inventory.product_profile_service import ProductProfileService
+from app.modules.inventory.schemas import (
+    GlobalKPI,
+    InventoryAnalytics,
+    InventoryItem,
+    ProductProfileCatalogItem,
+    ProductProfileResponse,
+    ProductProfileUpsert,
+)
+from app.modules.sales.ads_group_service import AdsGroupService
+from app.modules.sales.schemas import (
+    AdsProductGroupCreate,
+    AdsProductGroupItemCreate,
+    AdsProductGroupItemResponse,
+    AdsProductGroupItemUpdate,
+    AdsProductGroupResponse,
+)
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.models import Sale
 
 router = APIRouter()
+
+
+@router.get("/product-profiles/catalog", response_model=List[ProductProfileCatalogItem])
+def list_product_profile_catalog(
+    request: Request,
+    search: Optional[str] = Query(None),
+    limit: int = Query(300, ge=1, le=2000),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    return ProductProfileService.list_catalog(session, company_id, search=search, limit=limit)
+
+
+@router.get("/product-profiles/{product_sku}", response_model=Optional[ProductProfileResponse])
+def get_product_profile(
+    request: Request,
+    product_sku: str,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    profile = ProductProfileService.get_profile(session, company_id, product_sku)
+    if not profile:
+        return None
+    return profile
+
+
+@router.put("/product-profiles/{product_sku}", response_model=ProductProfileResponse)
+def upsert_product_profile(
+    request: Request,
+    product_sku: str,
+    payload: ProductProfileUpsert,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    return ProductProfileService.upsert_profile(session, company_id, product_sku, payload)
+
+
+@router.get("/product-groups", response_model=List[AdsProductGroupResponse])
+def list_product_groups(
+    request: Request,
+    channel: Optional[str] = Query("GLOBAL"),
+    status: Optional[str] = Query("active"),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    return AdsGroupService.list_groups(session, company_id, channel=channel, status=status)
+
+
+@router.post("/product-groups", response_model=AdsProductGroupResponse)
+def create_product_group(
+    request: Request,
+    payload: AdsProductGroupCreate,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    try:
+        return AdsGroupService.create_group(session, company_id, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/product-groups/{group_id}/items", response_model=List[AdsProductGroupItemResponse])
+def list_product_group_items(
+    request: Request,
+    group_id: int,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    return AdsGroupService.list_group_items(session, company_id, group_id)
+
+
+@router.post("/product-groups/{group_id}/items", response_model=AdsProductGroupItemResponse)
+def add_product_group_item(
+    request: Request,
+    group_id: int,
+    payload: AdsProductGroupItemCreate,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    try:
+        return AdsGroupService.add_group_item(session, company_id, group_id, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.patch("/product-groups/items/{item_id}", response_model=AdsProductGroupItemResponse)
+def update_product_group_item(
+    request: Request,
+    item_id: int,
+    payload: AdsProductGroupItemUpdate,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    try:
+        return AdsGroupService.update_group_item(session, company_id, item_id, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.delete("/product-groups/items/{item_id}")
+def delete_product_group_item(
+    request: Request,
+    item_id: int,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    deleted = AdsGroupService.delete_group_item(session, company_id, item_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Item do grupo nao encontrado")
+    return {"ok": True}
 
 
 @router.get("/analytics", response_model=InventoryAnalytics)

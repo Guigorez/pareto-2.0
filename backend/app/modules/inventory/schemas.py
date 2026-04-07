@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict
@@ -34,3 +35,44 @@ class InventoryAnalytics(BaseModel):
     opportunity_cost: float
     aging_breakdown: dict[str, float]
     stock_coverage: float
+
+
+class ProductProfileBase(BaseModel):
+    display_name: Optional[str] = None
+    image_url: Optional[str] = None
+    weight_kg: Optional[float] = None
+    height_cm: Optional[float] = None
+    width_cm: Optional[float] = None
+    length_cm: Optional[float] = None
+    notes: Optional[str] = None
+
+
+class ProductProfileUpsert(ProductProfileBase):
+    pass
+
+
+class ProductProfileResponse(ProductProfileBase):
+    id: int
+    product_sku: str
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ProductProfileCatalogItem(BaseModel):
+    product_sku: str
+    erp_name: str
+    display_name: Optional[str] = None
+    image_url: Optional[str] = None
+    weight_kg: Optional[float] = None
+    height_cm: Optional[float] = None
+    width_cm: Optional[float] = None
+    length_cm: Optional[float] = None
+    notes: Optional[str] = None
+    quantity: float = 0
+    reserved: float = 0
+    cost_price: float = 0
+    product_group_id: Optional[int] = None
+    product_group_name: Optional[str] = None
+    product_group_code: Optional[str] = None

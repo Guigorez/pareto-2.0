@@ -13,11 +13,14 @@ Schedule (managed by Render Cron Jobs, see render.yaml):
 - 1st & 16th at 02:00 BRT: Bi-weekly ghost-sale re-sync
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional, Literal
 
 import structlog
 from sqlalchemy import text
+from sqlmodel import Session
+
+from app.core.config import settings
 from app.core.database import get_async_session
 from app.core.context import company_context
 
@@ -124,5 +127,65 @@ async def sync_inventory_all_companies():
                     
         except Exception as e:
             log.error("sync_all_companies_error", task="inventory", error=str(e))
+        break
+
+
+async def rebuild_ads_safety_profiles_all_companies(
+    target_date: Optional[date] = None,
+    window_days: int = 90,
+):
+    from app.core.database import _sync_engine
+    from app.modules.sales.ads_safety_service import AdsSafetyService
+
+    log.info(
+        "rebuild_ads_safety_all_companies_started",
+        task="ads_safety",
+        target_date=str(target_date or date.today()),
+        window_days=window_days,
+    )
+
+    async for db in get_async_session():
+        try:
+            result = await db.execute(text("SELECT * FROM companies"))
+            companies = result.fetchall()
+            columns = result.keys()
+            company_dicts = [dict(zip(columns, row)) for row in companies]
+
+            if _sync_engine is None:
+                log.error("rebuild_ads_safety_engine_missing", task="ads_safety")
+                return
+
+            for company in company_dicts:
+                token = company_context.set(company)
+                try:
+                    with Session(_sync_engine) as sync_session:
+                        if settings.DATABASE_URL.startswith("postgresql"):
+                            schema_name = company.get("schema_name") or "public"
+                            sync_session.execute(text(f"SET search_path TO {schema_name}, public"))
+
+                        AdsSafetyService.rebuild_profiles(
+                            session=sync_session,
+                            company_id=company["id"],
+                            end_date=target_date or date.today(),
+                            window_days=window_days,
+                        )
+                    log.info(
+                        "rebuild_ads_safety_company_complete",
+                        task="ads_safety",
+                        company_slug=company.get("slug"),
+                        window_days=window_days,
+                    )
+                except Exception as e:
+                    log.error(
+                        "rebuild_ads_safety_company_error",
+                        task="ads_safety",
+                        company_slug=company.get("slug"),
+                        error=str(e),
+                    )
+                finally:
+                    company_context.reset(token)
+
+        except Exception as e:
+            log.error("rebuild_ads_safety_all_companies_error", task="ads_safety", error=str(e))
         break
 

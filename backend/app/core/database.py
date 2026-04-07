@@ -176,7 +176,7 @@ async def init_db():
     from app.modules.auth.models import Role, RolePermission  # noqa: F401
     from app.core.company import Company, UserCompany  # noqa: F401
     from app.modules.config.models import AppConfig
-    from app.modules.inventory.models import Inventory, InventoryHistory  # noqa: F401
+    from app.modules.inventory.models import Inventory, InventoryHistory, ProductProfile  # noqa: F401
     from app.modules.notifications.models import Notification  # noqa: F401
     from app.modules.purchase.models import (  # noqa: F401
         ImportCost,
@@ -191,6 +191,12 @@ async def init_db():
     )
     from app.modules.refunds.models import Refund  # noqa: F401
     from app.modules.sales.models import (  # noqa: F401
+        AdsAllocationAudit,
+        AdsDailySnapshot,
+        AdsPlan,
+        AdsProductGroup,
+        AdsProductGroupItem,
+        AdsSafetyProfile,
         DailySummary,
         GoalProduct,
         Sale,
@@ -236,6 +242,21 @@ async def init_db():
             await conn.execute(text(
                 "UPDATE sales SET channel = TRIM(channel) WHERE channel != TRIM(channel)"
             ))
+            await conn.execute(text(
+                "ALTER TABLE ad_spend ADD COLUMN IF NOT EXISTS ads_consolidated_at TIMESTAMP"
+            ))
+            await conn.execute(text(
+                "ALTER TABLE ad_spend ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
+            ))
+            await conn.execute(text(
+                "ALTER TABLE ads_plans ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
+            ))
+            await conn.execute(text(
+                "ALTER TABLE ads_daily_snapshots ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
+            ))
+            await conn.execute(text(
+                "ALTER TABLE ads_allocation_audit ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
+            ))
             print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
@@ -243,6 +264,26 @@ async def init_db():
             # (Keeping only high-risk legacy migrations if any, but clean SQLModel usually handles this)
             try:
                 await conn.execute(text("ALTER TABLE financial_postings ADD COLUMN competence_date DATE"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE ad_spend ADD COLUMN ads_consolidated_at DATETIME"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE ad_spend ADD COLUMN ads_group_id INTEGER"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE ads_plans ADD COLUMN ads_group_id INTEGER"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE ads_daily_snapshots ADD COLUMN ads_group_id INTEGER"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE ads_allocation_audit ADD COLUMN ads_group_id INTEGER"))
             except Exception:
                 pass
 

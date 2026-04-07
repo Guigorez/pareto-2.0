@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import List, Optional, Union
+from typing import List, Literal, Optional, Union
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -232,6 +232,7 @@ class CategoryMonthlyRow(BaseModel):
 
 
 class AdSpendCreate(BaseModel):
+    ads_group_id: Optional[int] = None
     product_sku: str
     channel: str
     spend_date: Union[date, str]
@@ -243,6 +244,7 @@ class AdSpendCreate(BaseModel):
 
 
 class AdSpendWeeklyCreate(BaseModel):
+    ads_group_id: Optional[int] = None
     product_sku: str
     channel: str
     week_start_date: Union[date, str]  # Should be a Monday
@@ -262,12 +264,17 @@ class AdSpendDailyGrid(BaseModel):
 
 
 class AdSpendWeeklyGrid(BaseModel):
+    ads_group_id: Optional[int] = None
+    group_code: Optional[str] = None
+    member_skus: List[str] = []
     product_sku: str
     product_name: Optional[str] = None
     channel: str
     week_start_date: date
     weekly_budget: float
     weekly_spent: float
+    weekly_acos: Optional[float] = None
+    weekly_tacos: Optional[float] = None
     total_orders_with_ads: int = 0
     total_orders: int = 0
     days: List[AdSpendDailyGrid]
@@ -279,6 +286,7 @@ class AdSpendBatchCreate(BaseModel):
 
 class AdSpendResponse(BaseModel):
     id: int
+    ads_group_id: Optional[int] = None
     product_sku: str
     channel: str
     spend_date: date
@@ -287,6 +295,159 @@ class AdSpendResponse(BaseModel):
     orders_with_ads: int = 0
     total_orders: int = 0
     marketplace: Optional[str] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdsPlanBase(BaseModel):
+    ads_group_id: Optional[int] = None
+    product_sku: str
+    channel: str = "GLOBAL"
+    marketplace: Optional[str] = None
+    period_type: Literal["daily", "weekly", "monthly"] = "weekly"
+    period_start: date
+    period_end: date
+    budget_amount: float
+    target_acos: Optional[float] = None
+    target_tacos: Optional[float] = None
+    status: str = "active"
+
+
+class AdsPlanCreate(AdsPlanBase):
+    pass
+
+
+class AdsPlanUpdate(BaseModel):
+    marketplace: Optional[str] = None
+    period_end: Optional[date] = None
+    budget_amount: Optional[float] = None
+    target_acos: Optional[float] = None
+    target_tacos: Optional[float] = None
+    status: Optional[str] = None
+
+
+class AdsPlanResponse(AdsPlanBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdsDailySnapshotBase(BaseModel):
+    snapshot_date: date
+    ads_group_id: Optional[int] = None
+    product_sku: str
+    channel: str = "GLOBAL"
+    marketplace: Optional[str] = None
+    budget_amount: float = 0.0
+    spent_amount: float = 0.0
+    gross_orders: int = 0
+    gross_orders_with_ads: int = 0
+    gross_revenue: float = 0.0
+    valid_orders: int = 0
+    valid_orders_with_ads: int = 0
+    valid_revenue: float = 0.0
+    cancelled_orders: int = 0
+    cancelled_revenue: float = 0.0
+    acos_gross: Optional[float] = None
+    acos_valid: Optional[float] = None
+    tacos_gross: Optional[float] = None
+    tacos_valid: Optional[float] = None
+    safety_buffer_percent: float = 0.0
+    acos_adjusted: Optional[float] = None
+    tacos_adjusted: Optional[float] = None
+    status: Literal["partial", "reprocessed", "closed"] = "partial"
+    calc_version: int = 1
+    last_reprocessed_at: Optional[datetime] = None
+
+
+class AdsDailySnapshotCreate(AdsDailySnapshotBase):
+    pass
+
+
+class AdsDailySnapshotResponse(AdsDailySnapshotBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdsAllocationAuditResponse(BaseModel):
+    id: int
+    snapshot_date: date
+    ads_group_id: Optional[int] = None
+    product_sku: str
+    sale_id: int
+    allocation_method: str
+    allocated_ads_cost: float
+    source_spent: float
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdsSafetyProfileResponse(BaseModel):
+    id: int
+    product_sku: str
+    channel: str
+    marketplace: Optional[str] = None
+    window_days: int
+    cancel_rate_orders: float
+    cancel_rate_revenue: float
+    suggested_buffer_percent: float
+    last_calculated_at: datetime
+    created_at: datetime
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdsProductGroupBase(BaseModel):
+    code: str
+    name: str
+    channel: str = "GLOBAL"
+    marketplace: Optional[str] = None
+    allocation_rule: Literal["equal_split", "by_revenue", "by_orders", "by_units", "manual_weight"] = "equal_split"
+    status: str = "active"
+    notes: Optional[str] = None
+
+
+class AdsProductGroupCreate(AdsProductGroupBase):
+    pass
+
+
+class AdsProductGroupUpdate(BaseModel):
+    name: Optional[str] = None
+    marketplace: Optional[str] = None
+    allocation_rule: Optional[Literal["equal_split", "by_revenue", "by_orders", "by_units", "manual_weight"]] = None
+    status: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class AdsProductGroupResponse(AdsProductGroupBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdsProductGroupItemBase(BaseModel):
+    product_sku: str
+    allocation_weight: Optional[float] = None
+    is_primary: bool = False
+
+
+class AdsProductGroupItemCreate(AdsProductGroupItemBase):
+    pass
+
+
+class AdsProductGroupItemUpdate(BaseModel):
+    allocation_weight: Optional[float] = None
+    is_primary: Optional[bool] = None
+
+
+class AdsProductGroupItemResponse(AdsProductGroupItemBase):
+    id: int
+    group_id: int
+    created_at: datetime
+    updated_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
 

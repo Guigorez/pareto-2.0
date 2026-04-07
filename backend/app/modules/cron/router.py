@@ -122,6 +122,31 @@ async def sync_status(
     return await get_sync_status()
 
 
+@router.post("/ads/safety-profile/rebuild")
+async def trigger_ads_safety_rebuild(
+    background_tasks: BackgroundTasks,
+    window_days: int = 90,
+    x_cron_secret: Optional[str] = Header(None)
+):
+    """
+    Triggered by Render Cron Job to rebuild ADS safety profiles.
+    Protected by X-Cron-Secret header.
+    """
+    _require_cron_secret(x_cron_secret)
+
+    if window_days < 7 or window_days > 365:
+        raise HTTPException(status_code=400, detail="window_days must be between 7 and 365")
+
+    from app.core.scheduler import rebuild_ads_safety_profiles_all_companies
+    background_tasks.add_task(rebuild_ads_safety_profiles_all_companies, None, window_days)
+
+    return {
+        "status": "accepted",
+        "message": "ADS safety profile rebuild started in background.",
+        "window_days": window_days,
+    }
+
+
 @router.get("/diag/erp-query")
 async def diag_erp_query(
     query: str,

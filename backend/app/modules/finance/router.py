@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.modules.sales.product_filters import is_animoshop_company
 
 from .models import FinancialPosting, PostingStatus, PostingType
 from .schemas import (
@@ -258,6 +259,7 @@ async def get_dre(
     year: int,
     month: int,
     taxes_mode: str = "auto",
+    exclude_air_fryer: bool = False,
     session: AsyncSession = Depends(get_async_session),
 ):
     """
@@ -272,7 +274,8 @@ async def get_dre(
     if taxes_mode not in ("auto", "estimated", "actual"):
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="taxes_mode must be 'auto', 'estimated', or 'actual'")
-    return await DREService.get_dre(session, company_id, year, month, taxes_mode)
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
+    return await DREService.get_dre(session, company_id, year, month, taxes_mode, apply_exclusion)
 
 
 @router.get("/dre/comparative", response_model=DREComparativeResponse)
@@ -282,6 +285,7 @@ async def get_dre_comparative(
     month_start: int = 1,
     month_end: int = 12,
     taxes_mode: str = "auto",
+    exclude_air_fryer: bool = False,
     session: AsyncSession = Depends(get_async_session),
 ):
     """
@@ -297,7 +301,8 @@ async def get_dre_comparative(
         raise HTTPException(status_code=400, detail="month_start must be <= month_end")
     if taxes_mode not in ("auto", "estimated", "actual"):
         raise HTTPException(status_code=400, detail="taxes_mode must be 'auto', 'estimated', or 'actual'")
-    return await DREService.get_dre_comparative(session, company_id, year, month_start, month_end, taxes_mode)
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
+    return await DREService.get_dre_comparative(session, company_id, year, month_start, month_end, taxes_mode, apply_exclusion)
 
 
 

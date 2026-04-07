@@ -25,17 +25,14 @@ from .schemas import (
 
 DEFAULT_DRE_SUBCATEGORIES = [
     {"code": "lisa_variavel", "label": "Lisa Variavel", "block": "cogs", "sort_order": 10},
+    {"code": "ads", "label": "ADS (Publicidade)", "block": "variable", "sort_order": 10},
     {"code": "lisa_fixo", "label": "Logistica: Lisa Fixo", "block": "fixed", "sort_order": 10},
     {"code": "salarios", "label": "Pessoal: Salarios Animoshop", "block": "fixed", "sort_order": 20},
     {"code": "pagamento_terceiros", "label": "Pagamento de Terceiros", "block": "fixed", "sort_order": 30},
     {"code": "tecnologia_sistemas", "label": "Tecnologia e Sistemas", "block": "fixed", "sort_order": 40},
     {"code": "outras_despesas_admin", "label": "Outras Despesas Admin", "block": "fixed", "sort_order": 50},
-    {"code": "juros_pronampe_caixa", "label": "Juros Pronampe Caixa", "block": "financial", "sort_order": 10},
-    {"code": "juros_pronampe_santander", "label": "Juros Pronampe Santander", "block": "financial", "sort_order": 20},
-    {"code": "juros_bndes_santander", "label": "Juros BNDES Santander", "block": "financial", "sort_order": 30},
-    {"code": "juros_emprestimo_caixa_fgi", "label": "Juros Emprestimo Caixa FGI", "block": "financial", "sort_order": 40},
-    {"code": "outras_despesas_financeiras", "label": "Outros custos financeiros", "block": "financial", "sort_order": 50},
-    {"code": "juros_pronampe", "label": "Juros Pronampe (Legado)", "block": "financial", "sort_order": 60},
+    {"code": "juros", "label": "Juros", "block": "financial", "sort_order": 10},
+    {"code": "outras_despesas_financeiras", "label": "Outros custos financeiros", "block": "financial", "sort_order": 20},
 ]
 
 

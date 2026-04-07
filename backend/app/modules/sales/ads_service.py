@@ -6,7 +6,7 @@ from sqlmodel import Session, select, and_
 from sqlalchemy import func
 import json
 
-from app.modules.sales.models import AdSpend, Sale, SaleItem
+from app.modules.sales.models import AdSpend, AdsDailySnapshot, AdsProductGroup, AdsProductGroupItem, Sale, SaleItem
 from app.modules.sales.schemas import (
     AdSpendCreate,
     AdSpendResponse,
@@ -20,6 +20,90 @@ from app.modules.sales.analytics_service import AnalyticsService
 
 
 class AdsService:
+    @staticmethod
+    def _estimate_ads_revenue(
+        total_revenue: float,
+        total_orders: int,
+        orders_with_ads: int,
+    ) -> float:
+        if total_revenue <= 0 or total_orders <= 0 or orders_with_ads <= 0:
+            return 0.0
+
+        attributed_share = min(orders_with_ads, total_orders) / total_orders
+        return round(total_revenue * attributed_share, 2)
+
+    @staticmethod
+    def _load_ads_group_context(
+        session: Session,
+        company_id: int,
+        group_ids: List[int],
+    ) -> Dict[int, Dict[str, Union[int, str, List[str], None]]]:
+        if not group_ids:
+            return {}
+
+        groups = session.execute(
+            select(AdsProductGroup).where(
+                AdsProductGroup.company_id == company_id,
+                AdsProductGroup.id.in_(group_ids),
+            )
+        ).scalars().all()
+        items = session.execute(
+            select(AdsProductGroupItem).where(
+                AdsProductGroupItem.company_id == company_id,
+                AdsProductGroupItem.group_id.in_(group_ids),
+            )
+        ).scalars().all()
+
+        context: Dict[int, Dict[str, Union[int, str, List[str], None]]] = {
+            group.id: {
+                "id": group.id,
+                "name": group.name,
+                "code": group.code,
+                "member_skus": [],
+                "primary_sku": None,
+            }
+            for group in groups
+            if group.id is not None
+        }
+
+        for item in items:
+            group_context = context.get(item.group_id)
+            if not group_context:
+                continue
+
+            clean_sku = item.product_sku.strip()
+            member_skus = group_context["member_skus"]
+            if isinstance(member_skus, list) and clean_sku not in member_skus:
+                member_skus.append(clean_sku)
+            if item.is_primary or not group_context["primary_sku"]:
+                group_context["primary_sku"] = clean_sku
+
+        return context
+
+    @staticmethod
+    def _resolve_group_primary_sku(
+        session: Session,
+        company_id: int,
+        ads_group_id: Optional[int],
+        fallback_sku: str,
+    ) -> str:
+        clean_fallback = (fallback_sku or "").strip()
+        if not ads_group_id:
+            return clean_fallback
+
+        group_context = AdsService._load_ads_group_context(session, company_id, [ads_group_id]).get(ads_group_id)
+        if not group_context:
+            return clean_fallback
+
+        primary_sku = group_context.get("primary_sku")
+        if isinstance(primary_sku, str) and primary_sku.strip():
+            return primary_sku.strip()
+
+        member_skus = group_context.get("member_skus")
+        if isinstance(member_skus, list) and member_skus:
+            return str(member_skus[0]).strip()
+
+        return clean_fallback
 
     @staticmethod
     def upsert_batch(session: Session, company_id: int, entries: List[AdSpendCreate]) -> List[AdSpendResponse]:
@@ -31,7 +115,12 @@ class AdsService:
                 d = date.fromisoformat(d[:10])
 
             # ALWAYS trim the SKU from the input
-            clean_sku = entry.product_sku.strip()
+            clean_sku = AdsService._resolve_group_primary_sku(
+                session=session,
+                company_id=company_id,
+                ads_group_id=entry.ads_group_id,
+                fallback_sku=entry.product_sku,
+            )
 
             existing = session.execute(
                 select(AdSpend).where(
@@ -49,6 +138,7 @@ class AdsService:
             marketplace = entry.marketplace.upper() if entry.marketplace else None
             
             if existing:
+                existing.ads_group_id = entry.ads_group_id
                 existing.channel = channel
                 existing.marketplace = marketplace
                 existing.updated_at = datetime.utcnow()
@@ -68,6 +158,7 @@ class AdsService:
             else:
                 new_record = AdSpend(
                     company_id=company_id,
+                    ads_group_id=entry.ads_group_id,
                     product_sku=clean_sku,
                     channel=channel,
                     spend_date=d,
@@ -469,6 +560,12 @@ class AdsService:
         """
         Divide weekly budget by 7 and upsert 7 daily records.
         """
+        clean_sku = AdsService._resolve_group_primary_sku(
+            session=session,
+            company_id=company_id,
+            ads_group_id=entry.ads_group_id,
+            fallback_sku=entry.product_sku,
+        )
         daily_budget = round(entry.weekly_budget / 7, 2)
         total_assigned = daily_budget * 6
         last_day_budget = round(entry.weekly_budget - total_assigned, 2)
@@ -488,12 +585,11 @@ class AdsService:
             current_date = ws_date + timedelta(days=i)
             
             # Fetch existing to preserve 'spent' if it exists
-            target_sku = entry.product_sku.strip()
             existing = session.execute(
                 select(AdSpend).where(
                     and_(
                         AdSpend.company_id == company_id,
-                        func.trim(AdSpend.product_sku) == target_sku,
+                        func.trim(AdSpend.product_sku) == clean_sku,
                         AdSpend.channel == entry.channel.upper(),
                         AdSpend.spend_date == current_date,
                     )
@@ -505,7 +601,8 @@ class AdsService:
             total_orders = existing.total_orders if existing else total_orders_per_day
             
             daily_entries.append(AdSpendCreate(
-                product_sku=entry.product_sku,
+                ads_group_id=entry.ads_group_id,
+                product_sku=clean_sku,
                 channel=entry.channel,
                 spend_date=current_date,
                 budget=budget,
@@ -522,8 +619,7 @@ class AdsService:
         Returns data for a 7-day grid starting at week_start.
         """
         week_end = week_start + timedelta(days=6)
-        
-        # 1. Get spend records
+
         query = select(AdSpend).where(
             AdSpend.company_id == company_id,
             AdSpend.spend_date >= week_start,
@@ -533,26 +629,64 @@ class AdsService:
             target = product_sku.strip()
             query = query.where(func.trim(AdSpend.product_sku) == target)
         records = session.execute(query).scalars().all()
-
-        # Group by sku (strip whitespace from CHAR columns)
-        grouped: Dict[str, List[AdSpend]] = defaultdict(list)
-        for r in records:
-            grouped[r.product_sku.strip()].append(r)
-
-        # 1.5 Get real sales for the week to populate total_orders automatically
-        from app.modules.sales.analytics_service import AnalyticsService
         from collections import Counter
         from app.modules.inventory.models import Inventory
+        tracked_skus = sorted({record.product_sku.strip() for record in records if record.product_sku})
+        sku_group_items = []
+        if tracked_skus:
+            sku_group_items = session.execute(
+                select(AdsProductGroupItem).where(
+                    AdsProductGroupItem.company_id == company_id,
+                    func.trim(AdsProductGroupItem.product_sku).in_(tracked_skus),
+                )
+            ).scalars().all()
 
-        # Sale.items JSON stores material_id (numeric) as "code", not the SKU string.
-        # Build a reverse mapping: str(material_id) -> clean sku, for all tracked SKUs.
+        fallback_group_ids = {item.group_id for item in sku_group_items}
+        group_ids = sorted(
+            {record.ads_group_id for record in records if record.ads_group_id is not None}.union(fallback_group_ids)
+        )
+        group_context = AdsService._load_ads_group_context(session, company_id, group_ids)
+        sku_to_group_id = {
+            item.product_sku.strip(): item.group_id
+            for item in sku_group_items
+            if item.product_sku
+        }
+
+        grouped: Dict[str, Dict[str, Union[int, str, List[str], List[AdSpend], None]]] = {}
+        for record in records:
+            clean_sku = record.product_sku.strip()
+            effective_group_id = record.ads_group_id or sku_to_group_id.get(clean_sku)
+            row_key = f"group:{effective_group_id}" if effective_group_id else f"sku:{clean_sku}"
+            if row_key not in grouped:
+                row_context = group_context.get(effective_group_id) if effective_group_id else None
+                member_skus = row_context.get("member_skus", []) if row_context else [clean_sku]
+                if not isinstance(member_skus, list) or not member_skus:
+                    member_skus = [clean_sku]
+                grouped[row_key] = {
+                    "ads_group_id": effective_group_id,
+                    "group_code": row_context.get("code") if row_context else None,
+                    "product_sku": str((row_context.get("primary_sku") if row_context else clean_sku) or clean_sku).strip(),
+                    "product_name": str((row_context.get("name") if row_context else "") or ""),
+                    "member_skus": [str(sku).strip() for sku in member_skus if str(sku).strip()],
+                    "records": [],
+                }
+            grouped[row_key]["records"].append(record)
+
+        all_member_skus = sorted(
+            {
+                sku
+                for row in grouped.values()
+                for sku in row.get("member_skus", [])
+                if isinstance(sku, str) and sku.strip()
+            }
+        )
+
         mat_id_to_sku: Dict[str, str] = {}
-        if grouped:
-            clean_skus = list(grouped.keys())
+        if all_member_skus:
             inv_rows = session.execute(
                 select(func.trim(Inventory.sku), Inventory.material_id).where(
                     Inventory.company_id == company_id,
-                    func.trim(Inventory.sku).in_(clean_skus)
+                    func.trim(Inventory.sku).in_(all_member_skus)
                 )
             ).all()
             for inv_sku, mat_id in inv_rows:
@@ -560,41 +694,42 @@ class AdsService:
                     mat_id_to_sku[str(mat_id)] = inv_sku
 
         raw_sales = AnalyticsService.get_raw_sales_data(session, week_start, week_end, company_id)
-
-        # Mapping: sku -> date -> count of orders (number of sales records containing the SKU)
         real_sales_map = defaultdict(lambda: Counter())
+        revenue_map = defaultdict(lambda: defaultdict(float))
         for s_date, s_items in raw_sales:
             try:
-                # Handle possible datetime vs date from raw SQL
                 actual_date = s_date.date() if hasattr(s_date, 'date') else s_date
                 if isinstance(actual_date, str):
                     actual_date = date.fromisoformat(actual_date[:10])
 
                 items = json.loads(s_items) if isinstance(s_items, str) else s_items
-                # item["code"] is material_id (numeric int or str), NOT the sku.
-                # Translate via mat_id_to_sku; fall back to direct match if already a sku.
                 skus_in_sale = set()
                 for item in items:
                     raw_code = item.get("code")
                     if raw_code is None:
                         continue
                     code_str = str(raw_code).strip()
-                    if code_str in grouped:
-                        # Direct SKU match (future-proof)
-                        skus_in_sale.add(code_str)
+                    sku_match = None
+                    if code_str in all_member_skus:
+                        sku_match = code_str
                     elif code_str in mat_id_to_sku:
-                        # Translate material_id -> sku
-                        skus_in_sale.add(mat_id_to_sku[code_str])
-                for s in skus_in_sale:
-                    real_sales_map[s][actual_date] += 1
+                        sku_match = mat_id_to_sku[code_str]
+
+                    if sku_match:
+                        skus_in_sale.add(sku_match)
+                        item_total = float(item.get("total") or 0) or (
+                            float(item.get("price") or 0) * float(item.get("quantity") or 0)
+                        )
+                        revenue_map[sku_match][actual_date] += item_total
+
+                for sale_sku in skus_in_sale:
+                    real_sales_map[sale_sku][actual_date] += 1
             except Exception:
                 continue
 
-        # 2. Get product names
-        unique_skus = list(grouped.keys())
+        unique_skus = all_member_skus
         name_map: Dict[str, str] = {}
         if unique_skus:
-            # First try SaleItem (most recent sales)
             name_query = (
                 select(func.trim(SaleItem.code), SaleItem.name)
                 .where(
@@ -607,11 +742,9 @@ class AdsService:
             for code, name in name_results:
                 if code and name and code not in name_map:
                     name_map[code] = name
-            
-            # Then try Inventory for any remaining missing names
+
             missing_skus = [s for s in unique_skus if s not in name_map]
             if missing_skus:
-                from app.modules.inventory.models import Inventory
                 inv_query = select(func.trim(Inventory.sku), Inventory.product_name).where(
                     Inventory.company_id == company_id,
                     func.trim(Inventory.sku).in_(missing_skus)
@@ -622,18 +755,22 @@ class AdsService:
                         name_map[sku] = name
 
         results = []
-        for sku, day_records in grouped.items():
-            # Build 7-day list
-            days_map = {r.spend_date: r for r in day_records}
+        for row in grouped.values():
+            day_records = row["records"]
+            primary_sku = str(row["product_sku"]).strip()
+            member_skus = [
+                str(sku).strip()
+                for sku in row.get("member_skus", [])
+                if isinstance(sku, str) and sku.strip()
+            ] or [primary_sku]
             days_list = []
             total_budget = 0.0
             total_spent = 0.0
+            total_revenue = 0.0
+            total_ads_revenue = 0.0
             total_orders_with_ads = 0
             total_orders = 0
-            
-            # Since multiple channels might have existed, we merge into one day
-            # (though with the new 'GLOBAL' logic it will be 1 record per day)
-            # We'll group day_records by date first just in case of overlaps during migration
+
             merged_days = defaultdict(lambda: {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0})
             for r in day_records:
                 d_key = r.spend_date
@@ -645,9 +782,15 @@ class AdsService:
             for i in range(7):
                 d = week_start + timedelta(days=i)
                 m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0})
-                
-                # Override total_orders with real sales if available
-                real_total = real_sales_map[sku][d] if sku in real_sales_map else m["total_orders"]
+                real_total = sum(real_sales_map[sku_member][d] for sku_member in member_skus)
+                day_revenue = sum(revenue_map[sku_member][d] for sku_member in member_skus)
+                day_ads_revenue = AdsService._estimate_ads_revenue(
+                    total_revenue=day_revenue,
+                    total_orders=real_total,
+                    orders_with_ads=m["orders_with_ads"],
+                )
+                day_acos = (m["spent"] / day_ads_revenue * 100) if day_ads_revenue > 0 else None
+                day_tacos = (m["spent"] / day_revenue * 100) if day_revenue > 0 else None
 
                 grid_day = AdSpendDailyGrid(
                     date=d,
@@ -655,32 +798,48 @@ class AdsService:
                     spent=m["spent"],
                     orders_with_ads=m["orders_with_ads"],
                     total_orders=real_total,
-                    acos=None,
-                    tacos=None,
+                    acos=round(day_acos, 1) if day_acos is not None else None,
+                    tacos=round(day_tacos, 1) if day_tacos is not None else None,
                 )
                 days_list.append(grid_day)
                 total_budget += grid_day.budget
                 total_spent += grid_day.spent
+                total_revenue += day_revenue
+                total_ads_revenue += day_ads_revenue
                 total_orders_with_ads += grid_day.orders_with_ads
                 total_orders += grid_day.total_orders
 
-            clean_sku = sku.strip()
+            weekly_acos = (total_spent / total_ads_revenue * 100) if total_ads_revenue > 0 else None
+            weekly_tacos = (total_spent / total_revenue * 100) if total_revenue > 0 else None
             results.append(AdSpendWeeklyGrid(
-                product_sku=clean_sku,
-                product_name=name_map.get(sku) or name_map.get(clean_sku),
+                ads_group_id=row["ads_group_id"],
+                group_code=row["group_code"],
+                member_skus=member_skus,
+                product_sku=primary_sku,
+                product_name=str(row["product_name"] or name_map.get(primary_sku) or primary_sku),
                 channel="GLOBAL",
                 week_start_date=week_start,
                 weekly_budget=round(total_budget, 2),
                 weekly_spent=round(total_spent, 2),
+                weekly_acos=round(weekly_acos, 1) if weekly_acos is not None else None,
+                weekly_tacos=round(weekly_tacos, 1) if weekly_tacos is not None else None,
                 total_orders_with_ads=total_orders_with_ads,
                 total_orders=total_orders,
                 days=days_list
             ))
 
+        results.sort(key=lambda row: ((row.product_name or "").lower(), row.product_sku))
         return results
 
     @staticmethod
-    def delete_weekly(session: Session, company_id: int, product_sku: str, channel: str, week_start: Union[date, str]) -> int:
+    def delete_weekly(
+        session: Session,
+        company_id: int,
+        product_sku: str,
+        channel: str,
+        week_start: Union[date, str],
+        ads_group_id: Optional[int] = None,
+    ) -> int:
         """
         Deletes all 7 daily records for a given SKU, channel and week.
         """
@@ -693,15 +852,18 @@ class AdsService:
         week_end = ws_date + timedelta(days=6)
         target = product_sku.strip()
         
-        query = select(AdSpend).where(
-            and_(
-                AdSpend.company_id == company_id,
-                func.trim(AdSpend.product_sku) == target,
-                AdSpend.channel == channel.upper(),
-                AdSpend.spend_date >= ws_date,
-                AdSpend.spend_date <= week_end,
-            )
-        )
+        conditions = [
+            AdSpend.company_id == company_id,
+            AdSpend.channel == channel.upper(),
+            AdSpend.spend_date >= ws_date,
+            AdSpend.spend_date <= week_end,
+        ]
+        if ads_group_id is not None:
+            conditions.append(AdSpend.ads_group_id == ads_group_id)
+        else:
+            conditions.append(func.trim(AdSpend.product_sku) == target)
+
+        query = select(AdSpend).where(and_(*conditions))
         records = session.execute(query).scalars().all()
         count = len(records)
         for r in records:

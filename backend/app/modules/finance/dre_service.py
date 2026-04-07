@@ -11,6 +11,7 @@ Aggregates data from multiple sources to build the income statement:
 from __future__ import annotations
 
 import calendar
+import json
 from datetime import date
 from typing import Dict, List, Optional, Tuple
 
@@ -20,8 +21,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.config.models import AppConfig
 from app.modules.finance.marketplace.models import MarketplaceSalesRecord
 from app.modules.finance.models import DRESubcategoryDefinition, FinancialPosting
+from app.modules.inventory.models import Inventory
 from app.modules.refunds.models import Refund
 from app.modules.sales.models import AdSpend, Sale, SaleItem
+from app.modules.sales.product_filters import (
+    filter_items_excluding_products,
+    is_excluded_product_name,
+    parse_items,
+)
 
 from .dre_schemas import (
     DREBlock,
@@ -51,18 +58,24 @@ MONTH_NAMES_PT = [
 
 DEFAULT_DRE_SUBCATEGORIES = [
     {"code": "lisa_variavel", "label": "Lisa Variavel", "block": "cogs", "sort_order": 10},
+    {"code": "ads", "label": "ADS (Publicidade)", "block": "variable", "sort_order": 10},
     {"code": "lisa_fixo", "label": "Logistica: Lisa Fixo", "block": "fixed", "sort_order": 10},
     {"code": "salarios", "label": "Pessoal: Salarios Animoshop", "block": "fixed", "sort_order": 20},
     {"code": "pagamento_terceiros", "label": "Pagamento de Terceiros", "block": "fixed", "sort_order": 30},
     {"code": "tecnologia_sistemas", "label": "Tecnologia e Sistemas", "block": "fixed", "sort_order": 40},
     {"code": "outras_despesas_admin", "label": "Outras Despesas Admin", "block": "fixed", "sort_order": 50},
-    {"code": "juros_pronampe_caixa", "label": "Juros Pronampe Caixa", "block": "financial", "sort_order": 10},
-    {"code": "juros_pronampe_santander", "label": "Juros Pronampe Santander", "block": "financial", "sort_order": 20},
-    {"code": "juros_bndes_santander", "label": "Juros BNDES Santander", "block": "financial", "sort_order": 30},
-    {"code": "juros_emprestimo_caixa_fgi", "label": "Juros Emprestimo Caixa FGI", "block": "financial", "sort_order": 40},
-    {"code": "outras_despesas_financeiras", "label": "Outros custos financeiros", "block": "financial", "sort_order": 50},
-    {"code": "juros_pronampe", "label": "Juros Pronampe (Legado)", "block": "financial", "sort_order": 60},
+    {"code": "juros", "label": "Juros", "block": "financial", "sort_order": 10},
+    {"code": "outras_despesas_financeiras", "label": "Outros custos financeiros", "block": "financial", "sort_order": 20},
 ]
+
+LEGACY_INTEREST_CODES = {
+    "juros",
+    "juros_pronampe_caixa",
+    "juros_pronampe_santander",
+    "juros_bndes_santander",
+    "juros_emprestimo_caixa_fgi",
+    "juros_pronampe",
+}
 
 MARKETPLACE_CHANNEL_TOKENS = (
     "SHOPEE",
@@ -115,10 +128,14 @@ class DREService:
 
         active = [item for item in existing if item.is_active]
         active.sort(key=lambda row: (row.block, row.sort_order, row.label))
-        grouped: Dict[str, List[DRESubcategoryDefinition]] = {"cogs": [], "fixed": [], "financial": []}
+        grouped: Dict[str, List[DRESubcategoryDefinition]] = {"cogs": [], "variable": [], "fixed": [], "financial": []}
         for item in active:
             if item.block in grouped:
                 grouped[item.block].append(item)
+        if any(item.code == "juros" for item in grouped["financial"]):
+            grouped["financial"] = [
+                item for item in grouped["financial"] if item.code not in LEGACY_INTEREST_CODES or item.code == "juros"
+            ]
         return grouped
 
     @staticmethod
@@ -182,26 +199,102 @@ class DREService:
         return first_day, last_day
 
     @staticmethod
+    async def _get_inventory_costs(session: AsyncSession, company_id: int) -> Dict[str, float]:
+        stmt = select(Inventory.material_id, Inventory.sku, Inventory.cost_price).where(
+            Inventory.company_id == company_id
+        )
+        rows = (await session.execute(stmt)).all()
+        costs: Dict[str, float] = {}
+        for row in rows:
+            cost = float(row.cost_price or 0.0)
+            if cost <= 0:
+                continue
+            material_id = str(row.material_id).strip() if row.material_id is not None else ""
+            sku = str(row.sku or "").strip()
+            if material_id:
+                costs[material_id] = cost
+            if sku:
+                costs[sku] = cost
+        return costs
+
+    @staticmethod
+    def _extract_sale_cost_from_items(sale: Sale, inventory_costs: Dict[str, float]) -> float:
+        try:
+            items = json.loads(sale.items) if isinstance(sale.items, str) else (sale.items or [])
+        except Exception:
+            items = []
+
+        total_cost = 0.0
+        for item in items:
+            try:
+                qty = float(item.get("quantity") or 0.0)
+                if qty <= 0:
+                    continue
+                code_raw = item.get("code")
+                code = str(code_raw).strip() if code_raw is not None else ""
+                sku = str(item.get("sku") or "").strip()
+                unit_cost = 0.0
+                if code and code in inventory_costs:
+                    unit_cost = float(inventory_costs[code] or 0.0)
+                elif sku and sku in inventory_costs:
+                    unit_cost = float(inventory_costs[sku] or 0.0)
+                else:
+                    unit_cost = float(item.get("cost") or item.get("cost_price") or 0.0)
+                total_cost += unit_cost * qty
+            except Exception:
+                continue
+        return total_cost
+
+    @staticmethod
     async def _compute_single(
         session: AsyncSession,
         company_id: int,
         year: int,
         month: int,
         taxes_mode: str = "auto",
+        exclude_air_fryer: bool = False,
     ) -> Dict:
         first_day, last_day = await DREService._get_period_bounds(year, month)
         configs = await DREService._get_configs(session, company_id)
         dynamic_subcategories = await DREService._get_dynamic_subcategories(session, company_id)
         cogs_defs = dynamic_subcategories["cogs"]
+        variable_defs = dynamic_subcategories["variable"]
         fixed_defs = dynamic_subcategories["fixed"]
         financial_defs = dynamic_subcategories["financial"]
 
-        rev_stmt = select(func.coalesce(func.sum(Sale.total_value), 0.0)).where(
+        sales_stmt_full = select(Sale).where(
             Sale.company_id == company_id,
             Sale.issue_date >= first_day,
             Sale.issue_date <= last_day,
         )
-        gross_revenue = float((await session.execute(rev_stmt)).scalar())
+        sales_period = (await session.execute(sales_stmt_full)).scalars().all()
+
+        prepared_sales: List[Dict] = []
+        for sale in sales_period:
+            items = parse_items(sale.items)
+            if exclude_air_fryer:
+                items = filter_items_excluding_products(items)
+                if not items:
+                    continue
+                total_value = 0.0
+                for item in items:
+                    qty = float(item.get("quantity") or 0)
+                    line_total = float(item.get("total") or 0)
+                    if line_total == 0:
+                        line_total = float(item.get("price") or 0) * qty
+                    total_value += line_total
+            else:
+                total_value = float(sale.total_value or 0.0)
+
+            prepared_sales.append(
+                {
+                    "sale": sale,
+                    "items": items,
+                    "total_value": float(total_value),
+                }
+            )
+
+        gross_revenue = sum(item["total_value"] for item in prepared_sales)
 
         taxes_estimated = gross_revenue * configs["taxes_percent"]
 
@@ -240,14 +333,18 @@ class DREService:
         else:
             devolucoes = 0.0
 
-        net_revenue = gross_revenue - taxes - devolucoes
-
-        cmv_stmt = select(func.coalesce(func.sum(Sale.total_cost), 0.0)).where(
-            Sale.company_id == company_id,
-            Sale.issue_date >= first_day,
-            Sale.issue_date <= last_day,
-        )
-        cmv = float((await session.execute(cmv_stmt)).scalar())
+        inventory_costs = await DREService._get_inventory_costs(session, company_id)
+        cmv = 0.0
+        for item in prepared_sales:
+            sale = item["sale"]
+            filtered_items = item["items"]
+            sale_total_cost = float(getattr(sale, "total_cost", 0.0) or 0.0)
+            if sale_total_cost > 0 and not exclude_air_fryer:
+                cmv += sale_total_cost
+            else:
+                sale_clone = Sale.model_validate(sale.model_dump())
+                sale_clone.items = json.dumps(filtered_items)
+                cmv += DREService._extract_sale_cost_from_items(sale_clone, inventory_costs)
 
         cogs_codes = [item.code for item in cogs_defs]
         cogs_by_sub: Dict[str, float] = {}
@@ -271,54 +368,31 @@ class DREService:
             cogs_by_sub = {row.dre_subcategory: float(row.total) for row in cogs_rows}
             lisa_variavel = sum(cogs_by_sub.values())
 
+        faturamento_marketplaces = 0.0
+        for item in prepared_sales:
+            sale = item["sale"]
+            if DREService._is_marketplace_channel(sale.channel):
+                faturamento_marketplaces += float(item["total_value"])
+        faturamento_loja_virtual = gross_revenue - faturamento_marketplaces
+        faturamento_bruto_total = faturamento_loja_virtual + faturamento_marketplaces
+        net_revenue = faturamento_bruto_total - taxes - devolucoes
         gross_profit = net_revenue - cmv - lisa_variavel
 
-        channel_stmt = (
-            select(
-                Sale.channel,
-                func.coalesce(func.sum(Sale.total_value), 0.0).label("channel_revenue"),
-            )
-            .where(
-                Sale.company_id == company_id,
-                Sale.issue_date >= first_day,
-                Sale.issue_date <= last_day,
-            )
-            .group_by(Sale.channel)
-        )
-        channel_rows = (await session.execute(channel_stmt)).all()
-
-        faturamento_marketplaces = 0.0
-        for row in channel_rows:
-            if DREService._is_marketplace_channel(row.channel):
-                faturamento_marketplaces += float(row.channel_revenue)
-        faturamento_loja_virtual = gross_revenue - faturamento_marketplaces
-
         marketplace_month_label = MONTH_NAMES_PT[month]
-        actual_marketplace_stmt = select(
-            func.coalesce(func.sum(MarketplaceSalesRecord.comissoes), 0.0).label("comissoes"),
-            func.coalesce(func.sum(MarketplaceSalesRecord.frete), 0.0).label("frete"),
-        ).where(
+        actual_marketplace_stmt = select(MarketplaceSalesRecord).where(
             MarketplaceSalesRecord.company_id == company_id,
             MarketplaceSalesRecord.ano == year,
             MarketplaceSalesRecord.mes == marketplace_month_label,
         )
-        actual_marketplace_row = (await session.execute(actual_marketplace_stmt)).one()
-        taxas_marketplace_actual = abs(float(actual_marketplace_row.comissoes or 0.0))
-        frete_actual = abs(float(actual_marketplace_row.frete or 0.0))
+        actual_marketplace_rows = (await session.execute(actual_marketplace_stmt)).scalars().all()
+        if exclude_air_fryer:
+            actual_marketplace_rows = [
+                row for row in actual_marketplace_rows if not is_excluded_product_name(row.product_name or "")
+            ]
+        taxas_marketplace_actual = sum(abs(float(row.comissoes or 0.0)) for row in actual_marketplace_rows)
+        frete_actual = sum(abs(float(row.frete or 0.0)) for row in actual_marketplace_rows)
 
-        sales_stmt = select(
-            Sale.id,
-            Sale.channel,
-            Sale.total_value,
-            Sale.freight_value,
-            Sale.real_freight,
-        ).where(
-            Sale.company_id == company_id,
-            Sale.issue_date >= first_day,
-            Sale.issue_date <= last_day,
-        )
-        sales_rows = (await session.execute(sales_stmt)).all()
-        sale_ids = [row.id for row in sales_rows]
+        sale_ids = [item["sale"].id for item in prepared_sales if item["sale"].id is not None]
 
         sale_items_by_sale: Dict[int, List] = {}
         if sale_ids:
@@ -339,29 +413,31 @@ class DREService:
         taxas_marketplace_hybrid = 0.0
         frete_hybrid = 0.0
 
-        for row in sales_rows:
-            channel = DREService._normalize_channel_name(row.channel)
+        for prepared in prepared_sales:
+            sale = prepared["sale"]
+            items = prepared["items"]
+            total_value = float(prepared["total_value"])
+            channel = DREService._normalize_channel_name(sale.channel)
             rate = configs.get(f"commission_{channel}", configs["commission_percent"])
 
-            estimated_freight = float(row.freight_value or 0)
+            estimated_freight = float(sale.freight_value or 0)
             frete_estimated += estimated_freight
-            if row.real_freight is not None:
-                frete_hybrid += abs(float(row.real_freight or 0))
+            if sale.real_freight is not None:
+                frete_hybrid += abs(float(sale.real_freight or 0))
             else:
                 frete_hybrid += estimated_freight
 
-            item_rows = sale_items_by_sale.get(row.id, [])
-            if item_rows:
-                for item in item_rows:
-                    item_total = float(item.quantity or 0) * float(item.price or 0)
+            if items:
+                for item in items:
+                    qty = float(item.get("quantity") or 0)
+                    item_total = float(item.get("total") or 0)
+                    if item_total == 0:
+                        item_total = qty * float(item.get("price") or 0)
                     estimated_commission = item_total * rate
                     taxas_marketplace_estimated += estimated_commission
-                    if item.real_commission is not None:
-                        taxas_marketplace_hybrid += abs(float(item.real_commission or 0))
-                    else:
-                        taxas_marketplace_hybrid += estimated_commission
+                    taxas_marketplace_hybrid += estimated_commission
             else:
-                estimated_sale_commission = float(row.total_value or 0) * rate
+                estimated_sale_commission = total_value * rate
                 taxas_marketplace_estimated += estimated_sale_commission
                 taxas_marketplace_hybrid += estimated_sale_commission
 
@@ -380,7 +456,16 @@ class DREService:
             AdSpend.spend_date >= first_day,
             AdSpend.spend_date <= last_day,
         )
-        ads = float((await session.execute(ads_stmt)).scalar())
+        ads_module = float((await session.execute(ads_stmt)).scalar())
+        ads_posting_stmt = select(func.coalesce(func.sum(FinancialPosting.amount), 0.0)).where(
+            FinancialPosting.company_id == company_id,
+            FinancialPosting.type == "payable",
+            FinancialPosting.dre_subcategory == "ads",
+            func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date) >= first_day,
+            func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date) <= last_day,
+        )
+        ads_postings = float((await session.execute(ads_posting_stmt)).scalar())
+        ads = ads_module if ads_module > 0 else ads_postings
 
         contribution_margin = gross_profit - taxas_marketplace - frete - ads
 
@@ -410,8 +495,10 @@ class DREService:
         ebitda = contribution_margin - total_fixed
 
         fin_by_sub: Dict[str, float] = {}
+        fin_titles_by_sub: Dict[str, List[Dict[str, float | str]]] = {}
         financial_codes = [item.code for item in financial_defs]
-        if financial_codes:
+        financial_query_codes = sorted(set(financial_codes) | LEGACY_INTEREST_CODES)
+        if financial_query_codes:
             fin_stmt = (
                 select(
                     FinancialPosting.dre_subcategory,
@@ -420,7 +507,7 @@ class DREService:
                 .where(
                     FinancialPosting.company_id == company_id,
                     FinancialPosting.type == "payable",
-                    FinancialPosting.dre_subcategory.in_(financial_codes),
+                    FinancialPosting.dre_subcategory.in_(financial_query_codes),
                     func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
                     >= first_day,
                     func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date)
@@ -429,7 +516,36 @@ class DREService:
                 .group_by(FinancialPosting.dre_subcategory)
             )
             fin_rows = (await session.execute(fin_stmt)).all()
-            fin_by_sub = {row.dre_subcategory: float(row.total) for row in fin_rows}
+            raw_fin_by_sub = {row.dre_subcategory: float(row.total) for row in fin_rows}
+
+            for code, total in raw_fin_by_sub.items():
+                normalized_code = "juros" if code in LEGACY_INTEREST_CODES else code
+                fin_by_sub[normalized_code] = fin_by_sub.get(normalized_code, 0.0) + total
+
+            fin_titles_stmt = (
+                select(
+                    FinancialPosting.dre_subcategory,
+                    FinancialPosting.title,
+                    func.coalesce(func.sum(FinancialPosting.amount), 0.0).label("total"),
+                )
+                .where(
+                    FinancialPosting.company_id == company_id,
+                    FinancialPosting.type == "payable",
+                    FinancialPosting.dre_subcategory.in_(financial_query_codes),
+                    func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date) >= first_day,
+                    func.coalesce(FinancialPosting.competence_date, FinancialPosting.due_date) <= last_day,
+                )
+                .group_by(FinancialPosting.dre_subcategory, FinancialPosting.title)
+            )
+            fin_title_rows = (await session.execute(fin_titles_stmt)).all()
+            for row in fin_title_rows:
+                normalized_code = "juros" if row.dre_subcategory in LEGACY_INTEREST_CODES else row.dre_subcategory
+                fin_titles_by_sub.setdefault(normalized_code, []).append(
+                    {"title": row.title, "value": float(row.total)}
+                )
+
+            for code in fin_titles_by_sub:
+                fin_titles_by_sub[code].sort(key=lambda item: str(item["title"]).lower())
 
         total_financial = sum(fin_by_sub.values())
         net_income = ebitda - total_financial
@@ -439,7 +555,7 @@ class DREService:
         net_margin_percent = DREService._safe_percent(net_income, gross_revenue)
 
         return {
-            "gross_revenue": gross_revenue,
+            "gross_revenue": faturamento_bruto_total,
             "faturamento_loja_virtual": faturamento_loja_virtual,
             "faturamento_marketplaces": faturamento_marketplaces,
             "taxes": taxes,
@@ -456,12 +572,14 @@ class DREService:
             "taxas_marketplace": taxas_marketplace,
             "frete": frete,
             "ads": ads,
+            "variable_defs": variable_defs,
             "contribution_margin": contribution_margin,
             "contribution_margin_percent": contribution_margin_percent,
             "fixed_by_sub": fixed_by_sub,
             "total_fixed": total_fixed,
             "ebitda": ebitda,
             "fin_by_sub": fin_by_sub,
+            "fin_titles_by_sub": fin_titles_by_sub,
             "cogs_defs": cogs_defs,
             "fixed_defs": fixed_defs,
             "financial_defs": financial_defs,
@@ -522,6 +640,17 @@ class DREService:
         for item in data["financial_defs"]:
             val = data["fin_by_sub"].get(item.code, 0.0)
             fin_items.append(DRELineItem(key=item.code, label=item.label, value=val, is_deduction=True, is_subitem=True, pct_gross=_pct(val, gross)))
+            for title_item in data.get("fin_titles_by_sub", {}).get(item.code, []):
+                fin_items.append(
+                    DRELineItem(
+                        key=f"{item.code}:{title_item['title']}",
+                        label=f"- {title_item['title']}",
+                        value=float(title_item["value"]),
+                        is_deduction=True,
+                        is_subitem=True,
+                        pct_gross=_pct(float(title_item["value"]), gross),
+                    )
+                )
         fin_items.append(DRELineItem(key="lucro_liquido", label="(=) LUCRO LIQUIDO DO EXERCICIO", value=data["net_income"], is_result=True, pct_gross=_pct(data["net_income"], gross)))
         fin_items.append(DRELineItem(key="margem_liquida_real", label="% Margem Liquida Real", value=data["net_margin_percent"], display_mode="percent"))
 
@@ -541,8 +670,9 @@ class DREService:
         year: int,
         month: int,
         taxes_mode: str = "auto",
+        exclude_air_fryer: bool = False,
     ) -> DREResponse:
-        data = await cls._compute_single(session, company_id, year, month, taxes_mode)
+        data = await cls._compute_single(session, company_id, year, month, taxes_mode, exclude_air_fryer)
         gross = data["gross_revenue"]
         blocks = cls._build_blocks(data, gross)
 
@@ -569,11 +699,12 @@ class DREService:
         month_start: int,
         month_end: int,
         taxes_mode: str = "auto",
+        exclude_air_fryer: bool = False,
     ) -> DREComparativeResponse:
         months = list(range(month_start, month_end + 1))
         all_data: List[Dict] = []
         for month in months:
-            all_data.append(await cls._compute_single(session, company_id, year, month, taxes_mode))
+            all_data.append(await cls._compute_single(session, company_id, year, month, taxes_mode, exclude_air_fryer))
 
         period_labels = [f"{MONTH_NAMES_PT[month]} {year}" for month in months]
 

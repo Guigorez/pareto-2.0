@@ -49,3 +49,31 @@ class InventoryHistory(SQLModel, table=True):
     total_items_count: int
     
     synced_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class ProductProfile(SQLModel, table=True):
+    """
+    Enriched product profile maintained by Pareto.
+    Keeps commercial metadata that does not exist reliably in the ERP source.
+    """
+
+    __tablename__ = "product_profiles"
+    __table_args__ = (
+        UniqueConstraint("company_id", "product_sku", name="uq_product_profiles_company_sku"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    product_sku: str = Field(index=True)
+
+    display_name: Optional[str] = Field(default=None)
+    image_url: Optional[str] = Field(default=None)
+    weight_kg: Optional[float] = Field(default=None)
+    height_cm: Optional[float] = Field(default=None)
+    width_cm: Optional[float] = Field(default=None)
+    length_cm: Optional[float] = Field(default=None)
+    notes: Optional[str] = Field(default=None)
+
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
