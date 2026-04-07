@@ -1,0 +1,130 @@
+from datetime import datetime
+from typing import List, Optional
+
+from sqlalchemy import func
+from sqlmodel import Session, select
+
+from app.modules.inventory.models import Inventory, ProductProfile
+from app.modules.inventory.schemas import (
+    ProductProfileCatalogItem,
+    ProductProfileUpsert,
+)
+from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
+
+
+class ProductProfileService:
+    @staticmethod
+    def list_catalog(
+        session: Session,
+        company_id: int,
+        search: Optional[str] = None,
+        limit: int = 300,
+    ) -> List[ProductProfileCatalogItem]:
+        inventory_rows = session.execute(
+            select(Inventory)
+            .where(Inventory.company_id == company_id)
+            .order_by(Inventory.product_name.asc())
+            .limit(limit)
+        ).scalars().all()
+
+        profiles = session.execute(
+            select(ProductProfile).where(ProductProfile.company_id == company_id)
+        ).scalars().all()
+        groups = session.execute(
+            select(AdsProductGroup).where(
+                AdsProductGroup.company_id == company_id,
+                AdsProductGroup.status == "active",
+            )
+        ).scalars().all()
+        group_items = session.execute(
+            select(AdsProductGroupItem).where(AdsProductGroupItem.company_id == company_id)
+        ).scalars().all()
+
+        profiles_by_sku = {profile.product_sku.strip(): profile for profile in profiles}
+        groups_by_id = {group.id: group for group in groups if group.id is not None}
+        group_by_sku = {
+            item.product_sku.strip(): groups_by_id.get(item.group_id)
+            for item in group_items
+            if item.product_sku
+        }
+
+        search_term = (search or "").strip().lower()
+        catalog: List[ProductProfileCatalogItem] = []
+        for row in inventory_rows:
+            sku = (row.sku or "").strip()
+            if not sku:
+                continue
+
+            profile = profiles_by_sku.get(sku)
+            group = group_by_sku.get(sku)
+            erp_name = row.product_name.strip()
+            display_name = profile.display_name if profile and profile.display_name else None
+
+            if search_term:
+                haystacks = [
+                    sku.lower(),
+                    erp_name.lower(),
+                    (display_name or "").lower(),
+                    ((group.name if group else "") or "").lower(),
+                ]
+                if not any(search_term in value for value in haystacks if value):
+                    continue
+
+            catalog.append(
+                ProductProfileCatalogItem(
+                    product_sku=sku,
+                    erp_name=erp_name,
+                    display_name=display_name,
+                    image_url=profile.image_url if profile else None,
+                    weight_kg=profile.weight_kg if profile else None,
+                    height_cm=profile.height_cm if profile else None,
+                    width_cm=profile.width_cm if profile else None,
+                    length_cm=profile.length_cm if profile else None,
+                    notes=profile.notes if profile else None,
+                    quantity=row.quantity,
+                    reserved=row.reserved,
+                    cost_price=row.cost_price,
+                    product_group_id=group.id if group else None,
+                    product_group_name=group.name if group else None,
+                    product_group_code=group.code if group else None,
+                )
+            )
+
+        return catalog
+
+    @staticmethod
+    def get_profile(session: Session, company_id: int, product_sku: str) -> Optional[ProductProfile]:
+        clean_sku = product_sku.strip()
+        return session.execute(
+            select(ProductProfile).where(
+                ProductProfile.company_id == company_id,
+                func.trim(ProductProfile.product_sku) == clean_sku,
+            )
+        ).scalar_one_or_none()
+
+    @staticmethod
+    def upsert_profile(
+        session: Session,
+        company_id: int,
+        product_sku: str,
+        payload: ProductProfileUpsert,
+    ) -> ProductProfile:
+        clean_sku = product_sku.strip()
+        profile = ProductProfileService.get_profile(session, company_id, clean_sku)
+
+        if not profile:
+            profile = ProductProfile(company_id=company_id, product_sku=clean_sku)
+
+        profile.display_name = payload.display_name.strip() if payload.display_name else None
+        profile.image_url = payload.image_url.strip() if payload.image_url else None
+        profile.weight_kg = payload.weight_kg
+        profile.height_cm = payload.height_cm
+        profile.width_cm = payload.width_cm
+        profile.length_cm = payload.length_cm
+        profile.notes = payload.notes.strip() if payload.notes else None
+        profile.updated_at = datetime.utcnow()
+
+        session.add(profile)
+        session.commit()
+        session.refresh(profile)
+        return profile

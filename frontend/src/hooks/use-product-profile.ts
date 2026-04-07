@@ -1,0 +1,165 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import api from '@/services/api'
+
+export interface ProductGroup {
+    id: number
+    code: string
+    name: string
+    channel: string
+    marketplace?: string | null
+    allocation_rule: 'equal_split' | 'by_revenue' | 'by_orders' | 'by_units' | 'manual_weight'
+    status: string
+    notes?: string | null
+    created_at: string
+    updated_at: string
+}
+
+export interface ProductGroupItem {
+    id: number
+    group_id: number
+    product_sku: string
+    allocation_weight?: number | null
+    is_primary: boolean
+    created_at: string
+    updated_at: string
+}
+
+export interface ProductProfileCatalogItem {
+    product_sku: string
+    erp_name: string
+    display_name?: string | null
+    image_url?: string | null
+    weight_kg?: number | null
+    height_cm?: number | null
+    width_cm?: number | null
+    length_cm?: number | null
+    notes?: string | null
+    quantity: number
+    reserved: number
+    cost_price: number
+    product_group_id?: number | null
+    product_group_name?: string | null
+    product_group_code?: string | null
+}
+
+export interface ProductProfilePayload {
+    display_name?: string | null
+    image_url?: string | null
+    weight_kg?: number | null
+    height_cm?: number | null
+    width_cm?: number | null
+    length_cm?: number | null
+    notes?: string | null
+}
+
+export function useProductProfileCatalog(search?: string) {
+    const params = new URLSearchParams()
+    if (search?.trim()) params.append('search', search.trim())
+    params.append('limit', '500')
+
+    return useQuery({
+        queryKey: ['product-profile-catalog', search],
+        queryFn: async () => {
+            const { data } = await api.get<ProductProfileCatalogItem[]>(`/inventory/product-profiles/catalog?${params.toString()}`)
+            return data
+        },
+    })
+}
+
+export function useProductGroups() {
+    return useQuery({
+        queryKey: ['product-groups'],
+        queryFn: async () => {
+            const { data } = await api.get<ProductGroup[]>('/inventory/product-groups')
+            return data
+        },
+    })
+}
+
+export function useProductGroupItems(groupId?: number | null) {
+    return useQuery({
+        queryKey: ['product-group-items', groupId],
+        enabled: Boolean(groupId),
+        queryFn: async () => {
+            const { data } = await api.get<ProductGroupItem[]>(`/inventory/product-groups/${groupId}/items`)
+            return data
+        },
+    })
+}
+
+export function useUpsertProductProfile() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { productSku: string; payload: ProductProfilePayload }) => {
+            const { data } = await api.put(`/inventory/product-profiles/${params.productSku}`, params.payload)
+            return data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+        },
+    })
+}
+
+export function useCreateProductGroup() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (payload: { code: string; name: string; channel?: string; allocation_rule?: ProductGroup['allocation_rule']; status?: string }) => {
+            const { data } = await api.post<ProductGroup>('/inventory/product-groups', payload)
+            return data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['product-groups'] })
+        },
+    })
+}
+
+export function useAddProductGroupItem() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { groupId: number; payload: { product_sku: string; is_primary?: boolean; allocation_weight?: number | null } }) => {
+            const { data } = await api.post<ProductGroupItem>(`/inventory/product-groups/${params.groupId}/items`, params.payload)
+            return data
+        },
+        onSuccess: (_data, variables) => {
+            queryClient.invalidateQueries({ queryKey: ['product-group-items', variables.groupId] })
+            queryClient.invalidateQueries({ queryKey: ['product-groups'] })
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+        },
+    })
+}
+
+export function useUpdateProductGroupItem() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { groupId: number; itemId: number; payload: { is_primary?: boolean; allocation_weight?: number | null } }) => {
+            const { data } = await api.patch<ProductGroupItem>(`/inventory/product-groups/items/${params.itemId}`, params.payload)
+            return data
+        },
+        onSuccess: (_data, variables) => {
+            queryClient.invalidateQueries({ queryKey: ['product-group-items', variables.groupId] })
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+        },
+    })
+}
+
+export function useDeleteProductGroupItem() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { groupId: number; itemId: number }) => {
+            await api.delete(`/inventory/product-groups/items/${params.itemId}`)
+        },
+        onSuccess: (_data, variables) => {
+            queryClient.invalidateQueries({ queryKey: ['product-group-items', variables.groupId] })
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+        },
+    })
+}
