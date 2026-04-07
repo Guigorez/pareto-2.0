@@ -5,8 +5,7 @@ import { GeneralSettings } from '@/components/modules/config/GeneralSettings'
 import { DataModelsSettings } from '@/components/modules/config/DataModelsSettings'
 import { ModuleSettings } from '@/components/modules/config/ModuleSettings'
 import { ProfileSettings } from '@/components/modules/config/ProfileSettings'
-import { MembersSettings } from '@/components/modules/config/MembersSettings'
-import { RolesSettings } from '@/components/modules/config/RolesSettings'
+import { UsersAndTeamsSettings } from '@/components/modules/config/UsersAndTeamsSettings'
 import { ImportacaoSettings } from '@/components/modules/config/ImportacaoSettings'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -37,8 +36,7 @@ export default function SettingsPage() {
       title: "SISTEMA E DADOS",
       items: [
         { id: 'data-models', label: 'Modelos de Dados' },
-        { id: 'members', label: 'Membros da Equipe' },
-        { id: 'roles', label: 'Regras e Permissões' }
+        { id: 'users-teams', label: 'Usuários e Equipes' }
       ]
     }
   ]
@@ -59,8 +57,7 @@ export default function SettingsPage() {
       case 'importacao': return <ImportacaoSettings />
       case 'data-models': return <DataModelsSettings />
       case 'modules': return <ModuleSettings />
-      case 'members': return <MembersSettings />
-      case 'roles': return <RolesSettings />
+      case 'users-teams': return <UsersAndTeamsSettings />
       default: return <ProfileSettings />
     }
   }

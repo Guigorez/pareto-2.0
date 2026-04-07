@@ -98,7 +98,6 @@ export function MonthSection({
                                 <TableHead className="w-[160px] py-4 font-bold text-[10px] uppercase tracking-widest text-slate-600 dark:text-slate-400">Categoria</TableHead>
                                 <TableHead className="w-[140px] py-4 font-bold text-[10px] uppercase tracking-widest text-slate-600 dark:text-slate-400 text-right">Valor</TableHead>
                                 <TableHead className="w-[100px] py-4 font-bold text-[10px] uppercase tracking-widest text-slate-600 dark:text-slate-400">Status</TableHead>
-                                <TableHead className="w-[120px] py-4 font-bold text-[10px] uppercase tracking-widest text-slate-600 dark:text-slate-400 text-center">Ações</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -108,11 +107,7 @@ export function MonthSection({
                                     posting={posting}
                                     isSelected={selectedIds.has(posting.id)}
                                     onToggleSelect={onToggleSelectOne}
-                                    onMarkAsPaid={onMarkAsPaid}
-                                    onDelete={onDelete}
-                                    onEdit={onEdit}
                                     onSelect={onSelect}
-                                    onCopyWhatsApp={onCopyWhatsApp}
                                     getStatus={getStatus}
                                 />
                             ))}

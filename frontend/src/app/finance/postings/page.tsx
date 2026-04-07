@@ -154,9 +154,10 @@ export default function FinancePostingsPage() {
                             variant="default"
                             size="sm"
                             onClick={() => {
+                                setIsCreateOpen(true);
                                 const params = new URLSearchParams(searchParams.toString());
                                 params.set("create", "true");
-                                router.push(`${window.location.pathname}?${params.toString()}`);
+                                router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
                             }}
                             className="h-10 bg-[#1e2952] hover:bg-slate-800 text-white gap-2 font-bold px-4"
                         >

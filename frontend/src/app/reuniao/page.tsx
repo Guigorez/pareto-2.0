@@ -353,25 +353,23 @@ export default function ReuniaoPage() {
             exclude_air_fryer: excludeAirFryer,
           },
         }),
-        excludeAirFryer
-          ? Promise.reject(new Error("DRE disabled for AnimoShop exclusion mode"))
-          : api.get("/finance/dre", {
-              params: {
-                year: selectedDate.getFullYear(),
-                month: selectedMonthNumber,
-                taxes_mode: "auto",
-              },
-            }),
-        excludeAirFryer
-          ? Promise.reject(new Error("DRE comparative disabled for AnimoShop exclusion mode"))
-          : api.get("/finance/dre/comparative", {
-              params: {
-                year: selectedDate.getFullYear(),
-                month_start: dreMonthStart,
-                month_end: selectedMonthNumber,
-                taxes_mode: "auto",
-              },
-            }),
+        api.get("/finance/dre", {
+          params: {
+            year: selectedDate.getFullYear(),
+            month: selectedMonthNumber,
+            taxes_mode: "actual",
+            exclude_air_fryer: excludeAirFryer,
+          },
+        }),
+        api.get("/finance/dre/comparative", {
+          params: {
+            year: selectedDate.getFullYear(),
+            month_start: dreMonthStart,
+            month_end: selectedMonthNumber,
+            taxes_mode: "actual",
+            exclude_air_fryer: excludeAirFryer,
+          },
+        }),
         excludeAirFryer
           ? Promise.resolve({
               data: {
@@ -944,7 +942,9 @@ export default function ReuniaoPage() {
       ? filteredRevenueFromGender
       : genderChannelFilter !== "all"
         ? filteredRevenueFromSales
-        : data?.salesDashboard?.kpis?.total_revenue ?? 0;
+        : Number(data?.dre?.gross_revenue ?? 0) > 0
+          ? Number(data?.dre?.gross_revenue ?? 0)
+          : data?.salesDashboard?.kpis?.total_revenue ?? 0;
   const kpiOrders =
     genderChannelFilter !== "all"
       ? filteredSalesCurrent.length
@@ -960,7 +960,7 @@ export default function ReuniaoPage() {
     [filteredMarginAnalysis],
   );
   const displayedContributionMargin =
-    Number(data?.dre?.contribution_margin ?? 0) !== 0
+    !data?.dreUnavailable
       ? Number(data?.dre?.contribution_margin ?? 0)
       : productContributionMargin;
 
