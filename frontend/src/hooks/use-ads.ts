@@ -3,6 +3,7 @@ import api from '@/services/api'
 
 export interface AdSpendEntry {
     id?: number
+    ads_group_id?: number | null
     product_sku: string
     channel: string
     spend_date: string
@@ -49,24 +50,113 @@ export interface AdSpendDailyGrid {
 }
 
 export interface AdSpendWeeklyGrid {
+    ads_group_id?: number | null
+    group_code?: string | null
+    member_skus: string[]
     product_sku: string
     product_name?: string
     channel: string
     week_start_date: string
     weekly_budget: number
     weekly_spent: number
+    weekly_acos?: number
+    weekly_tacos?: number
     total_orders_with_ads: number
     total_orders: number
     days: AdSpendDailyGrid[]
 }
 
 export interface AdSpendWeeklyCreate {
+    ads_group_id?: number | null
     product_sku: string
     channel: string
     week_start_date: string
     weekly_budget: number
     orders_with_ads?: number
     total_orders?: number
+}
+
+export interface AdsDailySnapshot {
+    id: number
+    snapshot_date: string
+    product_sku: string
+    channel: string
+    marketplace?: string | null
+    budget_amount: number
+    spent_amount: number
+    gross_orders: number
+    gross_orders_with_ads: number
+    gross_revenue: number
+    valid_orders: number
+    valid_orders_with_ads: number
+    valid_revenue: number
+    cancelled_orders: number
+    cancelled_revenue: number
+    acos_gross?: number | null
+    acos_valid?: number | null
+    tacos_gross?: number | null
+    tacos_valid?: number | null
+    safety_buffer_percent: number
+    acos_adjusted?: number | null
+    tacos_adjusted?: number | null
+    status: 'partial' | 'reprocessed' | 'closed'
+    calc_version: number
+    last_reprocessed_at?: string | null
+    created_at: string
+    updated_at: string
+}
+
+export interface AdsSafetyProfile {
+    id: number
+    product_sku: string
+    channel: string
+    marketplace?: string | null
+    window_days: number
+    cancel_rate_orders: number
+    cancel_rate_revenue: number
+    suggested_buffer_percent: number
+    last_calculated_at: string
+    created_at: string
+    updated_at: string
+}
+
+export interface AdsProductGroup {
+    id: number
+    code: string
+    name: string
+    channel: string
+    marketplace?: string | null
+    allocation_rule: 'equal_split' | 'by_revenue' | 'by_orders' | 'by_units' | 'manual_weight'
+    status: string
+    notes?: string | null
+    created_at: string
+    updated_at: string
+}
+
+export interface AdsProductGroupItem {
+    id: number
+    group_id: number
+    product_sku: string
+    allocation_weight?: number | null
+    is_primary: boolean
+    created_at: string
+    updated_at: string
+}
+
+export interface CreateAdsProductGroupPayload {
+    code: string
+    name: string
+    channel?: string
+    marketplace?: string | null
+    allocation_rule?: 'equal_split' | 'by_revenue' | 'by_orders' | 'by_units' | 'manual_weight'
+    status?: string
+    notes?: string | null
+}
+
+export interface CreateAdsProductGroupItemPayload {
+    product_sku: string
+    allocation_weight?: number | null
+    is_primary?: boolean
 }
 
 interface AdsFilters {
@@ -120,6 +210,169 @@ export function useAdsByProduct(filters: { start_date?: string; end_date?: strin
     })
 }
 
+export function useAdsDailySnapshots(filters: AdsFilters & { refresh?: boolean } = {}) {
+    const params = new URLSearchParams()
+    if (filters.start_date) params.append('start_date', filters.start_date)
+    if (filters.end_date) params.append('end_date', filters.end_date)
+    if (filters.product_sku) params.append('product_sku', filters.product_sku)
+    if (filters.channel) params.append('channel', filters.channel)
+    if (filters.refresh) params.append('refresh', 'true')
+
+    return useQuery({
+        queryKey: ['ads-daily-snapshots', filters],
+        queryFn: async () => {
+            const { data } = await api.get<AdsDailySnapshot[]>(`/ads/snapshots/daily?${params.toString()}`)
+            return data
+        },
+    })
+}
+
+export function useAdsGroups(filters: { channel?: string; status?: string } = {}) {
+    const params = new URLSearchParams()
+    if (filters.channel) params.append('channel', filters.channel)
+    if (filters.status) params.append('status', filters.status)
+
+    return useQuery({
+        queryKey: ['ads-groups', filters],
+        queryFn: async () => {
+            const query = params.toString()
+            const { data } = await api.get<AdsProductGroup[]>(`/ads/groups${query ? `?${query}` : ''}`)
+            return data
+        },
+    })
+}
+
+export function useAdsGroupItems(groupId?: number | null) {
+    return useQuery({
+        queryKey: ['ads-group-items', groupId],
+        enabled: Boolean(groupId),
+        queryFn: async () => {
+            const { data } = await api.get<AdsProductGroupItem[]>(`/ads/groups/${groupId}/items`)
+            return data
+        },
+    })
+}
+
+export function useCreateAdsGroup() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (payload: CreateAdsProductGroupPayload) => {
+            const { data } = await api.post<AdsProductGroup>('/ads/groups', payload)
+            return data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['ads-groups'] })
+        },
+    })
+}
+
+export function useAddAdsGroupItem() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { groupId: number; payload: CreateAdsProductGroupItemPayload }) => {
+            const { data } = await api.post<AdsProductGroupItem>(`/ads/groups/${params.groupId}/items`, params.payload)
+            return data
+        },
+        onSuccess: (_data, variables) => {
+            queryClient.invalidateQueries({ queryKey: ['ads-group-items', variables.groupId] })
+            queryClient.invalidateQueries({ queryKey: ['ads-groups'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+        },
+    })
+}
+
+export function useUpdateAdsGroupItem() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { itemId: number; groupId: number; payload: Partial<CreateAdsProductGroupItemPayload> }) => {
+            const { data } = await api.patch<AdsProductGroupItem>(`/ads/groups/items/${params.itemId}`, params.payload)
+            return data
+        },
+        onSuccess: (_data, variables) => {
+            queryClient.invalidateQueries({ queryKey: ['ads-group-items', variables.groupId] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+        },
+    })
+}
+
+export function useDeleteAdsGroupItem() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { itemId: number; groupId: number }) => {
+            await api.delete(`/ads/groups/items/${params.itemId}`)
+        },
+        onSuccess: (_data, variables) => {
+            queryClient.invalidateQueries({ queryKey: ['ads-group-items', variables.groupId] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+        },
+    })
+}
+
+export function useAdsSafetyProfiles(filters: { window_days?: number; product_sku?: string; channel?: string; refresh?: boolean; end_date?: string } = {}) {
+    const params = new URLSearchParams()
+    if (filters.window_days) params.append('window_days', String(filters.window_days))
+    if (filters.product_sku) params.append('product_sku', filters.product_sku)
+    if (filters.channel) params.append('channel', filters.channel)
+    if (filters.refresh) params.append('refresh', 'true')
+    if (filters.end_date) params.append('end_date', filters.end_date)
+
+    return useQuery({
+        queryKey: ['ads-safety-profiles', filters],
+        queryFn: async () => {
+            const { data } = await api.get<AdsSafetyProfile[]>(`/ads/safety-profile?${params.toString()}`)
+            return data
+        },
+    })
+}
+
+export function useReprocessAdsSnapshots() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { start_date: string; end_date: string; product_sku?: string; channel?: string }) => {
+            const query = new URLSearchParams()
+            query.append('start_date', params.start_date)
+            query.append('end_date', params.end_date)
+            if (params.product_sku) query.append('product_sku', params.product_sku)
+            if (params.channel) query.append('channel', params.channel)
+
+            const { data } = await api.post<AdsDailySnapshot[]>(`/ads/reprocess/range?${query.toString()}`)
+            return data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-dashboard'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-by-product'] })
+        },
+    })
+}
+
+export function useRebuildAdsSafetyProfiles() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { end_date?: string; window_days?: number; product_sku?: string; channel?: string }) => {
+            const query = new URLSearchParams()
+            if (params.end_date) query.append('end_date', params.end_date)
+            if (params.window_days) query.append('window_days', String(params.window_days))
+            if (params.product_sku) query.append('product_sku', params.product_sku)
+            if (params.channel) query.append('channel', params.channel)
+
+            const { data } = await api.post<AdsSafetyProfile[]>(`/ads/safety-profile/rebuild?${query.toString()}`)
+            return data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
+        },
+    })
+}
+
 export function useUpsertAdsSpend() {
     const queryClient = useQueryClient()
 
@@ -133,6 +386,8 @@ export function useUpsertAdsSpend() {
             queryClient.invalidateQueries({ queryKey: ['ads-dashboard'] })
             queryClient.invalidateQueries({ queryKey: ['ads-by-product'] })
             queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
         },
     })
 }
@@ -149,6 +404,8 @@ export function useDeleteAdSpend() {
             queryClient.invalidateQueries({ queryKey: ['ads-dashboard'] })
             queryClient.invalidateQueries({ queryKey: ['ads-by-product'] })
             queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
         },
     })
 }
@@ -178,6 +435,8 @@ export function useUpsertAdsWeekly() {
             queryClient.invalidateQueries({ queryKey: ['ads-dashboard'] })
             queryClient.invalidateQueries({ queryKey: ['ads-by-product'] })
             queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
         },
     })
 }
@@ -186,12 +445,13 @@ export function useDeleteAdsWeekly() {
     const queryClient = useQueryClient()
 
     return useMutation({
-        mutationFn: async (params: { product_sku: string; channel: string; week_start_date: string }) => {
-            const cleanParams = {
-                ...params,
+        mutationFn: async (params: { product_sku: string; channel: string; week_start_date: string; ads_group_id?: number | null }) => {
+            const query = new URLSearchParams({
                 product_sku: params.product_sku.trim(),
-            }
-            const query = new URLSearchParams(cleanParams).toString()
+                channel: params.channel,
+                week_start_date: params.week_start_date,
+            })
+            if (params.ads_group_id) query.append('ads_group_id', String(params.ads_group_id))
             await api.delete(`/ads/spend/weekly?${query}`)
         },
         onSuccess: () => {
@@ -199,6 +459,8 @@ export function useDeleteAdsWeekly() {
             queryClient.invalidateQueries({ queryKey: ['ads-dashboard'] })
             queryClient.invalidateQueries({ queryKey: ['ads-by-product'] })
             queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
         },
     })
 }

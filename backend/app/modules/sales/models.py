@@ -160,6 +160,7 @@ class AdSpend(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     company_id: int = Field(index=True)
+    ads_group_id: Optional[int] = Field(default=None, foreign_key="ads_product_groups.id", index=True)
     product_sku: str = Field(index=True)
     channel: str = Field(index=True)
     spend_date: date = Field(index=True)
@@ -169,7 +170,190 @@ class AdSpend(SQLModel, table=True):
     spent: float = Field(default=0.0)
     orders_with_ads: int = Field(default=0)
     total_orders: int = Field(default=0)
+    ads_consolidated_at: Optional[datetime] = Field(default=None)
     
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class AdsPlan(SQLModel, table=True):
+    __tablename__ = "ads_plans"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id",
+            "product_sku",
+            "channel",
+            "period_type",
+            "period_start",
+            name="uq_ads_plans_company_sku_channel_period",
+        ),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    ads_group_id: Optional[int] = Field(default=None, foreign_key="ads_product_groups.id", index=True)
+    product_sku: str = Field(index=True)
+    channel: str = Field(default="GLOBAL", index=True)
+    marketplace: Optional[str] = Field(default=None, index=True)
+    period_type: str = Field(default="weekly", index=True)
+    period_start: date = Field(index=True)
+    period_end: date = Field(index=True)
+    budget_amount: float = Field(default=0.0)
+    target_acos: Optional[float] = Field(default=None)
+    target_tacos: Optional[float] = Field(default=None)
+    status: str = Field(default="active", index=True)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class AdsDailySnapshot(SQLModel, table=True):
+    __tablename__ = "ads_daily_snapshots"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id",
+            "snapshot_date",
+            "product_sku",
+            "channel",
+            name="uq_ads_snapshot_company_date_sku_channel",
+        ),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    snapshot_date: date = Field(index=True)
+    ads_group_id: Optional[int] = Field(default=None, foreign_key="ads_product_groups.id", index=True)
+    product_sku: str = Field(index=True)
+    channel: str = Field(default="GLOBAL", index=True)
+    marketplace: Optional[str] = Field(default=None, index=True)
+
+    budget_amount: float = Field(default=0.0)
+    spent_amount: float = Field(default=0.0)
+
+    gross_orders: int = Field(default=0)
+    gross_orders_with_ads: int = Field(default=0)
+    gross_revenue: float = Field(default=0.0)
+
+    valid_orders: int = Field(default=0)
+    valid_orders_with_ads: int = Field(default=0)
+    valid_revenue: float = Field(default=0.0)
+
+    cancelled_orders: int = Field(default=0)
+    cancelled_revenue: float = Field(default=0.0)
+
+    acos_gross: Optional[float] = Field(default=None)
+    acos_valid: Optional[float] = Field(default=None)
+    tacos_gross: Optional[float] = Field(default=None)
+    tacos_valid: Optional[float] = Field(default=None)
+
+    safety_buffer_percent: float = Field(default=0.0)
+    acos_adjusted: Optional[float] = Field(default=None)
+    tacos_adjusted: Optional[float] = Field(default=None)
+
+    status: str = Field(default="partial", index=True)
+    calc_version: int = Field(default=1)
+    last_reprocessed_at: Optional[datetime] = Field(default=None)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class AdsAllocationAudit(SQLModel, table=True):
+    __tablename__ = "ads_allocation_audit"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id",
+            "snapshot_date",
+            "product_sku",
+            "sale_id",
+            name="uq_ads_allocation_company_date_sku_sale",
+        ),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    snapshot_date: date = Field(index=True)
+    ads_group_id: Optional[int] = Field(default=None, foreign_key="ads_product_groups.id", index=True)
+    product_sku: str = Field(index=True)
+    sale_id: int = Field(foreign_key="sales.id", index=True)
+    allocation_method: str = Field(default="uniform")
+    allocated_ads_cost: float = Field(default=0.0)
+    source_spent: float = Field(default=0.0)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class AdsSafetyProfile(SQLModel, table=True):
+    __tablename__ = "ads_safety_profile"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id",
+            "product_sku",
+            "channel",
+            "window_days",
+            name="uq_ads_safety_company_sku_channel_window",
+        ),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    ads_group_id: Optional[int] = Field(default=None, foreign_key="ads_product_groups.id", index=True)
+    product_sku: str = Field(index=True)
+    channel: str = Field(default="GLOBAL", index=True)
+    marketplace: Optional[str] = Field(default=None, index=True)
+    window_days: int = Field(default=90, index=True)
+    cancel_rate_orders: float = Field(default=0.0)
+    cancel_rate_revenue: float = Field(default=0.0)
+    suggested_buffer_percent: float = Field(default=0.0)
+    last_calculated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class AdsProductGroup(SQLModel, table=True):
+    __tablename__ = "ads_product_groups"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id",
+            "code",
+            "channel",
+            name="uq_ads_product_groups_company_code_channel",
+        ),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    code: str = Field(index=True)
+    name: str
+    channel: str = Field(default="GLOBAL", index=True)
+    marketplace: Optional[str] = Field(default=None, index=True)
+    allocation_rule: str = Field(default="equal_split", index=True)
+    status: str = Field(default="active", index=True)
+    notes: Optional[str] = Field(default=None)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class AdsProductGroupItem(SQLModel, table=True):
+    __tablename__ = "ads_product_group_items"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id",
+            "group_id",
+            "product_sku",
+            name="uq_ads_product_group_items_company_group_sku",
+        ),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    group_id: int = Field(foreign_key="ads_product_groups.id", index=True)
+    product_sku: str = Field(index=True)
+    allocation_weight: Optional[float] = Field(default=None)
+    is_primary: bool = Field(default=False)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
