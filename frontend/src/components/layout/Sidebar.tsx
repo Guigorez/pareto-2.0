@@ -9,6 +9,7 @@ import {
   Headphones,
   LayoutGrid,
   LogOut,
+  Megaphone,
   Network,
   PanelLeft,
   Settings,
@@ -56,6 +57,8 @@ const baseNavGroups = [
     category: "Operacao",
     items: [
       { label: "Vendas", href: "/sales", icon: ShoppingBag },
+      { label: "Perfil do Produto", href: "/sales/products", icon: Package },
+      { label: "Anúncios (ADS)", href: "/sales/ads", icon: Megaphone },
     ],
   },
   {
@@ -103,7 +106,9 @@ const BETA_ALLOWED_ROUTES = [
   "/reuniao",
   "/tasks",
   "/settings",
-  "/help"
+  "/help",
+  "/sales/ads",
+  "/sales/products"
 ];
 
 const navGroups = IS_BETA

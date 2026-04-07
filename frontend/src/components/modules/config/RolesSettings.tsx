@@ -147,9 +147,12 @@ export function RolesSettings() {
     }
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-slate-900">Funções e Permissões</h2>
-                <Button onClick={() => setIsCreating(true)} className="gap-2" size="sm" disabled={isCreating}>
+            <div className="flex items-center justify-between mb-8">
+                <div>
+                    <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Funções e Permissões</h2>
+                    <p className="text-sm text-slate-500 mt-1">Configure o nível de acesso e controle para proteger os recursos do sistema.</p>
+                </div>
+                <Button onClick={() => setIsCreating(true)} className="gap-2" disabled={isCreating}>
                     <Plus className="h-4 w-4" />
                     Nova Função
                 </Button>

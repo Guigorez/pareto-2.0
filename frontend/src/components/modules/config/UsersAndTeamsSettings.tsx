@@ -1,0 +1,47 @@
+'use client'
+
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { MembersSettings } from './MembersSettings'
+import { RolesSettings } from './RolesSettings'
+import { TeamsSettings } from './TeamsSettings'
+
+export function UsersAndTeamsSettings() {
+    return (
+        <Tabs defaultValue="teams" className="w-full">
+            <div className="flex justify-start mb-8">
+                <TabsList className="bg-slate-100/60 p-1 h-11 rounded-[10px] border border-slate-200/60">
+                    <TabsTrigger 
+                        value="users" 
+                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 data-[state=active]:bg-white data-[state=active]:text-indigo-950 data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
+                    >
+                        Todos os Usuários
+                    </TabsTrigger>
+                    <TabsTrigger 
+                        value="teams" 
+                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 data-[state=active]:bg-white data-[state=active]:text-indigo-950 data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
+                    >
+                        Equipes
+                    </TabsTrigger>
+                    <TabsTrigger 
+                        value="roles" 
+                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 data-[state=active]:bg-white data-[state=active]:text-indigo-950 data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
+                    >
+                        Regras e Permissões
+                    </TabsTrigger>
+                </TabsList>
+            </div>
+
+            <TabsContent value="users" className="m-0 border-none p-0 outline-none animate-in fade-in duration-300">
+                <MembersSettings />
+            </TabsContent>
+            
+            <TabsContent value="teams" className="m-0 border-none p-0 outline-none animate-in fade-in duration-300">
+                <TeamsSettings />
+            </TabsContent>
+            
+            <TabsContent value="roles" className="m-0 border-none p-0 outline-none animate-in fade-in duration-300">
+                <RolesSettings />
+            </TabsContent>
+        </Tabs>
+    )
+}

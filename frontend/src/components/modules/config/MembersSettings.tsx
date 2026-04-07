@@ -76,8 +76,11 @@ export function MembersSettings() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-slate-900">Membros da Equipe</h2>
+            <div className="flex items-center justify-between mb-8">
+                <div>
+                    <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Membros da Equipe</h2>
+                    <p className="text-sm text-slate-500 mt-1">Gerencie os usuários ativos e seus níveis de acesso no espaço de trabalho.</p>
+                </div>
                 <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
                     <DialogTrigger asChild>
                         <Button className="gap-2">
