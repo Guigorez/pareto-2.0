@@ -14,6 +14,7 @@ const breadcrumbConfig = [
     { match: (pathname: string) => pathname.startsWith("/finance"), section: "Financeiro", page: "Operacao" },
     { match: (pathname: string) => pathname.startsWith("/tasks"), section: "Tarefas", page: "Workspace" },
     { match: (pathname: string) => pathname.startsWith("/settings"), section: "Configuracoes", page: "Gestao do sistema" },
+    { match: (pathname: string) => pathname.startsWith("/purchases"), section: "Compras", page: "Importacao" },
 ]
 
 const titleOverrides: Record<string, string> = {

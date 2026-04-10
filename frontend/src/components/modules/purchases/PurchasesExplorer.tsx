@@ -53,11 +53,12 @@ export function PurchasesExplorer({
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [sortBy, setSortBy] = useState<'date_desc' | 'name' | 'date_asc' | 'price_desc' | 'price_asc'>('date_desc');
     const [filters, setFilters] = useState<any>({
+        priceRange: [0, 1000000],
         phases: [],
         operation: '',
         supplier: '',
-        dateFrom: null,
-        dateTo: null
+        dateFrom: undefined,
+        dateTo: undefined
     });
 
     // Helper to extract operations from containers for filters
@@ -69,13 +70,21 @@ export function PurchasesExplorer({
                 const matchesSearch = (op.name?.toLowerCase().includes(search.toLowerCase()) || 
                                      op.description?.toLowerCase().includes(search.toLowerCase()));
                 
-                const matchesPhase = filters.phases.length === 0 || 
-                                   filters.phases.some((p: string) => op.status?.toLowerCase().includes(p.toLowerCase()));
-                
                 const matchesSupplier = !filters.supplier || 
                                        op.containers?.some(c => c.supplier?.toLowerCase().includes(filters.supplier.toLowerCase()));
 
-                return matchesSearch && matchesPhase && matchesSupplier;
+                const opStatus = op.status?.toLowerCase() || '';
+                const matchesPhase = filters.phases.length === 0 || 
+                                   filters.phases.some((p: string) => opStatus.includes(p.toLowerCase()));
+
+                const opTotalCost = op.containers?.reduce((acc, c) => acc + (c.final_total_cost || 0), 0) || 0;
+                const matchesPrice = opTotalCost >= filters.priceRange[0] && opTotalCost <= filters.priceRange[1];
+
+                const opDate = new Date(op.created_at);
+                const matchesDateFrom = !filters.dateFrom || opDate >= new Date(filters.dateFrom);
+                const matchesDateTo = !filters.dateTo || opDate <= new Date(filters.dateTo);
+
+                return matchesSearch && matchesPhase && matchesSupplier && matchesPrice && matchesDateFrom && matchesDateTo;
             })
             .sort((a, b) => {
                 if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '');
@@ -122,11 +131,12 @@ export function PurchasesExplorer({
                         onClick={() => {
                             setSearch('');
                             setFilters({
+                                priceRange: [0, 1000000],
                                 phases: [],
                                 operation: '',
                                 supplier: '',
-                                dateFrom: null,
-                                dateTo: null
+                                dateFrom: undefined,
+                                dateTo: undefined
                             });
                         }}
                         className="mt-2 text-blue-600 font-semibold"
