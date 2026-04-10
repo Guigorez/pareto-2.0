@@ -6,6 +6,10 @@ import { useState, useEffect } from 'react'
 import { useSidebar } from '@/providers/SidebarProvider'
 import { cn } from '@/lib/utils'
 import { CreateOperationDialog } from '@/components/modules/purchases/CreateOperationDialog'
+import { DateRangeFilter } from '@/components/common/DateRangeFilter'
+import { RotateCw } from 'lucide-react'
+import api from '@/services/api'
+import { toast } from 'sonner'
 
 export function SecondaryHeader() {
     const pathname = usePathname()
@@ -23,6 +27,7 @@ export function SecondaryHeader() {
 
     const isPurchases = pathname === '/purchases' || pathname === '/purchases/taxes'
     const isPurchasesPlanning = pathname.startsWith('/purchases/planning')
+    const isSales = pathname === '/sales'
     const isHome = pathname === '/home'
 
     // Shared layout wrapper for the secondary header to ensure Vercel-style integration
@@ -117,6 +122,30 @@ export function SecondaryHeader() {
                     open={isCreateOpOpen} 
                     onOpenChange={setIsCreateOpOpen} 
                 />
+            </HeaderContainer>
+        )
+    }
+
+    if (isSales) {
+        const activeTab = searchParams.get('tab') || 'operacao';
+        const SALES_TABS = [
+            { id: 'operacao', label: 'Operacional' },
+            { id: 'estrategia', label: 'Estratégico' },
+            { id: 'buyer', label: 'Perfil do Comprador' },
+        ];
+
+        return (
+            <HeaderContainer>
+                <div className="flex items-center h-full gap-2">
+                    {SALES_TABS.map((tab) => (
+                        <TabButton
+                            key={tab.id}
+                            label={tab.label}
+                            active={activeTab === tab.id}
+                            onClick={() => handleTabChange(tab.id)}
+                        />
+                    ))}
+                </div>
             </HeaderContainer>
         )
     }

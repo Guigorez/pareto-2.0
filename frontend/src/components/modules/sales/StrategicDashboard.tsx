@@ -2,7 +2,7 @@
 
 import { useSalesElasticity, useProductTrends } from "@/hooks/use-sales"
 import { useSearchParams } from "next/navigation"
-import { Loader2, Zap, BrainCircuit, Target, TrendingUp } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { PriceElasticityChart } from "./PriceElasticityChart"
 import { SKUTrends } from "./SKUTrends"
 import { MarginScatterPlot } from "./MarginScatterPlot"
@@ -44,7 +44,6 @@ export function StrategicDashboard() {
     if (isLoading) {
         return (
             <div className="flex flex-col h-[50vh] items-center justify-center gap-4">
-                <BrainCircuit className="h-10 w-10 text-blue-600 animate-pulse" />
                 <p className="text-sm font-medium text-slate-500 animate-pulse">Processando inteligência de mercado...</p>
             </div>
         )
@@ -55,12 +54,8 @@ export function StrategicDashboard() {
             {/* Header Insight Compacto */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Card className="bg-gradient-to-br from-blue-600 to-indigo-700 text-white border-none shadow-lg overflow-hidden relative">
-                    <div className="absolute top-0 right-0 p-4 opacity-10">
-                        <Zap className="w-20 h-20" />
-                    </div>
                     <CardContent className="p-6 relative z-10">
                         <div className="flex items-center gap-2 mb-2">
-                            <BrainCircuit className="w-4 h-4 text-blue-200" />
                             <span className="text-[10px] font-black uppercase tracking-wider text-blue-100">AI Recommendation</span>
                         </div>
                         <h4 className="text-sm font-bold leading-tight">
@@ -73,9 +68,6 @@ export function StrategicDashboard() {
                 </Card>
 
                 <Card className="bg-white dark:bg-slate-900 border-slate-100 shadow-sm flex items-center p-6 gap-4">
-                    <div className="h-12 w-12 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600">
-                        <Target className="w-6 h-6" />
-                    </div>
                     <div>
                         <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Foco do Período</p>
                         <p className="text-base font-black text-slate-800">Recuperação de Margem</p>
@@ -83,9 +75,6 @@ export function StrategicDashboard() {
                 </Card>
 
                 <Card className="bg-white dark:bg-slate-900 border-slate-100 shadow-sm flex items-center p-6 gap-4">
-                    <div className="h-12 w-12 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600">
-                        <TrendingUp className="w-6 h-6" />
-                    </div>
                     <div>
                         <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Market Context</p>
                         <p className="text-base font-black text-slate-800">Alta Elasticidade</p>
@@ -117,9 +106,6 @@ export function StrategicDashboard() {
                                     { title: "Renegociar Importação", desc: "Os 'Question Marks' têm alto volume mas margem baixa. O problema está no custo CIF, não no preço final.", icon: Target, color: "text-emerald-600" }
                                 ].map((step, idx) => (
                                     <div key={idx} className="flex gap-4 p-3 bg-white rounded-lg border border-slate-100 shadow-sm transition-all hover:translate-x-1 cursor-default">
-                                        <div className={cn("h-10 w-10 rounded-lg bg-slate-50 flex items-center justify-center flex-shrink-0", step.color)}>
-                                            <step.icon className="w-5 h-5" />
-                                        </div>
                                         <div>
                                             <h5 className="text-sm font-bold text-slate-800">{step.title}</h5>
                                             <p className="text-xs text-slate-500 leading-relaxed mt-0.5">{step.desc}</p>

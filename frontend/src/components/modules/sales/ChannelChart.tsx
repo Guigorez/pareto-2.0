@@ -3,7 +3,7 @@ import { ChannelPerformance } from "@/types/dashboard"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, LabelList } from "recharts"
-import { PieChart as PieIcon, BarChart3 as BarIcon, DollarSign, Package } from "lucide-react"
+import {  } from "lucide-react"
 
 interface ChannelChartProps {
     channels: ChannelPerformance[]
@@ -83,21 +83,21 @@ export function ChannelChart({ channels }: ChannelChartProps) {
                     <div className="flex bg-[#f1efea] dark:bg-slate-800/50 p-0.5 rounded-lg border border-slate-200/50 dark:border-slate-700">
                         <Button
                             variant="ghost"
-                            size="icon"
-                            className={`h-5 w-5 rounded-md transition-all ${metric === 'revenue' ? 'bg-white text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
+                            size="sm"
+                            className={`h-5 px-2 rounded-md transition-all text-[10px] font-bold ${metric === 'revenue' ? 'bg-white text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
                             onClick={() => setMetric('revenue')}
                             title="Faturamento"
                         >
-                            <DollarSign className="h-3 w-3" />
+                            R$
                         </Button>
                         <Button
                             variant="ghost"
-                            size="icon"
-                            className={`h-5 w-5 rounded-md transition-all ${metric === 'volume' ? 'bg-white text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+                            size="sm"
+                            className={`h-5 px-2 rounded-md transition-all text-[10px] font-bold ${metric === 'volume' ? 'bg-white text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
                             onClick={() => setMetric('volume')}
                             title="Volume"
                         >
-                            <Package className="h-3 w-3" />
+                            UN
                         </Button>
                     </div>
 
@@ -105,19 +105,19 @@ export function ChannelChart({ channels }: ChannelChartProps) {
                     <div className="flex bg-[#f1efea] dark:bg-slate-800/50 p-0.5 rounded-lg border border-slate-200/50 dark:border-slate-700">
                         <Button
                             variant="ghost"
-                            size="icon"
-                            className={`h-5 w-5 rounded-md transition-all ${viewMode === 'donut' ? 'bg-white text-slate-700' : 'text-slate-400 hover:text-slate-600'}`}
+                            size="sm"
+                            className={`h-5 px-2 rounded-md transition-all text-[10px] font-bold ${viewMode === 'donut' ? 'bg-white text-slate-700' : 'text-slate-400 hover:text-slate-600'}`}
                             onClick={() => setViewMode('donut')}
                         >
-                            <PieIcon className="h-3 w-3" />
+                            Donut
                         </Button>
                         <Button
                             variant="ghost"
-                            size="icon"
-                            className={`h-5 w-5 rounded-md transition-all ${viewMode === 'bar' ? 'bg-white text-slate-700' : 'text-slate-400 hover:text-slate-600'}`}
+                            size="sm"
+                            className={`h-5 px-2 rounded-md transition-all text-[10px] font-bold ${viewMode === 'bar' ? 'bg-white text-slate-700' : 'text-slate-400 hover:text-slate-600'}`}
                             onClick={() => setViewMode('bar')}
                         >
-                            <BarIcon className="h-3 w-3" />
+                            BARRAS
                         </Button>
                     </div>
                 </div>

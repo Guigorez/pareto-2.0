@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CalendarDays, TrendingUp, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 export function RetailCalendarWidget() {
     return (
@@ -10,7 +10,6 @@ export function RetailCalendarWidget() {
                 <div className="space-y-1">
                     <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                            <CalendarDays className="w-3.5 h-3.5" />
                             Visão do Dia
                         </span>
                         <Badge variant="secondary" className="h-5 text-[10px] px-1.5 bg-blue-50 text-blue-700 border-blue-100">
@@ -23,7 +22,6 @@ export function RetailCalendarWidget() {
                         </h2>
                         {/* Desktop Badge */}
                         <Badge variant="outline" className="hidden sm:inline-flex bg-emerald-50 text-emerald-700 border-emerald-200 h-6 px-2">
-                            <TrendingUp className="w-3 h-3 mr-1.5" />
                             Início de Mês: Foco em Volume
                         </Badge>
                     </div>
@@ -34,7 +32,6 @@ export function RetailCalendarWidget() {
                     <div className="flex items-center justify-between text-sm">
                         <span className="text-slate-500 text-xs">Estratégia do Dia:</span>
                         <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
-                            <TrendingUp className="w-3 h-3 mr-1" />
                             Início de Mês
                         </Badge>
                     </div>

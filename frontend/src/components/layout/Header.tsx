@@ -1,6 +1,5 @@
 'use client'
 
-import { NotificationBell } from "@/components/NotificationBell"
 import { Button } from "@/components/ui/button"
 import { usePathname } from "next/navigation"
 import { useSidebar } from "@/providers/SidebarProvider"
@@ -91,18 +90,6 @@ export function Header() {
                 </div>
             </div>
 
-            <div className="flex items-center gap-4">
-                <div className="flex items-center justify-center">
-                    <NotificationBell />
-                </div>
-
-                <button
-                  type="button"
-                  className="flex items-center justify-center h-8 w-8 rounded-full bg-slate-900 text-white font-bold text-[10px] border border-slate-800 transition-transform active:scale-95 shadow-sm"
-                >
-                    {currentUser?.name?.slice(0, 2).toUpperCase() || "JD"}
-                </button>
-            </div>
 
         </header>
     )

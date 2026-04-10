@@ -8,7 +8,6 @@ import {
 } from "@/components/ui/table"
 import { ProductPerformance } from "@/types/dashboard"
 import {
-    ArrowDown,
     ChevronsUpDown,
     ChevronDown,
     ChevronRight,
@@ -63,7 +62,6 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                             <TableHead className="py-3 px-4 text-right font-semibold text-xs uppercase text-slate-500 group cursor-pointer hover:text-indigo-600 transition-colors">
                                 <div className="flex items-center justify-end gap-1">
                                     Faturamento
-                                    <ArrowDown className="h-3 w-3" />
                                 </div>
                             </TableHead>
                             <TableHead className="py-3 px-4 text-center font-semibold text-xs uppercase text-slate-500 w-24">

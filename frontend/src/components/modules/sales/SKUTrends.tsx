@@ -1,6 +1,6 @@
 'use client'
 
-import { TrendingUp, TrendingDown, Minus, ArrowUpRight, ArrowDownRight } from "lucide-react"
+import { Minus } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
@@ -57,8 +57,7 @@ export function SKUTrends({ data }: SKUTrendsProps) {
                                         "flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-black",
                                         isUp ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
                                     )}>
-                                        {isUp ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-                                        {Math.abs(item.trend_score).toFixed(1)}%
+                                        {isUp ? '+' : '-'}{Math.abs(item.trend_score).toFixed(1)}%
                                     </div>
                                 </div>
                             </div>

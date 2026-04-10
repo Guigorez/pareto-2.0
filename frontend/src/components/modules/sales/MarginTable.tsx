@@ -28,13 +28,13 @@ export function MarginTable({ data }: MarginTableProps) {
     const getQuadrantBadge = (quadrant: string) => {
         switch (quadrant) {
             case "Stars":
-                return <Badge className="bg-yellow-500 hover:bg-yellow-600">Stars ⭐</Badge>
+                return <Badge className="bg-yellow-500 hover:bg-yellow-600">Stars</Badge>
             case "Cash Cows":
-                return <Badge className="bg-emerald-500 hover:bg-emerald-600">Cash Cows 🐄</Badge>
+                return <Badge className="bg-emerald-500 hover:bg-emerald-600">Cash Cows</Badge>
             case "Question Marks":
-                return <Badge className="bg-blue-500 hover:bg-blue-600">Question Marks ❓</Badge>
+                return <Badge className="bg-blue-500 hover:bg-blue-600">Question Marks</Badge>
             case "Dogs":
-                return <Badge className="bg-red-500 hover:bg-red-600">Dogs 🐕</Badge>
+                return <Badge className="bg-red-500 hover:bg-red-600">Dogs</Badge>
             default:
                 return <Badge variant="outline">{quadrant}</Badge>
         }

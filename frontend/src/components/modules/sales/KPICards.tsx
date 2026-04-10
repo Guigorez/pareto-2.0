@@ -1,16 +1,9 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { DashboardKPIs, DailyMetricPoint, KPISeries } from "@/types/dashboard"
 import {
-    DollarSign,
-    ShoppingBag,
-    ReceiptText,
-    CircleDollarSign,
-    BarChart3,
-    Percent,
-    TrendingUp,
-    TrendingDown,
     Minus,
-    Verified
+    TrendingUp,
+    TrendingDown
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Area, AreaChart, ResponsiveContainer, Tooltip as RechartsTooltip } from "recharts"
@@ -37,7 +30,6 @@ const toChartData = (series: DailyMetricPoint[]) =>
     series.map((point) => ({ value: point.value, date: point.date }))
 
 const formatSparklineDate = (value: string) => {
-    // Parse date without timezone issues by extracting parts directly
     const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
     if (match) {
         const [, year, month, day] = match
@@ -77,9 +69,6 @@ function KPICard({
     title,
     value,
     subtext,
-    icon: Icon,
-    iconColorClass,
-    iconBgClass,
     trend,
     chartData,
     chartColor,
@@ -88,9 +77,6 @@ function KPICard({
     title: string
     value: React.ReactNode
     subtext?: string
-    icon: any
-    iconColorClass: string
-    iconBgClass: string
     trend?: Trend
     chartData?: any[]
     chartColor?: string
@@ -105,9 +91,6 @@ function KPICard({
                         <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{value}</h3>
                         {subtext && <span className="text-sm text-slate-500 dark:text-slate-400">{subtext}</span>}
                     </div>
-                </div>
-                <div className={cn("p-2 rounded-lg flex items-center justify-center", iconBgClass, iconColorClass)}>
-                    <Icon className="w-5 h-5" />
                 </div>
             </div>
 
@@ -160,7 +143,7 @@ function KPICard({
                                         padding: "8px 10px",
                                         color: "#fff",
                                         fontSize: "12px",
-                                        boxShadow: "0 10px 20px rgba(15, 23, 42, 0.35)",
+                                        boxShadow: "none",
                                         position: 'relative',
                                         zIndex: 9999,
                                     }}
@@ -207,8 +190,6 @@ const getMarginTheme = (value: number) => {
 }
 
 function MarginCard({ value }: { value: number }) {
-
-    // Determine the label string based on user request scales
     let label = "Horrível"
     if (value >= 20) label = "Excelente"
     else if (value >= 17) label = "Ótimo"
@@ -228,9 +209,6 @@ function MarginCard({ value }: { value: number }) {
                 <div>
                     <p className={cn("text-xs font-bold uppercase tracking-wider mb-1", theme.headerText)}>Margem Líquida</p>
                     <h3 className={cn("text-3xl font-extrabold", textColor)}>{value.toFixed(2)}%</h3>
-                </div>
-                <div className={cn("p-2 rounded-lg flex items-center justify-center", theme.iconBg, theme.iconColor)}>
-                    <Verified className="w-5 h-5" />
                 </div>
             </div>
 
@@ -279,9 +257,6 @@ export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics
             <KPICard
                 title="Receita Total"
                 value={formatCurrency(data.total_revenue)}
-                icon={DollarSign}
-                iconBgClass="bg-primary/10"
-                iconColorClass="text-primary"
                 trend={revenueTrend}
                 chartData={toChartData(revenueSeries)}
                 chartColor="#006dbd"
@@ -292,9 +267,6 @@ export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics
                 title="Pedidos"
                 value={data.total_orders}
                 subtext="vendas"
-                icon={ShoppingBag}
-                iconBgClass="bg-primary/10"
-                iconColorClass="text-primary"
                 trend={ordersTrend}
                 chartData={toChartData(ordersSeries)}
                 chartColor="#006dbd"
@@ -304,24 +276,18 @@ export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics
             <KPICard
                 title="Ticket Médio"
                 value={formatCurrency(data.average_ticket)}
-                icon={ReceiptText}
-                iconBgClass="bg-purple-50 dark:bg-purple-900/20"
-                iconColorClass="text-purple-600 dark:text-purple-400"
                 trend={ticketTrend}
                 chartData={toChartData(ticketSeries)}
-                chartColor="#A855F7" // Purple 500
+                chartColor="#A855F7"
                 chartValueFormatter={formatCurrency}
             />
 
             <KPICard
                 title="Custo Médio"
                 value={formatCurrency(data.average_cost)}
-                icon={CircleDollarSign}
-                iconBgClass="bg-orange-50 dark:bg-orange-900/20"
-                iconColorClass="text-orange-600 dark:text-orange-400"
                 trend={costTrend}
                 chartData={toChartData(costSeries)}
-                chartColor="#F97316" // Orange 500
+                chartColor="#F97316"
                 chartValueFormatter={formatCurrency}
             />
 
@@ -329,9 +295,6 @@ export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics
                 <KPICard
                     title="ACOS"
                     value={`${adsMetrics.acos.toFixed(1)}%`}
-                    icon={Percent}
-                    iconBgClass="bg-orange-50 dark:bg-orange-900/20"
-                    iconColorClass="text-orange-600 dark:text-orange-400"
                 />
             )}
 
@@ -339,9 +302,6 @@ export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics
                 <KPICard
                     title="TACOS"
                     value={`${adsMetrics.tacos.toFixed(1)}%`}
-                    icon={BarChart3}
-                    iconBgClass="bg-violet-50 dark:bg-violet-900/20"
-                    iconColorClass="text-violet-600 dark:text-violet-400"
                 />
             )}
 

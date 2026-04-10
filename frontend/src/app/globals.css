@@ -46,9 +46,9 @@
   --radius-4xl: calc(var(--radius) + 16px);
 
   /* Vercel Shadows */
-  --shadow-ring: 0 0 0 1px rgba(0, 0, 0, 0.08);
-  --shadow-stack: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 2px 2px rgba(0, 0, 0, 0.04), 0 8px 8px -8px rgba(0, 0, 0, 0.04);
-  --shadow-focus: 0 0 0 2px hsla(212, 100%, 48%, 1);
+  --shadow-ring: none;
+  --shadow-stack: none;
+  --shadow-focus: none;
 }
 
 @layer base {
@@ -149,6 +149,7 @@
 
   body {
     @apply bg-background text-foreground;
+    zoom: 0.9;
     font-size: 14px; /* Slightly larger than 13px, but still compact for density */
     letter-spacing: -0.01em;
     font-feature-settings: "liga" 1;
@@ -204,6 +205,11 @@
   .tracking-tight-vercel { letter-spacing: -1.28px; }
   .tracking-standard-vercel { letter-spacing: -0.96px; }
 
-  .shadow-border { box-shadow: var(--shadow-ring); }
-  .shadow-vercel { box-shadow: var(--shadow-stack); }
+  .shadow-border { box-shadow: none; }
+  .shadow-vercel { box-shadow: none; }
+  
+  /* Global shadow override */
+  .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl, .shadow-inner, .shadow-xs {
+    box-shadow: none !important;
+  }
 }

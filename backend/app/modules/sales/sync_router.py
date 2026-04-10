@@ -19,9 +19,7 @@ from pydantic import BaseModel
 router = APIRouter()
 
 
-class SyncTriggerRequest(BaseModel):
-    """Request body for manual sync trigger."""
-    sync_type: Literal["delta", "full"] = "delta"
+
 
 
 class SyncStatusResponse(BaseModel):
@@ -32,38 +30,7 @@ class SyncStatusResponse(BaseModel):
     status: str
 
 
-@router.post("/trigger")
-async def trigger_sync(
-    req: SyncTriggerRequest,
-    request: Request,
-    background_tasks: BackgroundTasks
-):
-    """
-    Manually trigger a sync job (requires superuser).
-    Runs in background to not block the response.
-    """
-    from app.core.sync_engine import sync_sales_from_erp
-    
-    company = request.state.company
-    company_id = company["id"]
-    
-    async def sync_wrapper():
-        token = company_context.set(company)
-        try:
-            await sync_sales_from_erp(company_id, sync_type=req.sync_type)
-        finally:
-            company_context.reset(token)
 
-    # Run sync in background
-    background_tasks.add_task(sync_wrapper)
-
-
-    
-    return {
-        "message": f"Sync job queued ({req.sync_type})",
-        "status": "queued",
-        "triggered_by": "dev_button"
-    }
 
 
 @router.post("/resync-range")

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { ProductChannelStats } from "@/types/dashboard"
 import api from "@/services/api"
-import { Loader2, Store, Package, ChevronDown, ChevronRight, TrendingUp, TrendingDown } from "lucide-react"
+import { Loader2, ChevronDown, ChevronRight } from "lucide-react"
 import { cn, getMarginColorClass } from "@/lib/utils"
 import { TableRow, TableCell } from "@/components/ui/table"
 import { useMarketplaceConfigs, useFinancialConfigs } from "@/hooks/use-app-config"
@@ -102,7 +102,6 @@ function ChannelDREDetails({ channel, marketplaceConfigs, globalConfigs }: Chann
                                 "flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold",
                                 isProfitable ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
                             )}>
-                                {isProfitable ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                                 {isProfitable ? "EM OPERAÇÃO" : "CRÍTICO"}
                             </div>
                         </div>
@@ -183,7 +182,6 @@ export function ProductChannelBreakdown({ sku, productName, startDate, endDate }
     if (!sku || sku === "undefined") return (
         <TableRow className="bg-slate-50/40 dark:bg-slate-900/20">
             <TableCell colSpan={6} className="p-8 text-center text-slate-500 border-b border-slate-100">
-                <Package className="h-5 w-5 text-slate-300 mx-auto mb-2" />
                 <p className="font-medium text-sm">SKU não identificado</p>
             </TableCell>
         </TableRow>
@@ -238,19 +236,13 @@ export function ProductChannelBreakdown({ sku, productName, startDate, endDate }
                             <TableCell className="border-r border-slate-100/50 dark:border-slate-800/50"></TableCell>
                             <TableCell className="py-3 px-4">
                                 <div className="flex items-center gap-3 pl-4">
-                                    <div className={cn(
-                                        "p-1.5 rounded transition-all duration-200",
-                                        isExpanded ? "bg-indigo-500 text-white shadow-md shadow-indigo-100" : "bg-indigo-100/50 dark:bg-indigo-500/10 text-indigo-500"
-                                    )}>
-                                        <Store className="h-3.5 w-3.5" />
-                                    </div>
                                     <div className="flex flex-col">
                                         <div className="font-semibold text-slate-700 dark:text-slate-300 text-sm flex items-center gap-2 uppercase tracking-tight">
                                             {channelName}
                                             <span className="text-[10px] bg-white dark:bg-slate-800 px-1.5 py-0.5 rounded shadow-sm border border-slate-200 dark:border-slate-700 text-slate-500 font-medium">
                                                 {share.toFixed(1)}%
                                             </span>
-                                            {isExpanded ? <ChevronDown className="h-3 w-3 text-indigo-500" /> : <ChevronRight className="h-3 w-3 text-slate-400" />}
+                                            {isExpanded ? <ChevronDown className="h-3 w-3 text-emerald-500" /> : <ChevronRight className="h-3 w-3 text-slate-400" />}
                                         </div>
                                     </div>
                                 </div>

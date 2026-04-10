@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip, Legend } from "recharts"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Users, MapPin } from "lucide-react"
+import {  } from "lucide-react"
 
 interface StatePerformance {
     uf: string
@@ -29,8 +29,7 @@ export function Demographics({ genderData, topStates }: DemographicsProps) {
             {/* Gender Distribution */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Users className="h-4 w-4" />
+                    <CardTitle className="uppercase tracking-tight text-sm font-bold">
                         Gênero
                     </CardTitle>
                     <CardDescription>Distribuição de vendas por sexo declarado</CardDescription>
@@ -68,8 +67,7 @@ export function Demographics({ genderData, topStates }: DemographicsProps) {
             {/* Top States Ranking */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4" />
+                    <CardTitle className="uppercase tracking-tight text-sm font-bold">
                         Top Estados
                     </CardTitle>
                     <CardDescription>Ranking por volume de vendas</CardDescription>

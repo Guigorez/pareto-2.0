@@ -14,6 +14,27 @@ import {
   SelectTrigger, 
   SelectValue 
 } from "@/components/ui/select"
+import { Badge } from "@/components/ui/badge";
+import { 
+  Home, 
+  BarChart2, 
+  Package, 
+  Megaphone, 
+  ShoppingCart, 
+  LayoutDashboard, 
+  FileText, 
+  PlusCircle, 
+  Globe, 
+  List, 
+  Users, 
+  CheckSquare, 
+  Settings, 
+  HelpCircle,
+  Search,
+  ChevronDown,
+  MoreHorizontal,
+  Bell
+} from "lucide-react";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useUserContext } from "@/context/UserContext";
 import { useCommandPalette } from "@/providers/CommandPaletteProvider";
@@ -25,42 +46,42 @@ import api from "@/services/api";
 const baseNavGroups = [
   {
     category: "",
-    items: [{ label: "Home", href: "/home" }],
+    items: [{ label: "Home", href: "/home", icon: Home }],
   },
   {
     category: "Operação",
     items: [
-      { label: "Vendas", href: "/sales" },
-      { label: "Perfil do Produto", href: "/sales/products" },
-      { label: "Anúncios (ADS)", href: "/sales/ads" },
+      { label: "Vendas", href: "/sales", icon: BarChart2 },
+      { label: "Perfil do Produto", href: "/sales/products", icon: Package },
+      { label: "Anúncios (ADS)", href: "/sales/ads", icon: Megaphone },
     ],
   },
   {
     category: "Compras",
-    items: [{ label: "Importação", href: "/purchases" }],
+    items: [{ label: "Importação", href: "/purchases", icon: ShoppingCart }],
   },
   {
     category: "Financeiro",
     items: [
-      { label: "Dashboard", href: "/finance" },
-      { label: "DRE (P&L)", href: "/finance/dre" },
-      { label: "Lançamentos", href: "/finance/postings" },
-      { label: "Marketplaces", href: "/finance/marketplace" },
-      { label: "Extrato LisaLog", href: "/finance/lisalog" },
+      { label: "Dashboard", href: "/finance", icon: LayoutDashboard },
+      { label: "DRE (P&L)", href: "/finance/dre", icon: FileText },
+      { label: "Lançamentos", href: "/finance/postings", icon: PlusCircle },
+      { label: "Marketplaces", href: "/finance/marketplace", icon: Globe },
+      { label: "Extrato LisaLog", href: "/finance/lisalog", icon: List },
     ],
   },
   {
     category: "Gestão",
     items: [
-      { label: "Reunião mensal", href: "/reuniao" },
-      { label: "Tarefas", href: "/tasks" },
+      { label: "Reunião mensal", href: "/reuniao", icon: Users },
+      { label: "Tarefas", href: "/tasks", icon: CheckSquare },
     ],
   },
   {
       category: "Sistema",
       items: [
-        { label: "Configurações", href: "/settings" },
-        { label: "Suporte", href: "/help" },
+        { label: "Configurações", href: "/settings", icon: Settings },
+        { label: "Suporte", href: "/help", icon: HelpCircle },
       ],
     },
 ];
@@ -102,7 +123,6 @@ export function Sidebar() {
   const { currentUser, logout } = useUserContext();
   const { open: openCommandPalette } = useCommandPalette();
 
-  const [collapsedCategories, setCollapsedCategories] = useState<string[]>([]);
   const [companies, setCompanies] = useState<any[]>([]);
   const [activeCompanySlug, setActiveCompanySlug] = useState<string>("");
   const [mounted, setMounted] = useState(false);
@@ -157,11 +177,6 @@ export function Sidebar() {
     return pathname.startsWith(href);
   };
 
-  const toggleCategory = (category: string) => {
-    setCollapsedCategories((prev) =>
-      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
-    );
-  };
 
   if (!mounted) {
     return (
@@ -198,22 +213,26 @@ export function Sidebar() {
               )}
             >
               <div className="flex items-center justify-between w-full">
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   {!isCollapsed && (
-                    <div className="flex flex-col min-w-0">
-                      <div className="truncate text-sm font-semibold text-slate-900 leading-tight">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="truncate text-sm font-semibold text-slate-900 tracking-tight">
                         {activeCompany ? activeCompany.trading_name || activeCompany.name : "Pareto"}
-                      </div>
+                      </span>
+                      <Badge variant="secondary" className="h-4 px-1 text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border-none">
+                        {activeCompany?.slug === "pareto" ? "Admin" : activeCompany?.slug || "Pro"}
+                      </Badge>
                     </div>
                   )}
                 </div>
-                </div>
-              </SelectTrigger>
+                {!isCollapsed && <ChevronDown className="h-3.5 w-3.5 text-slate-400" />}
+              </div>
+            </SelectTrigger>
 
             <SelectContent
               position="popper"
               sideOffset={8}
-              className="w-[15rem] rounded-xl border-slate-100 bg-white p-1.5 shadow-vercel animate-in fade-in zoom-in-95 duration-200"
+              className="w-[15rem] rounded-xl border-slate-100 bg-white p-1.5"
             >
               <div className="px-2 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                 Suas Organizações
@@ -243,125 +262,128 @@ export function Sidebar() {
           <button
             onClick={openCommandPalette}
             className={cn(
-              "group flex h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-left transition-all hover:bg-slate-50 grow-0",
-              isCollapsed && "justify-center px-0 border-none bg-transparent hover:bg-slate-50 shadow-none"
+              "group flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 text-left transition-all hover:bg-slate-50",
+              isCollapsed && "justify-center px-0 border-none bg-transparent hover:bg-slate-50"
             )}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-600" />
               {!isCollapsed && (
                 <span className="truncate text-sm font-medium text-slate-400 group-hover:text-slate-600">
                   Pesquisar...
                 </span>
               )}
             </div>
+            {!isCollapsed && (
+              <div className="flex items-center gap-1 rounded bg-slate-50 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-400 border border-slate-100">
+                <span className="text-[10px]">⌘</span>
+                <span>K</span>
+              </div>
+            )}
           </button>
         </div>
 
         {/* Navigation */}
-        <div className={cn("mt-4 flex-1 overflow-y-auto px-4 pb-4", isCollapsed && "px-3 mt-4")}>
+        <div className={cn("mt-2 flex-1 overflow-y-auto px-4 pb-4", isCollapsed && "px-3 mt-4")}>
           <nav className="space-y-6">
-            {navGroups.map((group, index) => {
-              const groupCollapsed = group.category
-                ? collapsedCategories.includes(group.category)
-                : false;
+            {navGroups.map((group, index) => (
+              <div key={index} className="space-y-1.5">
+                {index > 0 && (
+                  <div className="mx-2 my-3 h-px bg-slate-100/60" />
+                )}
 
-              return (
-                <div key={index} className="space-y-1.5">
-                  {group.category && !isCollapsed && (
-                    <button
-                      type="button"
-                      onClick={() => toggleCategory(group.category)}
-                      className="flex w-full items-center justify-between px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.05em] text-slate-400 hover:text-slate-900 transition-colors"
-                    >
-                      <span>{group.category}</span>
-                    </button>
-                  )}
-
-                  {(!groupCollapsed || isCollapsed) && (
-                    <div className="space-y-0.5">
-                      {group.items.map((item) => {
-                        const active = isActive(item.href);
-                        return (
-                          <NavItem
-                            key={item.href}
-                            item={item}
-                            isActive={active}
-                            isCollapsed={isCollapsed}
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const active = isActive(item.href);
+                    return (
+                      <NavItem
+                        key={item.href}
+                        item={item}
+                        isActive={active}
+                        isCollapsed={isCollapsed}
+                      />
+                    );
+                  })}
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </nav>
         </div>
 
         {/* User Footer */}
-        <div className={cn("border-t border-slate-100 p-4", isCollapsed && "px-3")}>
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-lg p-2 transition-colors hover:bg-slate-50",
-                  isCollapsed && "justify-center px-0"
-                )}
+        <div className={cn("mt-auto border-t border-slate-100 p-4", isCollapsed && "px-3")}>
+          <div className="flex items-center justify-between gap-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg transition-colors hover:bg-slate-50 min-w-0 flex-1",
+                    isCollapsed && "justify-center"
+                  )}
+                >
+                  <Avatar className="h-6 w-6 border border-slate-100 shrink-0">
+                    <AvatarImage src={currentUser?.avatar} className="object-cover" />
+                    <AvatarFallback className="bg-slate-50 text-slate-600 text-[10px] font-bold">
+                      {currentUser?.name?.[0].toUpperCase() || 'U'}
+                    </AvatarFallback>
+                  </Avatar>
+
+                  {!isCollapsed && (
+                    <span className="truncate text-sm font-medium text-slate-900 tracking-tight">
+                      {currentUser?.nickname || currentUser?.name?.split(' ')[0].toLowerCase() || 'user'}
+                    </span>
+                  )}
+                </button>
+              </PopoverTrigger>
+
+              <PopoverContent
+                side="right"
+                align="end"
+                sideOffset={12}
+                className="w-56 rounded-xl border-slate-100 bg-white p-1.5"
               >
-                <Avatar className="h-8 w-8 border border-slate-100 shadow-sm">
-                  <AvatarImage src={currentUser?.avatar} className="object-cover" />
-                  <AvatarFallback className="bg-slate-50 text-slate-600 text-xs font-bold">
-                    {currentUser?.name
-                      ?.split(" ")
-                      .map((name) => name[0])
-                      .slice(0, 2)
-                      .join("") || 'JD'}
-                  </AvatarFallback>
-                </Avatar>
+                <div className="px-3 py-2 border-b border-slate-100 mb-1">
+                  <div className="text-sm font-semibold text-slate-900">{currentUser?.name}</div>
+                  <div className="text-[11px] text-slate-400 font-mono">{currentUser?.email}</div>
+                </div>
+                
+                <Link
+                  href="/settings?tab=profile"
+                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                >
+                  Perfil
+                </Link>
 
-                {!isCollapsed && (
-                  <div className="min-w-0 flex-1 text-left">
-                    <div className="truncate text-sm font-medium text-slate-900">
-                      {currentUser?.name || 'Visitante'}
-                    </div>
-                    <div className="truncate text-[11px] text-slate-400 font-mono">
-                      {currentUser?.nickname || 'user'}
-                    </div>
-                  </div>
-                )}
-              </button>
-            </PopoverTrigger>
+                <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">
+                  <span>Modo escuro</span>
+                  <Switch className="scale-75 origin-right" />
+                </div>
 
-            <PopoverContent
-              side="right"
-              align="end"
-              sideOffset={12}
-              className="w-56 rounded-xl border-slate-100 bg-white p-1.5 shadow-vercel"
-            >
-              <Link
-                href="/settings?tab=profile"
-                className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
-              >
-                Perfil
-              </Link>
+                <div className="my-1.5 h-px bg-slate-100 mx-1" />
 
-              <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">
-                <span>Modo escuro</span>
-                <Switch className="scale-75 origin-right" />
+                <Button
+                  variant="ghost"
+                  className="flex h-9 w-full justify-start gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-500 hover:bg-rose-50 hover:text-rose-600"
+                  onClick={logout}
+                >
+                  Sair
+                </Button>
+              </PopoverContent>
+            </Popover>
+
+            {!isCollapsed && (
+              <div className="flex items-center gap-1">
+                <button className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-100 bg-white text-slate-500 transition-all hover:bg-slate-50 hover:text-slate-900">
+                  <MoreHorizontal className="h-[13px] w-[13px]" />
+                </button>
+                <button className="relative flex h-7 w-7 items-center justify-center rounded-full border border-slate-100 bg-white text-slate-500 transition-all hover:bg-slate-50 hover:text-slate-900">
+                  <Bell className="h-[11px] w-[11px]" />
+                  <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-blue-500 ring-2 ring-white" />
+                </button>
               </div>
-
-              <div className="my-1.5 h-px bg-slate-100 mx-1" />
-
-              <Button
-                variant="ghost"
-                className="flex h-9 w-full justify-start gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-500 hover:bg-rose-50 hover:text-rose-600"
-                onClick={logout}
-              >
-                Sair
-              </Button>
-            </PopoverContent>
-          </Popover>
+            )}
+          </div>
         </div>
       </div>
     </aside>
@@ -384,15 +406,23 @@ function NavItem({
           <Link
             href={item.href}
             className={cn(
-              "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200",
+              "group flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all duration-200",
               isCollapsed && "justify-center px-0",
               isActive
                 ? "bg-slate-100 text-slate-900 border border-slate-200/50"
                 : "text-slate-500 hover:text-slate-900 hover:bg-slate-50/50"
             )}
           >
+            {item.icon && (
+              <item.icon 
+                className={cn(
+                  "h-[13px] w-[13px] shrink-0 transition-colors",
+                  isActive ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600"
+                )} 
+              />
+            )}
             {!isCollapsed && <span className="truncate">{item.label}</span>}
-            {isCollapsed && (
+            {isCollapsed && !item.icon && (
               <span className="text-[10px] font-bold text-slate-400">
                 {item.label.substring(0, 1).toUpperCase()}
               </span>

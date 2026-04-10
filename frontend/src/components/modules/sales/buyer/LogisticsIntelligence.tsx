@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { TrendingUp, Truck } from "lucide-react"
+import {  } from "lucide-react"
 
 interface RegionPerformance {
     region_name: string
@@ -50,7 +50,6 @@ export function LogisticsIntelligence({ regionalData, avgFreightNational, freigh
                 <Card className="bg-blue-50 border-blue-100">
                     <CardContent className="pt-6">
                         <div className="flex items-start gap-3">
-                            <TrendingUp className="h-5 w-5 text-blue-600 mt-0.5" />
                             <div>
                                 <h4 className="font-semibold text-blue-900">Insight</h4>
                                 <p className="text-sm text-blue-700 mt-1">
@@ -66,8 +65,7 @@ export function LogisticsIntelligence({ regionalData, avgFreightNational, freigh
             {/* Scatter Plot: Freight vs Ticket */}
             <Card className="lg:col-span-2">
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Truck className="h-4 w-4" />
+                    <CardTitle className="uppercase tracking-tight text-sm font-bold">
                         Custo x Benefício Logístico
                     </CardTitle>
                     <CardDescription>Relação entre Ticket Médio (Eixo X) e Valor do Frete (Eixo Y)</CardDescription>

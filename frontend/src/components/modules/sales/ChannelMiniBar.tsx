@@ -9,7 +9,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { DollarSign, Package, TrendingUp } from "lucide-react"
+import {  } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts'
@@ -72,8 +72,7 @@ export function ChannelMiniBar({ channels }: ChannelMiniBarProps) {
             {/* Header */}
             <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <TrendingUp className="h-4 w-4 text-primary" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-tight">
                         Market Share Real
                     </h3>
                     <p className="text-[11px] text-slate-500 font-medium">
@@ -85,25 +84,23 @@ export function ChannelMiniBar({ channels }: ChannelMiniBarProps) {
                     <button
                         onClick={() => setMetric('revenue')}
                         className={cn(
-                            "flex-1 flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200",
+                            "flex-1 flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 uppercase tracking-wider",
                             metric === 'revenue' 
                                 ? "bg-white dark:bg-slate-700 text-primary shadow-sm ring-1 ring-slate-200/50 dark:ring-slate-600" 
                                 : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                         )}
                     >
-                        <DollarSign className="h-3.5 w-3.5" />
                         <span>Faturamento</span>
                     </button>
                     <button
                         onClick={() => setMetric('volume')}
                         className={cn(
-                            "flex-1 flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200",
+                            "flex-1 flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 uppercase tracking-wider",
                             metric === 'volume' 
                                 ? "bg-white dark:bg-slate-700 text-primary shadow-sm ring-1 ring-slate-200/50 dark:ring-slate-600" 
                                 : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                         )}
                     >
-                        <Package className="h-3.5 w-3.5" />
                         <span>Volume</span>
                     </button>
                 </div>
