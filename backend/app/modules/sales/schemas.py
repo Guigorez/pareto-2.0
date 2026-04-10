@@ -88,6 +88,8 @@ class ProductPerformance(BaseModel):
     items_sold: int
     total_revenue: float
     margin_percent: float
+    acos: float = 0.0
+    tacos: float = 0.0
 
 
 class ChannelPerformance(BaseModel):
@@ -247,6 +249,7 @@ class AdSpendWeeklyCreate(BaseModel):
     ads_group_id: Optional[int] = None
     product_sku: str
     channel: str
+    marketplace: Optional[str] = None
     week_start_date: Union[date, str]  # Should be a Monday
     weekly_budget: float
     orders_with_ads: Optional[int] = None  # Optional: if provided, applied to each day
@@ -270,6 +273,7 @@ class AdSpendWeeklyGrid(BaseModel):
     product_sku: str
     product_name: Optional[str] = None
     channel: str
+    marketplace: Optional[str] = None
     week_start_date: date
     weekly_budget: float
     weekly_spent: float

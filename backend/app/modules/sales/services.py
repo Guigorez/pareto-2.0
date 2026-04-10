@@ -171,6 +171,8 @@ class SalesAnalyticsService:
                         items_sold=p["items_sold"],
                         total_revenue=p["total_revenue"],
                         margin_percent=p["margin_percent"],
+                        acos=p.get("acos", 0.0),
+                        tacos=p.get("tacos", 0.0),
                     )
                 )
 

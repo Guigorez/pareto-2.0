@@ -8,15 +8,10 @@ import {
 } from "@/components/ui/table"
 import { ProductPerformance } from "@/types/dashboard"
 import {
-    Trophy,
-    TrendingUp,
-    Zap,
     ArrowDown,
     ChevronsUpDown,
-    Package,
     ChevronDown,
     ChevronRight,
-    Search
 } from "lucide-react"
 import { ProductChannelBreakdown } from "./ProductChannelBreakdown"
 import { Fragment, useState } from "react"
@@ -43,7 +38,7 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col h-full">
             {/* Table */}
             <div className="flex-1 overflow-x-auto overflow-y-hidden pb-2">
-                <Table className="min-w-[850px]">
+                <Table className="min-w-[1040px]">
                     <TableHeader>
                         <TableRow className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 hover:bg-transparent">
                             <TableHead className="py-3 px-6 font-semibold w-16 text-center text-xs uppercase text-slate-500">Pos.</TableHead>
@@ -70,6 +65,12 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                     Faturamento
                                     <ArrowDown className="h-3 w-3" />
                                 </div>
+                            </TableHead>
+                            <TableHead className="py-3 px-4 text-center font-semibold text-xs uppercase text-slate-500 w-24">
+                                ACOS
+                            </TableHead>
+                            <TableHead className="py-3 px-4 text-center font-semibold text-xs uppercase text-slate-500 w-24">
+                                TACOS
                             </TableHead>
                             <TableHead className="py-3 px-6 text-center font-bold text-xs uppercase text-slate-500 bg-slate-50/10 cursor-pointer w-28">
                                 <div className="flex items-center justify-center gap-1">
@@ -138,6 +139,16 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                             <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                                                 R$ {formatNumber(product.total_revenue)}
                                             </div>
+                                        </TableCell>
+                                        <TableCell className="text-center py-4 px-4">
+                                            <span className="inline-flex items-center rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700 ring-1 ring-orange-100">
+                                                {product.acos.toFixed(1)}%
+                                            </span>
+                                        </TableCell>
+                                        <TableCell className="text-center py-4 px-4">
+                                            <span className="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 ring-1 ring-violet-100">
+                                                {product.tacos.toFixed(1)}%
+                                            </span>
                                         </TableCell>
                                         <TableCell className="text-center py-4 px-6">
                                             {product.margin_percent !== undefined && product.margin_percent !== null ? (

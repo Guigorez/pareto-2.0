@@ -282,6 +282,9 @@ class AnalyticsService:
             # Real Margin calculation: CMV + deductions + real ads spend
             real_profit = revenue - cost - deductions - ads_total
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
+            tacos = (ads_total / revenue * 100) if revenue > 0 else 0.0
+            # For product ranking, ACOS uses the same product-level revenue base available in the period.
+            acos = (ads_total / revenue * 100) if revenue > 0 else 0.0
             
             if margin_pct < 0 and revenue > 0:
                 print(f"[DEBUG MARGIN] SKU: {key} | Name: {name}")
@@ -300,6 +303,8 @@ class AnalyticsService:
                     "items_sold": qty,
                     "total_revenue": revenue,
                     "margin_percent": round(margin_pct, 1),
+                    "acos": round(acos, 1),
+                    "tacos": round(tacos, 1),
                 }
             )
 
@@ -324,7 +329,17 @@ class AnalyticsService:
             total_cost_accum += (cost + deductions + ads_spent)
 
         # 5. Return Top N and Totals
-        final_result = [ProductPerformance(**{**p, "margin_percent": p.get("margin_percent", 0.0)}) for p in results[:top_n]]
+        final_result = [
+            ProductPerformance(
+                **{
+                    **p,
+                    "margin_percent": p.get("margin_percent", 0.0),
+                    "acos": p.get("acos", 0.0),
+                    "tacos": p.get("tacos", 0.0),
+                }
+            )
+            for p in results[:top_n]
+        ]
         
         return_data = (final_result, float(total_revenue_accum), float(total_cost_accum))
         AnalyticsService._set_cached(cache_key, return_data)

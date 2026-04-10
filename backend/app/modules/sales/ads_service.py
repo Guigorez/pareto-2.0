@@ -4,7 +4,6 @@ from collections import defaultdict
 
 from sqlmodel import Session, select, and_
 from sqlalchemy import func
-import json
 
 from app.modules.sales.models import AdSpend, AdsDailySnapshot, AdsProductGroup, AdsProductGroupItem, Sale, SaleItem
 from app.modules.sales.schemas import (
@@ -20,6 +19,19 @@ from app.modules.sales.analytics_service import AnalyticsService
 
 
 class AdsService:
+    @staticmethod
+    def _normalize_marketplace(value: Optional[str]) -> Optional[str]:
+        clean_value = (value or "").replace(" ANIMO SHOP", "").strip().upper()
+        return clean_value or None
+
+    @staticmethod
+    def _resolve_channel(marketplace: Optional[str], channel: Optional[str]) -> str:
+        normalized_marketplace = AdsService._normalize_marketplace(marketplace)
+        if normalized_marketplace:
+            return normalized_marketplace
+        normalized_channel = AdsService._normalize_marketplace(channel)
+        return normalized_channel or "GLOBAL"
+
     @staticmethod
     def _estimate_ads_revenue(
         total_revenue: float,
@@ -122,20 +134,19 @@ class AdsService:
                 fallback_sku=entry.product_sku,
             )
 
+            channel = AdsService._resolve_channel(entry.marketplace, entry.channel)
+            marketplace = AdsService._normalize_marketplace(entry.marketplace) or channel
+
             existing = session.execute(
                 select(AdSpend).where(
                     and_(
                         AdSpend.company_id == company_id,
                         func.trim(AdSpend.product_sku) == clean_sku,
                         AdSpend.spend_date == d,
-                        AdSpend.channel == "GLOBAL"
+                        AdSpend.channel == channel
                     )
                 )
             ).scalar_one_or_none()
-
-            # Force channel to GLOBAL
-            channel = "GLOBAL"
-            marketplace = entry.marketplace.upper() if entry.marketplace else None
             
             if existing:
                 existing.ads_group_id = entry.ads_group_id
@@ -294,7 +305,7 @@ class AdsService:
             target = product_sku.strip()
             query = query.where(func.trim(AdSpend.product_sku) == target)
         if channel:
-            query = query.where(AdSpend.channel == channel.upper())
+            query = query.where(AdSpend.channel == AdsService._resolve_channel(None, channel))
 
         query = query.order_by(AdSpend.spend_date.desc(), AdSpend.product_sku)
         records = session.execute(query).scalars().all()
@@ -566,6 +577,8 @@ class AdsService:
             ads_group_id=entry.ads_group_id,
             fallback_sku=entry.product_sku,
         )
+        channel = AdsService._resolve_channel(entry.marketplace, entry.channel)
+        marketplace = AdsService._normalize_marketplace(entry.marketplace) or channel
         daily_budget = round(entry.weekly_budget / 7, 2)
         total_assigned = daily_budget * 6
         last_day_budget = round(entry.weekly_budget - total_assigned, 2)
@@ -590,7 +603,7 @@ class AdsService:
                     and_(
                         AdSpend.company_id == company_id,
                         func.trim(AdSpend.product_sku) == clean_sku,
-                        AdSpend.channel == entry.channel.upper(),
+                        AdSpend.channel == channel,
                         AdSpend.spend_date == current_date,
                     )
                 )
@@ -603,7 +616,8 @@ class AdsService:
             daily_entries.append(AdSpendCreate(
                 ads_group_id=entry.ads_group_id,
                 product_sku=clean_sku,
-                channel=entry.channel,
+                channel=channel,
+                marketplace=marketplace,
                 spend_date=current_date,
                 budget=budget,
                 spent=spent,
@@ -656,7 +670,8 @@ class AdsService:
         for record in records:
             clean_sku = record.product_sku.strip()
             effective_group_id = record.ads_group_id or sku_to_group_id.get(clean_sku)
-            row_key = f"group:{effective_group_id}" if effective_group_id else f"sku:{clean_sku}"
+            row_marketplace = AdsService._normalize_marketplace(record.marketplace) or AdsService._normalize_marketplace(record.channel) or "GLOBAL"
+            row_key = f"group:{effective_group_id}:{row_marketplace}" if effective_group_id else f"sku:{clean_sku}:{row_marketplace}"
             if row_key not in grouped:
                 row_context = group_context.get(effective_group_id) if effective_group_id else None
                 member_skus = row_context.get("member_skus", []) if row_context else [clean_sku]
@@ -667,6 +682,7 @@ class AdsService:
                     "group_code": row_context.get("code") if row_context else None,
                     "product_sku": str((row_context.get("primary_sku") if row_context else clean_sku) or clean_sku).strip(),
                     "product_name": str((row_context.get("name") if row_context else "") or ""),
+                    "marketplace": row_marketplace,
                     "member_skus": [str(sku).strip() for sku in member_skus if str(sku).strip()],
                     "records": [],
                 }
@@ -693,16 +709,24 @@ class AdsService:
                 if mat_id is not None and inv_sku:
                     mat_id_to_sku[str(mat_id)] = inv_sku
 
-        raw_sales = AnalyticsService.get_raw_sales_data(session, week_start, week_end, company_id)
         real_sales_map = defaultdict(lambda: Counter())
         revenue_map = defaultdict(lambda: defaultdict(float))
-        for s_date, s_items in raw_sales:
+        sales = session.execute(
+            select(Sale).where(
+                Sale.company_id == company_id,
+                Sale.issue_date >= week_start,
+                Sale.issue_date <= week_end,
+                Sale.items_count > 0,
+            )
+        ).scalars().all()
+        for sale in sales:
             try:
-                actual_date = s_date.date() if hasattr(s_date, 'date') else s_date
+                actual_date = sale.issue_date.date() if hasattr(sale.issue_date, 'date') else sale.issue_date
                 if isinstance(actual_date, str):
                     actual_date = date.fromisoformat(actual_date[:10])
 
-                items = json.loads(s_items) if isinstance(s_items, str) else s_items
+                sale_marketplace = AdsService._normalize_marketplace(sale.channel) or "GLOBAL"
+                items = AnalyticsService._parse_sale_items(sale)
                 skus_in_sale = set()
                 for item in items:
                     raw_code = item.get("code")
@@ -720,10 +744,10 @@ class AdsService:
                         item_total = float(item.get("total") or 0) or (
                             float(item.get("price") or 0) * float(item.get("quantity") or 0)
                         )
-                        revenue_map[sku_match][actual_date] += item_total
+                        revenue_map[(sku_match, sale_marketplace)][actual_date] += item_total
 
                 for sale_sku in skus_in_sale:
-                    real_sales_map[sale_sku][actual_date] += 1
+                    real_sales_map[(sale_sku, sale_marketplace)][actual_date] += 1
             except Exception:
                 continue
 
@@ -758,6 +782,7 @@ class AdsService:
         for row in grouped.values():
             day_records = row["records"]
             primary_sku = str(row["product_sku"]).strip()
+            row_marketplace = AdsService._normalize_marketplace(str(row.get("marketplace") or "")) or "GLOBAL"
             member_skus = [
                 str(sku).strip()
                 for sku in row.get("member_skus", [])
@@ -782,8 +807,8 @@ class AdsService:
             for i in range(7):
                 d = week_start + timedelta(days=i)
                 m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0})
-                real_total = sum(real_sales_map[sku_member][d] for sku_member in member_skus)
-                day_revenue = sum(revenue_map[sku_member][d] for sku_member in member_skus)
+                real_total = sum(real_sales_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
+                day_revenue = sum(revenue_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
                 day_ads_revenue = AdsService._estimate_ads_revenue(
                     total_revenue=day_revenue,
                     total_orders=real_total,
@@ -817,7 +842,8 @@ class AdsService:
                 member_skus=member_skus,
                 product_sku=primary_sku,
                 product_name=str(row["product_name"] or name_map.get(primary_sku) or primary_sku),
-                channel="GLOBAL",
+                channel=row_marketplace,
+                marketplace=row_marketplace,
                 week_start_date=week_start,
                 weekly_budget=round(total_budget, 2),
                 weekly_spent=round(total_spent, 2),
@@ -828,7 +854,7 @@ class AdsService:
                 days=days_list
             ))
 
-        results.sort(key=lambda row: ((row.product_name or "").lower(), row.product_sku))
+        results.sort(key=lambda row: ((row.product_name or "").lower(), (row.marketplace or "").lower(), row.product_sku))
         return results
 
     @staticmethod
@@ -854,7 +880,7 @@ class AdsService:
         
         conditions = [
             AdSpend.company_id == company_id,
-            AdSpend.channel == channel.upper(),
+            AdSpend.channel == AdsService._resolve_channel(None, channel),
             AdSpend.spend_date >= ws_date,
             AdSpend.spend_date <= week_end,
         ]

@@ -39,6 +39,8 @@ export interface ProductPerformance {
     items_sold: number
     total_revenue: number
     margin_percent: number
+    acos: number
+    tacos: number
 }
 
 export interface ChannelPerformance {

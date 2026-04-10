@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import api from '@/services/api'
 import { toast } from 'sonner'
 import { RotateCw } from 'lucide-react'
+import { CreateOperationDialog } from '@/components/modules/purchases/CreateOperationDialog'
 
 // Icones SVG customizados mantidos da implementação original
 const KanbanIcon = ({ className }: { className?: string }) => (
@@ -183,6 +184,21 @@ export function SecondaryHeader() {
                         );
                     })}
                 </div>
+
+                <div className="flex items-center gap-3 ml-auto">
+                    <Button 
+                        onClick={() => setIsCreateOpOpen(true)}
+                        className="bg-indigo-950 hover:bg-indigo-900 text-white gap-2 rounded-full h-9 px-5 shadow-md transition-all active:scale-95"
+                    >
+                        <Plus className="h-4 w-4" />
+                        Nova Operação
+                    </Button>
+                </div>
+
+                <CreateOperationDialog 
+                    open={isCreateOpOpen} 
+                    onOpenChange={setIsCreateOpOpen} 
+                />
             </div>
         )
     }

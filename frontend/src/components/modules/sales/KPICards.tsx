@@ -5,6 +5,8 @@ import {
     ShoppingBag,
     ReceiptText,
     CircleDollarSign,
+    BarChart3,
+    Percent,
     TrendingUp,
     TrendingDown,
     Minus,
@@ -18,6 +20,10 @@ interface KPICardsProps {
     series: KPISeries
     comparison?: DashboardKPIs
     comparisonLabel?: string
+    adsMetrics?: {
+        acos: number
+        tacos: number
+    }
 }
 
 interface Trend {
@@ -243,7 +249,7 @@ function MarginCard({ value }: { value: number }) {
     )
 }
 
-export function KPICards({ data, series, comparison, comparisonLabel }: KPICardsProps) {
+export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics }: KPICardsProps) {
     const formatCurrency = (value: number) =>
         new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
     const formatNumber = (value: number) =>
@@ -269,7 +275,7 @@ export function KPICards({ data, series, comparison, comparisonLabel }: KPICards
         : buildTrendFromSeries(costSeries, trendLabel)
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 xl:grid-cols-7 gap-6">
             <KPICard
                 title="Receita Total"
                 value={formatCurrency(data.total_revenue)}
@@ -318,6 +324,26 @@ export function KPICards({ data, series, comparison, comparisonLabel }: KPICards
                 chartColor="#F97316" // Orange 500
                 chartValueFormatter={formatCurrency}
             />
+
+            {adsMetrics && (
+                <KPICard
+                    title="ACOS"
+                    value={`${adsMetrics.acos.toFixed(1)}%`}
+                    icon={Percent}
+                    iconBgClass="bg-orange-50 dark:bg-orange-900/20"
+                    iconColorClass="text-orange-600 dark:text-orange-400"
+                />
+            )}
+
+            {adsMetrics && (
+                <KPICard
+                    title="TACOS"
+                    value={`${adsMetrics.tacos.toFixed(1)}%`}
+                    icon={BarChart3}
+                    iconBgClass="bg-violet-50 dark:bg-violet-900/20"
+                    iconColorClass="text-violet-600 dark:text-violet-400"
+                />
+            )}
 
             <MarginCard value={data.gross_margin_percent} />
         </div>

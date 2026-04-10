@@ -56,6 +56,7 @@ export interface AdSpendWeeklyGrid {
     product_sku: string
     product_name?: string
     channel: string
+    marketplace?: string | null
     week_start_date: string
     weekly_budget: number
     weekly_spent: number
@@ -70,6 +71,7 @@ export interface AdSpendWeeklyCreate {
     ads_group_id?: number | null
     product_sku: string
     channel: string
+    marketplace?: string | null
     week_start_date: string
     weekly_budget: number
     orders_with_ads?: number

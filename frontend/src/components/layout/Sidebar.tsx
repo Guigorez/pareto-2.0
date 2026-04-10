@@ -108,7 +108,8 @@ const BETA_ALLOWED_ROUTES = [
   "/settings",
   "/help",
   "/sales/ads",
-  "/sales/products"
+  "/sales/products",
+  "/purchases"
 ];
 
 const navGroups = IS_BETA

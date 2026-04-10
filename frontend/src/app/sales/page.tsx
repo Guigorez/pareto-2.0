@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { endOfMonth, isSameDay, startOfMonth, subMonths } from "date-fns"
 import { useSalesDashboard } from "@/hooks/use-sales"
+import { useAdsDashboard } from "@/hooks/use-ads"
 import { KPICards } from "@/components/modules/sales/KPICards"
 import { ProductRankingTable } from "@/components/modules/sales/ProductRankingTable"
 import { ChannelMiniBar } from "@/components/modules/sales/ChannelMiniBar"
@@ -60,8 +61,18 @@ export default function SalesPage() {
 
     const startDate = startDateParam ? new Date(`${startDateParam}T00:00:00`) : new Date(new Date().setHours(0,0,0,0))
     const endDate = endDateParam ? new Date(`${endDateParam}T00:00:00`) : new Date(new Date().setHours(23,59,59,999))
+    const toLocalDateString = (value: Date) => {
+        const year = value.getFullYear()
+        const month = String(value.getMonth() + 1).padStart(2, '0')
+        const day = String(value.getDate()).padStart(2, '0')
+        return `${year}-${month}-${day}`
+    }
 
     const { data, isLoading, error } = useSalesDashboard({ startDate, endDate })
+    const { data: adsDashboard } = useAdsDashboard({
+        start_date: toLocalDateString(startDate),
+        end_date: toLocalDateString(endDate),
+    })
     const today = new Date()
     const isCurrentMonth = Boolean(
         startDate &&
@@ -103,7 +114,7 @@ export default function SalesPage() {
     const activeTab = searchParams.get('tab') || 'operacao'
 
     return (
-        <div className="space-y-4 py-1 lg:py-2">
+        <div className="space-y-4 px-4 py-6 xl:px-6 2xl:px-8">
             <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
                 {/* Local Action Bar (Integrated Header) */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 min-h-[44px]">
@@ -160,13 +171,16 @@ export default function SalesPage() {
                         series={data.kpi_series}
                         comparison={isCurrentMonth ? previousMonthData?.kpis : undefined}
                         comparisonLabel={isCurrentMonth ? "vs. mês anterior" : "vs. ontem"}
+                        adsMetrics={adsDashboard ? {
+                            acos: adsDashboard.acos,
+                            tacos: adsDashboard.tacos,
+                        } : undefined}
                     />
 
-                    {/* Content Section (Focado em Gestão) */}
-                    <div className="space-y-4">
-                        <ChannelMiniBar channels={data.channel_performance} />
-
-                        <div className="space-y-4">
+                    {/* Content Section (Layout de Duas Colunas no Desktop) */}
+                    <div className="flex flex-col lg:flex-row gap-6 items-start">
+                        {/* Main Content: Ranking de Produtos */}
+                        <div className="flex-1 w-full space-y-4">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 min-h-[40px]">
                                 <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
                                     Ranking de Produtos
@@ -181,6 +195,11 @@ export default function SalesPage() {
                                 <ProductRankingTable products={data.top_products} startDate={startDate} endDate={endDate} />
                             </div>
                         </div>
+
+                        {/* Sidebar: Market Share */}
+                        <aside className="w-full lg:w-[350px] lg:sticky lg:top-6">
+                            <ChannelMiniBar channels={data.channel_performance} />
+                        </aside>
                     </div>
                 </TabsContent>
 

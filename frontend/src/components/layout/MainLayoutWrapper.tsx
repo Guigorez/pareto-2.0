@@ -34,7 +34,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     }
 
     // Páginas que precisam de largura total (ALARGAAAA)
-    const isFullWidth = pathname === '/finance/dre' || pathname.startsWith('/sales/goals') || pathname.startsWith('/sales/ads') || pathname.startsWith('/sales/products') || pathname.startsWith('/settings');
+    const isFullWidth = pathname === '/finance/dre' || pathname === '/sales' || pathname.startsWith('/sales/goals') || pathname.startsWith('/sales/ads') || pathname.startsWith('/sales/products') || pathname.startsWith('/settings');
 
     // Páginas que não tem SecondaryHeader (precisam de menos padding topo)
     const hasSecondaryHeader = 
