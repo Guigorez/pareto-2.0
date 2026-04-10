@@ -1,24 +1,12 @@
 "use client"
 
 import React from 'react';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Slider } from '@/components/ui/slider';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { 
-    Handshake, 
-    Factory, 
-    Truck, 
-    Ship, 
-    TrainFront,
-    ShieldCheck, 
-    PackageCheck,
-    X,
-    Filter,
-    CalendarDays
-} from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
@@ -36,13 +24,13 @@ export interface FilterState {
 }
 
 const PHASES = [
-    { id: 'negociacao', label: 'Negociação', icon: Handshake, color: 'text-purple-600 bg-purple-50' },
-    { id: 'fabricacao', label: 'Fabricação', icon: Factory, color: 'text-amber-600 bg-amber-50' },
-    { id: 'estufagem', label: 'Estufagem', icon: Truck, color: 'text-orange-600 bg-orange-50' },
-    { id: 'embarcado', label: 'Embarcado', icon: Ship, color: 'text-cyan-600 bg-cyan-50' },
-    { id: 'transporte', label: 'Transporte', icon: TrainFront, color: 'text-blue-600 bg-blue-50' },
-    { id: 'aduana', label: 'Aduana', icon: ShieldCheck, color: 'text-red-600 bg-red-50' },
-    { id: 'entregue', label: 'Entregue', icon: PackageCheck, color: 'text-emerald-600 bg-emerald-50' },
+    { id: 'negociacao', label: 'Negociação', color: 'text-purple-600 bg-purple-50' },
+    { id: 'fabricacao', label: 'Fabricação', color: 'text-amber-600 bg-amber-50' },
+    { id: 'estufagem', label: 'Estufagem', color: 'text-orange-600 bg-orange-50' },
+    { id: 'embarcado', label: 'Embarcado', color: 'text-cyan-600 bg-cyan-50' },
+    { id: 'transporte', label: 'Transporte', color: 'text-blue-600 bg-blue-50' },
+    { id: 'aduana', label: 'Aduana', color: 'text-red-600 bg-red-50' },
+    { id: 'entregue', label: 'Entregue', color: 'text-emerald-600 bg-emerald-50' },
 ];
 
 interface PurchasesFiltersProps {
@@ -84,17 +72,15 @@ export function PurchasesFilters({ className, filters, onFilterChange, operation
         <Card className={`h-fit border-none shadow-none bg-transparent ${className}`}>
             <div className="mb-6 flex items-center justify-between">
                 <h3 className="font-bold text-lg text-slate-900 flex items-center gap-2">
-                    <Filter className="w-4 h-4" />
                     Filtros
                 </h3>
                 {hasActiveFilters && (
                     <Button 
                         variant="ghost" 
                         size="sm" 
-                        className="text-xs text-slate-500 h-8 hover:text-red-500"
+                        className="text-[10px] font-bold uppercase tracking-wider text-slate-500 h-8 hover:text-red-500"
                         onClick={clearFilters}
                     >
-                        <X className="w-3 h-3 mr-1" />
                         Limpar
                     </Button>
                 )}
@@ -132,7 +118,6 @@ export function PurchasesFilters({ className, filters, onFilterChange, operation
                     <Label className="text-sm font-semibold text-slate-700">Fase do Processo</Label>
                     <div className="space-y-2">
                         {PHASES.map((phase) => {
-                            const Icon = phase.icon;
                             const isSelected = filters.phases.includes(phase.id);
                             return (
                                 <div 
@@ -142,9 +127,7 @@ export function PurchasesFilters({ className, filters, onFilterChange, operation
                                     }`}
                                     onClick={() => handlePhaseToggle(phase.id)}
                                 >
-                                    <div className={`p-1.5 rounded ${phase.color}`}>
-                                        <Icon className="w-4 h-4" />
-                                    </div>
+                                    <div className={`w-2 h-2 rounded-full ${phase.color.split(' ')[0].replace('text-', 'bg-')}`} />
                                     <span className={`text-sm font-medium flex-1 ${
                                         isSelected ? 'text-slate-900' : 'text-slate-600'
                                     }`}>
@@ -208,11 +191,10 @@ export function PurchasesFilters({ className, filters, onFilterChange, operation
                                     variant="outline"
                                     className="w-full justify-start text-left font-normal border-slate-200"
                                 >
-                                    <CalendarDays className="mr-2 h-4 w-4" />
                                     {filters.dateFrom ? (
                                         format(filters.dateFrom, "dd/MM/yyyy", { locale: ptBR })
                                     ) : (
-                                        <span className="text-slate-500">Data inicial</span>
+                                        <span className="text-slate-500">Início</span>
                                     )}
                                 </Button>
                             </PopoverTrigger>
@@ -232,11 +214,10 @@ export function PurchasesFilters({ className, filters, onFilterChange, operation
                                     variant="outline"
                                     className="w-full justify-start text-left font-normal border-slate-200"
                                 >
-                                    <CalendarDays className="mr-2 h-4 w-4" />
                                     {filters.dateTo ? (
                                         format(filters.dateTo, "dd/MM/yyyy", { locale: ptBR })
                                     ) : (
-                                        <span className="text-slate-500">Data final</span>
+                                        <span className="text-slate-500">Fim</span>
                                     )}
                                 </Button>
                             </PopoverTrigger>

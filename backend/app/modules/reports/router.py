@@ -12,19 +12,19 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.database import get_async_session
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
-from app.modules.reports.service import (
-    generate_operation_summary,
-    generate_packing_list,
-    generate_proforma_invoice,
-    generate_unit_cost,
+from app.modules.reports.xlsx_service import (
+    generate_operation_summary_xlsx,
+    generate_packing_list_xlsx,
+    generate_proforma_invoice_xlsx,
+    generate_unit_cost_xlsx,
 )
 
 router = APIRouter()
 
-PDF_HEADERS = {
-    "Content-Type": "application/pdf",
+XLSX_HEADERS = {
+    "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "Content-Disposition": "attachment",
 }
 
@@ -68,52 +68,52 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
 
 
 @router.get("/operations/{operation_id}/summary")
-async def pdf_summary(
+async def report_summary(
     operation_id: int,
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Download: Resumo Interno da Operação."""
+    """Download: Resumo Interno da Operação (XLSX)."""
     op, containers = await _load_operation_data(operation_id, db)
-    pdf_bytes = generate_operation_summary(op, containers)
-    filename = f"resumo_{op.get('name', operation_id)}.pdf".replace(" ", "_")
-    headers = {**PDF_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
-    return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
+    xlsx_bytes = generate_operation_summary_xlsx(op, containers)
+    filename = f"resumo_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
+    headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
+    return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
 
 
 @router.get("/operations/{operation_id}/proforma")
-async def pdf_proforma(
+async def report_proforma(
     operation_id: int,
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Download: Proforma Invoice para o fornecedor."""
+    """Download: Proforma Invoice para o fornecedor (XLSX)."""
     op, containers = await _load_operation_data(operation_id, db)
-    pdf_bytes = generate_proforma_invoice(op, containers)
-    filename = f"proforma_{op.get('name', operation_id)}.pdf".replace(" ", "_")
-    headers = {**PDF_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
-    return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
+    xlsx_bytes = generate_proforma_invoice_xlsx(op, containers)
+    filename = f"proforma_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
+    headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
+    return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
 
 
 @router.get("/operations/{operation_id}/packing-list")
-async def pdf_packing_list(
+async def report_packing_list(
     operation_id: int,
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Download: Packing List para a transportadora."""
+    """Download: Packing List para a transportadora (XLSX)."""
     op, containers = await _load_operation_data(operation_id, db)
-    pdf_bytes = generate_packing_list(op, containers)
-    filename = f"packing_list_{op.get('name', operation_id)}.pdf".replace(" ", "_")
-    headers = {**PDF_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
-    return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
+    xlsx_bytes = generate_packing_list_xlsx(op, containers)
+    filename = f"packing_list_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
+    headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
+    return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
 
 
 @router.get("/operations/{operation_id}/unit-cost")
-async def pdf_unit_cost(
+async def report_unit_cost(
     operation_id: int,
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Download: Custo Unitário por Produto para gerência."""
+    """Download: Custo Unitário por Produto para gerência (XLSX)."""
     op, containers = await _load_operation_data(operation_id, db)
-    pdf_bytes = generate_unit_cost(op, containers)
-    filename = f"custo_unitario_{op.get('name', operation_id)}.pdf".replace(" ", "_")
-    headers = {**PDF_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
-    return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
+    xlsx_bytes = generate_unit_cost_xlsx(op, containers)
+    filename = f"custo_unitario_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
+    headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
+    return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)

@@ -210,23 +210,23 @@ export default function NcmRulesTab() {
                         <div className="grid grid-cols-2 gap-6 pt-2 border-t border-slate-50">
                             <div className="space-y-2">
                                 <label className="text-[10px] font-bold uppercase text-slate-400">II (%)</label>
-                                <Input type="number" value={formData.ii_rate} onChange={e => setFormData({ ...formData, ii_rate: e.target.value })} />
+                                <Input type="number" value={formData.ii_rate} onChange={e => setFormData({ ...formData, ii_rate: e.target.value })} onFocus={(e) => e.target.select()} />
                             </div>
                             <div className="space-y-2">
                                 <label className="text-[10px] font-bold uppercase text-slate-400">IPI (%)</label>
-                                <Input type="number" value={formData.ipi_rate} onChange={e => setFormData({ ...formData, ipi_rate: e.target.value })} />
+                                <Input type="number" value={formData.ipi_rate} onChange={e => setFormData({ ...formData, ipi_rate: e.target.value })} onFocus={(e) => e.target.select()} />
                             </div>
                             <div className="space-y-2">
                                 <label className="text-[10px] font-bold uppercase text-slate-400">PIS (%)</label>
-                                <Input type="number" value={formData.pis_rate} onChange={e => setFormData({ ...formData, pis_rate: e.target.value })} />
+                                <Input type="number" value={formData.pis_rate} onChange={e => setFormData({ ...formData, pis_rate: e.target.value })} onFocus={(e) => e.target.select()} />
                             </div>
                             <div className="space-y-2">
                                 <label className="text-[10px] font-bold uppercase text-slate-400">COFINS (%)</label>
-                                <Input type="number" value={formData.cofins_rate} onChange={e => setFormData({ ...formData, cofins_rate: e.target.value })} />
+                                <Input type="number" value={formData.cofins_rate} onChange={e => setFormData({ ...formData, cofins_rate: e.target.value })} onFocus={(e) => e.target.select()} />
                             </div>
                             <div className="space-y-2 col-span-2">
                                 <label className="text-[10px] font-bold uppercase text-slate-600">ICMS (%)</label>
-                                <Input className="bg-violet-50 border-violet-100" type="number" value={formData.icms_rate} onChange={e => setFormData({ ...formData, icms_rate: e.target.value })} />
+                                <Input className="bg-violet-50 border-violet-100" type="number" value={formData.icms_rate} onChange={e => setFormData({ ...formData, icms_rate: e.target.value })} onFocus={(e) => e.target.select()} />
                             </div>
                         </div>
                     </div>

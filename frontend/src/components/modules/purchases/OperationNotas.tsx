@@ -124,8 +124,7 @@ export function OperationNotas({ operationId }: { operationId: number }) {
 
     return (
         <div className="max-w-4xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col h-[600px] overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-slate-500" />
+            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
                 <h3 className="font-medium text-sm text-slate-700">Notas da Operação</h3>
             </div>
 

@@ -115,19 +115,21 @@ export function NotificationBell() {
             <button
                 onClick={() => { setIsOpen(v => !v); if (!isOpen) fetchNotifications(); }}
                 className={cn(
-                    'relative p-2 rounded-lg transition-all duration-150',
-                    'hover:bg-slate-100 active:bg-slate-200',
-                    isOpen && 'bg-slate-100'
+                    'relative px-3 py-1.5 rounded-lg border border-slate-100 transition-all duration-150',
+                    'hover:bg-slate-50 active:bg-slate-100',
+                    'text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-900',
+                    isOpen && 'bg-slate-50 text-slate-900'
                 )}
-                title="Notificações"
                 aria-label="Notificações"
             >
-                <Bell className="w-5 h-5 text-slate-600" />
-                {unread > 0 && (
-                    <span className="absolute top-1 right-1 min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
-                        {unread > 9 ? '9+' : unread}
-                    </span>
-                )}
+                <div className="flex items-center gap-2">
+                    <span>Notificações</span>
+                    {unread > 0 && (
+                        <span className="min-w-[16px] h-4 px-1 rounded-sm bg-indigo-100 text-indigo-600 text-[9px] font-bold flex items-center justify-center">
+                            {unread > 9 ? '9+' : unread}
+                        </span>
+                    )}
+                </div>
             </button>
 
             {/* Dropdown Panel */}
@@ -141,8 +143,7 @@ export function NotificationBell() {
                     {/* Header */}
                     <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
                         <div className="flex items-center gap-2">
-                            <Bell className="w-4 h-4 text-slate-500" />
-                            <span className="font-semibold text-sm text-slate-700">Notificações</span>
+                            <span className="font-bold text-[10px] uppercase tracking-widest text-slate-400">Notificações</span>
                             {unread > 0 && (
                                 <span className="px-1.5 py-0.5 bg-red-100 text-red-600 text-xs rounded-full font-medium">
                                     {unread} nova{unread > 1 ? 's' : ''}

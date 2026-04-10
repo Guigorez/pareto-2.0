@@ -17,12 +17,13 @@ import { EditProductDialog } from './EditProductDialog';
 
 interface Props {
     container: PurchaseOrder | null;
+    allContainers?: PurchaseOrder[];
     open: boolean;
     onClose: () => void;
     onDataChanged: () => void;
 }
 
-export function ProductDrawer({ container, open, onClose, onDataChanged }: Props) {
+export function ProductDrawer({ container, allContainers = [], open, onClose, onDataChanged }: Props) {
     const [editingItem, setEditingItem] = useState<PurchaseItem | null>(null);
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [viewingItem, setViewingItem] = useState<PurchaseItem | null>(null);
@@ -111,7 +112,8 @@ export function ProductDrawer({ container, open, onClose, onDataChanged }: Props
                                 </div>
                                 {container && (
                                     <AddProductDialog
-                                        orderId={container.id}
+                                        container={container}
+                                        allContainers={allContainers}
                                         onSuccess={handleAddSuccess}
                                     />
                                 )}
@@ -301,7 +303,8 @@ export function ProductDrawer({ container, open, onClose, onDataChanged }: Props
                                         <Package className="w-10 h-10 mx-auto mb-3 opacity-30" />
                                         <p className="text-sm font-medium mb-4">Nenhum produto neste contêiner</p>
                                         <AddProductDialog
-                                            orderId={container.id}
+                                            container={container}
+                                            allContainers={allContainers}
                                             onSuccess={handleAddSuccess}
                                         />
                                     </div>
@@ -357,6 +360,7 @@ export function ProductDrawer({ container, open, onClose, onDataChanged }: Props
             {/* Edit Dialog — outside the Sheet to avoid z-index issues */}
             <EditProductDialog
                 item={editingItem}
+                container={container}
                 open={isEditOpen}
                 onOpenChange={setIsEditOpen}
                 onSuccess={handleEditSuccess}

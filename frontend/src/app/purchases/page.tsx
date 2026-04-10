@@ -1,4 +1,4 @@
-import PurchasesExplorer from '@/components/modules/purchases/PurchasesExplorer';
+import { PurchasesExplorer } from '@/components/modules/purchases/PurchasesExplorer';
 
 export default function PurchasesPage() {
     return (

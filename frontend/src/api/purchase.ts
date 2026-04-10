@@ -42,6 +42,7 @@ export interface ImportOperation {
     description?: string;
     container_type?: string;
     status: string;
+    calculation_mode: string;
     created_at: string;
     updated_at: string;
 

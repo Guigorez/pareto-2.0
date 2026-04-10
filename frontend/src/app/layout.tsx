@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import QueryProvider from "@/providers/QueryProvider";
 import { SidebarProvider } from "@/providers/SidebarProvider";
@@ -15,8 +15,8 @@ import Script from "next/script";
 import { ClerkProvider } from '@clerk/nextjs'
 import { ptBR } from "@clerk/localizations";
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
   display: "swap",
 });
@@ -67,7 +67,7 @@ export default function RootLayout({
         <body
           className={cn(
             "min-h-screen font-sans antialiased",
-            jakarta.variable,
+            geist.variable,
             geistMono.variable
           )}
           suppressHydrationWarning

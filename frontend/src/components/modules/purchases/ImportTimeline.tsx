@@ -29,8 +29,12 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
     const currentStatus = operation.status || 'planning';
     const containers = operation.containers || [];
 
-    const currentIndex = TIMELINE_STEPS.findIndex((s) => s.id === currentStatus);
-    const activeIndex = currentIndex >= 0 ? currentIndex : 0;
+    // Determine progress based on status OR the furthest step with a date
+    const statusIndex = TIMELINE_STEPS.findIndex((s) => s.id === currentStatus);
+    const lastDateIndex = [...TIMELINE_STEPS].reverse().findIndex(s => !!operation[`date_${s.id}` as keyof ImportOperation]);
+    const furthestDateIndex = lastDateIndex >= 0 ? (TIMELINE_STEPS.length - 1 - lastDateIndex) : 0;
+    
+    const activeIndex = Math.max(statusIndex >= 0 ? statusIndex : 0, furthestDateIndex);
 
     const [editingDateStep, setEditingDateStep] = useState<string | null>(null);
     const [tempDate, setTempDate] = useState<string>('');
@@ -40,11 +44,20 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
         if (!operation.id) return;
         setIsSavingDate(true);
         try {
+            const stepIndex = TIMELINE_STEPS.findIndex(s => s.id === stepId);
             const dateField = `date_${stepId}`;
-            await updateOperation(operation.id, {
+            
+            const payload: any = {
                 [dateField]: tempDate ? new Date(tempDate).toISOString() : null,
-            });
-            toast.success('Data atualizada com sucesso');
+            };
+
+            // Auto-advance status if this step is ahead of current status
+            if (stepIndex > statusIndex) {
+                payload.status = stepId;
+            }
+
+            await updateOperation(operation.id, payload);
+            toast.success('Progresso atualizado');
             setEditingDateStep(null);
             onDataChanged?.();
         } catch (error) {

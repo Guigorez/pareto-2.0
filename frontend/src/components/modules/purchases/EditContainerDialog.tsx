@@ -86,6 +86,7 @@ export function EditContainerDialog({ order, open, onOpenChange, onSuccess }: Pr
                                 step="0.0001"
                                 value={exchangeRate}
                                 onChange={e => setExchangeRate(Number(e.target.value))}
+                                onFocus={(e) => e.target.select()}
                             />
                         </div>
                         <div className="space-y-2">

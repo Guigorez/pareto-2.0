@@ -56,6 +56,7 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
                     value={local}
                     onChange={handleChange}
                     onBlur={handleBlur}
+                    onFocus={(e) => e.target.select()}
                     className="w-32 h-8 text-right font-mono text-sm"
                 />
             </div>

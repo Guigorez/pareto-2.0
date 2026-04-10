@@ -16,20 +16,37 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { PurchaseItem, updateItem, fetchNcms, NcmTax } from "@/api/purchase";
+import { PurchaseItem, updateItem, fetchNcms, NcmTax, PurchaseOrder, createOrder } from "@/api/purchase";
 import { toast } from "sonner";
 import { OperationInput } from "./OperationDetail";
+import { usePurchaseConfigs } from '@/hooks/use-app-config';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface EditProductDialogProps {
     item: PurchaseItem | null;
+    container: PurchaseOrder | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSuccess: () => void;
 }
 
-export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditProductDialogProps) {
+export function EditProductDialog({ item, container, open, onOpenChange, onSuccess }: EditProductDialogProps) {
+    const purchaseConfigs = usePurchaseConfigs();
+    
     const [loading, setLoading] = useState(false);
     const [ncms, setNcms] = useState<NcmTax[]>([]);
+
+    const [showOverflow, setShowOverflow] = useState(false);
+    const [overflowLoading, setOverflowLoading] = useState(false);
 
     const [formData, setFormData] = useState<Partial<PurchaseItem>>({});
 
@@ -47,14 +64,45 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
         }
     }, [open, item]);
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleInitialSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!item || !container) return;
+
+        const type = container.operation?.container_type;
+        const is20ft = type === "20' GP" || type === "20_dry";
+        const maxCapacity = is20ft ? purchaseConfigs.cbm_20dry : purchaseConfigs.cbm_40hc;
+        const currentTotalCbm = container.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
+        
+        // Remove current item old CBM
+        const currentCbmWithoutItem = currentTotalCbm - (item.total_cbm || 0);
+
+        const l = formData.carton_length || 0;
+        const w = formData.carton_width || 0;
+        const h = formData.carton_height || 0;
+        const q = formData.quantity || 0;
+        const qpc = formData.quantity_per_carton || 1;
+        const addedCbm = (l * w * h) / 1000000 * Math.ceil(q / qpc);
+
+        if (currentCbmWithoutItem + addedCbm > maxCapacity) {
+            setShowOverflow(true);
+            return;
+        }
+
+        await executeSaveItem(item.order_id);
+    };
+
+    const executeSaveItem = async (targetContainerId: number) => {
         if (!item) return;
         setLoading(true);
+        setOverflowLoading(true);
         try {
-            await updateItem(item.order_id, item.id, formData);
+            await updateItem(item.order_id, item.id, {
+                ...formData,
+                order_id: targetContainerId,
+            });
             toast.success("Produto atualizado com sucesso!");
             onOpenChange(false);
+            setShowOverflow(false);
             onSuccess();
         } catch (error) {
             console.error(error);
@@ -63,7 +111,32 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
             });
         } finally {
             setLoading(false);
+            setOverflowLoading(false);
         }
+    };
+
+    const handleCreateNewContainer = async () => {
+        if (!container?.operation_id) return;
+        setOverflowLoading(true);
+        try {
+            const newOrder = await createOrder({
+                name: `Novo Contêiner Extra`,
+                status: 'planning',
+                exchange_rate: container.exchange_rate || 5.2,
+                operation_id: container.operation_id,
+            } as any);
+
+            await executeSaveItem(newOrder.id);
+        } catch(error) {
+             console.error(error);
+             toast.error("Erro ao criar novo contêiner");
+             setOverflowLoading(false);
+        }
+    };
+
+    const handleSaveAnyway = async () => {
+        if (!item) return;
+        await executeSaveItem(item.order_id);
     };
 
     if (!item) return null;
@@ -74,7 +147,7 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                 <DialogHeader>
                     <DialogTitle>Editar Produto: {item.product_name}</DialogTitle>
                 </DialogHeader>
-                <form onSubmit={handleSubmit} className="grid gap-6 py-4">
+                <form onSubmit={handleInitialSubmit} className="grid gap-6 py-4">
                     {/* Linha 1: Nome e Foto */}
                     <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2">
@@ -150,6 +223,7 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                                 type="number"
                                 value={formData.quantity}
                                 onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
+                                onFocus={(e) => e.target.select()}
                                 required
                             />
                         </div>
@@ -167,6 +241,7 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                                 type="number"
                                 value={formData.quantity_per_carton}
                                 onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
+                                onFocus={(e) => e.target.select()}
                             />
                         </div>
                     </div>
@@ -180,6 +255,7 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                                 type="number"
                                 value={formData.carton_length}
                                 onChange={(e) => setFormData({ ...formData, carton_length: Number(e.target.value) })}
+                                onFocus={(e) => e.target.select()}
                             />
                         </div>
                         <div className="grid gap-2">
@@ -189,6 +265,7 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                                 type="number"
                                 value={formData.carton_width}
                                 onChange={(e) => setFormData({ ...formData, carton_width: Number(e.target.value) })}
+                                onFocus={(e) => e.target.select()}
                             />
                         </div>
                         <div className="grid gap-2">
@@ -198,6 +275,7 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                                 type="number"
                                 value={formData.carton_height}
                                 onChange={(e) => setFormData({ ...formData, carton_height: Number(e.target.value) })}
+                                onFocus={(e) => e.target.select()}
                             />
                         </div>
                     </div>
@@ -211,6 +289,7 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                                 type="number"
                                 value={formData.carton_net_weight}
                                 onChange={(e) => setFormData({ ...formData, carton_net_weight: Number(e.target.value) })}
+                                onFocus={(e) => e.target.select()}
                             />
                         </div>
                         <div className="grid gap-2">
@@ -220,6 +299,7 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                                 type="number"
                                 value={formData.carton_gross_weight}
                                 onChange={(e) => setFormData({ ...formData, carton_gross_weight: Number(e.target.value) })}
+                                onFocus={(e) => e.target.select()}
                             />
                         </div>
                         <div className="grid gap-2">
@@ -241,6 +321,35 @@ export function EditProductDialog({ item, open, onOpenChange, onSuccess }: EditP
                     </DialogFooter>
                 </form>
             </DialogContent>
+
+            <AlertDialog open={showOverflow} onOpenChange={setShowOverflow}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Capacidade Excedida!</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            O volume (CBM) deste produto agora estoura a capacidade disponível no contêiner atual. O que você deseja fazer?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-col sm:flex-row gap-2 mt-4">
+                        <AlertDialogCancel disabled={overflowLoading}>
+                            Cancelar
+                        </AlertDialogCancel>
+                        <Button 
+                            variant="secondary" 
+                            disabled={overflowLoading} 
+                            onClick={handleSaveAnyway}
+                        >
+                            {overflowLoading ? "Processando..." : "Salvar Mesmo Assim"}
+                        </Button>
+                        <AlertDialogAction 
+                            disabled={overflowLoading} 
+                            onClick={(e) => { e.preventDefault(); handleCreateNewContainer(); }}
+                        >
+                            {overflowLoading ? "Processando..." : "Mover p/ Novo Contêiner"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </Dialog>
     );
 }

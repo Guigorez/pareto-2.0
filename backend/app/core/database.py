@@ -164,7 +164,6 @@ async def create_company_schema(schema_name: str):
         await conn.execute(text("SET search_path TO public"))
 
 
-
 async def init_db():
     """
     Initialize database tables.
@@ -361,99 +360,70 @@ async def init_db():
 
     # Migrate existing Sale.items JSON → sale_items table (idempotent)
     await _migrate_sale_items_from_json()
+
 async def _migrate_sale_items_from_json():
     """
     One-time migration: extract items from Sale.items JSON and populate sale_items.
-    Idempotent — skips sales that already have rows in sale_items.
-    Runs at startup; fast if already done (COUNT check per batch).
+    Efficient LEFT JOIN implementation to avoid startup hangs.
     """
     import json as _json
-    from datetime import datetime
     from app.modules.inventory.cost_overrides import get_cost_for_sku
-
-    BATCH = 500
 
     async with async_session_factory() as session:
         try:
-            already_done = (await session.execute(
-                text("SELECT COUNT(DISTINCT sale_id) FROM sale_items")
-            )).scalar() or 0
+            # FIND sales that are in 'sales' but NOT in 'sale_items'
+            res = await session.execute(
+                text("""
+                    SELECT s.id, s.company_id, s.items 
+                    FROM sales s 
+                    LEFT JOIN sale_items si ON s.id = si.sale_id 
+                    WHERE si.sale_id IS NULL AND s.items != '[]' AND s.items IS NOT NULL
+                    LIMIT 2000
+                """)
+            )
+            to_migrate = res.fetchall()
 
-            total_sales = (await session.execute(
-                text("SELECT COUNT(*) FROM sales WHERE items != '[]' AND items IS NOT NULL")
-            )).scalar() or 0
-
-            if already_done >= total_sales:
-                print(f"[DB INIT] sale_items migration: already complete ({already_done} sales).")
+            if not to_migrate:
                 return
 
-            print(f"[DB INIT] Migrating sale_items from JSON: {total_sales - already_done} sales to process...")
+            print(f"[DB INIT] sale_items migration: {len(to_migrate)} sales found.")
+            
+            params = []
+            for sale_id, company_id, items_json in to_migrate:
+                try:
+                    items = _json.loads(items_json) if isinstance(items_json, str) else (items_json or [])
+                    if isinstance(items, list):
+                        for item in items:
+                            code = str(item.get("code") or "").strip() or None
+                            params.append({
+                                "sale_id": sale_id,
+                                "company_id": company_id,
+                                "code": code,
+                                "name": (item.get("name") or "").strip() or None,
+                                "quantity": float(item.get("quantity") or 0),
+                                "price": float(item.get("price") or 0),
+                                "cost": get_cost_for_sku(code, float(item.get("cost") or item.get("cost_price") or 0)),
+                                "real_commission": None,
+                                "consolidated_at": None,
+                                "status": "active"
+                            })
+                except Exception:
+                    continue
 
-            offset = 0
-            migrated = 0
-            while True:
-                rows = (await session.execute(
-                    text(
-                        "SELECT id, company_id, items FROM sales "
-                        "WHERE items != '[]' AND items IS NOT NULL "
-                        "AND id NOT IN (SELECT DISTINCT sale_id FROM sale_items) "
-                        "LIMIT :limit OFFSET :offset"
-                    ),
-                    {"limit": BATCH, "offset": offset}
-                )).fetchall()
-
-                if not rows:
-                    break
-
-                params = []
-                for sale_id, company_id, items_json in rows:
-                    try:
-                        items = _json.loads(items_json) if isinstance(items_json, str) else (items_json or [])
-                    except Exception:
-                        items = []
-
-                    for item in items:
-                        code = str(item.get("code") or "").strip() or None
-                        qty = float(item.get("quantity") or 0)
-                        price = float(item.get("price") or 0)
-                        raw_cost = float(item.get("cost") or item.get("cost_price") or 0)
-                        cost = get_cost_for_sku(code, raw_cost)
-                        params.append({
-                            "sale_id": sale_id,
-                            "company_id": company_id,
-                            "code": code,
-                            "name": (item.get("name") or "").strip() or None,
-                            "quantity": qty,
-                            "price": price,
-                            "cost": cost,
-                            "real_commission": None,
-                            "consolidated_at": None,
-                            "consolidation_upload_id": None,
-                        })
-
-                if params:
+            if params:
+                for i in range(0, len(params), 1000):
                     await session.execute(
                         text("""
-                            INSERT INTO sale_items
-                                (sale_id, company_id, code, name, quantity, price, cost,
-                                 real_commission, consolidated_at, consolidation_upload_id)
-                            VALUES
-                                (:sale_id, :company_id, :code, :name, :quantity, :price, :cost,
-                                 :real_commission, :consolidated_at, :consolidation_upload_id)
+                            INSERT INTO sale_items (sale_id, company_id, code, name, quantity, price, cost, real_commission, consolidated_at, status)
+                            VALUES (:sale_id, :company_id, :code, :name, :quantity, :price, :cost, :real_commission, :consolidated_at, :status)
                         """),
-                        params
+                        params[i:i+1000]
                     )
-                    await session.commit()
-                    migrated += len(rows)
-                    print(f"[DB INIT] sale_items migration: {migrated}/{total_sales} sales processed...")
-
-                offset += BATCH
-
-            print(f"[DB INIT] sale_items migration complete. {migrated} sales processed.")
+                await session.commit()
+                print(f"[DB INIT] Migrated {len(params)} sale items.")
         except Exception as e:
             await session.rollback()
-            print(f"[DB INIT] sale_items migration error (non-fatal): {e}")
-
+            print(f"[DB INIT] Migration error: {e}")
 
 
 # =============================================================================

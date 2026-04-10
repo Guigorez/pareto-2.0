@@ -41,9 +41,11 @@ class SiscomexTax(SQLModel, table=True):
 # --- Import Operation (The Macro - "Pasta" or "Processo") ---
 class ImportOperationBase(SQLModel):
     name: str = Field(description="Name of the operation, e.g. Operação Verão 2024")
+    company_id: int = Field(default=1, index=True)
     description: Optional[str] = None
     container_type: Optional[str] = Field(default="40_hc", description="Type of container: 20_dry, 40_hc, lcl, etc.")
     status: str = Field(default="planning", description="planning, active, completed, archived")
+    calculation_mode: str = Field(default="premissas", description="premissas or preco_definitivo")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

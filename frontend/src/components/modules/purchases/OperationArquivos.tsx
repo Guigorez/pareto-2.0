@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, Upload, FileText, Trash2, Download, File as FileIcon } from 'lucide-react';
+import { Loader2, Upload, FileText, Trash2, Download, File as FileIcon, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import {
     getOperationDocuments,
@@ -12,9 +12,11 @@ import {
     OperationDocument,
 } from '@/api/purchase';
 import api from '@/services/api';
+import { OperationReportButtons } from './OperationReportButtons';
 
 interface Props {
     operationId: number;
+    operationName?: string;
 }
 
 const DOC_TYPES = [
@@ -29,7 +31,7 @@ const colorMap: Record<string, { bg: string; border: string; text: string; icon:
     emerald: { bg: 'bg-emerald-50/50', border: 'border-emerald-100', text: 'text-emerald-700', icon: 'text-emerald-500' },
 };
 
-export function OperationArquivos({ operationId }: Props) {
+export function OperationArquivos({ operationId, operationName }: Props) {
     const [documents, setDocuments] = useState<OperationDocument[]>([]);
     const [loading, setLoading] = useState(true);
     const [uploading, setUploading] = useState<string | null>(null);
@@ -90,6 +92,22 @@ export function OperationArquivos({ operationId }: Props) {
 
     return (
         <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+            {/* System Reports Section */}
+            <Card className="border-slate-100 shadow-sm bg-slate-50/30">
+                <CardContent className="p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 bg-emerald-100 rounded-lg">
+                            <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+                        </div>
+                        <div>
+                            <h4 className="text-sm font-bold text-slate-800">Relatórios do Sistema</h4>
+                            <p className="text-xs text-slate-500 tracking-tight">Gere planilhas de resumo, PI, Packing List e Custos da operação.</p>
+                        </div>
+                    </div>
+                    <OperationReportButtons operationId={operationId} operationName={operationName} />
+                </CardContent>
+            </Card>
+
             <div className="grid gap-6 md:grid-cols-3">
                 {DOC_TYPES.map((type) => {
                     const colors = colorMap[type.color];

@@ -1,31 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import Cookies from "js-cookie";
-import api from "@/services/api";
-import {
-  BarChart2,
-  Calculator,
-  CheckSquare,
-  Database,
-  Handshake,
-  LayoutGrid,
-  Megaphone,
-  Network,
-  Package,
-  PieChart,
-  RotateCcw,
-  Store,
-  TrendingUp,
-  Trophy,
-  Users,
-  Wallet,
-  Zap,
-  ArrowDownRight,
-  Boxes,
-} from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -46,41 +22,41 @@ const baseNavGroups = [
   {
     category: null,
     items: [
-      { label: "Home", href: "/home", icon: LayoutGrid },
-      { label: "Tarefas", href: "/tasks", icon: CheckSquare },
+      { label: "Home", href: "/home" },
+      { label: "Tarefas", href: "/tasks" },
     ],
   },
   {
     category: "Vendas",
     items: [
-      { label: "Vendas", href: "/sales", icon: Handshake },
-      { label: "Metas", href: "/sales/goals", icon: BarChart2 },
-      { label: "Simulador DRE", href: "/sales/simulator", icon: Calculator },
-      { label: "Meta rapida", href: "/sales/quick-goal", icon: Zap },
-      { label: "Estoque", href: "/sales/inventory", icon: Package },
-      { label: "Competicao", href: "/sales/competition", icon: Trophy },
-      { label: "Devolucoes", href: "/sales/refunds", icon: RotateCcw },
-      { label: "ADS", href: "/sales/ads", icon: Megaphone },
-      { label: "Previsao de demanda", href: "/sales/forecast", icon: TrendingUp },
+      { label: "Vendas", href: "/sales" },
+      { label: "Metas", href: "/sales/goals" },
+      { label: "Simulador DRE", href: "/sales/simulator" },
+      { label: "Meta rapida", href: "/sales/quick-goal" },
+      { label: "Estoque", href: "/sales/inventory" },
+      { label: "Competicao", href: "/sales/competition" },
+      { label: "Devolucoes", href: "/sales/refunds" },
+      { label: "ADS", href: "/sales/ads" },
+      { label: "Previsao de demanda", href: "/sales/forecast" },
     ],
   },
   {
     category: "Compras",
-    items: [{ label: "Importacao", href: "/purchases", icon: Package }],
+    items: [{ label: "Importação", href: "/purchases" }],
   },
   {
     category: "Financeiro",
     items: [
-      { label: "Dashboard", href: "/finance", icon: PieChart },
-      { label: "DRE (P&L)", href: "/finance/dre", icon: ArrowDownRight },
-      { label: "Lancamentos", href: "/finance/postings", icon: Wallet },
-      { label: "Marketplaces", href: "/finance/marketplace", icon: Store },
-      { label: "Extrato LisaLog", href: "/finance/lisalog", icon: Boxes },
+      { label: "Dashboard", href: "/finance" },
+      { label: "DRE (P&L)", href: "/finance/dre" },
+      { label: "Lancamentos", href: "/finance/postings" },
+      { label: "Marketplaces", href: "/finance/marketplace" },
+      { label: "Extrato LisaLog", href: "/finance/lisalog" },
     ],
   },
   {
     category: "Gestao",
-    items: [{ label: "Reuniao mensal", href: "/reuniao", icon: Users }],
+    items: [{ label: "Reuniao mensal", href: "/reuniao" }],
   },
 ];
 
@@ -111,7 +87,7 @@ const navGroups = IS_BETA
 export function MobileSidebar() {
   const pathname = usePathname();
   const { isMobileOpen, setMobileOpen } = useSidebar();
-  const { currentUser, companies, activeCompany, activeCompanySlug, handleCompanySwitch } = useUserContext();
+  const { companies, activeCompany, activeCompanySlug, handleCompanySwitch } = useUserContext();
 
   const isActive = (href: string) => {
     if (href === "/home") return pathname === "/" || pathname === "/home";
@@ -125,28 +101,19 @@ export function MobileSidebar() {
         side="left"
         className="w-[88vw] border-r-0 bg-transparent p-3 shadow-none sm:w-[360px]"
       >
-        <div className="flex h-full flex-col rounded-[28px] border border-[#e4e4e8] bg-[#f2f2f4] shadow-[0_18px_50px_rgba(15,23,42,0.04)]">
+        <div className="flex h-full flex-col rounded-[28px] border border-slate-200 bg-[#f8f8fb]">
           <SheetHeader className="px-5 pb-0 pt-5 text-left">
             <SheetTitle className="flex items-center gap-3 text-slate-700">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#dedee3] text-slate-700">
-                <div className="flex items-center gap-1">
-                  <span className="block h-4 w-4 rounded-full bg-white/90" />
-                  <span className="-ml-2 block h-4 w-4 rounded-full bg-white/65" />
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">Pareto OS</div>
-                <div className="text-2xl font-semibold leading-none">Pareto</div>
-              </div>
+               <div className="min-w-0 h-10" />
             </SheetTitle>
           </SheetHeader>
 
           <div className="px-4 pt-4">
             <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
-              <SelectTrigger className="h-12 rounded-2xl border border-[#e1e1e6] bg-[#f9f9f9] px-4 shadow-sm focus:ring-0">
+              <SelectTrigger className="h-12 rounded-2xl border border-slate-200 bg-[#fdfdfd] px-4 focus:ring-0">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#ececf0] text-slate-500">
-                    <Network className="h-4 w-4" />
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#ececf0] text-slate-400 font-bold text-[10px]">
+                    {activeCompany?.name?.[0]?.toUpperCase() || 'W'}
                   </div>
                   <div className="min-w-0 text-left">
                     <div className="truncate text-[11px] uppercase tracking-[0.18em] text-slate-400">
@@ -159,8 +126,8 @@ export function MobileSidebar() {
                 </div>
               </SelectTrigger>
 
-              <SelectContent className="rounded-2xl border-slate-200 bg-white p-1 shadow-xl">
-                {companies.map((company) => (
+              <SelectContent className="rounded-2xl border-slate-200 bg-white p-1 shadow-none border">
+                {companies?.map((company) => (
                   <SelectItem key={company.id} value={company.slug} className="rounded-xl py-3 focus:bg-slate-50">
                     {company.trading_name || company.name}
                   </SelectItem>
@@ -191,14 +158,15 @@ export function MobileSidebar() {
                           className={cn(
                             "flex items-center gap-3 rounded-2xl px-3 py-3 text-[14px] font-medium transition-all",
                             active
-                              ? "bg-[#f9f9f9] text-slate-900 shadow-[0_8px_22px_rgba(15,23,42,0.04)]"
-                              : "text-slate-500 hover:bg-[#f9f9f9] hover:text-slate-700"
+                              ? "bg-[#fdfdfd] text-slate-900 border border-slate-200/50"
+                              : "text-slate-500 hover:bg-[#fdfdfd] hover:text-slate-700"
                           )}
                         >
-                          <item.icon
-                            className={cn("h-[17px] w-[17px]", active ? "text-slate-700" : "text-slate-400")}
-                            strokeWidth={1.75}
-                          />
+                          {!active && (
+                            <span className="text-[10px] font-bold text-slate-300 w-4">
+                              {item.label[0].toUpperCase()}
+                            </span>
+                          )}
                           <span className="truncate">{item.label}</span>
                         </Link>
                       );

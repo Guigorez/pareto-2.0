@@ -6,7 +6,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-jakarta);
+  --font-sans: var(--font-geist);
   --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -44,104 +44,101 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+
+  /* Vercel Shadows */
+  --shadow-ring: 0 0 0 1px rgba(0, 0, 0, 0.08);
+  --shadow-stack: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 2px 2px rgba(0, 0, 0, 0.04), 0 8px 8px -8px rgba(0, 0, 0, 0.04);
+  --shadow-focus: 0 0 0 2px hsla(212, 100%, 48%, 1);
 }
 
 @layer base {
   :root {
-    /* --- LIGHT MODE (Estilo Clean - CloseCRM Reference) --- */
-    font-size: 13px;
-    /* Scales down the entire UI (Zoom Out effect) */
+    /* --- VERCEL DESIGN SYSTEM --- */
+    
+    /* Core palette */
+    --background: hsl(0 0% 100%); /* #ffffff */
+    --foreground: hsl(0 0% 9%);   /* #171717 (Vercel Black) */
 
-    /* Fundo geral da aplicacao - cinza beeeem claro (ex: bg-slate-50/bg-gray-50) */
-    --background: hsl(210 20% 98%); /* #f8f9fa */
-    --foreground: hsl(215 14% 34%); /* slate-600 */
+    /* Surfaces */
+    --card: hsl(0 0% 100%);
+    --card-foreground: hsl(0 0% 9%);
+    --popover: hsl(0 0% 100%);
+    --popover-foreground: hsl(0 0% 9%);
 
-    /* Painéis e cards - branco puro */
-    --card: hsl(0 0% 100%); /* #ffffff */
-    --card-foreground: hsl(215 14% 34%);
-
-    --popover: hsl(0 0% 100%); /* #ffffff */
-    --popover-foreground: hsl(215 14% 34%);
-
-    /* Cor primária - um roxo/azul suave (baseado no botão do CloseCRM) */
-    --primary: hsl(245 58% 51%); /* #4f46e5 (indigo-600) ou similar ao logo */
+    /* Primary Actions (Vercel uses black for primary) */
+    --primary: hsl(0 0% 9%); 
     --primary-foreground: hsl(0 0% 100%);
 
-    /* Cores secundárias e de destaque */
-    --secondary: hsl(210 40% 96%); /* bg-slate-100 */
-    --secondary-foreground: hsl(222 47% 11%); /* slate-900 */
+    /* Neutrals & Secondaries */
+    --secondary: hsl(0 0% 98%); /* Gray 50 (#fafafa) */
+    --secondary-foreground: hsl(0 0% 9%);
 
-    --muted: hsl(210 40% 96%);
-    --muted-foreground: hsl(215 16% 47%); /* slate-500 */
+    --muted: hsl(0 0% 98%);
+    --muted-foreground: hsl(0 0% 40%); /* Gray 600 (#4d4d4d) */
 
-    --accent: hsl(210 40% 96%);
-    --accent-foreground: hsl(222 47% 11%);
+    --accent: hsl(0 0% 98%);
+    --accent-foreground: hsl(0 0% 9%);
 
-    --destructive: hsl(0 84% 60%); /* red-500 */
+    /* Workflow Accents */
+    --ship-red: #ff5b4f;
+    --preview-pink: #de1d8d;
+    --develop-blue: #0a72ef;
+    
+    --destructive: var(--ship-red);
     --destructive-foreground: hsl(0 0% 100%);
 
-    /* Bordas super sutis */
-    --border: hsl(214 32% 91%); /* slate-200 */
-    --input: hsl(214 32% 91%); /* slate-200 */
-    --ring: hsl(245 58% 51%); /* primary */
+    /* Shadow-as-Border Foundations */
+    --border: hsl(0 0% 92%); /* Gray 100 (#ebebeb) for fallbacks */
+    --input: hsl(0 0% 92%);
+    --ring: hsla(212, 100%, 48%, 1); /* Focus Blue */
 
-    /* Raio de borda mais arredondado, estilo "pill" e cards modernos */
-    --radius: 1rem; /* 16px */
+    /* Vercel Radius Scale */
+    --radius: 6px;
 
-    /* Cores dos gráficos baseadas na imagem (storage bar) */
-    --chart-1: hsl(239 84% 67%); /* Roxo/Azul do Contacts */
-    --chart-2: hsl(199 89% 48%); /* Azul do Tasks */
-    --chart-3: hsl(142 71% 45%); /* Verde do Deals */
-    --chart-4: hsl(48 96% 53%); /* Amarelo do Emails */
-    --chart-5: hsl(0 84% 60%); /* Vermelho do Companies */
-
-    /* Sidebar - Match the background so it blends seamlessly */
-    --sidebar: hsl(210 20% 98%); /* #f8f9fa - Same as --background */
-    --sidebar-foreground: hsl(215 16% 47%); /* slate-500 */
-    --sidebar-primary: hsl(245 58% 51%);
+    /* Sidebar - Vercel style (monochrome/clean) */
+    --sidebar: hsl(0 0% 100%);
+    --sidebar-foreground: hsl(0 0% 40%);
+    --sidebar-primary: hsl(0 0% 9%);
     --sidebar-primary-foreground: hsl(0 0% 100%);
-    --sidebar-accent: hsl(210 40% 96%); /* hover state - slate-100 */
-    --sidebar-accent-foreground: hsl(222 47% 11%); /* slate-900 */
-    --sidebar-border: transparent; /* Removemos a borda para ficar clean */
-    --sidebar-ring: hsl(245 58% 51%);
+    --sidebar-accent: hsl(0 0% 98%);
+    --sidebar-accent-foreground: hsl(0 0% 9%);
+    --sidebar-border: transparent;
+    --sidebar-ring: hsla(212, 100%, 48%, 1);
   }
 
   .dark {
-    /* Mantendo proporções para Dark Mode, se aplicável */
-    --background: hsl(240 10% 10%);
-    --foreground: hsl(0 0% 98%);
-    --card: hsl(240 6% 16%);
-    --card-foreground: hsl(0 0% 98%);
-    --popover: hsl(240 6% 16%);
-    --popover-foreground: hsl(0 0% 98%);
-    --primary: hsl(245 58% 51%);
-    --primary-foreground: hsl(0 0% 98%);
-    --secondary: hsl(240 3.7% 15.9%);
-    --secondary-foreground: hsl(0 0% 98%);
-    --muted: hsl(240 3.7% 15.9%);
-    --muted-foreground: hsl(240 5% 64.9%);
-    --accent: hsl(240 3.7% 15.9%);
-    --accent-foreground: hsl(0 0% 98%);
-    --destructive: hsl(343 87% 60%);
-    --destructive-foreground: hsl(0 0% 98%);
-    --border: hsl(240 3.7% 15.9%);
-    --input: hsl(240 3.7% 15.9%);
-    --ring: hsl(245 58% 51%);
+    /* Dark Mode (Achromatic/Dark Grays) */
+    --background: hsl(0 0% 0%); /* True Black */
+    --foreground: hsl(0 0% 100%);
+    
+    --card: hsl(0 0% 4%); /* Deep dark gray */
+    --card-foreground: hsl(0 0% 100%);
+    
+    --popover: hsl(0 0% 4%);
+    --popover-foreground: hsl(0 0% 100%);
+    
+    --primary: hsl(0 0% 100%);
+    --primary-foreground: hsl(0 0% 0%);
+    
+    --secondary: hsl(0 0% 10%);
+    --secondary-foreground: hsl(0 0% 100%);
+    
+    --muted: hsl(0 0% 10%);
+    --muted-foreground: hsl(0 0% 64%);
+    
+    --accent: hsl(0 0% 10%);
+    --accent-foreground: hsl(0 0% 100%);
+    
+    --border: hsl(0 0% 15%);
+    --input: hsl(0 0% 15%);
+    --ring: hsla(212, 100%, 48%, 1);
 
-    --chart-1: hsl(239 84% 67%);
-    --chart-2: hsl(199 89% 48%);
-    --chart-3: hsl(142 71% 45%);
-    --chart-4: hsl(48 96% 53%);
-    --chart-5: hsl(0 84% 60%);
-
-    --sidebar: hsl(240 10% 10%); /* Same as --background */
-    --sidebar-foreground: hsl(0 0% 98%);
-    --sidebar-primary: hsl(245 58% 51%);
-    --sidebar-primary-foreground: hsl(0 0% 98%);
-    --sidebar-accent: hsl(240 3.7% 15.9%);
-    --sidebar-accent-foreground: hsl(0 0% 98%);
-    --sidebar-border: transparent;
-    --sidebar-ring: hsl(245 58% 51%);
+    --sidebar: hsl(0 0% 0%);
+    --sidebar-foreground: hsl(0 0% 64%);
+    --sidebar-primary: hsl(0 0% 100%);
+    --sidebar-primary-foreground: hsl(0 0% 0%);
+    --sidebar-accent: hsl(0 0% 10%);
+    --sidebar-accent-foreground: hsl(0 0% 100%);
   }
 }
 
@@ -152,9 +149,11 @@
 
   body {
     @apply bg-background text-foreground;
-    font-size: 13px;
+    font-size: 14px; /* Slightly larger than 13px, but still compact for density */
+    letter-spacing: -0.01em;
+    font-feature-settings: "liga" 1;
     scrollbar-width: thin;
-    scrollbar-color: hsl(240 5% 85%) transparent;
+    scrollbar-color: hsl(0 0% 90%) transparent;
   }
 
   /* Prevent zoom on mobile */
@@ -198,4 +197,13 @@
     background-image: linear-gradient(135deg, #18181b 25%, transparent 25%, transparent 50%, #18181b 50%, #18181b 75%, transparent 75%, transparent);
     background-size: 10px 10px;
   }
+
+  /* Vercel Typography Utilities */
+  .tracking-hero { letter-spacing: -2.88px; }
+  .tracking-heading { letter-spacing: -2.4px; }
+  .tracking-tight-vercel { letter-spacing: -1.28px; }
+  .tracking-standard-vercel { letter-spacing: -0.96px; }
+
+  .shadow-border { box-shadow: var(--shadow-ring); }
+  .shadow-vercel { box-shadow: var(--shadow-stack); }
 }

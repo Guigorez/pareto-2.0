@@ -32,28 +32,32 @@ const PRODUCT_COLORS = [
 ];
 
 function ProductBlock({ item, containerCapacity }: { item: PurchaseItem; containerCapacity: number }) {
-    // Scale width based on the item's CBM relative to CONTAINER capacity
     const itemCbm = item.total_cbm || 0;
-    const widthPercent = Math.max(5, (itemCbm / containerCapacity) * 100);
+    const widthPercent = (itemCbm / containerCapacity) * 100;
+
     const colorClass = PRODUCT_COLORS[(item.id || 0) % PRODUCT_COLORS.length];
 
     return (
         <div
             className={cn(
-                'h-full rounded-sm border-2 flex items-center justify-center px-1 hover:opacity-100 hover:scale-[1.02] hover:z-10 transition-all cursor-pointer',
+                'rounded-lg h-full flex flex-col items-center justify-center p-2 hover:opacity-100 hover:scale-[1.01] hover:z-10 transition-transform cursor-pointer relative shadow-sm',
                 colorClass
             )}
-            style={{ width: `${widthPercent}%`, minWidth: '40px' }}
-            title={`${item.product_name} — ${itemCbm.toFixed(2)} m³ (${((itemCbm / containerCapacity) * 100).toFixed(0)}%)`}
+            style={{ 
+                borderWidth: '2px', // Make border explicit
+                width: `calc(${widthPercent}% - 4px)`, // Subtract gap
+                minWidth: '40px',
+            }}
+            title={`${item.product_name} — ${itemCbm.toFixed(2)} m³ (${widthPercent.toFixed(0)}%)`}
         >
-            <div className="text-center overflow-hidden">
-                <span className="block text-[9px] font-bold truncate leading-tight">
-                    {item.product_name?.split(' ').slice(0, 2).join(' ')}
-                </span>
-                <span className="block text-[8px] font-mono opacity-70">
-                    {itemCbm.toFixed(1)} m³
-                </span>
-            </div>
+            <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+            
+            <span className="block text-[11px] font-bold text-center truncate w-full px-1 z-10 leading-snug">
+                {item.product_name}
+            </span>
+            <span className="block text-[10px] font-mono opacity-80 font-bold mt-1 text-center truncate w-full px-1 z-10">
+                {itemCbm.toFixed(1)} m³
+            </span>
         </div>
     );
 }
@@ -63,7 +67,8 @@ export function ContainerViewer({ container, onClick }: Props) {
     const totalCbm = items.reduce((acc, i) => acc + (i.total_cbm || 0), 0);
     const purchaseConfigs = usePurchaseConfigs()
     const containerCapacity = purchaseConfigs.cbm_40hc; // default 40'HC from settings
-    const occupancy = totalCbm > 0 ? Math.min(100, (totalCbm / containerCapacity) * 100) : 0;
+    const occupancyRaw = totalCbm > 0 ? (totalCbm / containerCapacity) * 100 : 0;
+    const occupancy = Math.min(100, occupancyRaw);
 
     // Corrugated wall pattern
     const containerWallStyle = {
@@ -130,19 +135,10 @@ export function ContainerViewer({ container, onClick }: Props) {
                         <span className="text-[10px] font-bold uppercase text-slate-400 block">Ocupação</span>
                         <span className={cn(
                             "text-lg font-extrabold",
-                            occupancy > 90 ? 'text-red-500' : occupancy > 60 ? 'text-amber-500' : 'text-blue-600'
+                            occupancy > 95 ? 'text-red-500' : occupancy > 75 ? 'text-amber-500' : 'text-blue-600'
                         )}>
-                            {occupancy.toFixed(0)}%
+                            {occupancyRaw.toFixed(0)}%
                         </span>
-                    </div>
-                    <div className="w-20 h-3 rounded-full bg-slate-100 overflow-hidden">
-                        <div
-                            className={cn(
-                                "h-full rounded-full transition-all duration-700",
-                                occupancy > 90 ? 'bg-red-400' : occupancy > 60 ? 'bg-amber-400' : 'bg-blue-400'
-                            )}
-                            style={{ width: `${occupancy}%` }}
-                        />
                     </div>
                 </div>
             </div>
@@ -159,32 +155,24 @@ export function ContainerViewer({ container, onClick }: Props) {
                     <div className="absolute bottom-0 left-0 w-full h-2 bg-slate-700 z-10" />
 
                     {/* Container type label */}
-                    <div className="absolute top-2.5 right-3 z-10">
-                        <span className="text-[9px] font-mono font-bold text-slate-300">40&apos; HIGH CUBE</span>
+                    <div className="absolute top-2 right-3 z-10">
+                        <span className="text-[9px] font-mono font-bold text-slate-400 tracking-wider">40&apos; HIGH CUBE</span>
                     </div>
 
-                    {/* Product blocks — scaled to container capacity */}
-                    <div className="absolute inset-0 p-3 pb-3 pt-5 flex items-end gap-[3px]">
+                    {/* Product blocks — Row layout for clean vertical columns */}
+                    <div className="absolute inset-0 px-2 pt-7 pb-2.5 flex flex-row items-end gap-1 overflow-hidden">
                         {items.length > 0 ? (
-                            <>
-                                {items.slice(0, 8).map((item) => (
-                                    <ProductBlock
-                                        key={item.id}
-                                        item={item}
-                                        containerCapacity={containerCapacity}
-                                    />
-                                ))}
-                                {/* Free space — only show if there's room */}
-                                {occupancy < 95 && (
-                                    <div className="flex-1 h-full border-2 border-dashed border-slate-200 rounded-sm flex flex-col items-center justify-center bg-slate-50/50 hover:bg-slate-100 transition-colors min-w-[40px]">
-                                        <Package className="text-slate-200 mb-0.5" size={18} />
-                                        <span className="text-slate-400 text-[9px] font-semibold">Livre</span>
-                                    </div>
-                                )}
-                            </>
+                            items.map((item) => (
+                                <ProductBlock
+                                    key={item.id}
+                                    item={item}
+                                    containerCapacity={containerCapacity}
+                                />
+                            ))
                         ) : (
-                            <div className="flex-1 h-full flex items-center justify-center text-slate-300 font-bold text-sm">
-                                Contêiner vazio
+                            <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 pt-2">
+                                <Package className="w-12 h-12 mb-2 opacity-50" />
+                                <span className="font-bold text-sm">Contêiner vazio</span>
                             </div>
                         )}
                     </div>

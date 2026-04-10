@@ -1,6 +1,6 @@
 'use client';
 
-import { DollarSign, Weight, Box, Gauge } from 'lucide-react';
+import { DollarSign, Box, Percent, Gauge, Banknote } from 'lucide-react';
 import { ImportOperation } from '@/api/purchase';
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
 
@@ -20,6 +20,12 @@ export function OperationKPIs({ operation }: Props) {
         const itemCbm = c.items?.reduce((s, i) => s + (i.total_cbm || 0), 0) || 0;
         return acc + itemCbm;
     }, 0);
+    
+    // Total USD based on final BRL cost / exchange rate
+    const totalCostUsd = containers.reduce((acc, c) => {
+        const rate = c.exchange_rate || operation.exchange_rate || 1;
+        return acc + ((c.final_total_cost || 0) / rate);
+    }, 0);
 
     const purchaseConfigs = usePurchaseConfigs()
 
@@ -33,7 +39,21 @@ export function OperationKPIs({ operation }: Props) {
         "40' Reefer": purchaseConfigs.cbm_40reefer,
     };
     const containerCapacity = CONTAINER_CAPACITY["40' HC"]; // default 40'HC
-    const occupancy = totalCbm > 0 ? Math.min(100, (totalCbm / (containers.length * containerCapacity || containerCapacity)) * 100) : 0;
+    const occupancy = totalCbm > 0 ? (totalCbm / (containers.length * containerCapacity || containerCapacity)) * 100 : 0;
+
+    let totalWeightedMargin = 0;
+    let totalQuantity = 0;
+
+    containers.forEach(c => {
+        c.items?.forEach(i => {
+            const qty = i.quantity || 0;
+            const margin = i.margin_net_percent || 0;
+            totalWeightedMargin += (margin * qty);
+            totalQuantity += qty;
+        });
+    });
+
+    const averageMargin = totalQuantity > 0 ? (totalWeightedMargin / totalQuantity) * 100 : 0;
 
     const kpis = [
         {
@@ -44,18 +64,18 @@ export function OperationKPIs({ operation }: Props) {
             bg: 'bg-emerald-50',
         },
         {
-            label: 'Peso Total',
-            value: totalWeight > 0 ? `${totalWeight.toLocaleString('pt-BR')} kg` : '— kg',
-            icon: Weight,
-            color: 'text-blue-600',
-            bg: 'bg-blue-50',
+            label: 'Custo Total (USD)',
+            value: `$${totalCostUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
+            icon: Banknote,
+            color: 'text-rose-600',
+            bg: 'bg-rose-50',
         },
         {
             label: 'Volume Total',
             value: totalCbm > 0 ? `${totalCbm.toFixed(2)} m³` : '— m³',
             icon: Box,
-            color: 'text-amber-600',
-            bg: 'bg-amber-50',
+            color: 'text-blue-600',
+            bg: 'bg-blue-50',
         },
         {
             label: 'Ocupação Média',
@@ -64,10 +84,17 @@ export function OperationKPIs({ operation }: Props) {
             color: 'text-sky-600',
             bg: 'bg-sky-50',
         },
+        {
+            label: 'Margem Média',
+            value: totalQuantity > 0 ? `${averageMargin.toFixed(2)}%` : '— %',
+            icon: Percent,
+            color: 'text-amber-600',
+            bg: 'bg-amber-50',
+        },
     ];
 
     return (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {kpis.map((kpi) => (
                 <div
                     key={kpi.label}

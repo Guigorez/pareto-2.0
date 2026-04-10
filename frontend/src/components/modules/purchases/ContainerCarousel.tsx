@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { PurchaseOrder, deleteOrder } from '@/api/purchase';
 import { cn } from '@/lib/utils';
-import { Package, Box, Weight, Plus, MoreVertical, Edit2, Trash2 } from 'lucide-react';
+import { Package, Box, DollarSign, Plus, MoreVertical, Edit2, Trash2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 
@@ -143,7 +143,7 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
                                         <Box className="w-3 h-3" /> {totalCbm.toFixed(1)} m³
                                     </span>
                                     <span className="flex items-center gap-1">
-                                        <Weight className="w-3 h-3" /> {totalWeight > 0 ? `${(totalWeight / 1000).toFixed(1)}t` : '—'}
+                                        <DollarSign className="w-3 h-3" /> {c.total_products_value ? (c.total_products_value / 1000).toFixed(1) + 'k' : '0.0k'}
                                     </span>
                                 </div>
                             </button>

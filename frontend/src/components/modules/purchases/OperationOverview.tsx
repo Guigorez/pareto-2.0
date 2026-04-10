@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, Settings, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ImportOperation, PurchaseOrder, getOperation, createOrder } from '@/api/purchase';
+import { ImportOperation, PurchaseOrder, getOperation, createOrder, updateOperation } from '@/api/purchase';
 import { toast } from 'sonner';
 
 import { OperationKPIs } from './OperationKPIs';
@@ -96,6 +96,18 @@ export function OperationOverview({ operationId }: Props) {
         }
     }
 
+    async function handleCalculationModeChange(mode: string) {
+        if (!operation) return;
+        try {
+            const updated = await updateOperation(operation.id, { calculation_mode: mode });
+            setOperation({ ...operation, calculation_mode: mode });
+            toast.success('Base de cálculo atualizada!');
+        } catch (error) {
+            console.error(error);
+            toast.error('Erro ao atualizar base de cálculo');
+        }
+    }
+
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[400px]">
@@ -121,7 +133,34 @@ export function OperationOverview({ operationId }: Props) {
     return (
         <div className="space-y-6 pb-12">
             {/* Operation Header */}
-
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                <div>
+                    <h3 className="text-sm font-bold text-slate-800">Base de Cálculo</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">Defina qual base será considerada para os cálculos desta operação.</p>
+                </div>
+                <div className="flex items-center gap-1 p-1 bg-slate-100/50 border border-slate-200 rounded-lg">
+                    <button
+                        onClick={() => handleCalculationModeChange('premissas')}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                            operation.calculation_mode === 'premissas' || !operation.calculation_mode
+                                ? 'bg-white text-slate-800 shadow-sm border border-slate-200'
+                                : 'text-slate-500 hover:text-slate-700'
+                        }`}
+                    >
+                        Premissas
+                    </button>
+                    <button
+                        onClick={() => handleCalculationModeChange('preco_definitivo')}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                            operation.calculation_mode === 'preco_definitivo'
+                                ? 'bg-white text-slate-800 shadow-sm border border-slate-200'
+                                : 'text-slate-500 hover:text-slate-700'
+                        }`}
+                    >
+                        Preço Definitivo
+                    </button>
+                </div>
+            </div>
 
             {/* KPIs */}
             <OperationKPIs operation={operation} />
@@ -151,6 +190,7 @@ export function OperationOverview({ operationId }: Props) {
             {/* Product Drawer */}
             <ProductDrawer
                 container={selectedContainer}
+                allContainers={operation.containers || []}
                 open={isDrawerOpen}
                 onClose={() => setIsDrawerOpen(false)}
                 onDataChanged={loadOperation}

@@ -1,7 +1,7 @@
 
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -77,45 +77,84 @@ async def list_siscomex_fees(db: AsyncSession = Depends(get_async_session)):
 # =============================================================================
 
 @router.get("/orders", response_model=List[PurchaseOrderResponse])
-async def list_orders(db: AsyncSession = Depends(get_async_session)):
-    # Basic listing, maybe add pagination later
+async def list_orders(request: Request, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    company_id = company["id"]
     from sqlalchemy import select
 
-    from app.modules.purchase.models import PurchaseOrder
+    from app.modules.purchase.models import PurchaseOrder, ImportOperation
     result = await db.execute(
-        select(PurchaseOrder).options(selectinload(PurchaseOrder.items))
+        select(PurchaseOrder)
+        .join(ImportOperation, PurchaseOrder.operation_id == ImportOperation.id)
+        .where(ImportOperation.company_id == company_id)
+        .options(selectinload(PurchaseOrder.items))
     )
     return result.scalars().all()
 
 @router.post("/orders", response_model=PurchaseOrderResponse, status_code=status.HTTP_201_CREATED)
-async def create_order(order: PurchaseOrderCreate, db: AsyncSession = Depends(get_async_session)):
+async def create_order(request: Request, order: PurchaseOrderCreate, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    company_id = company["id"]
+    from app.modules.purchase.models import ImportOperation
+    from sqlalchemy import select
+    
+    if order.operation_id:
+        op_res = await db.execute(select(ImportOperation).where(ImportOperation.id == order.operation_id, ImportOperation.company_id == company_id))
+        if not op_res.scalars().first():
+            raise HTTPException(status_code=404, detail="Operation not found or access denied")
+            
     return await service.create_order(db, order)
 
+async def _verify_order(db: AsyncSession, order_id: int, company_id: int):
+    from sqlalchemy import select
+    from app.modules.purchase.models import PurchaseOrder, ImportOperation
+    stmt = select(PurchaseOrder).join(ImportOperation, PurchaseOrder.operation_id == ImportOperation.id).where(PurchaseOrder.id == order_id, ImportOperation.company_id == company_id)
+    res = await db.execute(stmt)
+    order = res.scalars().first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found or access denied")
+    return order
+
+
 @router.get("/orders/{order_id}", response_model=PurchaseOrderResponse)
-async def get_order(order_id: int, db: AsyncSession = Depends(get_async_session)):
+async def get_order(request: Request, order_id: int, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    await _verify_order(db, order_id, company["id"])
     order = await service.get_order(db, order_id)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-    # Recalculate on read to ensure fresh values? Or rely on stored?
-    # Ideally recalc only on write.
     return order
 
 @router.put("/orders/{order_id}", response_model=PurchaseOrderResponse)
-async def update_order(order_id: int, order: PurchaseOrderUpdate, db: AsyncSession = Depends(get_async_session)):
+async def update_order(request: Request, order_id: int, order: PurchaseOrderUpdate, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    await _verify_order(db, order_id, company["id"])
     updated = await service.update_order(db, order_id, order)
     if not updated:
         raise HTTPException(status_code=404, detail="Order not found")
     return updated
 
 @router.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_order(order_id: int, db: AsyncSession = Depends(get_async_session)):
+async def delete_order(request: Request, order_id: int, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    await _verify_order(db, order_id, company["id"])
     deleted = await service.delete_order(db, order_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Order not found")
     return None
 
 @router.post("/orders/{order_id}/recalculate", response_model=PurchaseOrderResponse)
-async def recalculate_order(order_id: int, db: AsyncSession = Depends(get_async_session)):
+async def recalculate_order(request: Request, order_id: int, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    await _verify_order(db, order_id, company["id"])
     order = await service.recalculate_order(db, order_id)
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
@@ -123,21 +162,29 @@ async def recalculate_order(order_id: int, db: AsyncSession = Depends(get_async_
 
 #Item Management
 @router.post("/orders/{order_id}/items", response_model=PurchaseItemResponse)
-async def add_item(order_id: int, item: PurchaseItemCreate, db: AsyncSession = Depends(get_async_session)):
-    # Ensure item.order_id matches path
+async def add_item(request: Request, order_id: int, item: PurchaseItemCreate, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    await _verify_order(db, order_id, company["id"])
     item.order_id = order_id # Force override
     new_item = await service.create_purchase_item(db, item)
     return new_item
 
 @router.patch("/orders/{order_id}/items/{item_id}", response_model=PurchaseItemResponse)
-async def update_item(order_id: int, item_id: int, item: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
+async def update_item(request: Request, order_id: int, item_id: int, item: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    await _verify_order(db, order_id, company["id"])
     updated = await service.update_purchase_item(db, order_id, item_id, item)
     if not updated:
         raise HTTPException(status_code=404, detail="Item not found")
     return updated
 
 @router.delete("/orders/{order_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_item(order_id: int, item_id: int, db: AsyncSession = Depends(get_async_session)):
+async def delete_item(request: Request, order_id: int, item_id: int, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    await _verify_order(db, order_id, company["id"])
     deleted = await service.delete_purchase_item(db, order_id, item_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Item not found")

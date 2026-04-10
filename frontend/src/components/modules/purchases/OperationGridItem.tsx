@@ -1,25 +1,9 @@
 "use client"
 
 import React from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Handshake,
-    Factory,
-    Truck,
-    Ship,
-    ShieldCheck,
-    PackageCheck,
-    ArrowRight,
-    Package,
-    Calendar,
-    Container,
-    Building2,
-    MoreVertical,
-    Edit,
-    Trash2
-} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
     DropdownMenu,
@@ -37,7 +21,6 @@ interface ContainerCardProps {
 
 const PHASE_CONFIG: Record<string, {
     label: string;
-    icon: React.ElementType;
     image?: string;
     color: string;
     bgColor: string;
@@ -45,7 +28,6 @@ const PHASE_CONFIG: Record<string, {
 }> = {
     negociacao: {
         label: 'Negociação',
-        icon: Handshake,
         image: '/images/phases/negociacao.png',
         color: 'text-purple-600',
         bgColor: 'bg-purple-50',
@@ -53,7 +35,6 @@ const PHASE_CONFIG: Record<string, {
     },
     fabricacao: {
         label: 'Fabricação',
-        icon: Factory,
         image: '/images/phases/fabricacao.png',
         color: 'text-amber-600',
         bgColor: 'bg-amber-50',
@@ -61,7 +42,6 @@ const PHASE_CONFIG: Record<string, {
     },
     estufagem: {
         label: 'Estufagem',
-        icon: Truck,
         image: '/images/phases/estufagem.png',
         color: 'text-orange-600',
         bgColor: 'bg-orange-50',
@@ -69,7 +49,6 @@ const PHASE_CONFIG: Record<string, {
     },
     embarcado: {
         label: 'Embarcado',
-        icon: Ship,
         image: '/images/phases/embarcado.png',
         color: 'text-cyan-600',
         bgColor: 'bg-cyan-50',
@@ -77,7 +56,6 @@ const PHASE_CONFIG: Record<string, {
     },
     transporte: {
         label: 'Transporte',
-        icon: Truck,
         image: '/images/phases/transporte.png',
         color: 'text-blue-600',
         bgColor: 'bg-blue-50',
@@ -85,7 +63,6 @@ const PHASE_CONFIG: Record<string, {
     },
     aduana: {
         label: 'Aduana',
-        icon: ShieldCheck,
         image: '/images/phases/aduana.png',
         color: 'text-red-600',
         bgColor: 'bg-red-50',
@@ -93,7 +70,6 @@ const PHASE_CONFIG: Record<string, {
     },
     entregue: {
         label: 'Entregue',
-        icon: PackageCheck,
         image: '/images/phases/entregue.png',
         color: 'text-emerald-600',
         bgColor: 'bg-emerald-50',
@@ -105,23 +81,21 @@ const PHASE_CONFIG: Record<string, {
 function PhaseImage({
     image,
     alt,
-    icon: Icon,
     color
 }: {
     image?: string;
     alt: string;
-    icon: React.ElementType;
     color: string;
 }) {
     const [hasError, setHasError] = React.useState(false);
 
     if (!image || hasError) {
         return (
-            <Icon
-                size={80}
-                strokeWidth={1.2}
-                className={`${color} transition-colors relative z-10`}
-            />
+            <div className={`w-20 h-20 rounded-full ${color.replace('text-', 'bg-').replace('600', '100')} flex items-center justify-center`}>
+                <span className={`text-2xl font-bold ${color}`}>
+                    {alt.charAt(0)}
+                </span>
+            </div>
         );
     }
 
@@ -147,7 +121,6 @@ export function OperationGridCard({ operation, onEdit, onDelete }: { operation: 
     else if (phaseKey === 'completed') matchedKey = 'entregue';
 
     const config = PHASE_CONFIG[matchedKey] || PHASE_CONFIG.negociacao;
-    const PhaseIcon = config.icon;
 
     // Metrics based on containers
     const containerCount = operation.containers?.length || 0;
@@ -179,7 +152,6 @@ export function OperationGridCard({ operation, onEdit, onDelete }: { operation: 
                         <PhaseImage
                             image={config.image}
                             alt={config.label}
-                            icon={PhaseIcon}
                             color={config.color}
                         />
                     </div>
@@ -194,9 +166,8 @@ export function OperationGridCard({ operation, onEdit, onDelete }: { operation: 
                         <div className="flex justify-between items-start mb-2">
                             <Badge
                                 variant="outline"
-                                className={`${config.color} ${config.bgColor} ${config.borderColor} px-2 py-0.5 text-xs flex items-center gap-1`}
+                                className={`${config.color} ${config.bgColor} ${config.borderColor} px-2 py-0.5 text-[10px] font-bold uppercase tracking-tight`}
                             >
-                                <PhaseIcon className="w-3 h-3" />
                                 {config.label}
                             </Badge>
                             <div className="flex items-center gap-2">
@@ -205,15 +176,15 @@ export function OperationGridCard({ operation, onEdit, onDelete }: { operation: 
                                 </span>
                                 {(onEdit || onDelete) && (
                                     <DropdownMenu>
-                                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                            <Button variant="ghost" size="icon" className="h-6 w-6 -mr-2 text-slate-400 hover:text-slate-700">
-                                                <MoreVertical className="h-4 w-4" />
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-900 border border-transparent hover:border-slate-100">
+                                                <span className="text-[10px] font-bold">...</span>
                                             </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
                                             {onEdit && (
                                                 <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(operation); }}>
-                                                    <Edit className="mr-2 h-4 w-4" /> Editar
+                                                    Editar
                                                 </DropdownMenuItem>
                                             )}
                                             {onDelete && (
@@ -221,7 +192,7 @@ export function OperationGridCard({ operation, onEdit, onDelete }: { operation: 
                                                     className="text-red-600 focus:text-red-600"
                                                     onClick={(e) => { e.stopPropagation(); onDelete(operation); }}
                                                 >
-                                                    <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                                                    Excluir
                                                 </DropdownMenuItem>
                                             )}
                                         </DropdownMenuContent>
@@ -248,28 +219,18 @@ export function OperationGridCard({ operation, onEdit, onDelete }: { operation: 
                     </div>
 
                     {/* Metrics Row */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100 text-xs">
-                        <div className="flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                            <span className="text-slate-700 font-medium">{createdDate}</span>
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-4 pt-4 border-t border-slate-100 text-[11px] font-medium text-slate-500">
+                        <div className="flex items-center gap-1">
+                            <span className="text-slate-400">Data:</span>
+                            <span className="text-slate-700">{createdDate}</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                            <Container className="w-3.5 h-3.5 text-slate-400" />
-                            <span className="text-slate-700 font-medium">
-                                {containerCount} Contêiner{containerCount !== 1 ? 'es' : ''}
-                            </span>
+                        <div className="flex items-center gap-1">
+                            <span className="text-slate-400">Lotes:</span>
+                            <span className="text-slate-700">{containerCount}</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                            <Package className="w-3.5 h-3.5 text-slate-400" />
-                            <span className="text-slate-700 font-medium">
-                                {itemCount} itens · {totalQuantity} un
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                            <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                            <span className="text-slate-700 font-medium truncate">
-                                {supplierText}
-                            </span>
+                        <div className="flex items-center gap-1">
+                            <span className="text-slate-400">Items:</span>
+                            <span className="text-slate-700">{itemCount}</span>
                         </div>
                     </div>
                 </div>
@@ -293,14 +254,13 @@ export function OperationGridCard({ operation, onEdit, onDelete }: { operation: 
                     </div>
 
                     <Button
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-md hover:shadow-lg group/btn text-sm"
+                        className="w-full bg-[#171717] hover:bg-black text-white transition-all shadow-sm hover:shadow-md h-10 text-xs font-bold uppercase tracking-wider"
                         onClick={(e) => {
                             e.stopPropagation();
                             router.push(`/purchases/planning?operationId=${operation.id}`);
                         }}
                     >
                         Ver Detalhes
-                        <ArrowRight className="w-4 h-4 ml-2 group-hover/btn:translate-x-1 transition-transform" />
                     </Button>
                 </div>
             </div>

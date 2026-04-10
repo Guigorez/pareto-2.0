@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FileText, Package, BarChart3, ClipboardList, Loader2, ChevronDown } from 'lucide-react';
+import { FileSpreadsheet, Package, BarChart3, ClipboardList, Loader2, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -23,37 +23,37 @@ const REPORTS = [
     {
         key: 'summary',
         label: 'Resumo da Operação',
-        description: 'Visão interna completa',
-        icon: FileText,
+        description: 'Metas e custos gerais',
+        icon: FileSpreadsheet,
         color: 'text-indigo-600',
     },
     {
         key: 'proforma',
         label: 'Proforma Invoice (PI)',
-        description: 'Enviar ao fornecedor',
+        description: 'FOB, itens e totais',
         icon: ClipboardList,
         color: 'text-emerald-600',
     },
     {
         key: 'packing-list',
         label: 'Packing List',
-        description: 'Para a transportadora',
+        description: 'Logística: Pesos e CBM',
         icon: Package,
         color: 'text-amber-600',
     },
     {
         key: 'unit-cost',
         label: 'Custo Unitário',
-        description: 'Breakdown por produto',
+        description: 'Impostos e margens',
         icon: BarChart3,
         color: 'text-rose-600',
     },
 ] as const;
 
-export function OperationPdfButtons({ operationId, operationName }: Props) {
+export function OperationReportButtons({ operationId, operationName }: Props) {
     const [downloading, setDownloading] = useState<string | null>(null);
 
-    const downloadPdf = async (reportKey: string, label: string) => {
+    const downloadXlsx = async (reportKey: string, label: string) => {
         setDownloading(reportKey);
         try {
             const res = await api.get(`/reports/operations/${operationId}/${reportKey}`, {
@@ -61,13 +61,15 @@ export function OperationPdfButtons({ operationId, operationName }: Props) {
             });
 
             // Create a download link from the blob
-            const blob = new Blob([res.data], { type: 'application/pdf' });
+            const blob = new Blob([res.data], { 
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+            });
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
             link.setAttribute(
                 'download',
-                `${reportKey}_${operationName ?? operationId}.pdf`
+                `${reportKey}_${operationName ?? operationId}.xlsx`
             );
             document.body.appendChild(link);
             link.click();
@@ -88,39 +90,40 @@ export function OperationPdfButtons({ operationId, operationName }: Props) {
             <DropdownMenuTrigger asChild>
                 <Button
                     variant="outline"
-                    size="sm"
-                    className="gap-2 text-slate-700 border-slate-200 hover:bg-slate-50"
+                    className="gap-2 text-slate-700 border-slate-200 hover:bg-slate-50 w-full md:w-auto justify-between"
                     disabled={!!downloading}
                 >
-                    {downloading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                        <FileText className="w-3.5 h-3.5" />
-                    )}
-                    Exportar PDF
-                    <ChevronDown className="w-3 h-3 opacity-60" />
+                    <div className="flex items-center gap-2">
+                        {downloading ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                        )}
+                        <span>Exportar Planilhas</span>
+                    </div>
+                    <ChevronDown className="w-4 h-4 opacity-60" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel className="text-xs text-slate-500 font-normal">
-                    Selecione o relatório
+                    Selecione o formato para download
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {REPORTS.map(({ key, label, description, icon: Icon, color }) => (
                     <DropdownMenuItem
                         key={key}
-                        onClick={() => downloadPdf(key, label)}
+                        onClick={() => downloadXlsx(key, label)}
                         disabled={downloading === key}
-                        className="gap-3 cursor-pointer py-2"
+                        className="gap-3 cursor-pointer py-2.5"
                     >
                         {downloading === key ? (
-                            <Loader2 className="w-4 h-4 animate-spin text-slate-400 flex-shrink-0" />
+                            <Loader2 className="w-5 h-5 animate-spin text-slate-400 flex-shrink-0" />
                         ) : (
-                            <Icon className={`w-4 h-4 flex-shrink-0 ${color}`} />
+                            <Icon className={`w-5 h-5 flex-shrink-0 ${color}`} />
                         )}
                         <div className="flex flex-col">
-                            <span className="text-sm font-medium">{label}</span>
-                            <span className="text-xs text-slate-500">{description}</span>
+                            <span className="text-sm font-semibold">{label}</span>
+                            <span className="text-[11px] text-slate-500 leading-tight">{description}</span>
                         </div>
                     </DropdownMenuItem>
                 ))}
