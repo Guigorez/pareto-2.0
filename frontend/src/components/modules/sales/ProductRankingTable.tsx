@@ -1,21 +1,8 @@
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table"
 import { ProductPerformance } from "@/types/dashboard"
-import {
-    ChevronsUpDown,
-    ChevronDown,
-    ChevronRight,
-} from "lucide-react"
 import { ProductChannelBreakdown } from "./ProductChannelBreakdown"
 import { Fragment, useState } from "react"
-import { cn, getMarginColorClass } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+// import { ChevronDown, ChevronRight } from "lucide-react"
 
 interface ProductRankingTableProps {
     products: ProductPerformance[]
@@ -30,153 +17,160 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
         setExpandedKey(current => current === key ? null : key)
     }
 
-    const formatNumber = (value: number) =>
+    const formatCurrencyRaw = (value: number) => 
         new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 
     return (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col h-full">
-            {/* Table */}
-            <div className="flex-1 overflow-x-auto overflow-y-hidden pb-2">
-                <Table className="min-w-[1040px]">
-                    <TableHeader>
-                        <TableRow className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 hover:bg-transparent">
-                            <TableHead className="py-3 px-6 font-semibold w-16 text-center text-xs uppercase text-slate-500">Pos.</TableHead>
-                            <TableHead className="py-3 px-4 font-semibold text-xs uppercase text-slate-500 group cursor-pointer hover:text-indigo-600 transition-colors">
-                                <div className="flex items-center gap-1">
-                                    Produto
-                                    <ChevronsUpDown className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                </div>
-                            </TableHead>
-                            <TableHead className="py-3 px-4 text-center font-semibold text-xs uppercase text-slate-500 group cursor-pointer hover:text-indigo-600 transition-colors">
-                                <div className="flex items-center justify-center gap-1">
-                                    Pedidos
-                                    <ChevronsUpDown className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                </div>
-                            </TableHead>
-                            <TableHead className="py-3 px-4 text-center font-semibold text-xs uppercase text-slate-500 group cursor-pointer hover:text-indigo-600 transition-colors">
-                                <div className="flex items-center justify-center gap-1">
-                                    Itens
-                                    <ChevronsUpDown className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                </div>
-                            </TableHead>
-                            <TableHead className="py-3 px-4 text-right font-semibold text-xs uppercase text-slate-500 group cursor-pointer hover:text-indigo-600 transition-colors">
-                                <div className="flex items-center justify-end gap-1">
-                                    Faturamento
-                                </div>
-                            </TableHead>
-                            <TableHead className="py-3 px-4 text-center font-semibold text-xs uppercase text-slate-500 w-24">
-                                ACOS
-                            </TableHead>
-                            <TableHead className="py-3 px-4 text-center font-semibold text-xs uppercase text-slate-500 w-24">
-                                TACOS
-                            </TableHead>
-                            <TableHead className="py-3 px-6 text-center font-bold text-xs uppercase text-slate-500 bg-slate-50/10 cursor-pointer w-28">
-                                <div className="flex items-center justify-center gap-1">
-                                    Margem
-                                    <ChevronsUpDown className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                </div>
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {products.map((product, index) => {
-                            // Use real SKU if available, else mock
-                            const skuDisplay = product.product_sku || `SKU-${1000 + index * 45 + 23}`;
-                            const currentKey = product.product_sku || product.product_name;
-                            const isExpanded = expandedKey === currentKey;
+        <div className="bg-white dark:bg-[#0a0a0a] rounded-[16px] shadow-sm ring-1 ring-slate-200 dark:ring-white/5 pt-6 overflow-hidden relative w-full h-full flex flex-col">
+            {/* Header Strip - Uses mx to indent the border from card walls */}
+            <div className="border-b-2 border-slate-900 dark:border-white pb-2 mx-6 md:mx-12 flex justify-between items-end gap-4 text-[9px] font-bold uppercase tracking-widest text-slate-400 shrink-0">
+                {/* Spacer to align with product name instead of rank index */}
+                <div className="flex-[3] min-w-0 flex items-center gap-4">
+                    <div className="w-6 shrink-0" /> {/* Spacer for the #01 index */}
+                    <div>Produto</div>
+                </div>
+                <div className="flex-1 text-center hidden md:block">Desempenho</div>
+                <div className="flex-1 text-right hidden md:block">Faturamento</div>
+                <div className="flex-1 text-right hidden md:block">Margem</div>
+            </div>
+
+            {/* Scrollable Container */}
+            <div className="flex-1 overflow-y-auto pt-2 pb-6 px-4 md:px-8">
+                {products.length === 0 ? (
+                    <div className="py-12 text-center text-sm font-medium text-slate-500">
+                        Nenhum produto encontrado neste período.
+                    </div>
+                ) : (
+                    <div className="space-y-1">
+                        {products.map((p, i) => {
+                            const skuDisplay = p.product_sku || `SKU-${1000 + i * 45 + 23}`
+                            const currentKey = p.product_sku || p.product_name
+                            const isExpanded = expandedKey === currentKey
+                            const margin = p.margin_percent ?? 0
 
                             return (
-                                <Fragment key={product.product_sku || product.product_name}>
-                                    <TableRow
-                                        key={product.product_name}
-                                        className={`border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors group cursor-pointer ${isExpanded ? "bg-slate-50/80 dark:bg-slate-800/80" : ""}`}
+                                <Fragment key={currentKey}>
+                                    <div 
                                         onClick={() => toggleExpand(currentKey)}
+                                        className={cn(
+                                            "group flex flex-col md:flex-row items-start md:items-center py-2 gap-2 border-b border-dashed border-slate-200 dark:border-slate-800 last:border-0 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] px-2 md:px-4 mx-2 md:mx-4 transition-colors cursor-pointer rounded-xl",
+                                            isExpanded && "bg-slate-50/80 dark:bg-slate-800/20 shadow-inner"
+                                        )}
                                     >
-                                        <TableCell className="py-4 px-6 text-center">
-                                            <div className="flex items-center justify-center gap-2">
-                                                {/* Expand Button */}
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-6 w-6 p-0 text-slate-400 hover:text-slate-600"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        toggleExpand(currentKey);
-                                                    }}
-                                                >
-                                                    {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                                                </Button>
+                                        
+                                        {/* Info / Produto - Adjusted gap to match header strip inner alignment */}
+                                        <div className="flex-[3] min-w-0 flex items-start gap-4 flex-col md:flex-row w-full md:w-auto">
+                                            <div className="flex items-center gap-2">
+                                                <div className="shrink-0 mt-0.5 text-[10px] font-black text-slate-300 dark:text-slate-600 w-6 selection:bg-transparent tracking-tighter">
+                                                    #{(i + 1).toString().padStart(2, '0')}
+                                                </div>
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <h4 className="text-[13px] font-black tracking-tight text-slate-900 dark:text-white truncate">{p.product_name}</h4>
+                                                <p className="font-mono text-[9px] text-slate-400 mt-0.5">{skuDisplay}</p>
+                                            </div>
+                                        </div>
 
-                                                <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold border ${index === 0
-                                                    ? "bg-yellow-100 text-yellow-700 border-yellow-200"
-                                                    : index === 1
-                                                        ? "bg-slate-100 text-slate-600 border-slate-200"
-                                                        : index === 2
-                                                            ? "bg-orange-100 text-orange-700 border-orange-200"
-                                                            : "bg-slate-50 text-slate-500 border-slate-100"
-                                                    }`}>
-                                                    {index + 1}
-                                                </span>
+                                        {/* Mobile Quick Overview (visible only on small screens for metrics context) */}
+                                        <div className="flex w-full md:hidden justify-between flex-wrap gap-y-4 pt-2 border-t border-slate-100 dark:border-slate-800/50 mt-2">
+                                            <div className="w-1/2">
+                                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Pedidos</p>
+                                                <p className="text-base font-bold text-slate-900 dark:text-white">{p.orders_count}</p>
                                             </div>
-                                        </TableCell>
-                                        <TableCell className="py-4 px-4">
-                                            <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{product.product_name}</div>
-                                            <div className="flex items-center gap-2 mt-1">
-                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                                                    {skuDisplay}
-                                                </span>
+                                            <div className="w-1/2 text-right">
+                                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Faturamento</p>
+                                                <p className="text-base font-black text-slate-900 dark:text-white tracking-tighter">
+                                                    R$ {formatCurrencyRaw(p.total_revenue)}
+                                                </p>
                                             </div>
-                                        </TableCell>
-                                        <TableCell className="text-center font-medium text-slate-700 dark:text-slate-300 text-sm py-4">
-                                            {product.orders_count}
-                                        </TableCell>
-                                        <TableCell className="text-center text-slate-500 text-sm py-4">
-                                            {product.items_sold}
-                                        </TableCell>
-                                        <TableCell className="text-right py-4 px-4">
-                                            <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                                                R$ {formatNumber(product.total_revenue)}
+                                            <div className="w-1/2">
+                                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">ACOS / TACOS</p>
+                                                <p className="text-xs font-bold text-slate-600 dark:text-slate-400 font-mono">
+                                                    {p.acos > 0 ? p.acos.toFixed(1) : '--'} / {p.tacos > 0 ? p.tacos.toFixed(1) : '--'}
+                                                </p>
                                             </div>
-                                        </TableCell>
-                                        <TableCell className="text-center py-4 px-4">
-                                            <span className="inline-flex items-center rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700 ring-1 ring-orange-100">
-                                                {product.acos.toFixed(1)}%
-                                            </span>
-                                        </TableCell>
-                                        <TableCell className="text-center py-4 px-4">
-                                            <span className="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 ring-1 ring-violet-100">
-                                                {product.tacos.toFixed(1)}%
-                                            </span>
-                                        </TableCell>
-                                        <TableCell className="text-center py-4 px-6">
-                                            {product.margin_percent !== undefined && product.margin_percent !== null ? (
-                                                <span className={cn(
-                                                    "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold",
-                                                    getMarginColorClass(product.margin_percent)
+                                            <div className="w-1/2 text-right">
+                                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Margem</p>
+                                                <div className={cn(
+                                                    "inline-flex items-baseline gap-1"
                                                 )}>
-                                                    {product.margin_percent.toFixed(1)}%
-                                                </span>
-                                            ) : (
-                                                <span className="text-slate-400">-</span>
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
+                                                    <span className={cn(
+                                                        "text-base font-black tracking-tighter",
+                                                        margin >= 20 ? "text-emerald-500" :
+                                                        margin >= 15 ? "text-yellow-500" :
+                                                        "text-rose-500"
+                                                    )}>{margin.toFixed(1)}</span>
+                                                    <span className={cn(
+                                                        "font-bold text-xs",
+                                                        margin >= 20 ? "text-emerald-500" :
+                                                        margin >= 15 ? "text-yellow-500" :
+                                                        "text-rose-500"
+                                                    )}>%</span>
+                                                </div>
+                                            </div>
+                                        </div>
 
-                                    {/* Expanded Row */}
+                                        {/* Desktop Metrics */}
+                                        {/* Desempenho (Pedidos + Ads) */}
+                                        <div className="hidden md:flex flex-1 text-center w-full md:w-auto flex-row md:flex-col justify-between md:justify-center">
+                                            <div>
+                                                <p className="text-sm font-bold text-slate-900 dark:text-white leading-none">{p.orders_count}</p>
+                                                <p className="text-[9px] uppercase font-bold tracking-widest text-slate-400 mt-1">pedidos</p>
+                                            </div>
+                                            <div className="md:mt-1 flex items-center justify-center gap-1.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 font-mono">
+                                                <span className="opacity-70">AC</span> <span>{p.acos > 0 ? p.acos.toFixed(1) : '--'}</span>
+                                                <span className="text-slate-300 dark:text-slate-700">•</span>
+                                                <span className="opacity-70">TAC</span> <span>{p.tacos > 0 ? p.tacos.toFixed(1) : '--'}</span>
+                                            </div>
+                                        </div>
+
+                                        {/* Faturamento */}
+                                        <div className="hidden md:block flex-1 text-left md:text-right w-full md:w-auto">
+                                            <p className="text-[15px] font-black text-slate-900 dark:text-white tracking-tighter">
+                                                <span className="text-[10px] text-slate-400 mr-0.5 font-bold">R$</span>
+                                                {formatCurrencyRaw(p.total_revenue)}
+                                            </p>
+                                        </div>
+
+                                        {/* Margem */}
+                                        <div className="hidden md:flex flex-1 md:block justify-between items-center md:items-end flex-col text-right w-full md:w-auto">
+                                            <div className="inline-flex items-baseline gap-1">
+                                                <span className={cn(
+                                                    "text-[15px] font-black tracking-tighter",
+                                                    margin >= 20 ? "text-emerald-500" :
+                                                    margin >= 15 ? "text-yellow-500" :
+                                                    "text-rose-500"
+                                                )}>{margin.toFixed(1)}</span>
+                                                <span className={cn(
+                                                    "font-bold text-[10px]",
+                                                    margin >= 20 ? "text-emerald-500" :
+                                                    margin >= 15 ? "text-yellow-500" :
+                                                    "text-rose-500"
+                                                )}>%</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Expanded Row Content */}
                                     {isExpanded && (
-                                        <ProductChannelBreakdown
-                                            sku={product.product_sku || ""}
-                                            productName={product.product_name}
-                                            startDate={startDate}
-                                            endDate={endDate}
-                                        />
+                                        <div className="px-4 py-8 md:px-12 bg-slate-50/50 dark:bg-slate-800/10 border-b border-dashed border-slate-200 dark:border-slate-800 rounded-xl my-2 mx-2 md:mx-4">
+                                            <ProductChannelBreakdown
+                                                sku={p.product_sku || ""}
+                                                productName={p.product_name}
+                                                startDate={startDate}
+                                                endDate={endDate}
+                                            />
+                                        </div>
                                     )}
                                 </Fragment>
                             )
                         })}
-                    </TableBody>
-                </Table>
+                    </div>
+                )}
             </div>
+            
+            {/* Fade effect at the bottom for scrollable area (optional, adds depth) */}
+            <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-white dark:from-[#0a0a0a] to-transparent pointer-events-none rounded-b-[16px]" />
         </div>
     )
 }

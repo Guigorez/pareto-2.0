@@ -52,3 +52,13 @@ export async function downloadFile(url: string, filename: string) {
         window.open(url, "_blank");
     }
 }
+
+export const formatCurrency = (value: number) =>
+  new Intl.NumberFormat('pt-BR', { 
+    style: 'currency', 
+    currency: 'BRL', 
+    maximumFractionDigits: 0 
+  }).format(value)
+
+export const formatNumber = (value: number) =>
+  new Intl.NumberFormat('pt-BR').format(value)

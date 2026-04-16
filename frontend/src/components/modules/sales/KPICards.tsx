@@ -1,12 +1,5 @@
-import { Card, CardContent } from "@/components/ui/card"
 import { DashboardKPIs, DailyMetricPoint, KPISeries } from "@/types/dashboard"
-import {
-    Minus,
-    TrendingUp,
-    TrendingDown
-} from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Area, AreaChart, ResponsiveContainer, Tooltip as RechartsTooltip } from "recharts"
 
 interface KPICardsProps {
     data: DashboardKPIs
@@ -26,27 +19,13 @@ interface Trend {
     neutral?: boolean
 }
 
-const toChartData = (series: DailyMetricPoint[]) =>
-    series.map((point) => ({ value: point.value, date: point.date }))
-
-const formatSparklineDate = (value: string) => {
-    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
-    if (match) {
-        const [, year, month, day] = match
-        return `${day}/${month}`
-    }
-    return value
-}
-
 const buildTrendFromValues = (current: number, previous: number, label: string): Trend => {
     if (previous === 0 && current === 0) {
         return { value: 0, label, positive: true, neutral: true }
     }
-
     if (previous === 0) {
         return { value: 100, label, positive: true }
     }
-
     const diffPercent = ((current - previous) / previous) * 100
     const rounded = Math.round(Math.abs(diffPercent) * 10) / 10
 
@@ -65,171 +44,16 @@ const buildTrendFromSeries = (series: DailyMetricPoint[], label: string): Trend 
     return buildTrendFromValues(current, previous, label)
 }
 
-function KPICard({
-    title,
-    value,
-    subtext,
-    trend,
-    chartData,
-    chartColor,
-    chartValueFormatter,
-}: {
-    title: string
-    value: React.ReactNode
-    subtext?: string
-    trend?: Trend
-    chartData?: any[]
-    chartColor?: string
-    chartValueFormatter?: (value: number) => string
-}) {
-    return (
-        <div className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 transition-all duration-300 p-5 relative overflow-visible">
-            <div className="flex justify-between items-start mb-4">
-                <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">{title}</p>
-                    <div className="flex items-baseline gap-1">
-                        <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{value}</h3>
-                        {subtext && <span className="text-sm text-slate-500 dark:text-slate-400">{subtext}</span>}
-                    </div>
-                </div>
-            </div>
-
-            <div className="flex items-center justify-between mt-2 h-8">
-                {trend && (
-                    <div className={cn("flex items-center text-xs font-medium",
-                        trend.neutral ? "text-slate-500" : trend.positive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-                    )}>
-                        {trend.neutral ? (
-                            <Minus className="w-4 h-4 mr-0.5" />
-                        ) : trend.positive ? (
-                            <TrendingUp className="w-4 h-4 mr-0.5" />
-                        ) : (
-                            <TrendingDown className="w-4 h-4 mr-0.5" />
-                        )}
-                        <span>{trend.neutral ? "Estável" : `${trend.positive ? '+' : '-'}${Math.abs(trend.value)}%`}</span>
-                        {!trend.neutral && <span className="ml-1 text-slate-400 font-normal">{trend.label}</span>}
-                    </div>
-                )}
-
-                {chartData && (
-                    <div className="w-24 h-10 overflow-visible">
-                        <ResponsiveContainer width="100%" height="100%" className="overflow-visible">
-                            <AreaChart data={chartData}>
-                                <Area
-                                    type="monotone"
-                                    dataKey="value"
-                                    stroke={chartColor}
-                                    fill="transparent"
-                                    strokeWidth={2}
-                                    dot={false}
-                                />
-                                <RechartsTooltip
-                                    position={{ y: -55 }}
-                                    cursor={{ stroke: chartColor, strokeWidth: 1, strokeDasharray: "3 3" }}
-                                    formatter={(value) => [
-                                        chartValueFormatter
-                                            ? chartValueFormatter(Number(value))
-                                            : Number(value).toLocaleString('pt-BR'),
-                                        ""
-                                    ]}
-                                    labelFormatter={(label, payload) => {
-                                        const entryDate = payload?.[0]?.payload?.date
-                                        return formatSparklineDate(String(entryDate ?? label))
-                                    }}
-                                    contentStyle={{
-                                        backgroundColor: "rgba(15, 23, 42, 0.95)",
-                                        border: "none",
-                                        borderRadius: "8px",
-                                        padding: "8px 10px",
-                                        color: "#fff",
-                                        fontSize: "12px",
-                                        boxShadow: "none",
-                                        position: 'relative',
-                                        zIndex: 9999,
-                                    }}
-                                    separator=""
-                                />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    </div>
-                )}
-            </div>
-        </div>
-    )
-}
-
-const getMarginTextColorClass = (value: number) => {
-    if (value >= 14) {
-        return "text-emerald-700 dark:text-emerald-400"
-    } else if (value >= 5) {
-        return "text-yellow-700 dark:text-yellow-400"
-    } else {
-        return "text-red-700 dark:text-red-400"
-    }
-}
-
-const getMarginTheme = (value: number) => {
-    if (value >= 20) return {
-        bg: "from-emerald-50 dark:from-emerald-900/20", border: "border-emerald-100 dark:border-emerald-800", blur: "bg-emerald-100 dark:bg-emerald-800/30", headerText: "text-emerald-800 dark:text-emerald-300", iconBg: "bg-emerald-100 dark:bg-emerald-900/40", iconColor: "text-emerald-600 dark:text-emerald-400", metaText: "text-emerald-600/70 dark:text-emerald-400/70", bar: "bg-emerald-500"
-    };
-    if (value >= 17) return {
-        bg: "from-emerald-50 dark:from-emerald-900/20", border: "border-emerald-100 dark:border-emerald-800", blur: "bg-emerald-100 dark:bg-emerald-800/30", headerText: "text-emerald-800 dark:text-emerald-300", iconBg: "bg-emerald-100 dark:bg-emerald-900/40", iconColor: "text-emerald-500 dark:text-emerald-400", metaText: "text-emerald-500/70 dark:text-emerald-400/70", bar: "bg-emerald-400"
-    };
-    if (value >= 14) return {
-        bg: "from-lime-50 dark:from-lime-900/20", border: "border-lime-100 dark:border-lime-800", blur: "bg-lime-100 dark:bg-lime-800/30", headerText: "text-lime-800 dark:text-lime-300", iconBg: "bg-lime-100 dark:bg-lime-900/40", iconColor: "text-lime-600 dark:text-lime-400", metaText: "text-lime-600/70 dark:text-lime-400/70", bar: "bg-lime-500"
-    };
-    if (value >= 10) return {
-        bg: "from-yellow-50 dark:from-yellow-900/20", border: "border-yellow-100 dark:border-yellow-800", blur: "bg-yellow-100 dark:bg-yellow-800/30", headerText: "text-yellow-800 dark:text-yellow-300", iconBg: "bg-yellow-100 dark:bg-yellow-900/40", iconColor: "text-yellow-600 dark:text-yellow-400", metaText: "text-yellow-600/70 dark:text-yellow-400/70", bar: "bg-yellow-500"
-    };
-    if (value >= 5) return {
-        bg: "from-orange-50 dark:from-orange-900/20", border: "border-orange-100 dark:border-orange-800", blur: "bg-orange-100 dark:bg-orange-800/30", headerText: "text-orange-800 dark:text-orange-300", iconBg: "bg-orange-100 dark:bg-orange-900/40", iconColor: "text-orange-600 dark:text-orange-400", metaText: "text-orange-600/70 dark:text-orange-400/70", bar: "bg-orange-500"
-    };
-    return {
-        bg: "from-red-50 dark:from-red-900/20", border: "border-red-100 dark:border-red-800", blur: "bg-red-100 dark:bg-red-800/30", headerText: "text-red-800 dark:text-red-300", iconBg: "bg-red-100 dark:bg-red-900/40", iconColor: "text-red-600 dark:text-red-400", metaText: "text-red-600/70 dark:text-red-400/70", bar: "bg-red-500"
-    };
-}
-
-function MarginCard({ value }: { value: number }) {
-    let label = "Horrível"
-    if (value >= 20) label = "Excelente"
-    else if (value >= 17) label = "Ótimo"
-    else if (value >= 14) label = "Bom"
-    else if (value >= 10) label = "OK"
-    else if (value >= 5) label = "Ruim"
-    else if (value >= 1) label = "Muito Ruim"
-
-    const textColor = getMarginTextColorClass(value)
-    const theme = getMarginTheme(value)
-
-    return (
-        <div className={cn("group bg-gradient-to-br to-white dark:to-slate-900 rounded-xl border transition-all duration-300 p-5 relative overflow-hidden", theme.bg, theme.border)}>
-            <div className={cn("absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 rounded-full blur-2xl opacity-60", theme.blur)}></div>
-
-            <div className="relative z-10 flex justify-between items-start mb-4">
-                <div>
-                    <p className={cn("text-xs font-bold uppercase tracking-wider mb-1", theme.headerText)}>Margem Líquida</p>
-                    <h3 className={cn("text-3xl font-extrabold", textColor)}>{value.toFixed(2)}%</h3>
-                </div>
-            </div>
-
-            <div className="relative z-10 w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 mt-4 mb-2">
-                <div
-                    className={cn("h-1.5 rounded-full transition-all duration-1000 ease-out", theme.bar)}
-                    style={{ width: `${Math.min(Math.max(value, 0), 100)}%` }}
-                ></div>
-            </div>
-
-            <div className="relative z-10 flex items-center justify-between text-xs">
-                <span className={cn("font-medium", textColor)}>{label}</span>
-                <span className={cn(theme.metaText)}>Meta: 20%</span>
-            </div>
-        </div>
-    )
+const getMarginColors = (value: number) => {
+    if (value >= 14) return { container: "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-100 dark:border-emerald-900/50", label: "text-emerald-700 dark:text-emerald-500", val: "text-emerald-600 dark:text-emerald-400", status: "text-emerald-700/60 dark:text-emerald-500/60" }
+    if (value >= 10) return { container: "bg-yellow-50 dark:bg-yellow-950/30 border-yellow-100 dark:border-yellow-900/50", label: "text-yellow-700 dark:text-yellow-500", val: "text-yellow-600 dark:text-yellow-400", status: "text-yellow-700/60 dark:text-yellow-500/60" }
+    return { container: "bg-rose-50 dark:bg-rose-950/30 border-rose-100 dark:border-rose-900/50", label: "text-rose-700 dark:text-rose-500", val: "text-rose-600 dark:text-rose-400", status: "text-rose-700/60 dark:text-rose-500/60" }
 }
 
 export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics }: KPICardsProps) {
-    const formatCurrency = (value: number) =>
-        new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+    const formatCurrencyRaw = (value: number) => 
+        new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+    
     const formatNumber = (value: number) =>
         new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(value)
 
@@ -252,60 +76,116 @@ export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics
         ? buildTrendFromValues(data.average_cost, comparison.average_cost, trendLabel)
         : buildTrendFromSeries(costSeries, trendLabel)
 
+    // Margin setup
+    const marginIndex = data.gross_margin_percent
+    let marginLabel = "Horrível"
+    if (marginIndex >= 20) marginLabel = "Excelente"
+    else if (marginIndex >= 17) marginLabel = "Ótimo"
+    else if (marginIndex >= 14) marginLabel = "Bom"
+    else if (marginIndex >= 10) marginLabel = "OK"
+    else if (marginIndex >= 5) marginLabel = "Ruim"
+    else if (marginIndex >= 1) marginLabel = "Muito Ruim"
+
+    const mc = getMarginColors(marginIndex)
+
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 xl:grid-cols-7 gap-6">
-            <KPICard
-                title="Receita Total"
-                value={formatCurrency(data.total_revenue)}
-                trend={revenueTrend}
-                chartData={toChartData(revenueSeries)}
-                chartColor="#006dbd"
-                chartValueFormatter={formatCurrency}
-            />
+        <div className="bg-white dark:bg-[#0a0a0a] rounded-[16px] shadow-sm ring-1 ring-slate-200 dark:ring-white/5 py-8 md:py-10 px-6 md:px-12 overflow-hidden relative w-full">
+            {/* Subtle Top Accent Line */}
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-slate-300 dark:via-slate-700 to-transparent opacity-50" />
+            
+            <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-10 xl:gap-6 2xl:gap-8">
+                
+                {/* Metric 1: Receita Total */}
+                <div className="relative z-10 space-y-1 shrink-0">
+                    <div className="flex items-center gap-2 mb-2">
+                        <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Receita Total</p>
+                    </div>
+                    <h3 className="text-[36px] md:text-[40px] leading-none font-black tracking-tighter text-slate-900 dark:text-white">
+                        <span className="text-xl md:text-2xl font-bold text-slate-400 dark:text-slate-600 mr-1">R$</span>
+                        {formatCurrencyRaw(data.total_revenue)}
+                    </h3>
+                    {revenueTrend && (
+                        <p className={cn("text-sm font-medium inline-flex items-center px-2 py-0.5 rounded", 
+                            revenueTrend.neutral ? "text-slate-500 bg-slate-100 dark:bg-slate-800" 
+                            : revenueTrend.positive ? "text-emerald-500 bg-emerald-500/10" 
+                            : "text-rose-500 bg-rose-500/10"
+                        )}>
+                            {revenueTrend.neutral ? 'Estável' : `${revenueTrend.positive ? '+' : '-'}${revenueTrend.value}%`} {trendLabel}
+                        </p>
+                    )}
+                </div>
+                
+                {/* Divider Line */}
+                <div className="hidden xl:block w-px h-20 bg-slate-200 dark:bg-slate-800" />
 
-            <KPICard
-                title="Pedidos"
-                value={data.total_orders}
-                subtext="vendas"
-                trend={ordersTrend}
-                chartData={toChartData(ordersSeries)}
-                chartColor="#006dbd"
-                chartValueFormatter={formatNumber}
-            />
+                {/* Motor Group (Linear) */}
+                <div className="flex flex-col sm:flex-row gap-8 xl:gap-6 2xl:gap-10 shrink-0">
+                    {/* Pedidos */}
+                    <div className="space-y-1">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Pedidos</p>
+                        <p className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                            {formatNumber(data.total_orders)} <span className="text-sm font-normal text-slate-400">vendas</span>
+                        </p>
+                        {ordersTrend && !ordersTrend.neutral && (
+                            <p className={cn("text-xs font-semibold", ordersTrend.positive ? "text-emerald-500" : "text-rose-500")}>
+                                {ordersTrend.positive ? '+' : '-'}{ordersTrend.value}%
+                            </p>
+                        )}
+                        {ordersTrend?.neutral && <p className="text-xs font-semibold text-slate-400">Estável</p>}
+                    </div>
+                    
+                    {/* Ticket */}
+                    <div className="space-y-1">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Ticket Médio</p>
+                        <p className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">R$ {formatCurrencyRaw(data.average_ticket)}</p>
+                        {ticketTrend && !ticketTrend.neutral && (
+                            <p className={cn("text-xs font-semibold", ticketTrend.positive ? "text-emerald-500" : "text-rose-500")}>
+                                {ticketTrend.positive ? '+' : '-'}{ticketTrend.value}%
+                            </p>
+                        )}
+                        {ticketTrend?.neutral && <p className="text-xs font-semibold text-slate-400">Estável</p>}
+                    </div>
 
-            <KPICard
-                title="Ticket Médio"
-                value={formatCurrency(data.average_ticket)}
-                trend={ticketTrend}
-                chartData={toChartData(ticketSeries)}
-                chartColor="#A855F7"
-                chartValueFormatter={formatCurrency}
-            />
+                    {/* Custo */}
+                    <div className="space-y-1">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Custo Médio</p>
+                        <p className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">R$ {formatCurrencyRaw(data.average_cost)}</p>
+                        {costTrend && !costTrend.neutral && (
+                            <p className={cn("text-xs font-semibold", costTrend.positive ? "text-emerald-500" : "text-rose-500")}>
+                                {costTrend.positive ? '+' : '-'}{costTrend.value}%
+                            </p>
+                        )}
+                        {costTrend?.neutral && <p className="text-xs font-semibold text-slate-400">Estável</p>}
+                    </div>
+                </div>
 
-            <KPICard
-                title="Custo Médio"
-                value={formatCurrency(data.average_cost)}
-                trend={costTrend}
-                chartData={toChartData(costSeries)}
-                chartColor="#F97316"
-                chartValueFormatter={formatCurrency}
-            />
+                <div className="hidden xl:block w-px h-20 bg-slate-200 dark:bg-slate-800" />
 
-            {adsMetrics && (
-                <KPICard
-                    title="ACOS"
-                    value={`${adsMetrics.acos.toFixed(1)}%`}
-                />
-            )}
+                <div className="flex flex-col sm:flex-row xl:flex-row gap-10 w-full xl:w-auto mt-4 xl:mt-0 justify-between">
+                    {/* Ads */}
+                    <div className="space-y-1 flex-1 xl:flex-none flex flex-col justify-center">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">ACOS / TACOS</p>
+                        <div className="flex items-baseline gap-2">
+                            <p className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{adsMetrics?.acos.toFixed(1) || "0.0"}%</p>
+                            <span className="text-sm text-slate-300 dark:text-slate-700">|</span>
+                            <p className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{adsMetrics?.tacos.toFixed(1) || "0.0"}%</p>
+                        </div>
+                    </div>
 
-            {adsMetrics && (
-                <KPICard
-                    title="TACOS"
-                    value={`${adsMetrics.tacos.toFixed(1)}%`}
-                />
-            )}
-
-            <MarginCard value={data.gross_margin_percent} />
+                    {/* Margem */}
+                    <div className={cn(
+                        "space-y-1 flex flex-col justify-center",
+                        "xl:-my-10 xl:-mr-12 xl:ml-0 xl:p-10 xl:h-[160px] xl:border-l xl:border-t-0", // Desktop touches top, right, bottom
+                        "-mx-6 -mb-8 mt-4 px-6 py-8 border-t md:-mx-12 md:-mb-10 md:px-12 md:py-8", // Mobile touches bottom, left, right
+                        mc.container
+                    )}>
+                        <p className={cn("text-[10px] font-bold uppercase tracking-widest mb-2", mc.label)}>Margem Líquida</p>
+                        <p className={cn("text-3xl lg:text-4xl font-black tracking-tight", mc.val)}>{data.gross_margin_percent.toFixed(2)}%</p>
+                        <p className={cn("text-xs font-semibold", mc.status)}>Status: {marginLabel}</p>
+                    </div>
+                </div>
+            </div>
         </div>
     )
 }

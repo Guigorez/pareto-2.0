@@ -13,7 +13,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { StrategicDashboard } from "@/components/modules/sales/StrategicDashboard"
 import { BuyerDashboard } from "@/components/modules/sales/buyer/BuyerDashboard"
+import { TopStatesCard } from "@/components/modules/sales/TopStatesCard"
 import { DateRangeFilter } from "@/components/common/DateRangeFilter"
+import { useBuyerProfile } from "@/hooks/use-sales"
 
 export default function SalesPage() {
     const searchParams = useSearchParams()
@@ -45,6 +47,8 @@ export default function SalesPage() {
         start_date: toLocalDateString(startDate),
         end_date: toLocalDateString(endDate),
     })
+    
+    const { data: buyerMetrics } = useBuyerProfile(startDate, endDate)
     
     const today = new Date()
     const isCurrentMonth = Boolean(
@@ -103,33 +107,26 @@ export default function SalesPage() {
                         } : undefined}
                     />
 
-                    {/* Content Section (Layout de Duas Colunas no Desktop) */}
-                    <div className="flex flex-col lg:flex-row gap-6 items-start">
-                        {/* Main Content: Ranking de Produtos */}
-                        <div className="flex-1 w-full space-y-4">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 min-h-[40px]">
-                                <div className="flex items-baseline gap-2">
-                                    <h2 className="text-xl font-bold tracking-tight">
+                    <div className="grid grid-cols-1 lg:grid-cols-5 xl:grid-cols-7 gap-6 items-start">
+                        {/* Main Content: Ranking de Produtos (Takes 5 of 7 columns on XL) */}
+                        <div className="lg:col-span-3 xl:col-span-5 min-w-0 space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-h-[40px] px-6 md:px-12">
+                                <div className="flex items-center gap-2">
+                                    <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                                         Ranking de Produtos
                                     </h2>
-                                    <span className="text-[10px] font-bold uppercase text-muted-foreground bg-muted/50 px-2 py-0.5 rounded">
-                                        {startDate && endDate && startDate.toISOString().split('T')[0] === endDate.toISOString().split('T')[0]
-                                            ? 'Hoje'
-                                            : 'Período Selecionado'}
-                                    </span>
                                 </div>
-                                <div className="flex items-center gap-2 scale-[0.9] origin-right">
+                                <div className="flex items-center">
                                     <DateRangeFilter />
                                 </div>
                             </div>
-                            <div className="overflow-x-auto w-full">
-                                <ProductRankingTable products={data.top_products} startDate={startDate} endDate={endDate} />
-                            </div>
+                            <ProductRankingTable products={data.top_products} startDate={startDate} endDate={endDate} />
                         </div>
 
-                        {/* Sidebar: Market Share */}
-                        <aside className="w-full lg:w-[350px] lg:sticky lg:top-6">
+                        {/* Sidebar: Market Share & Top Estados (Takes 2 of 7 columns on XL) */}
+                        <aside className="lg:col-span-2 xl:col-span-2 lg:sticky lg:top-6 space-y-4">
                             <ChannelMiniBar channels={data.channel_performance} />
+                            <TopStatesCard data={buyerMetrics?.top_states || []} />
                         </aside>
                     </div>
                 </TabsContent>

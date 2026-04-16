@@ -144,7 +144,54 @@ class AnalyticsService:
 
         # Fetch real ads spend: {(sku, channel) -> total_spent} for the period
         from app.modules.sales.ads_service import AdsService
+        from app.modules.sales.models import AdsProductGroupItem
+        from app.modules.inventory.models import Inventory
+        from sqlalchemy import func as sa_func
         ads_lookup = AdsService.get_ads_lookup(session, company_id, start_date, end_date)
+
+        # Build group redistribution map: material_id -> (primary_material_id, member_count)
+        # This allows splitting ads spend equally among group member SKUs
+        _all_group_items = session.execute(
+            select(AdsProductGroupItem).where(
+                AdsProductGroupItem.company_id == company_id
+            )
+        ).scalars().all()
+
+        # Group items by group_id
+        _groups_by_id: Dict[int, list] = defaultdict(list)
+        for gi in _all_group_items:
+            _groups_by_id[gi.group_id].append(gi)
+
+        # Map each member SKU -> material_id, and find primary material_id per group
+        _inv_skus = list({gi.product_sku.strip() for gi in _all_group_items})
+        _sku_to_mat: Dict[str, str] = {}
+        if _inv_skus:
+            _inv_rows = session.execute(
+                select(sa_func.trim(Inventory.sku), Inventory.material_id).where(
+                    Inventory.company_id == company_id,
+                    sa_func.trim(Inventory.sku).in_(_inv_skus)
+                )
+            ).all()
+            for _is, _mid in _inv_rows:
+                if _mid is not None and _is:
+                    _sku_to_mat[_is] = str(_mid)
+
+        # ads_group_map: material_id -> (primary_material_id, member_count)
+        _ads_group_map: Dict[str, tuple] = {}
+        for _gid, _members in _groups_by_id.items():
+            primary_sku = None
+            for m in _members:
+                if m.is_primary:
+                    primary_sku = m.product_sku.strip()
+                    break
+            if not primary_sku and _members:
+                primary_sku = _members[0].product_sku.strip()
+            primary_mat = _sku_to_mat.get(primary_sku, primary_sku) if primary_sku else None
+            count = len(_members)
+            for m in _members:
+                mat = _sku_to_mat.get(m.product_sku.strip(), m.product_sku.strip())
+                _ads_group_map[mat] = (primary_mat, count)
+
         
         # 1. Fetch Sales within period
         query = select(Sale).where(
@@ -273,11 +320,21 @@ class AnalyticsService:
 
             # Add real ads spend for this product across all channels
             ads_total = 0.0
-            # Force string key for matching logic
-            lookup_key = str(key)
-            for ch_key, ch_spent in ads_lookup.items():
-                if str(ch_key[0]) == lookup_key:  # matching SKU/MaterialID normalized to string
-                    ads_total += ch_spent
+            # Check if this product belongs to an ads group
+            _grp_info = _ads_group_map.get(str(key))
+            if _grp_info:
+                # Use primary's material_id to find spend, then divide by member count
+                _primary_mat, _member_count = _grp_info
+                for ch_key, ch_spent in ads_lookup.items():
+                    if str(ch_key[0]) == str(_primary_mat):
+                        ads_total += ch_spent
+                ads_total = ads_total / max(_member_count, 1)
+            else:
+                # No group: direct lookup by material_id/SKU
+                lookup_key = str(key)
+                for ch_key, ch_spent in ads_lookup.items():
+                    if str(ch_key[0]) == lookup_key:
+                        ads_total += ch_spent
             
             # Real Margin calculation: CMV + deductions + real ads spend
             real_profit = revenue - cost - deductions - ads_total
@@ -454,7 +511,60 @@ class AnalyticsService:
                 stats["orders"].add(sale.id)
 
         from app.modules.sales.ads_service import AdsService
+        from app.modules.inventory.models import Inventory
+        from app.modules.sales.models import AdsProductGroupItem
+        from sqlalchemy import func as sa_func
         ads_lookup = AdsService.get_ads_lookup(session, company_id, start_date, end_date)
+
+        # Resolve ads key: check if this SKU belongs to an AdsProductGroup
+        # If so, use the primary_sku of the group and divide spend by member count
+        clean_sku = sku.strip()
+        _ads_divisor = 1
+        _lookup_sku = clean_sku
+
+        # Resolve literal SKU from Inventory if input is a material_id
+        from app.modules.inventory.models import Inventory
+        _inv_item = session.execute(
+            select(Inventory).where(
+                Inventory.company_id == company_id,
+                (sa_func.trim(Inventory.sku) == clean_sku) | (Inventory.material_id == clean_sku)
+            )
+        ).scalars().first()
+        _sku_for_group_lookup = _inv_item.sku.strip() if _inv_item else clean_sku
+
+        _group_item = session.execute(
+            select(AdsProductGroupItem).where(
+                AdsProductGroupItem.company_id == company_id,
+                sa_func.trim(AdsProductGroupItem.product_sku) == _sku_for_group_lookup
+            )
+        ).scalar_one_or_none()
+
+        if _group_item:
+            _member_count = session.execute(
+                select(sa_func.count(AdsProductGroupItem.id)).where(
+                    AdsProductGroupItem.company_id == company_id,
+                    AdsProductGroupItem.group_id == _group_item.group_id
+                )
+            ).scalar_one()
+            _ads_divisor = max(int(_member_count), 1)
+
+            _primary_item = session.execute(
+                select(AdsProductGroupItem.product_sku).where(
+                    AdsProductGroupItem.company_id == company_id,
+                    AdsProductGroupItem.group_id == _group_item.group_id,
+                    AdsProductGroupItem.is_primary == True
+                )
+            ).scalar_one_or_none()
+            if _primary_item:
+                _lookup_sku = _primary_item.strip()
+
+        _mat_id_row = session.execute(
+            select(Inventory.material_id).where(
+                Inventory.company_id == company_id,
+                sa_func.trim(Inventory.sku) == _lookup_sku
+            )
+        ).scalar_one_or_none()
+        _ads_key = str(_mat_id_row) if _mat_id_row is not None else _lookup_sku
 
         results = []
         for ch_name, stats in channel_stats.items():
@@ -465,8 +575,11 @@ class AnalyticsService:
             taxes = float(stats["taxes"])
             logistics = float(stats["logistics"])
             
-            # Normalize SKU key for lookup
-            ads_spent = ads_lookup.get((str(sku), ch_name), 0.0)
+            # Lookup via group primary's material_id, then divide by member count
+            _ads_total = ads_lookup.get((_ads_key, ch_name), 0.0)
+            if _ads_total == 0.0 and _ads_key != _lookup_sku:
+                _ads_total = ads_lookup.get((_lookup_sku, ch_name), 0.0)
+            ads_spent = _ads_total / _ads_divisor
             
             real_profit = revenue - cost - comm - freight - taxes - logistics - ads_spent
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0

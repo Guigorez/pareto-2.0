@@ -383,13 +383,51 @@ export function useUpsertAdsSpend() {
             const { data } = await api.post<AdSpendEntry[]>('/ads/spend/batch', { entries })
             return data
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['ads-spend'] })
-            queryClient.invalidateQueries({ queryKey: ['ads-dashboard'] })
-            queryClient.invalidateQueries({ queryKey: ['ads-by-product'] })
+        onMutate: async (entries) => {
+            await queryClient.cancelQueries({ queryKey: ['ads-weekly-grid'] })
+            const gridQueries = queryClient.getQueriesData<AdSpendWeeklyGrid[]>({ queryKey: ['ads-weekly-grid'] })
+            const previousGrids = gridQueries.map(([key, data]) => ({ key, data }))
+
+            for (const entry of entries) {
+                for (const [queryKey, oldData] of gridQueries) {
+                    if (!oldData) continue
+                    const updated = oldData.map((row) => {
+                        const skuMatch = row.product_sku.trim() === entry.product_sku.trim()
+                        const channelMatch = (row.marketplace ?? row.channel) === (entry.marketplace ?? entry.channel)
+                        if (!skuMatch || !channelMatch) return row
+                        const newDays = row.days.map((day) => {
+                            if (day.date !== entry.spend_date) return day
+                            return {
+                                ...day,
+                                spent: entry.spent ?? day.spent,
+                                orders_with_ads: entry.orders_with_ads ?? day.orders_with_ads,
+                            }
+                        })
+                        const newWeeklySpent = newDays.reduce((sum, d) => sum + d.spent, 0)
+                        const newOrdersWithAds = newDays.reduce((sum, d) => sum + d.orders_with_ads, 0)
+                        return { ...row, days: newDays, weekly_spent: newWeeklySpent, total_orders_with_ads: newOrdersWithAds }
+                    })
+                    queryClient.setQueryData(queryKey, updated)
+                }
+            }
+            return { previousGrids }
+        },
+        onError: (_err, _entries, context) => {
+            if (context?.previousGrids) {
+                for (const { key, data } of context.previousGrids) {
+                    queryClient.setQueryData(key, data)
+                }
+            }
+        },
+        onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
-            queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
-            queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
+            setTimeout(() => {
+                queryClient.invalidateQueries({ queryKey: ['ads-spend'] })
+                queryClient.invalidateQueries({ queryKey: ['ads-dashboard'] })
+                queryClient.invalidateQueries({ queryKey: ['ads-by-product'] })
+                queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
+                queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
+            }, 5000)
         },
     })
 }
@@ -411,6 +449,7 @@ export function useDeleteAdSpend() {
         },
     })
 }
+
 
 export function useAdsWeeklyGrid(weekStartDate: string, productSku?: string) {
     return useQuery({
