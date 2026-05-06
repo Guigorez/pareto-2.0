@@ -29,7 +29,11 @@ class ABCXYZService:
         inventory_items = session.exec(select(Inventory).where(Inventory.company_id == company_id)).all()
 
         inventory_dict = {item.sku.strip() if item.sku else item.product_name.strip(): item for item in inventory_items}
-        
+
+        # Hidden products filter
+        from app.modules.inventory.hidden_filter import get_hidden_material_ids
+        _hidden_ids = get_hidden_material_ids(session, company_id)
+
         # 3. Agregação de Receita e Séries Semanais
         # Estrutura: { item_key: { "revenue": 0.0, "weekly_sales": { week_index: qty } } }
         product_data = defaultdict(lambda: {
@@ -49,6 +53,10 @@ class ABCXYZService:
                 sku = str(item.get("code") or "").strip()
                 name = (item.get("name") or "Produto Desconhecido").strip()
                 key = sku if sku else name
+
+                # Skip hidden products
+                if key in _hidden_ids:
+                    continue
                 
                 revenue = float(item.get("total") or 0)
                 qty = float(item.get("quantity") or 0)

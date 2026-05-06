@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AlertCircle, BarChart3, Loader2, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 
 import { DRETable } from "./DRETable";
 import { useDRE, useDREComparative } from "@/hooks/use-dre";
 import { DREComparativeResponse, DREResponse } from "@/types/finance";
 import { cn } from "@/lib/utils";
+import { DateRangeFilter } from "@/components/common/DateRangeFilter";
 
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const CURRENT_YEAR = new Date().getFullYear();
@@ -64,6 +66,10 @@ function SummaryCard({
 }
 
 export default function DREPage() {
+  const searchParams = useSearchParams();
+  const startDateParam = searchParams.get("start_date") || undefined;
+  const endDateParam = searchParams.get("end_date") || undefined;
+
   const [mode, setMode] = useState<"single" | "comparative">("single");
   const [year, setYear] = useState(CURRENT_YEAR);
   const [month, setMonth] = useState(CURRENT_MONTH);
@@ -71,7 +77,16 @@ export default function DREPage() {
   const [monthEnd, setMonthEnd] = useState(CURRENT_MONTH);
   const [taxesMode, setTaxesMode] = useState<TaxesMode>("auto");
 
-  const singleQuery = useDRE(year, month, mode === "single", taxesMode);
+  const singleQuery = useDRE(
+    {
+      year: startDateParam ? undefined : year,
+      month: startDateParam ? undefined : month,
+      startDate: startDateParam,
+      endDate: endDateParam,
+    },
+    mode === "single",
+    taxesMode
+  );
   const comparativeQuery = useDREComparative(year, monthStart, monthEnd, mode === "comparative", taxesMode);
 
   const isLoading = mode === "single" ? singleQuery.isLoading : comparativeQuery.isLoading;
@@ -82,7 +97,7 @@ export default function DREPage() {
 
   const periodLabel =
     mode === "single"
-      ? singleData?.period_label ?? `${MONTHS[month - 1]} ${year}`
+      ? singleData?.period_label ?? (startDateParam ? "Período personalizado" : `${MONTHS[month - 1]} ${year}`)
       : comparativeData
         ? `${comparativeData.period_labels[0]} - ${comparativeData.period_labels[comparativeData.period_labels.length - 1]}`
         : `Jan - ${MONTHS[monthEnd - 1]} ${year}`;
@@ -96,7 +111,7 @@ export default function DREPage() {
     <div className="min-h-full bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.08),_transparent_22%),radial-gradient(circle_at_top_right,_rgba(59,130,246,0.08),_transparent_24%)] px-[6%] py-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <section className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white/90 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
-          <div className="grid gap-6 px-6 py-6 lg:grid-cols-[1.4fr_0.8fr] lg:px-8">
+          <div className="grid gap-6 px-6 py-6 lg:grid-cols-[1fr_1fr] lg:px-8">
             <div className="space-y-4">
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
                 <BarChart3 className="h-3.5 w-3.5" />
@@ -108,7 +123,7 @@ export default function DREPage() {
                 </h1>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
                   Visão gerencial da competência <span className="font-semibold text-slate-900 dark:text-slate-100">{periodLabel}</span>,
-                  com estrutura contábil consolidada para acompanhar receita, margem e resultado operacional.
+                  com estrutura contábil consolidada.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -151,37 +166,41 @@ export default function DREPage() {
               </div>
             </div>
 
-            <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/70">
-              <div className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+            <div className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-5 dark:border-slate-800 dark:bg-slate-900/70">
+              <div className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
                 Filtros do relatório
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <select
-                  value={year}
-                  onChange={(e) => setYear(Number(e.target.value))}
-                  className="h-11 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-900 outline-none transition focus:border-emerald-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                >
-                  {yearOptions.map((y) => (
-                    <option key={y} value={y}>
-                      {y}
-                    </option>
-                  ))}
-                </select>
-
+              
+              <div className="flex flex-col gap-4">
                 {mode === "single" ? (
-                  <select
-                    value={month}
-                    onChange={(e) => setMonth(Number(e.target.value))}
-                    className="h-11 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-900 outline-none transition focus:border-emerald-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                  >
-                    {MONTHS.map((m, i) => (
-                      <option key={i + 1} value={i + 1}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-3">
+                    <DateRangeFilter />
+                    <div className="h-9 w-px bg-slate-200 dark:bg-slate-800" />
+                    <select
+                      value={year}
+                      onChange={(e) => setYear(Number(e.target.value))}
+                      className="h-9 rounded-[12px] border border-slate-200 bg-white px-3 text-[11px] font-black uppercase tracking-tight text-slate-900 outline-none transition focus:border-emerald-400 dark:border-white/10 dark:bg-[#0a0a0a] dark:text-white"
+                    >
+                      {yearOptions.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 ) : (
-                  <>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <select
+                      value={year}
+                      onChange={(e) => setYear(Number(e.target.value))}
+                      className="h-11 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-900 outline-none transition focus:border-emerald-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      {yearOptions.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
                     <select
                       value={monthStart}
                       onChange={(e) => {
@@ -212,9 +231,8 @@ export default function DREPage() {
                         </option>
                       ))}
                     </select>
-                  </>
+                  </div>
                 )}
-              </div>
 
               <div className="mt-4">
                 <div className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
@@ -237,15 +255,16 @@ export default function DREPage() {
                   ))}
                 </div>
               </div>
+              </div>
             </div>
           </div>
 
           {mode === "single" && singleData && (
             <div className="grid gap-3 border-t border-slate-200/80 bg-slate-50/60 px-6 py-5 dark:border-slate-800 dark:bg-slate-900/40 lg:grid-cols-5 lg:px-8">
-              <SummaryCard title="Receita Líquida" value={formatCurrency(singleData.net_revenue)} accent="emerald" icon={<Wallet className="h-4 w-4" />} />
+              <SummaryCard title="Faturamento Real" value={formatCurrency(singleData.net_revenue)} accent="emerald" icon={<Wallet className="h-4 w-4" />} />
               <SummaryCard title="Lucro Bruto" value={formatCurrency(singleData.gross_profit)} accent="blue" icon={<TrendingUp className="h-4 w-4" />} />
               <SummaryCard title="Margem Bruta" value={formatPercent(grossMarginPercent)} accent="blue" icon={<BarChart3 className="h-4 w-4" />} />
-              <SummaryCard title="Margem de Contribuição" value={formatCurrency(singleData.contribution_margin)} accent="amber" icon={<TrendingUp className="h-4 w-4" />} />
+              <SummaryCard title="Margem de Contribuição Real" value={formatCurrency(singleData.contribution_margin)} accent="amber" icon={<TrendingUp className="h-4 w-4" />} />
               <SummaryCard title="Lucro Líquido" value={formatCurrency(singleData.net_income)} accent={singleData.net_income >= 0 ? "slate" : "rose"} icon={<TrendingDown className="h-4 w-4" />} />
             </div>
           )}

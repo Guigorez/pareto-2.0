@@ -1,464 +1,588 @@
 'use client'
 
-import { useState, useMemo } from "react"
-import { useRouter } from "next/navigation"
-import { Calendar, Plus, Edit2, Search, Trash2, Target, DollarSign } from "lucide-react"
+import { useState, useMemo, useEffect, useRef, useCallback } from "react"
+import {
+    Calendar, Plus, Target, TrendingUp,
+    Save, CheckCircle, Trash2, List, Check, ChevronDown
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+    Table, TableBody, TableCell, TableHead,
+    TableHeader, TableRow
+} from "@/components/ui/table"
+import {
+    AlertDialog, AlertDialogCancel, AlertDialogContent,
+    AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Progress } from "@/components/ui/progress"
 import {
-    AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-    AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+    Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
+} from "@/components/ui/sheet"
 import { useQueryClient, useMutation } from "@tanstack/react-query"
-import { useGoalCycles, deleteGoal, useGoalProgress } from "@/hooks/use-sales"
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
+import {
+    useGoalByPeriod, useGoalPeriods, useGoalProgress,
+    useGoalCycles, saveGoal, deleteGoal, useGoalPerformance
+} from "@/hooks/use-sales"
+import { useInventory } from "@/hooks/use-inventory"
+import { useFinancialConfigs } from "@/hooks/use-app-config"
+import { cn } from "@/lib/utils"
+import { LunetaTable, type LunetaProduct, type LunetaPeriod } from "@/components/modules/sales/goals/LunetaTable"
+import { AddProductDialog } from "@/components/modules/sales/goals/AddProductDialog"
 
-function CommandCenter({ period }: { period: string }) {
-    const { data: progressData, isLoading } = useGoalProgress(period)
+const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
-    if (isLoading) return <div className="p-10 text-center animate-pulse">Carregando Command Center...</div>
-    if (!progressData) return null
+function distributeVolume(total: number, count: number): number[] {
+    if (count <= 0) return []
+    const base = Math.floor(total / count)
+    const remainder = total % count
+    return Array.from({ length: count }, (_, i) =>
+        i === count - 1 ? base + remainder : base
+    )
+}
 
-    const {
-        total_target_volume, total_sold_volume, total_target_revenue,
-        total_actual_revenue, progress_pct, days_remaining, products, period_evolution
-    } = progressData
+/* ═══════════════════════════════════════════════════════
+   MONTH PICKER — Inline dropdown (no portal)
+   ═══════════════════════════════════════════════════════ */
 
-    const formatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-    const isSuccess = progress_pct >= 100
+function MonthPicker({ value, options, onChange }: {
+    value: string
+    options: string[]
+    onChange: (v: string) => void
+}) {
+    const [open, setOpen] = useState(false)
+    const ref = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        if (!open) return
+        const handler = (e: MouseEvent) => {
+            if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+        }
+        document.addEventListener('mousedown', handler)
+        return () => document.removeEventListener('mousedown', handler)
+    }, [open])
+
+    const formatLabel = (m: string) => {
+        const [y, mo] = m.split('-')
+        return new Date(parseInt(y), parseInt(mo) - 1)
+            .toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
+    }
 
     return (
-        <div className="space-y-6 w-full">
-            {/* Hero Card */}
-            <Card className="bg-slate-900 text-white border-none shadow-xl overflow-hidden relative">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl -mr-10 -mt-10" />
-                <CardContent className="p-8 relative z-10 flex flex-col md:flex-row items-center gap-8">
-                    {/* Gauge/Progress */}
-                    <div className="relative w-36 h-36 flex-shrink-0 flex items-center justify-center">
-                        <svg className="w-full h-full transform -rotate-90">
-                            <circle cx="72" cy="72" r="64" fill="none" stroke="currentColor" strokeWidth="12" className="text-slate-800" />
-                            <circle
-                                cx="72" cy="72" r="64" fill="none" stroke="currentColor" strokeWidth="12"
-                                className={isSuccess ? "text-emerald-500" : "text-blue-500"}
-                                strokeDasharray="402"
-                                strokeDashoffset={402 - (402 * Math.min(progress_pct, 100)) / 100}
-                                strokeLinecap="round"
-                            />
-                        </svg>
-                        <div className="absolute inset-0 flex flex-col items-center justify-center">
-                            <span className="text-3xl font-bold">{progress_pct}%</span>
-                            <span className="text-[10px] text-slate-400 uppercase tracking-widest">Atingido</span>
-                        </div>
+        <div ref={ref} className="relative">
+            <button
+                onClick={() => setOpen(o => !o)}
+                className="flex h-9 w-44 items-center gap-2 rounded-md border border-input bg-white px-3 text-sm shadow-xs transition-colors hover:bg-slate-50"
+            >
+                <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <span className="flex-1 text-left truncate">{formatLabel(value)}</span>
+                <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground shrink-0 transition-transform", open && "rotate-180")} />
+            </button>
+
+            {open && (
+                <div className="absolute left-0 top-full z-50 mt-1 w-44 rounded-md border bg-popover p-1 shadow-md animate-in fade-in-0 zoom-in-95">
+                    <div className="max-h-[280px] overflow-y-auto scrollbar-thin">
+                        {options.map(m => (
+                            <button
+                                key={m}
+                                onClick={() => { onChange(m); setOpen(false) }}
+                                className={cn(
+                                    "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm cursor-default transition-colors",
+                                    m === value
+                                        ? "bg-accent text-accent-foreground font-medium"
+                                        : "hover:bg-accent/50"
+                                )}
+                            >
+                                <Check className={cn("h-3.5 w-3.5 shrink-0", m === value ? "opacity-100" : "opacity-0")} />
+                                {formatLabel(m)}
+                            </button>
+                        ))}
                     </div>
-
-                    {/* Main Stats */}
-                    <div className="flex-1 space-y-4">
-                        <div className="flex items-center gap-3">
-                            <h2 className="text-3xl font-bold tracking-tight capitalize">
-                                {new Date(progressData.year, progressData.month - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
-                            </h2>
-                            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20">MÊS DE FOCO</Badge>
-                        </div>
-                        <div className="flex flex-wrap gap-8">
-                            <div>
-                                <p className="text-sm font-medium text-slate-400 uppercase">Volume Vendido</p>
-                                <div className="text-2xl font-bold mt-1">
-                                    {total_sold_volume} <span className="text-slate-500 font-normal text-lg">/ {total_target_volume} un</span>
-                                </div>
-                            </div>
-                            <div>
-                                <p className="text-sm font-medium text-slate-400 uppercase">Faturamento</p>
-                                <div className="text-2xl font-bold mt-1">
-                                    {formatter.format(total_actual_revenue)} <span className="text-slate-500 font-normal text-lg">/ {formatter.format(total_target_revenue)}</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Time remaining */}
-                    <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50 flex flex-col items-center justify-center min-w-[140px] shadow-inner">
-                        <Calendar className="h-6 w-6 text-slate-400 mb-2" />
-                        <span className="text-2xl font-bold">{days_remaining}</span>
-                        <span className="text-xs text-slate-400 uppercase tracking-wider text-center">Dias Restantes</span>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* KPI Cards */}
-            <div className="grid gap-6 md:grid-cols-3">
-                <Card className="shadow-sm">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-slate-500 uppercase tracking-wider">
-                            Receita Real
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-bold text-slate-900">
-                            {formatter.format(total_actual_revenue)}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1 flex items-center">
-                            Projeção total: {formatter.format(total_target_revenue)}
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-sm">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-slate-500 uppercase tracking-wider">
-                            Ticket Médio
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-bold text-slate-900">
-                            {total_sold_volume > 0 ? formatter.format(total_actual_revenue / total_sold_volume) : 'R$ 0,00'}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Baseado nas vendas reais
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-sm">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium text-slate-500 uppercase tracking-wider">
-                            Volume Atingido
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-bold text-slate-900">
-                            {total_sold_volume} un
-                        </div>
-                        <Progress value={Math.min(progress_pct, 100)} className="h-2 mt-2" />
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Middle Section: Chart and Top Products */}
-            <div className="grid gap-6 xl:grid-cols-3">
-
-                {/* Evolution Chart */}
-                <Card className="xl:col-span-2 shadow-sm">
-                    <CardHeader>
-                        <CardTitle>Evolução por Período</CardTitle>
-                        <CardDescription>Volume de vendas acumulado pelo tempo</CardDescription>
-                    </CardHeader>
-                    <CardContent className="h-[300px] w-full pt-4">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={period_evolution} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                                <defs>
-                                    <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3} />
-                                        <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                                <XAxis dataKey="label" stroke="#64748b" fontSize={12} tickMargin={10} />
-                                <YAxis stroke="#64748b" fontSize={12} tickFormatter={(value) => `${value} un`} />
-                                <RechartsTooltip
-                                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                                    formatter={(value: any) => [`${value} unidades`, 'Acumulado']}
-                                />
-                                <ReferenceLine y={total_target_volume} label={{ position: 'top', value: 'Meta' }} stroke="#94a3b8" strokeDasharray="3 3" />
-                                <Area type="monotone" dataKey="cumulative_sold" stroke="#2563eb" strokeWidth={3} fillOpacity={1} fill="url(#colorSales)" />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    </CardContent>
-                </Card>
-
-                {/* Product Breakdown Table */}
-                <Card className="shadow-sm overflow-hidden flex flex-col">
-                    <CardHeader>
-                        <CardTitle>Produtos Atrás da Meta</CardTitle>
-                        <CardDescription>Acompanhamento individualizado</CardDescription>
-                    </CardHeader>
-                    <div className="flex-1 overflow-auto px-6 pb-6 lg:max-h-[300px]">
-                        <div className="space-y-6">
-                            {products.map((p: any) => (
-                                <div key={p.product_code} className="space-y-2">
-                                    <div className="flex items-center justify-between text-sm">
-                                        <span className="font-semibold text-slate-900 truncate pr-4">{p.product_name}</span>
-                                        <span className="font-medium whitespace-nowrap">{p.sold_volume} / {p.target_volume}</span>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <Progress
-                                            value={Math.min(p.progress_pct, 100)}
-                                            className="h-2 flex-1"
-                                            indicatorClassName={
-                                                p.progress_pct >= 100 ? 'bg-emerald-500' :
-                                                    p.progress_pct >= 70 ? 'bg-amber-500' : 'bg-red-500'
-                                            }
-                                        />
-                                        <span className={`text-xs font-bold w-9 text-right ${p.progress_pct >= 100 ? 'text-emerald-600' : p.progress_pct >= 70 ? 'text-amber-500' : 'text-red-500'}`}>
-                                            {p.progress_pct}%
-                                        </span>
-                                    </div>
-                                </div>
-                            ))}
-                            {products.length === 0 && (
-                                <div className="text-center text-slate-500 py-4">Nenhum produto com meta configurada.</div>
-                            )}
-                        </div>
-                    </div>
-                </Card>
-            </div>
+                </div>
+            )}
         </div>
     )
 }
 
-export default function GoalsDashboardPage() {
-    const router = useRouter()
-    const queryClient = useQueryClient()
+/* ═══════════════════════════════════════════════════════
+   COMMAND CENTER — Compact progress for active month
+   ═══════════════════════════════════════════════════════ */
 
-    const [goalToDelete, setGoalToDelete] = useState<{ period: string, name: string } | null>(null)
-    const [isDeleting, setIsDeleting] = useState(false)
-    const [isCreateOpen, setIsCreateOpen] = useState(false)
-    const [newGoalPeriod, setNewGoalPeriod] = useState("")
-    const [searchTerm, setSearchTerm] = useState("")
+function CommandCenter({ period }: { period: string }) {
+    const { data: progressData, isLoading } = useGoalProgress(period)
 
-    const { data: goalCycles, isLoading } = useGoalCycles()
+    if (isLoading) return <div className="h-24 animate-pulse bg-slate-100 rounded-2xl" />
+    if (!progressData || progressData.goal_status === "none") return null
 
-    const deleteMutation = useMutation({
-        mutationFn: (period: string) => deleteGoal(period),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['goal-cycles'] })
-            setGoalToDelete(null)
-        },
-        onSettled: () => {
-            setIsDeleting(false)
-        }
-    })
+    const {
+        total_target_volume, total_sold_volume, total_target_revenue,
+        total_actual_revenue, total_actual_margin_pct, progress_pct, days_remaining
+    } = progressData
 
-    const handleDelete = async () => {
-        if (!goalToDelete) return
-        setIsDeleting(true)
-        deleteMutation.mutate(goalToDelete.period)
-    }
-
-    const availableMonthsForCreation = useMemo(() => {
-        if (!goalCycles) return []
-        const existingPeriods = new Set(goalCycles.map((g: any) => g.period))
-        const today = new Date()
-        const options = []
-        for (let i = -2; i < 10; i++) {
-            const d = new Date(today.getFullYear(), today.getMonth() + i, 1)
-            const yearStr = d.getFullYear().toString()
-            const monthStr = (d.getMonth() + 1).toString().padStart(2, '0')
-            const periodStr = `${yearStr}-${monthStr}`
-            if (!existingPeriods.has(periodStr)) {
-                options.push({
-                    value: periodStr,
-                    label: d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(/^\w/, (c) => c.toUpperCase())
-                })
-            }
-        }
-        return options
-    }, [goalCycles])
-
-    const handleCreateNew = () => {
-        if (!newGoalPeriod) return
-        router.push(`/sales/goals/${newGoalPeriod}`)
-    }
-
-    if (isLoading) {
-        return <div className="flex items-center justify-center p-20"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div></div>
-    }
-
-    const cycles = goalCycles || []
-
-    let activeCycle = cycles.find((c: any) => c.status === 'active') || cycles[0]
-
-    const historicalCycles = cycles.filter((c: any) => c.period !== activeCycle?.period)
-        .filter((c: any) => c.month_name.toLowerCase().includes(searchTerm.toLowerCase()) || c.year.toString().includes(searchTerm))
+    const isSuccess = progress_pct >= 100
 
     return (
-        <div className="space-y-10 w-full xl:max-w-none max-w-[1400px] mx-auto py-8 px-4 xl:px-8">
+        <Card className="bg-slate-900 text-white border-none shadow-xl overflow-hidden relative">
+            <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl -mr-8 -mt-8" />
+            <CardContent className="p-6 relative z-10">
+                <div className="flex flex-col md:flex-row items-center gap-6">
+                    {/* Gauge */}
+                    <div className="relative w-24 h-24 flex-shrink-0 flex items-center justify-center">
+                        <svg className="w-full h-full transform -rotate-90">
+                            <circle cx="48" cy="48" r="40" fill="none" stroke="currentColor" strokeWidth="8" className="text-slate-800" />
+                            <circle
+                                cx="48" cy="48" r="40" fill="none" stroke="currentColor" strokeWidth="8"
+                                className={isSuccess ? "text-emerald-500" : "text-blue-500"}
+                                strokeDasharray="251"
+                                strokeDashoffset={251 - (251 * Math.min(progress_pct, 100)) / 100}
+                                strokeLinecap="round"
+                            />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                            <span className="text-xl font-black">{progress_pct}%</span>
+                        </div>
+                    </div>
 
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-                        Dashboard de Metas
-                    </h1>
-                    <p className="text-muted-foreground mt-1">
-                        Acompanhe o desempenho do mês atual e gerencie seu time.
-                    </p>
-                </div>
-                <div className="flex gap-2">
-                    {activeCycle && (
-                        <Button variant="outline" onClick={() => router.push(`/sales/goals/${activeCycle.period}`)}>
-                            <Edit2 className="h-4 w-4 mr-2" />
-                            Editar {activeCycle.month_name}
-                        </Button>
-                    )}
-                    <Button onClick={() => {
-                        const nextAvailable = availableMonthsForCreation[0]?.value || ""
-                        setNewGoalPeriod(nextAvailable)
-                        setIsCreateOpen(true)
-                    }} className="bg-blue-600 hover:bg-blue-700 shadow-sm font-bold">
-                        <Plus className="h-4 w-4 mr-2" />
-                        NOVA META
-                    </Button>
-                </div>
-            </div>
-
-            {activeCycle ? (
-                <CommandCenter period={activeCycle.period} />
-            ) : (
-                <Card className="bg-slate-50 border-dashed">
-                    <CardContent className="flex flex-col items-center justify-center py-20 text-center">
-                        <Target className="h-12 w-12 text-slate-300 mb-4" />
-                        <h3 className="text-lg font-semibold text-slate-900">Nenhuma meta ativa</h3>
-                        <p className="text-slate-500 max-w-sm mt-2">Crie sua primeira meta para visualizar o acompanhamento de vendas em tempo real.</p>
-                        <Button
-                            className="mt-6 bg-blue-600"
-                            onClick={() => {
-                                const nextAvailable = availableMonthsForCreation[0]?.value || ""
-                                setNewGoalPeriod(nextAvailable)
-                                setIsCreateOpen(true)
-                            }}
-                        >
-                            Criar Próxima Meta
-                        </Button>
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* Historical Table */}
-            {cycles.length > 0 && (
-                <Card>
-                    <CardHeader className="pb-4">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div>
-                                <CardTitle className="text-lg">Histórico de Metas</CardTitle>
-                                <CardDescription>Acompanhe todos os ciclos anteriores e edições.</CardDescription>
-                            </div>
-                            <div className="relative w-full sm:w-64">
-                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                                <Input
-                                    placeholder="Buscar mês/ano..."
-                                    className="pl-9 h-9 border-slate-200"
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
+                    {/* Stats */}
+                    <div className="flex-1 grid grid-cols-2 md:grid-cols-5 gap-4">
+                        <div>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Volume</p>
+                            <p className="text-lg font-black mt-0.5">
+                                {total_sold_volume} <span className="text-slate-500 text-sm font-normal">/ {total_target_volume}</span>
+                            </p>
+                        </div>
+                        <div>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Faturamento Real</p>
+                            <p className="text-lg font-black mt-0.5">
+                                {fmt.format(total_actual_revenue)}
+                            </p>
+                        </div>
+                        <div>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Margem Real</p>
+                            <p className="text-lg font-black mt-0.5">
+                                {(total_actual_margin_pct || 0).toFixed(1)}%
+                            </p>
+                        </div>
+                        <div>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Dias Restantes</p>
+                            <p className="text-lg font-black mt-0.5">{days_remaining}</p>
+                        </div>
+                        <div className="col-span-2 md:col-span-1">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Progresso</p>
+                            <div className="mt-2">
+                                <Progress
+                                    value={Math.min(progress_pct, 100)}
+                                    className="h-2 bg-slate-800"
                                 />
                             </div>
                         </div>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        <div className="overflow-x-auto">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow className="bg-slate-50/50">
-                                        <TableHead className="py-3 px-6 font-semibold w-[200px] text-xs uppercase text-slate-500">Mês</TableHead>
-                                        <TableHead className="py-3 px-4 font-semibold text-xs uppercase text-slate-500">Info</TableHead>
-                                        <TableHead className="py-3 px-4 font-semibold text-xs uppercase text-slate-500">Meta/Volume</TableHead>
-                                        <TableHead className="py-3 px-6 text-right font-semibold text-xs uppercase text-slate-500">Ações</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {historicalCycles.map((goal: any) => (
-                                        <TableRow key={goal.id} className="group border-b border-slate-100">
-                                            <TableCell className="pl-6 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="h-10 w-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 font-bold border border-slate-200 shadow-sm">
-                                                        {goal.period.split('-')[1]}
-                                                    </div>
-                                                    <div className="flex flex-col">
-                                                        <span className="font-semibold text-slate-900 leading-none">
-                                                            {goal.month_name} {goal.year}
-                                                        </span>
-                                                        {goal.status === "active" ? (
-                                                            <span className="text-emerald-600 text-[10px] font-bold uppercase mt-1">Ativa</span>
-                                                        ) : (
-                                                            <span className="text-slate-400 text-[10px] uppercase mt-1">Rascunho</span>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="py-4 px-4 text-sm text-slate-600">
-                                                <div className="flex items-center gap-2">
-                                                    <DollarSign className="w-4 h-4 text-slate-400" />
-                                                    <span>R$ {goal.target_revenue?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="py-4 px-4 font-medium text-slate-700">
-                                                {goal.target_items} <span className="text-slate-400 text-xs font-normal">unidades planejd.</span>
-                                            </TableCell>
-                                            <TableCell className="text-right pr-6 py-4">
-                                                <div className="flex items-center justify-end gap-1">
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="Editar Meta" onClick={() => router.push(`/sales/goals/${goal.period}`)}>
-                                                        <Edit2 className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost" size="icon"
-                                                        className="h-8 w-8 text-slate-400 hover:text-red-600 hover:bg-red-50" title="Remover"
-                                                        onClick={() => setGoalToDelete({ period: goal.period, name: `${goal.month_name} ${goal.year}` })}
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
+/* ═══════════════════════════════════════════════════════
+   MAIN PAGE
+   ═══════════════════════════════════════════════════════ */
+
+export default function GoalsPage() {
+    const queryClient = useQueryClient()
+
+    const [selectedPeriod, setSelectedPeriod] = useState(() => {
+        const now = new Date()
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    })
+
+    const [products, setProducts] = useState<LunetaProduct[]>([])
+    const [hasChanges, setHasChanges] = useState(false)
+    const [isSaving, setIsSaving] = useState(false)
+    const [addDialogOpen, setAddDialogOpen] = useState(false)
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+    const [initialized, setInitialized] = useState(false)
+
+    // Data fetching
+    const { data: periodsData, isLoading: periodsLoading } = useGoalPeriods(selectedPeriod)
+    const { data: savedGoal, isLoading: goalLoading } = useGoalByPeriod(selectedPeriod)
+    const { data: progressData } = useGoalProgress(selectedPeriod)
+    const { data: performanceData } = useGoalPerformance(selectedPeriod)
+    const { data: inventoryData, isLoading: inventoryLoading } = useInventory(500)
+    const inventory = useMemo(() => inventoryData || [], [inventoryData])
+    const { data: cycles = [] } = useGoalCycles()
+    const financialConfigs = useFinancialConfigs()
+
+    const periods: LunetaPeriod[] = useMemo(() => {
+        if (!periodsData?.periods) return []
+        return periodsData.periods.map((p: any) => ({
+            number: p.number,
+            label: `${p.start.slice(8, 10)}/${p.start.slice(5, 7)} - ${p.end.slice(8, 10)}/${p.end.slice(5, 7)}`,
+            start: p.start,
+            end: p.end
+        }))
+    }, [periodsData])
+
+    const currentPeriodNumber = periodsData?.current_period || 0
+
+    // Month selector options
+    const monthOptions = useMemo(() => {
+        const opts: string[] = []
+        const now = new Date()
+        for (let i = -3; i < 6; i++) {
+            const d = new Date(now.getFullYear(), now.getMonth() + i, 1)
+            opts.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+        }
+        (cycles as any[]).forEach((c: any) => {
+            if (!opts.includes(c.period)) opts.unshift(c.period)
+        })
+        return [...new Set(opts)].sort()
+    }, [cycles])
+
+    // Load saved goal into local state
+    const initializationRef = useRef<string | null>(null)
+
+    useEffect(() => {
+        // Wait for all data to be ready
+        if (goalLoading || periodsLoading || inventoryLoading) return
+        
+        const goalId = savedGoal?.goal?.id || 'none'
+        const initKey = `${selectedPeriod}-${goalId}`
+
+        // Prevent infinite loop by checking if we already initialized for this period and goal state
+        if (initializationRef.current === initKey) return
+
+        if (savedGoal?.products && savedGoal.products.length > 0) {
+            const loaded: LunetaProduct[] = savedGoal.products.map((p: any) => {
+                const inv = inventory.find((i: any) =>
+                    (p.product_code && i.sku?.trim() === p.product_code?.trim() && i.sku !== "N/A") ||
+                    i.product_name === p.product_name ||
+                    i.material_id?.toString() === p.material_id?.toString()
+                )
+                const weeklyConfig: any[] = p.weekly_config || []
+                return {
+                    materialId: inv?.material_id?.toString() || p.material_id?.toString() || '',
+                    name: p.product_name,
+                    sku: p.product_code,
+                    stock: inv?.quantity || 0,
+                    cost: inv?.cost_price || 0,
+                    targetVolume: p.target_volume,
+                    weeklyPrices: periods.length > 0
+                        ? periods.map((_, i) => weeklyConfig[i]?.price || 0)
+                        : weeklyConfig.map((w: any) => w.price || 0)
+                }
+            })
+            setProducts(loaded)
+        } else {
+            setProducts([])
+        }
+        setHasChanges(false)
+        setInitialized(true)
+        initializationRef.current = initKey
+    }, [savedGoal, inventory, periods, goalLoading, periodsLoading, inventoryLoading, selectedPeriod])
+
+    // Computed
+
+
+    // Handlers
+    const handleVolumeChange = (idx: number, value: number) => {
+        setProducts(prev => {
+            const next = [...prev]
+            next[idx] = { ...next[idx], targetVolume: Math.max(0, value) }
+            return next
+        })
+        setHasChanges(true)
+    }
+
+    const handlePriceChange = (pIdx: number, wIdx: number, value: number) => {
+        setProducts(prev => {
+            const next = [...prev]
+            const prices = [...next[pIdx].weeklyPrices]
+            prices[wIdx] = Math.max(0, value)
+            next[pIdx] = { ...next[pIdx], weeklyPrices: prices }
+            return next
+        })
+        setHasChanges(true)
+    }
+
+    const handleRemoveProduct = (idx: number) => {
+        setProducts(prev => prev.filter((_, i) => i !== idx))
+        setHasChanges(true)
+    }
+
+    const handleAddProduct = (item: any, targetVolume: number) => {
+        const variableCostsRate = 
+            (financialConfigs.tax_percent + 
+             financialConfigs.commission_percent + 
+             financialConfigs.freight_percent + 
+             financialConfigs.logistics_percent + 
+             financialConfigs.ads_percent) / 100
+
+        const targetMargin = 0.20 // 20%
+        const divisor = 1 - variableCostsRate - targetMargin
+        const safeDivisor = divisor > 0 ? divisor : 1
+        
+        const defaultPrice = Number((item.cost_price / safeDivisor).toFixed(2))
+
+        setProducts(prev => [...prev, {
+            materialId: item.materialId?.toString() || item.material_id?.toString(),
+            name: item.name || item.product_name,
+            sku: item.sku || "N/A",
+            stock: item.stock || item.quantity,
+            cost: item.cost || item.cost_price,
+            targetVolume,
+            weeklyPrices: periods.map(() => defaultPrice)
+        }])
+        setHasChanges(true)
+        setAddDialogOpen(false)
+    }
+
+    const handleSave = async (status: string = "draft") => {
+        setIsSaving(true)
+        try {
+            const payload = products.map(p => {
+                const vols = distributeVolume(p.targetVolume, periods.length)
+                return {
+                    material_id: parseInt(p.materialId),
+                    product_code: p.sku,
+                    product_name: p.name,
+                    target_volume: p.targetVolume,
+                    weekly_config: periods.map((period, i) => ({
+                        period: period.number,
+                        volume: vols[i],
+                        price: p.weeklyPrices[i] || 0
+                    }))
+                }
+            })
+            await saveGoal(selectedPeriod, payload, status)
+            await queryClient.invalidateQueries({ queryKey: ['goal'] })
+            await queryClient.invalidateQueries({ queryKey: ['goal-cycles'] })
+            await queryClient.invalidateQueries({ queryKey: ['goal-progress'] })
+            setHasChanges(false)
+        } catch (error) {
+            console.error("Failed to save:", error)
+            alert("Erro ao salvar meta. Tente novamente.")
+        } finally {
+            setIsSaving(false)
+        }
+    }
+
+    const handleDelete = async () => {
+        try {
+            await deleteGoal(selectedPeriod)
+            await queryClient.invalidateQueries({ queryKey: ['goal'] })
+            await queryClient.invalidateQueries({ queryKey: ['goal-cycles'] })
+            setProducts([])
+            setHasChanges(false)
+            setDeleteDialogOpen(false)
+        } catch (error) {
+            console.error("Failed to delete:", error)
+        }
+    }
+
+    const isLoading = goalLoading || periodsLoading || !initialized
+    const hasGoal = products.length > 0
+    const goalStatus = savedGoal?.status || "none"
+
+
+    const periodDisplay = useMemo(() => {
+        const [y, m] = selectedPeriod.split('-')
+        return new Date(parseInt(y), parseInt(m) - 1)
+            .toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+    }, [selectedPeriod])
+
+    return (
+        <div className="max-w-[1600px] mx-auto py-6 px-4 space-y-6">
+            {/* ── Header ── */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20 text-white">
+                        <Target className="w-6 h-6" />
+                    </div>
+                    <div>
+                        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Meta de Vendas</h1>
+                        <p className="text-muted-foreground mt-0.5 capitalize">{periodDisplay}</p>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                    <MonthPicker
+                        value={selectedPeriod}
+                        options={monthOptions}
+                        onChange={setSelectedPeriod}
+                    />
+
+                    {(cycles as any[]).length > 0 && (
+                        <Sheet>
+                            <SheetTrigger asChild>
+                                <Button variant="outline" size="sm" className="bg-slate-50">
+                                    <List className="h-4 w-4 mr-2" /> Histórico
+                                </Button>
+                            </SheetTrigger>
+                            <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+                                <SheetHeader className="mb-6">
+                                    <SheetTitle className="flex items-center gap-2">
+                                        <TrendingUp className="h-5 w-5 text-blue-600" />
+                                        Histórico de Metas
+                                    </SheetTitle>
+                                    <SheetDescription>
+                                        Visualize e alterne entre todos os meses configurados.
+                                    </SheetDescription>
+                                </SheetHeader>
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="bg-slate-50">
+                                            <TableHead>Período</TableHead>
+                                            <TableHead>Status</TableHead>
+                                            <TableHead className="text-right">Meta Itens</TableHead>
+                                            <TableHead className="text-right">Meta R$</TableHead>
+                                            <TableHead className="text-right">Real R$</TableHead>
                                         </TableRow>
-                                    ))}
-                                    {historicalCycles.length === 0 && (
-                                        <TableRow>
-                                            <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                                                Nenhum outro ciclo encontrado.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </CardContent>
-                </Card>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {(cycles as any[]).map((cycle: any) => (
+                                            <TableRow
+                                                key={cycle.id}
+                                                className={cn(
+                                                    "cursor-pointer hover:bg-slate-50 transition-colors",
+                                                    cycle.period === selectedPeriod && "bg-blue-50/50"
+                                                )}
+                                                onClick={() => setSelectedPeriod(cycle.period)}
+                                            >
+                                                <TableCell className="font-semibold whitespace-nowrap">
+                                                    {cycle.month_name} {cycle.year}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge variant="outline" className={cn(
+                                                        "text-[10px] font-bold uppercase",
+                                                        cycle.status === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+                                                        cycle.status === "draft" ? "bg-amber-50 text-amber-700 border-amber-200" :
+                                                        "bg-slate-50 text-slate-500 border-slate-200"
+                                                    )}>
+                                                        {cycle.status === "active" ? "Ativa" : cycle.status === "draft" ? "Rascunho" : cycle.status}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell className="text-right font-medium">{cycle.target_items} un</TableCell>
+                                                <TableCell className="text-right font-medium text-slate-500">
+                                                    {fmt.format(cycle.target_revenue)}
+                                                </TableCell>
+                                                <TableCell className="text-right font-bold text-emerald-600">
+                                                    {fmt.format(cycle.actual_revenue || 0)}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </SheetContent>
+                        </Sheet>
+                    )}
+
+                    <Button variant="outline" size="sm" onClick={() => setAddDialogOpen(true)} disabled={isLoading || periods.length === 0}>
+                        <Plus className="h-4 w-4 mr-1" /> Produto
+                    </Button>
+
+                    {hasGoal && (
+                        <>
+                            <Button variant="outline" size="sm" onClick={() => handleSave("draft")} disabled={!hasChanges || isSaving}>
+                                <Save className="h-4 w-4 mr-1" />
+                                {isSaving ? "Salvando..." : "Salvar"}
+                            </Button>
+                            <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => handleSave("active")} disabled={isSaving || products.length === 0}>
+                                <CheckCircle className="h-4 w-4 mr-1" /> Confirmar
+                            </Button>
+                            <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => setDeleteDialogOpen(true)}>
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                        </>
+                    )}
+
+                    {goalStatus !== "none" && (
+                        <Badge variant="outline" className={cn(
+                            "text-[10px] font-bold uppercase",
+                            goalStatus === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+                            goalStatus === "draft" ? "bg-amber-50 text-amber-700 border-amber-200" :
+                            "bg-slate-50 text-slate-500"
+                        )}>
+                            {goalStatus === "active" ? "Ativa" : goalStatus === "draft" ? "Rascunho" : goalStatus}
+                        </Badge>
+                    )}
+                </div>
+            </div>
+
+            {/* ── Loading ── */}
+            {isLoading && (
+                <div className="flex items-center justify-center h-48">
+                    <div className="text-center space-y-3">
+                        <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 animate-spin mx-auto" />
+                        <p className="text-muted-foreground text-sm">Carregando dados...</p>
+                    </div>
+                </div>
             )}
 
-            {/* Create Dialog */}
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Criar Nova Meta Mensal</DialogTitle>
-                        <DialogDescription>
-                            Selecione o mês desejado para começar o planejamento.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="py-4">
-                        <Select value={newGoalPeriod} onValueChange={setNewGoalPeriod}>
-                            <SelectTrigger><SelectValue placeholder="Selecione um mês" /></SelectTrigger>
-                            <SelectContent>
-                                {availableMonthsForCreation.map((opt) => (
-                                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
-                        <Button onClick={handleCreateNew} disabled={!newGoalPeriod || newGoalPeriod === "none"}>Configurar Produtos</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            {/* ── Content ── */}
+            {!isLoading && (
+                <>
+                    {/* Command Center (Progress) */}
+                    <CommandCenter period={selectedPeriod} />
 
-            {/* Delete Confirmation */}
-            <AlertDialog open={!!goalToDelete} onOpenChange={(open) => !open && !isDeleting && setGoalToDelete(null)}>
+                    {/* Empty State */}
+                    {!hasGoal && (
+                        <Card className="border-dashed border-2 border-slate-200">
+                            <CardContent className="py-16 flex flex-col items-center text-center">
+                                <div className="h-16 w-16 rounded-2xl bg-blue-50 flex items-center justify-center mb-4">
+                                    <Target className="h-8 w-8 text-blue-500" />
+                                </div>
+                                <h3 className="text-lg font-bold text-slate-900 mb-1">Nenhuma meta para este mês</h3>
+                                <p className="text-sm text-muted-foreground mb-6 max-w-sm">
+                                    Comece adicionando produtos e definindo o volume e preço por período.
+                                </p>
+                                <Button onClick={() => setAddDialogOpen(true)} disabled={periods.length === 0}>
+                                    <Plus className="h-4 w-4 mr-2" /> Adicionar Primeiro Produto
+                                </Button>
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    {/* Luneta Table */}
+                    {hasGoal && (
+                        <>
+
+
+                            <LunetaTable
+                                products={products}
+                                periods={periods}
+                                currentPeriodNumber={currentPeriodNumber}
+                                onVolumeChange={handleVolumeChange}
+                                onPriceChange={handlePriceChange}
+                                onRemoveProduct={handleRemoveProduct}
+                                performanceData={performanceData}
+                            />
+                        </>
+                    )}
+                </>
+            )}
+
+            {/* ── Dialogs ── */}
+            <AddProductDialog
+                open={addDialogOpen}
+                onOpenChange={setAddDialogOpen}
+                inventory={inventory}
+                existingIds={products.map(p => p.materialId)}
+                onAdd={handleAddProduct}
+            />
+
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Excluir Meta</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Tem certeza que deseja excluir as metas para <span className="font-bold text-slate-900">{goalToDelete?.name}</span>?
-                            Isto apagará também toda a projeção de preços do mês.
+                            Tem certeza que deseja excluir a meta de <strong>{periodDisplay}</strong>?
+                            Esta ação não pode ser desfeita.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
-                        <Button onClick={handleDelete} disabled={isDeleting} variant="destructive">
-                            {isDeleting ? "Excluindo..." : "Excluir Meta"}
-                        </Button>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <Button variant="destructive" onClick={handleDelete}>Excluir</Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

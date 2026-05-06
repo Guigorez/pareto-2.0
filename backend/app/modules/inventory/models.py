@@ -74,6 +74,7 @@ class ProductProfile(SQLModel, table=True):
     width_cm: Optional[float] = Field(default=None)
     length_cm: Optional[float] = Field(default=None)
     notes: Optional[str] = Field(default=None)
+    is_hidden: bool = Field(default=False)
 
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

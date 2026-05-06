@@ -176,6 +176,7 @@ def get_sales_dashboard(
                             gender=sale.gender,
                             freight_value=sale.freight_value,
                             real_freight=sale.real_freight,
+                            real_ads_cost=sale.real_ads_cost,
                         )
                     )
                 return clean_rows

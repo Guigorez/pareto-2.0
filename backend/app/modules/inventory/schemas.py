@@ -48,12 +48,13 @@ class ProductProfileBase(BaseModel):
 
 
 class ProductProfileUpsert(ProductProfileBase):
-    pass
+    is_hidden: Optional[bool] = None
 
 
 class ProductProfileResponse(ProductProfileBase):
     id: int
     product_sku: str
+    is_hidden: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -70,6 +71,7 @@ class ProductProfileCatalogItem(BaseModel):
     width_cm: Optional[float] = None
     length_cm: Optional[float] = None
     notes: Optional[str] = None
+    is_hidden: bool = False
     quantity: float = 0
     reserved: float = 0
     cost_price: float = 0

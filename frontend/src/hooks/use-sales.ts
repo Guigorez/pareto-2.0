@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import api from "@/services/api"
-import { DashboardResponse, Sale, ProductPerformance } from "@/types/dashboard"
+import { DashboardResponse, Sale, ProductPerformance, BuyerProfileMetrics, ProductTrendItem, ElasticityResponse } from "@/types/dashboard"
 import { format } from "date-fns"
 
 interface UseSalesParams {
@@ -63,6 +63,7 @@ export function useGoalPeriods(period: string) {
     return useQuery({
         queryKey: ['goal-periods', period],
         enabled: !!period,
+        staleTime: 1000 * 60 * 5, // 5 minutes
         queryFn: async () => {
             const response = await api.get(`/sales/goals/periods/${year}/${month}`)
             return response.data
@@ -76,6 +77,7 @@ export function useGoalProgress(period: string) {
     return useQuery({
         queryKey: ['goal-progress', period],
         enabled: !!period,
+        staleTime: 1000 * 60 * 5, // 5 minutes
         queryFn: async () => {
             const response = await api.get(`/sales/goals/progress/${year}/${month}`)
             return response.data
@@ -86,6 +88,7 @@ export function useGoalProgress(period: string) {
 export function useGoalCycles() {
     return useQuery({
         queryKey: ['goal-cycles'],
+        staleTime: 1000 * 60 * 5, // 5 minutes
         queryFn: async () => {
             const response = await api.get('/sales/goals/cycles')
             return response.data
@@ -100,6 +103,7 @@ export function useGoalByPeriod(period: string) {
     return useQuery({
         queryKey: ['goal', period],
         enabled: !!period,
+        staleTime: 1000 * 60 * 5, // 5 minutes
         queryFn: async () => {
             const response = await api.get(`/sales/goals/${year}/${month}`)
             return response.data
@@ -113,8 +117,23 @@ export function useGoalContext(period: string) {
     return useQuery({
         queryKey: ['goal-context', period],
         enabled: !!period,
+        staleTime: 1000 * 60 * 5, // 5 minutes
         queryFn: async () => {
             const response = await api.get(`/sales/goals/context/${year}/${month}`)
+            return response.data
+        }
+    })
+}
+
+export function useGoalPerformance(period: string) {
+    const [year, month] = (period || "").split("-")
+
+    return useQuery({
+        queryKey: ['goal-performance', period],
+        enabled: !!period,
+        staleTime: 1000 * 60 * 2, // 2 minutes (performance might change faster)
+        queryFn: async () => {
+            const response = await api.get(`/sales/goals/performance/${year}/${month}`)
             return response.data
         }
     })
@@ -134,11 +153,9 @@ export async function deleteGoal(period: string) {
     const response = await api.delete(`/sales/goals/${year}/${month}`)
     return response.data
 }
-
-
 export function useBuyerProfile(startDate?: Date, endDate?: Date) {
-    return useQuery<import("@/types/dashboard").BuyerProfileMetrics>({
-        queryKey: ['sales-buyer-profile', startDate, endDate],
+    return useQuery<BuyerProfileMetrics>({
+        queryKey: ['buyer-profile', startDate, endDate],
         queryFn: async () => {
             const queryParams = new URLSearchParams()
             if (startDate) queryParams.append('start_date', format(startDate, 'yyyy-MM-dd'))
@@ -151,7 +168,7 @@ export function useBuyerProfile(startDate?: Date, endDate?: Date) {
 }
 
 export function useSalesElasticity(endDate?: Date, weeks: number = 8) {
-    return useQuery({
+    return useQuery<ElasticityResponse>({
         queryKey: ['sales-elasticity', endDate, weeks],
         queryFn: async () => {
             const queryParams = new URLSearchParams()
@@ -164,14 +181,13 @@ export function useSalesElasticity(endDate?: Date, weeks: number = 8) {
     })
 }
 
-export function useProductTrends(params?: UseSalesParams & { top_n?: number }) {
-    return useQuery({
-        queryKey: ['sales-product-trends', params],
+export function useProductTrends(params: { endDate?: Date, top_n?: number }) {
+    return useQuery<ProductTrendItem[]>({
+        queryKey: ['product-trends', params],
         queryFn: async () => {
             const queryParams = new URLSearchParams()
-            if (params?.startDate) queryParams.append('start_date', format(params.startDate, 'yyyy-MM-dd'))
-            if (params?.endDate) queryParams.append('end_date', format(params.endDate, 'yyyy-MM-dd'))
-            if (params?.top_n) queryParams.append('top_n', params.top_n.toString())
+            if (params.endDate) queryParams.append('end_date', format(params.endDate, 'yyyy-MM-dd'))
+            if (params.top_n) queryParams.append('top_n', params.top_n.toString())
 
             const response = await api.get(`/sales/analytics/product-trends?${queryParams.toString()}`)
             return response.data

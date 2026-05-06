@@ -20,7 +20,7 @@ const MARKETPLACE_COLORS: Record<string, string> = {
 }
 
 export function ChannelMiniBar({ channels }: ChannelMiniBarProps) {
-    const [metric, setMetric] = useState<'revenue' | 'volume'>('revenue')
+    const [metric, setMetric] = useState<'revenue' | 'volume' | 'efficiency'>('revenue')
 
     const getChannelColor = (name: string) => {
         const lowerName = name.toLowerCase()
@@ -36,9 +36,17 @@ export function ChannelMiniBar({ channels }: ChannelMiniBarProps) {
     const sortedData = useMemo(() => {
         return [...channels]
             .map(c => {
-                const percent = metric === 'revenue'
-                    ? ((c.revenue / (totalRevenue || 1)) * 100)
-                    : ((c.volume / (totalVolume || 1)) * 100)
+                let percent = 0
+                if (metric === 'revenue') {
+                    percent = (c.revenue / (totalRevenue || 1)) * 100
+                } else if (metric === 'volume') {
+                    percent = (c.volume / (totalVolume || 1)) * 100
+                } else {
+                    // For efficiency, we use TACOS to determine the bar width relative to 100% or just leave it for share?
+                    // Actually, the bar usually represents share. Let's keep the bar as revenue share even in efficiency mode
+                    // OR make it volume share. Let's stick to revenue share for the bar.
+                    percent = (c.revenue / (totalRevenue || 1)) * 100
+                }
                 
                 return {
                     ...c,
@@ -56,7 +64,7 @@ export function ChannelMiniBar({ channels }: ChannelMiniBarProps) {
             <div className="flex flex-col gap-1 border-b border-slate-200 dark:border-white/10 pb-3">
                 <div className="flex justify-between items-center">
                     <span className="text-[9px] uppercase font-bold tracking-widest text-slate-400">
-                        Market Share Real
+                        {metric === 'efficiency' ? 'Marketplace Health' : 'Market Share Real'}
                     </span>
                     <div className="flex bg-slate-100 dark:bg-white/5 p-0.5 border border-slate-200 dark:border-white/10 rounded-lg">
                         <button
@@ -81,22 +89,35 @@ export function ChannelMiniBar({ channels }: ChannelMiniBarProps) {
                         >
                             UN
                         </button>
+                        <button
+                            onClick={() => setMetric('efficiency')}
+                            className={cn(
+                                "px-2 py-0.5 text-[8px] font-bold uppercase tracking-widest transition-all rounded-[4px]",
+                                metric === 'efficiency' 
+                                    ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm" 
+                                    : "text-slate-400 hover:text-slate-600"
+                            )}
+                        >
+                            EFF
+                        </button>
                     </div>
                 </div>
-                <h3 className="text-[13px] font-black uppercase tracking-tight text-slate-900 dark:text-white leading-none mt-0.5">
-                    Distribuição por Canal
+                <h3 className="text-[13px] font-bold uppercase tracking-tight text-slate-900 dark:text-white leading-none mt-0.5">
+                    {metric === 'efficiency' ? 'Eficiência por Canal' : 'Distribuição por Canal'}
                 </h3>
             </div>
 
             {/* Total Display */}
             <div className="flex items-center justify-between pb-1">
                 <span className="text-[10px] font-medium text-slate-400 uppercase tracking-widest">
-                    {metric === 'revenue' ? 'Faturamento Total' : 'Volume Total'}
+                    {metric === 'revenue' ? 'Faturamento Total' : metric === 'volume' ? 'Volume Total' : 'Desempenho Médio'}
                 </span>
-                <span className="text-[16px] font-black text-slate-900 dark:text-white tracking-tighter">
+                <span className="text-[16px] font-bold text-slate-900 dark:text-white tracking-tighter">
                     {metric === 'revenue' 
                         ? formatCurrency(totalRevenue) 
-                        : `${formatNumber(totalVolume)} UN`}
+                        : metric === 'volume'
+                        ? `${formatNumber(totalVolume)} UN`
+                        : "ACOS / TACOS"}
                 </span>
             </div>
 
@@ -121,14 +142,38 @@ export function ChannelMiniBar({ channels }: ChannelMiniBarProps) {
                                 {channel.channel_name}
                             </span>
                         </div>
-                        <div className="flex items-baseline gap-2 font-mono">
-                            <span className="text-[9px] text-slate-400">{channel.percent}%</span>
-                            <span className="text-[12px] font-bold text-slate-900 dark:text-white">
-                                {metric === 'revenue' 
-                                    ? formatCurrency(channel.value).split(',')[0] 
-                                    : formatNumber(channel.value)}
-                            </span>
-                        </div>
+                        
+                        {metric === 'efficiency' ? (
+                            <div className="flex items-baseline gap-3 font-mono">
+                                <div className="flex flex-col items-end">
+                                    <span className="text-[8px] text-slate-400 uppercase tracking-tighter">ACOS</span>
+                                    <span className={cn(
+                                        "text-[12px] font-bold",
+                                        channel.acos > 20 ? "text-red-500" : "text-green-500"
+                                    )}>
+                                        {channel.acos}%
+                                    </span>
+                                </div>
+                                <div className="flex flex-col items-end border-l border-slate-200 dark:border-white/5 pl-3">
+                                    <span className="text-[8px] text-slate-400 uppercase tracking-tighter">TACOS</span>
+                                    <span className={cn(
+                                        "text-[12px] font-bold",
+                                        channel.tacos > 10 ? "text-red-500" : "text-slate-900 dark:text-white"
+                                    )}>
+                                        {channel.tacos}%
+                                    </span>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex items-baseline gap-2 font-mono">
+                                <span className="text-[9px] text-slate-400">{channel.percent}%</span>
+                                <span className="text-[12px] font-bold text-slate-900 dark:text-white">
+                                    {metric === 'revenue' 
+                                        ? formatCurrency(channel.revenue).split(',')[0] 
+                                        : formatNumber(channel.volume)}
+                                </span>
+                            </div>
+                        )}
                     </div>
                 ))}
             </div>

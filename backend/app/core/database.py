@@ -256,6 +256,9 @@ async def init_db():
             await conn.execute(text(
                 "ALTER TABLE ads_allocation_audit ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
             ))
+            await conn.execute(text(
+                "ALTER TABLE product_profiles ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT FALSE"
+            ))
             print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
@@ -283,6 +286,10 @@ async def init_db():
                 pass
             try:
                 await conn.execute(text("ALTER TABLE ads_allocation_audit ADD COLUMN ads_group_id INTEGER"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE product_profiles ADD COLUMN is_hidden BOOLEAN DEFAULT FALSE"))
             except Exception:
                 pass
 

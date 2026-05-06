@@ -1,6 +1,6 @@
 'use client'
  
-import { useState, useMemo, useEffect } from "react"
+import { useState, useMemo, useEffect, useRef } from "react"
 import { subDays, format, startOfDay, endOfDay } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { DateRange } from "react-day-picker"
@@ -10,11 +10,6 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Calendar } from "@/components/ui/calendar"
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/components/ui/popover"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { useInventory } from "@/hooks/use-inventory"
 import api from "@/services/api"
@@ -39,7 +34,6 @@ import {
     Calculator,
     ChevronDown,
     Check,
-    ChevronsUpDown,
     CalendarIcon,
     Package,
     History
@@ -73,6 +67,23 @@ export default function QuickSimulatorPage() {
     const [expandedMkt, setExpandedMkt] = useState<number | null>(null)
     const [suggestionMode, setSuggestionMode] = useState<'compare' | 'suggest'>('suggest')
     const [open, setOpen] = useState(false)
+    const ref = useRef<HTMLDivElement>(null)
+    const calendarRef = useRef<HTMLDivElement>(null)
+    const [calendarOpen, setCalendarOpen] = useState(false)
+
+    // Close dropdowns on click outside
+    useEffect(() => {
+        function handleClickOutside(event: MouseEvent) {
+            if (ref.current && !ref.current.contains(event.target as Node)) {
+                setOpen(false)
+            }
+            if (calendarRef.current && !calendarRef.current.contains(event.target as Node)) {
+                setCalendarOpen(false)
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside)
+        return () => document.removeEventListener("mousedown", handleClickOutside)
+    }, [])
 
     // Sync adsValue with config if available and not yet set
     useEffect(() => {
@@ -158,19 +169,6 @@ export default function QuickSimulatorPage() {
 
     return (
         <div className="max-w-6xl mx-auto py-8 px-4 space-y-6">
-            <div className="flex items-center gap-3 mb-8">
-                <div className="h-12 w-12 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20 text-white">
-                    <Calculator className="w-6 h-6" />
-                </div>
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-                        Meta Rápida
-                    </h1>
-                    <p className="text-muted-foreground mt-1">
-                        Faça simulações independentes de margem, preço e volume.
-                    </p>
-                </div>
-            </div>
 
             <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
                 <div className="grid grid-cols-12 items-stretch">
@@ -183,69 +181,69 @@ export default function QuickSimulatorPage() {
                             <div className="space-y-4">
                                 <div className="space-y-1.5">
                                     <Label>Selecione o Produto</Label>
-                                    <Popover open={open} onOpenChange={setOpen}>
-                                        <PopoverTrigger asChild>
-                                            <Button
-                                                variant="outline"
-                                                role="combobox"
-                                                aria-expanded={open}
-                                                className="w-full justify-between bg-white font-normal"
-                                                disabled={isLoading}
-                                            >
-                                                {productName
-                                                    ? productName
-                                                    : isLoading ? "Carregando..." : "Selecione um produto..."}
-                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                            </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-                                            <Command>
-                                                <CommandInput placeholder="Buscar produto..." className="h-9" />
-                                                <CommandList>
-                                                    <CommandEmpty>Nenhum produto encontrado.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {inventory.map((item) => (
-                                                            <CommandItem
-                                                                key={item.material_id}
-                                                                value={`${item.product_name} ${item.sku || ""}`}
-                                                                onSelect={() => {
-                                                                    const selectedName = item.product_name || "";
-                                                                    setProductName(selectedName)
-                                                                    setCmv(item.cost_price || 0)
-                                                                    
-                                                                    // Fix: Use material_id instead of SKU.
-                                                                    // The ERP sales items JSON stores the material_id (e.g., 493) in the 'code' field, not the SKU (e.g., 5019).
-                                                                    setSelectedSku(item.material_id.toString())
-                                                                    setStock(item.quantity)
-                                                                    
-                                                                    setOpen(false)
-                                                                }}
-                                                            >
-                                                                <div className="flex items-center w-full">
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4 shrink-0",
-                                                                            productName === item.product_name ? "opacity-100" : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    <div className="flex flex-col min-w-0">
-                                                                        <span className="font-medium truncate">
-                                                                            {item.product_name || `Produto ${item.material_id}`}
-                                                                        </span>
-                                                                        {item.sku && (
-                                                                            <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-tight">
-                                                                                SKU: {item.sku}
+                                    <div className="relative" ref={ref}>
+                                        <Button
+                                            variant="outline"
+                                            role="combobox"
+                                            aria-expanded={open}
+                                            className="w-full justify-between bg-white font-normal"
+                                            disabled={isLoading}
+                                            onClick={() => setOpen(!open)}
+                                        >
+                                            {productName
+                                                ? productName
+                                                : isLoading ? "Carregando..." : "Selecione um produto..."}
+                                        </Button>
+
+                                        {open && (
+                                            <div className="absolute left-0 top-full z-[100] mt-1 w-full rounded-md border bg-popover p-0 shadow-md animate-in fade-in-0 zoom-in-95">
+                                                <Command className="w-full">
+                                                    <CommandInput placeholder="Buscar produto..." className="h-9" />
+                                                    <CommandList className="max-h-[300px] overflow-y-auto">
+                                                        <CommandEmpty>Nenhum produto encontrado.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            {inventory.map((item) => (
+                                                                <CommandItem
+                                                                    key={item.material_id}
+                                                                    value={`${item.product_name} ${item.sku || ""}`}
+                                                                    onSelect={() => {
+                                                                        const selectedName = item.product_name || "";
+                                                                        setProductName(selectedName)
+                                                                        setCmv(item.cost_price || 0)
+                                                                        
+                                                                        // Fix: Use material_id instead of SKU.
+                                                                        setSelectedSku(item.material_id.toString())
+                                                                        setStock(item.quantity)
+                                                                        
+                                                                        setOpen(false)
+                                                                    }}
+                                                                >
+                                                                    <div className="flex items-center w-full">
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4 shrink-0",
+                                                                                productName === item.product_name ? "opacity-100" : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        <div className="flex flex-col min-w-0">
+                                                                            <span className="font-medium truncate">
+                                                                                {item.product_name || `Produto ${item.material_id}`}
                                                                             </span>
-                                                                        )}
+                                                                            {item.sku && (
+                                                                                <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-tight">
+                                                                                    SKU: {item.sku}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
                                                                     </div>
-                                                                </div>
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
@@ -312,39 +310,45 @@ export default function QuickSimulatorPage() {
                                         Histórico de Vendas
                                     </h4>
 
-                                    <Popover>
-                                        <PopoverTrigger asChild>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                className="h-7 px-2 text-[9px] font-bold bg-white border-slate-200 text-slate-600 hover:text-blue-600"
-                                            >
-                                                <CalendarIcon className="mr-1 h-3 w-3" />
-                                                {date?.from ? (
-                                                    date.to ? (
-                                                        <>
-                                                            {format(date.from, "dd/MM", { locale: ptBR })} - {format(date.to, "dd/MM", { locale: ptBR })}
-                                                        </>
-                                                    ) : (
-                                                        format(date.from, "dd/MM", { locale: ptBR })
-                                                    )
+                                    <div className="relative" ref={calendarRef}>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-7 px-2 text-[9px] font-bold bg-white border-slate-200 text-slate-600 hover:text-blue-600"
+                                            onClick={() => setCalendarOpen(!calendarOpen)}
+                                        >
+                                            <CalendarIcon className="mr-1 h-3 w-3" />
+                                            {date?.from ? (
+                                                date.to ? (
+                                                    <>
+                                                        {format(date.from, "dd/MM", { locale: ptBR })} - {format(date.to, "dd/MM", { locale: ptBR })}
+                                                    </>
                                                 ) : (
-                                                    "Filtrar"
-                                                )}
-                                            </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-auto p-0" align="end">
-                                            <Calendar
-                                                initialFocus
-                                                mode="range"
-                                                defaultMonth={date?.from}
-                                                selected={date}
-                                                onSelect={setDate}
-                                                numberOfMonths={1}
-                                                locale={ptBR}
-                                            />
-                                        </PopoverContent>
-                                    </Popover>
+                                                    format(date.from, "dd/MM", { locale: ptBR })
+                                                )
+                                            ) : (
+                                                "Filtrar"
+                                            )}
+                                        </Button>
+
+                                        {calendarOpen && (
+                                            <div className="absolute right-0 top-full z-[100] mt-1 w-auto p-0 rounded-md border bg-popover shadow-md animate-in fade-in-0 zoom-in-95">
+                                                <Calendar
+                                                    initialFocus
+                                                    mode="range"
+                                                    defaultMonth={date?.from}
+                                                    selected={date}
+                                                    onSelect={(val) => {
+                                                        setDate(val)
+                                                        // We don't necessarily close on select for range calendars
+                                                        // but usually people close it manually or click outside
+                                                    }}
+                                                    numberOfMonths={1}
+                                                    locale={ptBR}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
 
                                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -690,19 +694,7 @@ export default function QuickSimulatorPage() {
                                     ))}
                                 </div>
 
-                                {/* Resultado Final */}
-                                <div className="mt-6 p-4 bg-slate-900 rounded-xl text-white shadow-xl flex justify-between items-center group transition-all hover:bg-black">
-                                    <div className="space-y-1">
-                                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Resultado Líquido Total</span>
-                                        <p className="text-sm text-slate-300 opacity-80 leading-none">Lucro Limpo para {volume} unidades</p>
-                                    </div>
-                                    <div className={cn(
-                                        "text-3xl font-black tabular-nums drop-shadow-md",
-                                        isProfitable ? "text-emerald-400" : "text-red-400"
-                                    )}>
-                                        {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalProfit)}
-                                    </div>
-                                </div>
+
                             </div>
 
                         </div>

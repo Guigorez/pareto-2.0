@@ -36,7 +36,7 @@ export function ProductMarginView({ hookData }: { hookData: any }) {
             <Tooltip
               cursor={{ strokeDasharray: "3 3" }}
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number, name: string) => [
+              formatter={(val: any, name: any) => [
                 name === "Margem" || name === "Receita" ? intlCurrency.format(val) : val,
                 name
               ]}
@@ -58,7 +58,7 @@ export function ProductMarginView({ hookData }: { hookData: any }) {
             <Tooltip
               cursor={{ strokeDasharray: "3 3" }}
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number, name: string) => [
+              formatter={(val: any, name: any) => [
                 name === "Receita" || name === "Delta Ideal" ? intlCurrency.format(val) : val,
                 name
               ]}
@@ -77,7 +77,7 @@ export function ProductMarginView({ hookData }: { hookData: any }) {
             <YAxis tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${Math.abs(v) / 1000}k`} />
             <Tooltip
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number, name: string) => [intlCurrency.format(Math.abs(val)), name]}
+              formatter={(val: any, name: any) => [intlCurrency.format(Math.abs(val)), name]}
             />
             <Legend wrapperStyle={{ fontSize: "11px", fontWeight: "bold" }} />
             <Bar dataKey="cmv" name="CMV" fill="#94a3b8" radius={[0, 0, 4, 4]} />
@@ -97,7 +97,7 @@ export function ProductMarginView({ hookData }: { hookData: any }) {
             <YAxis tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} tickFormatter={(v) => `R$${v}`} />
             <Tooltip
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number) => intlCurrency.format(val)}
+              formatter={(val: any) => intlCurrency.format(val)}
             />
             <Bar dataKey="value" fill="#818cf8" radius={[4, 4, 0, 0]} barSize={40}>
               {ticketIdealBar.map((entry: any, index: number) => (
@@ -117,7 +117,7 @@ export function ProductMarginView({ hookData }: { hookData: any }) {
             <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: "#64748b", fontWeight: "bold" }} axisLine={false} tickLine={false} width={100} />
             <Tooltip
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number) => intlCurrency.format(val)}
+              formatter={(val: any) => intlCurrency.format(val)}
             />
             <Bar dataKey="value" fill="#94a3b8" radius={[0, 4, 4, 0]} barSize={20} />
           </BarChart>
@@ -147,3 +147,4 @@ export function ProductMarginView({ hookData }: { hookData: any }) {
     </div>
   );
 }
+

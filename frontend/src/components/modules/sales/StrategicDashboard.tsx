@@ -2,14 +2,10 @@
 
 import { useSalesElasticity, useProductTrends } from "@/hooks/use-sales"
 import { useSearchParams } from "next/navigation"
-import { Loader2 } from "lucide-react"
 import { PriceElasticityChart } from "./PriceElasticityChart"
 import { SKUTrends } from "./SKUTrends"
-import { MarginScatterPlot } from "./MarginScatterPlot"
-import { useEffect, useState } from "react"
-import { fetchMarginAnalysis, ProductMarginAnalysis } from "@/api/margin"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { cn } from "@/lib/utils"
+import { TrendingUp, Target, Zap } from "lucide-react"
 
 export function StrategicDashboard() {
     const searchParams = useSearchParams()
@@ -19,27 +15,7 @@ export function StrategicDashboard() {
     const { data: elasticity, isLoading: loadElasticity } = useSalesElasticity(endDate)
     const { data: trends, isLoading: loadTrends } = useProductTrends({ endDate, top_n: 8 })
 
-    const [marginData, setMarginData] = useState<ProductMarginAnalysis[]>([])
-    const [loadMargin, setLoadMargin] = useState(true)
-
-    useEffect(() => {
-        async function loadMarginData() {
-            try {
-                setLoadMargin(true)
-                // Use same dates if possible, but margin usually needs a range
-                const startDateParam = searchParams.get('start_date')
-                const data = await fetchMarginAnalysis(startDateParam || undefined, endDateParam || undefined)
-                setMarginData(data)
-            } catch (err) {
-                console.error("Error loading margin for strategy", err)
-            } finally {
-                setLoadMargin(false)
-            }
-        }
-        loadMarginData()
-    }, [searchParams, endDateParam])
-
-    const isLoading = loadElasticity || loadTrends || loadMargin
+    const isLoading = loadElasticity || loadTrends
 
     if (isLoading) {
         return (
@@ -56,13 +32,10 @@ export function StrategicDashboard() {
                 <Card className="bg-gradient-to-br from-blue-600 to-indigo-700 text-white border-none shadow-lg overflow-hidden relative">
                     <CardContent className="p-6 relative z-10">
                         <div className="flex items-center gap-2 mb-2">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-blue-100">AI Recommendation</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-100">AI Recommendation</span>
                         </div>
                         <h4 className="text-sm font-bold leading-tight">
-                            {marginData.filter(d => d.category_quadrant === 'Stars').length > 0
-                                ? "Foco em Escala: Temos produtos 'Estrela' com alta margem e volume. Hora de subir investimento MKT."
-                                : "Ajuste de Mix: Muitos produtos 'Question Marks' detectados. Reavalie o custo CIF da próxima carga."
-                            }
+                            Foco em Escala: Monitorando tendências de SKUs e elasticidade para otimizar investimento MKT.
                         </h4>
                     </CardContent>
                 </Card>
@@ -70,52 +43,53 @@ export function StrategicDashboard() {
                 <Card className="bg-white dark:bg-slate-900 border-slate-100 shadow-sm flex items-center p-6 gap-4">
                     <div>
                         <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Foco do Período</p>
-                        <p className="text-base font-black text-slate-800">Recuperação de Margem</p>
+                        <p className="text-base font-bold text-slate-800">Crescimento Sustentável</p>
                     </div>
                 </Card>
 
                 <Card className="bg-white dark:bg-slate-900 border-slate-100 shadow-sm flex items-center p-6 gap-4">
                     <div>
                         <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Market Context</p>
-                        <p className="text-base font-black text-slate-800">Alta Elasticidade</p>
+                        <p className="text-base font-bold text-slate-800">
+                            {elasticity?.summary.correlation && elasticity.summary.correlation < -0.5 
+                                ? "Alta Elasticidade" 
+                                : "Baixa Elasticidade"
+                            }
+                        </p>
                     </div>
                 </Card>
             </div>
 
             {/* Main Visualizations */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                <MarginScatterPlot data={marginData} />
+                <div className="xl:col-span-1">
+                    <SKUTrends data={trends || []} />
+                </div>
                 <PriceElasticityChart data={elasticity} />
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-1">
-                    <SKUTrends data={trends} />
-                </div>
-
-                <div className="lg:col-span-2">
-                    <Card className="h-full border-none shadow-sm overflow-hidden bg-slate-50/50">
-                        <CardHeader className="pb-2 border-b bg-white">
-                            <CardTitle className="text-lg">Próximos Passos Sugeridos</CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-6">
-                            <div className="space-y-4">
-                                {[
-                                    { title: "Testar Preço (+5%)", desc: "SKUs com baixa elasticidade podem suportar aumento de preço sem perda de volume proporcional.", icon: TrendingUp, color: "text-blue-600" },
-                                    { title: "Queima de Estoque", desc: "Produtos 'Dogs' no quadrante BCG estão imobilizando capital. Considere promoção de 15% para liberar caixa.", icon: Zap, color: "text-orange-600" },
-                                    { title: "Renegociar Importação", desc: "Os 'Question Marks' têm alto volume mas margem baixa. O problema está no custo CIF, não no preço final.", icon: Target, color: "text-emerald-600" }
-                                ].map((step, idx) => (
-                                    <div key={idx} className="flex gap-4 p-3 bg-white rounded-lg border border-slate-100 shadow-sm transition-all hover:translate-x-1 cursor-default">
-                                        <div>
-                                            <h5 className="text-sm font-bold text-slate-800">{step.title}</h5>
-                                            <p className="text-xs text-slate-500 leading-relaxed mt-0.5">{step.desc}</p>
-                                        </div>
+            <div className="grid grid-cols-1 gap-6">
+                <Card className="h-full border-none shadow-sm overflow-hidden bg-slate-50/50">
+                    <CardHeader className="pb-2 border-b bg-white">
+                        <CardTitle className="text-lg">Próximos Passos Sugeridos</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {[
+                                { title: "Testar Preço (+5%)", desc: "SKUs com baixa elasticidade podem suportar aumento de preço sem perda de volume proporcional.", icon: TrendingUp, color: "text-blue-600" },
+                                { title: "Mix de Produtos", desc: "Analise o desempenho dos SKUs em destaque para ajustar o estoque da próxima carga.", icon: Zap, color: "text-orange-600" },
+                                { title: "Otimizar Anúncios", desc: "Direcione o tráfego para os produtos com melhores tendências de crescimento no período.", icon: Target, color: "text-emerald-600" }
+                            ].map((step, idx) => (
+                                <div key={idx} className="flex gap-4 p-3 bg-white rounded-lg border border-slate-100 shadow-sm transition-all hover:translate-x-1 cursor-default">
+                                    <div>
+                                        <h5 className="text-sm font-bold text-slate-800">{step.title}</h5>
+                                        <p className="text-xs text-slate-500 leading-relaxed mt-0.5">{step.desc}</p>
                                     </div>
-                                ))}
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
+                                </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
             </div>
         </div>
     )

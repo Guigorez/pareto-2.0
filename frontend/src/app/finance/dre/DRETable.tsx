@@ -106,10 +106,9 @@ function SingleTable({ data }: { data: DREResponse }) {
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="grid grid-cols-[minmax(0,1fr)_180px_120px] items-center gap-4 border-b border-slate-200/80 bg-slate-50/80 px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
+        <div className="grid grid-cols-[minmax(0,1fr)_180px] items-center gap-4 border-b border-slate-200/80 bg-slate-50/80 px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
           <span>Descrição</span>
           <span className="text-right">Valor</span>
-          <span className="text-right">% Rec. Bruta</span>
         </div>
 
         {data.blocks.map((block: DREBlock) => {
@@ -119,7 +118,7 @@ function SingleTable({ data }: { data: DREResponse }) {
               <button
                 type="button"
                 onClick={() => setExpanded((prev) => ({ ...prev, [block.id]: !prev[block.id] }))}
-                className="grid w-full grid-cols-[minmax(0,1fr)_180px_120px] items-center gap-4 px-6 py-5 text-left transition hover:bg-slate-50/80 dark:hover:bg-slate-900/40"
+                className="grid w-full grid-cols-[minmax(0,1fr)_180px] items-center gap-4 px-6 py-5 text-left transition hover:bg-slate-50/80 dark:hover:bg-slate-900/40"
               >
                 <div className="flex items-center gap-3">
                   <span className={cn("rounded-full p-1.5", style.chip)}>
@@ -133,9 +132,6 @@ function SingleTable({ data }: { data: DREResponse }) {
                 <div className="text-right text-base font-semibold tabular-nums text-slate-950 dark:text-white">
                   {formatCurrency(block.result_value)}
                 </div>
-                <div className="text-right text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {formatPercent(block.pct_gross)}
-                </div>
               </button>
 
               {expanded[block.id] && (
@@ -144,7 +140,7 @@ function SingleTable({ data }: { data: DREResponse }) {
                     <div
                       key={item.key}
                       className={cn(
-                        "grid grid-cols-[minmax(0,1fr)_180px_120px] items-center gap-4 px-6 py-3",
+                        "grid grid-cols-[minmax(0,1fr)_180px] items-center gap-4 px-6 py-3",
                         item.is_result
                           ? "border-y border-slate-200/80 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-900/50"
                           : "border-t border-slate-100/80 dark:border-slate-900",
@@ -164,9 +160,6 @@ function SingleTable({ data }: { data: DREResponse }) {
                       </div>
                       <div className="text-right text-sm">
                         <ValueText value={item.value} isDeduction={item.is_deduction} isResult={item.is_result} displayMode={item.display_mode} />
-                      </div>
-                      <div className="text-right text-xs text-slate-500 dark:text-slate-400">
-                        {item.pct_gross != null ? formatPercent(item.pct_gross) : ""}
                       </div>
                     </div>
                   ))}

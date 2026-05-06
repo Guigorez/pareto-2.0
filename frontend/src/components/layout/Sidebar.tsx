@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge";
 import { 
+  Zap,
+  Target,
   Home, 
   BarChart2, 
   Package, 
@@ -33,7 +35,8 @@ import {
   Search,
   ChevronDown,
   MoreHorizontal,
-  Bell
+  Bell,
+  Boxes
 } from "lucide-react";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useUserContext } from "@/context/UserContext";
@@ -46,51 +49,58 @@ import api from "@/services/api";
 const baseNavGroups = [
   {
     category: "",
-    items: [{ label: "Home", href: "/home", icon: Home }],
+    items: [
+      { label: "Home", href: "/home", icon: Home },
+      { label: "Tarefas", href: "/tasks", icon: CheckSquare },
+    ],
   },
   {
-    category: "Operação",
+    category: "Vendas",
     items: [
       { label: "Vendas", href: "/sales", icon: BarChart2 },
+      { label: "Luneta", href: "/sales/goals", icon: Target },
+      { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap },
+      { label: "Estoque", href: "/sales/inventory", icon: Boxes },
       { label: "Perfil do Produto", href: "/sales/products", icon: Package },
+    ],
+  },
+  {
+    category: "Marketing",
+    items: [
       { label: "Anúncios (ADS)", href: "/sales/ads", icon: Megaphone },
     ],
   },
   {
     category: "Compras",
-    items: [{ label: "Importação", href: "/purchases", icon: ShoppingCart }],
+    items: [
+      { label: "Importação", href: "/purchases", icon: ShoppingCart },
+    ],
   },
   {
-    category: "Financeiro",
+    category: "Financeiro & Gestão",
     items: [
       { label: "Dashboard", href: "/finance", icon: LayoutDashboard },
-      { label: "DRE (P&L)", href: "/finance/dre", icon: FileText },
       { label: "Lançamentos", href: "/finance/postings", icon: PlusCircle },
+      { label: "DRE (P&L)", href: "/finance/dre", icon: FileText },
+      { label: "Reunião mensal", href: "/reuniao", icon: Users },
       { label: "Marketplaces", href: "/finance/marketplace", icon: Globe },
       { label: "Extrato LisaLog", href: "/finance/lisalog", icon: List },
     ],
   },
   {
-    category: "Gestão",
+    category: "Sistema",
     items: [
-      { label: "Reunião mensal", href: "/reuniao", icon: Users },
-      { label: "Tarefas", href: "/tasks", icon: CheckSquare },
+      { label: "Suporte", href: "/help", icon: HelpCircle },
+      { label: "Configuração", href: "/settings", icon: Settings },
     ],
   },
-  {
-      category: "Sistema",
-      items: [
-        { label: "Configurações", href: "/settings", icon: Settings },
-        { label: "Suporte", href: "/help", icon: HelpCircle },
-      ],
-    },
 ];
 
 const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
 const BETA_ALLOWED_ROUTES = [
   "/home",
   "/sales",
-  "/sales/simulator",
+  "/sales/goals",
   "/sales/quick-goal",
   "/sales/inventory",
   "/finance",
@@ -172,8 +182,17 @@ export function Sidebar() {
 
   const isActive = (href: string) => {
     if (href === "/home") return pathname === "/" || pathname === "/home";
-    if (href === "/sales") return pathname.startsWith("/sales");
-    if (href === "/finance") return pathname.startsWith("/finance") && !pathname.includes('/dre') && !pathname.includes('/postings') && !pathname.includes('/marketplace') && !pathname.includes('/lisalog');
+    
+    if (href === "/sales") {
+      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/ads"];
+      return pathname === "/sales" || (pathname.startsWith("/sales") && !salesSiblings.some(s => pathname.startsWith(s)));
+    }
+    
+    if (href === "/finance") {
+      const financeSiblings = ["/finance/dre", "/finance/postings", "/finance/marketplace", "/finance/lisalog"];
+      return pathname === "/finance" || (pathname.startsWith("/finance") && !financeSiblings.some(s => pathname.startsWith(s)));
+    }
+
     return pathname.startsWith(href);
   };
 

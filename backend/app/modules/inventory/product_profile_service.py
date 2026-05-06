@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 
+from pydantic import BaseModel
 from sqlalchemy import func
 from sqlmodel import Session, select
 
@@ -12,6 +13,11 @@ from app.modules.inventory.schemas import (
 from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
 
 
+class BulkVisibilityPayload(BaseModel):
+    skus: List[str]
+    is_hidden: bool
+
+
 class ProductProfileService:
     @staticmethod
     def list_catalog(
@@ -19,6 +25,7 @@ class ProductProfileService:
         company_id: int,
         search: Optional[str] = None,
         limit: int = 300,
+        include_hidden: bool = False,
     ) -> List[ProductProfileCatalogItem]:
         inventory_rows = session.execute(
             select(Inventory)
@@ -56,6 +63,12 @@ class ProductProfileService:
                 continue
 
             profile = profiles_by_sku.get(sku)
+            is_hidden = profile.is_hidden if profile else False
+
+            # Filter hidden products unless explicitly requested
+            if not include_hidden and is_hidden:
+                continue
+
             group = group_by_sku.get(sku)
             erp_name = row.product_name.strip()
             display_name = profile.display_name if profile and profile.display_name else None
@@ -81,6 +94,7 @@ class ProductProfileService:
                     width_cm=profile.width_cm if profile else None,
                     length_cm=profile.length_cm if profile else None,
                     notes=profile.notes if profile else None,
+                    is_hidden=is_hidden,
                     quantity=row.quantity,
                     reserved=row.reserved,
                     cost_price=row.cost_price,
@@ -122,9 +136,31 @@ class ProductProfileService:
         profile.width_cm = payload.width_cm
         profile.length_cm = payload.length_cm
         profile.notes = payload.notes.strip() if payload.notes else None
+        if payload.is_hidden is not None:
+            profile.is_hidden = payload.is_hidden
         profile.updated_at = datetime.utcnow()
 
         session.add(profile)
         session.commit()
         session.refresh(profile)
         return profile
+
+    @staticmethod
+    def bulk_toggle_visibility(
+        session: Session,
+        company_id: int,
+        payload: BulkVisibilityPayload,
+    ) -> int:
+        """Toggle visibility for multiple SKUs at once. Returns count of affected rows."""
+        clean_skus = [sku.strip() for sku in payload.skus]
+        updated = 0
+        for sku in clean_skus:
+            profile = ProductProfileService.get_profile(session, company_id, sku)
+            if not profile:
+                profile = ProductProfile(company_id=company_id, product_sku=sku)
+            profile.is_hidden = payload.is_hidden
+            profile.updated_at = datetime.utcnow()
+            session.add(profile)
+            updated += 1
+        session.commit()
+        return updated

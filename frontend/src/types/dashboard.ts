@@ -43,11 +43,53 @@ export interface ProductPerformance {
     tacos: number
 }
 
+export interface ProductTrendPoint {
+    date: string
+    revenue: number
+    items: number
+}
+
+export interface ProductTrendItem {
+    product_name: string
+    current_revenue: number
+    previous_revenue: number
+    revenue_delta_percent: number
+    current_share_percent: number
+    previous_share_percent: number
+    share_delta_percent: number
+    current_items: number
+    previous_items: number
+    margin_percent: number
+    series: ProductTrendPoint[]
+}
+
+export interface ElasticityPoint {
+    week_start: string
+    revenue: number
+    orders: number
+    items: number
+    avg_ticket: number
+}
+
+export interface ElasticitySummary {
+    ticket_change_percent: number
+    volume_change_percent: number
+    correlation: number
+    interpretation: string
+}
+
+export interface ElasticityResponse {
+    series: ElasticityPoint[]
+    summary: ElasticitySummary
+}
+
 export interface ChannelPerformance {
     channel_name: string
     revenue: number
     volume: number
     share_percent: number
+    acos: number
+    tacos: number
 }
 
 export interface Sale {

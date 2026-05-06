@@ -27,7 +27,8 @@ export default function SandboxGeoPage() {
     let max = 0;
     MOCK_DATA.forEach(row => {
       CHANNELS.forEach(ch => {
-        if (row[ch as keyof typeof row] > max) max = row[ch as keyof typeof row] as number;
+        const val = Number(row[ch as keyof typeof row]);
+        if (val > max) max = val;
       });
     });
     return max;

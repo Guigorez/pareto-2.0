@@ -126,31 +126,7 @@ export function SecondaryHeader() {
         )
     }
 
-    if (isSales) {
-        const activeTab = searchParams.get('tab') || 'operacao';
-        const SALES_TABS = [
-            { id: 'operacao', label: 'Operacional' },
-            { id: 'estrategia', label: 'Estratégico' },
-            { id: 'buyer', label: 'Perfil do Comprador' },
-        ];
-
-        return (
-            <HeaderContainer>
-                <div className="flex items-center h-full gap-2">
-                    {SALES_TABS.map((tab) => (
-                        <TabButton
-                            key={tab.id}
-                            label={tab.label}
-                            active={activeTab === tab.id}
-                            onClick={() => handleTabChange(tab.id)}
-                        />
-                    ))}
-                </div>
-            </HeaderContainer>
-        )
-    }
-
-    if (isHome) {
+    if (isSales || isHome) {
         return (
             <div className={cn(
                 "fixed top-14 right-0 z-20 h-px border-b border-slate-100 bg-white/80 backdrop-blur-md transition-all duration-300 left-4",

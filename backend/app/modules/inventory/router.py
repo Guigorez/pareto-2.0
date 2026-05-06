@@ -7,8 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlmodel import Session, func, select
 
 from app.core.dependencies import get_tenant_db_sync
+from app.modules.inventory.hidden_filter import get_hidden_skus
 from app.modules.inventory.models import Inventory
-from app.modules.inventory.product_profile_service import ProductProfileService
+from app.modules.inventory.product_profile_service import (
+    BulkVisibilityPayload,
+    ProductProfileService,
+)
 from app.modules.inventory.schemas import (
     GlobalKPI,
     InventoryAnalytics,
@@ -36,10 +40,13 @@ def list_product_profile_catalog(
     request: Request,
     search: Optional[str] = Query(None),
     limit: int = Query(300, ge=1, le=2000),
+    include_hidden: bool = Query(False),
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
-    return ProductProfileService.list_catalog(session, company_id, search=search, limit=limit)
+    return ProductProfileService.list_catalog(
+        session, company_id, search=search, limit=limit, include_hidden=include_hidden
+    )
 
 
 @router.get("/product-profiles/{product_sku}", response_model=Optional[ProductProfileResponse])
@@ -64,6 +71,17 @@ def upsert_product_profile(
 ):
     company_id = request.state.company["id"]
     return ProductProfileService.upsert_profile(session, company_id, product_sku, payload)
+
+
+@router.post("/product-profiles/bulk-visibility")
+def bulk_toggle_visibility(
+    request: Request,
+    payload: BulkVisibilityPayload,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    count = ProductProfileService.bulk_toggle_visibility(session, company_id, payload)
+    return {"ok": True, "updated": count}
 
 
 @router.get("/product-groups", response_model=List[AdsProductGroupResponse])
@@ -307,12 +325,14 @@ def get_inventory(
 
     """
     Retorna o estoque atual lido do CACHE LOCAL (Sincronizado).
+    Filtra automaticamente produtos marcados como ocultos.
     
     - **limit**: Quantidade máxima de itens (1-1000)
     
     Retorna lista de produtos em estoque ordenados por quantidade (maior primeiro).
     """
     company_id = request.state.company["id"]
+    hidden_skus = get_hidden_skus(session, company_id)
     # Query local database instead of ERP
     query = select(Inventory).where(Inventory.company_id == company_id, Inventory.quantity > 0).order_by(Inventory.quantity.desc()).limit(limit)
     results = session.exec(query).all()
@@ -390,6 +410,11 @@ def get_inventory(
     # Map to Schema
     inventory_items = []
     for item in results:
+        # Skip hidden products
+        item_sku = (item.sku or "").strip()
+        if item_sku and item_sku in hidden_skus:
+            continue
+
         # Strategy: Try ID first, then Name
         sales_qty = 0
         product_trend_map = {}

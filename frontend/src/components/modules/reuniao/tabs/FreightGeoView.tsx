@@ -32,7 +32,8 @@ export function FreightGeoView({ hookData }: { hookData: any }) {
     let max = 0;
     MOCK_HEATMAP_DATA.forEach(row => {
       HEATMAP_CHANNELS.forEach(ch => {
-        if (row[ch as keyof typeof row] > max) max = row[ch as keyof typeof row] as number;
+        const val = Number(row[ch as keyof typeof row]);
+        if (val > max) max = val;
       });
     });
     return max;
@@ -68,7 +69,7 @@ export function FreightGeoView({ hookData }: { hookData: any }) {
             <Tooltip
               cursor={{ fill: "transparent" }}
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number) => intlCurrency.format(val)}
+              formatter={(val: any) => intlCurrency.format(val)}
             />
             <Bar dataKey="revenue" name="Receita" fill="#0f172a" radius={[4, 4, 0, 0]} className="dark:fill-white" barSize={24} />
           </BarChart>
@@ -139,7 +140,7 @@ export function FreightGeoView({ hookData }: { hookData: any }) {
             <YAxis tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v}`} />
             <Tooltip
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number) => intlCurrency.format(val)}
+              formatter={(val: any) => intlCurrency.format(val)}
             />
             <Legend wrapperStyle={{ fontSize: "11px", fontWeight: "bold" }} />
             <Line type="monotone" dataKey="ticketWithFreight" name="Ticket Bruto" stroke="#94a3b8" strokeDasharray="3 3" strokeWidth={2} dot={false} />
@@ -150,3 +151,4 @@ export function FreightGeoView({ hookData }: { hookData: any }) {
     </div>
   );
 }
+

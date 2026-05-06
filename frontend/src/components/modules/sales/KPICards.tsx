@@ -101,7 +101,7 @@ export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics
                         <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
                         <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Receita Total</p>
                     </div>
-                    <h3 className="text-[36px] md:text-[40px] leading-none font-black tracking-tighter text-slate-900 dark:text-white">
+                    <h3 className="text-[36px] md:text-[40px] leading-none font-bold tracking-tighter text-slate-900 dark:text-white">
                         <span className="text-xl md:text-2xl font-bold text-slate-400 dark:text-slate-600 mr-1">R$</span>
                         {formatCurrencyRaw(data.total_revenue)}
                     </h3>
@@ -181,7 +181,7 @@ export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics
                         mc.container
                     )}>
                         <p className={cn("text-[10px] font-bold uppercase tracking-widest mb-2", mc.label)}>Margem Líquida</p>
-                        <p className={cn("text-3xl lg:text-4xl font-black tracking-tight", mc.val)}>{data.gross_margin_percent.toFixed(2)}%</p>
+                        <p className={cn("text-3xl lg:text-4xl font-bold tracking-tight", mc.val)}>{data.gross_margin_percent.toFixed(2)}%</p>
                         <p className={cn("text-xs font-semibold", mc.status)}>Status: {marginLabel}</p>
                     </div>
                 </div>

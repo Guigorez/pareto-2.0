@@ -30,14 +30,11 @@ const baseNavGroups = [
     category: "Vendas",
     items: [
       { label: "Vendas", href: "/sales" },
-      { label: "Metas", href: "/sales/goals" },
-      { label: "Simulador DRE", href: "/sales/simulator" },
-      { label: "Meta rapida", href: "/sales/quick-goal" },
+      { label: "Luneta", href: "/sales/goals" },
+      { label: "Meta Rápida", href: "/sales/quick-goal" },
       { label: "Estoque", href: "/sales/inventory" },
-      { label: "Competicao", href: "/sales/competition" },
       { label: "Devolucoes", href: "/sales/refunds" },
       { label: "ADS", href: "/sales/ads" },
-      { label: "Previsao de demanda", href: "/sales/forecast" },
     ],
   },
   {
@@ -64,7 +61,6 @@ const IS_BETA = false;
 const BETA_ALLOWED_ROUTES = [
   "/home",
   "/sales",
-  "/sales/simulator",
   "/sales/quick-goal",
   "/sales/inventory",
   "/finance",

@@ -31,7 +31,7 @@ export function MarketplaceGeoView({ hookData }: { hookData: any }) {
             <Tooltip
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
               cursor={{ fill: "transparent" }}
-              formatter={(val: number, name: string) => [
+              formatter={(val: any, name: any) => [
                 name === "revenue" ? intlCurrency.format(val) : val,
                 name === "revenue" ? "Receita" : name
               ]}
@@ -52,7 +52,7 @@ export function MarketplaceGeoView({ hookData }: { hookData: any }) {
             <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
             <Tooltip
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number, name: string) => [
+              formatter={(val: any, name: any) => [
                 name === "storeShare" ? intlPercent.format(val / 100) : intlCurrency.format(val),
                 name === "storeShare" ? "Share Loja" : name === "storeRevenue" ? "Loja Própria" : "Marketplaces"
               ]}
@@ -112,3 +112,4 @@ export function MarketplaceGeoView({ hookData }: { hookData: any }) {
     </div>
   );
 }
+

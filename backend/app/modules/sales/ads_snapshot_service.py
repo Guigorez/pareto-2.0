@@ -163,7 +163,8 @@ class AdsSnapshotService:
         )
 
         for sale in sales:
-            if sale.issue_date < start_date or sale.issue_date > end_date:
+            sale_date = sale.issue_date.date() if isinstance(sale.issue_date, datetime) else sale.issue_date
+            if sale_date < start_date or sale_date > end_date:
                 continue
 
             is_cancelled = AdsSnapshotService._is_cancelled_status(sale.status)
@@ -186,7 +187,7 @@ class AdsSnapshotService:
                 seen_skus.add(canonical_sku)
                 tracked_skus.add(canonical_sku)
                 revenue = AdsSnapshotService._item_revenue(item)
-                key = (sale.issue_date, canonical_sku, SNAPSHOT_CHANNEL)
+                key = (sale_date, canonical_sku, SNAPSHOT_CHANNEL)
                 sales_map[key]["gross_orders"].add(int(sale.id or 0))
                 sales_map[key]["gross_revenue"] += revenue
 
@@ -377,7 +378,8 @@ class AdsSnapshotService:
         )
 
         for sale in sales:
-            if sale.issue_date < start_window:
+            sale_date = sale.issue_date.date() if isinstance(sale.issue_date, datetime) else sale.issue_date
+            if sale_date < start_window:
                 continue
 
             is_cancelled = AdsSnapshotService._is_cancelled_status(sale.status)

@@ -72,7 +72,7 @@ export function ExecutiveView({ hookData }: { hookData: any }) {
               <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} />
               <Tooltip
                 contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-                formatter={(val: number, name: string) => [name === "revenue" ? intlCurrency.format(val) : val, name === "revenue" ? "Receita" : "Pedidos"]}
+                formatter={(val: any, name: any) => [name === "revenue" ? intlCurrency.format(val) : val, name === "revenue" ? "Receita" : "Pedidos"]}
                 labelStyle={{ fontWeight: "bold", color: "#0f172a" }}
               />
               <Area yAxisId="left" type="monotone" dataKey="revenue" stroke="#818cf8" strokeWidth={2} fillOpacity={1} fill="url(#colorRevenue)" />
@@ -89,7 +89,7 @@ export function ExecutiveView({ hookData }: { hookData: any }) {
               <YAxis tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v / 1000}k`} />
               <Tooltip
                 contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-                formatter={(val: number) => intlCurrency.format(val)}
+                formatter={(val: any) => intlCurrency.format(val)}
                 labelStyle={{ fontWeight: "bold", color: "#0f172a" }}
               />
               <Legend wrapperStyle={{ fontSize: "11px", fontWeight: "bold" }} />
@@ -107,7 +107,7 @@ export function ExecutiveView({ hookData }: { hookData: any }) {
               <YAxis tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} />
               <Tooltip
                 contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-                formatter={(val: number) => [val, "Itens"]}
+                formatter={(val: any) => [val, "Itens"]}
                 labelStyle={{ fontWeight: "bold", color: "#0f172a" }}
               />
               <Bar dataKey="qty" fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={20} />
@@ -123,7 +123,7 @@ export function ExecutiveView({ hookData }: { hookData: any }) {
               <YAxis tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v / 1000}k`} />
               <Tooltip
                 contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-                formatter={(val: number) => intlCurrency.format(val)}
+                formatter={(val: any) => intlCurrency.format(val)}
               />
               <Legend wrapperStyle={{ fontSize: "11px", fontWeight: "bold" }} />
               {monthlyChannelSeries.length > 0 && Object.keys(monthlyChannelSeries[0])
@@ -153,7 +153,7 @@ export function ExecutiveView({ hookData }: { hookData: any }) {
               <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} />
               <Tooltip
                 contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-                formatter={(val: number, name: string) => [
+                formatter={(val: any, name: any) => [
                   name === "revenue" ? intlCurrency.format(val) : name === "ticket" ? intlCurrency.format(val) : val,
                   name === "revenue" ? "Receita" : name === "ticket" ? "Ticket Médio" : "Pedidos"
                 ]}
@@ -169,3 +169,4 @@ export function ExecutiveView({ hookData }: { hookData: any }) {
     </div>
   );
 }
+

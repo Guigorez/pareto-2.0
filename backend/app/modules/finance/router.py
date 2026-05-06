@@ -256,26 +256,33 @@ from app.core.deps import get_current_active_superuser
 @router.get("/dre", response_model=DREResponse)
 async def get_dre(
     request: Request,
-    year: int,
-    month: int,
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
     taxes_mode: str = "auto",
     exclude_air_fryer: bool = False,
     session: AsyncSession = Depends(get_async_session),
 ):
     """
-    Single-month DRE (income statement).
+    DRE (income statement) with support for both monthly and custom date ranges.
     Example: GET /finance/dre?year=2025&month=12&taxes_mode=auto
+    Example: GET /finance/dre?start_date=2024-04-01&end_date=2024-04-07
     taxes_mode: "auto" | "estimated" | "actual"
     """
     company_id = request.state.company["id"]
-    if not (1 <= month <= 12):
+    if month is not None and not (1 <= month <= 12):
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="month must be between 1 and 12")
+    
     if taxes_mode not in ("auto", "estimated", "actual"):
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="taxes_mode must be 'auto', 'estimated', or 'actual'")
+    
     apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
-    return await DREService.get_dre(session, company_id, year, month, taxes_mode, apply_exclusion)
+    return await DREService.get_dre(
+        session, company_id, year, month, start_date, end_date, taxes_mode, apply_exclusion
+    )
 
 
 @router.get("/dre/comparative", response_model=DREComparativeResponse)

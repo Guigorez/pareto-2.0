@@ -97,6 +97,8 @@ class ChannelPerformance(BaseModel):
     revenue: float
     volume: int
     share_percent: float
+    acos: float = 0.0
+    tacos: float = 0.0
 
 
 class ProductTrendItem(BaseModel):

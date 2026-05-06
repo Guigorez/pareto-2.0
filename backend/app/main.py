@@ -109,11 +109,12 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 async def global_exception_handler(request: Request, exc: Exception):
     print(f"Global Exception on {request.url.path}: {exc}")
     import traceback
+    tb = traceback.format_exc()
     traceback.print_exc()
     
     response = JSONResponse(
         status_code=500,
-        content={"message": "Erro interno do servidor", "path": request.url.path},
+        content={"message": "Erro interno do servidor", "path": request.url.path, "detail": str(exc), "traceback": tb},
     )
     return response
 
@@ -138,7 +139,6 @@ from app.modules.config.router import router as config_router
 from app.modules.finance.marketplace.router import router as marketplace_router
 from app.modules.finance.lisalog.router import router as lisalog_router
 from app.modules.finance.router import router as finance_router
-from app.modules.forecasting.router import router as forecasting_router
 from app.modules.home.router import router as home_router
 from app.modules.inventory.abc_xyz_router import router as abc_xyz_router
 from app.modules.inventory.router import router as inventory_router
@@ -147,10 +147,8 @@ from app.modules.notifications.router import router as notifications_router
 from app.modules.purchase.repurchase_router import router as repurchase_router
 from app.modules.purchase.router import router as purchase_router
 from app.modules.purchase.router_operation import router as operation_router
-from app.modules.refunds.router import router as refunds_router
 from app.modules.reports.router import router as reports_router
 from app.modules.sales.ads_router import router as ads_router
-from app.modules.sales.margin_router import router as margin_router
 from app.modules.sales.router import router as sales_router
 from app.modules.sales.sync_router import router as sales_sync_router
 from app.modules.search.router import router as search_router
@@ -168,7 +166,6 @@ app.include_router(lisalog_router, prefix=f"{settings.API_V1_STR}/finance/lisalo
 app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"])
 app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
-app.include_router(refunds_router, prefix=f"{settings.API_V1_STR}/refunds", tags=["Refunds"])
 from app.modules.auth.router_companies import router as auth_companies_router
 from app.modules.auth.router_members import router as members_router
 
@@ -183,9 +180,7 @@ app.include_router(search_router, prefix=f"{settings.API_V1_STR}/search", tags=[
 app.include_router(assistant_router, prefix=f"{settings.API_V1_STR}/assistant", tags=["Assistant"])
 app.include_router(reports_router, prefix=f"{settings.API_V1_STR}/reports", tags=["Reports"])
 app.include_router(notifications_router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
-app.include_router(forecasting_router, prefix=f"{settings.API_V1_STR}/forecast", tags=["Forecast"])
 app.include_router(home_router, prefix=f"{settings.API_V1_STR}/home", tags=["Home Dashboard"])
-app.include_router(margin_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales Margin"])
 app.include_router(ads_router, prefix=f"{settings.API_V1_STR}/ads", tags=["ADS / Marketing"])
 app.include_router(repurchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Repurchase suggestions"])
 app.include_router(cron_router, prefix=f"{settings.API_V1_STR}/cron", tags=["Cron Jobs"])

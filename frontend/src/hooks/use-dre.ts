@@ -6,17 +6,23 @@ import { DREComparativeResponse, DREResponse } from "@/types/finance";
 
 export const dreKeys = {
     all: ["dre"] as const,
-    single: (year: number, month: number, taxesMode: string) =>
-        [...dreKeys.all, "single", year, month, taxesMode] as const,
+    single: (year?: number, month?: number, startDate?: string, endDate?: string, taxesMode?: string) =>
+        [...dreKeys.all, "single", year, month, startDate, endDate, taxesMode] as const,
     comparative: (year: number, monthStart: number, monthEnd: number, taxesMode: string) =>
         [...dreKeys.all, "comparative", year, monthStart, monthEnd, taxesMode] as const,
 };
 
 // ─── API Functions ────────────────────────────────────────────────────────────
 
-async function fetchDRE(year: number, month: number, taxesMode: string): Promise<DREResponse> {
+async function fetchDRE(
+    year?: number,
+    month?: number,
+    startDate?: string,
+    endDate?: string,
+    taxesMode: string = "auto"
+): Promise<DREResponse> {
     const res = await api.get<DREResponse>("/finance/dre", {
-        params: { year, month, taxes_mode: taxesMode },
+        params: { year, month, start_date: startDate, end_date: endDate, taxes_mode: taxesMode },
     });
     return res.data;
 }
@@ -36,14 +42,18 @@ async function fetchDREComparative(
 // ─── Query Hooks ──────────────────────────────────────────────────────────────
 
 /**
- * Single-month DRE. Fetches income statement for a given year/month.
+ * DRE (Income Statement). Supports both year/month and custom date ranges.
  * taxesMode: "auto" (default) | "estimated" | "actual"
  */
-export function useDRE(year: number, month: number, enabled = true, taxesMode = "auto") {
+export function useDRE(
+    { year, month, startDate, endDate }: { year?: number; month?: number; startDate?: string; endDate?: string },
+    enabled = true,
+    taxesMode = "auto"
+) {
     return useQuery({
-        queryKey: dreKeys.single(year, month, taxesMode),
-        queryFn: () => fetchDRE(year, month, taxesMode),
-        enabled: enabled && !!year && !!month,
+        queryKey: dreKeys.single(year, month, startDate, endDate, taxesMode),
+        queryFn: () => fetchDRE(year, month, startDate, endDate, taxesMode),
+        enabled: enabled && (!!(year && month) || !!(startDate && endDate)),
         staleTime: 1000 * 60 * 5, // 5 minutes
     });
 }

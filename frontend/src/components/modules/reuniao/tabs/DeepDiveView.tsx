@@ -30,7 +30,7 @@ export function DeepDiveView({ hookData }: { hookData: any }) {
             <YAxis tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
             <Tooltip
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number) => `${val.toFixed(1)}%`}
+              formatter={(val: number | undefined) => `${(val ?? 0).toFixed(1)}%`}
             />
             <Legend wrapperStyle={{ fontSize: "11px", fontWeight: "bold" }} />
             {activeCategoryKeys.map((key: string, idx: number) => (
@@ -67,7 +67,7 @@ export function DeepDiveView({ hookData }: { hookData: any }) {
             <YAxis tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v / 1000}k`} />
             <Tooltip
               contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-              formatter={(val: number) => intlCurrency.format(val)}
+              formatter={(val: number | undefined) => intlCurrency.format(val ?? 0)}
             />
             <Legend wrapperStyle={{ fontSize: "11px", fontWeight: "bold" }} />
             {activeCategoryKeys.map((key: string, idx: number) => (
@@ -80,3 +80,4 @@ export function DeepDiveView({ hookData }: { hookData: any }) {
     </div>
   );
 }
+

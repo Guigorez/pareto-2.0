@@ -141,6 +141,9 @@ class AnalyticsService:
 
         inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
 
+        # Hidden products filter
+        from app.modules.inventory.hidden_filter import get_hidden_material_ids
+        _hidden_ids = get_hidden_material_ids(session, company_id)
 
         # Fetch real ads spend: {(sku, channel) -> total_spent} for the period
         from app.modules.sales.ads_service import AdsService
@@ -267,6 +270,10 @@ class AnalyticsService:
                     item_cost_fallback = float(item.cost or 0)  # type: ignore[union-attr]
 
                 key = code if code else name
+
+                # Skip hidden products
+                if key in _hidden_ids:
+                    continue
 
                 # Priority: Inventory Table > SaleItem.cost > JSON cost
                 cost_price = inv_costs.get(code)
@@ -611,7 +618,14 @@ class AnalyticsService:
                 items = sale.items
         except Exception:
             return []
-        return items or []
+            
+        if isinstance(items, dict):
+            items = [items] if items else []
+            
+        if not isinstance(items, list):
+            return []
+            
+        return items
 
     @staticmethod
     def _get_sale_items_map(
@@ -651,6 +665,10 @@ class AnalyticsService:
         previous_start = previous_end - timedelta(days=window_days - 1)
 
         inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
+
+        # Hidden products filter
+        from app.modules.inventory.hidden_filter import get_hidden_material_ids
+        _hidden_ids_trends = get_hidden_material_ids(session, company_id)
 
         query = select(Sale).where(
             Sale.company_id == company_id,
@@ -697,6 +715,9 @@ class AnalyticsService:
                         code = str(item.code or "").strip()  # type: ignore[union-attr]
                         item_cost_fb = float(item.cost or 0)  # type: ignore[union-attr]
 
+                    # Skip hidden products
+                    if code and code in _hidden_ids_trends:
+                        continue
                     cost_price = inv_costs.get(code)
                     if cost_price is None:
                         cost_price = item_cost_fb

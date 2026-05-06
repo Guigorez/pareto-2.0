@@ -244,8 +244,9 @@ export function ProductChannelBreakdown({ sku, productName, startDate, endDate }
                 const channelNameRaw = channel.channel.replace(" ANIMO SHOP", "").trim() || 'Marketplace'
                 const isExpanded = expandedChannel === channel.channel
                 const margin = channel.margin_percent ?? 0
-                const acos = channel.total_revenue > 0 ? (channel.ads_spend / channel.total_revenue * 100) : 0
-                const tacos = grandTotal > 0 ? (channel.ads_spend / grandTotal * 100) : 0
+                const adsSpend = channel.ads_spend || 0
+                const acos = channel.total_revenue > 0 ? (adsSpend / channel.total_revenue * 100) : 0
+                const tacos = grandTotal > 0 ? (adsSpend / grandTotal * 100) : 0
 
                 return (
                     <div key={channel.channel} className="space-y-0">

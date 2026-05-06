@@ -131,7 +131,7 @@ class GoalsService:
         if prev_goal and prev_goal.id is not None:
             products = GoalsService.get_goal_products(session, prev_goal.id)
             for p in products:
-                prev_goal_products[p.product_code] = p.target_volume
+                prev_goal_products[str(p.product_code).strip()] = p.target_volume
                 
         # 2. Get previous month sales
         _, last_day = calendar.monthrange(prev_year, prev_month)
@@ -140,14 +140,25 @@ class GoalsService:
         
         sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
 
-        
+        from sqlmodel import select
+        from app.modules.inventory.models import Inventory
+        stmt_inventory = select(Inventory.material_id, Inventory.sku).where(Inventory.company_id == company_id)
+        inventory_rows = session.exec(stmt_inventory).all()
+        material_to_sku = {str(r.material_id): str(r.sku or "").strip() for r in inventory_rows}
+
         product_sales = {}
         for sale in sales:
+            # Skip cancelled sales
+            status = str(sale.status or "").strip().lower()
+            if status == "cancelada":
+                continue
+                
             items = AnalyticsService._parse_sale_items(sale)
             for item in items:
-                code = str(item.get("code") or "").strip()
-                if not code:
+                raw_code = str(item.get("code") or item.get("sku") or "").strip()
+                if not raw_code:
                     continue
+                code = material_to_sku.get(raw_code, raw_code).strip()
                 qty = float(item.get("quantity") or 0)
                 product_sales[code] = product_sales.get(code, 0) + int(qty)
                 
@@ -210,30 +221,26 @@ class GoalsService:
                 "period_evolution": []
             }
 
-        goal_products = {}
-        target_revenue = 0.0
-        target_volume = 0
         products = GoalsService.get_goal_products(session, goal.id)
+        goal_products = {}
         for p in products:
-            weekly_cfg = []
-            if p.weekly_config:
-                try:
-                    weekly_cfg = json.loads(p.weekly_config)
-                except Exception:
-                    pass
-            rev = sum(w.get("volume", 0) * w.get("price", 0.0) for w in weekly_cfg)
-            target_revenue += rev
-            target_volume += p.target_volume
-            
-            goal_products[p.product_code] = {
-                "product_code": p.product_code,
-                "product_name": p.product_name,
+            p_code = str(p.product_code).strip()
+            wc = json.loads(p.weekly_config) if p.weekly_config else []
+            # Calculate target_revenue from weekly_config: sum(volume * price) per period
+            p_target_revenue = sum(float(w.get("volume", 0)) * float(w.get("price", 0)) for w in wc)
+            goal_products[p_code] = {
+                "name": p.product_name,
+                "product_code": p_code,
                 "target_volume": p.target_volume,
-                "projected_revenue": rev,
+                "target_revenue": round(p_target_revenue, 2),
                 "sold_volume": 0,
-                "actual_revenue": 0.0
+                "actual_revenue": 0.0,
+                "weekly_config": wc
             }
-                
+
+        target_revenue = sum(p.get("target_revenue", 0) for p in goal_products.values())
+        target_volume = sum(p.get("target_volume", 0) for p in goal_products.values())
+            
         # 2. Get real sales for the month
         _, last_day = calendar.monthrange(year, month)
         start_date = date(year, month, 1)
@@ -262,25 +269,68 @@ class GoalsService:
             
         total_sold_volume = 0
         total_actual_revenue = 0.0
+        total_actual_margin_brl = 0.0
         
+        from sqlmodel import select
+        from app.modules.inventory.models import Inventory
+        # Fetch costs and mapping
+        stmt_inventory = select(Inventory.material_id, Inventory.sku, Inventory.cost_price).where(Inventory.company_id == company_id)
+        inventory_rows = session.exec(stmt_inventory).all()
+        
+        material_to_sku = {str(r.material_id): str(r.sku or "").strip() for r in inventory_rows}
+        sku_to_cost = {str(r.sku or "").strip(): float(r.cost_price or 0.0) for r in inventory_rows}
+        material_to_cost = {str(r.material_id): float(r.cost_price or 0.0) for r in inventory_rows}
+        
+        configs = AnalyticsService._get_financial_configs(session, company_id)
+        tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
+        logistics_rate = float(configs.get("logistics_percent", 0.0)) / 100.0
+
         for sale in sales:
+            # Robust status check with trimming
+            status_clean = str(sale.status or "").strip().lower()
+            if status_clean in ['cancelado', 'cancelada', 'devolvido', 'estornado']:
+                continue
+            
             sale_date = sale.issue_date.date() if isinstance(sale.issue_date, datetime) else sale.issue_date
             sale_period = get_period_number(sale_date)
+            
+            # Channel specific rates
+            raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
+            channel_name = raw_ch if raw_ch else "OUTROS"
+            
+            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
+            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
             
             items = AnalyticsService._parse_sale_items(sale)
             sale_qty = 0
             for item in items:
-                code = str(item.get("code") or "").strip()
+                raw_code = str(item.get("code") or item.get("sku") or "").strip()
+                code = material_to_sku.get(raw_code, raw_code).strip()
                 qty = float(item.get("quantity") or 0)
                 price = float(item.get("unit_price") or 0)
+                
+                if price == 0 and float(item.get("total") or 0) > 0 and qty > 0:
+                    price = float(item.get("total")) / qty
+                elif price == 0:
+                    price = float(item.get("price") or 0)
+                
+                # Margin calculation (Simplified Contribution Margin)
+                item_rev = qty * price
+                item_cost = (sku_to_cost.get(code) or material_to_cost.get(raw_code) or 0.0) * qty
+                item_margin = item_rev * (1 - comm_rate - tax_rate - freight_rate - logistics_rate) - item_cost
                 
                 # Check if it's a goal product
                 if code in goal_products:
                     goal_products[code]["sold_volume"] += int(qty)
-                    goal_products[code]["actual_revenue"] += (qty * price)
+                    goal_products[code]["actual_revenue"] += item_rev
+                    if "actual_margin_brl" not in goal_products[code]:
+                        goal_products[code]["actual_margin_brl"] = 0.0
+                    goal_products[code]["actual_margin_brl"] += item_margin
                     
                 total_sold_volume += int(qty)
-                total_actual_revenue += (qty * price)
+                total_actual_revenue += item_rev
+                total_actual_margin_brl += item_margin
+                
                 sale_qty += int(qty)
                 
             # Add to evolution
@@ -308,7 +358,11 @@ class GoalsService:
             
             # Avoid float rounding issues
             data["actual_revenue"] = round(data["actual_revenue"], 2)
-            data["projected_revenue"] = round(data["projected_revenue"], 2)
+            
+            # Margin per product
+            prod_margin_brl = data.get("actual_margin_brl", 0.0)
+            data["actual_margin_brl"] = round(prod_margin_brl, 2)
+            data["actual_margin_pct"] = round((prod_margin_brl / data["actual_revenue"]) * 100, 2) if data["actual_revenue"] > 0 else 0
             
             product_list.append(data)
             
@@ -319,6 +373,10 @@ class GoalsService:
         if target_volume > 0:
             overall_progress = round((total_sold_volume / target_volume) * 100)
             
+        total_actual_margin_pct = 0.0
+        if total_actual_revenue > 0:
+            total_actual_margin_pct = round((total_actual_margin_brl / total_actual_revenue) * 100, 2)
+            
         return {
             "year": year,
             "month": month,
@@ -327,6 +385,8 @@ class GoalsService:
             "total_sold_volume": total_sold_volume,
             "total_target_revenue": round(target_revenue, 2),
             "total_actual_revenue": round(total_actual_revenue, 2),
+            "total_actual_margin_brl": round(total_actual_margin_brl, 2),
+            "total_actual_margin_pct": total_actual_margin_pct,
             "progress_pct": overall_progress,
             "days_remaining": days_remaining,
             "current_period": current_period_num,
@@ -336,10 +396,36 @@ class GoalsService:
 
     @staticmethod
     def get_all_cycles(session: Session, company_id: int) -> List[Dict]:
+        from app.modules.sales.models import DailySummary
+        from sqlalchemy import extract
+        
         statement = select(SmartGoal).where(SmartGoal.company_id == company_id).order_by(desc(SmartGoal.year), desc(SmartGoal.month))
         goals = session.exec(statement).all()
 
+        # Get actual revenue per month from DailySummary
+        # We'll use a dictionary to store them: {(year, month): revenue}
+        revenue_stmt = select(
+            SmartGoal.year,
+            SmartGoal.month,
+            func.sum(DailySummary.total_revenue)
+        ).join(
+            DailySummary, 
+            (SmartGoal.company_id == DailySummary.company_id) & 
+            (SmartGoal.year == extract('year', DailySummary.summary_date)) & 
+            (SmartGoal.month == extract('month', DailySummary.summary_date))
+        ).where(SmartGoal.company_id == company_id).group_by(SmartGoal.year, SmartGoal.month)
         
+        # Actually, it's simpler to just query DailySummary directly for the company
+        # and group by year/month from the date.
+        rev_stmt = select(
+            extract('year', DailySummary.summary_date).label("y"),
+            extract('month', DailySummary.summary_date).label("m"),
+            func.sum(DailySummary.total_revenue)
+        ).where(DailySummary.company_id == company_id).group_by("y", "m")
+        
+        rev_results = session.exec(rev_stmt).all()
+        rev_map = {(int(r[0]), int(r[1])): float(r[2] or 0) for r in rev_results}
+
         results = []
         month_names = {
             1: "Janeiro", 2: "Fevereiro", 3: "Março", 4: "Abril",
@@ -354,7 +440,165 @@ class GoalsService:
                 "month_name": month_names.get(g.month, ""),
                 "year": g.year,
                 "target_revenue": g.target_revenue,
+                "actual_revenue": round(rev_map.get((g.year, g.month), 0.0), 2),
                 "target_items": g.target_items,
                 "status": g.status
             })
         return results
+
+    @staticmethod
+    def get_goal_performance_detail(session: Session, year: int, month: int, company_id: int) -> Dict[str, Any]:
+        """Calculates granular performance detail per product per period."""
+        import calendar
+        from datetime import date
+        from collections import defaultdict
+        import json
+        
+        from app.modules.sales.analytics_service import AnalyticsService
+        from app.modules.sales.period_utils import get_period_number
+        from app.modules.inventory.models import Inventory
+
+        goal = GoalsService.get_goal_by_period(session, year, month, company_id)
+        if not goal or not goal.id:
+            return {"year": year, "month": month, "goal_status": "none", "products": []}
+            
+        products = GoalsService.get_goal_products(session, goal.id)
+        if not products:
+            return {"year": year, "month": month, "goal_status": goal.status, "products": []}
+
+        # 1. Financial Configs
+        configs = AnalyticsService._get_financial_configs(session, company_id)
+        
+        tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
+        logistics_rate = float(configs.get("logistics_percent", 0.0)) / 100.0
+        
+        # Build channel rate map
+        channel_rates = {}
+        for k, v in configs.items():
+            if k.startswith("marketplace_") and (k.endswith("_commission") or k.endswith("_freight")):
+                channel_rates[k] = float(v) / 100.0
+
+        stmt_inventory = select(Inventory.material_id, Inventory.sku, Inventory.product_name, Inventory.cost_price).where(Inventory.company_id == company_id)
+        inventory_rows = session.exec(stmt_inventory).all()
+        sku_to_cost = {str(r.sku or "").strip(): float(r.cost_price or 0.0) for r in inventory_rows}
+        name_to_cost = {str(r.product_name or "").strip().lower(): float(r.cost_price or 0.0) for r in inventory_rows}
+        material_to_sku = {str(r.material_id): str(r.sku or "").strip() for r in inventory_rows}
+
+        def get_cost(p_code, p_name):
+            if p_code in sku_to_cost:
+                return sku_to_cost[p_code]
+            if p_name and p_name.lower() in name_to_cost:
+                return name_to_cost[p_name.lower()]
+            return 0.0
+
+        _, last_day = calendar.monthrange(year, month)
+        start_date = date(year, month, 1)
+        end_date = date(year, month, last_day)
+        sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
+
+        # Structure: {(code, period): {"vol": 0, "rev": 0.0, "margin": 0.0}}
+        sale_agg = defaultdict(lambda: {"vol": 0, "rev": 0.0, "margin": 0.0})
+        
+        for sale in sales:
+            # Robust status check
+            status_clean = str(sale.status or "").strip().lower()
+            if status_clean in ['cancelado', 'cancelada', 'devolvido', 'estornado']:
+                continue
+                
+            items = AnalyticsService._parse_sale_items(sale)
+            sale_date = sale.issue_date.date() if hasattr(sale.issue_date, 'date') and callable(sale.issue_date.date) else sale.issue_date
+            period_num = get_period_number(sale_date)
+            
+            # Channel rates
+            raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
+            ch_name = raw_ch if raw_ch else "OUTROS"
+            
+            c_rate = channel_rates.get(f"marketplace_{ch_name}_commission", float(configs.get("commission_percent", 0.0)) / 100.0)
+            f_rate = channel_rates.get(f"marketplace_{ch_name}_freight", float(configs.get("freight_percent", 0.0)) / 100.0)
+            
+            for item in items:
+                raw_code = str(item.get("code") or item.get("sku") or "").strip()
+                code = material_to_sku.get(raw_code, raw_code).strip()
+                qty = float(item.get("quantity") or 0)
+                
+                line_total = float(item.get("total") or 0)
+                if line_total == 0:
+                    line_total = float(item.get("price") or 0) * qty
+                
+                if code:
+                    cost = get_cost(code, item.get("name"))
+                    item_cost = cost * qty
+                    # Full margin calculation
+                    item_margin = line_total * (1 - c_rate - tax_rate - f_rate - logistics_rate) - item_cost
+                    
+                    sale_agg[(code, period_num)]["vol"] += int(qty)
+                    sale_agg[(code, period_num)]["rev"] += line_total
+                    sale_agg[(code, period_num)]["margin"] += item_margin
+
+        product_list = []
+        for p in products:
+            product_code = str(p.product_code).strip()
+            weekly_cfg = []
+            if p.weekly_config:
+                try:
+                    weekly_cfg = json.loads(p.weekly_config)
+                except Exception:
+                    pass
+            
+            periods_perf = []
+            for cfg in weekly_cfg:
+                p_num = cfg.get("period")
+                if not p_num:
+                    continue
+                
+                plan_vol = cfg.get("volume", 0)
+                plan_price = cfg.get("price", 0.0)
+                
+                agg = sale_agg.get((product_code, p_num), {"vol": 0, "rev": 0.0, "margin": 0.0})
+                real_vol = agg["vol"]
+                real_rev = agg["rev"]
+                real_margin = agg["margin"]
+                
+                real_price = None
+                margin_brl = None
+                margin_percent = None
+                status = None
+                
+                if real_vol > 0:
+                    real_price = real_rev / real_vol
+                    margin_brl = real_margin / real_vol
+                    margin_percent = round((real_margin / real_rev) * 100, 1)
+                    
+                if plan_vol > 0:
+                    pct = (real_vol / plan_vol) * 100
+                    if pct >= 100:
+                        status = "success"
+                    elif pct >= 70:
+                        status = "warning"
+                    else:
+                        status = "danger"
+                        
+                periods_perf.append({
+                    "period": p_num,
+                    "plan_vol": plan_vol,
+                    "plan_price": plan_price,
+                    "real_vol": real_vol,
+                    "real_price": round(real_price, 2) if real_price else None,
+                    "margin_brl": round(margin_brl, 2) if margin_brl else None,
+                    "margin_percent": margin_percent,
+                    "status": status
+                })
+                
+            product_list.append({
+                "product_code": product_code,
+                "product_name": p.product_name,
+                "target_volume": p.target_volume,
+                "periods": periods_perf
+            })
+            
+        return {
+            "year": year,
+            "month": month,
+            "goal_status": goal.status,
+            "products": product_list
+        }

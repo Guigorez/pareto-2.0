@@ -273,7 +273,13 @@ async function fetchExpensesByCategory(params: { start_date: string; end_date: s
     };
 }
 
-import { KPIData } from "@/types/meeting";
+export interface KPIData {
+    value: number | string;
+    label: string;
+    prefix?: string;
+    suffix?: string;
+    status?: 'success' | 'warning' | 'danger';
+}
 
 async function fetchDREMetric(metricKey: string, params: { start_date: string; end_date: string }) {
     // DRE is fetched by year/month. We need to extract the target month from the end_date

@@ -53,7 +53,7 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                     <div 
                                         onClick={() => toggleExpand(currentKey)}
                                         className={cn(
-                                            "group flex flex-col md:flex-row items-start md:items-center py-2 gap-2 border-b border-dashed border-slate-200 dark:border-slate-800 last:border-0 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] px-2 md:px-4 mx-2 md:mx-4 transition-colors cursor-pointer rounded-xl",
+                                            "group flex flex-col md:flex-row items-start md:items-center py-3 gap-2 border-b border-dashed border-slate-200 dark:border-slate-800 last:border-0 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] px-2 md:px-4 mx-2 md:mx-4 transition-colors cursor-pointer rounded-xl",
                                             isExpanded && "bg-slate-50/80 dark:bg-slate-800/20 shadow-inner"
                                         )}
                                     >
@@ -61,12 +61,12 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                         {/* Info / Produto - Adjusted gap to match header strip inner alignment */}
                                         <div className="flex-[3] min-w-0 flex items-start gap-4 flex-col md:flex-row w-full md:w-auto">
                                             <div className="flex items-center gap-2">
-                                                <div className="shrink-0 mt-0.5 text-[10px] font-black text-slate-300 dark:text-slate-600 w-6 selection:bg-transparent tracking-tighter">
+                                                <div className="shrink-0 mt-0.5 text-[10px] font-bold text-slate-300 dark:text-slate-600 w-6 selection:bg-transparent tracking-tighter">
                                                     #{(i + 1).toString().padStart(2, '0')}
                                                 </div>
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <h4 className="text-[13px] font-black tracking-tight text-slate-900 dark:text-white truncate">{p.product_name}</h4>
+                                                <h4 className="text-[13px] font-bold tracking-tight text-slate-900 dark:text-white truncate">{p.product_name}</h4>
                                                 <p className="font-mono text-[9px] text-slate-400 mt-0.5">{skuDisplay}</p>
                                             </div>
                                         </div>
@@ -79,7 +79,7 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                             </div>
                                             <div className="w-1/2 text-right">
                                                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Faturamento</p>
-                                                <p className="text-base font-black text-slate-900 dark:text-white tracking-tighter">
+                                                <p className="text-base font-bold text-slate-900 dark:text-white tracking-tighter">
                                                     R$ {formatCurrencyRaw(p.total_revenue)}
                                                 </p>
                                             </div>
@@ -95,7 +95,7 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                                     "inline-flex items-baseline gap-1"
                                                 )}>
                                                     <span className={cn(
-                                                        "text-base font-black tracking-tighter",
+                                                        "text-base font-bold tracking-tighter",
                                                         margin >= 20 ? "text-emerald-500" :
                                                         margin >= 15 ? "text-yellow-500" :
                                                         "text-rose-500"
@@ -115,7 +115,7 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                         <div className="hidden md:flex flex-1 text-center w-full md:w-auto flex-row md:flex-col justify-between md:justify-center">
                                             <div>
                                                 <p className="text-sm font-bold text-slate-900 dark:text-white leading-none">{p.orders_count}</p>
-                                                <p className="text-[9px] uppercase font-bold tracking-widest text-slate-400 mt-1">pedidos</p>
+                                                <p className="text-[9px] uppercase font-bold tracking-widest text-slate-400 mt-1.5">pedidos</p>
                                             </div>
                                             <div className="md:mt-1 flex items-center justify-center gap-1.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 font-mono">
                                                 <span className="opacity-70">AC</span> <span>{p.acos > 0 ? p.acos.toFixed(1) : '--'}</span>
@@ -126,7 +126,7 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
 
                                         {/* Faturamento */}
                                         <div className="hidden md:block flex-1 text-left md:text-right w-full md:w-auto">
-                                            <p className="text-[15px] font-black text-slate-900 dark:text-white tracking-tighter">
+                                            <p className="text-[15px] font-bold text-slate-900 dark:text-white tracking-tighter">
                                                 <span className="text-[10px] text-slate-400 mr-0.5 font-bold">R$</span>
                                                 {formatCurrencyRaw(p.total_revenue)}
                                             </p>
@@ -136,7 +136,7 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                         <div className="hidden md:flex flex-1 md:block justify-between items-center md:items-end flex-col text-right w-full md:w-auto">
                                             <div className="inline-flex items-baseline gap-1">
                                                 <span className={cn(
-                                                    "text-[15px] font-black tracking-tighter",
+                                                    "text-[15px] font-bold tracking-tighter",
                                                     margin >= 20 ? "text-emerald-500" :
                                                     margin >= 15 ? "text-yellow-500" :
                                                     "text-rose-500"

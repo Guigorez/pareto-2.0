@@ -1,5 +1,5 @@
-from datetime import date, timedelta
-from typing import Optional, Dict
+from datetime import date, datetime, timedelta
+from typing import Optional, Dict, List
 
 from app.modules.sales.schemas import (
     ChannelPerformance,
@@ -7,6 +7,7 @@ from app.modules.sales.schemas import (
     DashboardKPIs,
     DashboardResponse,
     KPISeries,
+    ProductPerformance,
 )
 
 
@@ -63,7 +64,6 @@ class SalesAnalyticsService:
             avg_ticket = revenue / orders if orders > 0 else 0.0
             avg_cost = cost / orders if orders > 0 else 0.0
 
-            from datetime import datetime
             current_datetime = datetime.combine(current, datetime.min.time())
             total_revenue_series.append(DailyMetricPoint(date=current_datetime, value=round(revenue, 2)))
             total_orders_series.append(DailyMetricPoint(date=current_datetime, value=orders))
@@ -78,6 +78,7 @@ class SalesAnalyticsService:
             average_ticket=average_ticket_series,
             average_cost=average_cost_series,
         )
+
     @staticmethod
     def get_dashboard_metrics(
         sales_data: list,
@@ -157,11 +158,9 @@ class SalesAnalyticsService:
             gross_margin_percent=round(gross_margin, 2),
         )
 
-        # 3. Top Produtos (Convert Dict to Schema)
+        # 3. Top Produtos
         top_products = []
         if top_products_data:
-            from app.modules.sales.schemas import ProductPerformance
-
             for p in top_products_data:
                 top_products.append(
                     ProductPerformance(
@@ -180,12 +179,22 @@ class SalesAnalyticsService:
         channels_map = {}
         for sale in sales_data:
             # Limpar nome do marketplace (Remover sufixo redundante)
-            # Limpar nome do marketplace (Remover sufixo redundante)
             c_name = sale.channel.replace(" ANIMO SHOP", "").strip()
             if c_name not in channels_map:
-                channels_map[c_name] = {"revenue": 0.0, "volume": 0}
+                channels_map[c_name] = {
+                    "revenue": 0.0, 
+                    "volume": 0,
+                    "ads_spend": 0.0,
+                    "ads_revenue": 0.0
+                }
             channels_map[c_name]["revenue"] += sale.total_value
-            channels_map[c_name]["volume"] += getattr(sale, "items_count", 1) # Fallback to 1 if items_count unknown
+            channels_map[c_name]["volume"] += getattr(sale, "items_count", 1)
+            
+            # Efficiency metrics
+            ads_cost = getattr(sale, "real_ads_cost", 0.0) or 0.0
+            if ads_cost > 0:
+                channels_map[c_name]["ads_spend"] += ads_cost
+                channels_map[c_name]["ads_revenue"] += sale.total_value
 
         sorted_channels = sorted(channels_map.items(), key=lambda x: x[1]["revenue"], reverse=True)
 
@@ -193,13 +202,23 @@ class SalesAnalyticsService:
         for c_name, data in sorted_channels:
             c_revenue = data["revenue"]
             c_volume = data["volume"]
+            c_ads_spend = data["ads_spend"]
+            c_ads_revenue = data["ads_revenue"]
+            
             share = (c_revenue / total_revenue) * 100 if total_revenue > 0 else 0
+            
+            # Efficiency calculations
+            c_acos = (c_ads_spend / c_ads_revenue) * 100 if c_ads_revenue > 0 else 0.0
+            c_tacos = (c_ads_spend / c_revenue) * 100 if c_revenue > 0 else 0.0
+            
             channel_performance.append(
                 ChannelPerformance(
                     channel_name=c_name,
                     revenue=round(c_revenue, 2),
                     volume=c_volume,
                     share_percent=round(share, 2),
+                    acos=round(c_acos, 2),
+                    tacos=round(c_tacos, 2),
                 )
             )
 

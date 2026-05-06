@@ -218,11 +218,7 @@ class DREService:
         return costs
 
     @staticmethod
-    def _extract_sale_cost_from_items(sale: Sale, inventory_costs: Dict[str, float]) -> float:
-        try:
-            items = json.loads(sale.items) if isinstance(sale.items, str) else (sale.items or [])
-        except Exception:
-            items = []
+    def _extract_sale_cost_from_items(items: List[Dict], inventory_costs: Dict[str, float]) -> float:
 
         total_cost = 0.0
         for item in items:
@@ -249,12 +245,21 @@ class DREService:
     async def _compute_single(
         session: AsyncSession,
         company_id: int,
-        year: int,
-        month: int,
+        year: Optional[int] = None,
+        month: Optional[int] = None,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
         taxes_mode: str = "auto",
         exclude_air_fryer: bool = False,
     ) -> Dict:
-        first_day, last_day = await DREService._get_period_bounds(year, month)
+        if start_date and end_date:
+            first_day, last_day = start_date, end_date
+        elif year and month:
+            first_day, last_day = await DREService._get_period_bounds(year, month)
+        else:
+            # Default to current month if nothing provided
+            today = date.today()
+            first_day, last_day = await DREService._get_period_bounds(today.year, today.month)
         configs = await DREService._get_configs(session, company_id)
         dynamic_subcategories = await DREService._get_dynamic_subcategories(session, company_id)
         cogs_defs = dynamic_subcategories["cogs"]
@@ -262,12 +267,14 @@ class DREService:
         fixed_defs = dynamic_subcategories["fixed"]
         financial_defs = dynamic_subcategories["financial"]
 
+        print(f"[DEBUG DRE] Company: {company_id}, Period: {first_day} to {last_day}")
         sales_stmt_full = select(Sale).where(
             Sale.company_id == company_id,
             Sale.issue_date >= first_day,
             Sale.issue_date <= last_day,
         )
         sales_period = (await session.execute(sales_stmt_full)).scalars().all()
+        print(f"[DEBUG DRE] Found {len(sales_period)} sales in DB for company {company_id}")
 
         prepared_sales: List[Dict] = []
         for sale in sales_period:
@@ -293,6 +300,8 @@ class DREService:
                     "total_value": float(total_value),
                 }
             )
+
+        print(f"[DEBUG DRE] Prepared {len(prepared_sales)} sales for calculation")
 
         gross_revenue = sum(item["total_value"] for item in prepared_sales)
 
@@ -342,9 +351,7 @@ class DREService:
             if sale_total_cost > 0 and not exclude_air_fryer:
                 cmv += sale_total_cost
             else:
-                sale_clone = Sale.model_validate(sale.model_dump())
-                sale_clone.items = json.dumps(filtered_items)
-                cmv += DREService._extract_sale_cost_from_items(sale_clone, inventory_costs)
+                cmv += DREService._extract_sale_cost_from_items(filtered_items, inventory_costs)
 
         cogs_codes = [item.code for item in cogs_defs]
         cogs_by_sub: Dict[str, float] = {}
@@ -378,19 +385,23 @@ class DREService:
         net_revenue = faturamento_bruto_total - taxes - devolucoes
         gross_profit = net_revenue - cmv - lisa_variavel
 
-        marketplace_month_label = MONTH_NAMES_PT[month]
-        actual_marketplace_stmt = select(MarketplaceSalesRecord).where(
-            MarketplaceSalesRecord.company_id == company_id,
-            MarketplaceSalesRecord.ano == year,
-            MarketplaceSalesRecord.mes == marketplace_month_label,
-        )
-        actual_marketplace_rows = (await session.execute(actual_marketplace_stmt)).scalars().all()
-        if exclude_air_fryer:
-            actual_marketplace_rows = [
-                row for row in actual_marketplace_rows if not is_excluded_product_name(row.product_name or "")
-            ]
-        taxas_marketplace_actual = sum(abs(float(row.comissoes or 0.0)) for row in actual_marketplace_rows)
-        frete_actual = sum(abs(float(row.frete or 0.0)) for row in actual_marketplace_rows)
+        taxas_marketplace_actual = 0.0
+        frete_actual = 0.0
+
+        if year and month:
+            marketplace_month_label = MONTH_NAMES_PT[month]
+            actual_marketplace_stmt = select(MarketplaceSalesRecord).where(
+                MarketplaceSalesRecord.company_id == company_id,
+                MarketplaceSalesRecord.ano == year,
+                MarketplaceSalesRecord.mes == marketplace_month_label,
+            )
+            actual_marketplace_rows = (await session.execute(actual_marketplace_stmt)).scalars().all()
+            if exclude_air_fryer:
+                actual_marketplace_rows = [
+                    row for row in actual_marketplace_rows if not is_excluded_product_name(row.product_name or "")
+                ]
+            taxas_marketplace_actual = sum(abs(float(row.comissoes or 0.0)) for row in actual_marketplace_rows)
+            frete_actual = sum(abs(float(row.frete or 0.0)) for row in actual_marketplace_rows)
 
         sale_ids = [item["sale"].id for item in prepared_sales if item["sale"].id is not None]
 
@@ -667,19 +678,37 @@ class DREService:
         cls,
         session: AsyncSession,
         company_id: int,
-        year: int,
-        month: int,
+        year: Optional[int] = None,
+        month: Optional[int] = None,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
         taxes_mode: str = "auto",
         exclude_air_fryer: bool = False,
     ) -> DREResponse:
-        data = await cls._compute_single(session, company_id, year, month, taxes_mode, exclude_air_fryer)
+        data = await cls._compute_single(
+            session, company_id, year, month, start_date, end_date, taxes_mode, exclude_air_fryer
+        )
         gross = data["gross_revenue"]
         blocks = cls._build_blocks(data, gross)
 
+        if start_date and end_date:
+            period_label = f"{start_date.strftime('%d/%m/%Y')} - {end_date.strftime('%d/%m/%Y')}"
+            res_year = start_date.year
+            res_month = start_date.month
+        elif year and month:
+            period_label = f"{MONTH_NAMES_PT[month]} {year}"
+            res_year = year
+            res_month = month
+        else:
+            today = date.today()
+            period_label = f"{MONTH_NAMES_PT[today.month]} {today.year}"
+            res_year = today.year
+            res_month = today.month
+
         return DREResponse(
-            year=year,
-            month=month,
-            period_label=f"{MONTH_NAMES_PT[month]} {year}",
+            year=res_year,
+            month=res_month,
+            period_label=period_label,
             gross_revenue=data["gross_revenue"],
             net_revenue=data["net_revenue"],
             gross_profit=data["gross_profit"],
@@ -704,7 +733,14 @@ class DREService:
         months = list(range(month_start, month_end + 1))
         all_data: List[Dict] = []
         for month in months:
-            all_data.append(await cls._compute_single(session, company_id, year, month, taxes_mode, exclude_air_fryer))
+            all_data.append(await cls._compute_single(
+                session=session, 
+                company_id=company_id, 
+                year=year, 
+                month=month, 
+                taxes_mode=taxes_mode, 
+                exclude_air_fryer=exclude_air_fryer
+            ))
 
         period_labels = [f"{MONTH_NAMES_PT[month]} {year}" for month in months]
 

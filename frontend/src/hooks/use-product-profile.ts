@@ -35,6 +35,7 @@ export interface ProductProfileCatalogItem {
     width_cm?: number | null
     length_cm?: number | null
     notes?: string | null
+    is_hidden: boolean
     quantity: number
     reserved: number
     cost_price: number
@@ -51,15 +52,17 @@ export interface ProductProfilePayload {
     width_cm?: number | null
     length_cm?: number | null
     notes?: string | null
+    is_hidden?: boolean | null
 }
 
-export function useProductProfileCatalog(search?: string) {
+export function useProductProfileCatalog(search?: string, includeHidden: boolean = true) {
     const params = new URLSearchParams()
     if (search?.trim()) params.append('search', search.trim())
     params.append('limit', '500')
+    if (includeHidden) params.append('include_hidden', 'true')
 
     return useQuery({
-        queryKey: ['product-profile-catalog', search],
+        queryKey: ['product-profile-catalog', search, includeHidden],
         queryFn: async () => {
             const { data } = await api.get<ProductProfileCatalogItem[]>(`/inventory/product-profiles/catalog?${params.toString()}`)
             return data
@@ -160,6 +163,39 @@ export function useDeleteProductGroupItem() {
             queryClient.invalidateQueries({ queryKey: ['product-group-items', variables.groupId] })
             queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
             queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+        },
+    })
+}
+
+export function useToggleProductVisibility() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { productSku: string; isHidden: boolean }) => {
+            const { data } = await api.put(`/inventory/product-profiles/${params.productSku}`, {
+                is_hidden: params.isHidden,
+            })
+            return data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+        },
+    })
+}
+
+export function useBulkToggleVisibility() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { skus: string[]; isHidden: boolean }) => {
+            const { data } = await api.post('/inventory/product-profiles/bulk-visibility', {
+                skus: params.skus,
+                is_hidden: params.isHidden,
+            })
+            return data
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
         },
     })
 }
