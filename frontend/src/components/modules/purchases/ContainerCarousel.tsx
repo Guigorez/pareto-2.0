@@ -6,6 +6,16 @@ import { cn } from '@/lib/utils';
 import { Package, Box, DollarSign, Plus, MoreVertical, Edit2, Trash2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Props {
     containers: PurchaseOrder[];
@@ -13,7 +23,7 @@ interface Props {
     onSelect: (container: PurchaseOrder) => void;
     onAddContainer?: () => void;
     onEditContainer?: (container: PurchaseOrder) => void;
-    onDataChanged?: () => void;
+    onDataChanged?: (silent?: boolean) => void;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -42,20 +52,36 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function ContainerCarousel({ containers, selectedId, onSelect, onAddContainer, onEditContainer, onDataChanged }: Props) {
     const [menuOpenId, setMenuOpenId] = useState<number | null>(null);
+    const [containerToDelete, setContainerToDelete] = useState<PurchaseOrder | null>(null);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
-    const handleDelete = async (container: PurchaseOrder, e: React.MouseEvent) => {
+    const handleDeleteClick = (container: PurchaseOrder, e: React.MouseEvent) => {
         e.stopPropagation();
         setMenuOpenId(null);
-        if (!confirm(`Excluir contêiner "${container.name}"? Todos os produtos serão perdidos.`)) return;
+        setContainerToDelete(container);
+        setIsDeleteDialogOpen(true);
+    };
 
-        try {
-            await deleteOrder(container.id);
-            toast.success('Contêiner excluído!');
-            onDataChanged?.();
-        } catch (error) {
-            console.error(error);
-            toast.error('Erro ao excluir contêiner');
-        }
+    const confirmDelete = async () => {
+        if (!containerToDelete) return;
+
+        // Capture reference before clearing state
+        const deletingId = containerToDelete.id;
+        const deletingName = containerToDelete.name;
+
+        // Optimistic: close dialog instantly
+        setIsDeleteDialogOpen(false);
+        setContainerToDelete(null);
+        toast.success(`Contêiner "${deletingName}" excluído!`);
+
+        // Fire backend delete + refetch in background
+        deleteOrder(deletingId)
+            .then(() => onDataChanged?.(true))
+            .catch((error) => {
+                console.error(error);
+                toast.error('Erro ao excluir contêiner. Recarregando dados...');
+                onDataChanged?.(true);
+            });
     };
 
     const handleEdit = (container: PurchaseOrder, e: React.MouseEvent) => {
@@ -114,12 +140,16 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
                                         'w-10 h-7 rounded-md border-2 flex items-center justify-center',
                                         isActive ? 'border-blue-400 bg-blue-100' : 'border-slate-200 bg-slate-50'
                                     )}>
-                                        <svg viewBox="0 0 24 16" className={cn("w-5 h-3", isActive ? "text-blue-500" : "text-slate-400")}>
-                                            <rect x="1" y="1" width="22" height="14" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                                            <line x1="6" y1="1" x2="6" y2="15" stroke="currentColor" strokeWidth="0.5" opacity="0.4" />
-                                            <line x1="11" y1="1" x2="11" y2="15" stroke="currentColor" strokeWidth="0.5" opacity="0.4" />
-                                            <line x1="16" y1="1" x2="16" y2="15" stroke="currentColor" strokeWidth="0.5" opacity="0.4" />
-                                        </svg>
+                                        {c.id === -1 ? (
+                                            <Package className={cn("w-4 h-4", isActive ? "text-blue-500" : "text-slate-400")} />
+                                        ) : (
+                                            <svg viewBox="0 0 24 16" className={cn("w-5 h-3", isActive ? "text-blue-500" : "text-slate-400")}>
+                                                <rect x="1" y="1" width="22" height="14" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                                                <line x1="6" y1="1" x2="6" y2="15" stroke="currentColor" strokeWidth="0.5" opacity="0.4" />
+                                                <line x1="11" y1="1" x2="11" y2="15" stroke="currentColor" strokeWidth="0.5" opacity="0.4" />
+                                                <line x1="16" y1="1" x2="16" y2="15" stroke="currentColor" strokeWidth="0.5" opacity="0.4" />
+                                            </svg>
+                                        )}
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <p className={cn(
@@ -148,37 +178,39 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
                                 </div>
                             </button>
 
-                            {/* Three-dot menu */}
-                            <div className="absolute top-2 right-2">
-                                <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setMenuOpenId(menuOpenId === c.id ? null : c.id);
-                                    }}
-                                    className="w-6 h-6 rounded-md flex items-center justify-center text-slate-300 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-                                >
-                                    <MoreVertical className="w-3.5 h-3.5" />
-                                </button>
+                            {/* Three-dot menu - hidden for synthetic summary container */}
+                            {c.id !== -1 && (
+                                <div className="absolute top-2 right-2">
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setMenuOpenId(menuOpenId === c.id ? null : c.id);
+                                        }}
+                                        className="w-6 h-6 rounded-md flex items-center justify-center text-slate-300 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                                    >
+                                        <MoreVertical className="w-3.5 h-3.5" />
+                                    </button>
 
-                                {menuOpenId === c.id && (
-                                    <div className="absolute top-7 right-0 z-50 bg-white rounded-lg border border-slate-200 shadow-lg py-1 w-36">
-                                        <button
-                                            onClick={(e) => handleEdit(c, e)}
-                                            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
-                                        >
-                                            <Edit2 className="w-3.5 h-3.5" />
-                                            Editar
-                                        </button>
-                                        <button
-                                            onClick={(e) => handleDelete(c, e)}
-                                            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-500 hover:bg-red-50 transition-colors"
-                                        >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                            Excluir
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
+                                    {menuOpenId === c.id && (
+                                        <div className="absolute top-7 right-0 z-50 bg-white rounded-lg border border-slate-200 shadow-lg py-1 w-36">
+                                            <button
+                                                onClick={(e) => handleEdit(c, e)}
+                                                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
+                                            >
+                                                <Edit2 className="w-3.5 h-3.5" />
+                                                Editar
+                                            </button>
+                                            <button
+                                                onClick={(e) => handleDeleteClick(c, e)}
+                                                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-500 hover:bg-red-50 transition-colors"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                                Excluir
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     );
                 })}
@@ -194,6 +226,36 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
                     </button>
                 )}
             </div>
+
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogContent className="sm:max-w-[420px] border-slate-200 shadow-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2.5 text-slate-900">
+                            <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                                <Trash2 className="w-4 h-4 text-red-600" />
+                            </div>
+                            <span className="text-lg font-bold tracking-tight">Excluir Contêiner?</span>
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-sm text-slate-500 pt-2 leading-relaxed">
+                            Você está prestes a excluir o contêiner <strong className="text-slate-900 font-bold">{containerToDelete?.name}</strong>. Esta ação removerá permanentemente todos os produtos vinculados a ele.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-2 mt-4">
+                        <AlertDialogCancel className="rounded-lg border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold h-10 px-4">
+                            Cancelar
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={(e) => {
+                                e.preventDefault();
+                                confirmDelete();
+                            }}
+                            className="bg-red-600 text-white hover:bg-red-700 rounded-lg font-bold h-10 px-6 transition-colors shadow-md shadow-red-100"
+                        >
+                            Sim, Excluir
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }

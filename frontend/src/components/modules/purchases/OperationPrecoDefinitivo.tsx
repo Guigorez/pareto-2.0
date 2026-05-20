@@ -115,8 +115,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
     }
 
     function update(field: keyof DefinitiveCost, value: number | string) {
-        if (!data) return;
-        setData({ ...data, [field]: value });
+        setData(prev => prev ? { ...prev, [field]: value } : prev);
     }
 
     if (loading) {

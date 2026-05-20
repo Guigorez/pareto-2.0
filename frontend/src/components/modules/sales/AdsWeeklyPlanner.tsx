@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
-import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Loader2, Pencil, Trash2 } from 'lucide-react'
+import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Loader2, Pencil, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -166,19 +166,36 @@ export function AdsWeeklyPlanner() {
   if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-orange-500" /></div>
   return <div className="space-y-4">
     <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 lg:flex-row lg:items-center lg:justify-between">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}><ChevronLeft className="h-4 w-4" /></Button>
-            <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2 shadow-sm font-bold text-sm">
-                <span className="min-w-[180px] text-center">{mounted ? `${currentMonday.toLocaleDateString('pt-BR')} - ${weekEnd.toLocaleDateString('pt-BR')}` : 'Carregando semana...'}</span>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-1.5">
+            <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}><ChevronLeft className="h-4 w-4" /></Button>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-[#f0f0f0] shadow-sm">
+                <span className="text-[11px] font-bold tracking-tight text-[#171717] min-w-[140px] text-center">
+                  {mounted ? `${currentMonday.toLocaleDateString('pt-BR')} - ${weekEnd.toLocaleDateString('pt-BR')}` : '...'}
+                </span>
             </div>
-            <Button variant="outline" size="icon" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}><ChevronRight className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}><ChevronRight className="h-4 w-4" /></Button>
         </div>
-        <div className="flex items-center gap-2">
-            <Input type="text" placeholder="Filtrar por produto, marketplace ou SKU..." value={selectedProduct} onChange={(e) => setSelectedProduct(e.target.value)} className="h-9 w-full sm:w-[280px]" />
-            {selectedProduct && <Button variant="ghost" size="sm" onClick={() => setSelectedProduct('')}>Limpar</Button>}
+        <div className="relative group">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#999999] group-focus-within:text-[#0a72ef] transition-colors" />
+            <input 
+                type="text" 
+                placeholder="Search product, marketplace or SKU..." 
+                value={selectedProduct} 
+                onChange={(e) => setSelectedProduct(e.target.value)} 
+                className="h-9 w-full sm:w-[320px] pl-9 pr-4 py-2 bg-white border border-[#f0f0f0] rounded-lg text-xs font-medium focus:ring-1 focus:ring-[#0a72ef] transition-all" 
+            />
+            {selectedProduct && (
+              <button 
+                onClick={() => setSelectedProduct('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#999999] hover:text-[#171717]"
+              >
+                CLEAR
+              </button>
+            )}
         </div>
       </div>
+
       <div className="flex flex-wrap items-center gap-2">
         {filteredGrid.length > 0 && !isDeleting && !isEditingMode && (
             <>
@@ -211,7 +228,224 @@ export function AdsWeeklyPlanner() {
       </div>
     </div>
     {isAdding && <div className="flex flex-wrap items-end gap-4 rounded-xl border border-orange-100 bg-orange-50/60 p-4"><div className="flex flex-col space-y-1"><label className="px-1 text-xs font-bold uppercase text-slate-500">Grupo do produto</label><Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button variant="outline" role="combobox" aria-expanded={open} className="h-9 w-[350px] justify-between text-left font-normal">{newPlan.ads_group_id ? adsGroups.find((group) => group.id === newPlan.ads_group_id)?.name || 'Grupo selecionado' : 'Selecionar grupo comercial...'}</Button></PopoverTrigger><PopoverContent className="w-[350px] p-0" side="bottom" align="start" avoidCollisions={false}><Command><CommandInput placeholder="Buscar grupo comercial por nome..." /><CommandList><CommandEmpty>Nenhum grupo encontrado.</CommandEmpty><CommandGroup>{adsGroups.map((group) => <CommandItem key={group.id} value={`${group.code} ${group.name}`} onSelect={() => { setNewPlan((prev) => ({ ...prev, ads_group_id: group.id, product_sku: '' })); setOpen(false) }}><Check className={cn('mr-2 h-4 w-4', newPlan.ads_group_id === group.id ? 'opacity-100' : 'opacity-0')} /><span className="font-medium">{group.name}</span></CommandItem>)}</CommandGroup></CommandList></Command></PopoverContent></Popover>{newPlan.ads_group_id && selectedGroupItems.length > 0 && <p className="px-1 text-[11px] text-slate-500">SKUs do grupo: {selectedGroupItems.map((item) => item.product_sku).join(', ')}</p>}</div><div className="flex flex-col space-y-1"><label className="px-1 text-xs font-bold uppercase text-slate-500">Marketplace</label><Select value={newPlan.marketplace ?? 'ML'} onValueChange={(value) => setNewPlan((prev) => ({ ...prev, marketplace: value, channel: value }))}><SelectTrigger className="h-9 w-[180px] bg-white"><SelectValue placeholder="Selecione o marketplace" /></SelectTrigger><SelectContent>{MARKETPLACE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div><div className="flex flex-col space-y-1"><label className="px-1 text-xs font-bold uppercase text-slate-500">Orcamento semanal (R$)</label><Input type="number" placeholder="Ex: 700" value={newPlan.weekly_budget || ''} onChange={(e) => setNewPlan((prev) => ({ ...prev, weekly_budget: parseFloat(e.target.value) || 0 }))} className="h-9 w-32" /></div><Button onClick={handleAddPlan} disabled={upsertWeeklyMutation.isPending || !newPlan.ads_group_id || newPlan.weekly_budget <= 0} className="bg-emerald-600 hover:bg-emerald-700">{upsertWeeklyMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{isEditing ? 'Salvar' : 'Confirmar planejamento'}</Button>{adsGroups.length === 0 && <p className="text-sm text-slate-500">Cadastre os grupos em Perfil do Produto para planejar anuncios compartilhados entre 127V e 220V.</p>}</div>}
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><Table className="min-w-[1500px]"><TableHeader><TableRow className="bg-slate-50/80 hover:bg-slate-50/80"><TableHead className="w-[42%] min-w-[520px] px-4 py-3 text-[11px] uppercase tracking-wider text-slate-500">Produto</TableHead><TableHead className="text-right text-[11px] uppercase tracking-wider text-slate-500">Orcamento</TableHead><TableHead className="text-right text-[11px] uppercase tracking-wider text-slate-500">Gasto</TableHead><TableHead className="text-right text-[11px] uppercase tracking-wider text-slate-500">Uso</TableHead><TableHead className="text-right text-[11px] uppercase tracking-wider text-slate-500">Ads</TableHead><TableHead className="text-right text-[11px] uppercase tracking-wider text-slate-500">Total</TableHead><TableHead className="text-right text-[11px] uppercase tracking-wider text-slate-500">ACOS semana</TableHead><TableHead className="text-right text-[11px] uppercase tracking-wider text-slate-500">TACOS semana</TableHead><TableHead className="w-[120px] text-right text-[11px] uppercase tracking-wider text-slate-500">Acoes</TableHead></TableRow></TableHeader><TableBody>{groupedProducts.flatMap((group) => { const productBudgetUsage = group.weekly_budget > 0 ? (group.weekly_spent / group.weekly_budget) * 100 : 0; const isProductExpanded = expandedProductId === group.id; return [<TableRow key={group.id} className="border-b border-slate-100 bg-white hover:bg-slate-50/40"><TableCell className="w-[42%] min-w-[520px] px-4 py-4"><button type="button" onClick={() => setExpandedProductId((prev) => prev === group.id ? null : group.id)} className="flex w-full items-start gap-3 text-left"><span className="mt-0.5 text-slate-400">{isProductExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</span><div className="flex flex-col"><span className="text-sm font-semibold text-slate-900">{group.product_name || 'Produto sem nome'}</span><span className="text-[11px] text-slate-500">{group.marketplaces.length} marketplace(s) | {group.member_skus.length > 1 ? group.member_skus.join(' / ') : group.product_sku}</span></div></button></TableCell><TableCell className="py-4 text-right text-sm font-medium text-slate-700">{formatCurrency(group.weekly_budget)}</TableCell><TableCell className="py-4 text-right text-sm font-semibold text-slate-900">{formatCurrency(group.weekly_spent)}</TableCell><TableCell className="py-4 text-right"><span className={cn('inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold', productBudgetUsage >= 100 ? 'bg-rose-100 text-rose-700' : productBudgetUsage >= 85 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700')}>{formatPct(productBudgetUsage)}</span></TableCell><TableCell className="py-4 text-right text-sm text-slate-700">{group.total_orders_with_ads}</TableCell><TableCell className="py-4 text-right text-sm text-slate-700">{group.total_orders}</TableCell><TableCell className="py-4 text-right text-sm text-slate-700">{formatOptionalPct(group.weekly_acos)}</TableCell><TableCell className="py-4 text-right text-sm text-slate-700">{formatOptionalPct(group.weekly_tacos)}</TableCell><TableCell className="py-4 text-right text-xs text-slate-400">Expandir canais</TableCell></TableRow>, ...(isProductExpanded ? [<TableRow key={`${group.id}-details`} className="bg-slate-50/60 hover:bg-slate-50/60"><TableCell colSpan={9} className="px-6 py-4"><div className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="grid grid-cols-[minmax(240px,1.8fr)_120px_120px_100px_80px_80px_120px_120px_120px] gap-4 border-b bg-slate-50 px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500"><div>Marketplace</div><div className="text-right">Orcamento</div><div className="text-right">Gasto</div><div className="text-right">Uso</div><div className="text-right">Ads</div><div className="text-right">Total</div><div className="text-right">ACOS semana</div><div className="text-right">TACOS semana</div><div className="text-right">Acoes</div></div>{group.marketplaces.map((row) => { const rowId = getRowId(row); const expanded = expandedMarketplaceIds.has(rowId); const rowBudgetUsage = row.weekly_budget > 0 ? (row.weekly_spent / row.weekly_budget) * 100 : 0; return <div key={rowId} className="border-b border-slate-100 last:border-b-0"><div className="grid grid-cols-[minmax(240px,1.8fr)_120px_120px_100px_80px_80px_120px_120px_120px] items-center gap-4 px-4 py-3"><button type="button" onClick={() => toggleMarketplaceExpanded(rowId)} className="flex items-start gap-3 text-left"><span className="mt-0.5 text-slate-400">{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</span><div className="flex flex-col"><span className="text-sm font-semibold text-slate-900">{formatMarketplaceLabel(row.marketplace ?? row.channel)}</span><span className="text-[11px] text-slate-500">Execucao diaria e pedidos desse canal</span></div></button><div className="text-right text-sm font-medium text-slate-700">{isEditingMode ? <div className="flex justify-end"><Input type="number" value={localWeeklyBudgets[rowId] ?? row.weekly_budget} onChange={(e) => setLocalWeeklyBudgets((prev) => ({ ...prev, [rowId]: parseFloat(e.target.value) || 0 }))} className="h-8 w-28 border-orange-300 text-right text-sm font-semibold focus-visible:ring-1 focus-visible:ring-orange-500" /></div> : formatCurrency(row.weekly_budget)}</div><div className="text-right text-sm font-semibold text-slate-900">{formatCurrency(row.weekly_spent)}</div><div className="text-right"><span className={cn('inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold', rowBudgetUsage >= 100 ? 'bg-rose-100 text-rose-700' : rowBudgetUsage >= 85 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700')}>{formatPct(rowBudgetUsage)}</span></div><div className="text-right text-sm text-slate-700">{row.total_orders_with_ads}</div><div className="text-right text-sm text-slate-700">{row.total_orders}</div><div className="text-right text-sm text-slate-700">{formatOptionalPct(row.weekly_acos)}</div><div className="text-right text-sm text-slate-700">{formatOptionalPct(row.weekly_tacos)}</div><div className="text-right">{isDeleting ? <button type="button" onClick={() => toggleDeleteSelection(rowId)} className={cn('inline-flex h-7 w-7 items-center justify-center rounded-md border-2 transition-colors', selectedForDelete.has(rowId) ? 'border-red-500 bg-red-500 text-white' : 'border-slate-300 bg-white text-transparent')}><Check className="h-3 w-3" /></button> : <div className="flex justify-end gap-2"><Button variant="outline" size="sm" onClick={() => handleEditPlan(row)}><Pencil className="h-3.5 w-3.5" /></Button><Button variant="outline" size="sm" onClick={() => void handleSingleDelete(row)}><Trash2 className="h-3.5 w-3.5" /></Button></div>}</div></div>{expanded && <div className="border-t border-slate-100 bg-slate-50/40 px-4 py-4"><div className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="grid grid-cols-[110px_140px_140px_140px_120px_120px_1fr] gap-4 border-b bg-slate-50 px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500"><div>Dia</div><div>Gasto</div><div>Ads</div><div>Total</div><div>ACOS</div><div>TACOS</div><div>Orcamento</div></div>{row.days.map((day, idx) => renderExpandedDay(row, day, idx))}</div></div>}</div> })}</div></TableCell></TableRow>] : [])] })}{groupedProducts.length > 0 && <TableRow className="bg-slate-50/80 hover:bg-slate-50/80"><TableCell className="px-4 py-4 text-sm font-semibold text-slate-900">Total da semana</TableCell><TableCell className="py-4 text-right text-sm font-semibold text-slate-700">{formatCurrency(weeklyTotals.budget)}</TableCell><TableCell className="py-4 text-right text-sm font-semibold text-slate-900">{formatCurrency(weeklyTotals.spent)}</TableCell><TableCell className="py-4 text-right"><span className="inline-flex rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">{formatPct(weeklyTotals.budget > 0 ? (weeklyTotals.spent / weeklyTotals.budget) * 100 : 0)}</span></TableCell><TableCell className="py-4 text-right text-sm font-semibold text-slate-700">{weeklyTotals.ordersWithAds}</TableCell><TableCell className="py-4 text-right text-sm font-semibold text-slate-700">{weeklyTotals.totalOrders}</TableCell><TableCell className="py-4 text-right text-sm font-semibold text-slate-700">{formatOptionalPct(weeklyTotals.acos)}</TableCell><TableCell className="py-4 text-right text-sm font-semibold text-slate-700">{formatOptionalPct(weeklyTotals.tacos)}</TableCell><TableCell /></TableRow>}</TableBody></Table></div>
+    <div className="overflow-x-auto rounded-xl border border-[#f0f0f0] bg-white">
+      <table className="w-full border-collapse">
+        <thead>
+          <tr className="bg-[#fafafa]">
+            <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0] w-[35%]">Produto / SKU</th>
+            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Orcamento</th>
+            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Gasto</th>
+            <th className="px-4 py-4 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Uso</th>
+            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Ads</th>
+            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Total</th>
+            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">ACOS semana</th>
+            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">TACOS semana</th>
+            <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Acoes</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {groupedProducts.flatMap((group) => {
+            const productBudgetUsage = group.weekly_budget > 0 ? (group.weekly_spent / group.weekly_budget) * 100 : 0
+            const isProductExpanded = expandedProductId === group.id
+            
+            const mainRow = (
+              <tr key={group.id} className="group hover:bg-[#fafafa] transition-colors">
+                <td className="px-6 py-4 border-b border-[#f0f0f0]">
+                  <button 
+                    type="button" 
+                    onClick={() => setExpandedProductId((prev) => prev === group.id ? null : group.id)} 
+                    className="flex w-full items-start gap-4 text-left"
+                  >
+                    <span className="mt-1 text-[#999999] group-hover:text-[#171717] transition-colors">
+                      {isProductExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                    </span>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs font-bold text-[#171717] leading-tight group-hover:text-[#0a72ef] transition-colors">{group.product_name || 'Produto sem nome'}</span>
+                      <span className="text-[10px] font-medium text-[#999999] tracking-wider uppercase">
+                        {group.marketplaces.length} MKTPS | {group.member_skus.length > 1 ? group.member_skus.join(' / ') : group.product_sku}
+                      </span>
+                    </div>
+                  </button>
+                </td>
+                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
+                  <span className="text-xs font-bold text-[#666666] tracking-tight">{formatCurrency(group.weekly_budget)}</span>
+                </td>
+                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
+                  <span className="text-xs font-bold text-[#171717] tracking-tight">{formatCurrency(group.weekly_spent)}</span>
+                </td>
+                <td className="px-4 py-4 text-center border-b border-[#f0f0f0]">
+                  <span className={cn(
+                    'inline-flex px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight',
+                    productBudgetUsage >= 100 ? 'bg-rose-50 text-rose-600' : productBudgetUsage >= 85 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'
+                  )}>
+                    {formatPct(productBudgetUsage)}
+                  </span>
+                </td>
+                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
+                  <span className="text-xs font-bold text-[#171717] tracking-tighter">{group.total_orders_with_ads}</span>
+                </td>
+                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
+                  <span className="text-xs font-bold text-[#171717] tracking-tighter">{group.total_orders}</span>
+                </td>
+                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span className="text-xs font-black text-[#0a72ef]">{formatOptionalPct(group.weekly_acos)}</span>
+                    <span className="text-[8px] font-bold uppercase text-[#999999] tracking-widest">ACOS</span>
+                  </div>
+                </td>
+                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span className="text-xs font-black text-[#de1d8d]">{formatOptionalPct(group.weekly_tacos)}</span>
+                    <span className="text-[8px] font-bold uppercase text-[#999999] tracking-widest">TACOS</span>
+                  </div>
+                </td>
+                <td className="px-6 py-4 text-right border-b border-[#f0f0f0]">
+                   <span className={cn(
+                     "text-[9px] font-bold uppercase tracking-widest transition-all px-2 py-1 rounded",
+                     isProductExpanded ? "bg-[#171717] text-white" : "text-[#999999] group-hover:text-[#171717]"
+                   )}>
+                     {isProductExpanded ? 'FECHAR' : 'DETALHES'}
+                   </span>
+                </td>
+              </tr>
+            )
+
+            if (!isProductExpanded) return [mainRow]
+
+            const detailRow = (
+              <tr key={`${group.id}-details`} className="bg-[#fafafa]/50">
+                <td colSpan={9} className="px-6 py-4">
+                  <div className="overflow-hidden rounded-xl border border-[#f0f0f0] bg-white shadow-sm">
+                    <table className="w-full border-collapse">
+                      <thead>
+                        <tr className="bg-[#fafafa]/50 border-b border-[#f0f0f0]">
+                          <th className="px-4 py-3 text-left text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Marketplace</th>
+                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Orcamento</th>
+                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Gasto</th>
+                          <th className="px-4 py-3 text-center text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Uso</th>
+                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Ads</th>
+                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Total</th>
+                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">ACOS</th>
+                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">TACOS</th>
+                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Acoes</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.marketplaces.map((row) => {
+                          const rowId = getRowId(row)
+                          const expanded = expandedMarketplaceIds.has(rowId)
+                          const rowBudgetUsage = row.weekly_budget > 0 ? (row.weekly_spent / row.weekly_budget) * 100 : 0
+                          
+                          const marketplaceRow = (
+                            <tr key={rowId} className="group hover:bg-[#fafafa] transition-colors border-b border-[#f0f0f0] last:border-0">
+                              <td className="px-4 py-3">
+                                <button type="button" onClick={() => toggleMarketplaceExpanded(rowId)} className="flex items-start gap-3 text-left">
+                                  <span className="mt-0.5 text-[#999999]">{expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}</span>
+                                  <div className="flex flex-col">
+                                    <span className="text-xs font-bold text-[#171717]">{formatMarketplaceLabel(row.marketplace ?? row.channel)}</span>
+                                    <span className="text-[9px] font-medium text-[#999999] uppercase tracking-tighter">Daily Execution</span>
+                                  </div>
+                                </button>
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                {isEditingMode ? (
+                                  <Input 
+                                    type="number" 
+                                    value={localWeeklyBudgets[rowId] ?? row.weekly_budget} 
+                                    onChange={(e) => setLocalWeeklyBudgets((prev) => ({ ...prev, [rowId]: parseFloat(e.target.value) || 0 }))} 
+                                    className="h-7 w-24 border-[#0a72ef]/20 text-right text-xs font-bold focus:ring-[#0a72ef]" 
+                                  />
+                                ) : (
+                                  <span className="text-xs font-bold text-[#666666]">{formatCurrency(row.weekly_budget)}</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <span className="text-xs font-bold text-[#171717]">{formatCurrency(row.weekly_spent)}</span>
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                <span className={cn(
+                                  'inline-flex px-1.5 py-0.5 rounded text-[9px] font-black',
+                                  rowBudgetUsage >= 100 ? 'bg-rose-50 text-rose-600' : 'bg-[#fafafa] text-[#666666]'
+                                )}>
+                                  {formatPct(rowBudgetUsage)}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right text-xs font-bold text-[#171717]">{row.total_orders_with_ads}</td>
+                              <td className="px-4 py-3 text-right text-xs font-bold text-[#171717]">{row.total_orders}</td>
+                              <td className="px-4 py-3 text-right text-xs font-black text-[#0a72ef]">{formatOptionalPct(row.weekly_acos)}</td>
+                              <td className="px-4 py-3 text-right text-xs font-black text-[#de1d8d]">{formatOptionalPct(row.weekly_tacos)}</td>
+                              <td className="px-4 py-3 text-right">
+                                {isDeleting ? (
+                                  <button type="button" onClick={() => toggleDeleteSelection(rowId)} className={cn('inline-flex h-5 w-5 items-center justify-center rounded border transition-colors', selectedForDelete.has(rowId) ? 'border-red-500 bg-red-500 text-white' : 'border-[#999999] bg-white')}><Check className="h-3 w-3" /></button>
+                                ) : (
+                                  <div className="flex justify-end gap-1">
+                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditPlan(row)}><Pencil className="h-3 w-3 text-[#999999]" /></Button>
+                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => void handleSingleDelete(row)}><Trash2 className="h-3 w-3 text-[#ff5b4f]" /></Button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          )
+
+                          if (!expanded) return [marketplaceRow]
+
+                          const dailyRow = (
+                            <tr key={`${rowId}-daily`} className="bg-[#fafafa]/30">
+                              <td colSpan={9} className="px-4 py-3">
+                                <div className="rounded-lg border border-[#ebebeb] bg-white overflow-hidden">
+                                  <div className="grid grid-cols-[100px_1fr_1fr_1fr_1fr_1fr_1.5fr] gap-4 bg-[#fafafa] px-4 py-2 text-[9px] font-bold uppercase tracking-widest text-[#999999] border-b border-[#ebebeb]">
+                                    <div>Dia</div>
+                                    <div className="text-right">Gasto</div>
+                                    <div className="text-right">Ads</div>
+                                    <div className="text-right">Total</div>
+                                    <div className="text-right">ACOS</div>
+                                    <div className="text-right">TACOS</div>
+                                    <div className="text-right">Orcamento</div>
+                                  </div>
+                                  <div className="divide-y divide-[#f5f5f5]">
+                                    {row.days.map((day, dIdx) => renderExpandedDay(row, day, dIdx))}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )
+
+                          return [marketplaceRow, dailyRow]
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </td>
+              </tr>
+            )
+
+            return [mainRow, detailRow]
+          })}
+        </tbody>
+        <tfoot>
+          <tr className="bg-[#171717] border-t border-[#171717]">
+            <td className="px-6 py-5 text-[10px] font-black uppercase tracking-[0.3em] text-white">Totais da Semana</td>
+            <td className="px-4 py-5 text-right text-xs font-black text-white/70">{formatCurrency(weeklyTotals.budget)}</td>
+            <td className="px-4 py-5 text-right text-xs font-black text-white">{formatCurrency(weeklyTotals.spent)}</td>
+            <td className="px-4 py-5 text-center">
+              <span className={cn(
+                "inline-flex px-2 py-0.5 rounded text-[10px] font-black tracking-tighter",
+                (weeklyTotals.spent / weeklyTotals.budget) >= 1 ? "bg-rose-500 text-white" : "bg-white text-[#171717]"
+              )}>
+                {formatPct(weeklyTotals.budget > 0 ? (weeklyTotals.spent / weeklyTotals.budget) * 100 : 0)}
+              </span>
+            </td>
+            <td className="px-4 py-5 text-right text-xs font-black text-white">{weeklyTotals.ordersWithAds}</td>
+            <td className="px-4 py-5 text-right text-xs font-black text-white">{weeklyTotals.totalOrders}</td>
+            <td className="px-4 py-5 text-right text-xs font-black text-[#60a5fa]">{formatOptionalPct(weeklyTotals.acos)}</td>
+            <td className="px-4 py-5 text-right text-xs font-black text-[#f472b6]">{formatOptionalPct(weeklyTotals.tacos)}</td>
+            <td className="px-6 py-5"></td>
+          </tr>
+        </tfoot>
+
+      </table>
+    </div>
     {groupedProducts.length === 0 && <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 p-12 text-center text-slate-500"><Calendar className="mb-3 h-8 w-8 text-slate-300" /><p className="font-semibold text-slate-600">Nenhum planejamento semanal</p><p className="mt-1 max-w-sm text-sm">Adicione um novo planejamento para que os produtos aparecam na mesa principal da semana.</p></div>}
   </div>
 }

@@ -2,7 +2,6 @@ import { ProductPerformance } from "@/types/dashboard"
 import { ProductChannelBreakdown } from "./ProductChannelBreakdown"
 import { Fragment, useState } from "react"
 import { cn } from "@/lib/utils"
-// import { ChevronDown, ChevronRight } from "lucide-react"
 
 interface ProductRankingTableProps {
     products: ProductPerformance[]
@@ -10,8 +9,55 @@ interface ProductRankingTableProps {
     endDate?: Date
 }
 
+type SortField = 'orders_count' | 'total_revenue' | 'margin_percent'
+type SortDirection = 'asc' | 'desc'
+
+function SortIcon({ active, direction }: { active: boolean; direction: SortDirection }) {
+    if (!active) {
+        return (
+            <svg 
+                className="w-3 h-3 text-slate-300 dark:text-slate-700 opacity-40 hover:opacity-100 transition-opacity" 
+                fill="none" 
+                viewBox="0 0 24 24" 
+                stroke="currentColor" 
+                strokeWidth={2.5}
+            >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" />
+            </svg>
+        )
+    }
+    
+    if (direction === 'asc') {
+        return (
+            <svg 
+                className="w-3 h-3 text-slate-900 dark:text-white transition-transform animate-in fade-in zoom-in-75 duration-200" 
+                fill="none" 
+                viewBox="0 0 24 24" 
+                stroke="currentColor" 
+                strokeWidth={2.5}
+            >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+            </svg>
+        )
+    }
+    
+    return (
+        <svg 
+            className="w-3 h-3 text-slate-900 dark:text-white transition-transform animate-in fade-in zoom-in-75 duration-200" 
+            fill="none" 
+            viewBox="0 0 24 24" 
+            stroke="currentColor" 
+            strokeWidth={2.5}
+        >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+        </svg>
+    )
+}
+
 export function ProductRankingTable({ products, startDate, endDate }: ProductRankingTableProps) {
     const [expandedKey, setExpandedKey] = useState<string | null>(null)
+    const [sortField, setSortField] = useState<SortField>('total_revenue')
+    const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 
     const toggleExpand = (key: string) => {
         setExpandedKey(current => current === key ? null : key)
@@ -20,29 +66,80 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
     const formatCurrencyRaw = (value: number) => 
         new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 
+    const handleSort = (field: SortField) => {
+        if (sortField === field) {
+            setSortDirection(current => current === 'desc' ? 'asc' : 'desc')
+        } else {
+            setSortField(field)
+            setSortDirection('desc')
+        }
+    }
+
+    const sortedProducts = [...products].sort((a, b) => {
+        const aVal = a[sortField] ?? 0
+        const bVal = b[sortField] ?? 0
+        
+        if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1
+        if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1
+        return 0
+    })
+
     return (
         <div className="bg-white dark:bg-[#0a0a0a] rounded-[16px] shadow-sm ring-1 ring-slate-200 dark:ring-white/5 pt-6 overflow-hidden relative w-full h-full flex flex-col">
             {/* Header Strip - Uses mx to indent the border from card walls */}
-            <div className="border-b-2 border-slate-900 dark:border-white pb-2 mx-6 md:mx-12 flex justify-between items-end gap-4 text-[9px] font-bold uppercase tracking-widest text-slate-400 shrink-0">
+            <div className="border-b border-slate-100 dark:border-white/5 pb-3 mx-2 md:mx-4 px-2 md:px-4 flex justify-between items-center gap-4 text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 shrink-0">
                 {/* Spacer to align with product name instead of rank index */}
                 <div className="flex-[3] min-w-0 flex items-center gap-4">
                     <div className="w-6 shrink-0" /> {/* Spacer for the #01 index */}
                     <div>Produto</div>
                 </div>
-                <div className="flex-1 text-center hidden md:block">Desempenho</div>
-                <div className="flex-1 text-right hidden md:block">Faturamento</div>
-                <div className="flex-1 text-right hidden md:block">Margem</div>
+                
+                {/* Desempenho */}
+                <button
+                    onClick={() => handleSort('orders_count')}
+                    className={cn(
+                        "flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md hover:bg-slate-50 dark:hover:bg-white/[0.02] hover:text-slate-800 dark:hover:text-slate-200 transition-all select-none cursor-pointer hidden md:flex",
+                        sortField === 'orders_count' && "text-slate-900 dark:text-white font-extrabold"
+                    )}
+                >
+                    <span>Desempenho</span>
+                    <SortIcon active={sortField === 'orders_count'} direction={sortDirection} />
+                </button>
+
+                {/* Faturamento */}
+                <button
+                    onClick={() => handleSort('total_revenue')}
+                    className={cn(
+                        "flex-1 flex items-center justify-end gap-1.5 py-1 px-2 rounded-md hover:bg-slate-50 dark:hover:bg-white/[0.02] hover:text-slate-800 dark:hover:text-slate-200 transition-all select-none cursor-pointer hidden md:flex",
+                        sortField === 'total_revenue' && "text-slate-900 dark:text-white font-extrabold"
+                    )}
+                >
+                    <span>Faturamento</span>
+                    <SortIcon active={sortField === 'total_revenue'} direction={sortDirection} />
+                </button>
+
+                {/* Margem */}
+                <button
+                    onClick={() => handleSort('margin_percent')}
+                    className={cn(
+                        "flex-1 flex items-center justify-end gap-1.5 py-1 px-2 rounded-md hover:bg-slate-50 dark:hover:bg-white/[0.02] hover:text-slate-800 dark:hover:text-slate-200 transition-all select-none cursor-pointer hidden md:flex",
+                        sortField === 'margin_percent' && "text-slate-900 dark:text-white font-extrabold"
+                    )}
+                >
+                    <span>Margem</span>
+                    <SortIcon active={sortField === 'margin_percent'} direction={sortDirection} />
+                </button>
             </div>
 
             {/* Scrollable Container */}
             <div className="flex-1 overflow-y-auto pt-2 pb-6 px-4 md:px-8">
-                {products.length === 0 ? (
+                {sortedProducts.length === 0 ? (
                     <div className="py-12 text-center text-sm font-medium text-slate-500">
                         Nenhum produto encontrado neste período.
                     </div>
                 ) : (
                     <div className="space-y-1">
-                        {products.map((p, i) => {
+                        {sortedProducts.map((p, i) => {
                             const skuDisplay = p.product_sku || `SKU-${1000 + i * 45 + 23}`
                             const currentKey = p.product_sku || p.product_name
                             const isExpanded = expandedKey === currentKey
@@ -125,7 +222,7 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                         </div>
 
                                         {/* Faturamento */}
-                                        <div className="hidden md:block flex-1 text-left md:text-right w-full md:w-auto">
+                                        <div className="hidden md:block flex-1 text-left md:text-right w-full md:w-auto pr-2">
                                             <p className="text-[15px] font-bold text-slate-900 dark:text-white tracking-tighter">
                                                 <span className="text-[10px] text-slate-400 mr-0.5 font-bold">R$</span>
                                                 {formatCurrencyRaw(p.total_revenue)}
@@ -133,7 +230,7 @@ export function ProductRankingTable({ products, startDate, endDate }: ProductRan
                                         </div>
 
                                         {/* Margem */}
-                                        <div className="hidden md:flex flex-1 md:block justify-between items-center md:items-end flex-col text-right w-full md:w-auto">
+                                        <div className="hidden md:flex flex-1 items-end justify-center flex-col w-full md:w-auto pr-2">
                                             <div className="inline-flex items-baseline gap-1">
                                                 <span className={cn(
                                                     "text-[15px] font-bold tracking-tighter",

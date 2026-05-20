@@ -1,13 +1,16 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Save, Loader2, Info, ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { Save, Loader2, Info, ChevronDown, Plus, Trash2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { useAppConfigs, useUpdateConfig, useUpdateConfigsBatch } from '@/hooks/use-app-config'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { toast } from 'sonner'
+import { useQueryClient } from '@tanstack/react-query'
+import api from '@/services/api'
 import { cn } from '@/lib/utils'
 import {
   MarketplaceCommissionRule,
@@ -31,11 +34,13 @@ export function ConfigSettings() {
 
   const updateConfig = useUpdateConfig()
   const updateConfigsBatch = useUpdateConfigsBatch()
+  const queryClient = useQueryClient()
 
   const [localConfigs, setLocalConfigs] = useState<Record<string, string>>({})
   const [expandedAdvancedMarketplaces, setExpandedAdvancedMarketplaces] = useState<Record<string, boolean>>({
     SHOPEE: true,
   })
+  const [isRecalculating, setIsRecalculating] = useState(false)
 
   const targetMarketplaces = ["SHOPEE", "MAGALU", "ML", "AMAZON"]
 
@@ -107,6 +112,34 @@ export function ConfigSettings() {
     }
   }
 
+  const handleAutoCalculateToggle = async (checked: boolean) => {
+    const val = checked ? "true" : "false"
+    handleChange("auto_calculate_global_rates", val)
+    try {
+      await updateConfig.mutateAsync({
+        key: "auto_calculate_global_rates",
+        value: val,
+        description: "Habilita recálculo automático de comissão e frete"
+      })
+      toast.success(`Recálculo automático ${checked ? 'ativado' : 'desativado'}`)
+    } catch {
+      toast.error("Erro ao alterar configuração")
+    }
+  }
+
+  const handleRecalculate = async () => {
+    try {
+      setIsRecalculating(true)
+      await api.post('/config/recalculate-taxes')
+      toast.success('Taxas globais recalculadas com sucesso!')
+      queryClient.invalidateQueries({ queryKey: ['app-configs'] })
+    } catch (error) {
+      toast.error('Erro ao recalcular taxas')
+    } finally {
+      setIsRecalculating(false)
+    }
+  }
+
   const getConfigDescription = (key: string) => {
     switch (key) {
       case 'tax_percent': return 'Percentual de impostos sobre venda (ex: 10 para 10%)'
@@ -114,6 +147,7 @@ export function ConfigSettings() {
       case 'ads_percent': return 'Investimento em ADS sobre a receita global (ex: 5 para 5%)'
       case 'freight_percent': return 'Frete global padrão (ex: 8 para 8%)'
       case 'logistics_percent': return 'Custo logístico fixo por pedido (ex: 2 para 2% do faturamento)'
+      case 'auto_calculate_global_rates': return 'Habilita recálculo automático com base na média ponderada de vendas'
       default: return ''
     }
   }
@@ -181,47 +215,81 @@ export function ConfigSettings() {
     { key: 'ads_percent', label: 'ADS Global (%)' },
   ]
 
+  const isAutoCalculate = localConfigs['auto_calculate_global_rates'] === 'true'
+
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Configurações Globais</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle>Configurações Globais</CardTitle>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="auto-calc" className="text-xs text-slate-500 font-normal">Cálculo Automático</Label>
+              <Switch 
+                id="auto-calc"
+                checked={isAutoCalculate} 
+                onCheckedChange={handleAutoCalculateToggle} 
+              />
+            </div>
+          </div>
           <CardDescription>
             Taxas padrão usadas quando um marketplace específico não tiver regras.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {configKeys.map((item) => (
-            <div key={item.key} className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor={item.key}>{item.label}</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id={item.key}
-                    type="number"
-                    step="0.01"
-                    placeholder="10.0"
-                    className="w-32 h-8 text-right bg-slate-50"
-                    value={localConfigs[item.key] || ''}
-                    onChange={(e) => handleChange(item.key, e.target.value)}
-                  />
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 w-8 p-0"
-                    onClick={() => handleSave(item.key)}
-                    disabled={updateConfig.isPending}
-                  >
-                    <Save className="h-4 w-4" />
-                  </Button>
-                </div>
+          {isAutoCalculate && (
+            <div className="flex items-center justify-between p-3 rounded-lg bg-indigo-50/50 border border-indigo-100">
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-indigo-900">Média Ponderada Ativa</p>
+                <p className="text-xs text-indigo-600">Comissão e Frete são atualizados automaticamente baseados no histórico de vendas.</p>
               </div>
-              <p className="text-[10px] text-slate-500 flex items-center gap-1">
-                <Info className="h-3 w-3" />
-                {getConfigDescription(item.key)}
-              </p>
+              <Button 
+                size="sm" 
+                variant="outline" 
+                className="h-8 border-indigo-200 text-indigo-700 hover:bg-indigo-100"
+                onClick={handleRecalculate}
+                disabled={isRecalculating}
+              >
+                {isRecalculating ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <RefreshCw className="h-3 w-3 mr-2" />}
+                Recalcular Agora
+              </Button>
             </div>
-          ))}
+          )}
+          {configKeys.map((item) => {
+            const isAutoControlled = isAutoCalculate && (item.key === 'commission_percent' || item.key === 'freight_percent')
+            return (
+              <div key={item.key} className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor={item.key} className={isAutoControlled ? "text-slate-400" : ""}>{item.label}</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id={item.key}
+                      type="number"
+                      step="0.01"
+                      placeholder="10.0"
+                      className="w-32 h-8 text-right bg-slate-50"
+                      value={localConfigs[item.key] || ''}
+                      onChange={(e) => handleChange(item.key, e.target.value)}
+                      disabled={isAutoControlled}
+                    />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 w-8 p-0"
+                      onClick={() => handleSave(item.key)}
+                      disabled={updateConfig.isPending || isAutoControlled}
+                    >
+                      <Save className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-500 flex items-center gap-1">
+                  <Info className="h-3 w-3" />
+                  {isAutoControlled ? 'Valor gerenciado automaticamente.' : getConfigDescription(item.key)}
+                </p>
+              </div>
+            )
+          })}
         </CardContent>
       </Card>
 
@@ -285,10 +353,17 @@ export function ConfigSettings() {
                 {hasAdvancedRules && (
                   <>
                     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                      <button
-                        type="button"
+                    <div
+                        role="button"
+                        tabIndex={0}
                         onClick={() => toggleAdvancedMarketplace(mkt)}
-                        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-slate-50"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            toggleAdvancedMarketplace(mkt)
+                          }
+                        }}
+                        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-slate-50 cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-slate-400"
                       >
                         <div>
                           <p className="text-sm font-semibold text-slate-700">Comissões (+)</p>
@@ -312,7 +387,7 @@ export function ConfigSettings() {
                           </Button>
                           <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", isExpanded && "rotate-180")} />
                         </div>
-                      </button>
+                      </div>
 
                       {isExpanded && (
                         <div className="space-y-3 border-t border-slate-100 bg-slate-50/70 p-3">

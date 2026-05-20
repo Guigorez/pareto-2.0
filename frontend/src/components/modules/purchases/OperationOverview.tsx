@@ -28,22 +28,57 @@ export function OperationOverview({ operationId }: Props) {
     const [editingContainer, setEditingContainer] = useState<PurchaseOrder | null>(null);
     const [isEditContainerOpen, setIsEditContainerOpen] = useState(false);
 
+    function buildVisaoGeral(op: ImportOperation): PurchaseOrder {
+        const containers = op.containers || [];
+        const sum = (field: keyof PurchaseOrder) =>
+            containers.reduce((acc, c) => acc + (Number(c[field]) || 0), 0);
+
+        return {
+            id: -1,
+            name: 'Visão Geral (Todos)',
+            status: op.status || 'planning',
+            exchange_rate: op.exchange_rate,
+            total_products_value: sum('total_products_value'),
+            total_freight: sum('total_freight'),
+            total_insurance: sum('total_insurance'),
+            total_cif: sum('total_cif'),
+            total_ii: sum('total_ii'),
+            total_ipi: sum('total_ipi'),
+            total_pis: sum('total_pis'),
+            total_cofins: sum('total_cofins'),
+            total_siscomex: sum('total_siscomex'),
+            total_di_taxes: sum('total_di_taxes'),
+            total_handling: sum('total_handling'),
+            total_import_cost: sum('total_import_cost'),
+            final_total_cost: sum('final_total_cost'),
+            items: containers.flatMap(c => c.items || []),
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+        } as PurchaseOrder;
+    }
+
     useEffect(() => {
         loadOperation();
     }, [operationId]);
 
-    async function loadOperation() {
-        setLoading(true);
+    async function loadOperation(silent: boolean | any = false) {
+        const isSilent = silent === true;
+        if (!isSilent) setLoading(true);
         try {
             const data = await getOperation(operationId);
             setOperation(data);
 
             // Auto-select first container or keep current selection
             if (data.containers && data.containers.length > 0) {
-                const keep = selectedContainer
-                    ? data.containers.find(c => c.id === selectedContainer.id)
-                    : null;
-                setSelectedContainer(keep || data.containers[0]);
+                if (selectedContainer?.id === -1) {
+                    // Preserve Visão Geral with fresh data
+                    setSelectedContainer(buildVisaoGeral(data));
+                } else {
+                    const keep = selectedContainer
+                        ? data.containers.find(c => c.id === selectedContainer.id)
+                        : null;
+                    setSelectedContainer(keep || buildVisaoGeral(data));
+                }
             } else {
                 setSelectedContainer(null);
             }
@@ -173,7 +208,10 @@ export function OperationOverview({ operationId }: Props) {
 
             {/* Container Carousel */}
             <ContainerCarousel
-                containers={operation.containers || []}
+                containers={[
+                    buildVisaoGeral(operation),
+                    ...(operation.containers || [])
+                ]}
                 selectedId={selectedContainer?.id || null}
                 onSelect={handleContainerSelect}
                 onAddContainer={handleAddContainer}

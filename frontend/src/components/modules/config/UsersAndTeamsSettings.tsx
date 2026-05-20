@@ -12,19 +12,19 @@ export function UsersAndTeamsSettings() {
                 <TabsList className="bg-slate-100/60 p-1 h-11 rounded-[10px] border border-slate-200/60">
                     <TabsTrigger 
                         value="users" 
-                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 data-[state=active]:bg-white data-[state=active]:text-indigo-950 data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
+                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
                     >
                         Todos os Usuários
                     </TabsTrigger>
                     <TabsTrigger 
                         value="teams" 
-                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 data-[state=active]:bg-white data-[state=active]:text-indigo-950 data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
+                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
                     >
                         Equipes
                     </TabsTrigger>
                     <TabsTrigger 
                         value="roles" 
-                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 data-[state=active]:bg-white data-[state=active]:text-indigo-950 data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
+                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
                     >
                         Regras e Permissões
                     </TabsTrigger>

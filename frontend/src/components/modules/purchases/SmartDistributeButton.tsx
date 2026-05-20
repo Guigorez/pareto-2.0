@@ -6,6 +6,16 @@ import { Button } from '@/components/ui/button';
 import { Zap, Loader2, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 
 interface Props {
@@ -16,6 +26,7 @@ interface Props {
 
 export function SmartDistributeButton({ containers, containerType, onComplete }: Props) {
     const [loading, setLoading] = useState(false);
+    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const purchaseConfigs = usePurchaseConfigs();
 
     const CONTAINER_CAPACITY: Record<string, number> = {
@@ -42,11 +53,7 @@ export function SmartDistributeButton({ containers, containerType, onComplete }:
     if (totalItems < 2 || totalContainers < 2) return null;
 
     async function handleDistribute() {
-        const confirmed = confirm(
-            `Redistribuir ${totalItems} produtos entre ${totalContainers} contêineres usando otimização por CBM?\n\nCapacidade por contêiner: ${capacity} m³\n\nEsta ação é reversível manualmente.`
-        );
-        if (!confirmed) return;
-
+        setIsConfirmOpen(false);
         setLoading(true);
         try {
             // FFD Algorithm: First Fit Decreasing by CBM
@@ -105,19 +112,68 @@ export function SmartDistributeButton({ containers, containerType, onComplete }:
     }
 
     return (
-        <Button
-            variant="outline"
-            size="sm"
-            onClick={handleDistribute}
-            disabled={loading}
-            className="h-9 border-amber-200 text-amber-700 hover:bg-amber-50 gap-2"
-        >
-            {loading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-                <Zap className="w-3.5 h-3.5" />
-            )}
-            Distribuir Produtos
-        </Button>
+        <>
+            <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsConfirmOpen(true)}
+                disabled={loading}
+                className="h-9 border-amber-200 text-amber-700 hover:bg-amber-50 gap-2"
+            >
+                {loading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                    <Zap className="w-3.5 h-3.5" />
+                )}
+                Distribuir Produtos
+            </Button>
+
+            <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
+                <AlertDialogContent className="sm:max-w-[420px] border-slate-200 shadow-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2.5 text-amber-600">
+                            <div className="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
+                                <Zap className="w-4 h-4 text-amber-600" />
+                            </div>
+                            <span className="text-lg font-bold tracking-tight">Otimizar Distribuição?</span>
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-sm text-slate-500 pt-2 leading-relaxed space-y-3">
+                            <p>
+                                Você está prestes a redistribuir <strong className="text-slate-900 font-bold">{totalItems} produtos</strong> entre <strong className="text-slate-900 font-bold">{totalContainers} contêineres</strong>.
+                            </p>
+                            <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 text-[13px]">
+                                <ul className="space-y-1">
+                                    <li className="flex justify-between">
+                                        <span>Algoritmo:</span>
+                                        <span className="font-mono font-bold text-slate-700">FFD (CBM Priority)</span>
+                                    </li>
+                                    <li className="flex justify-between">
+                                        <span>Capacidade Alvo:</span>
+                                        <span className="font-mono font-bold text-slate-700">{capacity} m³</span>
+                                    </li>
+                                </ul>
+                            </div>
+                            <p className="text-xs text-amber-600 font-medium italic">
+                                * Esta ação moverá os produtos entre contêineres, mas pode ser revertida manualmente movendo os itens de volta.
+                            </p>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-2 mt-4">
+                        <AlertDialogCancel className="rounded-lg border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold h-10 px-4">
+                            Agora não
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={(e) => {
+                                e.preventDefault();
+                                handleDistribute();
+                            }}
+                            className="bg-amber-600 text-white hover:bg-amber-700 rounded-lg font-bold h-10 px-6 transition-colors shadow-md shadow-amber-100"
+                        >
+                            Sim, Otimizar
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
     );
 }

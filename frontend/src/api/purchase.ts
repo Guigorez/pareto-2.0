@@ -89,6 +89,23 @@ export interface ImportOperation {
     containers?: PurchaseOrder[]; // Relations
 }
 
+// --- Purchase Item Variant ---
+export interface PurchaseItemVariant {
+    id: number;
+    item_id: number;
+    voltage: string; // "127V", "220V"
+    quantity: number;
+    fob_unit_price: number;
+    selling_price: number;
+}
+
+export interface PurchaseItemVariantCreate {
+    voltage: string;
+    quantity: number;
+    fob_unit_price: number;
+    selling_price: number;
+}
+
 export interface PurchaseItem {
     id: number;
     order_id: number;
@@ -207,6 +224,11 @@ export interface PurchaseItem {
     inland_freight_cost: number;
     ipi_acre_cost: number;
     difal_cost: number;
+
+    // Voltage
+    voltage_mode: string; // "single" | "dual"
+    voltage?: string; // "127V", "220V", "BIVOLT"
+    variants: PurchaseItemVariant[];
 }
 
 export interface PurchaseOrder {
@@ -303,6 +325,11 @@ export interface PurchaseItemCreate {
     inland_freight_cost?: number;
     ipi_acre_cost?: number;
     difal_cost?: number;
+
+    // Voltage
+    voltage_mode?: string;
+    voltage?: string;
+    variants?: PurchaseItemVariantCreate[];
 }
 
 
@@ -351,8 +378,8 @@ export async function updateItem(orderId: number, itemId: number, item: Partial<
 }
 
 // Delete Item
-export async function deleteItem(orderId: number, itemId: number, headers?: Record<string, string>): Promise<void> {
-    await api.delete(`/purchase/orders/${orderId}/items/${itemId}`, { headers });
+export async function deleteItem(orderId: number, itemId: number, keepInCatalog: boolean = false, headers?: Record<string, string>): Promise<void> {
+    await api.delete(`/purchase/orders/${orderId}/items/${itemId}?keep_in_catalog=${keepInCatalog}`, { headers });
 }
 
 // --- Operations ---
@@ -505,6 +532,12 @@ export async function uploadOperationDocument(operationId: number, docType: stri
     return response.data;
 }
 
+
 export async function deleteOperationDocument(documentId: number): Promise<void> {
     await api.delete(`/purchase/operations/documents/${documentId}`);
+}
+
+export async function fetchProductCatalog(headers?: Record<string, string>): Promise<PurchaseItem[]> {
+    const response = await api.get<PurchaseItem[]>('/purchase/products/catalog', { headers });
+    return response.data;
 }

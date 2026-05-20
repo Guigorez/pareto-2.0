@@ -81,39 +81,30 @@ export default function SettingsPage() {
                       href={`/settings?tab=${item.id}`}
                       className={cn(
                         "block px-3 py-2 rounded-[8px] text-[13px] font-medium transition-all duration-200",
-                        isActive 
-                          ? "bg-white text-indigo-950 shadow-sm border border-[#ececf1]" 
-                          : "text-slate-600 hover:bg-slate-100/60 hover:text-slate-900 border border-transparent"
-                      )}
-                    >
-                      {item.label}
-                    </Link>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto bg-background">
-        {/* Local Header (Data Brutalism) */}
-        <div className="sticky top-0 z-10 flex items-center h-[60px] px-8 border-b border-[#ececf1] bg-background/80 backdrop-blur-md">
-          <div className="flex items-center gap-2">
-            <span className="text-slate-400 font-medium text-[13px]">Configurações</span>
-            <span className="text-slate-300">/</span>
-            <span className="text-slate-900 font-semibold text-[13px]">{getActiveTabLabel()}</span>
+                    isActive 
+                      ? "bg-white text-slate-900 shadow-sm border border-[#ececf1]" 
+                      : "text-slate-600 hover:bg-slate-100/60 hover:text-slate-900 border border-transparent"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
           </div>
         </div>
+      ))}
+    </div>
+  </div>
 
-        {/* Content Container */}
-        <div className="p-8 xl:p-12 max-w-5xl">
-          <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-            {renderContent()}
-          </div>
-        </div>
+  {/* Main Content Area */}
+  <div className="flex-1 overflow-y-auto bg-background">
+    {/* Content Container */}
+    <div className="p-8 xl:p-12 max-w-5xl">
+      <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+        {renderContent()}
       </div>
     </div>
+  </div>
+</div>
   )
 }

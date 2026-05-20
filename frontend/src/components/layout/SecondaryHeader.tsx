@@ -7,7 +7,7 @@ import { useSidebar } from '@/providers/SidebarProvider'
 import { cn } from '@/lib/utils'
 import { CreateOperationDialog } from '@/components/modules/purchases/CreateOperationDialog'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
-import { RotateCw } from 'lucide-react'
+import { RotateCw, Save, Loader2 } from 'lucide-react'
 import api from '@/services/api'
 import { toast } from 'sonner'
 
@@ -18,6 +18,15 @@ export function SecondaryHeader() {
     const { isCollapsed } = useSidebar()
     const [mounted, setMounted] = useState(false)
     const [isCreateOpOpen, setIsCreateOpOpen] = useState(false)
+    const [isSaving, setIsSaving] = useState(false)
+
+    useEffect(() => {
+        const handleSavingStatus = (e: any) => {
+            setIsSaving(e.detail)
+        }
+        window.addEventListener('operation-saving-status', handleSavingStatus)
+        return () => window.removeEventListener('operation-saving-status', handleSavingStatus)
+    }, [])
 
     useEffect(() => {
         setMounted(true)
@@ -85,6 +94,28 @@ export function SecondaryHeader() {
                         />
                     ))}
                 </div>
+
+                <div className="flex items-center gap-2">
+                    <Button
+                        size="sm"
+                        variant="default"
+                        disabled={isSaving}
+                        onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
+                        className="h-8 bg-slate-900 text-white hover:bg-slate-800 rounded-md px-4 text-[11px] font-bold uppercase tracking-widest transition-all"
+                    >
+                        {isSaving ? (
+                            <>
+                                <Loader2 className="w-3 h-3 animate-spin mr-2" />
+                                Salvando...
+                            </>
+                        ) : (
+                            <>
+                                <Save className="w-3 h-3 mr-2" />
+                                Salvar
+                            </>
+                        )}
+                    </Button>
+                </div>
             </HeaderContainer>
         )
     }
@@ -107,21 +138,6 @@ export function SecondaryHeader() {
                         />
                     ))}
                 </div>
-
-                <div className="flex items-center gap-3">
-                    <Button 
-                        size="sm"
-                        onClick={() => setIsCreateOpOpen(true)}
-                        className="bg-[#171717] hover:bg-black text-white rounded-lg h-8 px-4 shadow-sm transition-all active:scale-95 text-xs font-bold uppercase tracking-wider"
-                    >
-                        Nova Operação
-                    </Button>
-                </div>
-
-                <CreateOperationDialog 
-                    open={isCreateOpOpen} 
-                    onOpenChange={setIsCreateOpOpen} 
-                />
             </HeaderContainer>
         )
     }

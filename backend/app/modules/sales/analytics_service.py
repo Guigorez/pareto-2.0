@@ -62,9 +62,48 @@ class AnalyticsService:
         for c in configs:
             try:
                 result[c.key] = float(c.value)
-            except:
-                pass
+            except ValueError:
+                result[c.key] = c.value
         return result
+
+    @staticmethod
+    def _resolve_item_commission(unit_price: float, quantity: float, channel_name: str, configs: Dict[str, Any]) -> float:
+        """
+        Resolves commission for an item based on its unit price and specific marketplace rules.
+        """
+        if unit_price <= 0 or quantity <= 0:
+            return 0.0
+
+        # Try to parse rules from JSON
+        rules_str = configs.get(f"marketplace_{channel_name}_commission_rules")
+        applied_rule = None
+        if rules_str and isinstance(rules_str, str):
+            try:
+                rules = json.loads(rules_str)
+                for rule in rules:
+                    min_price = rule.get("minPrice")
+                    max_price = rule.get("maxPrice")
+                    
+                    above_min = min_price is None or unit_price >= float(min_price)
+                    below_max = max_price is None or unit_price <= float(max_price)
+                    
+                    if above_min and below_max:
+                        applied_rule = rule
+                        break
+            except Exception:
+                pass
+        
+        if applied_rule:
+            commission_percent = float(applied_rule.get("percent", 0.0))
+            fixed_fee = float(applied_rule.get("fixedFee", 0.0))
+            pix_subsidy_percent = float(applied_rule.get("pixSubsidyPercent", 0.0))
+        else:
+            commission_percent = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0)))
+            fixed_fee = 0.0
+            pix_subsidy_percent = 0.0
+
+        unit_commission = (unit_price * (commission_percent / 100)) + fixed_fee + (unit_price * (pix_subsidy_percent / 100))
+        return unit_commission * quantity
 
     @staticmethod
     def _get_inventory_costs(session: Session, company_id: int) -> Dict[str, float]:
@@ -281,12 +320,12 @@ class AnalyticsService:
                     cost_price = item_cost_fallback
                 total_cost = cost_price * qty
 
-                # Hybrid commission: real per-item if available, else rate-based estimate
-                commission_amount = (
-                    abs(float(item_real_commission))
-                    if item_real_commission is not None
-                    else total * comm_rate
-                )
+                # Hybrid commission: real per-item if available, else rule-based estimate
+                if item_real_commission is not None:
+                    commission_amount = abs(float(item_real_commission))
+                else:
+                    unit_price = total / qty if qty > 0 else 0.0
+                    commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
                 # Proportional freight for this item
                 item_freight = effective_freight * (item_totals[idx] / items_revenue_sum)
 
@@ -498,11 +537,11 @@ class AnalyticsService:
                     cost_price = item_cost_fb
                 total_cost = cost_price * qty
 
-                commission_amount = (
-                    abs(float(item_real_commission_val))
-                    if item_real_commission_val is not None
-                    else total * comm_rate
-                )
+                if item_real_commission_val is not None:
+                    commission_amount = abs(float(item_real_commission_val))
+                else:
+                    unit_price = total / qty if qty > 0 else 0.0
+                    commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
                 item_freight = effective_freight * (item_totals_local[idx] / items_revenue_sum)
                 item_taxes = total * taxes_rate
                 item_logistics = total * (float(configs.get("logistics_percent", 0.0)) / 100.0)

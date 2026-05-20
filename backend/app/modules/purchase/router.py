@@ -84,12 +84,14 @@ async def list_orders(request: Request, db: AsyncSession = Depends(get_async_ses
     company_id = company["id"]
     from sqlalchemy import select
 
-    from app.modules.purchase.models import PurchaseOrder, ImportOperation
+    from app.modules.purchase.models import PurchaseOrder, PurchaseItem, ImportOperation
     result = await db.execute(
         select(PurchaseOrder)
         .join(ImportOperation, PurchaseOrder.operation_id == ImportOperation.id)
         .where(ImportOperation.company_id == company_id)
-        .options(selectinload(PurchaseOrder.items))
+        .options(
+            selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
+        )
     )
     return result.scalars().all()
 
@@ -167,7 +169,7 @@ async def add_item(request: Request, order_id: int, item: PurchaseItemCreate, db
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     await _verify_order(db, order_id, company["id"])
     item.order_id = order_id # Force override
-    new_item = await service.create_purchase_item(db, item)
+    new_item = await service.create_purchase_item(db, item, company["id"])
     return new_item
 
 @router.patch("/orders/{order_id}/items/{item_id}", response_model=PurchaseItemResponse)
@@ -180,12 +182,25 @@ async def update_item(request: Request, order_id: int, item_id: int, item: Purch
         raise HTTPException(status_code=404, detail="Item not found")
     return updated
 
+
 @router.delete("/orders/{order_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_item(request: Request, order_id: int, item_id: int, db: AsyncSession = Depends(get_async_session)):
+async def delete_item(request: Request, order_id: int, item_id: int, keep_in_catalog: bool = False, db: AsyncSession = Depends(get_async_session)):
     company = getattr(request.state, "company", None)
     if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
     await _verify_order(db, order_id, company["id"])
-    deleted = await service.delete_purchase_item(db, order_id, item_id)
+    deleted = await service.delete_purchase_item(db, order_id, item_id, keep_in_catalog=keep_in_catalog)
     if not deleted:
         raise HTTPException(status_code=404, detail="Item not found")
     return None
+
+# =============================================================================
+# PRODUCT CATALOG ENDPOINTS
+# =============================================================================
+
+@router.get("/products/catalog", response_model=List[PurchaseItemResponse])
+async def get_product_catalog(request: Request, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    company_id = company["id"]
+    return await service.get_product_catalog(db, company_id)

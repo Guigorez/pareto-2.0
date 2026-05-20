@@ -65,6 +65,27 @@ class SiscomexTaxResponse(BaseModel):
     class Config:
         from_attributes = True
 
+# --- Purchase Item Variant ---
+class PurchaseItemVariantCreate(BaseModel):
+    voltage: str  # "127V", "220V"
+    quantity: int = 0
+    fob_unit_price: float = 0.0
+    selling_price: float = 0.0
+
+class PurchaseItemVariantResponse(PurchaseItemVariantCreate):
+    id: int
+    item_id: int
+    
+    unit_import_cost: float = 0.0
+    unit_final_cost: float = 0.0
+    margin_contribution: float = 0.0
+    margin_contribution_percent: float = 0.0
+    margin_net: float = 0.0
+    margin_net_percent: float = 0.0
+
+    class Config:
+        from_attributes = True
+
 # --- Purchase Item ---
 class PurchaseItemBase(BaseModel):
     # Basic Info
@@ -101,6 +122,10 @@ class PurchaseItemBase(BaseModel):
     fca_cost: float = 0.0
     coaching_cost: float = 0.0 # Can be calculated or overridden
 
+    # Voltage
+    voltage_mode: str = "single"  # "single" or "dual"
+    voltage: Optional[str] = None  # "127V", "220V", "BIVOLT" (for single mode)
+
     # Market Inputs
     sale_price: float = 0.0
     market_price_comp: float = 0.0
@@ -125,9 +150,11 @@ class PurchaseItemBase(BaseModel):
 
 class PurchaseItemCreate(PurchaseItemBase):
     order_id: int
+    variants: Optional[List[PurchaseItemVariantCreate]] = None
 
 class PurchaseItemUpdate(BaseModel):
     order_id: Optional[int] = None  # Allow moving items between containers
+    variants: Optional[List[PurchaseItemVariantCreate]] = None
     product_name: Optional[str] = None
     photo_url: Optional[str] = None
     ncm_code: Optional[str] = None
@@ -171,16 +198,6 @@ class PurchaseItemUpdate(BaseModel):
     ml_link_1: Optional[str] = None
     ml_link_2: Optional[str] = None
     ml_link_3: Optional[str] = None
-    shopee_cost: Optional[float] = None
-    shopee_coupon_cost: Optional[float] = None
-    other_sales_cost: Optional[float] = None
-    icms_acre_cost: Optional[float] = None
-    ipi_acre_cost: Optional[float] = None
-    pis_cofins_acre_cost: Optional[float] = None
-    difal_cost: Optional[float] = None
-    ml_link_1: Optional[str] = None
-    ml_link_2: Optional[str] = None
-    ml_link_3: Optional[str] = None
 
 class PurchaseItemResponse(PurchaseItemBase):
     id: int
@@ -189,74 +206,77 @@ class PurchaseItemResponse(PurchaseItemBase):
     # --- Calculated Fields (Output Only) ---
     
     # Totals
-    total_exw: float
-    total_fob: float
-    fob_30_percent: float
-    fob_70_percent: float
+    total_exw: float = 0.0
+    total_fob: float = 0.0
+    fob_30_percent: float = 0.0
+    fob_70_percent: float = 0.0
     
-    total_payment: float
-    payment_percent: float
-    payment_exw: float
-    payment_est: float
-    payment_100_usd: float
+    total_payment: float = 0.0
+    payment_percent: float = 0.0
+    payment_exw: float = 0.0
+    payment_est: float = 0.0
+    payment_100_usd: float = 0.0
     
     # Cartons
-    carton_quantity: int
-    carton_cbm: float
-    total_cbm: float
-    cbm_percent: float
+    carton_quantity: int = 0
+    carton_cbm: float = 0.0
+    total_cbm: float = 0.0
+    cbm_percent: float = 0.0
     
     # Weights
-    unit_net_weight: float
-    unit_gross_weight: float
-    total_net_weight: float
-    total_gross_weight: float
-    net_weight_percent: float
+    unit_net_weight: float = 0.0
+    unit_gross_weight: float = 0.0
+    total_net_weight: float = 0.0
+    total_gross_weight: float = 0.0
+    net_weight_percent: float = 0.0
     
     # Cost Allocations
-    freight_cost: float
-    freight_di: float
-    thc_cost: float
-    insurance_cost: float
-    insurance_di: float
-    customs_value: float
-    customs_value_percent: float
+    freight_cost: float = 0.0
+    freight_di: float = 0.0
+    thc_cost: float = 0.0
+    insurance_cost: float = 0.0
+    insurance_di: float = 0.0
+    customs_value: float = 0.0
+    customs_value_percent: float = 0.0
     
     # Taxes
-    ii_value: float
-    ipi_value: float
-    pis_value: float
-    cofins_value: float
-    siscomex_value: float
-    di_taxes_value: float
-    icms_value: float # Value calculated
-    products_value_brl: float
+    ii_value: float = 0.0
+    ipi_value: float = 0.0
+    pis_value: float = 0.0
+    cofins_value: float = 0.0
+    siscomex_value: float = 0.0
+    di_taxes_value: float = 0.0
+    icms_value: float = 0.0 # Value calculated
+    products_value_brl: float = 0.0
     
     # Other Costs
-    handling_cost: float
-    enter_invoice: float
-    enter_invoice_percent: float
-    total_extra_cost: float
-    real_total_import_cost: float
+    handling_cost: float = 0.0
+    enter_invoice: float = 0.0
+    enter_invoice_percent: float = 0.0
+    total_extra_cost: float = 0.0
+    real_total_import_cost: float = 0.0
     
     # Final Costs
-    total_import_cost: float
-    unit_import_cost: float
-    final_total_cost: float
-    unit_final_cost: float
+    total_import_cost: float = 0.0
+    unit_import_cost: float = 0.0
+    final_total_cost: float = 0.0
+    unit_final_cost: float = 0.0
     
     # Market Analysis
-    markup: float
-    margin_contribution: float
-    margin_contribution_percent: float
-    margin_net: float
-    margin_net_percent: float
-    margin_no_difal: float
-    margin_no_difal_percent: float
+    markup: float = 0.0
+    margin_contribution: float = 0.0
+    margin_contribution_percent: float = 0.0
+    margin_net: float = 0.0
+    margin_net_percent: float = 0.0
+    margin_no_difal: float = 0.0
+    margin_no_difal_percent: float = 0.0
     
     # Missing Sales & Acre Fields
-    pis_cofins_shopee_cost: float
-    inland_freight_cost: float
+    pis_cofins_shopee_cost: float = 0.0
+    inland_freight_cost: float = 0.0
+    
+    # Voltage Variants
+    variants: List[PurchaseItemVariantResponse] = []
     
     class Config:
         from_attributes = True
@@ -286,19 +306,19 @@ class PurchaseOrderResponse(PurchaseOrderBase):
     updated_at: datetime
     
     # Totals
-    total_products_value: float
-    total_freight: float
-    total_insurance: float
-    total_cif: float
-    total_ii: float
-    total_ipi: float
-    total_pis: float
-    total_cofins: float
-    total_siscomex: float
-    total_di_taxes: float
-    total_handling: float
-    total_import_cost: float
-    final_total_cost: float
+    total_products_value: float = 0.0
+    total_freight: float = 0.0
+    total_insurance: float = 0.0
+    total_cif: float = 0.0
+    total_ii: float = 0.0
+    total_ipi: float = 0.0
+    total_pis: float = 0.0
+    total_cofins: float = 0.0
+    total_siscomex: float = 0.0
+    total_di_taxes: float = 0.0
+    total_handling: float = 0.0
+    total_import_cost: float = 0.0
+    final_total_cost: float = 0.0
     
     items: List[PurchaseItemResponse] = []
     
@@ -335,6 +355,7 @@ class ImportOperationBase(BaseModel):
     insurance_value: float = 0.0
     thc_value: float = 0.0
     siscomex_value: float = 0.0
+    extra_cost: float = 0.0
 
     # Financeiro Pagamentos
     financeiro_pct_primeiro: float = 100.0

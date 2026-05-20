@@ -1,43 +1,20 @@
 "use client"
 
-import { useState, useMemo } from 'react'
-import { cn } from "@/lib/utils"
-import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { 
-    Sheet,
-    SheetContent,
-    SheetTrigger,
-} from "@/components/ui/sheet"
+import { useState } from "react"
+import Link from "next/link"
 import { ImportOperation } from '@/api/purchase'
-import { OperationGridCard } from './OperationGridItem'
-import { CreateOperationDialog } from './CreateOperationDialog'
-import { PurchasesFilters } from './PurchasesFilters'
-import { toast } from 'sonner'
-import api from '@/services/api'
-import { Skeleton } from "@/components/ui/skeleton"
-import { Plus } from 'lucide-react'
+import { CreateOperationDialog } from "./CreateOperationDialog"
+import { EditOperationDialog } from "./EditOperationDialog"
 
-// Phase definitions for filter logic
-const PHASES = [
-    { id: 'negociacao', label: 'Negociação' },
-    { id: 'fabricacao', label: 'Fabricação' },
-    { id: 'embarcado', label: 'Embarcado' },
-    { id: 'transporte', label: 'Transporte' },
-    { id: 'aduana', label: 'Aduana' },
-    { id: 'entregue', label: 'Entregue' }
-];
+const STATUS_CONFIG: Record<string, { label: string; dot: string }> = {
+    negociacao: { label: 'NEGOCIAÇÃO', dot: 'bg-amber-400' },
+    fabricacao: { label: 'FABRICAÇÃO', dot: 'bg-orange-400' },
+    estufagem: { label: 'ESTUFAGEM', dot: 'bg-orange-500' },
+    embarcado: { label: 'EMBARCADO', dot: 'bg-sky-400' },
+    transporte: { label: 'TRANSPORTE', dot: 'bg-blue-400' },
+    aduana: { label: 'ADUANA', dot: 'bg-red-400' },
+    entregue: { label: 'ENTREGUE', dot: 'bg-emerald-400' },
+}
 
 export function PurchasesExplorer({ 
     operations = [], 
@@ -48,261 +25,364 @@ export function PurchasesExplorer({
     isLoading?: boolean,
     onRefresh?: () => void
 }) {
-    const [search, setSearch] = useState('');
-    const [isCreateOpen, setIsCreateOpen] = useState(false);
-    const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-    const [sortBy, setSortBy] = useState<'date_desc' | 'name' | 'date_asc' | 'price_desc' | 'price_asc'>('date_desc');
-    const [filters, setFilters] = useState<any>({
-        priceRange: [0, 1000000],
-        phases: [],
-        operation: '',
-        supplier: '',
-        dateFrom: undefined,
-        dateTo: undefined
-    });
+    const [expandedId, setExpandedId] = useState<number | null>(null)
+    const [search, setSearch] = useState('')
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+    const [editingOperation, setEditingOperation] = useState<ImportOperation | null>(null)
+    const [deletedIds, setDeletedIds] = useState<Set<number>>(new Set())
 
-    // Helper to extract operations from containers for filters
-    const operationsList = operations;
+    const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v)
+    const fmtUsd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(v)
+    const fmtCompact = (v: number) => {
+        if (v >= 1000000) return `R$ ${(v / 1000000).toFixed(1)}M`
+        if (v >= 1000) return `R$ ${(v / 1000).toFixed(0)}K`
+        return fmt(v)
+    }
 
-    const filteredOperations = useMemo(() => {
-        return operations
-            .filter(op => {
-                const matchesSearch = (op.name?.toLowerCase().includes(search.toLowerCase()) || 
-                                     op.description?.toLowerCase().includes(search.toLowerCase()));
-                
-                const matchesSupplier = !filters.supplier || 
-                                       op.containers?.some(c => c.supplier?.toLowerCase().includes(filters.supplier.toLowerCase()));
+    const activeOperations = operations.filter(op => !deletedIds.has(op.id))
 
-                const opStatus = op.status?.toLowerCase() || '';
-                const matchesPhase = filters.phases.length === 0 || 
-                                   filters.phases.some((p: string) => opStatus.includes(p.toLowerCase()));
+    const filtered = activeOperations.filter(op =>
+        op.name?.toLowerCase().includes(search.toLowerCase()) ||
+        op.description?.toLowerCase().includes(search.toLowerCase()) ||
+        op.containers?.some(c => c.supplier?.toLowerCase().includes(search.toLowerCase()))
+    )
 
-                const opTotalCost = op.containers?.reduce((acc, c) => acc + (c.final_total_cost || 0), 0) || 0;
-                const matchesPrice = opTotalCost >= filters.priceRange[0] && opTotalCost <= filters.priceRange[1];
+    // Aggregates
+    const agg = {
+        cif: activeOperations.reduce((a, op) => a + (op.containers?.reduce((s, c) => s + (c.final_total_cost || 0), 0) || 0), 0),
+        taxes: activeOperations.reduce((a, op) => a + (op.containers?.reduce((s, c) => s + (c.total_di_taxes || 0), 0) || 0), 0),
+        fob: activeOperations.reduce((a, op) => a + (op.containers?.reduce((s, c) => s + (c.total_products_value || 0), 0) || 0), 0),
+        containers: activeOperations.reduce((a, op) => a + (op.containers?.length || 0), 0),
+        qty: activeOperations.reduce((a, op) => a + (op.containers?.reduce((s, c) => s + (c.items?.reduce((q, i) => q + (i.quantity || 0), 0) || 0), 0) || 0), 0),
+        avgFx: activeOperations.length > 0 ? activeOperations.reduce((a, o) => a + (o.exchange_rate || 0), 0) / activeOperations.length : 0,
+    }
 
-                const opDate = new Date(op.created_at);
-                const matchesDateFrom = !filters.dateFrom || opDate >= new Date(filters.dateFrom);
-                const matchesDateTo = !filters.dateTo || opDate <= new Date(filters.dateTo);
+    // Status distribution
+    const statusCounts: Record<string, number> = {}
+    activeOperations.forEach(op => {
+        const statusKey = op.status?.toLowerCase() || 'negociacao'
+        statusCounts[statusKey] = (statusCounts[statusKey] || 0) + 1
+    })
 
-                return matchesSearch && matchesPhase && matchesSupplier && matchesPrice && matchesDateFrom && matchesDateTo;
-            })
-            .sort((a, b) => {
-                if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '');
-                if (sortBy === 'date_asc') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-                if (sortBy === 'price_desc') {
-                    const valA = a.containers?.reduce((acc, c) => acc + (c.final_total_cost || 0), 0) || 0;
-                    const valB = b.containers?.reduce((acc, c) => acc + (c.final_total_cost || 0), 0) || 0;
-                    return valB - valA;
-                }
-                // default date_desc
-                return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-            });
-    }, [operations, search, sortBy, filters]);
+    // Timeline placeholder
+    const timelineEvents = [
+        { date: '10/05', event: 'Lote 46 — Liberação Aduana', urgent: true },
+        { date: '15/05', event: 'Lote 45 — Chegada Santos', urgent: false },
+        { date: '20/05', event: 'Lote 47 — Deadline Negociação', urgent: false },
+    ]
 
-    const stats = useMemo(() => {
-        return {
-            total: operations.length,
-            active: operations.filter(op => op.status !== 'completed').length,
-            completed: operations.filter(op => op.status === 'completed').length
-        };
-    }, [operations]);
-
-    const renderContent = () => {
-        if (isLoading) {
-            return (
-                <div className="flex h-64 items-center justify-center">
-                    <div className="text-sm font-medium text-slate-400 animate-pulse">Carregando dados...</div>
-                </div>
-            );
-        }
-
-        if (filteredOperations.length === 0) {
-            return (
-                <div className="flex flex-col items-center justify-center h-64 border-2 border-dashed border-slate-100 rounded-3xl bg-slate-50/30">
-                    <div className="w-16 h-16 rounded-full bg-slate-100 mb-4 flex items-center justify-center">
-                        <span className="text-2xl font-bold text-slate-300">?</span>
-                    </div>
-                    <div className="text-lg font-bold text-slate-900 mb-1">Nenhuma operação encontrada</div>
-                    <p className="text-sm text-slate-500 text-center max-w-xs px-4">
-                        Remova os filtros ou mude sua busca para encontrar o que procura.
-                    </p>
-                    <Button 
-                        variant="link" 
-                        onClick={() => {
-                            setSearch('');
-                            setFilters({
-                                priceRange: [0, 1000000],
-                                phases: [],
-                                operation: '',
-                                supplier: '',
-                                dateFrom: undefined,
-                                dateTo: undefined
-                            });
-                        }}
-                        className="mt-2 text-blue-600 font-semibold"
-                    >
-                        Limpar todos os filtros
-                    </Button>
-                </div>
-            );
-        }
-
+    if (isLoading) {
         return (
-            <div className={cn(
-                "grid gap-6",
-                viewMode === 'grid' ? "grid-cols-1 xl:grid-cols-2" : "grid-cols-1"
-            )}>
-                {filteredOperations.map(op => (
-                    <OperationGridCard 
-                        key={op.id} 
-                        operation={op} 
-                        onEdit={() => {}} 
-                        onDelete={() => {}}
-                    />
-                ))}
+            <div className="flex h-64 items-center justify-center bg-white rounded-xl border border-slate-200">
+                <div className="text-[11px] font-mono text-slate-400 animate-pulse uppercase tracking-widest">Carregando dados operacionais...</div>
             </div>
-        );
-    };
+        )
+    }
 
     return (
-        <div className="space-y-8 pb-20">
-            {/* Toolbar Row */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="relative w-full sm:max-w-md">
-                    <Input
-                        placeholder="Buscar por lote, fornecedor ou descrição..."
-                        className="h-11 pl-4 pr-10 rounded-2xl border-slate-200 bg-white shadow-sm focus-visible:ring-blue-500"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-[10px] uppercase">
-                        Buscar
+        <div className="w-full bg-white pt-11">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/30">
+                <div className="flex items-center gap-4">
+                    <h2 className="text-[14px] font-bold tracking-tight text-slate-900">
+                        Operações de Importação
+                    </h2>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-50 text-slate-400 border border-slate-100">
+                        {filtered.length} REGISTROS
                     </span>
                 </div>
-
-                {/* Right Controls */}
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                    {/* Mobile Filter Button */}
-                    <Sheet>
-                        <SheetTrigger asChild>
-                            <Button variant="outline" className="lg:hidden h-11 px-5 rounded-2xl border-slate-200 bg-white font-bold text-xs uppercase tracking-wider text-slate-600 hover:text-slate-900">
-                                Filtros
-                            </Button>
-                        </SheetTrigger>
-                        <SheetContent side="left" className="w-[320px]">
-                            <PurchasesFilters
-                                filters={filters}
-                                onFilterChange={setFilters}
-                                operations={operationsList}
-                            />
-                        </SheetContent>
-                    </Sheet>
-
-                    {/* Sort Dropdown */}
-                    <div className="hidden sm:flex items-center gap-2 border-r border-slate-200 pr-3 mr-1">
-                        <span className="text-sm text-slate-500">Ordenar por:</span>
-                        <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-                            <SelectTrigger hideChevron className="w-[160px] border-none bg-transparent shadow-none font-medium text-slate-900 focus:ring-0">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="date_desc">Mais Recentes</SelectItem>
-                                <SelectItem value="date_asc">Mais Antigos</SelectItem>
-                                <SelectItem value="price_desc">Maior Valor</SelectItem>
-                                <SelectItem value="price_asc">Menor Valor</SelectItem>
-                                <SelectItem value="name">Nome (A-Z)</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-
-                    {/* View Mode Toggle */}
-                    <div className="bg-slate-100 p-1 rounded-lg flex gap-1">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className={`h-8 px-3 ${viewMode === 'grid' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500'}`}
-                            onClick={() => setViewMode('grid')}
-                        >
-                            Grid
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className={`h-8 px-3 ${viewMode === 'list' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500'}`}
-                            onClick={() => setViewMode('list')}
-                        >
-                            Lista
-                        </Button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Active Filters Summary */}
-            {(filters.phases.length > 0 || filters.operation || filters.supplier || filters.dateFrom || filters.dateTo) && (
-                <div className="flex flex-wrap items-center gap-2 -mt-2">
-                    <span className="text-sm text-slate-500">Filtros ativos:</span>
-                    {filters.phases.map((phaseId: string) => {
-                        const phase = PHASES.find(p => p.id === phaseId);
-                        return phase ? (
-                            <span key={phaseId} className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 text-slate-700 text-sm rounded-full">
-                                {phase.label}
-                            </span>
-                        ) : null;
-                    })}
-                    {filters.operation && (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 text-slate-700 text-sm rounded-full">
-                            {operations.find(o => o.id.toString() === filters.operation)?.name}
-                        </span>
-                    )}
-                    {filters.supplier && (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 text-slate-700 text-sm rounded-full">
-                            Fornecedor: {filters.supplier}
-                        </span>
-                    )}
-                    {(filters.dateFrom || filters.dateTo) && (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 text-slate-700 text-sm rounded-full">
-                            Período selecionado
-                        </span>
-                    )}
-                </div>
-            )}
-
-            {/* Main Content Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                {/* Sidebar (Desktop) */}
-                <aside className="hidden lg:block lg:col-span-3 xl:col-span-2 sticky top-[136px]">
-                    <PurchasesFilters
-                        filters={filters}
-                        onFilterChange={setFilters}
-                        operations={operationsList}
-                    />
-                </aside>
-
-                {/* Results Grid/List */}
-                <main className="lg:col-span-9 xl:col-span-10">
-                    {/* Results Count */}
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="text-sm text-slate-500">
-                            Mostrando <span className="font-bold text-slate-900">{filteredOperations.length}</span> operações
-                        </div>
-                        
-                        <Button 
-                            onClick={() => setIsCreateOpen(true)}
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold h-11 px-6 rounded-2xl shadow-sm transition-all"
-                        >
-                            <Plus className="mr-2 h-5 w-5" />
-                            Nova Operação
-                        </Button>
-
-                        <CreateOperationDialog 
-                            open={isCreateOpen} 
-                            onOpenChange={setIsCreateOpen} 
+                <div className="flex items-center gap-4">
+                    <div className="relative group">
+                        <input
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Filtrar por nome, descrição ou fornecedor..."
+                            className="h-9 pl-3 pr-10 text-[12px] rounded-lg border border-slate-200 outline-none w-[320px] transition-all focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-400"
                         />
+                        <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-400 group-focus-within:border-slate-300">
+                            /
+                        </kbd>
+                    </div>
+                    <button 
+                        onClick={() => setIsCreateModalOpen(true)}
+                        className="h-9 px-4 text-[11px] font-bold uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-lg hover:border-slate-400 hover:text-slate-900 transition-all shadow-sm flex items-center gap-2 whitespace-nowrap"
+                    >
+                        <span className="text-[14px] leading-none">+</span>
+                        Nova Operação
+                    </button>
+                </div>
+            </div>
+
+
+
+            {/* Main Body */}
+            <div className="grid grid-cols-12">
+                {/* Sidebar (now on Left) */}
+                <div className="col-span-12 lg:col-span-2 hidden lg:block bg-slate-50/30 border-r border-slate-100">
+                    <div className="p-6 border-b border-slate-100">
+                        <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] mb-5 text-slate-400">Distribuição por Fase</h3>
+                        <div className="space-y-4">
+                            {Object.entries(statusCounts).map(([status, count]) => {
+                                const pct = activeOperations.length > 0 ? (count / activeOperations.length) * 100 : 0
+                                const cfg = STATUS_CONFIG[status]
+                                return (
+                                    <div key={status}>
+                                        <div className="flex items-center justify-between mb-1.5">
+                                            <div className="flex items-center gap-2.5">
+                                                <div className={`w-2 h-2 rounded-full ${cfg?.dot || 'bg-slate-300'}`} />
+                                                <span className="text-[11px] font-bold text-slate-600">{cfg?.label || status.toUpperCase()}</span>
+                                            </div>
+                                            <span className="text-[11px] font-mono font-bold text-slate-400">{count}</span>
+                                        </div>
+                                        <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                            <div className={`h-full rounded-full ${cfg?.dot || 'bg-slate-300'}`} style={{ width: `${pct}%` }} />
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
                     </div>
 
-                    {renderContent()}
-                </main>
+                    <div className="p-6 border-b border-slate-100">
+                        <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] mb-5 text-slate-400">Composição de Custo</h3>
+                        <div className="space-y-3">
+                            {[
+                                { label: 'FOB (Produtos)', value: agg.fob * agg.avgFx, color: 'bg-slate-400' },
+                                { label: 'Impostos DI', value: agg.taxes, color: 'bg-rose-400' },
+                                { label: 'Logística / Handling', value: agg.cif - (agg.fob * agg.avgFx) - agg.taxes, color: 'bg-blue-400' },
+                            ].map(item => (
+                                <div key={item.label} className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <div className={`w-1.5 h-1.5 rounded-full ${item.color}`} />
+                                        <span className="text-[11px] text-slate-500">{item.label}</span>
+                                    </div>
+                                    <span className="text-[11px] font-mono font-bold text-slate-700">{fmtCompact(item.value)}</span>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex h-2 rounded-full overflow-hidden mt-6 bg-slate-100 shadow-inner">
+                            {agg.cif > 0 ? (
+                                <>
+                                    <div className="h-full" style={{ width: `${((agg.fob * agg.avgFx) / agg.cif) * 100}%`, background: '#94a3b8' }} title="FOB" />
+                                    <div className="h-full" style={{ width: `${(agg.taxes / agg.cif) * 100}%`, background: '#fb7185' }} title="TAX" />
+                                    <div className="h-full" style={{ width: `${((agg.cif - (agg.fob * agg.avgFx) - agg.taxes) / agg.cif) * 100}%`, background: '#60a5fa' }} title="LOG" />
+                                </>
+                            ) : (
+                                <div className="w-full h-full bg-slate-100" />
+                            )}
+                        </div>
+                        <div className="flex justify-between mt-2 text-[8px] font-mono font-bold text-slate-300">
+                            <span>FOB</span><span>TAX</span><span>LOG</span>
+                        </div>
+                    </div>
+
+                    <div className="p-6">
+                        <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] mb-5 text-slate-400">Próximos Marcos</h3>
+                        <div className="space-y-5">
+                            {timelineEvents.map((ev, i) => (
+                                <div key={i} className="flex items-start gap-4">
+                                    <div className="flex flex-col items-center mt-1">
+                                        <div className={`w-2 h-2 rounded-full ring-4 ${ev.urgent ? 'bg-rose-500 ring-rose-50' : 'bg-slate-300 ring-slate-50'}`} />
+                                        {i < timelineEvents.length - 1 && <div className="w-px h-8 bg-slate-100 mt-1" />}
+                                    </div>
+                                    <div>
+                                        <div className={`text-[11px] font-mono font-bold ${ev.urgent ? 'text-rose-600' : 'text-slate-400'}`}>{ev.date}</div>
+                                        <div className="text-[12px] font-medium text-slate-700 mt-0.5 leading-snug">{ev.event}</div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Main Table (now on Right) */}
+                <div className="col-span-12 lg:col-span-10">
+                    <div className="hidden md:grid grid-cols-12 px-8 py-3 text-[9px] font-bold uppercase tracking-[0.15em] text-slate-400 bg-slate-50/50 border-b border-slate-100">
+                        <div className="col-span-4">Operação</div>
+                        <div className="col-span-2">Status</div>
+                        <div className="col-span-2 text-right">CIF Final</div>
+                        <div className="col-span-1 text-right">Câmbio</div>
+                        <div className="col-span-2 text-right">Fornecedor</div>
+                        <div className="col-span-1 text-right">Data</div>
+                    </div>
+
+                    <div className="divide-y divide-slate-50">
+                        {filtered.length === 0 ? (
+                            <div className="p-12 text-center">
+                                <div className="text-[11px] font-mono text-slate-300 uppercase tracking-widest">Nenhuma operação encontrada para este filtro.</div>
+                            </div>
+                        ) : (
+                            filtered.map(op => {
+                                const statusKey = op.status?.toLowerCase() || 'negociacao'
+                                const status = STATUS_CONFIG[statusKey] || STATUS_CONFIG.negociacao
+                                const totalCost = op.containers?.reduce((a, c) => a + (c.final_total_cost || 0), 0) || 0
+                                const totalCif = op.containers?.reduce((a, c) => a + (c.total_cif || 0), 0) || 0
+                                const supplier = op.containers?.[0]?.supplier || '—'
+                                const isExpanded = expandedId === op.id
+                                const totalItems = op.containers?.reduce((a, c) => a + (c.items?.length || 0), 0) || 0
+                                const totalQty = op.containers?.reduce((a, c) => a + (c.items?.reduce((s, i) => s + (i.quantity || 0), 0) || 0), 0) || 0
+
+                                return (
+                                    <div key={op.id} className="group">
+                                        {/* Main Row — exact replica of ProposalOne grid-cols-12 */}
+                                        <div
+                                            className="grid grid-cols-12 items-center px-6 py-3 cursor-pointer transition-colors"
+                                            style={{
+                                                borderBottom: '1px solid #e2e8f0',
+                                                background: isExpanded ? '#f8fafc' : 'transparent',
+                                            }}
+                                            onClick={() => setExpandedId(isExpanded ? null : op.id)}
+                                            onMouseEnter={(e) => { if (!isExpanded) e.currentTarget.style.background = '#f8fafc' }}
+                                            onMouseLeave={(e) => { if (!isExpanded) e.currentTarget.style.background = 'transparent' }}
+                                        >
+                                            <div className="col-span-4 flex items-center gap-3">
+                                                <span className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
+                                                    {op.id.toString().padStart(3, '0')}
+                                                </span>
+                                                <div>
+                                                    <div className="text-[13px] font-medium" style={{ color: '#0f172a' }}>
+                                                        {op.name}
+                                                    </div>
+                                                    <div className="text-[11px]" style={{ color: '#94a3b8' }}>
+                                                        {op.description}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="col-span-2">
+                                                <div className="flex items-center gap-2">
+                                                    <div className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
+                                                    <span className="text-[11px] font-medium" style={{ color: '#64748b' }}>
+                                                        {status.label}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="col-span-2 text-right">
+                                                <span className="text-[13px] font-mono font-semibold" style={{ color: '#0f172a' }}>
+                                                    {fmt(totalCost)}
+                                                </span>
+                                            </div>
+                                            <div className="col-span-1 text-right">
+                                                <span className="text-[12px] font-mono" style={{ color: '#94a3b8' }}>
+                                                    {(op.exchange_rate || 0).toFixed(2)}
+                                                </span>
+                                            </div>
+                                            <div className="col-span-2 text-right">
+                                                <span className="text-[12px] truncate block" style={{ color: '#64748b' }}>
+                                                    {supplier}
+                                                </span>
+                                            </div>
+                                            <div className="col-span-1 text-right">
+                                                <span className="text-[11px] font-mono" style={{ color: '#94a3b8' }}>
+                                                    {new Date(op.updated_at).toLocaleDateString('pt-BR').slice(0, 5)}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {/* Expanded Detail Panel — exact replica of ProposalOne */}
+                                        {isExpanded && (
+                                            <div className="px-6 py-5 grid grid-cols-12 gap-6" style={{ background: '#ffffff', borderBottom: '1px solid #e2e8f0' }}>
+                                                {/* Left: Financial Breakdown */}
+                                                <div className="col-span-5">
+                                                    <h4 className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: '#94a3b8' }}>
+                                                        Breakdown Financeiro
+                                                    </h4>
+                                                    <div className="space-y-2">
+                                                        {[
+                                                            { label: 'Valor Produtos (USD)', value: fmtUsd(op.containers?.reduce((a, c) => a + (c.total_products_value || 0), 0) || 0) },
+                                                            { label: 'CIF (BRL)', value: fmt(totalCif) },
+                                                            { label: 'Impostos DI', value: fmt(op.containers?.reduce((a, c) => a + (c.total_di_taxes || 0), 0) || 0) },
+                                                            { label: 'Handling/Armazenagem', value: fmt(op.containers?.reduce((a, c) => a + (c.total_handling || 0), 0) || 0) },
+                                                            { label: 'Custo Final', value: fmt(totalCost), highlight: true },
+                                                        ].map((row) => (
+                                                            <div key={row.label} className="flex justify-between items-center py-1">
+                                                                <span className="text-[11px]" style={{ color: '#64748b' }}>{row.label}</span>
+                                                                <span className={`text-[12px] font-mono ${row.highlight ? 'font-bold' : ''}`}
+                                                                    style={{ color: row.highlight ? '#0f172a' : '#475569' }}>
+                                                                    {row.value}
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                {/* Center: Tax Breakdown */}
+                                                <div className="col-span-4">
+                                                    <h4 className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: '#94a3b8' }}>
+                                                        Impostos
+                                                    </h4>
+                                                    <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                                                        {[
+                                                            { label: 'II', value: op.containers?.reduce((a, c) => a + (c.total_ii || 0), 0) || 0 },
+                                                            { label: 'IPI', value: op.containers?.reduce((a, c) => a + (c.total_ipi || 0), 0) || 0 },
+                                                            { label: 'PIS', value: op.containers?.reduce((a, c) => a + (c.total_pis || 0), 0) || 0 },
+                                                            { label: 'COFINS', value: op.containers?.reduce((a, c) => a + (c.total_cofins || 0), 0) || 0 },
+                                                        ].map((tax) => (
+                                                            <div key={tax.label} className="flex justify-between items-center">
+                                                                <span className="text-[10px] font-mono font-semibold" style={{ color: '#94a3b8' }}>{tax.label}</span>
+                                                                <span className="text-[11px] font-mono" style={{ color: '#475569' }}>{fmt(tax.value)}</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                {/* Right: Quick Stats */}
+                                                <div className="col-span-3">
+                                                    <h4 className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: '#94a3b8' }}>
+                                                        Resumo
+                                                    </h4>
+                                                    <div className="space-y-3">
+                                                        <div>
+                                                            <div className="text-[10px]" style={{ color: '#94a3b8' }}>Containers</div>
+                                                            <div className="text-[18px] font-bold font-mono" style={{ color: '#0f172a' }}>{op.containers?.length || 0}</div>
+                                                        </div>
+                                                        <div>
+                                                            <div className="text-[10px]" style={{ color: '#94a3b8' }}>SKUs / Qty Total</div>
+                                                            <div className="text-[14px] font-mono" style={{ color: '#334155' }}>{totalItems} SKU · {totalQty.toLocaleString('pt-BR')} un</div>
+                                                        </div>
+                                                    </div>
+                                                    <Link
+                                                        href={`/purchases/planning?operationId=${op.id}`}
+                                                        className="mt-4 w-full h-8 text-[11px] font-semibold rounded-md border transition-colors flex items-center justify-center"
+                                                        style={{ borderColor: '#cbd5e1', color: '#64748b', background: 'transparent' }}
+                                                        onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#94a3b8'; e.currentTarget.style.color = '#0f172a' }}
+                                                        onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#cbd5e1'; e.currentTarget.style.color = '#64748b' }}
+                                                    >
+                                                        Abrir Detalhes →
+                                                    </Link>
+                                                    <button
+                                                        onClick={() => setEditingOperation(op)}
+                                                        className="mt-2 w-full h-8 text-[11px] font-semibold rounded-md border border-slate-200 text-slate-500 bg-white hover:border-slate-300 hover:text-slate-700 transition-colors flex items-center justify-center gap-1.5"
+                                                    >
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                                                        Editar Operação
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                )
+                            })
+                        )}
+                    </div>
+                </div>
             </div>
+
+            <CreateOperationDialog 
+                open={isCreateModalOpen} 
+                onOpenChange={setIsCreateModalOpen} 
+            />
+
+            <EditOperationDialog
+                open={!!editingOperation}
+                onOpenChange={(isOpen: boolean) => {
+                    if (!isOpen) setEditingOperation(null)
+                }}
+                operation={editingOperation}
+                onSuccess={() => onRefresh()}
+                onDeleted={(id: number) => {
+                    setDeletedIds(prev => new Set([...prev, id]))
+                }}
+            />
         </div>
-    );
+    )
 }

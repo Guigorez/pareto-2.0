@@ -46,6 +46,7 @@ class ImportOperationBase(SQLModel):
     container_type: Optional[str] = Field(default="40_hc", description="Type of container: 20_dry, 40_hc, lcl, etc.")
     status: str = Field(default="planning", description="planning, active, completed, archived")
     calculation_mode: str = Field(default="premissas", description="premissas or preco_definitivo")
+    extra_cost: float = Field(default=0.0, description="Custo Extra Global (BRL)")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -142,6 +143,7 @@ class PurchaseOrder(PurchaseOrderBase, table=True):
 # --- Purchase Item (Product Line) ---
 class PurchaseItemBase(SQLModel):
     # Basic Info
+    company_id: int = Field(default=1, index=True)
     product_name: str = Field(description="PRODUCT")
     photo_url: Optional[str] = Field(default=None, description="PHOTO")
     ncm_code: str = Field(description="NCM")
@@ -266,12 +268,42 @@ class PurchaseItemBase(SQLModel):
 
     # order_id moved to table class
 
+    # Voltage Variant System
+    voltage_mode: str = Field(default="single", description="single or dual")
+    voltage: Optional[str] = Field(default=None, description="127V, 220V, BIVOLT (for single mode)")
+
 class PurchaseItem(PurchaseItemBase, table=True):
     __tablename__ = "purchase_item"
     id: Optional[int] = Field(default=None, primary_key=True)
     order_id: Optional[int] = Field(default=None, foreign_key="purchase_order.id")
     
     order: Optional[PurchaseOrder] = Relationship(back_populates="items")
+    variants: List["PurchaseItemVariant"] = Relationship(back_populates="item")
+
+
+# --- Purchase Item Voltage Variant ---
+class PurchaseItemVariantBase(SQLModel):
+    voltage: str = Field(description="127V, 220V")
+    quantity: int = Field(default=0, description="Quantity for this voltage")
+    fob_unit_price: float = Field(default=0.0, description="FOB unit price (USD)")
+    selling_price: float = Field(default=0.0, description="Selling price (BRL)")
+
+class PurchaseItemVariant(PurchaseItemVariantBase, table=True):
+    __tablename__ = "purchase_item_variant"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    item_id: Optional[int] = Field(default=None, foreign_key="purchase_item.id")
+    
+    # Calculated Fields for Variant
+    unit_import_cost: float = Field(default=0.0, description="Unit Import Cost (BRL)")
+    unit_final_cost: float = Field(default=0.0, description="Unit Final Cost (BRL)")
+    
+    margin_contribution: float = Field(default=0.0, description="MC")
+    margin_contribution_percent: float = Field(default=0.0, description="% MC")
+    margin_net: float = Field(default=0.0, description="MC NETO")
+    margin_net_percent: float = Field(default=0.0, description="% MC NETO")
+    
+    item: Optional[PurchaseItem] = Relationship(back_populates="variants")
+
 
 # Update ImportOperation to have containers relationship if not already there
 # Wait, ImportOperation is defined earlier. I need to make sure I don't break order.

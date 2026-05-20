@@ -40,6 +40,16 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
         </TableRow>
     );
 
+    const SectionHeader = ({ title }: { title: string }) => (
+        <TableRow className="bg-slate-50 border-y border-slate-200 hover:bg-slate-50">
+            <TableCell colSpan={2} className="py-2 px-3">
+                <span className="text-[10px] font-bold tracking-widest uppercase text-slate-400">
+                    {title}
+                </span>
+            </TableCell>
+        </TableRow>
+    );
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0">
@@ -53,6 +63,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
                 <div className="p-6 pt-2">
                     <Table>
                         <TableBody>
+                            <SectionHeader title="Informações Básicas" />
                             <DataRow label="01. PRODUCT" value={item.product_name} highlight />
                             <DataRow label="02. PHOTO" value={item.photo_url ? "Sim" : "Não"} />
                             <DataRow label="03. NCM" value={item.ncm_code} />
@@ -80,11 +91,13 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
                             <DataRow label="25. TTL N.W." value={item.total_net_weight} type="number" />
                             <DataRow label="26. TTL G.W." value={item.total_gross_weight} type="number" />
                             <DataRow label="27. % TTL N.W." value={item.net_weight_percent} type="percent" />
+                            <SectionHeader title="Pagamento" />
                             <DataRow label="28. PYMT EXW" value={item.payment_exw} type="usd" />
                             <DataRow label="29. PYMT EST" value={item.payment_est} type="usd" />
                             <DataRow label="30. PYMT 100% USD" value={item.payment_100_usd} type="usd" />
                             <DataRow label="31. TTL PYMT" value={item.total_payment} type="brl" highlight />
                             <DataRow label="32. % PYMT" value={item.payment_percent} type="percent" />
+                            <SectionHeader title="Declaração de Importação" />
                             <DataRow label="33. FREIGHT" value={item.freight_cost} type="brl" />
                             <DataRow label="34. FREIGHT DI" value={item.freight_di} type="brl" />
                             <DataRow label="35. THC" value={item.thc_cost} type="brl" />
@@ -102,6 +115,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
                             <DataRow label="47. COFINS" value={item.cofins_value} type="brl" />
                             <DataRow label="48. SISCOMEX" value={item.siscomex_value} type="brl" />
                             <DataRow label="49. DI TAXES" value={item.di_taxes_value} type="brl" highlight />
+                            <SectionHeader title="Nacionalização" />
                             <DataRow label="50. BRAZIL MAN" value={item.handling_cost} type="brl" />
                             <DataRow label="51. ENTER INVOICE" value={item.enter_invoice} type="brl" />
                             <DataRow label="52. PRODUCTS VALUE" value={item.products_value_brl} type="brl" />
@@ -109,12 +123,15 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
                             <DataRow label="54. % ENTER INVOICE" value={item.enter_invoice_percent} type="percent" />
                             <DataRow label="55. COACHING" value={item.coaching_cost} type="brl" />
                             <DataRow label="56. TTL IMPORT COST" value={item.total_import_cost} type="brl" highlight />
+                            <SectionHeader title="Custos Extras" />
                             <DataRow label="57. INLAND COST" value={item.inland_cost} type="brl" />
                             <DataRow label="58. FCA COST" value={item.fca_cost} type="brl" />
                             <DataRow label="59. EXTRA COST" value={item.extra_cost} type="brl" />
                             <DataRow label="60. TTL EXTRA COST" value={item.total_extra_cost} type="brl" />
+                            <SectionHeader title="Custo da Importação" />
                             <DataRow label="61. REAL TTL IMPORT COST" value={item.real_total_import_cost} type="brl" />
                             <DataRow label="62. FINAL TTL COST" value={item.final_total_cost} type="brl" highlight />
+                            <SectionHeader title="Pesquisa de Venda" />
                             <DataRow label="63. SALE PRICE" value={item.sale_price} type="brl" />
                             <DataRow label="64. OUR PRICE" value={item.our_price} type="brl" />
                             <DataRow label="65. ML LINK 1" value={item.ml_link_1} />
@@ -122,6 +139,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
                             <DataRow label="67. ML LINK 3" value={item.ml_link_3} />
                             <DataRow label="68. ML PRICE (COMP.)" value={item.market_price_comp} type="brl" />
                             <DataRow label="69. UNIT COST IMPORT" value={item.unit_import_cost} type="brl" />
+                            <SectionHeader title="Custo de Venda" />
                             <DataRow label="70. DIFAL VENDA" value={item.difal_venda_cost} type="brl" />
                             <DataRow label="71. ICMS VENDA" value={item.icms_venda_cost} type="brl" />
                             <DataRow label="72. PIS/COFINS VENDA" value={item.pis_cofins_venda_cost} type="brl" />
@@ -136,6 +154,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
                             <DataRow label="81. PIS/COFINS ACRE" value={item.pis_cofins_acre_cost} type="brl" />
                             <DataRow label="82. PIS/COFINS Venda Shopee" value={item.pis_cofins_shopee_cost} type="brl" />
                             <DataRow label="83. Frete Interno" value={item.inland_freight_cost} type="brl" />
+                            <SectionHeader title="Viabilidade" />
                             <DataRow label="84. IPI ACRE" value={item.ipi_acre_cost} type="brl" />
                             <DataRow label="85. MC NETO" value={item.margin_net} type="brl" highlight />
                             <DataRow label="86. % MC NETO" value={item.margin_net_percent} type="percent" highlight />

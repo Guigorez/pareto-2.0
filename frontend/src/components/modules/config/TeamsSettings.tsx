@@ -14,7 +14,7 @@ const MOCK_TEAMS = [
     id: 't1',
     name: 'Time de Vendas B2B',
     description: 'Responsável por contas enterprise e fechamento de grandes parcerias. Quota: R$1.2M/trimestre.',
-    manager: { name: 'Luciana Alves', initials: 'LA', color: 'bg-indigo-100 text-indigo-700' },
+    manager: { name: 'Luciana Alves', initials: 'LA', color: 'bg-slate-100 text-slate-700' },
     status: { label: 'Ativo', variant: 'success' },
     membersCount: 6,
     memberInitials: ['LA', 'JS', 'MR', 'PF', 'CB'],

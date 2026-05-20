@@ -116,13 +116,10 @@ def get_sales_dashboard(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    exclude_air_fryer: bool = Query(False),
     session: Session = Depends(get_tenant_db_sync),
 ):
-
     """
     Retorna KPIs e métricas do Dashboard de Vendas com DADOS REAIS.
-    Usa Polars + ConnectorX para leitura ultra-rápida do ERP.
     Se datas não fornecidas, assume últimos 30 dias.
     """
     if not end_date:
@@ -131,12 +128,10 @@ def get_sales_dashboard(
         start_date = end_date
 
     series_start = end_date - timedelta(days=6)
-
-    
     company_id = request.state.company["id"]
-    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
 
     try:
+        # 1. Fetch Sales within period
         sales_data = AnalyticsService.get_sales_by_period(
             session, start_date, end_date, company_id
         )
@@ -144,60 +139,26 @@ def get_sales_dashboard(
             session, series_start, end_date, company_id
         )
 
-        if apply_exclusion:
-            def _filtered_sales(rows: List[Sale]) -> list[SimpleNamespace]:
-                clean_rows: list[SimpleNamespace] = []
-                for sale in rows:
-                    items = filter_items_excluding_products(parse_items(sale.items))
-                    if not items:
-                        continue
-                    total_value = 0.0
-                    total_cost = 0.0
-                    for item in items:
-                        qty = float(item.get("quantity") or 0)
-                        line_total = float(item.get("total") or 0)
-                        if line_total == 0:
-                            line_total = float(item.get("price") or 0) * qty
-                        unit_cost = float(item.get("cost_price") or item.get("cost") or 0)
-                        total_value += line_total
-                        total_cost += unit_cost * qty
-                    clean_rows.append(
-                        SimpleNamespace(
-                            id=sale.id,
-                            issue_date=sale.issue_date,
-                            total_value=float(total_value),
-                            total_cost=float(total_cost),
-                            items_count=len(items),
-                            items=json.dumps(items),
-                            channel=sale.channel,
-                            status=sale.status,
-                            uf=sale.uf,
-                            city=sale.city,
-                            gender=sale.gender,
-                            freight_value=sale.freight_value,
-                            real_freight=sale.real_freight,
-                            real_ads_cost=sale.real_ads_cost,
-                        )
-                    )
-                return clean_rows
-
-            sales_data = _filtered_sales(sales_data)
-            series_sales_data = _filtered_sales(series_sales_data)
-
         inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
+        
+        # 2. KPIs Series (for charts)
         kpi_series = SalesAnalyticsService.build_kpi_series(
             series_sales_data, series_start, end_date, inventory_costs=inv_costs
         )
+        
+        # 3. Top Products and Totals (no limit filter)
         top_products_data, total_rev_items, total_cost_items = AnalyticsService.get_top_products_v2(
             session=session,
             start_date=start_date,
             end_date=end_date,
             company_id=company_id,
-            top_n=10,
-            exclude_air_fryer=apply_exclusion,
+            top_n=1000,
+            exclude_air_fryer=False,
         )
 
         top_products_dicts = [p.model_dump() for p in top_products_data]
+        
+        # 4. Final Aggregation
         result = SalesAnalyticsService.get_dashboard_metrics(
             sales_data,
             top_products_dicts,

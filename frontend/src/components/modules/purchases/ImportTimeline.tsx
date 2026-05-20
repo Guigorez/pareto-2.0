@@ -22,7 +22,7 @@ const TIMELINE_STEPS = [
 
 interface Props {
     operation: ImportOperation;
-    onDataChanged?: () => void;
+    onDataChanged?: (silent?: boolean) => void;
 }
 
 export function ImportTimeline({ operation, onDataChanged }: Props) {
@@ -59,7 +59,7 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
             await updateOperation(operation.id, payload);
             toast.success('Progresso atualizado');
             setEditingDateStep(null);
-            onDataChanged?.();
+            onDataChanged?.(true);
         } catch (error) {
             console.error('Erro ao atualizar data', error);
             toast.error('Erro ao salvar a data');

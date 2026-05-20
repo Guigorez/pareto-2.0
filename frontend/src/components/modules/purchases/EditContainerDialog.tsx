@@ -14,7 +14,7 @@ interface Props {
     order: PurchaseOrder;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    onSuccess: () => void;
+    onSuccess: (silent?: boolean) => void;
 }
 
 export function EditContainerDialog({ order, open, onOpenChange, onSuccess }: Props) {
@@ -43,7 +43,7 @@ export function EditContainerDialog({ order, open, onOpenChange, onSuccess }: Pr
                 supplier
             });
             toast.success('Contêiner atualizado!');
-            onSuccess();
+             onSuccess(true);
             onOpenChange(false);
         } catch (error) {
             console.error(error);

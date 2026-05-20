@@ -156,7 +156,7 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
             await updateOperation(operation.id, updatePayload);
             toast.success('Datas do Calendário salvas com sucesso');
             setIsBulkEditing(false);
-            onDataChanged?.();
+            onDataChanged?.(true);
         } catch (error) {
             toast.error('Erro ao salvar datas do calendário');
         } finally {

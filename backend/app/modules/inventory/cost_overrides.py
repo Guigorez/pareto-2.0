@@ -129,7 +129,14 @@ COST_OVERRIDES = {
     "5017": 100.50,
     "5018": 71.70,
     "5019": 71.70,
+    # Evans Overrides (AnimoShop Dev)
+    "107001": 879.01,  # CORTADORA DE GRAMA EVANS - PE21N170S
+    "107002": 970.65,  # CORTADORA DE GRAMA EVANS - PE21N170RH
+    "107003": 277.26,  # BOMBA PRESSURIZADA EVANS - BP200W-A
+    "107004": 353.77,  # BOMBA PRESSURIZADORA EVANS - BP400W-A
+    "107005": 252.78,  # BOMBA D'ÁGUA EVANS - BP1ME025
 }
+
 
 def get_cost_for_sku(sku: str, fallback_cost: float = 0.0) -> float:
     """

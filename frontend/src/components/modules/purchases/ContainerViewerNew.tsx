@@ -66,9 +66,29 @@ export function ContainerViewer({ container, onClick }: Props) {
     const items = container?.items || [];
     const totalCbm = items.reduce((acc, i) => acc + (i.total_cbm || 0), 0);
     const purchaseConfigs = usePurchaseConfigs()
-    const containerCapacity = purchaseConfigs.cbm_40hc; // default 40'HC from settings
-    const occupancyRaw = totalCbm > 0 ? (totalCbm / containerCapacity) * 100 : 0;
+    const singleCapacity = purchaseConfigs.cbm_40hc; // default 40'HC from settings
+
+    const isVisaoGeral = container?.id === -1;
+    const realContainerCount = isVisaoGeral
+        ? Math.max(new Set(items.filter(i => i.order_id).map(i => i.order_id)).size, 1)
+        : 1;
+    const effectiveCapacity = singleCapacity * realContainerCount;
+    const occupancyRaw = totalCbm > 0 ? (totalCbm / effectiveCapacity) * 100 : 0;
     const occupancy = Math.min(100, occupancyRaw);
+
+    // Group items for visual blocks
+    const normalizeName = (name: string) => {
+        return name.replace(/\s*[-/()]*\s*(110|127|220|240|Bivolt)\s*v?/i, '').trim();
+    };
+
+    const groupedItems = Object.values(items.reduce((acc, item) => {
+        const baseName = normalizeName(item.product_name);
+        if (!acc[baseName]) {
+            acc[baseName] = { ...item, product_name: baseName, total_cbm: 0 };
+        }
+        acc[baseName].total_cbm = (acc[baseName].total_cbm || 0) + (item.total_cbm || 0);
+        return acc;
+    }, {} as Record<string, PurchaseItem>));
 
     // Corrugated wall pattern
     const containerWallStyle = {
@@ -124,7 +144,10 @@ export function ContainerViewer({ container, onClick }: Props) {
                             {container?.name || 'Selecione um contêiner'}
                         </h3>
                         <p className="text-[11px] text-slate-400">
-                            40&apos; High Cube • {items.length} produto{items.length !== 1 ? 's' : ''}
+                            {isVisaoGeral
+                                ? `${realContainerCount} container${realContainerCount !== 1 ? 's' : ''} • ${items.length} produto${items.length !== 1 ? 's' : ''}`
+                                : `40' High Cube • ${items.length} produto${items.length !== 1 ? 's' : ''}`
+                            }
                         </p>
                     </div>
                 </div>
@@ -156,17 +179,19 @@ export function ContainerViewer({ container, onClick }: Props) {
 
                     {/* Container type label */}
                     <div className="absolute top-2 right-3 z-10">
-                        <span className="text-[9px] font-mono font-bold text-slate-400 tracking-wider">40&apos; HIGH CUBE</span>
+                        <span className="text-[9px] font-mono font-bold text-slate-400 tracking-wider">
+                            {isVisaoGeral ? `${realContainerCount}× 40' HC` : "40' HIGH CUBE"}
+                        </span>
                     </div>
 
                     {/* Product blocks — Row layout for clean vertical columns */}
                     <div className="absolute inset-0 px-2 pt-7 pb-2.5 flex flex-row items-end gap-1 overflow-hidden">
-                        {items.length > 0 ? (
-                            items.map((item) => (
+                        {groupedItems.length > 0 ? (
+                            groupedItems.map((item, idx) => (
                                 <ProductBlock
-                                    key={item.id}
+                                    key={item.id || `grouped-${idx}`}
                                     item={item}
-                                    containerCapacity={containerCapacity}
+                                    containerCapacity={effectiveCapacity}
                                 />
                             ))
                         ) : (

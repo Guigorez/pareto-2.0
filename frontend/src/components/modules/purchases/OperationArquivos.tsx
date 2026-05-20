@@ -26,7 +26,7 @@ const DOC_TYPES = [
 ];
 
 const colorMap: Record<string, { bg: string; border: string; text: string; icon: string }> = {
-    blue: { bg: 'bg-blue-50/50', border: 'border-blue-100', text: 'text-blue-700', icon: 'text-blue-500' },
+    blue: { bg: 'bg-slate-50/50', border: 'border-slate-100', text: 'text-slate-700', icon: 'text-slate-500' },
     amber: { bg: 'bg-amber-50/50', border: 'border-amber-100', text: 'text-amber-700', icon: 'text-amber-500' },
     emerald: { bg: 'bg-emerald-50/50', border: 'border-emerald-100', text: 'text-emerald-700', icon: 'text-emerald-500' },
 };
@@ -85,7 +85,7 @@ export function OperationArquivos({ operationId, operationName }: Props) {
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[300px]">
-                <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
             </div>
         );
     }
@@ -171,7 +171,7 @@ function DocCard({
                 {/* Upload Zone */}
                 <div
                     className={`border-2 border-dashed rounded-xl p-4 text-center transition-all cursor-pointer ${isDragOver
-                            ? 'border-blue-400 bg-blue-50'
+                            ? 'border-slate-400 bg-slate-50'
                             : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                         }`}
                     onClick={() => fileRef.current?.click()}
@@ -187,7 +187,7 @@ function DocCard({
                         onChange={(e) => onUpload(e.target.files)}
                     />
                     {isUploading ? (
-                        <Loader2 className="w-5 h-5 animate-spin text-blue-500 mx-auto" />
+                        <Loader2 className="w-5 h-5 animate-spin text-slate-400 mx-auto" />
                     ) : (
                         <>
                             <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1" />
@@ -207,7 +207,7 @@ function DocCard({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-6 w-6 text-slate-400 hover:text-blue-600"
+                                className="h-6 w-6 text-slate-400 hover:text-slate-900"
                                 onClick={() => onDownload(doc)}
                             >
                                 <Download className="w-3 h-3" />

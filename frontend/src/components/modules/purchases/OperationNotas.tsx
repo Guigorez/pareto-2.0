@@ -7,6 +7,16 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Trash2, Send, Loader2, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface UserItem {
     id: string;
@@ -25,6 +35,9 @@ export function OperationNotas({ operationId }: { operationId: number }) {
     const [users, setUsers] = useState<UserItem[]>([]);
     const [mentionSearch, setMentionSearch] = useState<string | null>(null);
     const [mentionCursor, setMentionCursor] = useState<{ start: number, end: number } | null>(null);
+    const [noteToDelete, setNoteToDelete] = useState<number | null>(null);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
     const inputRef = useRef<HTMLTextAreaElement>(null);
 
     useEffect(() => {
@@ -48,14 +61,24 @@ export function OperationNotas({ operationId }: { operationId: number }) {
         }
     }
 
-    const handleDelete = async (noteId: number) => {
-        if (!confirm('Tem certeza que deseja deletar esta nota?')) return;
+    const handleDeleteClick = (noteId: number) => {
+        setNoteToDelete(noteId);
+        setIsDeleteDialogOpen(true);
+    };
+
+    const confirmDelete = async () => {
+        if (noteToDelete === null) return;
+        setIsDeleting(true);
         try {
-            await deleteOperationNote(operationId, noteId);
-            setNotes(notes.filter(n => n.id !== noteId));
+            await deleteOperationNote(operationId, noteToDelete);
+            setNotes(notes.filter(n => n.id !== noteToDelete));
             toast.success('Nota deletada com sucesso.');
         } catch (e) {
             toast.error('Erro ao deletar nota.');
+        } finally {
+            setIsDeleting(false);
+            setIsDeleteDialogOpen(false);
+            setNoteToDelete(null);
         }
     }
 
@@ -151,7 +174,7 @@ export function OperationNotas({ operationId }: { operationId: number }) {
                                         </div>
                                         {String(note.author_id) === String(currentUser?.id) && (
                                             <button
-                                                onClick={() => handleDelete(note.id)}
+                                                onClick={() => handleDeleteClick(note.id)}
                                                 className="text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                                             >
                                                 <Trash2 className="w-4 h-4" />
@@ -192,18 +215,49 @@ export function OperationNotas({ operationId }: { operationId: number }) {
                         value={inputValue}
                         onChange={handleInputChange}
                         placeholder="Escreva uma nota ou @mencione alguém..."
-                        className="w-full pl-4 pr-12 py-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[80px] resize-none"
+                        className="w-full pl-4 pr-12 py-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 min-h-[80px] resize-none"
                     />
                     <Button
                         size="sm"
                         onClick={handleSubmit}
                         disabled={!inputValue.trim() || isSubmitting}
-                        className="absolute right-2 bottom-2 h-8 w-8 rounded-lg p-0 bg-blue-600 hover:bg-blue-700"
+                        className="absolute right-2 bottom-2 h-8 w-8 rounded-lg p-0 bg-slate-900 hover:bg-slate-800"
                     >
                         {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <Send className="w-4 h-4 text-white" />}
                     </Button>
                 </div>
             </div>
+
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogContent className="sm:max-w-[420px] border-slate-200 shadow-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2.5 text-slate-900">
+                            <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                                <Trash2 className="w-4 h-4 text-red-600" />
+                            </div>
+                            <span className="text-lg font-bold tracking-tight">Deletar Nota?</span>
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-sm text-slate-500 pt-2 leading-relaxed">
+                            Tem certeza que deseja deletar esta nota? Esta ação é permanente e a nota será removida para todos os usuários da operação.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-2 mt-4">
+                        <AlertDialogCancel className="rounded-lg border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold h-10 px-4">
+                            Cancelar
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={(e) => {
+                                e.preventDefault();
+                                confirmDelete();
+                            }}
+                            disabled={isDeleting}
+                            className="bg-red-600 text-white hover:bg-red-700 rounded-lg font-bold h-10 px-6 transition-colors shadow-md shadow-red-100"
+                        >
+                            {isDeleting ? "Deletando..." : "Sim, Deletar"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }

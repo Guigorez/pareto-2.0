@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
     Dialog,
@@ -13,17 +13,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createOperation } from '@/api/purchase';
 import { toast } from 'sonner';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, Plus, Check, ChevronDown } from 'lucide-react';
+import { cn } from "@/lib/utils";
 
 interface CreateOperationDialogProps {
     open: boolean;
@@ -49,6 +43,21 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
     const [name, setName] = useState('');
     const [containerType, setContainerType] = useState('40_hc');
     const [description, setDescription] = useState('');
+
+    // Dropdown state
+    const [openContainerDropdown, setOpenContainerDropdown] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!openContainerDropdown) return;
+        const handler = (e: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+                setOpenContainerDropdown(false);
+            }
+        };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, [openContainerDropdown]);
 
     const handleCreate = async () => {
         if (!name.trim()) {
@@ -85,17 +94,21 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[500px]">
-                <DialogHeader>
-                    <DialogTitle className="text-xl font-bold text-slate-900">Nova Operação de Importação</DialogTitle>
-                    <DialogDescription>
-                        Preencha os dados básicos para iniciar o planejamento da sua importação.
+            <DialogContent className="sm:max-w-[460px] p-0 rounded-lg border-slate-200 shadow-xl overflow-hidden bg-white">
+                <div className="px-6 pt-6 pb-4">
+                    <DialogTitle className="text-[14px] font-bold tracking-tight text-slate-900">
+                        Nova Operação de Importação
+                    </DialogTitle>
+                    <DialogDescription className="text-[11px] text-slate-400 mt-1">
+                        Preencha os dados para iniciar o planejamento.
                     </DialogDescription>
-                </DialogHeader>
+                </div>
 
-                <div className="grid gap-6 py-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="name" className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+                <div className="border-t border-slate-100" />
+
+                <div className="px-6 py-5 space-y-5">
+                    <div>
+                        <Label htmlFor="name" className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">
                             Nome da Operação *
                         </Label>
                         <Input
@@ -103,68 +116,92 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                             placeholder="Ex: Operação Verão 2025"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            className="bg-slate-50 border-slate-200"
+                            className="w-full h-9 px-3 text-[12px] rounded-lg border border-slate-200 outline-none focus-visible:ring-4 focus-visible:ring-slate-50 focus-visible:border-slate-400 bg-white transition-all shadow-none placeholder:text-slate-300"
                         />
                     </div>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="container-type" className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-                            Tipo de Container *
+                    <div ref={containerRef} className="relative">
+                        <Label htmlFor="container-type" className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">
+                            Container *
                         </Label>
-                        <Select value={containerType} onValueChange={setContainerType}>
-                            <SelectTrigger className="bg-slate-50 border-slate-200">
-                                <SelectValue placeholder="Selecione o tipo" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {CONTAINER_TYPES.map((type) => (
-                                    <SelectItem key={type.id} value={type.id}>
-                                        {type.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <button
+                            type="button"
+                            onClick={() => setOpenContainerDropdown(!openContainerDropdown)}
+                            className={cn(
+                                "flex items-center justify-between w-full h-9 px-3 text-[12px] rounded-lg border border-slate-200 bg-white text-slate-700 transition-all shadow-none outline-none",
+                                openContainerDropdown ? "ring-4 ring-slate-50 border-slate-400" : "focus:border-slate-400 focus:ring-4 focus:ring-slate-50"
+                            )}
+                        >
+                            <span className={!containerType ? "text-slate-500" : ""}>
+                                {containerType ? CONTAINER_TYPES.find(t => t.id === containerType)?.label : "Selecione o tipo"}
+                            </span>
+                            <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", openContainerDropdown && "rotate-180")} />
+                        </button>
+
+                        {openContainerDropdown && (
+                            <div className="absolute left-0 top-full z-[100] mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg animate-in fade-in-0 zoom-in-95">
+                                <div className="max-h-[200px] overflow-y-auto p-1 scrollbar-thin">
+                                    {CONTAINER_TYPES.map((type) => (
+                                        <button
+                                            key={type.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setContainerType(type.id)
+                                                setOpenContainerDropdown(false)
+                                            }}
+                                            className="flex w-full items-center justify-between rounded-md px-2 py-2 text-[12px] text-slate-700 hover:bg-slate-50 transition-colors"
+                                        >
+                                            {type.label}
+                                            {type.id === containerType && <Check className="h-4 w-4 text-slate-900" />}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="description" className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-                            Descrição (opcional)
+                    <div>
+                        <Label htmlFor="description" className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">
+                            Descrição
                         </Label>
                         <Textarea
                             id="description"
                             placeholder="Notas sobre a operação..."
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
-                            className="bg-slate-50 border-slate-200 min-h-[100px]"
+                            className="w-full h-16 p-3 text-[12px] rounded-lg border border-slate-200 outline-none focus-visible:ring-4 focus-visible:ring-slate-50 focus-visible:border-slate-400 bg-white resize-none transition-all shadow-none placeholder:text-slate-300"
                         />
                     </div>
                 </div>
 
-                <DialogFooter className="gap-3 sm:gap-0">
+                <div className="border-t border-slate-100" />
+                <div className="flex items-center justify-end gap-3 px-6 py-4">
                     <Button
                         variant="ghost"
                         onClick={() => onOpenChange(false)}
                         disabled={loading}
+                        className="text-[11px] font-medium text-slate-400 hover:text-slate-700 hover:bg-transparent transition-colors px-0 h-auto"
                     >
                         Cancelar
                     </Button>
                     <Button
                         onClick={handleCreate}
                         disabled={loading}
-                        className="bg-blue-600 hover:bg-blue-700 text-white shadow-md"
+                        className="h-9 px-4 text-[11px] font-bold uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-lg hover:border-slate-400 hover:text-slate-900 hover:bg-white transition-all shadow-sm flex items-center gap-2"
                     >
                         {loading ? (
                             <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Criando...
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                                <span>Processando...</span>
                             </>
                         ) : (
                             <>
-                                <Plus className="mr-2 h-4 w-4" />
-                                Criar Operação
+                                <span className="text-[14px] leading-none">+</span>
+                                <span>Criar Operação</span>
                             </>
                         )}
                     </Button>
-                </DialogFooter>
+                </div>
             </DialogContent>
         </Dialog>
     );

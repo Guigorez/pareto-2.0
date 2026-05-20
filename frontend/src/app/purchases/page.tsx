@@ -11,7 +11,7 @@ export default function PurchasesPage() {
     });
 
     return (
-        <div className="container mx-auto py-6 min-h-screen">
+        <div className="bg-white w-full">
             <PurchasesExplorer 
                 operations={operations} 
                 isLoading={isLoading} 

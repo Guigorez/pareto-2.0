@@ -1,0 +1,19 @@
+{
+  "target_total": 415438.62840000005,
+  "data": {
+    "ii_value": 18696.8,
+    "ipi_value": 9632.12,
+    "pis_value": 2188.05,
+    "cofins_value": 10054.56,
+    "siscomex_value": 377.9,
+    "produtos_pi": 91714.85,
+    "produtos_mold": 204386.78,
+    "frete_gnh_value": 12480.24,
+    "icms_value": 3930.92,
+    "afrmm_value": 1492.66,
+    "armazenagem_dtc": 4176,
+    "honorarios_despacho": 1621,
+    "taxa_li": 53.53,
+    "transporte_value": 54633.21840000001
+  }
+}

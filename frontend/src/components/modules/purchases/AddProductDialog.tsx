@@ -19,7 +19,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { PurchaseItemCreate, createItem, fetchNcms, NcmTax, PurchaseOrder, createOrder } from "@/api/purchase";
+import { PurchaseItemCreate, PurchaseItemVariantCreate, createItem, fetchNcms, NcmTax, PurchaseOrder, createOrder, PurchaseItem, fetchProductCatalog } from "@/api/purchase";
 import {
     Select,
     SelectContent,
@@ -30,7 +30,7 @@ import {
 import { toast } from "sonner";
 import { OperationInput } from "./OperationDetail";
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
-import { Package, ArrowRight, Plus } from "lucide-react";
+import { Package, ArrowRight, Plus, Search, Check, Zap } from "lucide-react";
 
 interface AddProductDialogProps {
     container: PurchaseOrder;
@@ -52,6 +52,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [ncms, setNcms] = useState<NcmTax[]>([]);
+    const [productCatalog, setProductCatalog] = useState<PurchaseItem[]>([]);
+    const [showCatalog, setShowCatalog] = useState(false);
 
     const [showOverflow, setShowOverflow] = useState(false);
     const [overflowLoading, setOverflowLoading] = useState(false);
@@ -73,20 +75,60 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
         carton_net_weight: 0,
         carton_gross_weight: 0,
         sale_price: 0,
+        voltage_mode: "single",
+        voltage: undefined,
+    });
+
+    // Voltage variant state (for dual mode)
+    const [variant127, setVariant127] = useState<Partial<PurchaseItemVariantCreate>>({
+        voltage: "127V", quantity: 0, fob_unit_price: 0, selling_price: 0,
+    });
+    const [variant220, setVariant220] = useState<Partial<PurchaseItemVariantCreate>>({
+        voltage: "220V", quantity: 0, fob_unit_price: 0, selling_price: 0,
     });
 
     useEffect(() => {
         if (open) {
+            // Load NCMs
             fetchNcms()
                 .then(setNcms)
                 .catch(err => {
                     console.error("Failed to fetch NCMs", err);
-                    toast.error("Erro ao puxar lista de NCMs.", {
-                        description: "Fale com o administrador ou tente mais tarde."
-                    });
+                });
+
+            // Load Product Catalog
+            fetchProductCatalog()
+                .then(setProductCatalog)
+                .catch(err => {
+                    console.error("Failed to fetch Product Catalog", err);
                 });
         }
     }, [open]);
+
+    const handleSelectProduct = (item: PurchaseItem) => {
+        setFormData({
+            ...formData,
+            product_name: item.product_name,
+            photo_url: item.photo_url || "",
+            ncm_code: item.ncm_code,
+            description: item.description || "",
+            supplier: item.supplier || "",
+            quantity_per_carton: item.quantity_per_carton || 1,
+            carton_length: item.carton_length || 0,
+            carton_width: item.carton_width || 0,
+            carton_height: item.carton_height || 0,
+            carton_net_weight: item.carton_net_weight || 0,
+            carton_gross_weight: item.carton_gross_weight || 0,
+        });
+        setShowCatalog(false);
+        toast.info(`Produto "${item.product_name}" selecionado`, {
+            description: "Informações técnicas preenchidas automaticamente."
+        });
+    };
+
+    const filteredCatalog = productCatalog.filter(item => 
+        item.product_name.toLowerCase().includes((formData.product_name || "").toLowerCase())
+    );
 
     const getMaxCapacity = () => {
         const type = container.operation?.container_type;
@@ -170,6 +212,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
 
     const handleInitialSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (loading) return;
 
         const maxCapacity = getMaxCapacity();
         const currentCbm = container.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
@@ -188,15 +231,43 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
             return;
         }
 
-        await executeSaveItem(orderId, formData.quantity || 0);
+        setLoading(true);
+        try {
+            await executeSaveItem(orderId, formData.quantity || 0);
+            toast.success("Produto adicionado com sucesso!");
+            resetForm();
+            onSuccess();
+        } catch (error) {
+            console.error(error);
+            toast.error("Erro ao salvar produto");
+        } finally {
+            setLoading(false);
+        }
     };
 
     const executeSaveItem = async (targetContainerId: number, quantity: number) => {
+        const isDual = formData.voltage_mode === "dual";
+        const variants: PurchaseItemVariantCreate[] | undefined = isDual ? [
+            { voltage: "127V", quantity: variant127.quantity || 0, fob_unit_price: variant127.fob_unit_price || 0, selling_price: variant127.selling_price || 0 },
+            { voltage: "220V", quantity: variant220.quantity || 0, fob_unit_price: variant220.fob_unit_price || 0, selling_price: variant220.selling_price || 0 },
+        ] : undefined;
+
+        // For dual mode on overflow, scale variant quantities proportionally
+        const totalFormQty = formData.quantity || 0;
+        if (isDual && variants && quantity !== totalFormQty && totalFormQty > 0) {
+            const ratio = quantity / totalFormQty;
+            variants[0].quantity = Math.round((variant127.quantity || 0) * ratio);
+            variants[1].quantity = quantity - variants[0].quantity; // remainder goes to 220V
+        }
+
         await createItem(targetContainerId, {
             ...formData,
-            quantity,
+            quantity: isDual ? (variants![0].quantity + variants![1].quantity) : quantity,
             order_id: targetContainerId,
             unit_exw: formData.unit_fob,
+            voltage_mode: formData.voltage_mode || "single",
+            voltage: formData.voltage_mode === "single" ? formData.voltage : undefined,
+            variants,
         } as PurchaseItemCreate);
     };
 
@@ -220,7 +291,11 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
             carton_net_weight: 0,
             carton_gross_weight: 0,
             sale_price: 0,
+            voltage_mode: "single",
+            voltage: undefined,
         });
+        setVariant127({ voltage: "127V", quantity: 0, fob_unit_price: 0, selling_price: 0 });
+        setVariant220({ voltage: "220V", quantity: 0, fob_unit_price: 0, selling_price: 0 });
     };
 
     const handleSmartDistribute = async () => {
@@ -301,18 +376,54 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                 <form onSubmit={handleInitialSubmit} className="grid gap-6 py-4">
                     {/* Linha 1: Nome e Foto */}
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="name">Produto</Label>
-                            <Input
-                                id="name"
-                                value={formData.product_name}
-                                onChange={(e) => setFormData({ ...formData, product_name: e.target.value })}
-                                placeholder="Nome do produto"
-                                required
-                            />
+                        <div className="grid gap-2 relative">
+                            <Label htmlFor="name" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Produto (Busca ou Novo)</Label>
+                            <div className="relative">
+                                <Input
+                                    id="name"
+                                    value={formData.product_name}
+                                    onChange={(e) => {
+                                        setFormData({ ...formData, product_name: e.target.value });
+                                        setShowCatalog(true);
+                                    }}
+                                    onFocus={() => setShowCatalog(true)}
+                                    placeholder="Nome do produto"
+                                    required
+                                    className="pr-10"
+                                    autoComplete="off"
+                                />
+                                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                                    <Search className="w-4 h-4" />
+                                </div>
+                                
+                                {showCatalog && filteredCatalog.length > 0 && (
+                                    <>
+                                        <div 
+                                            className="fixed inset-0 z-[55]" 
+                                            onClick={() => setShowCatalog(false)} 
+                                        />
+                                        <div className="absolute top-full left-0 right-0 z-[60] mt-1 bg-white border border-slate-200 shadow-xl rounded-md max-h-[250px] overflow-y-auto animate-in fade-in zoom-in-95 duration-100">
+                                            <div className="p-2 border-b bg-slate-50 text-[10px] font-bold uppercase text-slate-400">Produtos Registrados</div>
+                                            {filteredCatalog.map(item => (
+                                                <div 
+                                                    key={item.id} 
+                                                    className="p-3 hover:bg-slate-50 cursor-pointer text-sm border-b last:border-0 flex items-center justify-between group"
+                                                    onClick={() => handleSelectProduct(item)}
+                                                >
+                                                    <div className="flex flex-col">
+                                                        <span className="font-medium text-slate-900">{item.product_name}</span>
+                                                        <span className="text-[10px] text-slate-500">{item.ncm_code} • {item.supplier}</span>
+                                                    </div>
+                                                    <Check className="w-4 h-4 text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+                            </div>
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="photo">Foto (URL)</Label>
+                            <Label htmlFor="photo" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Foto (URL)</Label>
                             <Input
                                 id="photo"
                                 value={formData.photo_url}
@@ -325,7 +436,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                     {/* Linha 2: NCM e Fabricante */}
                     <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2">
-                            <Label htmlFor="ncm">NCM</Label>
+                            <Label htmlFor="ncm" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">NCM</Label>
                             <Select
                                 value={formData.ncm_code}
                                 onValueChange={(v) => setFormData({ ...formData, ncm_code: v })}
@@ -334,7 +445,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                 <SelectTrigger id="ncm" className="w-full text-left">
                                     <SelectValue placeholder="Escolha..." />
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent usePortal={false}>
                                     {ncms.length > 0 ? (
                                         ncms.map((ncm) => (
                                             <SelectItem key={ncm.id} value={ncm.ncm_code}>
@@ -348,7 +459,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             </Select>
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="supplier">Fabricante (Exporter)</Label>
+                            <Label htmlFor="supplier" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Fabricante (Exporter)</Label>
                             <Input
                                 id="supplier"
                                 value={formData.supplier}
@@ -360,7 +471,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
 
                     {/* Linha 3: Descrição */}
                     <div className="grid gap-2">
-                        <Label htmlFor="description">Descrição</Label>
+                        <Label htmlFor="description" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Descrição</Label>
                         <Input
                             id="description"
                             value={formData.description}
@@ -369,42 +480,185 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                         />
                     </div>
 
-                    {/* Linha 4: Quantidades e Preços Base */}
-                    <div className="grid grid-cols-3 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="quantity">Quantidade</Label>
-                            <Input
-                                id="quantity"
-                                type="number"
-                                value={formData.quantity}
-                                onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
-                                onFocus={(e) => e.target.select()}
-                                required
-                            />
+                    {/* Voltage Mode Toggle */}
+                    <div className="border border-slate-200 rounded-lg p-4 space-y-3">
+                        <div className="flex items-center gap-2 mb-2">
+                            <Zap className="w-4 h-4 text-amber-500" />
+                            <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Voltagem</Label>
                         </div>
-                        <div className="grid gap-2">
-                            <OperationInput
-                                label="Preço FOB (US$)"
-                                value={formData.unit_fob || 0}
-                                onChange={(v) => setFormData({ ...formData, unit_fob: v })}
-                            />
+                        <div className="flex gap-2">
+                            {[
+                                { value: "single", label: "Voltagem Única" },
+                                { value: "dual", label: "Dupla (127V + 220V)" },
+                            ].map(opt => (
+                                <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                        setFormData({ ...formData, voltage_mode: opt.value, voltage: opt.value === "dual" ? undefined : formData.voltage });
+                                    }}
+                                    className={`flex-1 px-3 py-2 text-xs font-bold uppercase tracking-wider border rounded transition-all ${
+                                        formData.voltage_mode === opt.value
+                                            ? "bg-slate-900 text-white border-slate-900"
+                                            : "bg-white text-slate-500 border-slate-200 hover:border-slate-400"
+                                    }`}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="qtt_ctn">Qtd por Cartoon</Label>
-                            <Input
-                                id="qtt_ctn"
-                                type="number"
-                                value={formData.quantity_per_carton}
-                                onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
-                                onFocus={(e) => e.target.select()}
-                            />
-                        </div>
+
+                        {/* Single mode: voltage selector */}
+                        {formData.voltage_mode === "single" && (
+                            <div className="grid grid-cols-3 gap-2 mt-2">
+                                {["127V", "220V", "BIVOLT"].map(v => (
+                                    <button
+                                        key={v}
+                                        type="button"
+                                        onClick={() => setFormData({ ...formData, voltage: v })}
+                                        className={`px-3 py-1.5 text-xs font-bold uppercase border rounded transition-all ${
+                                            formData.voltage === v
+                                                ? "bg-amber-50 text-amber-700 border-amber-300"
+                                                : "bg-white text-slate-400 border-slate-200 hover:border-slate-300"
+                                        }`}
+                                    >
+                                        {v}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </div>
+
+                    {/* Linha 4: Quantidades e Preços — changes based on voltage_mode */}
+                    {formData.voltage_mode === "dual" ? (
+                        /* DUAL MODE: Separate fields for each voltage */
+                        <div className="border border-amber-200 rounded-lg p-4 space-y-4 bg-amber-50/30">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1">
+                                <Zap className="w-3 h-3" /> Variantes por Voltagem
+                            </div>
+                            
+                            {/* 127V Row */}
+                            <div className="grid grid-cols-4 gap-3 items-end">
+                                <div className="flex items-center">
+                                    <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded">127V</span>
+                                </div>
+                                <div className="grid gap-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quantidade</Label>
+                                    <Input
+                                        type="number" value={variant127.quantity}
+                                        onChange={(e) => {
+                                            const q = Number(e.target.value);
+                                            setVariant127({ ...variant127, quantity: q });
+                                            setFormData({ ...formData, quantity: q + (variant220.quantity || 0) });
+                                        }}
+                                        onFocus={(e) => e.target.select()}
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">FOB (US$)</Label>
+                                    <OperationInput label="" value={variant127.fob_unit_price || 0}
+                                        onChange={(v) => setVariant127({ ...variant127, fob_unit_price: v })} />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Venda (R$)</Label>
+                                    <OperationInput label="" value={variant127.selling_price || 0}
+                                        onChange={(v) => setVariant127({ ...variant127, selling_price: v })} />
+                                </div>
+                            </div>
+
+                            {/* 220V Row */}
+                            <div className="grid grid-cols-4 gap-3 items-end">
+                                <div className="flex items-center">
+                                    <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded">220V</span>
+                                </div>
+                                <div className="grid gap-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quantidade</Label>
+                                    <Input
+                                        type="number" value={variant220.quantity}
+                                        onChange={(e) => {
+                                            const q = Number(e.target.value);
+                                            setVariant220({ ...variant220, quantity: q });
+                                            setFormData({ ...formData, quantity: (variant127.quantity || 0) + q });
+                                        }}
+                                        onFocus={(e) => e.target.select()}
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">FOB (US$)</Label>
+                                    <OperationInput label="" value={variant220.fob_unit_price || 0}
+                                        onChange={(v) => setVariant220({ ...variant220, fob_unit_price: v })} />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Venda (R$)</Label>
+                                    <OperationInput label="" value={variant220.selling_price || 0}
+                                        onChange={(v) => setVariant220({ ...variant220, selling_price: v })} />
+                                </div>
+                            </div>
+
+                            {/* Total summary */}
+                            <div className="flex items-center justify-between pt-2 border-t border-amber-200 text-xs text-slate-600">
+                                <span>Total: <strong>{(variant127.quantity || 0) + (variant220.quantity || 0)}</strong> un.</span>
+                                <span>Qtd/Cartoon: <strong>{formData.quantity_per_carton}</strong></span>
+                            </div>
+                        </div>
+                    ) : (
+                        /* SINGLE MODE: Original fields */
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="quantity" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quantidade</Label>
+                                <Input
+                                    id="quantity"
+                                    type="number"
+                                    value={formData.quantity}
+                                    onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
+                                    onFocus={(e) => e.target.select()}
+                                    required
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <div className="space-y-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Preço FOB (US$)</Label>
+                                    <OperationInput
+                                        label=""
+                                        value={formData.unit_fob || 0}
+                                        onChange={(v) => setFormData({ ...formData, unit_fob: v })}
+                                    />
+                                </div>
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="qtt_ctn" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Qtd por Cartoon</Label>
+                                <Input
+                                    id="qtt_ctn"
+                                    type="number"
+                                    value={formData.quantity_per_carton}
+                                    onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
+                                    onFocus={(e) => e.target.select()}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Qtd/Cartoon for dual mode (shared dimension) */}
+                    {formData.voltage_mode === "dual" && (
+                        <div className="grid grid-cols-3 gap-4">
+                            <div />
+                            <div />
+                            <div className="grid gap-2">
+                                <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Qtd por Cartoon</Label>
+                                <Input
+                                    type="number"
+                                    value={formData.quantity_per_carton}
+                                    onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
+                                    onFocus={(e) => e.target.select()}
+                                />
+                            </div>
+                        </div>
+                    )}
 
                     {/* Linha 5: Dimensões Cartoon (L, W, H) */}
                     <div className="grid grid-cols-3 gap-4">
                         <div className="grid gap-2">
-                            <Label htmlFor="ctn_l">CTN Length (cm)</Label>
+                            <Label htmlFor="ctn_l" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Length (cm)</Label>
                             <Input
                                 id="ctn_l"
                                 type="number"
@@ -414,7 +668,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="ctn_w">CTN Width (cm)</Label>
+                            <Label htmlFor="ctn_w" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Width (cm)</Label>
                             <Input
                                 id="ctn_w"
                                 type="number"
@@ -424,7 +678,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="ctn_h">CTN Height (cm)</Label>
+                            <Label htmlFor="ctn_h" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Height (cm)</Label>
                             <Input
                                 id="ctn_h"
                                 type="number"
@@ -438,7 +692,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                     {/* Linha 6: Pesos Cartoon (NW, GW) e Venda */}
                     <div className="grid grid-cols-3 gap-4">
                         <div className="grid gap-2">
-                            <Label htmlFor="ctn_nw">CTN Net Weight (kg)</Label>
+                            <Label htmlFor="ctn_nw" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Net Weight (kg)</Label>
                             <Input
                                 id="ctn_nw"
                                 type="number"
@@ -448,7 +702,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="ctn_gw">CTN Gross Weight (kg)</Label>
+                            <Label htmlFor="ctn_gw" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Gross Weight (kg)</Label>
                             <Input
                                 id="ctn_gw"
                                 type="number"
@@ -458,16 +712,21 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             />
                         </div>
                         <div className="grid gap-2">
-                            <OperationInput
-                                label="Preço de Venda (R$)"
-                                value={formData.sale_price || 0}
-                                onChange={(v) => setFormData({ ...formData, sale_price: v })}
-                            />
+                            {formData.voltage_mode === "single" && (
+                                <div className="space-y-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Preço de Venda (R$)</Label>
+                                    <OperationInput
+                                        label=""
+                                        value={formData.sale_price || 0}
+                                        onChange={(v) => setFormData({ ...formData, sale_price: v })}
+                                    />
+                                </div>
+                            )}
                         </div>
                     </div>
 
                     <DialogFooter>
-                        <Button type="submit" disabled={loading} className="w-full sm:w-auto">
+                        <Button type="submit" disabled={loading} className="w-full sm:w-auto bg-slate-900 text-white hover:bg-slate-800 rounded-none h-10 uppercase text-xs font-bold tracking-widest">
                             {loading ? "Salvando..." : "Salvar Produto"}
                         </Button>
                     </DialogFooter>
@@ -479,7 +738,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                 <AlertDialogContent className="sm:max-w-[500px]">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
-                            <Package className="w-5 h-5 text-blue-500" />
+                            <Package className="w-5 h-5 text-slate-900" />
                             Distribuição Inteligente
                         </AlertDialogTitle>
                         <AlertDialogDescription asChild>
@@ -495,7 +754,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                             {slot.isNew ? (
                                                 <Plus className="w-4 h-4 text-emerald-500 shrink-0" />
                                             ) : (
-                                                <ArrowRight className="w-4 h-4 text-blue-500 shrink-0" />
+                                                <ArrowRight className="w-4 h-4 text-slate-900 shrink-0" />
                                             )}
                                             <span className="font-medium text-slate-700">
                                                 {slot.quantity} un.
@@ -524,7 +783,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                         <Button
                             disabled={overflowLoading}
                             onClick={handleSmartDistribute}
-                            className="bg-blue-600 hover:bg-blue-700"
+                            className="bg-slate-900 hover:bg-slate-800 text-white"
                         >
                             {overflowLoading ? "Distribuindo..." : "Confirmar Distribuição"}
                         </Button>

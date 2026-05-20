@@ -4,11 +4,10 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from sqlalchemy import func
+from sqlalchemy import func, text as sa_text
 from sqlmodel import Session, select
 
 from app.modules.inventory.models import Inventory
-from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.models import AdSpend, AdsDailySnapshot, AdsSafetyProfile, Sale
 
 
@@ -94,6 +93,33 @@ class AdsSnapshotService:
         product_sku: Optional[str] = None,
         channel: Optional[str] = None,
     ) -> List[AdsDailySnapshot]:
+        try:
+            return AdsSnapshotService._rebuild_daily_snapshots_impl(
+                session, company_id, start_date, end_date, product_sku, channel
+            )
+        except Exception as e:
+            import traceback
+            error_msg = f"Error in rebuild_daily_snapshots: {type(e).__name__}: {e}\n{traceback.format_exc()}"
+            print(error_msg)
+            with open("ads_rebuild_error.log", "w") as f:
+                f.write(error_msg)
+            raise e
+
+    @staticmethod
+    def _rebuild_daily_snapshots_impl(
+        session: Session,
+        company_id: int,
+        start_date: date,
+        end_date: date,
+        product_sku: Optional[str] = None,
+        channel: Optional[str] = None,
+    ) -> List[AdsDailySnapshot]:
+        # Normalize inputs to date
+        if isinstance(start_date, datetime):
+            start_date = start_date.date()
+        if isinstance(end_date, datetime):
+            end_date = end_date.date()
+
         sku_filter = product_sku.strip() if product_sku else None
         channel_filter = channel.upper() if channel else SNAPSHOT_CHANNEL
 
@@ -115,9 +141,11 @@ class AdsSnapshotService:
                 "marketplace": None,
             }
         )
-        tracked_skus = set()
 
         for record in spend_records:
+            # Normalize spend_date to date object
+            spend_date = record.spend_date.date() if isinstance(record.spend_date, datetime) else record.spend_date
+            
             clean_sku = (record.product_sku or "").strip()
             canonical_sku = sku_aliases.get(clean_sku, clean_sku)
             if not canonical_sku:
@@ -125,22 +153,52 @@ class AdsSnapshotService:
             if sku_filter and canonical_sku != sku_filter:
                 continue
 
-            key = (record.spend_date, canonical_sku, SNAPSHOT_CHANNEL)
+            key = (spend_date, canonical_sku, SNAPSHOT_CHANNEL)
             spend_map[key]["budget_amount"] += float(record.budget or 0.0)
             spend_map[key]["spent_amount"] += float(record.spent or 0.0)
             spend_map[key]["gross_orders_with_ads"] += int(record.orders_with_ads or 0)
             if not spend_map[key]["marketplace"] and record.marketplace:
                 spend_map[key]["marketplace"] = record.marketplace
-            tracked_skus.add(canonical_sku)
 
         safety_window_start = min(start_date, end_date - timedelta(days=DEFAULT_SAFETY_WINDOW_DAYS - 1))
-        sales = session.execute(
-            select(Sale).where(
-                Sale.company_id == company_id,
-                Sale.issue_date >= safety_window_start,
-                Sale.issue_date <= end_date,
-            )
-        ).scalars().all()
+
+        # -----------------------------------------------------------------------
+        # Use SQL aggregation via sale_items JOIN sales.
+        # Avoids loading thousands of Sale objects with JSON items into memory.
+        # -----------------------------------------------------------------------
+        cancelled_tokens_sql = " OR ".join(
+            [f"LOWER(s.status) LIKE '%%{tok}%%'" for tok in _CANCELLED_STATUS_TOKENS]
+        )
+
+        sku_filter_clause = ""
+        params: dict = {
+            "company_id": company_id,
+            "safety_start": safety_window_start,
+            "end_date": end_date,
+            "start_date": start_date,
+        }
+        if sku_filter:
+            sku_filter_clause = "AND si.code = :sku_filter"
+            params["sku_filter"] = sku_filter
+
+        raw_sql = sa_text(f"""
+            SELECT
+                s.issue_date::date AS sale_date,
+                si.code            AS sku_code,
+                s.id               AS sale_id,
+                (si.price * si.quantity) AS revenue,
+                CASE WHEN ({cancelled_tokens_sql}) THEN 1 ELSE 0 END AS is_cancelled
+            FROM sale_items si
+            JOIN sales s ON si.sale_id = s.id
+            WHERE si.company_id = :company_id
+              AND s.issue_date >= :safety_start
+              AND s.issue_date <= :end_date
+              AND si.code IS NOT NULL
+              AND si.code != ''
+              {sku_filter_clause}
+        """)
+
+        rows = session.execute(raw_sql, params).fetchall()
 
         sales_map: Dict[Tuple[date, str, str], Dict[str, float | int | set[int]]] = defaultdict(
             lambda: {
@@ -152,51 +210,64 @@ class AdsSnapshotService:
                 "cancelled_revenue": 0.0,
             }
         )
-
-        safety_stats = AdsSnapshotService._build_safety_stats(
-            sales=sales,
-            material_to_sku=material_to_sku,
-            sku_aliases=sku_aliases,
-            sku_filter=sku_filter,
-            end_date=end_date,
-            window_days=DEFAULT_SAFETY_WINDOW_DAYS,
+        safety_stats_raw: Dict[str, Dict[str, set | float]] = defaultdict(
+            lambda: {
+                "gross_orders": set(),
+                "cancelled_orders": set(),
+                "gross_revenue": 0.0,
+                "cancelled_revenue": 0.0,
+            }
         )
 
-        for sale in sales:
-            sale_date = sale.issue_date.date() if isinstance(sale.issue_date, datetime) else sale.issue_date
-            if sale_date < start_date or sale_date > end_date:
+        for row in rows:
+            row_date = row.sale_date if isinstance(row.sale_date, date) else row.sale_date
+            if isinstance(row_date, datetime):
+                row_date = row_date.date()
+
+            raw_code = str(row.sku_code or "").strip()
+            canonical_sku = sku_aliases.get(raw_code) or material_to_sku.get(raw_code)
+            if not canonical_sku:
+                canonical_sku = raw_code if raw_code else None
+            if not canonical_sku:
                 continue
 
-            is_cancelled = AdsSnapshotService._is_cancelled_status(sale.status)
-            sale_items = AnalyticsService._parse_sale_items(sale)
-            seen_skus = set()
+            revenue = float(row.revenue or 0.0)
+            sale_id = int(row.sale_id or 0)
+            is_cancelled = bool(row.is_cancelled)
 
-            for item in sale_items:
-                canonical_sku = AdsSnapshotService._extract_canonical_sku(
-                    item=item,
-                    sku_aliases=sku_aliases,
-                    material_to_sku=material_to_sku,
-                )
-                if not canonical_sku:
-                    continue
-                if sku_filter and canonical_sku != sku_filter:
-                    continue
-                if canonical_sku in seen_skus:
-                    continue
+            # Safety stats window (wider date range)
+            safety_stats_raw[canonical_sku]["gross_orders"].add(sale_id)
+            safety_stats_raw[canonical_sku]["gross_revenue"] += revenue
+            if is_cancelled:
+                safety_stats_raw[canonical_sku]["cancelled_orders"].add(sale_id)
+                safety_stats_raw[canonical_sku]["cancelled_revenue"] += revenue
 
-                seen_skus.add(canonical_sku)
-                tracked_skus.add(canonical_sku)
-                revenue = AdsSnapshotService._item_revenue(item)
-                key = (sale_date, canonical_sku, SNAPSHOT_CHANNEL)
-                sales_map[key]["gross_orders"].add(int(sale.id or 0))
-                sales_map[key]["gross_revenue"] += revenue
+            # Sales map (restricted to start_date..end_date)
+            if row_date < start_date or row_date > end_date:
+                continue
 
-                if is_cancelled:
-                    sales_map[key]["cancelled_orders"].add(int(sale.id or 0))
-                    sales_map[key]["cancelled_revenue"] += revenue
-                else:
-                    sales_map[key]["valid_orders"].add(int(sale.id or 0))
-                    sales_map[key]["valid_revenue"] += revenue
+            key = (row_date, canonical_sku, SNAPSHOT_CHANNEL)
+            sales_map[key]["gross_orders"].add(sale_id)
+            sales_map[key]["gross_revenue"] += revenue
+            if is_cancelled:
+                sales_map[key]["cancelled_orders"].add(sale_id)
+                sales_map[key]["cancelled_revenue"] += revenue
+            else:
+                sales_map[key]["valid_orders"].add(sale_id)
+                sales_map[key]["valid_revenue"] += revenue
+
+        # Build safety_stats dict from raw aggregation
+        safety_stats: Dict[str, float] = {}
+        for sku, vals in safety_stats_raw.items():
+            gross_orders = len(vals["gross_orders"])
+            cancelled_orders = len(vals["cancelled_orders"])
+            gross_rev = float(vals["gross_revenue"] or 0.0)
+            cancelled_rev = float(vals["cancelled_revenue"] or 0.0)
+            order_rate = (cancelled_orders / gross_orders * 100.0) if gross_orders > 0 else 0.0
+            rev_rate = (cancelled_rev / gross_rev * 100.0) if gross_rev > 0 else 0.0
+            safety_stats[sku] = round(max(order_rate, rev_rate), 2)
+
+        tracked_skus = set(k[1] for k in sales_map.keys()) | set(k[1] for k in spend_map.keys())
 
         safety_profile_map = AdsSnapshotService._load_safety_profiles(
             session=session,

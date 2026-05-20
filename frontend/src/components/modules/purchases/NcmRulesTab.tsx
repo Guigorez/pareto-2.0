@@ -15,6 +15,16 @@ import { toast } from 'sonner';
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger
 } from '@/components/ui/dialog';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function NcmRulesTab() {
     const [ncms, setNcms] = useState<NcmTax[]>([]);
@@ -22,6 +32,9 @@ export default function NcmRulesTab() {
     const [searchTerm, setSearchTerm] = useState('');
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [editingNcm, setEditingNcm] = useState<NcmTax | null>(null);
+    const [codeToDelete, setCodeToDelete] = useState<string | null>(null);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     // Form states
     const [formData, setFormData] = useState({
@@ -81,15 +94,25 @@ export default function NcmRulesTab() {
         }
     };
 
-    const handleDelete = async (code: string) => {
-        if (!confirm(`Deseja excluir as taxas do NCM ${code}?`)) return;
+    const handleDeleteClick = (code: string) => {
+        setCodeToDelete(code);
+        setIsDeleteDialogOpen(true);
+    };
+
+    const confirmDelete = async () => {
+        if (!codeToDelete) return;
+        setIsDeleting(true);
         try {
-            await deleteNcm(code);
+            await deleteNcm(codeToDelete);
             loadNcms();
             toast.success("Regra NCM excluída com sucesso.");
         } catch (err) {
             console.error("Erro ao excluir NCM:", err);
             toast.error("Erro ao excluir regra NCM.");
+        } finally {
+            setIsDeleting(false);
+            setIsDeleteDialogOpen(false);
+            setCodeToDelete(null);
         }
     };
 
@@ -127,7 +150,7 @@ export default function NcmRulesTab() {
                             setEditingNcm(null);
                             setFormData({ ncm_code: '', description: '', ii_rate: '', ipi_rate: '', pis_rate: '', cofins_rate: '', icms_rate: '' });
                             setIsAddOpen(true);
-                        }} className="bg-violet-600 hover:bg-violet-700 w-full md:w-auto">
+                        }} className="bg-slate-900 hover:bg-slate-800 w-full md:w-auto text-white shadow-sm">
                             <Plus size={18} className="mr-2" />
                             Novo NCM
                         </Button>
@@ -161,12 +184,12 @@ export default function NcmRulesTab() {
                                             <TableCell className="text-right">{(ncm.ipi_rate * 100).toFixed(2)}%</TableCell>
                                             <TableCell className="text-right">{(ncm.pis_rate * 100).toFixed(2)}%</TableCell>
                                             <TableCell className="text-right">{(ncm.cofins_rate * 100).toFixed(2)}%</TableCell>
-                                            <TableCell className="text-right text-violet-600 font-bold">{(ncm.icms_rate * 100).toFixed(2)}%</TableCell>
+                                            <TableCell className="text-right text-slate-900 font-bold">{(ncm.icms_rate * 100).toFixed(2)}%</TableCell>
                                             <TableCell className="flex justify-center gap-1">
-                                                <Button variant="ghost" size="icon" onClick={() => openEdit(ncm)} className="text-slate-400 hover:text-violet-600 hover:bg-violet-50">
+                                                <Button variant="ghost" size="icon" onClick={() => openEdit(ncm)} className="text-slate-400 hover:text-slate-900 hover:bg-slate-100">
                                                     <Edit2 size={16} />
                                                 </Button>
-                                                <Button variant="ghost" size="icon" onClick={() => handleDelete(ncm.ncm_code)} className="text-slate-400 hover:text-red-600 hover:bg-red-50">
+                                                <Button variant="ghost" size="icon" onClick={() => handleDeleteClick(ncm.ncm_code)} className="text-slate-400 hover:text-red-600 hover:bg-red-50">
                                                     <Trash2 size={16} />
                                                 </Button>
                                             </TableCell>
@@ -226,16 +249,47 @@ export default function NcmRulesTab() {
                             </div>
                             <div className="space-y-2 col-span-2">
                                 <label className="text-[10px] font-bold uppercase text-slate-600">ICMS (%)</label>
-                                <Input className="bg-violet-50 border-violet-100" type="number" value={formData.icms_rate} onChange={e => setFormData({ ...formData, icms_rate: e.target.value })} onFocus={(e) => e.target.select()} />
+                                <Input className="bg-slate-50 border-slate-100" type="number" value={formData.icms_rate} onChange={e => setFormData({ ...formData, icms_rate: e.target.value })} onFocus={(e) => e.target.select()} />
                             </div>
                         </div>
                     </div>
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setIsAddOpen(false)}>Cancelar</Button>
-                        <Button onClick={handleSave} className="bg-violet-600 hover:bg-violet-700">Salvar Alterações</Button>
+                        <Button onClick={handleSave} className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Salvar Alterações</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogContent className="sm:max-w-[420px] border-slate-200 shadow-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2.5 text-slate-900">
+                            <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                                <Trash2 className="w-4 h-4 text-red-600" />
+                            </div>
+                            <span className="text-lg font-bold tracking-tight">Excluir Regra NCM?</span>
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-sm text-slate-500 pt-2 leading-relaxed">
+                            Você está prestes a excluir as taxas tributárias do NCM <strong className="text-slate-900 font-bold">{codeToDelete}</strong>. Esta ação afetará o cálculo de impostos de todos os produtos vinculados a este código.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-2 mt-4">
+                        <AlertDialogCancel className="rounded-lg border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold h-10 px-4">
+                            Cancelar
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={(e) => {
+                                e.preventDefault();
+                                confirmDelete();
+                            }}
+                            disabled={isDeleting}
+                            className="bg-red-600 text-white hover:bg-red-700 rounded-lg font-bold h-10 px-6 transition-colors shadow-md shadow-red-100"
+                        >
+                            {isDeleting ? "Excluindo..." : "Sim, Excluir"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }

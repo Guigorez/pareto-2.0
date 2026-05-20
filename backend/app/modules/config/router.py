@@ -85,3 +85,17 @@ def set_configs_batch(request: Request, configs: List[ConfigUpdate], session: Se
             session.add(new_config)
     session.commit()
     return {"message": "Configs batch updated"}
+
+@router.post("/recalculate-taxes")
+def recalculate_taxes(request: Request, session: Session = Depends(get_tenant_db_sync)):
+    """
+    Recalculates global commission and freight based on the weighted average 
+    of marketplace sales from the last 30 days.
+    """
+    from app.modules.config.tax_service import calculate_weighted_taxes
+    company_id = request.state.company["id"]
+    result = calculate_weighted_taxes(session, company_id)
+    if "error" in result:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result

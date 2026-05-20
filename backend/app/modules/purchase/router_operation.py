@@ -29,14 +29,13 @@ from app.modules.purchase.service import recalculate_order
 router = APIRouter(tags=["Purchase Operations"])
 
 def _sanitize_datetimes(model_obj):
-    """Recursively strip timezones from datetime fields of a SQLModel/SQLAlchemy object."""
+    """Recursively strip timezones from datetime fields of a SQLModel/SQLAlchemy object without triggering lazy loads."""
     from datetime import datetime
-    for attr in dir(model_obj):
-        if not attr.startswith("_"):
+    # Use __dict__ to iterate only over loaded columns and avoid triggering relationship loads
+    for attr, val in model_obj.__dict__.items():
+        if isinstance(val, datetime) and val.tzinfo is not None:
             try:
-                val = getattr(model_obj, attr)
-                if isinstance(val, datetime) and val.tzinfo is not None:
-                    setattr(model_obj, attr, val.replace(tzinfo=None))
+                setattr(model_obj, attr, val.replace(tzinfo=None))
             except:
                 continue
 
@@ -44,7 +43,7 @@ def _sanitize_datetimes(model_obj):
 async def list_operations(request: Request, db: AsyncSession = Depends(get_async_session)):
     company_id = request.state.company["id"]
     stmt = select(ImportOperation).where(ImportOperation.company_id == company_id).options(
-        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items)
+        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
     ).order_by(ImportOperation.created_at.desc())
     result = await db.execute(stmt)
     ops = result.scalars().all()
@@ -69,7 +68,7 @@ async def create_operation(request: Request, operation: ImportOperationBase, db:
     
     # Fix MissingGreenlet: Reload with relationships
     stmt = select(ImportOperation).where(ImportOperation.id == db_operation.id).options(
-        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items)
+        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
     )
     result = await db.execute(stmt)
     db_operation = result.scalars().first()
@@ -78,24 +77,36 @@ async def create_operation(request: Request, operation: ImportOperationBase, db:
 
 @router.get("/{operation_id}", response_model=ImportOperationResponse)
 async def get_operation(request: Request, operation_id: int, db: AsyncSession = Depends(get_async_session)):
-    company_id = request.state.company["id"]
-    stmt = select(ImportOperation).where(
-        ImportOperation.id == operation_id, 
-        ImportOperation.company_id == company_id
-    ).options(
-        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items)
-    )
-    result = await db.execute(stmt)
-    operation = result.scalars().first()
-    if not operation:
-        raise HTTPException(status_code=404, detail="Operation not found")
-    
-    # Sanitize datetimes
-    _sanitize_datetimes(operation)
-    for container in operation.containers:
-        _sanitize_datetimes(container)
+    try:
+        company_id = request.state.company["id"]
+        stmt = select(ImportOperation).where(
+            ImportOperation.id == operation_id, 
+            ImportOperation.company_id == company_id
+        ).options(
+            selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
+        )
+        result = await db.execute(stmt)
+        operation = result.scalars().first()
+        if not operation:
+            raise HTTPException(status_code=404, detail="Operation not found")
         
-    return operation
+        # Sanitize datetimes
+        _sanitize_datetimes(operation)
+        for container in operation.containers:
+            _sanitize_datetimes(container)
+            for item in container.items:
+                _sanitize_datetimes(item)
+                for variant in item.variants:
+                    _sanitize_datetimes(variant)
+            
+        return operation
+    except Exception as e:
+        import traceback
+        print(f"ERROR in get_operation {operation_id}: {type(e).__name__}: {str(e)}")
+        traceback.print_exc()
+        if isinstance(e, HTTPException):
+            raise e
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.patch("/{operation_id}", response_model=ImportOperationResponse)
 async def update_operation(request: Request, operation_id: int, operation_update: ImportOperationUpdate, db: AsyncSession = Depends(get_async_session)):
@@ -120,12 +131,17 @@ async def update_operation(request: Request, operation_id: int, operation_update
     container_ids = [c.id for c in db_operation.containers] if db_operation.containers else []
 
     operation_data = operation_update.dict(exclude_unset=True)
+    
     from datetime import datetime
     for key, value in operation_data.items():
         # Convert offset-aware datetimes to naive to avoid asyncpg crash
         if isinstance(value, datetime) and value.tzinfo is not None:
             value = value.replace(tzinfo=None)
-        setattr(db_operation, key, value)
+        
+        if hasattr(db_operation, key):
+            setattr(db_operation, key, value)
+        else:
+            pass
         
     # Synchronization: If operation status changes, update all its containers
     if "status" in operation_data:
@@ -149,7 +165,7 @@ async def update_operation(request: Request, operation_id: int, operation_update
     
     # Final reload to return full object
     stmt = select(ImportOperation).where(ImportOperation.id == operation_id).options(
-        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items)
+        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
     )
     result = await db.execute(stmt)
     db_operation = result.scalars().first()
@@ -269,6 +285,13 @@ async def upsert_definitive_costs(operation_id: int, body: dict, db: AsyncSessio
     
     await db.commit()
     await db.refresh(costs)
+
+    container_result = await db.execute(
+        select(PurchaseOrder.id).where(PurchaseOrder.operation_id == operation_id)
+    )
+    for container_id in container_result.scalars().all():
+        await recalculate_order(db, container_id)
+
     return costs
 
 
