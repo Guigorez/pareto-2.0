@@ -315,14 +315,14 @@ export default function GoalsPage() {
             (financialConfigs.tax_percent + 
              financialConfigs.commission_percent + 
              financialConfigs.freight_percent + 
-             financialConfigs.logistics_percent + 
              financialConfigs.ads_percent) / 100
 
         const targetMargin = 0.20 // 20%
         const divisor = 1 - variableCostsRate - targetMargin
         const safeDivisor = divisor > 0 ? divisor : 1
         
-        const defaultPrice = Number((item.cost_price / safeDivisor).toFixed(2))
+        const costWithLogistics = item.cost_price + (financialConfigs.logistics_fixed_per_order || 0) + (financialConfigs.logistics_fixed_per_item || 0)
+        const defaultPrice = Number((costWithLogistics / safeDivisor).toFixed(2))
 
         setProducts(prev => [...prev, {
             materialId: item.materialId?.toString() || item.material_id?.toString(),

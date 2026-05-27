@@ -69,3 +69,11 @@ class LisaLogApplyResponse(BaseModel):
     variable_total: Decimal
     postings_created: List[int]
     message: str
+
+
+class LisaLogUnitRatesResponse(BaseModel):
+    picking_master: float
+    picking_fracionado: float
+    etiqueta: float
+    impressao: float
+    expedicao: float

@@ -66,7 +66,7 @@ export function PurchaseItemsTable({ order }: Props) {
                             {/* Freight & Insurance */}
                             <TableHead className="font-bold border-r border-slate-200 bg-violet-50">FREIGHT</TableHead>
                             <TableHead className="font-bold border-r border-slate-200 bg-violet-50">FREIGHT DI</TableHead>
-                            <TableHead className="font-bold border-r border-slate-200 bg-violet-50">THC</TableHead>
+                            <TableHead className="font-bold border-r border-slate-200 bg-violet-50">Acréscimo</TableHead>
                             <TableHead className="font-bold border-r border-slate-200 bg-blue-50">INSURANCE</TableHead>
                             <TableHead className="font-bold border-r border-slate-200 bg-blue-50">INSURANCE DI</TableHead>
 

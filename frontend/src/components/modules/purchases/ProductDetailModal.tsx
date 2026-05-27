@@ -100,7 +100,7 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
                             <SectionHeader title="Declaração de Importação" />
                             <DataRow label="33. FREIGHT" value={item.freight_cost} type="brl" />
                             <DataRow label="34. FREIGHT DI" value={item.freight_di} type="brl" />
-                            <DataRow label="35. THC" value={item.thc_cost} type="brl" />
+                            <DataRow label="35. Acréscimo" value={item.thc_cost} type="brl" />
                             <DataRow label="36. INSURANCE" value={item.insurance_cost} type="brl" />
                             <DataRow label="37. INSURANCE DI" value={item.insurance_di} type="brl" />
                             <DataRow label="38. CUSTOM VALUE" value={item.customs_value} type="brl" highlight />

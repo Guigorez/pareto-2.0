@@ -301,7 +301,10 @@ class GoalsService:
             comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
             freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
             
+            order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
+            item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
             items = AnalyticsService._parse_sale_items(sale)
+            sale_total_val = sum((float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))) for i in items)
             sale_qty = 0
             for item in items:
                 raw_code = str(item.get("code") or item.get("sku") or "").strip()
@@ -317,7 +320,11 @@ class GoalsService:
                 # Margin calculation (Simplified Contribution Margin)
                 item_rev = qty * price
                 item_cost = (sku_to_cost.get(code) or material_to_cost.get(raw_code) or 0.0) * qty
-                item_margin = item_rev * (1 - comm_rate - tax_rate - freight_rate - logistics_rate) - item_cost
+                
+                revenue_ratio = (item_rev / sale_total_val) if sale_total_val > 0 else 0
+                logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
+                
+                item_margin = item_rev * (1 - comm_rate - tax_rate - freight_rate) - item_cost - logistics_cost
                 
                 # Check if it's a goal product
                 if code in goal_products:
@@ -516,6 +523,10 @@ class GoalsService:
             c_rate = channel_rates.get(f"marketplace_{ch_name}_commission", float(configs.get("commission_percent", 0.0)) / 100.0)
             f_rate = channel_rates.get(f"marketplace_{ch_name}_freight", float(configs.get("freight_percent", 0.0)) / 100.0)
             
+            order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
+            item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
+            items = AnalyticsService._parse_sale_items(sale)
+            sale_total_val = sum((float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))) for i in items)
             for item in items:
                 raw_code = str(item.get("code") or item.get("sku") or "").strip()
                 code = material_to_sku.get(raw_code, raw_code).strip()
@@ -529,7 +540,9 @@ class GoalsService:
                     cost = get_cost(code, item.get("name"))
                     item_cost = cost * qty
                     # Full margin calculation
-                    item_margin = line_total * (1 - c_rate - tax_rate - f_rate - logistics_rate) - item_cost
+                    revenue_ratio = (line_total / sale_total_val) if sale_total_val > 0 else 0
+                    logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
+                    item_margin = line_total * (1 - c_rate - tax_rate - f_rate) - item_cost - logistics_cost
                     
                     sale_agg[(code, period_num)]["vol"] += int(qty)
                     sale_agg[(code, period_num)]["rev"] += line_total

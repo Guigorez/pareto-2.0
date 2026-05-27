@@ -566,3 +566,48 @@ class LisaLogService:
         safe_name = re.sub(r"[^A-Za-z0-9_-]+", "_", upload.original_filename.rsplit(".", 1)[0]).strip("_")
         filename = f"lisalog_{safe_name or upload_id}.xlsx"
         return output.getvalue(), filename
+
+    @staticmethod
+    async def extract_unit_rates(
+        session: AsyncSession,
+        company_id: int,
+        upload_id: int,
+    ) -> Dict[str, float]:
+        upload, lines = await LisaLogService._get_upload_with_lines(session, company_id, upload_id)
+        if not lines:
+            raise ValueError("Upload sem linhas para extrair taxas.")
+
+        # Keywords for the key services to extract
+        # Returning a dictionary with service keys and their unit prices
+        rates = {}
+        
+        for ln in lines:
+            service_norm = _normalize(ln.service_name)
+            
+            if "PICKING POR CAIXA MASTER" in service_norm:
+                rates["picking_master"] = float(ln.unit_price)
+            elif "PICKING POR UNIDADE FRACIONADA" in service_norm:
+                rates["picking_fracionado"] = float(ln.unit_price)
+            elif "PICKING" in service_norm and "picking" not in rates:
+                rates["picking"] = float(ln.unit_price)
+                
+            if "ETIQUETA" in service_norm:
+                rates["etiqueta"] = float(ln.unit_price)
+                
+            if "IMPRESSAO" in service_norm:
+                rates["impressao"] = float(ln.unit_price)
+                
+            if "EXPEDICAO POR VOLUME" in service_norm or "EXPEDICAO POR CAIXA" in service_norm:
+                rates["expedicao"] = float(ln.unit_price)
+                
+        # Fill defaults if missing from parsing
+        if "picking_master" not in rates and "picking" in rates:
+            rates["picking_master"] = rates["picking"]
+        
+        return {
+            "picking_master": rates.get("picking_master", 1.60),
+            "picking_fracionado": rates.get("picking_fracionado", 1.28),
+            "etiqueta": rates.get("etiqueta", 0.48),
+            "impressao": rates.get("impressao", 0.48),
+            "expedicao": rates.get("expedicao", 1.60),
+        }

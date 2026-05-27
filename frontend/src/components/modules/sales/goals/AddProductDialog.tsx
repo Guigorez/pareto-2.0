@@ -40,11 +40,11 @@ export function AddProductDialog({
         (financialConfigs.tax_percent + 
          financialConfigs.commission_percent + 
          financialConfigs.freight_percent + 
-         financialConfigs.logistics_percent + 
          financialConfigs.ads_percent) / 100
     const targetMargin = 0.20 // 20%
     const divisor = 1 - variableCostsRate - targetMargin
     const safeDivisor = divisor > 0 ? divisor : 1
+    const logisticsVal = (financialConfigs.logistics_fixed_per_order || 0) + (financialConfigs.logistics_fixed_per_item || 0)
 
     const availableItems = inventory.filter(
         item => !existingIds.includes(item.material_id.toString())
@@ -150,7 +150,7 @@ export function AddProductDialog({
                         <div className="bg-slate-50 rounded-lg p-3 text-xs text-slate-600 space-y-1">
                             <p><strong>Custo unitário:</strong> R$ {selectedItem.cost_price.toFixed(2)}</p>
                             <p><strong>Estoque atual:</strong> {selectedItem.quantity} un</p>
-                            <p><strong>Preço sugerido:</strong> R$ {(selectedItem.cost_price / safeDivisor).toFixed(2)} (20% margem líquida)</p>
+                            <p><strong>Preço sugerido:</strong> R$ {((selectedItem.cost_price + logisticsVal) / safeDivisor).toFixed(2)} (20% margem líquida)</p>
                         </div>
                     )}
                 </div>

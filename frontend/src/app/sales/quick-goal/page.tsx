@@ -128,7 +128,7 @@ export default function QuickSimulatorPage() {
         const taxPct = configs.tax_percent / 100
         const commissionPct = configs.commission_percent / 100
         const freightPct = configs.freight_percent / 100
-        const logisticsVal = price * (configs.logistics_percent / 100)
+        const logisticsVal = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
         
         // Unit values
         const unitTax = price * taxPct
@@ -446,36 +446,34 @@ export default function QuickSimulatorPage() {
                                         const mktCommissionRate = resolvedCommission.commissionPercent / 100
                                         const mktFreightRate = (mktConfig.freight ?? configs.freight_percent) / 100
                                         const taxRate = configs.tax_percent / 100
-                                        const logisticsRate = configs.logistics_percent / 100
-                                        const mktAdsRate = financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0
                                         const mktPixRate = resolvedCommission.pixSubsidyPercent / 100
-
+                                        const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
+                                        const unitAds = volume > 0 ? adsValue / volume : 0
                                         const unitOther = volume > 0 ? otherCosts / volume : 0
-                                        const fixedUnitCosts = cmv + unitOther
+                                        const fixedUnitCosts = cmv + unitAds + unitOther + unitLogistics
 
                                         let mktPrice = 0
                                         let mktProfit = 0
                                         let mktMarginPct = 0
                                         let mktCommission = 0
                                         let mktFreight = 0
-                                        let mktLogistics = 0
+                                        let mktLogistics = unitLogistics
                                         let mktTax = 0
-                                        let mktAds = 0
+                                        let mktAds = mktPrice * (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0)
                                         let mktPixSubsidy = 0
 
                                         if (suggestionMode === 'compare') {
                                             mktPrice = price
                                             mktCommission = resolvedCommission.commissionAmount
                                             mktFreight = mktPrice * mktFreightRate
-                                            mktLogistics = mktPrice * logisticsRate
                                             mktTax = mktPrice * taxRate
-                                            mktAds = mktPrice * mktAdsRate
+                                            mktAds = mktPrice * (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0)
                                             mktPixSubsidy = resolvedCommission.pixSubsidyAmount
                                             mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts
                                             mktMarginPct = mktPrice > 0 ? (mktProfit / mktPrice) * 100 : 0
                                         } else {
                                             const targetMarginPct = financial.marginPct / 100
-                                            const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + logisticsRate + mktAdsRate + mktPixRate + targetMarginPct
+                                            const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + mktPixRate + targetMarginPct
 
                                             if (totalVariableRates >= 1) {
                                                 // Handle edge case where cost is 100% or more
@@ -489,9 +487,8 @@ export default function QuickSimulatorPage() {
                                                 )
                                                 mktCommission = fallbackResolvedCommission.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
-                                                mktLogistics = mktPrice * logisticsRate
                                                 mktTax = mktPrice * taxRate
-                                                mktAds = mktPrice * mktAdsRate
+                                                mktAds = mktPrice * (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0)
                                                 mktPixSubsidy = fallbackResolvedCommission.pixSubsidyAmount
                                             } else {
                                                 mktPrice = estimateMarketplaceTargetPrice({
@@ -499,8 +496,8 @@ export default function QuickSimulatorPage() {
                                                     fixedUnitCosts,
                                                     freightRate: mktFreightRate,
                                                     taxRate,
-                                                    logisticsRate,
-                                                    adsRate: mktAdsRate,
+                                                    logisticsRate: 0,
+                                                    adsRate: (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0),
                                                     targetMarginPct,
                                                     marketplaceConfig: mktConfig,
                                                     fallbackCommissionPercent: configs.commission_percent,
@@ -512,9 +509,8 @@ export default function QuickSimulatorPage() {
                                                 )
                                                 mktCommission = pricedResolvedCommission.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
-                                                mktLogistics = mktPrice * logisticsRate
                                                 mktTax = mktPrice * taxRate
-                                                mktAds = mktPrice * mktAdsRate
+                                                mktAds = mktPrice * (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0)
                                                 mktPixSubsidy = pricedResolvedCommission.pixSubsidyAmount
                                                 mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts
                                                 mktMarginPct = financial.marginPct
@@ -570,7 +566,7 @@ export default function QuickSimulatorPage() {
                                                                     <span>R$ {rawFreight.toFixed(2)}</span>
                                                                 </div>
                                                                  <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
-                                                                     <span>(-) Logística ({(configs.logistics_percent).toFixed(1)}%)</span>
+                                                                     <span>(-) Logística (Fixo)</span>
                                                                      <span>R$ {mktLogistics.toFixed(2)}</span>
                                                                  </div>
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
@@ -587,7 +583,7 @@ export default function QuickSimulatorPage() {
                                                                 </div>
                                                                 {rawPixSubsidy > 0 && (
                                                                     <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
-                                                                        <span>(-) SubsÃ­dio Pix ({resolvedCommission.pixSubsidyPercent.toFixed(1)}%)</span>
+                                                                        <span>(-) Subsídio Pix ({resolvedCommission.pixSubsidyPercent.toFixed(1)}%)</span>
                                                                         <span>R$ {rawPixSubsidy.toFixed(2)}</span>
                                                                     </div>
                                                                 )}
@@ -679,7 +675,7 @@ export default function QuickSimulatorPage() {
                                     {[
                                         { label: `(-) Comissão (${(configs.commission_percent || 0).toFixed(1)}%)`, value: financial.totalCommission },
                                         { label: `(-) Frete (${(configs.freight_percent || 0).toFixed(1)}%)`, value: financial.totalFreight },
-                                         { label: `(-) Logística (${((configs.logistics_percent || 0)).toFixed(1)}%)`, value: financial.totalLogistics },
+                                         { label: `(-) Logística (Fixo)`, value: financial.totalLogistics },
                                         { label: `(-) Impostos (${(configs.tax_percent || 0).toFixed(2)}%)`, value: financial.totalTax },
                                         { label: "(-) CMV Total (Custo Produto)", value: financial.totalCmv },
                                         { label: `(-) ADS Total (Investimento)`, value: financial.totalAds },

@@ -366,7 +366,7 @@ export async function recalculateOrder(orderId: number, headers?: Record<string,
 
 // --- Items ---
 
-export async function createItem(orderId: number, item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
+export async function createItem(orderId: number, item: PurchaseItemCreate | Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
     const response = await api.post<PurchaseItem>(`/purchase/orders/${orderId}/items`, item, { headers });
     return response.data;
 }
@@ -539,5 +539,28 @@ export async function deleteOperationDocument(documentId: number): Promise<void>
 
 export async function fetchProductCatalog(headers?: Record<string, string>): Promise<PurchaseItem[]> {
     const response = await api.get<PurchaseItem[]>('/purchase/products/catalog', { headers });
+    return response.data;
+}
+
+// --- Simulation ---
+export interface SimulationRequest {
+    items: Partial<PurchaseItem>[];
+    operation_params: Partial<ImportOperation>;
+}
+
+export interface SimulationResponse {
+    items: PurchaseItem[];
+    total_fob: number;
+    total_cbm: number;
+    total_import_cost: number;
+    final_total_cost: number;
+    total_payment: number;
+    total_freight: number;
+    total_insurance: number;
+    total_taxes: number;
+}
+
+export async function simulatePurchase(data: SimulationRequest, headers?: Record<string, string>): Promise<SimulationResponse> {
+    const response = await api.post<SimulationResponse>('/purchase/simulate', data, { headers });
     return response.data;
 }

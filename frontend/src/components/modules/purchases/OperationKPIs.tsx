@@ -21,11 +21,8 @@ export function OperationKPIs({ operation }: Props) {
         return acc + itemCbm;
     }, 0);
     
-    // Total USD based on final BRL cost / exchange rate
-    const totalCostUsd = containers.reduce((acc, c) => {
-        const rate = c.exchange_rate || operation.exchange_rate || 1;
-        return acc + ((c.final_total_cost || 0) / rate);
-    }, 0);
+    // Total Import Cost in BRL
+    const totalImportCost = containers.reduce((acc, c) => acc + (c.total_import_cost || 0), 0);
 
     const purchaseConfigs = usePurchaseConfigs()
 
@@ -47,7 +44,7 @@ export function OperationKPIs({ operation }: Props) {
     containers.forEach(c => {
         c.items?.forEach(i => {
             const qty = i.quantity || 0;
-            const margin = i.margin_net_percent || 0;
+            const margin = i.margin_no_difal_percent || 0;
             totalWeightedMargin += (margin * qty);
             totalQuantity += qty;
         });
@@ -64,8 +61,8 @@ export function OperationKPIs({ operation }: Props) {
             bg: 'bg-emerald-50',
         },
         {
-            label: 'Custo Total (USD)',
-            value: `$${totalCostUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
+            label: 'TTL IMPORT COST',
+            value: `R$ ${totalImportCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
             icon: Banknote,
             color: 'text-rose-600',
             bg: 'bg-rose-50',
@@ -85,7 +82,7 @@ export function OperationKPIs({ operation }: Props) {
             bg: 'bg-sky-50',
         },
         {
-            label: 'Margem Média',
+            label: 'MC % sem Difal',
             value: totalQuantity > 0 ? `${averageMargin.toFixed(2)}%` : '— %',
             icon: Percent,
             color: 'text-amber-600',

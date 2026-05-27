@@ -100,7 +100,8 @@ export function useFinancialConfigs() {
             tax_percent: 0.0,
             commission_percent: 0.0,
             ads_percent: 0.0,
-            logistics_percent: 0.0,
+            logistics_fixed_per_order: 0.0,
+            logistics_fixed_per_item: 0.0,
             freight_percent: 0.0,
             isLoading
         }
@@ -110,7 +111,8 @@ export function useFinancialConfigs() {
                 if (c.key === 'tax_percent') financial.tax_percent = parseFloat(c.value)
                 if (c.key === 'commission_percent') financial.commission_percent = parseFloat(c.value)
                 if (c.key === 'ads_percent') financial.ads_percent = parseFloat(c.value)
-                if (c.key === 'logistics_percent') financial.logistics_percent = parseFloat(c.value)
+                if (c.key === 'logistics_fixed_per_order') financial.logistics_fixed_per_order = parseFloat(c.value)
+                if (c.key === 'logistics_fixed_per_item') financial.logistics_fixed_per_item = parseFloat(c.value)
                 if (c.key === 'freight_percent') financial.freight_percent = parseFloat(c.value)
             })
         }

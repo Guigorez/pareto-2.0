@@ -442,3 +442,23 @@ class ImportOperationResponse(ImportOperationBase):
 
     class Config:
         from_attributes = True
+
+# --- Simulation ---
+class SimulationItem(PurchaseItemBase):
+    id: Optional[int] = None # For tracking which item is which
+    variants: Optional[List[PurchaseItemVariantCreate]] = None
+
+class SimulationRequest(BaseModel):
+    items: List[SimulationItem]
+    operation_params: ImportOperationBase
+
+class SimulationResponse(BaseModel):
+    items: List[PurchaseItemResponse]
+    total_fob: float = 0.0
+    total_cbm: float = 0.0
+    total_import_cost: float = 0.0
+    final_total_cost: float = 0.0
+    total_payment: float = 0.0
+    total_freight: float = 0.0
+    total_insurance: float = 0.0
+    total_taxes: float = 0.0

@@ -45,7 +45,8 @@ export interface PriceSimulatorDialogProps {
         tax_percent: number;
         commission_percent: number;
         freight_percent: number;
-        logistics_percent: number;
+        logistics_fixed_per_order?: number;
+        logistics_fixed_per_item?: number;
         ads_percent: number;
     };
     onSave: (newPrice: number) => void;
@@ -148,7 +149,7 @@ export function PriceSimulatorDialog({
         const taxPct = (configs?.tax_percent ?? financialConfigs.tax_percent) / 100
         const commissionPct = (configs?.commission_percent ?? financialConfigs.commission_percent) / 100
         const freightPct = (configs?.freight_percent ?? financialConfigs.freight_percent) / 100
-        const logisticsVal = price * ((configs?.logistics_percent ?? financialConfigs.logistics_percent) / 100)
+        const logisticsVal = (configs?.logistics_fixed_per_order ?? financialConfigs.logistics_fixed_per_order) + (configs?.logistics_fixed_per_item ?? financialConfigs.logistics_fixed_per_item)
         
         const unitTax = price * taxPct
         const unitCommission = price * commissionPct
@@ -357,12 +358,12 @@ export function PriceSimulatorDialog({
                                         const mktCommissionRate = resolvedCommission.commissionPercent / 100
                                         const mktFreightRate = (mktConfig.freight ?? configs.freight_percent) / 100
                                         const taxRate = configs.tax_percent / 100
-                                        const logisticsRate = configs.logistics_percent / 100
+                                        const unitLogistics = (configs.logistics_fixed_per_order ?? financialConfigs.logistics_fixed_per_order) + (configs.logistics_fixed_per_item ?? financialConfigs.logistics_fixed_per_item)
                                         const mktAdsRate = financial.totalRevenue > 0 ? (adsValue > 0 ? adsValue : financial.totalAds) / financial.totalRevenue : 0
                                         const mktPixRate = resolvedCommission.pixSubsidyPercent / 100
 
                                         const unitOther = volume > 0 ? otherCosts / volume : 0
-                                        const fixedUnitCosts = cmv + unitOther
+                                        const fixedUnitCosts = cmv + unitOther + unitLogistics
 
                                         let mktPrice = 0, mktProfit = 0, mktMarginPct = 0, mktCommission = 0
                                         let mktFreight = 0, mktLogistics = 0, mktTax = 0, mktAds = 0, mktPixSubsidy = 0
@@ -371,7 +372,7 @@ export function PriceSimulatorDialog({
                                             mktPrice = price
                                             mktCommission = resolvedCommission.commissionAmount
                                             mktFreight = mktPrice * mktFreightRate
-                                            mktLogistics = mktPrice * logisticsRate
+                                            mktLogistics = unitLogistics
                                             mktTax = mktPrice * taxRate
                                             mktAds = mktPrice * mktAdsRate
                                             mktPixSubsidy = resolvedCommission.pixSubsidyAmount
@@ -379,7 +380,7 @@ export function PriceSimulatorDialog({
                                             mktMarginPct = mktPrice > 0 ? (mktProfit / mktPrice) * 100 : 0
                                         } else {
                                             const targetMarginPct = financial.marginPct / 100
-                                            const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + logisticsRate + mktAdsRate + mktPixRate + targetMarginPct
+                                            const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + mktAdsRate + mktPixRate + targetMarginPct
 
                                             if (totalVariableRates >= 1) {
                                                 mktPrice = fixedUnitCosts > 0 ? fixedUnitCosts * 2 : price
@@ -387,20 +388,20 @@ export function PriceSimulatorDialog({
                                                 const fallbackResolved = resolveMarketplaceCommission(mktPrice, mktConfig, configs.commission_percent)
                                                 mktCommission = fallbackResolved.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
-                                                mktLogistics = mktPrice * logisticsRate
+                                                mktLogistics = unitLogistics
                                                 mktTax = mktPrice * taxRate
                                                 mktAds = mktPrice * mktAdsRate
                                                 mktPixSubsidy = fallbackResolved.pixSubsidyAmount
                                             } else {
                                                 mktPrice = estimateMarketplaceTargetPrice({
                                                     seedPrice: price, fixedUnitCosts, freightRate: mktFreightRate,
-                                                    taxRate, logisticsRate, adsRate: mktAdsRate, targetMarginPct,
+                                                    taxRate, logisticsRate: 0, adsRate: mktAdsRate, targetMarginPct,
                                                     marketplaceConfig: mktConfig, fallbackCommissionPercent: configs.commission_percent,
                                                 })
                                                 const pricedResolved = resolveMarketplaceCommission(mktPrice, mktConfig, configs.commission_percent)
                                                 mktCommission = pricedResolved.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
-                                                mktLogistics = mktPrice * logisticsRate
+                                                mktLogistics = unitLogistics
                                                 mktTax = mktPrice * taxRate
                                                 mktAds = mktPrice * mktAdsRate
                                                 mktPixSubsidy = pricedResolved.pixSubsidyAmount
@@ -453,7 +454,7 @@ export function PriceSimulatorDialog({
                                                                     <span>R$ {mktFreight.toFixed(2)}</span>
                                                                 </div>
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
-                                                                    <span>(-) Logística ({(configs.logistics_percent).toFixed(1)}%)</span>
+                                                                    <span>(-) Logística (Real)</span>
                                                                     <span>R$ {mktLogistics.toFixed(2)}</span>
                                                                 </div>
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
@@ -575,7 +576,7 @@ export function PriceSimulatorDialog({
                                     {[
                                         { label: `(-) Comissão (${(configs?.commission_percent ?? financialConfigs.commission_percent).toFixed(1)}%)`, value: financial.totalCommission },
                                         { label: `(-) Frete (${(configs?.freight_percent ?? financialConfigs.freight_percent).toFixed(1)}%)`, value: financial.totalFreight },
-                                         { label: `(-) Logística (${(configs?.logistics_percent ?? financialConfigs.logistics_percent).toFixed(1)}%)`, value: financial.totalLogistics },
+                                         { label: `(-) Logística (Real)`, value: financial.totalLogistics },
                                         { label: `(-) Impostos (${(configs?.tax_percent ?? financialConfigs.tax_percent).toFixed(2)}%)`, value: financial.totalTax },
                                         { label: "(-) CMV Total (Custo Produto)", value: financial.totalCmv },
                                         { label: `(-) ADS Total (Investimento)`, value: financial.totalAds },

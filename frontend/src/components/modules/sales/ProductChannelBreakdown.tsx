@@ -16,7 +16,7 @@ interface ProductChannelBreakdownProps {
 interface ChannelDREDetailsProps {
     channel: ProductChannelStats
     marketplaceConfigs: Record<string, { commission?: number, freight?: number, multiplier?: number }>
-    globalConfigs: { tax_percent: number, commission_percent: number, ads_percent: number, logistics_percent: number, freight_percent: number }
+    globalConfigs: { tax_percent: number, commission_percent: number, ads_percent: number, logistics_fixed_per_order: number, logistics_fixed_per_item: number, freight_percent: number, isLoading: boolean }
 }
 
 function ChannelDREDetails({ channel, marketplaceConfigs, globalConfigs }: ChannelDREDetailsProps) {
@@ -26,7 +26,7 @@ function ChannelDREDetails({ channel, marketplaceConfigs, globalConfigs }: Chann
     const commRate = mkpConfig.commission ?? globalConfigs.commission_percent
     const freightRate = mkpConfig.freight ?? globalConfigs.freight_percent
     const taxRate = globalConfigs.tax_percent
-    const logisticsRate = globalConfigs.logistics_percent
+    const logisticsRate = (globalConfigs.logistics_fixed_per_order || 0) + (globalConfigs.logistics_fixed_per_item || 0)
     
     const profit = (channel.total_revenue || 0) - 
                    (channel.commission_amount || 0) - 
@@ -85,7 +85,7 @@ function ChannelDREDetails({ channel, marketplaceConfigs, globalConfigs }: Chann
                         </div>
                         <div className="flex justify-between items-center py-1 hover:bg-slate-100 dark:hover:bg-white/10 px-2 -mx-2 rounded transition-colors group">
                             <span className="flex-1">- LOGÍSTICA</span>
-                            <span className="hidden sm:block w-16 text-center text-[9px] text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white">{logisticsRate.toFixed(1)}%</span>
+                            <span className="hidden sm:block w-16 text-center text-[9px] text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white">Real (R$)</span>
                             <span className="w-24 text-right font-black">{formatCurrencyRaw(channel.logistics_amount || 0)}</span>
                         </div>
                         <div className="flex justify-between items-center py-1 hover:bg-slate-100 dark:hover:bg-white/10 px-2 -mx-2 rounded transition-colors group">

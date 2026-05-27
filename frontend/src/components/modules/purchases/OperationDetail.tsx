@@ -165,7 +165,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                         onChange={(v) => setOperation(prev => prev ? { ...prev, insurance_value: Number(v) } : prev)}
                                     />
                                     <OperationInput
-                                        label="Capatazia / THC Global (R$)"
+                                        label="Acréscimo (R$)"
                                         value={operation.thc_value}
                                         onChange={(v) => setOperation(prev => prev ? { ...prev, thc_value: Number(v) } : prev)}
                                     />

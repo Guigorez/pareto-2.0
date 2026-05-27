@@ -116,10 +116,10 @@ export function LunetaTable({
                 const tax = price * ((configs.tax_percent || 0) / 100)
                 const commission = price * ((configs.commission_percent || 0) / 100)
                 const freight = price * ((configs.freight_percent || 0) / 100)
-                const logistics = price * ((configs.logistics_percent || 0) / 100)
+                const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
                 const ads = price * ((configs.ads_percent || 0) / 100)
                 
-                const unitProfit = price - cost - tax - commission - freight - logistics - ads
+                const unitProfit = price - cost - tax - commission - freight - unitLogistics - ads
                 
                 totalRevenue += vol * price
                 totalProfit += vol * unitProfit
@@ -140,10 +140,10 @@ export function LunetaTable({
                 const tax = price * ((configs.tax_percent || 0) / 100)
                 const commission = price * ((configs.commission_percent || 0) / 100)
                 const freight = price * ((configs.freight_percent || 0) / 100)
-                const logistics = price * ((configs.logistics_percent || 0) / 100)
+                const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
                 const ads = price * ((configs.ads_percent || 0) / 100)
                 
-                const unitProfit = price - cost - tax - commission - freight - logistics - ads
+                const unitProfit = price - cost - tax - commission - freight - unitLogistics - ads
                 
                 return sum + (vols[pi] * unitProfit) // Change column totals to show profit instead of revenue
             }, 0)
@@ -297,9 +297,9 @@ export function LunetaTable({
                                             const tax = price * ((configs.tax_percent || 0) / 100)
                                             const commission = price * ((configs.commission_percent || 0) / 100)
                                             const freight = price * ((configs.freight_percent || 0) / 100)
-                                            const logistics = price * ((configs.logistics_percent || 0) / 100)
+                                            const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
                                             const ads = price * ((configs.ads_percent || 0) / 100)
-                                            const profit = price - cost - tax - commission - freight - logistics - ads
+                                            const profit = price - cost - tax - commission - freight - unitLogistics - ads
                                             const marginPercent = price > 0 ? (profit / price) * 100 : 0
 
                                             return (
@@ -486,9 +486,9 @@ export function LunetaTable({
                                                                         const tax = realPrice * ((configs.tax_percent || 0) / 100)
                                                                         const commission = realPrice * ((configs.commission_percent || 0) / 100)
                                                                         const freight = realPrice * ((configs.freight_percent || 0) / 100)
-                                                                        const logistics = realPrice * ((configs.logistics_percent || 0) / 100)
+                                                                        const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
                                                                         const ads = realPrice * ((configs.ads_percent || 0) / 100)
-                                                                        const profit = realPrice - cost - tax - commission - freight - logistics - ads
+                                                                        const profit = realPrice - cost - tax - commission - freight - unitLogistics - ads
                                                                         realMarginPercent = (profit / realPrice) * 100
                                                                     }
                                                                     

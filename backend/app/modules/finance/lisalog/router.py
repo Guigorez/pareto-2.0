@@ -13,6 +13,7 @@ from .schemas import (
     LisaLogExportRequest,
     LisaLogUploadListItem,
     LisaLogUploadResponse,
+    LisaLogUnitRatesResponse,
 )
 from .services import LisaLogService
 
@@ -98,6 +99,22 @@ async def apply_lisalog_upload(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
+
+@router.get("/uploads/{upload_id}/unit-rates", response_model=LisaLogUnitRatesResponse)
+async def get_lisalog_unit_rates(
+    request: Request,
+    upload_id: int,
+    session: AsyncSession = Depends(get_tenant_db),
+):
+    company_id = request.state.company["id"]
+    try:
+        return await LisaLogService.extract_unit_rates(
+            session=session,
+            company_id=company_id,
+            upload_id=upload_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 @router.post("/uploads/{upload_id}/export-xlsx")
 async def export_lisalog_upload_xlsx(

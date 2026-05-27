@@ -1,229 +1,167 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Loader2, Upload, FileText, Trash2, Download, File as FileIcon, FileSpreadsheet } from 'lucide-react';
+import React, { useState } from 'react';
+import { FileSpreadsheet, Package, BarChart3, ClipboardList, Loader2, Download, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-    getOperationDocuments,
-    uploadOperationDocument,
-    deleteOperationDocument,
-    OperationDocument,
-} from '@/api/purchase';
 import api from '@/services/api';
-import { OperationReportButtons } from './OperationReportButtons';
 
 interface Props {
     operationId: number;
     operationName?: string;
 }
 
-const DOC_TYPES = [
-    { id: 'ci', label: 'Commercial Invoice (CI)', color: 'blue' },
-    { id: 'pl', label: 'Packing List (PL)', color: 'amber' },
-    { id: 'bl', label: 'Bill of Lading (BL)', color: 'emerald' },
-];
-
-const colorMap: Record<string, { bg: string; border: string; text: string; icon: string }> = {
-    blue: { bg: 'bg-slate-50/50', border: 'border-slate-100', text: 'text-slate-700', icon: 'text-slate-500' },
-    amber: { bg: 'bg-amber-50/50', border: 'border-amber-100', text: 'text-amber-700', icon: 'text-amber-500' },
-    emerald: { bg: 'bg-emerald-50/50', border: 'border-emerald-100', text: 'text-emerald-700', icon: 'text-emerald-500' },
-};
+const REPORTS = [
+    {
+        key: 'summary',
+        label: 'Resumo da Operação',
+        description: 'Visão consolidada de metas, custos gerais e indicadores financeiros da operação.',
+        icon: FileSpreadsheet,
+        gradient: 'from-indigo-500 to-indigo-700',
+        glow: 'hover:shadow-indigo-100',
+        iconBg: 'bg-indigo-50',
+        iconColor: 'text-indigo-600',
+        badge: 'Gerencial',
+    },
+    {
+        key: 'proforma',
+        label: 'Proforma Invoice (PI)',
+        description: 'Invoice proforma formal com preços FOB, totais e prazos de pagamento — 1 aba por contêiner.',
+        icon: ClipboardList,
+        gradient: 'from-sky-500 to-sky-700',
+        glow: 'hover:shadow-sky-100',
+        iconBg: 'bg-sky-50',
+        iconColor: 'text-sky-600',
+        badge: 'Fornecedor',
+    },
+    {
+        key: 'commercial-invoice',
+        label: 'Commercial Invoice (CI)',
+        description: 'Invoice comercial formal com preços FOB, pesos, HS Code e totais — 1 aba por contêiner.',
+        icon: FileSpreadsheet,
+        gradient: 'from-emerald-500 to-emerald-700',
+        glow: 'hover:shadow-emerald-100',
+        iconBg: 'bg-emerald-50',
+        iconColor: 'text-emerald-600',
+        badge: 'Fornecedor',
+    },
+    {
+        key: 'packing-list',
+        label: 'Packing List',
+        description: 'Detalhamento logístico completo: pesos brutos, líquidos, volumes CBM por caixa e SKU.',
+        icon: Package,
+        gradient: 'from-amber-500 to-amber-700',
+        glow: 'hover:shadow-amber-100',
+        iconBg: 'bg-amber-50',
+        iconColor: 'text-amber-600',
+        badge: 'Logística',
+    },
+    {
+        key: 'unit-cost',
+        label: 'Custo Unitário',
+        description: 'Breakdown completo de impostos, despesas aduaneiras e margens por SKU.',
+        icon: BarChart3,
+        gradient: 'from-rose-500 to-rose-700',
+        glow: 'hover:shadow-rose-100',
+        iconBg: 'bg-rose-50',
+        iconColor: 'text-rose-600',
+        badge: 'Financeiro',
+    },
+] as const;
 
 export function OperationArquivos({ operationId, operationName }: Props) {
-    const [documents, setDocuments] = useState<OperationDocument[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [uploading, setUploading] = useState<string | null>(null);
+    const [downloading, setDownloading] = useState<string | null>(null);
 
-    useEffect(() => {
-        loadDocuments();
-    }, [operationId]);
-
-    async function loadDocuments() {
+    const downloadReport = async (reportKey: string, label: string) => {
+        setDownloading(reportKey);
         try {
-            const docs = await getOperationDocuments(operationId);
-            setDocuments(docs);
+            const res = await api.get(`/reports/operations/${operationId}/${reportKey}`, {
+                responseType: 'blob',
+            });
+            const blob = new Blob([res.data], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            });
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `${reportKey}_${operationName ?? operationId}.xlsx`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+            toast.success(`${label} exportado com sucesso!`);
         } catch {
-            toast.error('Erro ao carregar documentos');
+            toast.error(`Erro ao gerar ${label}. Tente novamente.`);
         } finally {
-            setLoading(false);
+            setDownloading(null);
         }
-    }
-
-    async function handleUpload(docType: string, files: FileList | null) {
-        if (!files || files.length === 0) return;
-        setUploading(docType);
-        try {
-            for (const file of Array.from(files)) {
-                await uploadOperationDocument(operationId, docType, file);
-            }
-            toast.success('Arquivo(s) enviado(s)!');
-            await loadDocuments();
-        } catch {
-            toast.error('Erro ao enviar arquivo');
-        } finally {
-            setUploading(null);
-        }
-    }
-
-    async function handleDelete(docId: number) {
-        try {
-            await deleteOperationDocument(docId);
-            toast.success('Arquivo removido');
-            setDocuments(prev => prev.filter(d => d.id !== docId));
-        } catch {
-            toast.error('Erro ao remover arquivo');
-        }
-    }
-
-    function handleDownload(doc: OperationDocument) {
-        const baseUrl = api.defaults.baseURL || '';
-        window.open(`${baseUrl}${doc.file_url}`, '_blank');
-    }
-
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center min-h-[300px]">
-                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-            </div>
-        );
-    }
-
-    return (
-        <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            {/* System Reports Section */}
-            <Card className="border-slate-100 shadow-sm bg-slate-50/30">
-                <CardContent className="p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-emerald-100 rounded-lg">
-                            <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
-                        </div>
-                        <div>
-                            <h4 className="text-sm font-bold text-slate-800">Relatórios do Sistema</h4>
-                            <p className="text-xs text-slate-500 tracking-tight">Gere planilhas de resumo, PI, Packing List e Custos da operação.</p>
-                        </div>
-                    </div>
-                    <OperationReportButtons operationId={operationId} operationName={operationName} />
-                </CardContent>
-            </Card>
-
-            <div className="grid gap-6 md:grid-cols-3">
-                {DOC_TYPES.map((type) => {
-                    const colors = colorMap[type.color];
-                    const typeDocs = documents.filter(d => d.doc_type === type.id);
-                    const isUploadingThis = uploading === type.id;
-
-                    return (
-                        <DocCard
-                            key={type.id}
-                            type={type}
-                            colors={colors}
-                            documents={typeDocs}
-                            isUploading={isUploadingThis}
-                            onUpload={(files) => handleUpload(type.id, files)}
-                            onDelete={handleDelete}
-                            onDownload={handleDownload}
-                        />
-                    );
-                })}
-            </div>
-        </div>
-    );
-}
-
-function DocCard({
-    type,
-    colors,
-    documents,
-    isUploading,
-    onUpload,
-    onDelete,
-    onDownload,
-}: {
-    type: { id: string; label: string; color: string };
-    colors: { bg: string; border: string; text: string; icon: string };
-    documents: OperationDocument[];
-    isUploading: boolean;
-    onUpload: (files: FileList | null) => void;
-    onDelete: (id: number) => void;
-    onDownload: (doc: OperationDocument) => void;
-}) {
-    const fileRef = useRef<HTMLInputElement>(null);
-    const [isDragOver, setIsDragOver] = useState(false);
-
-    const handleDrop = (e: React.DragEvent) => {
-        e.preventDefault();
-        setIsDragOver(false);
-        onUpload(e.dataTransfer.files);
     };
 
     return (
-        <Card className={`${colors.border} shadow-sm`}>
-            <CardHeader className={`pb-3 ${colors.bg} rounded-t-lg`}>
-                <div className="flex items-center gap-2">
-                    <FileText className={`w-4 h-4 ${colors.icon}`} />
-                    <CardTitle className={`text-sm font-bold ${colors.text}`}>{type.label}</CardTitle>
-                </div>
-                <p className="text-[10px] text-slate-400 mt-0.5">{documents.length} arquivo(s)</p>
-            </CardHeader>
-            <CardContent className="pt-4 space-y-3">
-                {/* Upload Zone */}
-                <div
-                    className={`border-2 border-dashed rounded-xl p-4 text-center transition-all cursor-pointer ${isDragOver
-                            ? 'border-slate-400 bg-slate-50'
-                            : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
-                        }`}
-                    onClick={() => fileRef.current?.click()}
-                    onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
-                    onDragLeave={() => setIsDragOver(false)}
-                    onDrop={handleDrop}
-                >
-                    <input
-                        ref={fileRef}
-                        type="file"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => onUpload(e.target.files)}
-                    />
-                    {isUploading ? (
-                        <Loader2 className="w-5 h-5 animate-spin text-slate-400 mx-auto" />
-                    ) : (
-                        <>
-                            <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1" />
-                            <p className="text-xs text-slate-400">Arraste ou clique para enviar</p>
-                        </>
-                    )}
-                </div>
+        <div className="space-y-8 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+            {/* Header */}
+            <div>
+                <h2 className="text-lg font-bold text-slate-800 tracking-tight">Central de Relatórios</h2>
+                <p className="text-sm text-slate-500 mt-0.5">
+                    Gere e exporte planilhas dinâmicas diretamente dos dados da operação.
+                </p>
+            </div>
 
-                {/* File List */}
-                {documents.map((doc) => (
-                    <div key={doc.id} className="flex items-center gap-2 p-2 rounded-lg bg-slate-50/50 border border-slate-100">
-                        <FileIcon className="w-4 h-4 text-slate-400 flex-shrink-0" />
-                        <span className="text-xs text-slate-700 font-medium truncate flex-1" title={doc.file_name}>
-                            {doc.file_name}
-                        </span>
-                        <div className="flex gap-1">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 text-slate-400 hover:text-slate-900"
-                                onClick={() => onDownload(doc)}
-                            >
-                                <Download className="w-3 h-3" />
-                            </Button>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 text-slate-400 hover:text-red-600"
-                                onClick={() => onDelete(doc.id)}
-                            >
-                                <Trash2 className="w-3 h-3" />
-                            </Button>
-                        </div>
-                    </div>
-                ))}
-            </CardContent>
-        </Card>
+            {/* Reports Grid */}
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+                {REPORTS.map(({ key, label, description, icon: Icon, glow, iconBg, iconColor, badge }) => {
+                    const isLoading = downloading === key;
+                    const isDisabled = !!downloading;
+
+                    return (
+                        <button
+                            key={key}
+                            onClick={() => downloadReport(key, label)}
+                            disabled={isDisabled}
+                            className={`group relative flex flex-col items-start gap-4 rounded-2xl border border-slate-100 bg-white p-5 text-left shadow-sm transition-all duration-200
+                                ${!isDisabled ? `hover:shadow-lg ${glow} hover:-translate-y-0.5 hover:border-slate-200 cursor-pointer` : 'opacity-60 cursor-not-allowed'}
+                            `}
+                        >
+                            {/* Badge */}
+                            <span className="absolute top-4 right-4 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                                {badge}
+                            </span>
+
+                            {/* Icon */}
+                            <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconBg} transition-transform duration-200 group-hover:scale-105`}>
+                                {isLoading ? (
+                                    <Loader2 className={`h-5 w-5 animate-spin ${iconColor}`} />
+                                ) : (
+                                    <Icon className={`h-5 w-5 ${iconColor}`} />
+                                )}
+                            </div>
+
+                            {/* Content */}
+                            <div className="flex-1 space-y-1">
+                                <h3 className="text-sm font-bold text-slate-800 leading-snug">{label}</h3>
+                                <p className="text-xs text-slate-500 leading-relaxed">{description}</p>
+                            </div>
+
+                            {/* Footer */}
+                            <div className={`flex items-center gap-1.5 text-xs font-semibold ${iconColor} transition-all duration-150 group-hover:gap-2.5`}>
+                                {isLoading ? (
+                                    <span>Gerando...</span>
+                                ) : (
+                                    <>
+                                        <Download className="h-3.5 w-3.5" />
+                                        <span>Exportar .xlsx</span>
+                                        <ArrowRight className="h-3 w-3 opacity-0 -translate-x-1 transition-all duration-150 group-hover:opacity-100 group-hover:translate-x-0" />
+                                    </>
+                                )}
+                            </div>
+                        </button>
+                    );
+                })}
+            </div>
+
+            {/* Tip */}
+            <p className="text-[11px] text-slate-400 text-center pb-2">
+                Os relatórios são gerados em tempo real a partir dos dados atuais da operação.
+            </p>
+        </div>
     );
 }

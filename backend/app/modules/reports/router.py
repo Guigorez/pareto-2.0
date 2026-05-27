@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_async_session
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
 from app.modules.reports.xlsx_service import (
+    generate_commercial_invoice_xlsx,
     generate_operation_summary_xlsx,
     generate_packing_list_xlsx,
     generate_proforma_invoice_xlsx,
@@ -89,6 +90,19 @@ async def report_proforma(
     op, containers = await _load_operation_data(operation_id, db)
     xlsx_bytes = generate_proforma_invoice_xlsx(op, containers)
     filename = f"proforma_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
+    headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
+    return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
+
+
+@router.get("/operations/{operation_id}/commercial-invoice")
+async def report_commercial_invoice(
+    operation_id: int,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Download: Commercial Invoice para o fornecedor (XLSX)."""
+    op, containers = await _load_operation_data(operation_id, db)
+    xlsx_bytes = generate_commercial_invoice_xlsx(op, containers)
+    filename = f"commercial_invoice_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
 

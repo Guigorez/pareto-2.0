@@ -79,7 +79,7 @@ export function GoalPriceSimulator({
         const taxPct = configs.tax_percent / 100
         const commissionPct = configs.commission_percent / 100
         const freightPct = configs.freight_percent / 100
-        const logisticsVal = price * (configs.logistics_percent / 100)
+        const logisticsVal = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
         const adsPct = configs.ads_percent / 100
 
         const taxVal = price * taxPct
@@ -282,7 +282,7 @@ export function GoalPriceSimulator({
                                     {[
                                         { label: `(-) Comissão (${(configs.commission_percent).toFixed(1)}%)`, value: financial.commissionVal },
                                         { label: `(-) Frete (${(configs.freight_percent).toFixed(1)}%)`, value: financial.freightVal },
-                                        { label: `(-) Logística (${(configs.logistics_percent).toFixed(1)}%)`, value: financial.logisticsVal },
+                                        { label: `(-) Logística (R$ ${( (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0) ).toFixed(2)} un)`, value: financial.logisticsVal },
                                         { label: `(-) Impostos (${(configs.tax_percent).toFixed(2)}%)`, value: financial.taxVal },
                                         { label: "(-) CMV (Custo Produto)", value: financial.cmv },
                                         { label: `(-) ADS (${(configs.ads_percent).toFixed(1)}%)`, value: financial.adsVal },

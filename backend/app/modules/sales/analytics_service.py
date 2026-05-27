@@ -56,7 +56,8 @@ class AnalyticsService:
             "tax_percent": 0.0,
             "commission_percent": 0.0,
             "ads_percent": 0.0,
-            "logistics_percent": 0.0, # Now percentage
+            "logistics_fixed_per_order": 0.0,
+            "logistics_fixed_per_item": 0.0,
             "freight_percent": 0.0,
         }
         for c in configs:
@@ -333,8 +334,11 @@ class AnalyticsService:
                 
                 # Removed logistics_unit local variable to use dict get directly to ensure default is consistent
 
-                # Logistics cost: total * (logistics_percent / 100)
-                logistics_cost = total * (float(configs.get("logistics_percent", 0.0)) / 100.0)
+                # Logistics cost: (fixed_per_order * proportional_revenue) + (fixed_per_item * quantity)
+                order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
+                item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
+                revenue_ratio = (total / items_revenue_sum) if items_revenue_sum > 0 else 0
+                logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
                 item_deductions = commission_amount + \
                                   item_freight + \
@@ -544,7 +548,10 @@ class AnalyticsService:
                     commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
                 item_freight = effective_freight * (item_totals_local[idx] / items_revenue_sum)
                 item_taxes = total * taxes_rate
-                item_logistics = total * (float(configs.get("logistics_percent", 0.0)) / 100.0)
+                order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
+                item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
+                revenue_ratio = (total / items_revenue_sum) if items_revenue_sum > 0 else 0
+                item_logistics = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
                 stats = channel_stats[channel_name]
                 stats["revenue"] = float(stats["revenue"]) + total
@@ -831,12 +838,15 @@ class AnalyticsService:
             
             tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
             
-            logistics_percent = float(configs.get("logistics_percent", 0.0))
+            order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
+            item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
+            # Goal simulation is often per-unit, so we'll just add the fixed per item + fixed per order (assuming 1 item/order for simple goals).
+            logistics_cost = order_fixed + item_fixed
             
             deductions = (current_rev * comm_rate) + \
                          (current_rev * freight_rate) + \
                          (current_rev * tax_rate) + \
-                         (current_rev * (logistics_percent / 100.0)) + \
+                         logistics_cost + \
                          ads_total
             
             real_profit = current_rev - current_cost - deductions

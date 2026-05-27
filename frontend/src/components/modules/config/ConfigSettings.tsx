@@ -146,7 +146,8 @@ export function ConfigSettings() {
       case 'commission_percent': return 'Comissão global padrão (ex: 18 para 18%)'
       case 'ads_percent': return 'Investimento em ADS sobre a receita global (ex: 5 para 5%)'
       case 'freight_percent': return 'Frete global padrão (ex: 8 para 8%)'
-      case 'logistics_percent': return 'Custo logístico fixo por pedido (ex: 2 para 2% do faturamento)'
+      case 'logistics_fixed_per_order': return 'Custo logístico fixo por pedido (ex: R$ 2,56)'
+      case 'logistics_fixed_per_item': return 'Custo logístico por item no pedido (ex: R$ 1,60)'
       case 'auto_calculate_global_rates': return 'Habilita recálculo automático com base na média ponderada de vendas'
       default: return ''
     }
@@ -210,7 +211,8 @@ export function ConfigSettings() {
   const configKeys = [
     { key: 'commission_percent', label: 'Comissão Global (%)' },
     { key: 'freight_percent', label: 'Frete Global (%)' },
-    { key: 'logistics_percent', label: 'Logística (%)' },
+    { key: 'logistics_fixed_per_order', label: 'Logística Fixo/Pedido (R$)' },
+    { key: 'logistics_fixed_per_item', label: 'Logística Var/Item (R$)' },
     { key: 'tax_percent', label: 'Imposto Global (%)' },
     { key: 'ads_percent', label: 'ADS Global (%)' },
   ]

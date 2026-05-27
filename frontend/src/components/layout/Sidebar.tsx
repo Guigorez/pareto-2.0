@@ -74,6 +74,7 @@ const baseNavGroups = [
     category: "Compras",
     items: [
       { label: "Importação", href: "/purchases", icon: ShoppingCart },
+      { label: "Meta Rápida", href: "/purchases/quick-purchase", icon: Zap },
     ],
   },
   {
@@ -114,7 +115,8 @@ const BETA_ALLOWED_ROUTES = [
   "/help",
   "/sales/ads",
   "/sales/products",
-  "/purchases"
+  "/purchases",
+  "/purchases/quick-purchase"
 ];
 
 const navGroups = IS_BETA

@@ -110,7 +110,7 @@ export default function PurchaseItemDetailModal({ item, open, onClose }: Purchas
                                             <span className="font-mono font-bold text-orange-600">+ {fmtBRL(item.insurance_cost)}</span>
                                         </div>
                                         <div className="flex justify-between">
-                                            <span className="text-slate-500">Capatazia / THC</span>
+                                            <span className="text-slate-500">Acréscimo</span>
                                             <span className="font-mono font-bold text-orange-600">+ {fmtBRL(item.thc_cost)}</span>
                                         </div>
                                         <div className="bg-slate-50 p-2 rounded flex justify-between font-bold border-t border-slate-200 mt-2">

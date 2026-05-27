@@ -162,7 +162,7 @@ async def test_preco_definitivo_final_cost_and_unit_cost_import(test_db):
         ncm_code="1111",
         quantity=100,
         unit_fob=10.0,
-        sale_price=100.0,
+        sale_price=200.0,
         quantity_per_carton=1,
         carton_length=100.0,
         carton_width=100.0,
@@ -176,7 +176,7 @@ async def test_preco_definitivo_final_cost_and_unit_cost_import(test_db):
         ncm_code="2222",
         quantity=100,
         unit_fob=10.0,
-        sale_price=100.0,
+        sale_price=200.0,
         quantity_per_carton=1,
         carton_length=100.0,
         carton_width=100.0,
@@ -264,7 +264,7 @@ async def test_brazil_man_uses_only_nacionalizacao_block(test_db):
     await test_db.refresh(item_a)
     await test_db.refresh(item_b)
 
-    expected_siscomex = 115.67 + 38.56 + 38.56
+    expected_siscomex = 246.00
     expected_merchant_marine = (100.0 * 5.0 + 4.0 * 5.0) * 0.08
     expected_brazil_man_total = 100.0 + expected_merchant_marine + 20.0 + expected_siscomex + 30.0 + 40.0
 

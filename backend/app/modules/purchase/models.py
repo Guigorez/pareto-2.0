@@ -247,6 +247,7 @@ class PurchaseItemBase(SQLModel):
     icms_venda_cost: float = Field(default=0.0, description="ICMS VENDA")
     pis_cofins_venda_cost: float = Field(default=0.0, description="PIS/COFINS VENDA")
     shopee_cost: float = Field(default=0.0, description="C.SHOPEE")
+    shopee_fixed_cost: float = Field(default=0.0, description="FIXO SHOPEE")
     shopee_coupon_cost: float = Field(default=0.0, description="CUPOM SHOPEE")
     other_sales_cost: float = Field(default=0.0, description="OUTROS")
     

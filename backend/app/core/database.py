@@ -351,7 +351,8 @@ async def init_db():
             {"key": "tax_percent", "value": "10.85", "description": "Impostos (ex: 10.85% → divide por 100 no código)"},
             {"key": "commission_percent", "value": "16.12", "description": "Comissão marketplace (ex: 16.12%)"},
             {"key": "freight_percent", "value": "5.61", "description": "Frete (ex: 5.61%)"},
-            {"key": "logistics_percent", "value": "4.60", "description": "Logística (ex: 4.60%)"},
+            {"key": "logistics_fixed_per_order", "value": "2.56", "description": "Custo fixo logístico por pedido (ex: R$ 2,56 p/ embalagem e etiqueta)"},
+            {"key": "logistics_fixed_per_item", "value": "1.60", "description": "Custo logístico variável por item (ex: R$ 1,60 p/ picking)"},
             {"key": "fixed_cost_unit", "value": "5.0", "description": "Custo Fixo por Unidade (R$)"},
             {"key": "freight_unit", "value": "8.91", "description": "Frete Médio por Unidade (R$)"},
         ]

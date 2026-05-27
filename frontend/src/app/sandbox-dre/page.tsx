@@ -21,7 +21,8 @@ const mockGlobalConfig = {
     tax_percent: 3.0,
     commission_percent: 15.0,
     ads_percent: 0,
-    logistics_percent: 4.6,
+    logistics_fixed_per_order: 2.56,
+    logistics_fixed_per_item: 1.60,
     freight_percent: 0
 }
 
@@ -36,7 +37,11 @@ function getDerivedData() {
     const commRate = mkpConfig.commission ?? mockGlobalConfig.commission_percent
     const freightRate = mkpConfig.freight ?? mockGlobalConfig.freight_percent
     const taxRate = mockGlobalConfig.tax_percent
-    const logisticsRate = mockGlobalConfig.logistics_percent
+    
+    // Calcula o custo logístico baseado no pedido
+    const logisticsAmount = mockGlobalConfig.logistics_fixed_per_order + (channel.items_sold * mockGlobalConfig.logistics_fixed_per_item)
+    // Atualiza o channel temporariamente com o novo valor
+    channel.logistics_amount = logisticsAmount
     
     const profit = channel.total_revenue - 
                    channel.commission_amount - 
@@ -58,11 +63,11 @@ function getDerivedData() {
     const costPct = Math.max(0, (cost / revenue) * 100)
     const marginPct = Math.max(1, (profit / revenue) * 100)
 
-    return { channel, commRate, freightRate, taxRate, logisticsRate, profit, isProfitable, taxesPct, adsPct, costPct, marginPct }
+    return { channel, commRate, freightRate, taxRate, profit, isProfitable, taxesPct, adsPct, costPct, marginPct }
 }
 
 function OptionA() {
-    const { channel, commRate, freightRate, taxRate, logisticsRate, profit, isProfitable, taxesPct, adsPct, costPct, marginPct } = getDerivedData()
+    const { channel, commRate, freightRate, taxRate, profit, isProfitable, taxesPct, adsPct, costPct, marginPct } = getDerivedData()
 
     return (
         <div className="bg-white dark:bg-[#0a0a0a] rounded-[16px] shadow-sm ring-1 ring-slate-200 dark:ring-white/5 p-6 md:p-12 w-full max-w-5xl mx-auto flex flex-col lg:flex-row gap-12">
@@ -97,7 +102,7 @@ function OptionA() {
                         <div className="flex justify-between py-2 border-b border-dashed border-slate-200 dark:border-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors group cursor-default">
                             <span className="flex gap-4">
                                 <span className="opacity-50 group-hover:opacity-100">[-] Logística</span>
-                                <span className="text-[9px] opacity-40 font-mono mt-0.5">{logisticsRate.toFixed(1)}%</span>
+                                <span className="text-[9px] opacity-40 font-mono mt-0.5">R$ {(mockGlobalConfig.logistics_fixed_per_order + mockGlobalConfig.logistics_fixed_per_item).toFixed(2)}/un</span>
                             </span>
                             <span className="font-mono">{formatCurrencyRaw(channel.logistics_amount)}</span>
                         </div>
@@ -190,7 +195,7 @@ function OptionA() {
 }
 
 function OptionB() {
-    const { channel, commRate, freightRate, taxRate, logisticsRate, profit, isProfitable, taxesPct, adsPct, costPct, marginPct } = getDerivedData()
+    const { channel, commRate, freightRate, taxRate, profit, isProfitable, taxesPct, adsPct, costPct, marginPct } = getDerivedData()
 
     return (
         <div className="bg-slate-50 dark:bg-[#0a0a0a] rounded-[16px] shadow-inner ring-1 ring-slate-200/50 dark:ring-white/5 p-6 md:p-12 w-full max-w-5xl mx-auto flex flex-col gap-8">
@@ -233,7 +238,7 @@ function OptionB() {
                 <div className="bg-white dark:bg-black p-4 rounded-xl ring-1 ring-slate-200 dark:ring-white/10 flex flex-col justify-between group hover:ring-slate-400 transition-colors">
                     <div className="flex justify-between items-start mb-4">
                         <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">Logística</p>
-                        <span className="text-[9px] font-mono text-slate-300 dark:text-slate-600">{logisticsRate.toFixed(1)}%</span>
+                        <span className="text-[9px] font-mono text-slate-300 dark:text-slate-600">Fixo</span>
                     </div>
                     <p className="font-mono text-[16px] font-bold text-rose-500 tracking-tighter">- R$ {formatCurrencyRaw(channel.logistics_amount)}</p>
                 </div>
@@ -278,7 +283,7 @@ function OptionB() {
 }
 
 function OptionC() {
-    const { channel, commRate, freightRate, taxRate, logisticsRate, profit, isProfitable, taxesPct, adsPct, costPct, marginPct } = getDerivedData()
+    const { channel, commRate, freightRate, taxRate, profit, isProfitable, taxesPct, adsPct, costPct, marginPct } = getDerivedData()
 
     return (
         <div className="w-full max-w-5xl mx-auto flex flex-col gap-12 font-mono">
@@ -314,7 +319,7 @@ function OptionC() {
                         </div>
                         <div className="flex justify-between items-center py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 px-2 -mx-2 rounded">
                             <span className="flex-1">- LOGISTICA</span>
-                            <span className="w-16 text-center text-[9px] text-slate-400">{logisticsRate.toFixed(1)}%</span>
+                            <span className="w-16 text-center text-[9px] text-slate-400">FIXO</span>
                             <span className="w-24 text-right">{formatCurrencyRaw(channel.logistics_amount)}</span>
                         </div>
                         <div className="flex justify-between items-center py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 px-2 -mx-2 rounded">

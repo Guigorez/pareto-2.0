@@ -52,3 +52,11 @@ export interface LisaLogApplyResponse {
   postings_created: number[];
   message: string;
 }
+
+export interface LisaLogUnitRatesResponse {
+  picking_master: number;
+  picking_fracionado: number;
+  etiqueta: number;
+  impressao: number;
+  expedicao: number;
+}

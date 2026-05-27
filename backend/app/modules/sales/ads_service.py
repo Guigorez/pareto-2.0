@@ -408,6 +408,7 @@ class AdsService:
             freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
             items = AnalyticsService._parse_sale_items(sale)
+            sale_total_val = sum(float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0)) for i in items)
             for item in items:
                 total_val = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
                 qty = float(item.get("quantity") or 0)
@@ -415,11 +416,16 @@ class AdsService:
 
                 cost_price = inv_costs.get(code, float(item.get("cost_price") or item.get("cost") or 0))
                 item_cost = cost_price * qty
+                
+                order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
+                item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
+                revenue_ratio = (total_val / sale_total_val) if sale_total_val > 0 else 0
+                logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
                 deductions_no_ads = (total_val * comm_rate) + \
                                     (total_val * freight_rate) + \
                                     (total_val * (float(configs.get("tax_percent", 0.0)) / 100.0)) + \
-                                    (total_val * (float(configs.get("logistics_percent", 0.0)) / 100.0))
+                                    logistics_cost
 
                 total_revenue += total_val
                 total_cost_no_ads += item_cost + deductions_no_ads
@@ -506,6 +512,7 @@ class AdsService:
             freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
             items = AnalyticsService._parse_sale_items(sale)
+            sale_total_val = sum(float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0)) for i in items)
             for item in items:
                 code = str(item.get("code") or "").strip()
                 name = (item.get("name") or "").strip()
@@ -513,9 +520,15 @@ class AdsService:
                 qty = float(item.get("quantity") or 0)
 
                 cost_price = inv_costs.get(code, float(item.get("cost_price") or item.get("cost") or 0))
+                
+                order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
+                item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
+                revenue_ratio = (total_val / sale_total_val) if sale_total_val > 0 else 0
+                logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
+
                 deductions = (total_val * comm_rate) + (total_val * freight_rate) + \
                              (total_val * (float(configs.get("tax_percent", 0.0)) / 100.0)) + \
-                             (total_val * (float(configs.get("logistics_percent", 0.0)) / 100.0))
+                             logistics_cost
 
                 key = (code, channel_name)
                 pd = product_data[key]

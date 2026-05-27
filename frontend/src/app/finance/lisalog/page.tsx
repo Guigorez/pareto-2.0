@@ -9,7 +9,9 @@ import type {
   LisaClass,
   LisaLogApplyResponse,
   LisaLogUploadResponse,
+  LisaLogUnitRatesResponse,
 } from "@/types/lisalog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const CLASS_LABEL: Record<LisaClass, string> = {
   fixed: "Lisa Fixo",
@@ -43,6 +45,44 @@ export default function LisaLogPage() {
   const [competenceDate, setCompetenceDate] = useState(() => defaultCompetenceFromDue(new Date().toISOString().slice(0, 10)));
   const [uploadData, setUploadData] = useState<LisaLogUploadResponse | null>(null);
   const [lineClassMap, setLineClassMap] = useState<Record<number, LisaClass>>({});
+  
+  const [activeTab, setActiveTab] = useState("extrato");
+  const [unitRates, setUnitRates] = useState<LisaLogUnitRatesResponse | null>(null);
+  const [isLoadingRates, setIsLoadingRates] = useState(false);
+  const [isSavingRates, setIsSavingRates] = useState(false);
+
+  const loadUnitRates = async (uploadId: number) => {
+    try {
+      setIsLoadingRates(true);
+      const { data } = await api.get<LisaLogUnitRatesResponse>(`/finance/lisalog/uploads/${uploadId}/unit-rates`);
+      setUnitRates(data);
+    } catch (err) {
+      toast.error("Erro ao carregar custos unitários do extrato.");
+    } finally {
+      setIsLoadingRates(false);
+    }
+  };
+
+  const handleSaveGlobalRates = async () => {
+    if (!unitRates) return;
+    try {
+      setIsSavingRates(true);
+      const fixed_order = unitRates.impressao + unitRates.etiqueta + unitRates.expedicao;
+      const fixed_item = unitRates.picking_master; // using master as base for item
+
+      const payload = [
+        { key: "logistics_fixed_per_order", value: fixed_order.toString() },
+        { key: "logistics_fixed_per_item", value: fixed_item.toString() },
+      ];
+
+      await api.post("/config/batch", payload);
+      toast.success("Custos logísticos aplicados com sucesso nas configurações globais!");
+    } catch (err) {
+      toast.error("Erro ao salvar configurações.");
+    } finally {
+      setIsSavingRates(false);
+    }
+  };
 
   const totals = useMemo(() => {
     if (!uploadData) {
@@ -82,6 +122,7 @@ export default function LisaLogPage() {
       }
       setLineClassMap(nextMap);
       toast.success(`Extrato processado: ${data.lines.length} linhas.`);
+      await loadUnitRates(data.upload_id);
     } catch (err: any) {
       const status = err?.response?.status;
       const detail = err?.response?.data?.detail ?? err?.response?.data?.message;
@@ -172,7 +213,13 @@ export default function LisaLogPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="mb-4 bg-slate-100 p-1 rounded-xl">
+          <TabsTrigger value="extrato" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">Extrato DRE</TabsTrigger>
+          <TabsTrigger value="custos" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">Engenharia de Custos</TabsTrigger>
+        </TabsList>
+        <TabsContent value="extrato" className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center gap-4">
           <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer">
             {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
@@ -297,6 +344,76 @@ export default function LisaLogPage() {
           </div>
         </div>
       )}
+      </TabsContent>
+      
+      <TabsContent value="custos">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-6">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Custos Logísticos Extraídos</h2>
+            <p className="text-sm text-slate-500">Valores unitários identificados no último extrato processado.</p>
+          </div>
+          
+          {!uploadData ? (
+            <div className="p-8 text-center text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              Faça o upload de um extrato na aba "Extrato DRE" primeiro.
+            </div>
+          ) : isLoadingRates ? (
+            <div className="flex items-center justify-center p-8">
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            </div>
+          ) : unitRates ? (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
+                  <p className="text-xs text-slate-500">Impressão</p>
+                  <p className="text-lg font-medium text-slate-900">{currency.format(unitRates.impressao)}</p>
+                </div>
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
+                  <p className="text-xs text-slate-500">Picking (Master)</p>
+                  <p className="text-lg font-medium text-slate-900">{currency.format(unitRates.picking_master)}</p>
+                </div>
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
+                  <p className="text-xs text-slate-500">Picking (Fracionado)</p>
+                  <p className="text-lg font-medium text-slate-900">{currency.format(unitRates.picking_fracionado)}</p>
+                </div>
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
+                  <p className="text-xs text-slate-500">Etiqueta</p>
+                  <p className="text-lg font-medium text-slate-900">{currency.format(unitRates.etiqueta)}</p>
+                </div>
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50">
+                  <p className="text-xs text-slate-500">Expedição</p>
+                  <p className="text-lg font-medium text-slate-900">{currency.format(unitRates.expedicao)}</p>
+                </div>
+              </div>
+              
+              <div className="p-5 rounded-xl border border-indigo-100 bg-indigo-50/50 space-y-4">
+                <h3 className="text-sm font-medium text-indigo-900">Simulador: Pedido Padrão (1 Item)</h3>
+                <div className="flex flex-col md:flex-row md:items-center gap-4 text-sm text-indigo-800">
+                  <div className="flex-1">
+                    <span className="font-medium">Custo Fixo por Pedido:</span> Impressão ({currency.format(unitRates.impressao)}) + Etiqueta ({currency.format(unitRates.etiqueta)}) + Expedição ({currency.format(unitRates.expedicao)}) = <strong>{currency.format(unitRates.impressao + unitRates.etiqueta + unitRates.expedicao)}</strong>
+                  </div>
+                  <div className="flex-1">
+                    <span className="font-medium">Custo por Item Adicional:</span> Picking ({currency.format(unitRates.picking_master)}) = <strong>{currency.format(unitRates.picking_master)}</strong>
+                  </div>
+                </div>
+                <div className="pt-4 border-t border-indigo-100 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-indigo-600">Esses valores serão usados no cálculo de Margem de Contribuição e Metas.</p>
+                  </div>
+                  <button
+                    onClick={handleSaveGlobalRates}
+                    disabled={isSavingRates}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium disabled:opacity-50 transition-colors"
+                  >
+                    {isSavingRates ? "Salvando..." : "Aplicar nas Configurações Globais"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </TabsContent>
+      </Tabs>
     </div>
   );
 }
