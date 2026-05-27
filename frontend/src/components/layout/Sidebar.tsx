@@ -74,7 +74,7 @@ const baseNavGroups = [
     category: "Compras",
     items: [
       { label: "Importação", href: "/purchases", icon: ShoppingCart },
-      { label: "Meta Rápida", href: "/purchases/quick-purchase", icon: Zap },
+      { label: "Pesquisa Rápida", href: "/purchases/quick-purchase", icon: Zap },
     ],
   },
   {
@@ -188,6 +188,11 @@ export function Sidebar() {
     if (href === "/sales") {
       const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/ads"];
       return pathname === "/sales" || (pathname.startsWith("/sales") && !salesSiblings.some(s => pathname.startsWith(s)));
+    }
+    
+    if (href === "/purchases") {
+      const purchasesSiblings = ["/purchases/quick-purchase"];
+      return pathname === "/purchases" || (pathname.startsWith("/purchases") && !purchasesSiblings.some(s => pathname.startsWith(s)));
     }
     
     if (href === "/finance") {
@@ -427,11 +432,11 @@ function NavItem({
           <Link
             href={item.href}
             className={cn(
-              "group flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all duration-200",
+              "group flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all duration-200 border",
               isCollapsed && "justify-center px-0",
               isActive
-                ? "bg-slate-100 text-slate-900 border border-slate-200/50"
-                : "text-slate-500 hover:text-slate-900 hover:bg-slate-50/50"
+                ? "bg-slate-100 text-slate-900 border-slate-200/50"
+                : "text-slate-500 hover:text-slate-900 hover:bg-slate-50/50 border-transparent"
             )}
           >
             {item.icon && (

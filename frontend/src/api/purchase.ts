@@ -564,3 +564,8 @@ export async function simulatePurchase(data: SimulationRequest, headers?: Record
     const response = await api.post<SimulationResponse>('/purchase/simulate', data, { headers });
     return response.data;
 }
+
+export async function addProductToCatalog(item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
+    const response = await api.post<PurchaseItem>('/purchase/products/catalog', item, { headers });
+    return response.data;
+}

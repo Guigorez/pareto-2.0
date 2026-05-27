@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react"
 import { usePurchaseSimulation } from "@/hooks/use-purchase-simulation"
-import { SimulationRequest, PurchaseItem, NcmTax, fetchProductCatalog, fetchNcms } from "@/api/purchase"
+import { SimulationRequest, PurchaseItem, NcmTax, fetchProductCatalog, fetchNcms, addProductToCatalog } from "@/api/purchase"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -219,8 +219,8 @@ function ProductDetailsSheet({ item }: { item: PurchaseItem }) {
                             { label: 'PRODUCT', value: viewingItem.product_name },
                             { label: 'PHOTO', value: viewingItem.photo_url || '-' },
                             { label: 'NCM', value: viewingItem.ncm_code },
+                            { label: 'FABRICANTE', value: viewingItem.supplier || viewingItem.exporter || '-' },
                             { label: 'DESCRIPTION', value: viewingItem.description || '-' },
-                            { label: 'EXPORTER', value: viewingItem.exporter || '-' },
                             { label: 'QTT', value: viewingItem.quantity },
                             { label: 'UNIT EXW', value: viewingItem.unit_exw },
                             { label: 'UNIT FOB', value: viewingItem.unit_fob },
@@ -389,7 +389,9 @@ export default function QuickPurchasePage() {
             carton_net_weight: 12.0,
             carton_gross_weight: 13.5,
             sale_price: 150.00,
-            voltage_mode: "single"
+            voltage_mode: "single",
+            supplier: "",
+            description: ""
         }
     ])
 
@@ -589,7 +591,9 @@ export default function QuickPurchasePage() {
                 carton_net_weight: 0,
                 carton_gross_weight: 0,
                 sale_price: 0,
-                voltage_mode: "single"
+                voltage_mode: "single",
+                supplier: "",
+                description: ""
             }
         ])
     }
@@ -613,6 +617,8 @@ export default function QuickPurchasePage() {
                     ...i,
                     product_name: product.product_name,
                     ncm_code: product.ncm_code,
+                    supplier: product.supplier || product.exporter || '',
+                    description: product.description || '',
                     quantity: i.quantity || 100,
                     unit_fob: product.unit_fob || 0,
                     carton_cbm: product.carton_cbm || 0,
@@ -640,6 +646,47 @@ export default function QuickPurchasePage() {
             }
             return i
         }))
+    }
+
+    const handleSaveToCatalog = async (item: Partial<PurchaseItem>) => {
+        if (!item.product_name || item.product_name === "Novo Produto" || item.product_name.trim() === "") {
+            toast.error("Por favor, digite um nome de produto válido antes de salvar.")
+            return
+        }
+        if (!item.ncm_code) {
+            toast.error("Por favor, selecione ou digite um NCM válido antes de salvar.")
+            return
+        }
+
+        try {
+            const payload: Partial<PurchaseItem> = {
+                product_name: item.product_name,
+                ncm_code: item.ncm_code,
+                supplier: item.supplier || '',
+                description: item.description || '',
+                quantity: item.quantity || 0,
+                unit_fob: item.unit_fob || 0,
+                quantity_per_carton: item.carton_quantity || 1,
+                carton_length: item.carton_length || 0,
+                carton_width: item.carton_width || 0,
+                carton_height: item.carton_height || 0,
+                carton_net_weight: item.carton_net_weight || 0,
+                carton_gross_weight: item.carton_gross_weight || 0,
+                sale_price: item.sale_price || 0,
+                voltage_mode: item.voltage_mode || "single",
+                voltage: item.voltage_mode === "single" ? item.voltage : undefined,
+            }
+
+            await addProductToCatalog(payload)
+            
+            const updatedCatalog = await fetchProductCatalog()
+            setCatalog(updatedCatalog)
+
+            toast.success(`Produto "${item.product_name}" salvo no catálogo com sucesso!`)
+        } catch (e) {
+            console.error("Failed to save product to catalog", e)
+            toast.error("Erro ao salvar produto no catálogo.")
+        }
     }
 
     const [savingPremissas, setSavingPremissas] = useState(false)
@@ -671,7 +718,7 @@ export default function QuickPurchasePage() {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
                     <div>
                         <h1 className="text-3xl font-black text-slate-900 tracking-tight">
-                            Meta Rápida de Compra
+                            Pesquisa Rápida
                         </h1>
                         <p className="text-sm text-slate-500 mt-1">
                             Simulação rápida de custos de importação e margens de produto.
@@ -717,6 +764,26 @@ export default function QuickPurchasePage() {
                                                             placeholder="Nome do produto..."
                                                         />
                                                     </div>
+
+                                                    <div>
+                                                        <Label className="text-[10px]">Fabricante</Label>
+                                                        <Input 
+                                                            value={item.supplier || ''} 
+                                                            onChange={e => handleUpdateItem(item.id!, 'supplier', e.target.value)}
+                                                            placeholder="Ex: Midea"
+                                                            className="h-8 text-xs font-semibold"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <Label className="text-[10px]">Descrição</Label>
+                                                        <Input 
+                                                            value={item.description || ''} 
+                                                            onChange={e => handleUpdateItem(item.id!, 'description', e.target.value)}
+                                                            placeholder="Descrição do produto..."
+                                                            className="h-8 text-xs font-semibold"
+                                                        />
+                                                    </div>
+
                                                     <div>
                                                         <Label className="text-[10px]">NCM</Label>
                                                         <NcmSearchDropdown 
@@ -812,6 +879,17 @@ export default function QuickPurchasePage() {
                                                         <span>Volume Total: <strong className="text-slate-800 font-bold">{((item.quantity || 0) / (item.carton_quantity || 1) * (item.carton_cbm || 0)).toFixed(2)} m³</strong></span>
                                                         <span>•</span>
                                                         <span>Cartons: <strong className="text-slate-800 font-bold">{Math.ceil((item.quantity || 0) / (item.carton_quantity || 1))}</strong> ctn</span>
+                                                    </div>
+                                                    <div className="col-span-2 flex gap-2">
+                                                        <Button
+                                                            type="button"
+                                                            onClick={() => handleSaveToCatalog(item)}
+                                                            variant="outline"
+                                                            className="w-full text-[11px] uppercase tracking-wider font-bold bg-white text-slate-700 hover:text-slate-900 border-slate-200 hover:border-slate-300 h-8 flex items-center justify-center gap-1.5 transition-all shadow-sm rounded-lg"
+                                                        >
+                                                            <Save className="w-3.5 h-3.5 text-slate-500" />
+                                                            Salvar no Catálogo
+                                                        </Button>
                                                     </div>
                                                 </div>
                                             </div>

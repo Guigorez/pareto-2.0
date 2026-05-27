@@ -141,6 +141,7 @@ class PurchaseItemBase(BaseModel):
     icms_venda_cost: float = 0.0
     pis_cofins_venda_cost: float = 0.0
     shopee_cost: float = 0.0
+    shopee_fixed_cost: float = 0.0
     shopee_coupon_cost: float = 0.0
     other_sales_cost: float = 0.0
     icms_acre_cost: float = 0.0
@@ -149,7 +150,7 @@ class PurchaseItemBase(BaseModel):
     difal_cost: float = 0.0
 
 class PurchaseItemCreate(PurchaseItemBase):
-    order_id: int
+    order_id: Optional[int] = None
     variants: Optional[List[PurchaseItemVariantCreate]] = None
 
 class PurchaseItemUpdate(BaseModel):
@@ -201,7 +202,7 @@ class PurchaseItemUpdate(BaseModel):
 
 class PurchaseItemResponse(PurchaseItemBase):
     id: int
-    order_id: int
+    order_id: Optional[int] = None
     
     # --- Calculated Fields (Output Only) ---
     
