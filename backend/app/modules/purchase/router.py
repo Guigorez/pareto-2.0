@@ -170,7 +170,12 @@ async def add_item(request: Request, order_id: int, item: PurchaseItemCreate, db
     await _verify_order(db, order_id, company["id"])
     item.order_id = order_id # Force override
     new_item = await service.create_purchase_item(db, item, company["id"])
-    return new_item
+    
+    from sqlalchemy import select
+    from app.modules.purchase.models import PurchaseItem
+    stmt = select(PurchaseItem).where(PurchaseItem.id == new_item.id).options(selectinload(PurchaseItem.variants))
+    res = await db.execute(stmt)
+    return res.scalars().first()
 
 @router.patch("/orders/{order_id}/items/{item_id}", response_model=PurchaseItemResponse)
 async def update_item(request: Request, order_id: int, item_id: int, item: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
@@ -204,3 +209,18 @@ async def get_product_catalog(request: Request, db: AsyncSession = Depends(get_a
         raise HTTPException(status_code=401, detail="Empresa não identificada")
     company_id = company["id"]
     return await service.get_product_catalog(db, company_id)
+
+@router.post("/products/catalog", response_model=PurchaseItemResponse, status_code=status.HTTP_201_CREATED)
+async def add_product_to_catalog(request: Request, item: PurchaseItemCreate, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    item.order_id = None  # catalog item, not tied to any order
+    new_item = await service.create_purchase_item(db, item, company["id"])
+    
+    from sqlalchemy import select
+    from app.modules.purchase.models import PurchaseItem
+    stmt = select(PurchaseItem).where(PurchaseItem.id == new_item.id).options(selectinload(PurchaseItem.variants))
+    res = await db.execute(stmt)
+    return res.scalars().first()
+
