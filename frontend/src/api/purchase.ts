@@ -216,6 +216,7 @@ export interface PurchaseItem {
     icms_venda_cost: number;
     pis_cofins_venda_cost: number;
     shopee_cost: number;
+    shopee_fixed_cost: number;
     shopee_coupon_cost: number;
     other_sales_cost: number;
     icms_acre_cost: number;
@@ -315,6 +316,7 @@ export interface PurchaseItemCreate {
     icms_venda_cost?: number;
     pis_cofins_venda_cost?: number;
     shopee_cost?: number;
+    shopee_fixed_cost?: number;
     shopee_coupon_cost?: number;
     other_sales_cost?: number;
 
