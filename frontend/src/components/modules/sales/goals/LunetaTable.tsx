@@ -16,6 +16,7 @@ export interface LunetaProduct {
     sku: string
     stock: number
     cost: number
+    taxCredit: number
     targetVolume: number
     weeklyPrices: number[]
     channels?: Array<{
@@ -119,7 +120,7 @@ export function LunetaTable({
                 const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
                 const ads = price * ((configs.ads_percent || 0) / 100)
                 
-                const unitProfit = price - cost - tax - commission - freight - unitLogistics - ads
+                const unitProfit = price - cost - tax - commission - freight - unitLogistics - ads + (p.taxCredit || 0)
                 
                 totalRevenue += vol * price
                 totalProfit += vol * unitProfit
@@ -143,7 +144,7 @@ export function LunetaTable({
                 const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
                 const ads = price * ((configs.ads_percent || 0) / 100)
                 
-                const unitProfit = price - cost - tax - commission - freight - unitLogistics - ads
+                const unitProfit = price - cost - tax - commission - freight - unitLogistics - ads + (p.taxCredit || 0)
                 
                 return sum + (vols[pi] * unitProfit) // Change column totals to show profit instead of revenue
             }, 0)
@@ -276,7 +277,7 @@ export function LunetaTable({
                                                                 "font-bold",
                                                                 totalRealMarginPct >= 20 ? "text-emerald-600" : totalRealMarginPct > 0 ? "text-amber-500" : "text-red-500"
                                                             )}>
-                                                                {totalRealMarginPct.toFixed(1)}%
+                                                                {totalRealMarginPct.toFixed(2).replace('.', ',')}%
                                                             </span>
                                                         </div>
                                                     </div>
@@ -299,7 +300,7 @@ export function LunetaTable({
                                             const freight = price * ((configs.freight_percent || 0) / 100)
                                             const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
                                             const ads = price * ((configs.ads_percent || 0) / 100)
-                                            const profit = price - cost - tax - commission - freight - unitLogistics - ads
+                                            const profit = price - cost - tax - commission - freight - unitLogistics - ads + (product.taxCredit || 0)
                                             const marginPercent = price > 0 ? (profit / price) * 100 : 0
 
                                             return (
@@ -333,13 +334,13 @@ export function LunetaTable({
                                                                             <span className="text-emerald-600">{fmt.format(periodPerf.real_price)}</span>
                                                                         </div>
                                                                         <div className="flex items-center justify-between">
-                                                                            <span className="text-slate-500">Margem:</span>
-                                                                            <span className={cn(
-                                                                                (periodPerf.margin_percent || 0) >= 20 ? "text-emerald-600" : (periodPerf.margin_percent || 0) > 0 ? "text-amber-500" : "text-red-500"
-                                                                            )}>
-                                                                                {(periodPerf.margin_percent || 0).toFixed(1)}%
-                                                                            </span>
-                                                                        </div>
+                                                                             <span className="text-slate-500">Margem:</span>
+                                                                             <span className={cn(
+                                                                                 (periodPerf.margin_percent || 0) >= 20 ? "text-emerald-600" : (periodPerf.margin_percent || 0) > 0 ? "text-amber-500" : "text-red-500"
+                                                                             )}>
+                                                                                 {(periodPerf.margin_percent || 0).toFixed(2).replace('.', ',')}%
+                                                                             </span>
+                                                                         </div>
                                                                         {periodPerf.prev_perf && (
                                                                             <div className="flex flex-col text-[8px] text-slate-400 mt-1 border-t border-slate-50 pt-1">
                                                                                 <div className="flex justify-between">
@@ -385,7 +386,7 @@ export function LunetaTable({
                                                                 <span className={cn(
                                                                     marginPercent >= 20 ? "text-emerald-600" : marginPercent > 0 ? "text-amber-500" : "text-red-500"
                                                                 )}>
-                                                                    {marginPercent.toFixed(1)}%
+                                                                    {marginPercent.toFixed(2).replace('.', ',')}%
                                                                 </span>
                                                             </div>
                                                         </div>
@@ -514,7 +515,7 @@ export function LunetaTable({
                                                                                     realMarginPercent > 0 ? "bg-amber-50 text-amber-700 border-amber-200" : 
                                                                                     "bg-red-50 text-red-700 border-red-200"
                                                                                 )}>
-                                                                                    {realMarginPercent.toFixed(1)}%
+                                                                                    {realMarginPercent.toFixed(2).replace('.', ',')}%
                                                                                 </Badge>
                                                                             </td>
                                                                         </tr>
@@ -566,6 +567,7 @@ export function LunetaTable({
                     initialPrice={activeSimulation.price}
                     volume={activeSimulation.volume}
                     cmv={activeSimulation.product.cost}
+                    taxCredit={activeSimulation.product.taxCredit || 0}
                     periodStart={periods[activeSimulation.periodIndex]?.start}
                     configs={activeSimulation.product.channels?.[0]?.config || configs}
                     onSave={(newPrice) => {

@@ -34,7 +34,7 @@ export function SecondaryHeader() {
 
     if (!mounted) return null
 
-    const isPurchases = pathname === '/purchases' || pathname === '/purchases/taxes'
+    const isPurchases = pathname === '/purchases' || pathname === '/purchases/taxes' || pathname === '/purchases/catalog'
     const isPurchasesPlanning = pathname.startsWith('/purchases/planning')
     const isSales = pathname === '/sales'
     const isHome = pathname === '/home'
@@ -125,6 +125,7 @@ export function SecondaryHeader() {
         const PURCHASES_TABS = [
             { id: 'operacoes', label: 'Operações', href: '/purchases' },
             { id: 'taxes', label: 'Impostos', href: '/purchases/taxes' },
+            { id: 'catalog', label: 'Catálogo', href: '/purchases/catalog' },
         ];
         return (
             <HeaderContainer>

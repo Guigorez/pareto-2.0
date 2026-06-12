@@ -60,9 +60,26 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                     toast.error("Erro ao carregar lista de NCMs.", {
                         description: "Verifique a comunicação com o banco ou tente mais tarde."
                     });
-                });
+            });
         }
     }, [open, item]);
+
+    const updateVariant = (index: number, patch: Partial<PurchaseItem["variants"][number]>) => {
+        const variants = [...(formData.variants || [])];
+        variants[index] = { ...variants[index], ...patch };
+
+        const totalQty = variants.reduce((sum, variant) => sum + (variant.quantity || 0), 0);
+        const totalFob = variants.reduce((sum, variant) => sum + ((variant.quantity || 0) * (variant.fob_unit_price || 0)), 0);
+        const totalSale = variants.reduce((sum, variant) => sum + ((variant.quantity || 0) * (variant.selling_price || 0)), 0);
+
+        setFormData({
+            ...formData,
+            variants,
+            quantity: totalQty,
+            unit_fob: totalQty > 0 ? Number((totalFob / totalQty).toFixed(4)) : 0,
+            sale_price: totalQty > 0 ? Number((totalSale / totalQty).toFixed(2)) : 0,
+        });
+    };
 
     const handleInitialSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -124,7 +141,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                 status: 'planning',
                 exchange_rate: container.exchange_rate || 5.2,
                 operation_id: container.operation_id,
-            } as any);
+            });
 
             await executeSaveItem(newOrder.id);
         } catch(error) {
@@ -214,37 +231,104 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                         />
                     </div>
 
-                    {/* Linha 4: Quantidades e Preços Base */}
-                    <div className="grid grid-cols-3 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="quantity">Quantidade</Label>
-                            <Input
-                                id="quantity"
-                                type="number"
-                                value={formData.quantity}
-                                onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
-                                onFocus={(e) => e.target.select()}
-                                required
-                            />
+                    {/* Linha 4: Quantidades e Precos Base */}
+                    {formData.voltage_mode === "dual" && formData.variants && formData.variants.length > 0 ? (
+                        <div className="border border-amber-200 rounded-lg p-4 space-y-4 bg-amber-50/30">
+                            <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600">Variantes por Voltagem</span>
+                                <span className="text-xs text-slate-500">
+                                    Total: <strong>{formData.quantity || 0}</strong> un.
+                                </span>
+                            </div>
+
+                            {formData.variants.map((variant, index) => (
+                                <div key={variant.id || variant.voltage || index} className="grid grid-cols-4 gap-3 items-end">
+                                    <div className="flex items-center">
+                                        <span className="text-xs font-bold text-slate-700 bg-white border border-amber-200 px-2 py-1 rounded">
+                                            {variant.voltage}
+                                        </span>
+                                    </div>
+                                    <div className="grid gap-1">
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quantidade</Label>
+                                        <Input
+                                            type="number"
+                                            value={variant.quantity || 0}
+                                            onChange={(e) => updateVariant(index, { quantity: Number(e.target.value) })}
+                                            onFocus={(e) => e.target.select()}
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">FOB (US$)</Label>
+                                        <OperationInput
+                                            label=""
+                                            value={variant.fob_unit_price || 0}
+                                            onChange={(v) => updateVariant(index, { fob_unit_price: v })}
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Venda (R$)</Label>
+                                        <OperationInput
+                                            label=""
+                                            value={variant.selling_price || 0}
+                                            onChange={(v) => updateVariant(index, { selling_price: v })}
+                                        />
+                                    </div>
+                                </div>
+                            ))}
+
+                            <div className="grid grid-cols-3 gap-4 pt-2 border-t border-amber-200">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="qtt_ctn">Qtd por Cartoon</Label>
+                                    <Input
+                                        id="qtt_ctn"
+                                        type="number"
+                                        value={formData.quantity_per_carton}
+                                        onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
+                                        onFocus={(e) => e.target.select()}
+                                    />
+                                </div>
+                                <div className="grid gap-1 text-xs text-slate-500">
+                                    <span className="font-semibold text-slate-600">FOB medio</span>
+                                    <span className="font-mono">${(formData.unit_fob || 0).toFixed(2)}</span>
+                                </div>
+                                <div className="grid gap-1 text-xs text-slate-500">
+                                    <span className="font-semibold text-slate-600">Venda media</span>
+                                    <span className="font-mono">R$ {(formData.sale_price || 0).toFixed(2)}</span>
+                                </div>
+                            </div>
                         </div>
-                        <div className="grid gap-2">
-                            <OperationInput
-                                label="Preço FOB (US$)"
-                                value={formData.unit_fob || 0}
-                                onChange={(v) => setFormData({ ...formData, unit_fob: v })}
-                            />
+                    ) : (
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="quantity">Quantidade</Label>
+                                <Input
+                                    id="quantity"
+                                    type="number"
+                                    value={formData.quantity}
+                                    onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
+                                    onFocus={(e) => e.target.select()}
+                                    required
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <OperationInput
+                                    label="Preco FOB (US$)"
+                                    value={formData.unit_fob || 0}
+                                    onChange={(v) => setFormData({ ...formData, unit_fob: v })}
+                                />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="qtt_ctn">Qtd por Cartoon</Label>
+                                <Input
+                                    id="qtt_ctn"
+                                    type="number"
+                                    value={formData.quantity_per_carton}
+                                    onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
+                                    onFocus={(e) => e.target.select()}
+                                />
+                            </div>
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="qtt_ctn">Qtd por Cartoon</Label>
-                            <Input
-                                id="qtt_ctn"
-                                type="number"
-                                value={formData.quantity_per_carton}
-                                onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
-                                onFocus={(e) => e.target.select()}
-                            />
-                        </div>
-                    </div>
+                    )}
 
                     {/* Linha 5: Dimensões Cartoon (L, W, H) */}
                     <div className="grid grid-cols-3 gap-4">

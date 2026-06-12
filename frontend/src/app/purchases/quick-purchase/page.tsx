@@ -13,6 +13,7 @@ import { useDebounce } from "@/hooks/use-debounce"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import api from "@/services/api"
+import { usePurchaseConfigs } from "@/hooks/use-app-config"
 
 
 /* ═══════════════════════════════════════════════════════
@@ -349,6 +350,9 @@ function ProductDetailsSheet({ item }: { item: PurchaseItem }) {
 }
 
 export default function QuickPurchasePage() {
+    const purchaseConfigs = usePurchaseConfigs()
+    const containerCapacity = purchaseConfigs.cbm_40hc || 67.5
+
     // Operation State
     // Operation State
     const [premissas, setPremissas] = useState({
@@ -472,19 +476,29 @@ export default function QuickPurchasePage() {
         localStorage.setItem("quick_purchase_items", JSON.stringify(items))
     }, [items, mounted])
 
-    // Recalculate item quantities automatically to fill a 40' HC container (~67.5 m³)
+    // Recalculate item quantities automatically to fill a container
     useEffect(() => {
-        const validItems = items.filter(item => {
+        if (!mounted) return
+
+        // 1. Calculate manual CBM and identify auto items
+        let manualCbm = 0
+        const autoItems = items.filter(item => {
+            const isAuto = item.is_auto_quantity !== false
             const l = Number(item.carton_length) || 0
             const w = Number(item.carton_width) || 0
             const h = Number(item.carton_height) || 0
             const cbm = (l * w * h) / 1000000 || item.carton_cbm || 0
+            
+            if (!isAuto) {
+                const cartons = Math.ceil((Number(item.quantity) || 0) / (Number(item.carton_quantity) || 1))
+                manualCbm += cartons * cbm
+                return false
+            }
             return cbm > 0
         })
 
-        if (validItems.length === 0) return
-
-        const targetCbmPerItem = 67.5 / validItems.length
+        const remainingCapacity = Math.max(0, containerCapacity - manualCbm)
+        const targetCbmPerAutoItem = autoItems.length > 0 ? remainingCapacity / autoItems.length : 0
         let hasChanges = false
 
         const newItems = items.map(item => {
@@ -499,19 +513,22 @@ export default function QuickPurchasePage() {
                 hasChanges = true;
             }
 
-            if (cbm > 0) {
-                const cartons = Math.floor(targetCbmPerItem / cbm)
-                const qtyPerCtn = Number(item.carton_quantity) || 1
-                const newQty = cartons * qtyPerCtn
-                
-                if (item.quantity !== newQty) {
-                    newItem.quantity = newQty;
-                    hasChanges = true;
-                }
-            } else {
-                if (item.quantity !== 0) {
-                    newItem.quantity = 0;
-                    hasChanges = true;
+            const isAuto = item.is_auto_quantity !== false
+            if (isAuto) {
+                if (cbm > 0) {
+                    const cartons = Math.floor(targetCbmPerAutoItem / cbm)
+                    const qtyPerCtn = Number(item.carton_quantity) || 1
+                    const newQty = cartons * qtyPerCtn
+                    
+                    if (item.quantity !== newQty) {
+                        newItem.quantity = newQty;
+                        hasChanges = true;
+                    }
+                } else {
+                    if (item.quantity !== 0) {
+                        newItem.quantity = 0;
+                        hasChanges = true;
+                    }
                 }
             }
             return newItem;
@@ -520,7 +537,7 @@ export default function QuickPurchasePage() {
         if (hasChanges) {
             setItems(newItems)
         }
-    }, [items, mounted])
+    }, [items, mounted, containerCapacity])
 
     // Save to DB and localStorage when debounced premissas change
     const debouncedPremissas = useDebounce(premissas, 500)
@@ -593,7 +610,8 @@ export default function QuickPurchasePage() {
                 sale_price: 0,
                 voltage_mode: "single",
                 supplier: "",
-                description: ""
+                description: "",
+                is_auto_quantity: true
             }
         ])
     }
@@ -629,7 +647,8 @@ export default function QuickPurchasePage() {
                     carton_net_weight: product.carton_net_weight || 0,
                     carton_gross_weight: product.carton_gross_weight || 0,
                     sale_price: product.sale_price || 0,
-                    voltage_mode: product.voltage_mode || "single"
+                    voltage_mode: product.voltage_mode || "single",
+                    is_auto_quantity: i.is_auto_quantity !== undefined ? i.is_auto_quantity : true
                 }
             }
             return i
@@ -721,7 +740,7 @@ export default function QuickPurchasePage() {
                             Pesquisa Rápida
                         </h1>
                         <p className="text-sm text-slate-500 mt-1">
-                            Simulação rápida de custos de importação e margens de produto.
+                            Simulação rápida de custos de importação e margens de produto para um contêiner de {containerCapacity} m³.
                         </p>
                     </div>
                 </div>
@@ -873,8 +892,49 @@ export default function QuickPurchasePage() {
                                                             />
                                                         </div>
                                                     </div>
+                                                    <div className="col-span-2 space-y-1 mt-1">
+                                                        <Label className="text-[10px] uppercase font-bold text-slate-400">Modo de Quantidade</Label>
+                                                        <div className="grid grid-cols-2 gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleUpdateItem(item.id!, 'is_auto_quantity', true)}
+                                                                className={cn(
+                                                                    "h-7 text-[10px] uppercase font-bold tracking-wider rounded-lg border transition-all cursor-pointer",
+                                                                    item.is_auto_quantity !== false
+                                                                        ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                                                                        : "bg-white text-slate-500 border-slate-200 hover:text-slate-800"
+                                                                )}
+                                                            >
+                                                                Cheio Automático
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleUpdateItem(item.id!, 'is_auto_quantity', false)}
+                                                                className={cn(
+                                                                    "h-7 text-[10px] uppercase font-bold tracking-wider rounded-lg border transition-all cursor-pointer",
+                                                                    item.is_auto_quantity === false
+                                                                        ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                                                                        : "bg-white text-slate-500 border-slate-200 hover:text-slate-800"
+                                                                )}
+                                                            >
+                                                                Definir Manual
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    {item.is_auto_quantity === false && (
+                                                        <div className="col-span-2">
+                                                            <Label className="text-[10px] font-bold text-slate-700">Quantidade (Unidades)</Label>
+                                                            <Input 
+                                                                type="number"
+                                                                value={item.quantity || ''} 
+                                                                onChange={e => handleUpdateItem(item.id!, 'quantity', Number(e.target.value))}
+                                                                placeholder="Ex: 5000"
+                                                                className="h-8 text-xs font-semibold"
+                                                            />
+                                                        </div>
+                                                    )}
                                                     <div className="col-span-2 flex items-center justify-between text-xs text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-200 mt-2 font-medium">
-                                                        <span>Calculado: <strong className="text-slate-800 font-bold">{item.quantity || 0}</strong> un</span>
+                                                        <span>{item.is_auto_quantity !== false ? 'Calculado' : 'Definido'}: <strong className="text-slate-800 font-bold">{item.quantity || 0}</strong> un</span>
                                                         <span>•</span>
                                                         <span>Volume Total: <strong className="text-slate-800 font-bold">{((item.quantity || 0) / (item.carton_quantity || 1) * (item.carton_cbm || 0)).toFixed(2)} m³</strong></span>
                                                         <span>•</span>
@@ -1193,16 +1253,16 @@ export default function QuickPurchasePage() {
                                         </p>
                                         <div className="mt-3 w-[250px] md:w-[350px]">
                                             <div className="flex justify-between text-[9px] font-bold text-slate-500 mb-1">
-                                                <span>OCUPAÇÃO DO CONTAINER (40 HC)</span>
-                                                <span>{((simData?.total_cbm || 0) / 67.5 * 100).toFixed(1)}%</span>
+                                                <span>OCUPAÇÃO DO CONTAINER (40 HC - {containerCapacity} m³)</span>
+                                                <span>{((simData?.total_cbm || 0) / containerCapacity * 100).toFixed(1)}%</span>
                                             </div>
                                             <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
                                                 <div 
                                                     className={cn(
                                                         "h-full transition-all duration-500 ease-out",
-                                                        (simData?.total_cbm || 0) > 67.5 ? "bg-rose-500" : "bg-blue-600"
+                                                        (simData?.total_cbm || 0) > containerCapacity ? "bg-rose-500" : "bg-blue-600"
                                                     )}
-                                                    style={{ width: `${Math.min(((simData?.total_cbm || 0) / 67.5) * 100, 100)}%` }}
+                                                    style={{ width: `${Math.min(((simData?.total_cbm || 0) / containerCapacity) * 100, 100)}%` }}
                                                 />
                                             </div>
                                         </div>

@@ -30,6 +30,7 @@ import { useFinancialConfigs } from "@/hooks/use-app-config"
 import { cn } from "@/lib/utils"
 import { LunetaTable, type LunetaProduct, type LunetaPeriod } from "@/components/modules/sales/goals/LunetaTable"
 import { AddProductDialog } from "@/components/modules/sales/goals/AddProductDialog"
+import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 
 const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -212,6 +213,14 @@ export default function GoalsPage() {
     const inventory = useMemo(() => inventoryData || [], [inventoryData])
     const { data: cycles = [] } = useGoalCycles()
     const financialConfigs = useFinancialConfigs()
+    const { data: catalogData = [] } = useProductProfileCatalog('', true)
+    const taxCreditMap = useMemo(() => {
+        const m: Record<string, number> = {}
+        catalogData.forEach((item: any) => {
+            if (item.product_sku) m[item.product_sku.trim()] = item.tax_credit || 0
+        })
+        return m
+    }, [catalogData])
 
     const periods: LunetaPeriod[] = useMemo(() => {
         if (!periodsData?.periods) return []
@@ -266,6 +275,7 @@ export default function GoalsPage() {
                     sku: p.product_code,
                     stock: inv?.quantity || 0,
                     cost: inv?.cost_price || 0,
+                    taxCredit: taxCreditMap[p.product_code?.trim()] || 0,
                     targetVolume: p.target_volume,
                     weeklyPrices: periods.length > 0
                         ? periods.map((_, i) => weeklyConfig[i]?.price || 0)
@@ -280,6 +290,15 @@ export default function GoalsPage() {
         setInitialized(true)
         initializationRef.current = initKey
     }, [savedGoal, inventory, periods, goalLoading, periodsLoading, inventoryLoading, selectedPeriod])
+
+    // Keep products' taxCredit synced with taxCreditMap when it loads
+    useEffect(() => {
+        if (Object.keys(taxCreditMap).length === 0) return
+        setProducts(prev => prev.map(p => ({
+            ...p,
+            taxCredit: taxCreditMap[p.sku?.trim()] || 0
+        })))
+    }, [taxCreditMap])
 
     // Computed
 
@@ -330,6 +349,7 @@ export default function GoalsPage() {
             sku: item.sku || "N/A",
             stock: item.stock || item.quantity,
             cost: item.cost || item.cost_price,
+            taxCredit: taxCreditMap[(item.sku || "").trim()] || 0,
             targetVolume,
             weeklyPrices: periods.map(() => defaultPrice)
         }])

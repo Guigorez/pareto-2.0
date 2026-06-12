@@ -75,6 +75,7 @@ class ProductProfile(SQLModel, table=True):
     length_cm: Optional[float] = Field(default=None)
     notes: Optional[str] = Field(default=None)
     is_hidden: bool = Field(default=False)
+    tax_credit: float = Field(default=0.0)
 
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

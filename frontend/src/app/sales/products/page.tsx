@@ -49,6 +49,7 @@ type ProductFormState = {
     width_cm: string
     length_cm: string
     notes: string
+    tax_credit: string
 }
 
 function toFormState(product?: ProductProfileCatalogItem | null): ProductFormState {
@@ -60,6 +61,7 @@ function toFormState(product?: ProductProfileCatalogItem | null): ProductFormSta
         width_cm: product?.width_cm?.toString() ?? '',
         length_cm: product?.length_cm?.toString() ?? '',
         notes: product?.notes ?? '',
+        tax_credit: product?.tax_credit?.toString() ?? '',
     }
 }
 
@@ -225,6 +227,7 @@ export default function ProductProfilePage() {
                 width_cm: formState.width_cm ? Number(formState.width_cm) : null,
                 length_cm: formState.length_cm ? Number(formState.length_cm) : null,
                 notes: formState.notes || null,
+                tax_credit: formState.tax_credit ? Number(formState.tax_credit) : null,
             },
         })
         toast.success('Perfil do produto atualizado')
@@ -549,7 +552,15 @@ export default function ProductProfilePage() {
                                     </section>
 
                                     <section>
-                                        <div className="flex items-center gap-2 mb-6">
+                                        <div className="flex items-center gap-2 mb-6 mt-10">
+                                            <div className="h-1 w-8 bg-orange-500 rounded-full" />
+                                            <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">Tributação (Opcional)</h4>
+                                        </div>
+                                        <div className="space-y-6">
+                                            <InputField label="Crédito de ICMS/Imposto (R$)" value={formState.tax_credit} onChange={(e) => setFormState(p => ({...p, tax_credit: e.target.value}))} type="number" suffix="R$" />
+                                        </div>
+
+                                        <div className="flex items-center gap-2 mb-6 mt-10">
                                             <div className="h-1 w-8 bg-orange-500 rounded-full" />
                                             <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">Configurações Avançadas</h4>
                                         </div>

@@ -450,7 +450,7 @@ export default function QuickSimulatorPage() {
                                         const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
                                         const unitAds = volume > 0 ? adsValue / volume : 0
                                         const unitOther = volume > 0 ? otherCosts / volume : 0
-                                        const fixedUnitCosts = cmv + unitAds + unitOther + unitLogistics
+                                        const fixedUnitCosts = cmv + unitOther
 
                                         let mktPrice = 0
                                         let mktProfit = 0
@@ -477,7 +477,7 @@ export default function QuickSimulatorPage() {
 
                                             if (totalVariableRates >= 1) {
                                                 // Handle edge case where cost is 100% or more
-                                                mktPrice = fixedUnitCosts > 0 ? fixedUnitCosts * 2 : price // Fallback
+                                                mktPrice = (fixedUnitCosts + unitLogistics) > 0 ? (fixedUnitCosts + unitLogistics) * 2 : price // Fallback
                                                 mktProfit = 0
                                                 mktMarginPct = 0
                                                 const fallbackResolvedCommission = resolveMarketplaceCommission(
@@ -493,7 +493,7 @@ export default function QuickSimulatorPage() {
                                             } else {
                                                 mktPrice = estimateMarketplaceTargetPrice({
                                                     seedPrice: price,
-                                                    fixedUnitCosts,
+                                                    fixedUnitCosts: fixedUnitCosts + unitLogistics,
                                                     freightRate: mktFreightRate,
                                                     taxRate,
                                                     logisticsRate: 0,

@@ -97,6 +97,15 @@ export interface PurchaseItemVariant {
     quantity: number;
     fob_unit_price: number;
     selling_price: number;
+    // Calculated fields from backend
+    unit_import_cost: number;
+    unit_final_cost: number;
+    margin_contribution: number;
+    margin_contribution_percent: number;
+    margin_net: number;
+    margin_net_percent: number;
+    margin_no_difal: number;
+    margin_no_difal_percent: number;
 }
 
 export interface PurchaseItemVariantCreate {
@@ -229,6 +238,7 @@ export interface PurchaseItem {
     // Voltage
     voltage_mode: string; // "single" | "dual"
     voltage?: string; // "127V", "220V", "BIVOLT"
+    is_auto_quantity?: boolean;
     variants: PurchaseItemVariant[];
 }
 
@@ -570,4 +580,13 @@ export async function simulatePurchase(data: SimulationRequest, headers?: Record
 export async function addProductToCatalog(item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
     const response = await api.post<PurchaseItem>('/purchase/products/catalog', item, { headers });
     return response.data;
+}
+
+export async function updateProductInCatalog(itemId: number, item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
+    const response = await api.put<PurchaseItem>(`/purchase/products/catalog/${itemId}`, item, { headers });
+    return response.data;
+}
+
+export async function deleteProductFromCatalog(itemId: number, headers?: Record<string, string>): Promise<void> {
+    await api.delete(`/purchase/products/catalog/${itemId}`, { headers });
 }

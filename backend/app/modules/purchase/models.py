@@ -302,6 +302,8 @@ class PurchaseItemVariant(PurchaseItemVariantBase, table=True):
     margin_contribution_percent: float = Field(default=0.0, description="% MC")
     margin_net: float = Field(default=0.0, description="MC NETO")
     margin_net_percent: float = Field(default=0.0, description="% MC NETO")
+    margin_no_difal: float = Field(default=0.0, description="MC sem Difal")
+    margin_no_difal_percent: float = Field(default=0.0, description="% MC sem Difal")
     
     item: Optional[PurchaseItem] = Relationship(back_populates="variants")
 

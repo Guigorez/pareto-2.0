@@ -404,7 +404,7 @@ class GoalsService:
     @staticmethod
     def get_all_cycles(session: Session, company_id: int) -> List[Dict]:
         from app.modules.sales.models import DailySummary
-        from sqlalchemy import extract
+        from sqlalchemy import extract, func
         
         statement = select(SmartGoal).where(SmartGoal.company_id == company_id).order_by(desc(SmartGoal.year), desc(SmartGoal.month))
         goals = session.exec(statement).all()
@@ -485,6 +485,8 @@ class GoalsService:
             if k.startswith("marketplace_") and (k.endswith("_commission") or k.endswith("_freight")):
                 channel_rates[k] = float(v) / 100.0
 
+        tax_credits = AnalyticsService._get_tax_credits(session, company_id)
+
         stmt_inventory = select(Inventory.material_id, Inventory.sku, Inventory.product_name, Inventory.cost_price).where(Inventory.company_id == company_id)
         inventory_rows = session.exec(stmt_inventory).all()
         sku_to_cost = {str(r.sku or "").strip(): float(r.cost_price or 0.0) for r in inventory_rows}
@@ -542,7 +544,8 @@ class GoalsService:
                     # Full margin calculation
                     revenue_ratio = (line_total / sale_total_val) if sale_total_val > 0 else 0
                     logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
-                    item_margin = line_total * (1 - c_rate - tax_rate - f_rate) - item_cost - logistics_cost
+                    item_tax_credit = tax_credits.get(code, 0.0) * qty
+                    item_margin = line_total * (1 - c_rate - tax_rate - f_rate) - item_cost - logistics_cost + item_tax_credit
                     
                     sale_agg[(code, period_num)]["vol"] += int(qty)
                     sale_agg[(code, period_num)]["rev"] += line_total

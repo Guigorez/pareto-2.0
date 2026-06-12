@@ -39,6 +39,7 @@ export interface ProductProfileCatalogItem {
     quantity: number
     reserved: number
     cost_price: number
+    tax_credit: number
     product_group_id?: number | null
     product_group_name?: string | null
     product_group_code?: string | null
@@ -52,6 +53,7 @@ export interface ProductProfilePayload {
     width_cm?: number | null
     length_cm?: number | null
     notes?: string | null
+    tax_credit?: number | null
     is_hidden?: boolean | null
 }
 

@@ -484,6 +484,18 @@ def get_goal_progress_data(
     return GoalsService.get_goal_progress(session, year, month, company_id)
 
 
+@router.get("/goals/performance/{year}/{month}")
+def get_goal_performance_data(
+    request: Request,
+    year: int,
+    month: int,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """Retorna o detalhamento do desempenho das metas por produto e período."""
+    company_id = request.state.company["id"]
+    return GoalsService.get_goal_performance_detail(session, year, month, company_id)
+
+
 
 
 @router.get("/goals/{year}/{month}")

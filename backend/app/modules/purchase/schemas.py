@@ -82,6 +82,8 @@ class PurchaseItemVariantResponse(PurchaseItemVariantCreate):
     margin_contribution_percent: float = 0.0
     margin_net: float = 0.0
     margin_net_percent: float = 0.0
+    margin_no_difal: float = 0.0
+    margin_no_difal_percent: float = 0.0
 
     class Config:
         from_attributes = True

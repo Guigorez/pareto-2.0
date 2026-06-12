@@ -39,6 +39,7 @@ export interface PriceSimulatorDialogProps {
     initialPrice: number;
     volume: number;
     cmv: number;
+    taxCredit?: number;
     adsValue?: number;
     otherCosts?: number;
     configs: {
@@ -62,6 +63,7 @@ export function PriceSimulatorDialog({
     initialPrice,
     volume,
     cmv,
+    taxCredit = 0,
     adsValue = 0,
     otherCosts = 0,
     configs,
@@ -69,6 +71,7 @@ export function PriceSimulatorDialog({
     periodStart
 }: PriceSimulatorDialogProps) {
     const [price, setPrice] = useState(initialPrice)
+    const [taxCreditValue, setTaxCreditValue] = useState(taxCredit)
     const [date, setDate] = useState<DateRange | undefined>({
         from: subDays(new Date(), 6),
         to: new Date(),
@@ -83,6 +86,7 @@ export function PriceSimulatorDialog({
     useEffect(() => {
         if (open) {
             setPrice(initialPrice)
+            setTaxCreditValue(taxCredit)
             setExpandedMkt(null)
             
             // Set default date range to 7 days before periodStart
@@ -143,7 +147,7 @@ export function PriceSimulatorDialog({
             isCurrentRequest = false
             controller.abort()
         }
-    }, [sku, date, open])
+    }, [sku, date])
 
     const financial = useMemo(() => {
         const taxPct = (configs?.tax_percent ?? financialConfigs.tax_percent) / 100
@@ -163,8 +167,9 @@ export function PriceSimulatorDialog({
         const totalLogistics = logisticsVal * volume
         const totalAds = adsValue > 0 ? adsValue : price * ((configs?.ads_percent ?? financialConfigs.ads_percent) / 100) * volume
         const totalOther = otherCosts
+        const totalTaxCredit = taxCreditValue * volume
         
-        const totalCosts = totalCmv + totalTax + totalCommission + totalFreight + totalLogistics + totalAds + totalOther
+        const totalCosts = totalCmv + totalTax + totalCommission + totalFreight + totalLogistics + totalAds + totalOther - totalTaxCredit
         const totalProfit = totalRevenue - totalCosts
         const marginPct = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0
         
@@ -221,6 +226,21 @@ export function PriceSimulatorDialog({
                                                     className="h-11 pl-10 bg-slate-100 border-slate-200 text-slate-500 shadow-sm"
                                                 />
                                             </div>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label className="text-sm font-semibold text-slate-600 flex items-center gap-2">
+                                            Crédito Tributário (ICMS)
+                                            <span className="bg-emerald-100 text-emerald-700 text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">Soma ao Lucro</span>
+                                        </Label>
+                                        <div className="relative">
+                                            <span className="absolute left-4 top-3 text-slate-400 font-semibold text-sm">R$</span>
+                                            <Input
+                                                type="number"
+                                                value={taxCreditValue}
+                                                readOnly
+                                                className="h-11 pl-10 bg-slate-100 border-slate-200 text-slate-500 shadow-sm"
+                                            />
                                         </div>
                                     </div>
                                 </div>
@@ -363,7 +383,7 @@ export function PriceSimulatorDialog({
                                         const mktPixRate = resolvedCommission.pixSubsidyPercent / 100
 
                                         const unitOther = volume > 0 ? otherCosts / volume : 0
-                                        const fixedUnitCosts = cmv + unitOther + unitLogistics
+                                        const fixedUnitCosts = cmv + unitOther
 
                                         let mktPrice = 0, mktProfit = 0, mktMarginPct = 0, mktCommission = 0
                                         let mktFreight = 0, mktLogistics = 0, mktTax = 0, mktAds = 0, mktPixSubsidy = 0
@@ -376,14 +396,14 @@ export function PriceSimulatorDialog({
                                             mktTax = mktPrice * taxRate
                                             mktAds = mktPrice * mktAdsRate
                                             mktPixSubsidy = resolvedCommission.pixSubsidyAmount
-                                            mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts
+                                            mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts + taxCreditValue
                                             mktMarginPct = mktPrice > 0 ? (mktProfit / mktPrice) * 100 : 0
                                         } else {
                                             const targetMarginPct = financial.marginPct / 100
                                             const totalVariableRates = mktCommissionRate + mktFreightRate + taxRate + mktAdsRate + mktPixRate + targetMarginPct
 
                                             if (totalVariableRates >= 1) {
-                                                mktPrice = fixedUnitCosts > 0 ? fixedUnitCosts * 2 : price
+                                                mktPrice = (fixedUnitCosts + unitLogistics) > 0 ? (fixedUnitCosts + unitLogistics) * 2 : price
                                                 mktProfit = 0; mktMarginPct = 0;
                                                 const fallbackResolved = resolveMarketplaceCommission(mktPrice, mktConfig, configs.commission_percent)
                                                 mktCommission = fallbackResolved.commissionAmount
@@ -394,7 +414,7 @@ export function PriceSimulatorDialog({
                                                 mktPixSubsidy = fallbackResolved.pixSubsidyAmount
                                             } else {
                                                 mktPrice = estimateMarketplaceTargetPrice({
-                                                    seedPrice: price, fixedUnitCosts, freightRate: mktFreightRate,
+                                                    seedPrice: price, fixedUnitCosts: fixedUnitCosts + unitLogistics, freightRate: mktFreightRate,
                                                     taxRate, logisticsRate: 0, adsRate: mktAdsRate, targetMarginPct,
                                                     marketplaceConfig: mktConfig, fallbackCommissionPercent: configs.commission_percent,
                                                 })
@@ -405,7 +425,7 @@ export function PriceSimulatorDialog({
                                                 mktTax = mktPrice * taxRate
                                                 mktAds = mktPrice * mktAdsRate
                                                 mktPixSubsidy = pricedResolved.pixSubsidyAmount
-                                                mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts
+                                                mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts + taxCreditValue
                                                 mktMarginPct = financial.marginPct
                                             }
                                         }
@@ -424,9 +444,18 @@ export function PriceSimulatorDialog({
                                                         <span className="font-bold text-slate-700 uppercase tracking-tight">{mkt.name}</span>
                                                     </div>
                                                     <div className="flex items-center gap-3">
-                                                        <span className="font-bold text-slate-900 tabular-nums">
-                                                            R$ {mktPrice.toFixed(2)}
-                                                        </span>
+                                                        <div className="flex items-center gap-1.5 font-bold text-slate-900 tabular-nums">
+                                                            <span>R$ {mktPrice.toFixed(2)}</span>
+                                                            <span className="text-slate-300 font-normal">|</span>
+                                                            <span className={cn(
+                                                                "font-black",
+                                                                mktMarginPct >= 20 ? "text-emerald-600" :
+                                                                mktMarginPct > 0 ? "text-amber-600" :
+                                                                "text-red-600"
+                                                            )}>
+                                                                Margem: {mktMarginPct.toFixed(2).replace('.', ',')}%
+                                                            </span>
+                                                        </div>
                                                         <ChevronDown className={cn("w-3 h-3 text-slate-400 transition-transform duration-300", isExpanded && "rotate-180")} />
                                                     </div>
                                                 </button>
@@ -479,13 +508,19 @@ export function PriceSimulatorDialog({
                                                                     <span>(-) Outros Custos</span>
                                                                     <span>R$ {otherCosts.toFixed(2)}</span>
                                                                 </div>
+                                                                {taxCreditValue > 0 && (
+                                                                    <div className="flex justify-between items-center text-[10px] text-emerald-600/80 italic font-medium">
+                                                                        <span>(+) Crédito de ICMS/Imposto</span>
+                                                                        <span>R$ {taxCreditValue.toFixed(2)}</span>
+                                                                    </div>
+                                                                )}
                                                                 <div className="pt-1.5 mt-1.5 border-t border-slate-200 flex justify-between items-center">
                                                                     <span className="font-bold text-[10px] text-slate-600">Margem Líquida</span>
                                                                     <span className={cn(
                                                                         "font-black text-[11px]",
                                                                         mktIsProfitable ? "text-emerald-600" : "text-red-600"
                                                                     )}>
-                                                                        R$ {mktProfit.toFixed(2)} ({mktMarginPct.toFixed(1)}%)
+                                                                        R$ {mktProfit.toFixed(2)} ({mktMarginPct.toFixed(2).replace('.', ',')}%)
                                                                     </span>
                                                                 </div>
                                                             </div>
@@ -560,7 +595,7 @@ export function PriceSimulatorDialog({
                                         "text-4xl font-black tracking-tighter tabular-nums drop-shadow-sm",
                                         isProfitable ? "text-emerald-500" : "text-red-500"
                                     )}>
-                                        {financial.marginPct.toFixed(1)}%
+                                        {financial.marginPct.toFixed(2).replace('.', ',')}%
                                     </div>
                                 </div>
                             </div>
@@ -589,6 +624,14 @@ export function PriceSimulatorDialog({
                                             </span>
                                         </div>
                                     ))}
+                                    {taxCreditValue > 0 && (
+                                        <div className="flex justify-between group">
+                                            <span className="text-emerald-600 font-medium group-hover:text-emerald-700 transition-colors">(+) Crédito de ICMS/Imposto</span>
+                                            <span className="text-emerald-600 font-medium tabular-nums group-hover:bg-emerald-50 px-1 rounded transition-colors text-right">
+                                                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(taxCreditValue * volume)}
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>

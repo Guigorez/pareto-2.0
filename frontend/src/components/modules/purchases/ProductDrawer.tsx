@@ -10,8 +10,7 @@ import {
     SheetTitle,
     SheetDescription,
 } from '@/components/ui/sheet';
-import { Button } from '@/components/ui/button';
-import { Package, Weight, Box, Plus, Edit2, Trash2, Container, ChevronLeft } from 'lucide-react';
+import { Package, Weight, Box, Edit2, Trash2, Container, ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { AddProductDialog } from './AddProductDialog';
 import { EditProductDialog } from './EditProductDialog';
@@ -117,103 +116,55 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
     // --- Grouping Logic ---
     const isGeneralContainer = container?.id === -1;
 
-    const normalizeName = (name: string) => {
-        return name.replace(/\s*[-/()]*\s*(110|127|220|240|Bivolt)\s*v?/i, '').trim();
-    };
+    // When in Visão Geral, group items by product_name to consolidate multiple containers.
+    // If not, just map them directly.
+    const groupedItems = isGeneralContainer ? (
+        Object.values(items.reduce((acc, item) => {
+            if (!acc[item.product_name]) {
+                // Deep clone to avoid mutating the original item
+                acc[item.product_name] = JSON.parse(JSON.stringify(item)) as PurchaseItem;
+            } else {
+                const base = acc[item.product_name];
+                const oldTotalQty = base.quantity;
+                const newTotalQty = base.quantity + item.quantity;
+                
+                if (newTotalQty > 0) {
+                    base.unit_fob = ((base.unit_fob || 0) * oldTotalQty + (item.unit_fob || 0) * item.quantity) / newTotalQty;
+                    base.margin_no_difal_percent = ((base.margin_no_difal_percent || 0) * oldTotalQty + (item.margin_no_difal_percent || 0) * item.quantity) / newTotalQty;
+                }
+                base.quantity = newTotalQty;
 
-    // General Container: group by exact product_name (each variant = its own row)
-    // Individual containers: group by base name (strip voltage → expandable variants)
-    const groupedItems = Object.values(items.reduce((acc, item) => {
-        const key = isGeneralContainer ? item.product_name : normalizeName(item.product_name);
-        if (!acc[key]) {
-            acc[key] = { baseName: isGeneralContainer ? item.product_name : key, items: [] };
-        }
-        acc[key].items.push(item);
-        return acc;
-    }, {} as Record<string, { baseName: string, items: PurchaseItem[] }>));
+                // Merge variants
+                if (item.variants && item.variants.length > 0) {
+                    if (!base.variants) base.variants = [];
+                    
+                    item.variants.forEach(variant => {
+                        const existingVariant = base.variants.find(v => v.voltage === variant.voltage);
+                        if (existingVariant) {
+                            const vOldQty = existingVariant.quantity;
+                            const vNewQty = existingVariant.quantity + variant.quantity;
+                            if (vNewQty > 0) {
+                                existingVariant.fob_unit_price = ((existingVariant.fob_unit_price || 0) * vOldQty + (variant.fob_unit_price || 0) * variant.quantity) / vNewQty;
+                                existingVariant.margin_contribution_percent = ((existingVariant.margin_contribution_percent || 0) * vOldQty + (variant.margin_contribution_percent || 0) * variant.quantity) / vNewQty;
+                                existingVariant.margin_no_difal_percent = ((existingVariant.margin_no_difal_percent || 0) * vOldQty + (variant.margin_no_difal_percent || 0) * variant.quantity) / vNewQty;
+                            }
+                            existingVariant.quantity = vNewQty;
+                        } else {
+                            base.variants.push(JSON.parse(JSON.stringify(variant)));
+                        }
+                    });
+                }
+            }
+            return acc;
+        }, {} as Record<string, PurchaseItem>)).map(item => ({
+            item,
+            hasVariants: item.voltage_mode === "dual" && item.variants && item.variants.length > 0,
+        }))
+    ) : items.map(item => ({
+        item,
+        hasVariants: item.voltage_mode === "dual" && item.variants && item.variants.length > 0,
+    }));
 
-    // Consolidate split items into a single product-level PurchaseItem
-    const consolidateItems = (splitItems: PurchaseItem[]): PurchaseItem => {
-        if (splitItems.length === 1) return splitItems[0];
-        const base = { ...splitItems[0] };
-        const s = (f: keyof PurchaseItem) => splitItems.reduce((a, i) => a + (Number(i[f]) || 0), 0);
-
-        // Summed totals
-        base.quantity = s('quantity');
-        base.carton_quantity = s('carton_quantity');
-        base.total_exw = s('total_exw');
-        base.total_fob = s('total_fob');
-        base.fob_30_percent = s('fob_30_percent');
-        base.fob_70_percent = s('fob_70_percent');
-        base.total_cbm = s('total_cbm');
-        base.total_net_weight = s('total_net_weight');
-        base.total_gross_weight = s('total_gross_weight');
-        base.payment_exw = s('payment_exw');
-        base.payment_est = s('payment_est');
-        base.payment_100_usd = s('payment_100_usd');
-        base.total_payment = s('total_payment');
-        base.freight_cost = s('freight_cost');
-        base.freight_di = s('freight_di');
-        base.thc_cost = s('thc_cost');
-        base.insurance_cost = s('insurance_cost');
-        base.insurance_di = s('insurance_di');
-        base.customs_value = s('customs_value');
-        base.ii_value = s('ii_value');
-        base.ipi_value = s('ipi_value');
-        base.pis_value = s('pis_value');
-        base.cofins_value = s('cofins_value');
-        base.siscomex_value = s('siscomex_value');
-        base.di_taxes_value = s('di_taxes_value');
-        base.icms_value = s('icms_value');
-        base.handling_cost = s('handling_cost');
-        base.enter_invoice = s('enter_invoice');
-        base.products_value_brl = s('products_value_brl');
-        base.coaching_cost = s('coaching_cost');
-        base.total_import_cost = s('total_import_cost');
-        base.inland_cost = s('inland_cost');
-        base.fca_cost = s('fca_cost');
-        base.extra_cost = s('extra_cost');
-        base.total_extra_cost = s('total_extra_cost');
-        base.real_total_import_cost = s('real_total_import_cost');
-        base.final_total_cost = s('final_total_cost');
-        base.difal_venda_cost = s('difal_venda_cost');
-        base.icms_venda_cost = s('icms_venda_cost');
-        base.pis_cofins_venda_cost = s('pis_cofins_venda_cost');
-        base.shopee_cost = s('shopee_cost');
-        base.shopee_coupon_cost = s('shopee_coupon_cost');
-        base.other_sales_cost = s('other_sales_cost');
-        base.icms_acre_cost = s('icms_acre_cost');
-        base.pis_cofins_acre_cost = s('pis_cofins_acre_cost');
-        base.pis_cofins_shopee_cost = s('pis_cofins_shopee_cost');
-        base.inland_freight_cost = s('inland_freight_cost');
-        base.ipi_acre_cost = s('ipi_acre_cost');
-        base.difal_cost = s('difal_cost');
-        base.margin_contribution = s('margin_contribution');
-        base.margin_net = s('margin_net');
-        base.margin_no_difal = s('margin_no_difal');
-
-        // Derived unit values
-        const qty = base.quantity || 1;
-        base.unit_fob = base.total_fob / qty;
-        base.unit_exw = base.total_exw / qty;
-        base.unit_import_cost = base.real_total_import_cost / qty;
-        base.unit_final_cost = base.final_total_cost / qty;
-        base.unit_net_weight = base.total_net_weight / qty;
-        base.unit_gross_weight = base.total_gross_weight / qty;
-
-        // Weighted average margins (weight by sale_price * quantity)
-        const totalRevenue = splitItems.reduce((a, i) => a + ((i.sale_price || 0) * i.quantity), 0);
-        if (totalRevenue > 0) {
-            const wa = (f: keyof PurchaseItem) => splitItems.reduce((a, i) =>
-                a + ((Number(i[f]) || 0) * (i.sale_price || 0) * i.quantity), 0) / totalRevenue;
-            base.margin_contribution_percent = wa('margin_contribution_percent');
-            base.margin_net_percent = wa('margin_net_percent');
-            base.margin_no_difal_percent = wa('margin_no_difal_percent');
-            base.markup = wa('markup');
-        }
-
-        return base;
-    };
 
     return (
         <>
@@ -246,7 +197,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                     <SheetDescription className="text-xs text-slate-500">
                                         {container
                                             ? container.id === -1 
-                                                ? `${groupedItems.length} produto${groupedItems.length !== 1 ? 's' : ''} consolidado${groupedItems.length !== 1 ? 's' : ''} na operação`
+                                                ? `${groupedItems.length} produto${groupedItems.length !== 1 ? 's' : ''} agrupado${groupedItems.length !== 1 ? 's' : ''} • ${items.length} ite${items.length !== 1 ? 'ns' : 'm'} no total`
                                                 : `${items.length} produto${items.length !== 1 ? 's' : ''} vinculado${items.length !== 1 ? 's' : ''}`
                                             : 'Crie um contêiner para adicionar produtos'
                                         }
@@ -488,70 +439,62 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                         )}
                                     </div>
                                 ) : (
-                                    groupedItems.map((group, idx) => {
-                                        // General Container: never grouped (flat clickable rows, each variant = 1 row)
-                                        // Individual containers: grouped when multiple voltage variants exist
-                                        const isGrouped = !isGeneralContainer && group.items.length > 1;
-                                        
-                                        // Compute aggregate values for the group
-                                        const totalQty = group.items.reduce((acc, i) => acc + i.quantity, 0);
-                                        const totalFob = group.items.reduce((acc, i) => acc + (i.total_fob || 0), 0);
-                                        const totalRevenue = group.items.reduce((acc, i) => acc + ((i.total_fob || 0) * (i.margin_no_difal_percent || 0)), 0);
-                                        const avgMargin = totalFob > 0 ? totalRevenue / totalFob : 0;
-                                        const avgUnitFob = totalQty > 0 ? totalFob / totalQty : 0;
+                                    groupedItems.map(({ item, hasVariants }, idx) => {
+                                        const margin = item.margin_no_difal_percent || 0;
+                                        const unitFob = item.unit_fob || 0;
 
                                         return (
-                                            <div key={idx} className="space-y-1">
-                                                {/* Group Header (or single item if not grouped) */}
+                                            <div key={item.id || idx} className="space-y-1">
+                                                {/* Product Row */}
                                                 <button
-                                                    onClick={() => !isGrouped ? setViewingItem(isGeneralContainer ? consolidateItems(group.items) : group.items[0]) : null}
+                                                    onClick={() => !hasVariants ? setViewingItem(item) : null}
                                                     className={cn(
                                                         "w-full text-left group/row flex items-center gap-3 p-3 rounded-xl border border-slate-100 transition-all",
-                                                        isGrouped ? "bg-slate-50/50 cursor-default" : "hover:border-blue-200 hover:bg-blue-50/30 cursor-pointer"
+                                                        hasVariants ? "bg-slate-50/50 cursor-default" : "hover:border-blue-200 hover:bg-blue-50/30 cursor-pointer"
                                                     )}
                                                 >
-                                                    <div className={cn("w-2 h-2 rounded-full shrink-0 transition-transform", isGrouped ? "bg-slate-300" : "bg-blue-400 group-hover/row:scale-125")} />
+                                                    <div className={cn("w-2 h-2 rounded-full shrink-0 transition-transform", hasVariants ? "bg-slate-300" : "bg-blue-400 group-hover/row:scale-125")} />
                                                     <div className="flex-1 min-w-0">
-                                                        <p className={cn("text-sm font-semibold truncate transition-colors", isGrouped ? "text-slate-800" : "text-slate-700 group-hover/row:text-blue-700")}>
-                                                            {group.baseName} {isGrouped && <span className="text-slate-400 font-normal ml-1 text-xs">({group.items.length} variantes)</span>}
+                                                        <p className={cn("text-sm font-semibold truncate transition-colors", hasVariants ? "text-slate-800" : "text-slate-700 group-hover/row:text-blue-700")}>
+                                                            {item.product_name} {hasVariants && <span className="text-slate-400 font-normal ml-1 text-xs">({item.variants.length} voltagens)</span>}
                                                         </p>
-                                                        {!isGrouped && (
+                                                        {!hasVariants && (
                                                             <p className="text-[11px] text-slate-400 font-mono">
-                                                                NCM {group.items[0].ncm_code}
+                                                                NCM {item.ncm_code}
                                                             </p>
                                                         )}
                                                     </div>
 
                                                     <div className="text-right shrink-0 px-3 border-x border-slate-100 flex flex-col justify-center">
-                                                        <p className="text-[10px] font-bold text-slate-400 uppercase leading-none mb-1">MC Média</p>
+                                                        <p className="text-[10px] font-bold text-slate-400 uppercase leading-none mb-1">{hasVariants ? 'MC % s/ Difal Media' : 'MC % s/ Difal'}</p>
                                                         <p className={cn(
                                                             "text-xs font-extrabold leading-none",
-                                                            avgMargin > 0 ? "text-emerald-600" : "text-rose-600"
+                                                            margin > 0 ? "text-emerald-600" : "text-rose-600"
                                                         )}>
-                                                            {(avgMargin * 100).toFixed(1)}%
+                                                            {(margin * 100).toFixed(1)}%
                                                         </p>
                                                     </div>
 
                                                     <div className="text-right shrink-0 min-w-[70px]">
                                                         <p className="text-xs font-bold text-slate-600">
-                                                            {totalQty} un
+                                                            {item.quantity} un
                                                         </p>
                                                         <p className="text-[10px] text-slate-400">
-                                                            Média ${(avgUnitFob).toFixed(2)}/un
+                                                            ${unitFob.toFixed(2)}/un
                                                         </p>
                                                     </div>
 
-                                                    {/* Actions for single item */}
-                                                    {!isGrouped && container?.id !== -1 && (
+                                                    {/* Actions */}
+                                                    {!hasVariants && container?.id !== -1 && (
                                                         <div className="flex gap-1 shrink-0 opacity-0 group-hover/row:opacity-100 transition-opacity">
                                                             <div
-                                                                onClick={(e) => { e.stopPropagation(); handleEdit(group.items[0]); }}
+                                                                onClick={(e) => { e.stopPropagation(); handleEdit(item); }}
                                                                 className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors"
                                                             >
                                                                 <Edit2 className="w-3 h-3" />
                                                             </div>
                                                             <div
-                                                                onClick={(e) => { e.stopPropagation(); handleDeleteClick(group.items[0]); }}
+                                                                onClick={(e) => { e.stopPropagation(); handleDeleteClick(item); }}
                                                                 className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-red-500 hover:border-red-300 transition-colors"
                                                             >
                                                                 <Trash2 className="w-3 h-3" />
@@ -560,57 +503,60 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                     )}
                                                 </button>
 
-                                                {/* Variants List (if grouped and not in General Container) */}
-                                                {isGrouped && container?.id !== -1 && (
+                                                {/* Voltage Variants Sub-rows */}
+                                                {hasVariants && (
                                                     <div className="pl-6 space-y-1 relative before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-slate-100">
-                                                        {group.items.map((item) => {
-                                                            // Extract variant specific name (like "127v")
-                                                            const variantMatch = item.product_name.match(/(?:110|127|220|240|Bivolt)\s*v?/i);
-                                                            const variantLabel = variantMatch ? variantMatch[0] : item.product_name;
-
-                                                            return (
-                                                                <button
-                                                                    key={item.id}
-                                                                    onClick={() => setViewingItem(item)}
-                                                                    className="w-full text-left group/var flex items-center gap-3 p-2 rounded-lg border border-transparent hover:border-slate-200 hover:bg-white transition-all cursor-pointer relative"
+                                                        {item.variants.map((variant) => (
+                                                            <button
+                                                                key={variant.id}
+                                                                onClick={() => setViewingItem(item)}
+                                                                className="w-full text-left group/var flex items-center gap-3 p-2 rounded-lg border border-transparent hover:border-slate-200 hover:bg-white transition-all cursor-pointer relative"
+                                                            >
+                                                                <div className="absolute left-[-15px] top-1/2 w-3 h-px bg-slate-200" />
+                                                                <div className="flex-1 min-w-0">
+                                                                    <p className="text-xs font-semibold text-slate-600 group-hover/var:text-blue-600 truncate transition-colors">
+                                                                        {variant.voltage}
+                                                                    </p>
+                                                                </div>
+                                                                <div className="text-right shrink-0 px-2 flex flex-col justify-center">
+                                                                    <p className={cn(
+                                                                        "text-[11px] font-bold leading-none",
+                                                                        (variant.margin_no_difal_percent || 0) > 0 ? "text-emerald-600" : "text-rose-600"
+                                                                    )}>
+                                                                        {((variant.margin_no_difal_percent || 0) * 100).toFixed(1)}%
+                                                                    </p>
+                                                                </div>
+                                                                <div className="text-right shrink-0 min-w-[50px]">
+                                                                    <p className="text-[11px] font-bold text-slate-500">
+                                                                        {variant.quantity} un
+                                                                    </p>
+                                                                </div>
+                                                                <div className="text-right shrink-0 min-w-[55px]">
+                                                                    <p className="text-[10px] text-slate-400">
+                                                                        ${variant.fob_unit_price.toFixed(2)}/un
+                                                                    </p>
+                                                                </div>
+                                                            </button>
+                                                        ))}
+                                                        {/* Edit/Delete actions at group level for dual items */}
+                                                        {container?.id !== -1 && (
+                                                            <div className="flex gap-1 pt-1 pl-1">
+                                                                <div
+                                                                    onClick={() => handleEdit(item)}
+                                                                    className="h-6 px-2 rounded bg-white border border-slate-200 flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors cursor-pointer"
                                                                 >
-                                                                    <div className="absolute left-[-15px] top-1/2 w-3 h-px bg-slate-200" />
-                                                                    <div className="flex-1 min-w-0">
-                                                                        <p className="text-xs font-semibold text-slate-600 group-hover/var:text-blue-600 truncate transition-colors">
-                                                                            {variantLabel}
-                                                                        </p>
-                                                                    </div>
-                                                                    <div className="text-right shrink-0 px-2 flex flex-col justify-center">
-                                                                        <p className={cn(
-                                                                            "text-[11px] font-bold leading-none",
-                                                                            (item.margin_no_difal_percent || 0) > 0 ? "text-emerald-600" : "text-rose-600"
-                                                                        )}>
-                                                                            {((item.margin_no_difal_percent || 0) * 100).toFixed(1)}% MC
-                                                                        </p>
-                                                                    </div>
-                                                                    <div className="text-right shrink-0 min-w-[50px]">
-                                                                        <p className="text-[11px] font-bold text-slate-500">
-                                                                            {item.quantity} un
-                                                                        </p>
-                                                                    </div>
-
-                                                                    <div className="flex gap-1 shrink-0 opacity-0 group-hover/var:opacity-100 transition-opacity">
-                                                                        <div
-                                                                            onClick={(e) => { e.stopPropagation(); handleEdit(item); }}
-                                                                            className="w-6 h-6 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-blue-600 transition-colors"
-                                                                        >
-                                                                            <Edit2 className="w-3 h-3" />
-                                                                        </div>
-                                                                        <div
-                                                                            onClick={(e) => { e.stopPropagation(); handleDeleteClick(item, e); }}
-                                                                            className="w-6 h-6 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors"
-                                                                        >
-                                                                            <Trash2 className="w-3 h-3" />
-                                                                        </div>
-                                                                    </div>
-                                                                </button>
-                                                            );
-                                                        })}
+                                                                    <Edit2 className="w-3 h-3" />
+                                                                    Editar
+                                                                </div>
+                                                                <div
+                                                                    onClick={() => handleDeleteClick(item)}
+                                                                    className="h-6 px-2 rounded bg-white border border-slate-200 flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-red-500 hover:border-red-300 transition-colors cursor-pointer"
+                                                                >
+                                                                    <Trash2 className="w-3 h-3" />
+                                                                    Remover
+                                                                </div>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 )}
                                             </div>

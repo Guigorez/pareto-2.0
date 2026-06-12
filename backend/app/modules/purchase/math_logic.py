@@ -178,8 +178,7 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
         # Auto-calculate if not provided by user
         if not op.siscomex_value:
             op.siscomex_value = calculate_siscomex(unique_products_count)
-        if not op.merchant_marine_tax:
-            op.merchant_marine_tax = (total_freight_brl + total_insurance_brl) * 0.08
+        op.merchant_marine_tax = (total_freight_brl + total_insurance_brl) * 0.08
     
         # Brazil Man follows Premissas!F22: agent, AFRMM, storage, Siscomex,
         # broker, and other customs expenses. Other-cost fields stay separate.
@@ -363,4 +362,5 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
                 v_frete_interno_acre = v_inland_freight_cost
                 v.margin_net = v.margin_contribution + icms_acre + pis_cofins_acre + v_pis_cofins_venda_shopee_acre + v_frete_interno_acre + ipi_acre
                 v.margin_net_percent = v.margin_net / v_price if v_price > 0 else 0
-    
+                v.margin_no_difal = v.margin_net + v_difal_venda_cost
+                v.margin_no_difal_percent = v.margin_no_difal / v_price if v_price > 0 else 0

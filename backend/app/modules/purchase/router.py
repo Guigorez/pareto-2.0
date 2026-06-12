@@ -224,3 +224,23 @@ async def add_product_to_catalog(request: Request, item: PurchaseItemCreate, db:
     res = await db.execute(stmt)
     return res.scalars().first()
 
+@router.put("/products/catalog/{item_id}", response_model=PurchaseItemResponse)
+async def update_catalog_item(request: Request, item_id: int, item_data: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    updated = await service.update_catalog_item(db, item_id, item_data, company["id"])
+    if not updated:
+        raise HTTPException(status_code=404, detail="Item do catálogo não encontrado")
+    return updated
+
+@router.delete("/products/catalog/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_catalog_item(request: Request, item_id: int, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    deleted = await service.delete_catalog_item(db, item_id, company["id"])
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Item do catálogo não encontrado")
+    return None
+

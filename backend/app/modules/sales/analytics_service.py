@@ -127,6 +127,39 @@ class AnalyticsService:
         return costs
 
     @staticmethod
+    def _get_tax_credits(session: Session, company_id: int) -> Dict[str, float]:
+        """
+        Recupera os créditos tributários dos produtos (source of truth do ProductProfile).
+        """
+        from app.modules.inventory.models import ProductProfile, Inventory
+        profiles = session.execute(
+            select(ProductProfile.product_sku, ProductProfile.tax_credit)
+            .where(ProductProfile.company_id == company_id)
+        ).all()
+        
+        # Resolve SKU to material_id mapping from inventory
+        inv_items = session.execute(
+            select(Inventory.sku, Inventory.material_id)
+            .where(Inventory.company_id == company_id)
+        ).all()
+        sku_to_mat_id = {}
+        for item in inv_items:
+            if item.sku and item.material_id:
+                sku_to_mat_id[item.sku.strip()] = str(item.material_id)
+
+        credits_dict = {}
+        for p in profiles:
+            if p.product_sku:
+                sku_key = str(p.product_sku).strip()
+                val = float(p.tax_credit or 0)
+                credits_dict[sku_key] = val
+                # Also key by material_id if we have it in inventory
+                mat_id = sku_to_mat_id.get(sku_key)
+                if mat_id:
+                    credits_dict[mat_id] = val
+        return credits_dict
+
+    @staticmethod
     def get_sales_by_period(
         session: Session, start_date: date, end_date: date, company_id: int
     ) -> List[Sale]:
@@ -180,6 +213,7 @@ class AnalyticsService:
         configs = AnalyticsService._get_financial_configs(session, company_id)
 
         inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
+        tax_credits = AnalyticsService._get_tax_credits(session, company_id)
 
         # Hidden products filter
         from app.modules.inventory.hidden_filter import get_hidden_material_ids
@@ -249,7 +283,7 @@ class AnalyticsService:
 
         # 2. Aggregate Data
         product_stats: Dict[str, Dict[str, Any]] = defaultdict(
-            lambda: {"name": "", "revenue": 0.0, "cost": 0.0, "quantity": 0, "orders": set()}
+            lambda: {"name": "", "revenue": 0.0, "cost": 0.0, "quantity": 0, "orders": set(), "tax_credit": 0.0}
         )
 
         for sale in sales:
@@ -356,6 +390,10 @@ class AnalyticsService:
                 stats["revenue"] = float(stats["revenue"]) + total
                 stats["cost"] = float(stats["cost"]) + total_cost
                 stats["deductions"] = float(stats.get("deductions", 0.0)) + item_deductions
+                
+                credit_unit = tax_credits.get(code, 0.0) if code else 0.0
+                stats["tax_credit"] = float(stats.get("tax_credit", 0.0)) + (credit_unit * qty)
+                
                 stats["quantity"] = int(stats["quantity"]) + int(qty)
                 stats["orders"].add(sale.id)
 
@@ -367,6 +405,7 @@ class AnalyticsService:
             cost = float(stats["cost"])
             qty = int(stats["quantity"])
             deductions = float(stats.get("deductions", 0.0))
+            tax_credit_total = float(stats.get("tax_credit", 0.0))
 
             # Add real ads spend for this product across all channels
             ads_total = 0.0
@@ -387,7 +426,7 @@ class AnalyticsService:
                         ads_total += ch_spent
             
             # Real Margin calculation: CMV + deductions + real ads spend
-            real_profit = revenue - cost - deductions - ads_total
+            real_profit = revenue - cost - deductions - ads_total + tax_credit_total
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
             tacos = (ads_total / revenue * 100) if revenue > 0 else 0.0
             # For product ranking, ACOS uses the same product-level revenue base available in the period.
@@ -399,6 +438,7 @@ class AnalyticsService:
                 print(f"  Cost (CMV): {cost:.2f}")
                 print(f"  Deductions (TAX/COMM/FR/LOG): {deductions:.2f}")
                 print(f"  Ads Total: {ads_total:.2f}")
+                print(f"  Tax Credit: {tax_credit_total:.2f}")
                 print(f"  Real Profit: {real_profit:.2f}")
                 print(f"  Margin %: {margin_pct:.1f}%")
 
@@ -461,6 +501,23 @@ class AnalyticsService:
         configs = AnalyticsService._get_financial_configs(session, company_id)
 
         inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
+        tax_credits = AnalyticsService._get_tax_credits(session, company_id)
+
+        # Resolve target product identifiers (sku and material_id) from inventory
+        from app.modules.inventory.models import Inventory
+        from sqlalchemy import func as sa_func, cast, String
+        
+        clean_sku = sku.strip()
+        inv_item = session.execute(
+            select(Inventory).where(
+                Inventory.company_id == company_id,
+                (sa_func.trim(Inventory.sku) == clean_sku) | 
+                (cast(Inventory.material_id, String) == clean_sku)
+            )
+        ).scalars().first()
+
+        target_material_id = str(inv_item.material_id) if inv_item else None
+        target_sku = inv_item.sku.strip() if inv_item and inv_item.sku else None
 
         query = select(Sale).where(
             Sale.company_id == company_id,
@@ -481,6 +538,7 @@ class AnalyticsService:
                 "freight": 0.0,
                 "taxes": 0.0,
                 "logistics": 0.0,
+                "tax_credit": 0.0,
                 "quantity": 0,
                 "orders": set(),
             }
@@ -521,7 +579,7 @@ class AnalyticsService:
             for idx, item in enumerate(rows_to_iter):
                 if use_raw:
                     code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
-                    if code != sku:
+                    if code != clean_sku and code != target_material_id and code != target_sku:
                         continue
                     total = item_totals_local[idx]
                     qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
@@ -529,7 +587,7 @@ class AnalyticsService:
                     item_cost_fb = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
                 else:
                     code = str(item.code or "").strip()  # type: ignore[union-attr]
-                    if code != sku:
+                    if code != clean_sku and code != target_material_id and code != target_sku:
                         continue
                     total = item_totals_local[idx]
                     qty = float(item.quantity or 0)  # type: ignore[union-attr]
@@ -560,6 +618,10 @@ class AnalyticsService:
                 stats["freight"] = float(stats["freight"]) + item_freight
                 stats["taxes"] = float(stats["taxes"]) + item_taxes
                 stats["logistics"] = float(stats["logistics"]) + item_logistics
+                
+                credit_unit = tax_credits.get(code, 0.0) if code else 0.0
+                stats["tax_credit"] = float(stats.get("tax_credit", 0.0)) + (credit_unit * qty)
+                
                 stats["quantity"] = int(stats["quantity"]) + int(qty)
                 stats["orders"].add(sale.id)
 
@@ -627,6 +689,7 @@ class AnalyticsService:
             freight = float(stats["freight"])
             taxes = float(stats["taxes"])
             logistics = float(stats["logistics"])
+            tax_credit_total = float(stats.get("tax_credit", 0.0))
             
             # Lookup via group primary's material_id, then divide by member count
             _ads_total = ads_lookup.get((_ads_key, ch_name), 0.0)
@@ -634,7 +697,7 @@ class AnalyticsService:
                 _ads_total = ads_lookup.get((_lookup_sku, ch_name), 0.0)
             ads_spent = _ads_total / _ads_divisor
             
-            real_profit = revenue - cost - comm - freight - taxes - logistics - ads_spent
+            real_profit = revenue - cost - comm - freight - taxes - logistics - ads_spent + tax_credit_total
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
 
             results.append({

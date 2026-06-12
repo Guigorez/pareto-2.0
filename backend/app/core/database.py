@@ -259,6 +259,15 @@ async def init_db():
             await conn.execute(text(
                 "ALTER TABLE product_profiles ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT FALSE"
             ))
+            
+            # PurchaseItemVariant columns
+            await conn.execute(text(
+                "ALTER TABLE purchase_item_variant ADD COLUMN IF NOT EXISTS margin_no_difal DOUBLE PRECISION DEFAULT 0.0"
+            ))
+            await conn.execute(text(
+                "ALTER TABLE purchase_item_variant ADD COLUMN IF NOT EXISTS margin_no_difal_percent DOUBLE PRECISION DEFAULT 0.0"
+            ))
+            
             print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
@@ -290,6 +299,16 @@ async def init_db():
                 pass
             try:
                 await conn.execute(text("ALTER TABLE product_profiles ADD COLUMN is_hidden BOOLEAN DEFAULT FALSE"))
+            except Exception:
+                pass
+            
+            try:
+                await conn.execute(text("ALTER TABLE purchase_item_variant ADD COLUMN margin_no_difal DOUBLE PRECISION DEFAULT 0.0"))
+            except Exception:
+                pass
+            
+            try:
+                await conn.execute(text("ALTER TABLE purchase_item_variant ADD COLUMN margin_no_difal_percent DOUBLE PRECISION DEFAULT 0.0"))
             except Exception:
                 pass
 

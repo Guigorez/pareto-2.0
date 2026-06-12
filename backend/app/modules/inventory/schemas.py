@@ -45,6 +45,7 @@ class ProductProfileBase(BaseModel):
     width_cm: Optional[float] = None
     length_cm: Optional[float] = None
     notes: Optional[str] = None
+    tax_credit: Optional[float] = 0.0
 
 
 class ProductProfileUpsert(ProductProfileBase):
@@ -75,6 +76,7 @@ class ProductProfileCatalogItem(BaseModel):
     quantity: float = 0
     reserved: float = 0
     cost_price: float = 0
+    tax_credit: float = 0.0
     product_group_id: Optional[int] = None
     product_group_name: Optional[str] = None
     product_group_code: Optional[str] = None

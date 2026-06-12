@@ -442,3 +442,74 @@ async def get_product_catalog(db: AsyncSession, company_id: int) -> List[Purchas
     
     result = await db.execute(stmt)
     return result.scalars().all()
+
+async def update_catalog_item(db: AsyncSession, item_id: int, item_data: PurchaseItemUpdate, company_id: int) -> Optional[PurchaseItem]:
+    from sqlalchemy import select, delete
+    from app.modules.purchase.models import PurchaseItemVariant
+    
+    result = await db.execute(
+        select(PurchaseItem).where(PurchaseItem.id == item_id, PurchaseItem.company_id == company_id)
+        .options(selectinload(PurchaseItem.variants))
+    )
+    item = result.scalar_one_or_none()
+    if not item: return None
+    
+    # Handle Variants if provided
+    variants_data = item_data.variants
+    if variants_data is not None:
+        # Sync variants: delete and recreate
+        await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id == item_id))
+        
+        mode_to_use = item_data.voltage_mode or item.voltage_mode
+        if mode_to_use == "dual":
+            total_qty = sum(v.quantity for v in variants_data)
+            total_fob = sum(v.quantity * v.fob_unit_price for v in variants_data)
+            total_sale = sum(v.quantity * v.selling_price for v in variants_data)
+            
+            item.quantity = total_qty
+            item.unit_fob = round(total_fob / total_qty, 4) if total_qty > 0 else 0.0
+            item.sale_price = round(total_sale / total_qty, 2) if total_qty > 0 else 0.0
+            
+        for v_data in variants_data:
+            variant = PurchaseItemVariant(
+                item_id=item.id,
+                voltage=v_data.voltage,
+                quantity=v_data.quantity,
+                fob_unit_price=v_data.fob_unit_price,
+                selling_price=v_data.selling_price,
+            )
+            db.add(variant)
+
+    data = item_data.model_dump(exclude_unset=True, exclude={"variants"})
+    for key, value in data.items(): setattr(item, key, value)
+    
+    if item_data.ncm_code:
+        ncm = await get_ncm_tax_by_code(db, item.ncm_code)
+        if ncm:
+            item.ii_tax_rate = ncm.ii_rate
+            item.ipi_tax_rate = ncm.ipi_rate
+            item.pis_tax_rate = ncm.pis_rate
+            item.cofins_tax_rate = ncm.cofins_rate
+            item.icms_rate = ncm.icms_rate
+            
+    db.add(item)
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+async def delete_catalog_item(db: AsyncSession, item_id: int, company_id: int) -> bool:
+    from sqlalchemy import select, delete
+    from app.modules.purchase.models import PurchaseItemVariant
+    
+    result = await db.execute(
+        select(PurchaseItem).where(PurchaseItem.id == item_id, PurchaseItem.company_id == company_id)
+    )
+    item = result.scalar_one_or_none()
+    if not item: return False
+    
+    # Delete variants first
+    await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id == item_id))
+    
+    await db.delete(item)
+    await db.commit()
+    return True
