@@ -186,7 +186,7 @@ export function Sidebar() {
     if (href === "/home") return pathname === "/" || pathname === "/home";
     
     if (href === "/sales") {
-      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/ads"];
+      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/ads", "/sales/inventory"];
       return pathname === "/sales" || (pathname.startsWith("/sales") && !salesSiblings.some(s => pathname.startsWith(s)));
     }
     
