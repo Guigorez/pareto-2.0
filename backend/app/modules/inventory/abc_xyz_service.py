@@ -43,23 +43,36 @@ class ABCXYZService:
             "total_qty": 0
         })
         
+        # Bulk-fetch SaleItem rows
+        sale_ids = [s.id for s in sales if s.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
+
         for sale in sales:
-            items = AnalyticsService._parse_sale_items(sale)
             # Calcular índice da semana relativo ao start_date
             days_diff = (sale.issue_date - start_date).days
             week_index = days_diff // 7
             
-            for item in items:
-                sku = str(item.get("code") or "").strip()
-                name = (item.get("name") or "Produto Desconhecido").strip()
+            sale_item_rows = sale_items_map.get(sale.id or 0, [])
+            use_raw = not sale_item_rows
+            rows_to_iter = AnalyticsService._parse_sale_items(sale) if use_raw else sale_item_rows
+            
+            for item in rows_to_iter:
+                if use_raw:
+                    sku = str(item.get("code") or "").strip()
+                    name = (item.get("name") or "Produto Desconhecido").strip()
+                    revenue = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))
+                    qty = float(item.get("quantity") or 0)
+                else:
+                    sku = str(item.code or "").strip()
+                    name = (item.name or "Produto Desconhecido").strip()
+                    revenue = float(item.price or 0) * float(item.quantity or 0)
+                    qty = float(item.quantity or 0)
+
                 key = sku if sku else name
 
                 # Skip hidden products
                 if key in _hidden_ids:
                     continue
-                
-                revenue = float(item.get("total") or 0)
-                qty = float(item.get("quantity") or 0)
                 
                 stats = product_data[key]
                 if not stats["name"]:
