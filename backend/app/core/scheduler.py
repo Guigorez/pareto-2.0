@@ -6,11 +6,13 @@ Provides async functions to sync ERP data for all active companies.
 These functions are called by the Render Cron Jobs via the /cron endpoints.
 
 Schedule (managed by Render Cron Jobs, see render.yaml):
-- 08:00 BRT: Delta sync
-- 14:00 BRT: Delta sync
-- 17:30 BRT: Delta sync
-- 23:59 BRT: Full sync
-- 1st & 16th at 02:00 BRT: Bi-weekly ghost-sale re-sync
+  Recommended: Use /cron/sync/all to trigger BOTH sales + inventory together.
+
+  - 08:00 BRT: Delta sync (sales + inventory)
+  - 14:00 BRT: Delta sync (sales + inventory)
+  - 17:30 BRT: Delta sync (sales + inventory)
+  - 23:59 BRT: Full sync  (sales full + inventory)
+  - 1st & 16th at 02:00 BRT: Bi-weekly ghost-sale re-sync (sales only)
 """
 
 from datetime import date, datetime

@@ -87,6 +87,38 @@ async def trigger_inventory_sync(
     }
 
 
+@router.post("/sync/all")
+async def trigger_full_sync(
+    background_tasks: BackgroundTasks,
+    sync_type: str = "delta",
+    x_cron_secret: Optional[str] = Header(None)
+):
+    """
+    Triggered by Render Cron Job to sync BOTH sales AND inventory from ERP
+    in a single call. This is the recommended endpoint for scheduled syncs.
+    Protected by X-Cron-Secret header.
+    Accepts sync_type: 'delta' (default) or 'full' (for sales portion).
+    """
+    _require_cron_secret(x_cron_secret)
+
+    if sync_type not in ("delta", "full"):
+        raise HTTPException(status_code=400, detail="sync_type must be 'delta' or 'full'")
+
+    from app.core.scheduler import sync_sales_all_companies, sync_inventory_all_companies
+
+    async def run_all():
+        await sync_sales_all_companies(sync_type=sync_type)
+        await sync_inventory_all_companies()
+
+    background_tasks.add_task(run_all)
+
+    return {
+        "status": "accepted",
+        "message": f"Full sync (sales {sync_type} + inventory) started in background.",
+        "sync_type": sync_type,
+    }
+
+
 @router.post("/sync/resync")
 async def trigger_resync(
     background_tasks: BackgroundTasks,
