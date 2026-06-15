@@ -343,7 +343,6 @@ def get_inventory(
     end_date = date.today()
     start_date = end_date - timedelta(days=30)
     
-    # Fetch sales for period to calculate velocity
     # We use the analytics service to get cached sales
     # OPTIMIZATION: Use raw data fetch to avoid ORM overhead for 14k+ rows
     raw_sales_rows = AnalyticsService.get_raw_sales_data(session, start_date, end_date, company_id)
@@ -352,6 +351,8 @@ def get_inventory(
     # Aggregate sales quantity by product Material ID (Code) and Name
     sales_map_by_id = {}
     sales_map_by_name = {}
+    revenue_map_by_id = {}
+    revenue_map_by_name = {}
     
     # Initialize trend maps
     trend_map_by_id = {}
@@ -379,6 +380,7 @@ def get_inventory(
             
             for item in items:
                 qty = float(item.get("quantity") or 0)
+                revenue = float(item.get("total") or 0) or (float(item.get("price") or 0) * qty)
                 
                 # 1. Match by ID (Code) - Preferred
                 code = item.get("code")
@@ -386,6 +388,7 @@ def get_inventory(
                     try:
                         code_int = int(code)
                         sales_map_by_id[code_int] = sales_map_by_id.get(code_int, 0) + qty
+                        revenue_map_by_id[code_int] = revenue_map_by_id.get(code_int, 0.0) + revenue
                         
                         if code_int not in trend_map_by_id:
                             trend_map_by_id[code_int] = {}
@@ -397,6 +400,7 @@ def get_inventory(
                 name = (item.get("name") or "").strip().upper()
                 if name:
                     sales_map_by_name[name] = sales_map_by_name.get(name, 0) + qty
+                    revenue_map_by_name[name] = revenue_map_by_name.get(name, 0.0) + revenue
                     
                     if name not in trend_map_by_name:
                         trend_map_by_name[name] = {}
@@ -417,15 +421,18 @@ def get_inventory(
 
         # Strategy: Try ID first, then Name
         sales_qty = 0
+        sales_rev = 0.0
         product_trend_map = {}
 
         if item.material_id in sales_map_by_id:
             sales_qty = sales_map_by_id[item.material_id]
+            sales_rev = revenue_map_by_id.get(item.material_id, 0.0)
             product_trend_map = trend_map_by_id.get(item.material_id, {})
         else:
             # Fallback to Name
             product_name_key = (item.product_name or "").strip().upper()
             sales_qty = sales_map_by_name.get(product_name_key, 0)
+            sales_rev = revenue_map_by_name.get(product_name_key, 0.0)
             product_trend_map = trend_map_by_name.get(product_name_key, {})
         
         # Build Trend List (ordered by date)
@@ -442,6 +449,7 @@ def get_inventory(
             reserved=item.reserved,
             cost_price=item.cost_price,
             sales_period=sales_qty,  # Real sales volume in last 30d
+            sales_revenue=sales_rev, # Real sales revenue in last 30d
             trend=trend_list         # Real daily sales trend
         ))
         
