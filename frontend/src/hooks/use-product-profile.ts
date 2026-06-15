@@ -55,6 +55,7 @@ export interface ProductProfilePayload {
     notes?: string | null
     tax_credit?: number | null
     is_hidden?: boolean | null
+    cost_price?: number | null
 }
 
 export function useProductProfileCatalog(search?: string, includeHidden: boolean = true) {

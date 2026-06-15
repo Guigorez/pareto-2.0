@@ -17,6 +17,7 @@ class InventoryItem(BaseModel):
     reserved: float
     cost_price: float
     sales_period: int = 0
+    sales_revenue: float = 0.0
     trend: List[float] = []
 
     model_config = ConfigDict(from_attributes=True)
@@ -46,6 +47,7 @@ class ProductProfileBase(BaseModel):
     length_cm: Optional[float] = None
     notes: Optional[str] = None
     tax_credit: Optional[float] = 0.0
+    cost_price: Optional[float] = None
 
 
 class ProductProfileUpsert(ProductProfileBase):

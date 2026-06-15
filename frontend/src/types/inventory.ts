@@ -7,6 +7,7 @@ export interface InventoryItem {
     reserved: number
     cost_price: number
     sales_period: number
+    sales_revenue?: number
     // Computed frontend fields
     abc?: 'A' | 'B' | 'C'
     dailySales?: number

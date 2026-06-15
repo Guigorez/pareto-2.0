@@ -104,10 +104,10 @@ export default function InventoryPage() {
             dailySales,
             leadTime: 30, // Default lead time if not in DB
             abc: 'C' as 'A' | 'B' | 'C', // Will recalc below
-            totalValue: item.quantity * item.cost_price,
+            totalValue: item.sales_revenue || 0,
             trend: item.trend // Pass trend through
         }
-    }).sort((a, b) => b.totalValue - a.totalValue) // Sort by Value for ABC
+    }).sort((a, b) => b.totalValue - a.totalValue) // Sort by Revenue for ABC
 
     // Calculate Global ABC
     const totalInventoryValue = PRODUCTS_SORTED.reduce((acc, p) => acc + p.totalValue, 0)
@@ -276,7 +276,7 @@ export default function InventoryPage() {
 
                 {/* Tab 2: Catalog Content */}
                 <TabsContent value="catalog" className="space-y-6 animate-in fade-in-50 duration-500">
-                    <div className="grid gap-4 md:grid-cols-4">
+                    <div className="grid gap-4 md:grid-cols-5">
                         <Card className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/60 dark:border-slate-800 p-5 shadow-sm">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Catálogo Ativo</span>
@@ -318,6 +318,21 @@ export default function InventoryPage() {
                                 <div className="text-[10px] text-slate-400 font-bold uppercase flex items-center gap-1 mt-1 md:mt-0">
                                     GMROI <span className="text-sky-600 dark:text-sky-400">{globalGmroi.toFixed(1)}x</span>
                                 </div>
+                            </div>
+                        </Card>
+
+                        <Card className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/60 dark:border-slate-800 p-5 shadow-sm">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Valor de Estoque</span>
+                                <div className="p-1.5 rounded-md bg-amber-50 dark:bg-amber-900/20 text-amber-500">
+                                    <Warehouse className="w-4 h-4" />
+                                </div>
+                            </div>
+                            <div className="mt-3">
+                                <span className="text-2xl font-black text-slate-800 dark:text-slate-100">
+                                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(totalStockValue)}
+                                </span>
+                                <span className="text-[10px] text-slate-400 font-bold uppercase ml-2">CUSTO</span>
                             </div>
                         </Card>
 

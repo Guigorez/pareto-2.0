@@ -50,6 +50,7 @@ type ProductFormState = {
     length_cm: string
     notes: string
     tax_credit: string
+    cost_price: string
 }
 
 function toFormState(product?: ProductProfileCatalogItem | null): ProductFormState {
@@ -62,6 +63,7 @@ function toFormState(product?: ProductProfileCatalogItem | null): ProductFormSta
         length_cm: product?.length_cm?.toString() ?? '',
         notes: product?.notes ?? '',
         tax_credit: product?.tax_credit?.toString() ?? '',
+        cost_price: product?.cost_price?.toString() ?? '',
     }
 }
 
@@ -228,6 +230,7 @@ export default function ProductProfilePage() {
                 length_cm: formState.length_cm ? Number(formState.length_cm) : null,
                 notes: formState.notes || null,
                 tax_credit: formState.tax_credit ? Number(formState.tax_credit) : null,
+                cost_price: formState.cost_price ? Number(formState.cost_price) : null,
             },
         })
         toast.success('Perfil do produto atualizado')
@@ -554,9 +557,10 @@ export default function ProductProfilePage() {
                                     <section>
                                         <div className="flex items-center gap-2 mb-6 mt-10">
                                             <div className="h-1 w-8 bg-orange-500 rounded-full" />
-                                            <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">Tributação (Opcional)</h4>
+                                            <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">Financeiro & Tributação (Opcional)</h4>
                                         </div>
-                                        <div className="space-y-6">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <InputField label="Preço de Custo (R$)" value={formState.cost_price} onChange={(e) => setFormState(p => ({...p, cost_price: e.target.value}))} type="number" suffix="R$" />
                                             <InputField label="Crédito de ICMS/Imposto (R$)" value={formState.tax_credit} onChange={(e) => setFormState(p => ({...p, tax_credit: e.target.value}))} type="number" suffix="R$" />
                                         </div>
 

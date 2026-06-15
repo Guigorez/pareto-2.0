@@ -259,6 +259,9 @@ async def init_db():
             await conn.execute(text(
                 "ALTER TABLE product_profiles ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT FALSE"
             ))
+            await conn.execute(text(
+                "ALTER TABLE product_profiles ADD COLUMN IF NOT EXISTS cost_price DOUBLE PRECISION"
+            ))
             
             # PurchaseItemVariant columns
             await conn.execute(text(
@@ -299,6 +302,10 @@ async def init_db():
                 pass
             try:
                 await conn.execute(text("ALTER TABLE product_profiles ADD COLUMN is_hidden BOOLEAN DEFAULT FALSE"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE product_profiles ADD COLUMN cost_price DOUBLE PRECISION"))
             except Exception:
                 pass
             

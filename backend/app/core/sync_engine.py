@@ -117,6 +117,28 @@ async def sync_inventory_from_erp(company_id: int):
                 log.info("inventory_sync_no_data")
                 return
 
+            # Fetch user cost overrides from product_profiles
+            res = await db.execute(
+                text("SELECT product_sku, cost_price FROM product_profiles WHERE company_id = :company_id AND cost_price IS NOT NULL"),
+                {"company_id": company_id}
+            )
+            user_costs = {row[0].strip(): float(row[1]) for row in res.fetchall() if row[0]}
+
+            # Apply overrides to Polars DataFrame
+            from app.modules.inventory.cost_overrides import get_cost_for_sku
+            
+            def get_correct_cost(sku: str, erp_cost: float) -> float:
+                sku_clean = str(sku or "").strip()
+                if sku_clean in user_costs:
+                    return user_costs[sku_clean]
+                return get_cost_for_sku(sku_clean, erp_cost)
+
+            if not df.is_empty():
+                skus = df["sku"].to_list()
+                costs = df["cost_price"].to_list()
+                new_costs = [get_correct_cost(skus[i], float(costs[i] or 0)) for i in range(len(skus))]
+                df = df.with_columns(pl.Series("cost_price", new_costs))
+
             # 2. Bulk Upsert Current Inventory
             upserted = await _bulk_upsert_inventory(db, df, company_id)
             
@@ -336,6 +358,13 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
     if df.is_empty():
         return 0
     
+    # Fetch user cost overrides from product_profiles
+    res = await db.execute(
+        text("SELECT product_sku, cost_price FROM product_profiles WHERE company_id = :company_id AND cost_price IS NOT NULL"),
+        {"company_id": company_id}
+    )
+    user_costs = {row[0].strip(): float(row[1]) for row in res.fetchall() if row[0]}
+
     # Convert to list of dicts
     records = df.to_dicts()
     if records:
@@ -360,7 +389,11 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                     sku = item.get("code")
                     qty = float(item.get("quantity") or 0)
                     # Apply override
-                    actual_cost = get_cost_for_sku(sku, float(item.get("cost") or 0))
+                    sku_clean = str(sku or "").strip()
+                    if sku_clean in user_costs:
+                        actual_cost = user_costs[sku_clean]
+                    else:
+                        actual_cost = get_cost_for_sku(sku_clean, float(item.get("cost") or 0))
                     item["cost"] = actual_cost
                     total_cost += (actual_cost * qty)
                     processed_items.append(item)

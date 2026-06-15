@@ -97,7 +97,7 @@ class ProductProfileService:
                     is_hidden=is_hidden,
                     quantity=row.quantity,
                     reserved=row.reserved,
-                    cost_price=row.cost_price,
+                    cost_price=profile.cost_price if profile and profile.cost_price is not None else row.cost_price,
                     tax_credit=profile.tax_credit if profile else 0.0,
                     product_group_id=group.id if group else None,
                     product_group_name=group.name if group else None,
@@ -141,7 +141,20 @@ class ProductProfileService:
             profile.tax_credit = payload.tax_credit
         if payload.is_hidden is not None:
             profile.is_hidden = payload.is_hidden
+        profile.cost_price = payload.cost_price
         profile.updated_at = datetime.utcnow()
+
+        # Update cost_price in Inventory table if it exists
+        if payload.cost_price is not None:
+            inv_item = session.execute(
+                select(Inventory).where(
+                    Inventory.company_id == company_id,
+                    Inventory.sku == clean_sku
+                )
+            ).scalars().first()
+            if inv_item:
+                inv_item.cost_price = payload.cost_price
+                session.add(inv_item)
 
         session.add(profile)
         session.commit()
