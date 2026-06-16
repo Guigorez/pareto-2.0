@@ -158,7 +158,6 @@ def delete_product_group_item(
         raise HTTPException(status_code=404, detail="Item do grupo nao encontrado")
     return {"ok": True}
 
-
 @router.get("/analytics", response_model=InventoryAnalytics)
 def get_inventory_analytics(request: Request, session: Session = Depends(get_tenant_db_sync)):
     """
@@ -182,7 +181,6 @@ def get_inventory_analytics(request: Request, session: Session = Depends(get_ten
         select(func.sum(Sale.total_value), func.sum(Sale.total_cost))
         .where(Sale.company_id == company_id, Sale.issue_date >= start_date)
     ).first()
-
     
     total_revenue = sales_totals[0] or 0.0
     total_cogs = sales_totals[1] or 0.0
@@ -193,18 +191,19 @@ def get_inventory_analytics(request: Request, session: Session = Depends(get_ten
         select(func.sum(Inventory.quantity), func.sum(Inventory.quantity * Inventory.cost_price))
         .where(Inventory.company_id == company_id)
     ).first()
-
     
     total_stock_units = inv_totals[0] or 0.0
     total_stock_cost = inv_totals[1] or 0.0
     
     # --- METRIC 1: GMROI ---
-    # Formula: (Revenue - COGS) / Avg Inventory Cost
+    # Formula: (Annualized Revenue - COGS) / Avg Inventory Cost
     # We use current inventory cost as proxy for avg
-    gross_margin = total_revenue - total_cogs
+    gross_margin_30d = total_revenue - total_cogs
+    annualized_gross_margin = gross_margin_30d * 12
+    
     gmroi_val = 0.0
     if total_stock_cost > 0:
-        gmroi_val = gross_margin / total_stock_cost
+        gmroi_val = annualized_gross_margin / total_stock_cost
         
     gmroi_status = "neutral"
     if gmroi_val > 2.5: gmroi_status = "good"
@@ -213,7 +212,6 @@ def get_inventory_analytics(request: Request, session: Session = Depends(get_ten
     # 3. Product-Level Analysis (Aging, Sell-Through, Opportunity)
     # Need item-level sales velocity
     raw_sales = AnalyticsService.get_raw_sales_data(session, start_date, end_date, company_id)
-
     
     sales_velocity = {} # code -> qty
     item_revenue = {}   # code -> revenue (estimated)
