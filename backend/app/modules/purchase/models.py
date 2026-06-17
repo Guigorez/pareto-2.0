@@ -145,6 +145,7 @@ class PurchaseItemBase(SQLModel):
     # Basic Info
     company_id: int = Field(default=1, index=True)
     product_name: str = Field(description="PRODUCT")
+    product_sku: Optional[str] = Field(default=None, index=True, description="SKU")
     photo_url: Optional[str] = Field(default=None, description="PHOTO")
     ncm_code: str = Field(description="NCM")
     description: Optional[str] = Field(default=None, description="DESCRIPTION")
@@ -288,6 +289,7 @@ class PurchaseItemVariantBase(SQLModel):
     quantity: int = Field(default=0, description="Quantity for this voltage")
     fob_unit_price: float = Field(default=0.0, description="FOB unit price (USD)")
     selling_price: float = Field(default=0.0, description="Selling price (BRL)")
+    sku: Optional[str] = Field(default=None, index=True, description="Inventory SKU for this voltage variant")
 
 class PurchaseItemVariant(PurchaseItemVariantBase, table=True):
     __tablename__ = "purchase_item_variant"

@@ -1,6 +1,4 @@
-import { getApiUrl } from "@/services/api";
-
-const API_URL = getApiUrl();
+import api from "@/services/api";
 
 export interface ABCXYZProduct {
     sku: string
@@ -17,19 +15,6 @@ export interface ABCXYZProduct {
 }
 
 export const fetchABCXYZAnalysis = async (months: number = 6): Promise<ABCXYZProduct[]> => {
-    const url = `${API_URL}/inventory/abc-xyz-analysis?months=${months}`;
-
-    const response = await fetch(url, {
-        headers: {
-            "Content-Type": "application/json",
-        },
-        credentials: "include",
-        cache: 'no-store'
-    });
-
-    if (!response.ok) {
-        throw new Error("Falha ao buscar análise ABC/XYZ");
-    }
-
-    return response.json();
+    const response = await api.get(`/inventory/abc-xyz-analysis?months=${months}`);
+    return response.data;
 }

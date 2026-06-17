@@ -35,6 +35,7 @@ const baseNavGroups = [
       { label: "Estoque", href: "/sales/inventory" },
       { label: "Devolucoes", href: "/sales/refunds" },
       { label: "ADS", href: "/sales/ads" },
+      { label: "S&OP Mestre", href: "/sales/sop" },
     ],
   },
   {
@@ -69,6 +70,7 @@ const BETA_ALLOWED_ROUTES = [
   "/finance/marketplace",
   "/finance/lisalog",
   "/reuniao",
+  "/sales/sop",
 ];
 
 const navGroups = IS_BETA

@@ -26,6 +26,7 @@ const titleOverrides: Record<string, string> = {
     "/sales/quick-goal": "Meta rapida",
     "/sales/refunds": "Devolucoes",
     "/sales/simulator": "Simulador DRE",
+    "/sales/sop": "S&OP Mestre",
     "/finance": "Dashboard financeiro",
     "/finance/dre": "DRE",
     "/finance/marketplace": "Marketplaces",

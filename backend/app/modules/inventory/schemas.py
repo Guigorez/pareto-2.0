@@ -35,7 +35,7 @@ class InventoryAnalytics(BaseModel):
     sell_through_rate: GlobalKPI
     opportunity_cost: float
     aging_breakdown: dict[str, float]
-    stock_coverage: float
+    total_invested: float
 
 
 class ProductProfileBase(BaseModel):

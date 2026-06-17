@@ -28,7 +28,11 @@ class ABCXYZService:
         
         inventory_items = session.exec(select(Inventory).where(Inventory.company_id == company_id)).all()
 
-        inventory_dict = {item.sku.strip() if item.sku else item.product_name.strip(): item for item in inventory_items}
+        inventory_dict = {}
+        for item in inventory_items:
+            inventory_dict[str(item.material_id)] = item
+            if item.product_name:
+                inventory_dict[item.product_name.strip()] = item
 
         # Hidden products filter
         from app.modules.inventory.hidden_filter import get_hidden_material_ids

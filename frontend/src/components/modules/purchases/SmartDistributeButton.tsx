@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { PurchaseOrder, PurchaseItem, updateItem } from '@/api/purchase';
+import { ImportOperation, PurchaseOrder, PurchaseItem, updateItem, createOrder } from '@/api/purchase';
 import { Button } from '@/components/ui/button';
+
 import { Zap, Loader2, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
@@ -19,12 +20,13 @@ import {
 
 
 interface Props {
+    operation: ImportOperation;
     containers: PurchaseOrder[];
     containerType?: string;
     onComplete: () => void;
 }
 
-export function SmartDistributeButton({ containers, containerType, onComplete }: Props) {
+export function SmartDistributeButton({ operation, containers, containerType, onComplete }: Props) {
     const [loading, setLoading] = useState(false);
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const purchaseConfigs = usePurchaseConfigs();
@@ -50,7 +52,7 @@ export function SmartDistributeButton({ containers, containerType, onComplete }:
     const totalItems = allItems.length;
     const totalContainers = containers.length;
 
-    if (totalItems < 2 || totalContainers < 2) return null;
+    if (totalItems < 1) return null;
 
     async function handleDistribute() {
         setIsConfirmOpen(false);
@@ -64,6 +66,7 @@ export function SmartDistributeButton({ containers, containerType, onComplete }:
             // Initialize bins (containers) with their IDs and remaining capacity
             const bins = containers.map(c => ({
                 orderId: c.id,
+                isNew: false,
                 remaining: capacity,
                 items: [] as typeof sortedItems,
             }));
@@ -71,21 +74,42 @@ export function SmartDistributeButton({ containers, containerType, onComplete }:
             // Assign each item to the first bin that fits
             for (const item of sortedItems) {
                 const itemCbm = item.total_cbm || 0;
-                const bin = bins.find(b => b.remaining >= itemCbm);
-                if (bin) {
-                    bin.remaining -= itemCbm;
-                    bin.items.push(item);
-                } else {
-                    // Doesn't fit anywhere — put in the bin with most space
-                    const mostSpace = bins.reduce((a, b) => a.remaining > b.remaining ? a : b);
-                    mostSpace.remaining -= itemCbm;
-                    mostSpace.items.push(item);
+                let bin = bins.find(b => b.remaining >= itemCbm);
+                
+                if (!bin) {
+                    // Create a new virtual bin
+                    bin = {
+                        orderId: -1, // Will be replaced after creation
+                        isNew: true,
+                        remaining: capacity,
+                        items: [],
+                    };
+                    bins.push(bin);
+                }
+                
+                bin.remaining -= itemCbm;
+                bin.items.push(item);
+            }
+
+            // Create required physical containers
+            let currentContainerNumber = containers.length;
+            for (const bin of bins) {
+                if (bin.isNew && bin.items.length > 0) {
+                    currentContainerNumber++;
+                    const newOrder = await createOrder({
+                        name: `${operation.name}-CTN-${String(currentContainerNumber).padStart(2, '0')}`,
+                        status: 'planning',
+                        exchange_rate: operation.exchange_rate || 5.2,
+                        operation_id: operation.id,
+                    } as any);
+                    bin.orderId = newOrder.id;
                 }
             }
 
             // Apply changes — only move items that changed containers
             let movedCount = 0;
             for (const bin of bins) {
+                if (bin.items.length === 0) continue;
                 for (const item of bin.items) {
                     if (item.sourceOrderId !== bin.orderId) {
                         await updateItem(item.sourceOrderId, item.id, {
@@ -99,7 +123,7 @@ export function SmartDistributeButton({ containers, containerType, onComplete }:
             if (movedCount === 0) {
                 toast.info('Produtos já estão otimamente distribuídos!');
             } else {
-                toast.success(`${movedCount} produto${movedCount > 1 ? 's' : ''} redistribuído${movedCount > 1 ? 's' : ''}!`);
+                toast.success(`${movedCount} produto${movedCount > 1 ? 's' : ''} redistribuído${movedCount > 1 ? 's' : ''} e contêineres organizados!`);
             }
 
             onComplete();
@@ -137,25 +161,27 @@ export function SmartDistributeButton({ containers, containerType, onComplete }:
                             </div>
                             <span className="text-lg font-bold tracking-tight">Otimizar Distribuição?</span>
                         </AlertDialogTitle>
-                        <AlertDialogDescription className="text-sm text-slate-500 pt-2 leading-relaxed space-y-3">
-                            <p>
-                                Você está prestes a redistribuir <strong className="text-slate-900 font-bold">{totalItems} produtos</strong> entre <strong className="text-slate-900 font-bold">{totalContainers} contêineres</strong>.
-                            </p>
-                            <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 text-[13px]">
-                                <ul className="space-y-1">
-                                    <li className="flex justify-between">
-                                        <span>Algoritmo:</span>
-                                        <span className="font-mono font-bold text-slate-700">FFD (CBM Priority)</span>
-                                    </li>
-                                    <li className="flex justify-between">
-                                        <span>Capacidade Alvo:</span>
-                                        <span className="font-mono font-bold text-slate-700">{capacity} m³</span>
-                                    </li>
-                                </ul>
+                        <AlertDialogDescription asChild>
+                            <div className="text-sm text-slate-500 pt-2 leading-relaxed space-y-3">
+                                <p>
+                                    Você está prestes a redistribuir <strong className="text-slate-900 font-bold">{totalItems} produtos</strong> entre <strong className="text-slate-900 font-bold">{totalContainers} contêineres</strong>.
+                                </p>
+                                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 text-[13px]">
+                                    <ul className="space-y-1">
+                                        <li className="flex justify-between">
+                                            <span>Algoritmo:</span>
+                                            <span className="font-mono font-bold text-slate-700">FFD (CBM Priority)</span>
+                                        </li>
+                                        <li className="flex justify-between">
+                                            <span>Capacidade Alvo:</span>
+                                            <span className="font-mono font-bold text-slate-700">{capacity} m³</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <p className="text-xs text-amber-600 font-medium italic">
+                                    * Esta ação moverá os produtos entre contêineres, mas pode ser revertida manualmente movendo os itens de volta.
+                                </p>
                             </div>
-                            <p className="text-xs text-amber-600 font-medium italic">
-                                * Esta ação moverá os produtos entre contêineres, mas pode ser revertida manualmente movendo os itens de volta.
-                            </p>
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="gap-2 mt-4">

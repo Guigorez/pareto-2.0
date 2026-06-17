@@ -267,6 +267,12 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
         item.unit_import_cost = item.real_total_import_cost / item.quantity if item.quantity > 0 else 0
     
         # Sales Calculations
+        if item.voltage_mode == "dual" and item.variants:
+            total_qty = sum(v.quantity or 0 for v in item.variants)
+            total_sale = sum((v.quantity or 0) * (v.selling_price or 0.0) for v in item.variants)
+            if total_qty > 0:
+                item.sale_price = round(total_sale / total_qty, 2)
+
         item.difal_venda_cost = item.sale_price * cfg_difal
         item.icms_venda_cost = item.sale_price * cfg_icms_venda
         item.pis_cofins_venda_cost = (item.sale_price - item.difal_venda_cost - item.icms_venda_cost) * cfg_pis_cofins

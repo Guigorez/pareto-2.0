@@ -34,7 +34,10 @@ from app.modules.sales.schemas import (
 from app.modules.sales.services import SalesAnalyticsService
 from app.modules.sales.sync_service import SyncService
 
+from app.modules.sales.sop_router import router as sop_router
+
 router = APIRouter()
+router.include_router(sop_router)
 
 
 def get_default_date_range() -> tuple[date, date]:

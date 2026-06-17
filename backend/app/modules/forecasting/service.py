@@ -48,25 +48,24 @@ async def _get_sku_sales_series(sku: str, db: AsyncSession) -> pd.Series:
     clean_sku = sku.strip()
     
     # 1. Look up material_id for this SKU in inventory
-    inv_query = text("SELECT material_id FROM inventory WHERE TRIM(sku) = :sku LIMIT 1")
+    # Allow passing either the physical SKU string or the material_id directly
+    inv_query = text("SELECT material_id FROM inventory WHERE TRIM(sku) = :sku OR CAST(material_id AS TEXT) = :sku LIMIT 1")
     inv_res = await db.execute(inv_query, {"sku": clean_sku})
     inv_row = inv_res.fetchone()
     material_id = inv_row[0] if inv_row else None
 
-    # Pull all sales that contain this SKU in their items JSON (or the material_id)
-    # Using LIKE is a fast filter, then we do exact match in Python
+    # Pull all sales using the modern SaleItem table
     query = text("""
-        SELECT issue_date, items
-        FROM sales
-        WHERE items LIKE :sku_pattern
-           OR ( :mat_id IS NOT NULL AND (items LIKE :mat_pat1 OR items LIKE :mat_pat2) )
-        ORDER BY issue_date ASC
+        SELECT s.issue_date, si.quantity
+        FROM sales s
+        JOIN sale_items si ON s.id = si.sale_id
+        WHERE (si.code = :mat_id OR si.code = :sku_str)
+          AND s.status NOT IN ('cancelled', 'refunded')
+        ORDER BY s.issue_date ASC
     """)
     result = await db.execute(query, {
-        "sku_pattern": f"%{clean_sku}%",
-        "mat_id": material_id,
-        "mat_pat1": f'%\"code\": {material_id},%',
-        "mat_pat2": f'%\"code\":{material_id},%'
+        "mat_id": str(material_id) if material_id else "",
+        "sku_str": clean_sku
     })
     rows = result.fetchall()
 
@@ -77,28 +76,14 @@ async def _get_sku_sales_series(sku: str, db: AsyncSession) -> pd.Series:
 
     for row in rows:
         sale_date = row[0]
-        try:
-            items = json.loads(row[1]) if isinstance(row[1], str) else row[1]
-        except Exception:
-            continue
+        qty = float(row[1]) if row[1] else 0.0
 
-        for item in items:
-            item_sku = str(
-                item.get("sku") or item.get("SKU") or
-                item.get("product_code") or item.get("Referencia", "")
-            ).strip()
-            item_code = item.get("code")
+        if isinstance(sale_date, str):
+            sale_date = date.fromisoformat(sale_date[:10])
+        elif hasattr(sale_date, "date"):
+            sale_date = sale_date.date()
 
-            match_sku = clean_sku.lower() in item_sku.lower() if item_sku else False
-            match_code = (item_code == material_id) if material_id else False
-
-            if not match_sku and not match_code:
-                continue
-                
-            qty = float(item.get("quantity", 0) or item.get("Quantidade", 0) or 0)
-            if isinstance(sale_date, str):
-                sale_date = date.fromisoformat(sale_date)
-            daily[sale_date] = daily.get(sale_date, 0.0) + qty
+        daily[sale_date] = daily.get(sale_date, 0.0) + qty
 
     if not daily:
         return pd.Series(dtype=float)

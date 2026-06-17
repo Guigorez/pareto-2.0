@@ -27,3 +27,7 @@ slowapi
 PyJWT
 psycopg2-binary
 python-dateutil
+
+statsmodels
+scipy
+patsy

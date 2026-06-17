@@ -26,6 +26,7 @@ export interface GlobalKPI {
 export interface InventoryAnalytics {
     gmroi: GlobalKPI
     sell_through_rate: GlobalKPI
+    total_invested: number
     opportunity_cost: number
     aging_breakdown: Record<string, number>
     stock_coverage: number

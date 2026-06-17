@@ -517,6 +517,11 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                                     <p className="text-xs font-semibold text-slate-600 group-hover/var:text-blue-600 truncate transition-colors">
                                                                         {variant.voltage}
                                                                     </p>
+                                                                    {variant.sku && (
+                                                                        <p className="text-[10px] text-slate-400 font-mono truncate">
+                                                                            {variant.sku}
+                                                                        </p>
+                                                                    )}
                                                                 </div>
                                                                 <div className="text-right shrink-0 px-2 flex flex-col justify-center">
                                                                     <p className={cn(

@@ -55,7 +55,9 @@ api.interceptors.response.use(
         }
         const status = error.response?.status ?? 'Network Error';
         const data = error.response?.data ?? error.message;
-        console.error("[API Error]", status, data);
+        if (status !== 404) {
+            console.error("[API Error]", status, data);
+        }
         return Promise.reject(error)
     }
 )

@@ -36,8 +36,7 @@ interface ProductStrategySheetProps {
 }
 
 export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductStrategySheetProps) {
-    // --- 1. Pricing Simulator State ---
-    const [priceAdjustment, setPriceAdjustment] = useState(0) // Percentage -50 to +50
+
 
     // --- 2. Financial Assessment Logic (Replaces Import Simulator) ---
     // (Inputs Removidos - Agora a tela é apenas de Avaliação Honesta)
@@ -49,14 +48,16 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
 
     useEffect(() => {
         let mounted = true
-        if (isOpen && product?.sku) {
+        if (isOpen && product?.id) {
             setLoadingForecast(true)
-            forecastApi.getSku(product.sku)
+            forecastApi.getSku(product.id)
                 .then(data => {
                     if (mounted) setForecastData(data)
                 })
                 .catch(err => {
-                    console.error('Failed to load forecast', err)
+                    if ((err as any)?.response?.status !== 404) {
+                        console.error('Failed to load forecast', err)
+                    }
                     if (mounted) setForecastData(null)
                 })
                 .finally(() => {
@@ -66,34 +67,24 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
             setForecastData(null)
         }
         return () => { mounted = false }
-    }, [isOpen, product?.sku])
+    }, [isOpen, product?.id])
 
     if (!product) return null
 
-    // Calculate intelligent average daily demand.
-    const averageDailyForecast = forecastData ? (forecastData.totals.forecast_30d / 30) : (product.dailySales || 1)
 
-    // --- Pricing Logic ---
-    const currentRevenue = averageDailyForecast * product.price
-    const newPrice = product.price * (1 + (priceAdjustment / 100))
-    // Elasticidade -1.5 (Elástica)
-    const demandChangePct = priceAdjustment * -1.5
-    const newDailySales = Math.max(0, averageDailyForecast * (1 + (demandChangePct / 100)))
-    const projectedRevenue = newDailySales * newPrice
-    const revenueDiff = projectedRevenue - currentRevenue
-    const isPositive = revenueDiff >= 0
 
-    // --- 2. Financial Assessment Logic ---
-    const totalInvestedCapital = product.stock * product.cost;
-    const projectedGrossProfit = product.stock * (product.price - product.cost);
-    const grossMarginPct = product.price > 0 ? ((product.price - product.cost) / product.price) * 100 : 0;
 
-    // Estimativa de Imposto (ex 15%) ou Custo de Capital: opcional para a análise financeira.
-    const expectedYield = totalInvestedCapital > 0 ? (projectedGrossProfit / totalInvestedCapital) : 0;
-
-    // --- Forecast Integration Logic ---
     // Use Holt-Winters forecast for stockout days if available, otherwise fallback to simple daily average
     const stockDays = forecastData?.stockout?.days_until_stockout ?? Math.round(product.stock / (product.dailySales || 1))
+
+    let markerPosition = 0;
+    if (stockDays <= 30) {
+        markerPosition = (stockDays / 30) * 25;
+    } else if (stockDays <= 90) {
+        markerPosition = 25 + ((stockDays - 30) / 60) * 50;
+    } else {
+        markerPosition = 75 + (Math.min(stockDays - 90, 30) / 30) * 25;
+    }
 
     // --- History Logic (Real Trend) ---
     // Will be completely replaced by real forecast API data 
@@ -155,20 +146,46 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
     let repurchaseColor = "text-amber-600"
     let repurchaseReason = "Performance mista"
 
-    const isGrowth = (product.trend || []).slice(-7).reduce((a, b) => a + b, 0) > (product.trend || []).slice(0, 7).reduce((a, b) => a + b, 0)
+    const importLeadTime = 60
+    const safetyStockDays = 30
+    const criticalOrderPoint = importLeadTime + safetyStockDays // 90 dias
 
-    if ((product.abc === 'A' || product.abc === 'B') && isGrowth !== false) {
-        repurchaseRec = "Importar"
-        repurchaseColor = "text-emerald-600"
-        repurchaseReason = "Alta relevância e demanda ativa"
-    } else if (product.abc === 'C' && !isGrowth) {
-        repurchaseRec = "Descontinuar"
-        repurchaseColor = "text-slate-500"
-        repurchaseReason = "Baixo volume e tendência de queda"
+    // O crescimento semanal (micro-tendência) ainda é útil, mas não pode ser o único fator decisivo
+    const recentWeekSales = (product.trend || []).slice(-7).reduce((a, b) => a + b, 0);
+    const previousWeekSales = (product.trend || []).slice(-14, -7).reduce((a, b) => a + b, 0);
+    const isGrowth = recentWeekSales > previousWeekSales;
+
+    if (product.abc === 'A' || product.abc === 'B') {
+        if (stockDays <= criticalOrderPoint) {
+            // Se a cobertura de estoque estiver perigosamente perto do tempo de importação + margem de segurança
+            repurchaseRec = "Importar Urgente"
+            repurchaseColor = "text-red-600"
+            repurchaseReason = "Cobertura próxima ao tempo de reposição"
+        } else if (stockDays > 180) {
+            // Excesso crônico de estoque, mesmo sendo Curva A
+            repurchaseRec = "Segurar Compras"
+            repurchaseColor = "text-amber-600"
+            repurchaseReason = "Excesso de cobertura (Risco de capital parado)"
+        } else {
+            // Estoque saudável (> 90 e < 180). Vamos olhar a tendência.
+            repurchaseRec = "Importar Normal"
+            repurchaseColor = "text-emerald-600"
+            repurchaseReason = "Produto campeão em ritmo de giro saudável"
+        }
+    } else {
+        // Curva C
+        if (stockDays > 120 && !isGrowth) {
+            repurchaseRec = "Descontinuar"
+            repurchaseColor = "text-slate-500"
+            repurchaseReason = "Baixa relevância e estoque encalhado"
+        } else if (stockDays <= importLeadTime) {
+            repurchaseRec = "Revisar"
+            repurchaseColor = "text-amber-600"
+            repurchaseReason = "Estoque baixo, mas relevância é nível C"
+        }
     }
 
-    const importLeadTime = 60
-    const daysUntilOrder = Math.floor(stockDays - importLeadTime)
+    const daysUntilOrder = Math.floor(stockDays - criticalOrderPoint)
 
     let orderAction = ""
     let orderTimeColor = ""
@@ -270,10 +287,16 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
                                 <div className="text-3xl font-black text-slate-800 tracking-tighter mb-1">
                                     {stockDays}<span className="text-base font-semibold text-slate-400 ml-1">dias</span>
                                 </div>
-                                <div className="h-1.5 w-3/4 bg-slate-100 rounded-full mt-2 overflow-hidden flex">
-                                    <div className="h-full bg-red-400 w-[25%]" />
-                                    <div className="h-full bg-emerald-400 w-[50%]" />
-                                    <div className="h-full bg-amber-400 w-[25%]" />
+                                <div className="relative w-3/4 mt-2">
+                                    <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden flex">
+                                        <div className="h-full bg-red-400 w-[25%]" />
+                                        <div className="h-full bg-emerald-400 w-[50%]" />
+                                        <div className="h-full bg-amber-400 w-[25%]" />
+                                    </div>
+                                    <div 
+                                        className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full border-2 border-slate-800 shadow-sm transition-all duration-500" 
+                                        style={{ left: `calc(${markerPosition}% - 6px)` }}
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -318,7 +341,7 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
                             <h3 className="text-[11px] uppercase font-bold tracking-widest text-slate-500 mb-2">Timing de Pedido</h3>
                             <div className={cn("inline-flex flex-col justify-center items-center px-4 py-2 mt-1 rounded-lg w-full", orderTimeBg)}>
                                 <div className={cn("text-sm", orderTimeColor)}>{orderAction}</div>
-                                <div className="text-[10px] text-slate-500 font-semibold mt-1 uppercase opacity-80">Lead Time: 60 Dias</div>
+                                <div className="text-[10px] text-slate-500 font-semibold mt-1 uppercase opacity-80">Gatilho: {criticalOrderPoint} dias</div>
                             </div>
                         </div>
                     </div>
@@ -397,153 +420,6 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
                                 </div>
                             )}
                         </div>
-                    </div>
-
-                    {/* -- Simulators Section (2 cols) -- */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-                        {/* Box 1: Financial Evaluation */}
-                        <div className="bg-white border rounded-xl shadow-sm flex flex-col overflow-hidden">
-                            <div className="px-5 py-3 border-b flex items-center gap-2 bg-slate-50">
-                                <div className="p-1.5 bg-emerald-100/50 text-emerald-600 rounded-md">
-                                    <Wallet className="h-4 w-4" />
-                                </div>
-                                <h3 className="font-bold tracking-tight text-slate-800 text-sm">Avaliação Financeira do Saldo</h3>
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <button className="text-slate-300 hover:text-slate-500 transition-colors">
-                                                <HelpCircle className="h-3.5 w-3.5" />
-                                            </button>
-                                        </TooltipTrigger>
-                                        <TooltipContent side="right">
-                                            <p className="max-w-xs text-[11px] leading-tight">Avaliação honesta do capital imobilizado (Baseado no custo corrigido) e a expectativa de lucro que os produtos na prateleira vão gerar quando vendidos.</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            </div>
-                            <div className="p-5 flex-1 flex flex-col gap-4">
-                                {(product.stock > 0 && product.cost > 0 && product.price > 0) ? (
-                                    <>
-                                        {/* Capital Imobilizado */}
-                                        <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                                            <div className="flex flex-col">
-                                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Capital Imobilizado</span>
-                                                <span className="text-[10px] text-slate-400 font-medium">Investimento já realizado nesta carga</span>
-                                            </div>
-                                            <span className="font-black text-slate-900 text-sm tracking-tight">
-                                                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalInvestedCapital)}
-                                            </span>
-                                        </div>
-
-                                        {/* Lucro Bruto Projetado */}
-                                        <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                                            <div className="flex flex-col">
-                                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Lucro Bruto (Projetado)</span>
-                                                <span className="text-[10px] text-slate-400 font-medium">Venda total - Custo</span>
-                                            </div>
-                                            <span className="font-black text-emerald-600 text-sm tracking-tight flex items-center gap-1">
-                                                + {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(projectedGrossProfit)}
-                                            </span>
-                                        </div>
-
-                                        {/* Margem Bruta */}
-                                        <div className="flex justify-between items-center py-2 mt-auto">
-                                            <div className="flex flex-col">
-                                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Margem (Mockup)</span>
-                                                <span className="text-[10px] text-slate-400 font-medium">No varejo / Atacado</span>
-                                            </div>
-                                            <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-xs shadow-sm">
-                                                {grossMarginPct.toFixed(1)}%
-                                            </span>
-                                        </div>
-                                    </>
-                                ) : (product.stock === 0) ? (
-                                    <div className="bg-slate-50 border border-slate-200 border-dashed rounded-lg p-3 text-center flex items-center justify-center flex-1 h-full">
-                                        <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
-                                            NENHUM VALOR IMOBILIZADO: ESTOQUE ZERADO
-                                        </p>
-                                    </div>
-                                ) : (
-                                    <div className="bg-amber-50 border border-amber-100 rounded-lg p-3 text-center flex items-center justify-center flex-1 h-full">
-                                        <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700 font-mono">
-                                            ⚠ CUSTO OU PREÇO NÃO IDENTIFICADO
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Simulator 2: Pricing */}
-                        <div className="bg-white border rounded-xl shadow-sm flex flex-col overflow-hidden">
-                            <div className="px-5 py-3 border-b flex items-center justify-between bg-slate-50">
-                                <div className="flex items-center gap-2">
-                                    <div className="p-1.5 bg-fuchsia-100/50 text-fuchsia-600 rounded-md">
-                                        <TrendingUp className="h-4 w-4" />
-                                    </div>
-                                    <h3 className="font-bold tracking-tight text-slate-800 text-sm">Simulador de Elasticidade</h3>
-                                    <TooltipProvider>
-                                        <Tooltip>
-                                            <TooltipTrigger asChild>
-                                                <button className="text-slate-300 hover:text-slate-500 transition-colors">
-                                                    <HelpCircle className="h-3.5 w-3.5" />
-                                                </button>
-                                            </TooltipTrigger>
-                                            <TooltipContent side="right">
-                                                <p className="max-w-xs text-[11px] leading-tight">Simula como a variação de preço afeta o volume de vendas e o faturamento diário estimado.</p>
-                                            </TooltipContent>
-                                        </Tooltip>
-                                    </TooltipProvider>
-                                </div>
-                                <div className={cn("text-xs font-black shadow-sm px-2 py-0.5 rounded-full border", priceAdjustment > 0 ? "bg-red-50 text-red-600 border-red-200" : priceAdjustment < 0 ? "bg-emerald-50 text-emerald-600 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-200")}>
-                                    {priceAdjustment > 0 ? '+' : ''}{priceAdjustment}%
-                                </div>
-                            </div>
-                            <div className="p-5 flex-1 flex flex-col gap-4">
-                                {product.price > 0 ? (
-                                    <>
-                                        <div className="bg-slate-50/50 p-3 rounded-lg border border-slate-100">
-                                            <Slider
-                                                value={[priceAdjustment]}
-                                                onValueChange={(vals) => setPriceAdjustment(vals[0])}
-                                                min={-50}
-                                                max={50}
-                                                step={5}
-                                                className="py-1 cursor-ew-resize"
-                                            />
-                                            <div className="flex justify-between mt-2.5 px-0.5">
-                                                <span className="text-[10px] font-bold uppercase text-slate-400">-50% MARGEM</span>
-                                                <span className="text-[10px] font-bold uppercase text-slate-400">+50% PREÇO</span>
-                                            </div>
-                                        </div>
-                                        <div className="flex-1 mt-auto">
-                                            <div className="flex justify-between items-center bg-white p-2">
-                                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Novo Preço</span>
-                                                <span className="font-black text-slate-900 border-b-2 border-slate-900 leading-tight">
-                                                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(newPrice)}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between items-center p-2 rounded bg-slate-50/80">
-                                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Receita Média/Dia</span>
-                                                <div className="flex flex-col items-end">
-                                                    <span className={cn("text-base font-black flex items-center gap-1", isPositive ? "text-emerald-600" : "text-red-500")}>
-                                                        {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(projectedRevenue)}
-                                                    </span>
-                                                    <span className="text-[10px] uppercase font-bold text-slate-400 line-through">De: {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(currentRevenue)}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <div className="bg-amber-50 border border-amber-100 rounded-lg p-3 text-center flex items-center justify-center flex-1 h-full">
-                                        <p className="text-xs font-bold uppercase tracking-widest text-amber-700 font-mono">
-                                            ⚠ Preço Venda 0
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
                     </div>
                 </div>
             </SheetContent>

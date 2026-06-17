@@ -358,3 +358,27 @@ class AdsProductGroupItem(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+
+class SOPTarget(SQLModel, table=True):
+    __tablename__ = "sop_targets"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id",
+            "material_id",
+            "year",
+            "month",
+            name="uq_sop_target",
+        ),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    material_id: int = Field(index=True)
+    year: int = Field(index=True)
+    month: int = Field(index=True)
+    target_qty: int = Field(default=0)
+    target_price: float = Field(default=0.0)
+    planned_purchase_qty: int = Field(default=0)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)

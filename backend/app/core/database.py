@@ -175,7 +175,7 @@ async def init_db():
     from app.modules.auth.models import Role, RolePermission  # noqa: F401
     from app.core.company import Company, UserCompany  # noqa: F401
     from app.modules.config.models import AppConfig
-    from app.modules.inventory.models import Inventory, InventoryHistory, ProductProfile  # noqa: F401
+    from app.modules.inventory.models import Inventory, InventoryHistory, InventoryItemHistory, ProductProfile  # noqa: F401
     from app.modules.notifications.models import Notification  # noqa: F401
     from app.modules.purchase.models import (  # noqa: F401
         ImportCost,
@@ -270,6 +270,9 @@ async def init_db():
             await conn.execute(text(
                 "ALTER TABLE purchase_item_variant ADD COLUMN IF NOT EXISTS margin_no_difal_percent DOUBLE PRECISION DEFAULT 0.0"
             ))
+            await conn.execute(text(
+                "ALTER TABLE purchase_item_variant ADD COLUMN IF NOT EXISTS sku TEXT"
+            ))
             
             print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
 
@@ -316,6 +319,11 @@ async def init_db():
             
             try:
                 await conn.execute(text("ALTER TABLE purchase_item_variant ADD COLUMN margin_no_difal_percent DOUBLE PRECISION DEFAULT 0.0"))
+            except Exception:
+                pass
+            
+            try:
+                await conn.execute(text("ALTER TABLE purchase_item_variant ADD COLUMN sku TEXT"))
             except Exception:
                 pass
 

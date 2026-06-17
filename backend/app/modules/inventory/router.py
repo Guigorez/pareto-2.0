@@ -305,7 +305,7 @@ def get_inventory_analytics(request: Request, session: Session = Depends(get_ten
         sell_through_rate=GlobalKPI(value=round(sell_through_val, 1), unit="%", status=sell_through_status),
         opportunity_cost=round(opportunity_cost, 2),
         aging_breakdown={k: round(v, 2) for k, v in aging_breakdown.items()},
-        stock_coverage=round(global_coverage, 1)
+        total_invested=round(total_stock_cost, 2)
     )
 
     AnalyticsService._set_cached(cache_key, result)

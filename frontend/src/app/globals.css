@@ -218,3 +218,14 @@
     box-shadow: none !important;
   }
 }
+
+/* Ocultar spinners/setinhas de inputs do tipo number para centralizar valores perfeitamente */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type=number] {
+  -moz-appearance: textfield;
+}
+

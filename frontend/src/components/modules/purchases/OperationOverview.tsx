@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, Settings, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ImportOperation, PurchaseOrder, getOperation, createOrder, updateOperation } from '@/api/purchase';
+import { ImportOperation, PurchaseOrder, PurchaseItem, getOperation, createOrder, updateOperation } from '@/api/purchase';
 import { toast } from 'sonner';
 
 import { OperationKPIs } from './OperationKPIs';
@@ -27,6 +27,95 @@ export function OperationOverview({ operationId }: Props) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [editingContainer, setEditingContainer] = useState<PurchaseOrder | null>(null);
     const [isEditContainerOpen, setIsEditContainerOpen] = useState(false);
+
+
+    function aggregateItems(items: PurchaseItem[]): PurchaseItem[] {
+        const grouped = new Map<string, PurchaseItem>();
+        
+        items.forEach(item => {
+            const key = `${item.product_name || ''}`;
+            if (!grouped.has(key)) {
+                grouped.set(key, JSON.parse(JSON.stringify(item)));
+            } else {
+                const g = grouped.get(key)!;
+                
+                // Sum quantities
+                g.quantity = (g.quantity || 0) + (item.quantity || 0);
+                g.carton_quantity = (g.carton_quantity || 0) + (item.carton_quantity || 0);
+                
+                // Sum values
+                g.total_exw = (g.total_exw || 0) + (item.total_exw || 0);
+                g.total_fob = (g.total_fob || 0) + (item.total_fob || 0);
+                g.fob_30_percent = (g.fob_30_percent || 0) + (item.fob_30_percent || 0);
+                g.fob_70_percent = (g.fob_70_percent || 0) + (item.fob_70_percent || 0);
+                
+                // Sum payments
+                g.total_payment = (g.total_payment || 0) + (item.total_payment || 0);
+                g.payment_exw = (g.payment_exw || 0) + (item.payment_exw || 0);
+                g.payment_est = (g.payment_est || 0) + (item.payment_est || 0);
+                g.payment_100_usd = (g.payment_100_usd || 0) + (item.payment_100_usd || 0);
+                
+                // Sum CBM and Weights
+                g.total_cbm = (g.total_cbm || 0) + (item.total_cbm || 0);
+                g.total_net_weight = (g.total_net_weight || 0) + (item.total_net_weight || 0);
+                g.total_gross_weight = (g.total_gross_weight || 0) + (item.total_gross_weight || 0);
+                
+                // Costs
+                g.freight_cost = (g.freight_cost || 0) + (item.freight_cost || 0);
+                g.freight_di = (g.freight_di || 0) + (item.freight_di || 0);
+                g.thc_cost = (g.thc_cost || 0) + (item.thc_cost || 0);
+                g.insurance_cost = (g.insurance_cost || 0) + (item.insurance_cost || 0);
+                g.insurance_di = (g.insurance_di || 0) + (item.insurance_di || 0);
+                g.customs_value = (g.customs_value || 0) + (item.customs_value || 0);
+                
+                // Taxes
+                g.ii_value = (g.ii_value || 0) + (item.ii_value || 0);
+                g.ipi_value = (g.ipi_value || 0) + (item.ipi_value || 0);
+                g.pis_value = (g.pis_value || 0) + (item.pis_value || 0);
+                g.cofins_value = (g.cofins_value || 0) + (item.cofins_value || 0);
+                g.siscomex_value = (g.siscomex_value || 0) + (item.siscomex_value || 0);
+                g.total_di_taxes = (g.total_di_taxes || 0) + (item.total_di_taxes || 0);
+                
+                // Brazil Man & Final
+                g.brazil_man_cost = (g.brazil_man_cost || 0) + (item.brazil_man_cost || 0);
+                g.enter_invoice = (g.enter_invoice || 0) + (item.enter_invoice || 0);
+                g.products_value_brl = (g.products_value_brl || 0) + (item.products_value_brl || 0);
+                g.icms_value = (g.icms_value || 0) + (item.icms_value || 0);
+                
+                g.total_import_cost = (g.total_import_cost || 0) + (item.total_import_cost || 0);
+                g.real_total_import_cost = (g.real_total_import_cost || 0) + (item.real_total_import_cost || 0);
+                g.final_total_cost = (g.final_total_cost || 0) + (item.final_total_cost || 0);
+                
+                // Margins
+                g.margin_contribution = (g.margin_contribution || 0) + (item.margin_contribution || 0);
+                g.margin_net = (g.margin_net || 0) + (item.margin_net || 0);
+                g.margin_no_difal = (g.margin_no_difal || 0) + (item.margin_no_difal || 0);
+                
+                // Variants
+                if (item.variants && item.variants.length > 0) {
+                    if (!g.variants) g.variants = [];
+                    item.variants.forEach(v => {
+                        const existV = g.variants!.find(gv => gv.voltage === v.voltage);
+                        if (existV) {
+                            existV.quantity = (existV.quantity || 0) + (v.quantity || 0);
+                        } else {
+                            g.variants!.push(JSON.parse(JSON.stringify(v)));
+                        }
+                    });
+                }
+            }
+        });
+        
+        const result = Array.from(grouped.values());
+        result.forEach(g => {
+            if (g.quantity && g.quantity > 0) {
+                g.unit_fob = g.total_fob / g.quantity;
+                g.unit_import_cost = g.total_import_cost / g.quantity;
+                g.unit_final_cost = g.final_total_cost / g.quantity;
+            }
+        });
+        return result;
+    }
 
     function buildVisaoGeral(op: ImportOperation): PurchaseOrder {
         const containers = op.containers || [];
@@ -51,7 +140,7 @@ export function OperationOverview({ operationId }: Props) {
             total_handling: sum('total_handling'),
             total_import_cost: sum('total_import_cost'),
             final_total_cost: sum('final_total_cost'),
-            items: containers.flatMap(c => c.items || []),
+            items: aggregateItems(containers.flatMap(c => c.items || [])),
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
         } as PurchaseOrder;
@@ -201,6 +290,14 @@ export function OperationOverview({ operationId }: Props) {
             <OperationKPIs operation={operation} />
 
             {/* Container Viewer (Hero Section) */}
+            <div className="flex justify-end mb-2">
+                <SmartDistributeButton 
+                    operation={operation}
+                    containers={operation.containers || []} 
+                    containerType={operation.container_type} 
+                    onComplete={loadOperation} 
+                />
+            </div>
             <ContainerViewer
                 container={selectedContainer}
                 onClick={handleContainerClick}

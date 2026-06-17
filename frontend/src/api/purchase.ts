@@ -106,6 +106,7 @@ export interface PurchaseItemVariant {
     margin_net_percent: number;
     margin_no_difal: number;
     margin_no_difal_percent: number;
+    sku?: string;
 }
 
 export interface PurchaseItemVariantCreate {
@@ -113,12 +114,15 @@ export interface PurchaseItemVariantCreate {
     quantity: number;
     fob_unit_price: number;
     selling_price: number;
+    sku?: string;
 }
 
 export interface PurchaseItem {
     id: number;
+    company_id: number;
     order_id: number;
     product_name: string;
+    product_sku?: string;
     photo_url?: string;
     ncm_code: string;
     description?: string;
@@ -183,11 +187,13 @@ export interface PurchaseItem {
     cofins_value: number;
     siscomex_value: number;
     di_taxes_value: number;
+    total_di_taxes?: number;
     icms_value: number;
     icms_rate: number;
 
     // Other Costs
     handling_cost: number;
+    brazil_man_cost?: number;
     enter_invoice: number;
     enter_invoice_percent: number;
     coaching_cost: number;
@@ -304,6 +310,7 @@ export interface PurchaseOrderCreate {
 export interface PurchaseItemCreate {
     order_id: number;
     product_name: string;
+    product_sku?: string;
     photo_url?: string;
     ncm_code: string;
     description?: string;

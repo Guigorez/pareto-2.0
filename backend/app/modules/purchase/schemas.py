@@ -71,6 +71,7 @@ class PurchaseItemVariantCreate(BaseModel):
     quantity: int = 0
     fob_unit_price: float = 0.0
     selling_price: float = 0.0
+    sku: Optional[str] = None
 
 class PurchaseItemVariantResponse(PurchaseItemVariantCreate):
     id: int
@@ -159,9 +160,13 @@ class PurchaseItemUpdate(BaseModel):
     order_id: Optional[int] = None  # Allow moving items between containers
     variants: Optional[List[PurchaseItemVariantCreate]] = None
     product_name: Optional[str] = None
+    product_sku: Optional[str] = None
     photo_url: Optional[str] = None
+    voltage_mode: Optional[str] = None
+    voltage: Optional[str] = None
     ncm_code: Optional[str] = None
     supplier: Optional[str] = None
+    exporter: Optional[str] = None
     description: Optional[str] = None
     quantity: Optional[int] = None
     unit_fob: Optional[float] = None

@@ -325,6 +325,7 @@ async def create_purchase_item(db: AsyncSession, item_data: PurchaseItemCreate, 
                 quantity=v_data.quantity,
                 fob_unit_price=v_data.fob_unit_price,
                 selling_price=v_data.selling_price,
+                sku=getattr(v_data, 'sku', None),
             )
             db.add(variant)
         await db.commit()
@@ -352,6 +353,8 @@ async def update_purchase_item(db: AsyncSession, order_id: int, item_id: int, it
     # Handle Variants if provided
     variants_data = item_data.variants
     if variants_data is not None:
+        # Clear relationship to avoid InvalidRequestError on deleted objects
+        item.variants = []
         # Sync variants: delete and recreate
         await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id == item_id))
         
@@ -374,8 +377,9 @@ async def update_purchase_item(db: AsyncSession, order_id: int, item_id: int, it
                 quantity=v_data.quantity,
                 fob_unit_price=v_data.fob_unit_price,
                 selling_price=v_data.selling_price,
+                sku=getattr(v_data, 'sku', None),
             )
-            db.add(variant)
+            item.variants.append(variant)
 
     data = item_data.model_dump(exclude_unset=True, exclude={"variants"})
     for key, value in data.items(): setattr(item, key, value)
@@ -391,10 +395,12 @@ async def update_purchase_item(db: AsyncSession, order_id: int, item_id: int, it
             
     db.add(item)
     await db.commit()
-    await db.refresh(item)
     await recalculate_order(db, order_id)
-    await db.refresh(item)
-    return item
+    
+    # Reload item with variants to prevent MissingGreenlet on Pydantic serialization
+    stmt = select(PurchaseItem).where(PurchaseItem.id == item.id).options(selectinload(PurchaseItem.variants))
+    res = await db.execute(stmt)
+    return res.scalars().first()
 
 async def delete_purchase_item(db: AsyncSession, order_id: int, item_id: int, keep_in_catalog: bool = False) -> bool:
     from sqlalchemy import select
@@ -457,6 +463,8 @@ async def update_catalog_item(db: AsyncSession, item_id: int, item_data: Purchas
     # Handle Variants if provided
     variants_data = item_data.variants
     if variants_data is not None:
+        # Clear relationship to avoid InvalidRequestError on deleted objects
+        item.variants = []
         # Sync variants: delete and recreate
         await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id == item_id))
         
@@ -477,8 +485,9 @@ async def update_catalog_item(db: AsyncSession, item_id: int, item_data: Purchas
                 quantity=v_data.quantity,
                 fob_unit_price=v_data.fob_unit_price,
                 selling_price=v_data.selling_price,
+                sku=getattr(v_data, 'sku', None),
             )
-            db.add(variant)
+            item.variants.append(variant)
 
     data = item_data.model_dump(exclude_unset=True, exclude={"variants"})
     for key, value in data.items(): setattr(item, key, value)
@@ -494,8 +503,10 @@ async def update_catalog_item(db: AsyncSession, item_id: int, item_data: Purchas
             
     db.add(item)
     await db.commit()
-    await db.refresh(item)
-    return item
+    
+    stmt = select(PurchaseItem).where(PurchaseItem.id == item.id).options(selectinload(PurchaseItem.variants))
+    res = await db.execute(stmt)
+    return res.scalars().first()
 
 async def delete_catalog_item(db: AsyncSession, item_id: int, company_id: int) -> bool:
     from sqlalchemy import select, delete

@@ -61,6 +61,7 @@ const baseNavGroups = [
       { label: "Luneta", href: "/sales/goals", icon: Target },
       { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap },
       { label: "Estoque", href: "/sales/inventory", icon: Boxes },
+      { label: "S&OP Mestre", href: "/sales/sop", icon: Target },
       { label: "Perfil do Produto", href: "/sales/products", icon: Package },
     ],
   },
@@ -116,7 +117,8 @@ const BETA_ALLOWED_ROUTES = [
   "/sales/ads",
   "/sales/products",
   "/purchases",
-  "/purchases/quick-purchase"
+  "/purchases/quick-purchase",
+  "/sales/sop"
 ];
 
 const navGroups = IS_BETA
@@ -186,7 +188,7 @@ export function Sidebar() {
     if (href === "/home") return pathname === "/" || pathname === "/home";
     
     if (href === "/sales") {
-      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/ads", "/sales/inventory"];
+      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/ads", "/sales/inventory", "/sales/sop"];
       return pathname === "/sales" || (pathname.startsWith("/sales") && !salesSiblings.some(s => pathname.startsWith(s)));
     }
     

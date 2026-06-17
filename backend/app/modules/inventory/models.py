@@ -51,6 +51,29 @@ class InventoryHistory(SQLModel, table=True):
     synced_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class InventoryItemHistory(SQLModel, table=True):
+    """
+    Daily snapshot of inventory per individual product (material_id).
+    Enables accurate S&OP stock projection without reverse-engineering from sales.
+    One row per company + material + day.
+    """
+    __tablename__ = "inventory_item_history"
+    __table_args__ = (
+        UniqueConstraint("company_id", "material_id", "snapshot_date", name="uq_inv_item_hist_company_mat_date"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    material_id: int = Field(index=True)
+    snapshot_date: date = Field(index=True)
+
+    quantity: float = Field(default=0)
+    reserved: float = Field(default=0)
+    cost_price: float = Field(default=0)
+
+    synced_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class ProductProfile(SQLModel, table=True):
     """
     Enriched product profile maintained by Pareto.

@@ -142,8 +142,11 @@ async def sync_inventory_from_erp(company_id: int):
             # 2. Bulk Upsert Current Inventory
             upserted = await _bulk_upsert_inventory(db, df, company_id)
             
-            # 3. Create History Snapshot
+            # 3. Create History Snapshot (global totals)
             await _create_inventory_snapshot(db, df, company_id)
+            
+            # 4. Create Per-Product History Snapshot (individual SKUs)
+            await _create_inventory_item_snapshot(db, df, company_id)
 
             
             await db.commit()
@@ -255,6 +258,46 @@ async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame, company
     )
 
 
+async def _create_inventory_item_snapshot(db: AsyncSession, df: pl.DataFrame, company_id: int):
+    """Create daily per-product inventory snapshot.
+    
+    Saves each product's quantity, reserved and cost_price individually
+    so we have a full historical record for S&OP projections.
+    """
+    if df.is_empty():
+        return
+    
+    today = date.today()
+    now = datetime.utcnow()
+    records = df.to_dicts()
+    
+    params_list = []
+    for record in records:
+        params_list.append({
+            "company_id": company_id,
+            "material_id": record["material_id"],
+            "snapshot_date": today,
+            "quantity": float(record["quantity"] or 0),
+            "reserved": float(record["reserved"] or 0),
+            "cost_price": float(record["cost_price"] or 0),
+            "synced_at": now,
+        })
+    
+    if params_list:
+        await db.execute(
+            text("""
+                INSERT INTO inventory_item_history (company_id, material_id, snapshot_date, quantity, reserved, cost_price, synced_at)
+                VALUES (:company_id, :material_id, :snapshot_date, :quantity, :reserved, :cost_price, :synced_at)
+                ON CONFLICT (company_id, material_id, snapshot_date) DO UPDATE SET
+                    quantity = :quantity,
+                    reserved = :reserved,
+                    cost_price = :cost_price,
+                    synced_at = :synced_at
+            """),
+            params_list
+        )
+
+
 
 def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool = False) -> str:
     """
@@ -284,7 +327,13 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
         p.PEDIDO as erp_order_id,
         CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE) as issue_date,
         COALESCE(e.ORIGEM_NOME, 'Loja Física') as channel,
-        ISNULL(p.STATUS, 'Indefinido') as status,
+        CASE 
+            WHEN ISNULL(p.POSICAO, '') LIKE '%CANCEL%' THEN 'CANCELLED'
+            WHEN ISNULL(p.POSICAO_API, '') IN ('CANCELLED', 'REFUNDED') THEN 'CANCELLED'
+            WHEN p.DTCANCELAMENTO IS NOT NULL THEN 'CANCELLED'
+            WHEN ISNULL(p.ETAPA, '') = 'C' THEN 'CANCELLED'
+            ELSE ISNULL(p.STATUS, 'Indefinido')
+        END as status,
         totals.total_value,
         totals.items_count,
         totals.total_cost,
@@ -602,7 +651,9 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
                 channel,
                 SUM(total_value) as channel_revenue
             FROM sales
-            WHERE company_id = :company_id AND issue_date BETWEEN :start_date AND :end_date
+            WHERE company_id = :company_id 
+              AND issue_date BETWEEN :start_date AND :end_date
+              AND UPPER(status) NOT IN ('REFUNDED', 'CANCELED', 'CANCELLED', 'RETURNED', 'NOTFOUND', 'TO_CONFIRM')
             GROUP BY issue_date, channel
         """),
         {"company_id": company_id, "start_date": start_date, "end_date": end_date}

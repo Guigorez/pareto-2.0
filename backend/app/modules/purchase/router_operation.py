@@ -198,9 +198,9 @@ async def delete_operation(request: Request, operation_id: int, db: AsyncSession
     for doc in documents:
         try:
             fname = doc.file_url.split('/')[-1]
-            fpath = PURCHASE_UPLOAD_DIR / fname
-            if fpath.exists():
-                fpath.unlink()
+            fpath_file = PURCHASE_UPLOAD_DIR / fname
+            if fpath_file.exists():
+                fpath_file.unlink()
         except: pass
         await db.delete(doc)
     
@@ -209,6 +209,14 @@ async def delete_operation(request: Request, operation_id: int, db: AsyncSession
     ord_result = await db.execute(ord_stmt)
     orders = ord_result.scalars().all()
     for order in orders:
+        # Get items for order to delete variants
+        item_stmt = select(PurchaseItem.id).where(PurchaseItem.order_id == order.id)
+        item_ids_result = await db.execute(item_stmt)
+        item_ids = item_ids_result.scalars().all()
+        if item_ids:
+            from app.modules.purchase.models import PurchaseItemVariant
+            await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id.in_(item_ids)))
+
         # Delete items of each order
         await db.execute(delete(PurchaseItem).where(PurchaseItem.order_id == order.id))
         await db.delete(order)

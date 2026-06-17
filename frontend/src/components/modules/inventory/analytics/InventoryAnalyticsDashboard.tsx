@@ -4,7 +4,7 @@ import { GMROIGauge } from "./GMROIGauge";
 import { SellThroughChart } from "./SellThroughChart";
 import { LostSalesCard } from "./LostSalesCard";
 import { AgingInventoryChart } from "./AgingInventoryChart";
-import { StockCoverageCard } from "./StockCoverageCard";
+import { TotalInvestedCard } from "./TotalInvestedCard";
 import { Loader2 } from "lucide-react";
 
 export function InventoryAnalyticsDashboard() {
@@ -32,17 +32,12 @@ export function InventoryAnalyticsDashboard() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <GMROIGauge data={analytics.gmroi} />
                 <SellThroughChart data={analytics.sell_through_rate} />
-                <StockCoverageCard value={analytics.stock_coverage} />
+                <TotalInvestedCard value={analytics.total_invested} />
                 <LostSalesCard value={analytics.opportunity_cost} />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 gap-6">
                 <AgingInventoryChart data={analytics.aging_breakdown} />
-
-                {/* Placeholder for Price Elasticity or other future charts */}
-                <div className="rounded-xl border bg-card text-card-foreground shadow p-6 flex items-center justify-center text-muted-foreground border-dashed">
-                    Em breve: Simulador de Elasticidade
-                </div>
             </div>
         </div>
     );

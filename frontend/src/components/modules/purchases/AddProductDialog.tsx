@@ -61,6 +61,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
 
     const [formData, setFormData] = useState<Partial<PurchaseItemCreate>>({
         product_name: "",
+        product_sku: "",
         photo_url: "",
         ncm_code: "",
         description: "",
@@ -109,6 +110,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
         setFormData({
             ...formData,
             product_name: item.product_name,
+            product_sku: item.product_sku || "",
             photo_url: item.photo_url || "",
             ncm_code: item.ncm_code,
             description: item.description || "",
@@ -248,8 +250,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
     const executeSaveItem = async (targetContainerId: number, quantity: number) => {
         const isDual = formData.voltage_mode === "dual";
         const variants: PurchaseItemVariantCreate[] | undefined = isDual ? [
-            { voltage: "127V", quantity: variant127.quantity || 0, fob_unit_price: variant127.fob_unit_price || 0, selling_price: variant127.selling_price || 0 },
-            { voltage: "220V", quantity: variant220.quantity || 0, fob_unit_price: variant220.fob_unit_price || 0, selling_price: variant220.selling_price || 0 },
+            { voltage: "127V", quantity: variant127.quantity || 0, fob_unit_price: variant127.fob_unit_price || 0, selling_price: variant127.selling_price || 0, sku: variant127.sku },
+            { voltage: "220V", quantity: variant220.quantity || 0, fob_unit_price: variant220.fob_unit_price || 0, selling_price: variant220.selling_price || 0, sku: variant220.sku },
         ] : undefined;
 
         // For dual mode on overflow, scale variant quantities proportionally
@@ -374,8 +376,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                     <DialogTitle>Adicionar Produto ao Contêiner</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleInitialSubmit} className="grid gap-6 py-4">
-                    {/* Linha 1: Nome e Foto */}
-                    <div className="grid grid-cols-2 gap-4">
+                    {/* Linha 1: Nome, SKU e Foto */}
+                    <div className="grid grid-cols-3 gap-4">
                         <div className="grid gap-2 relative">
                             <Label htmlFor="name" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Produto (Busca ou Novo)</Label>
                             <div className="relative">
@@ -421,6 +423,16 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                     </>
                                 )}
                             </div>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="sku" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">SKU</Label>
+                            <Input
+                                id="sku"
+                                value={formData.product_sku}
+                                onChange={(e) => setFormData({ ...formData, product_sku: e.target.value })}
+                                placeholder="SKU do produto"
+                                className="font-mono text-sm uppercase"
+                            />
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="photo" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Foto (URL)</Label>
@@ -538,7 +550,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             </div>
                             
                             {/* 127V Row */}
-                            <div className="grid grid-cols-4 gap-3 items-end">
+                            <div className="grid grid-cols-5 gap-3 items-end">
                                 <div className="flex items-center">
                                     <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded">127V</span>
                                 </div>
@@ -554,6 +566,14 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                         onFocus={(e) => e.target.select()}
                                     />
                                 </div>
+                                <div className="grid gap-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">SKU</Label>
+                                    <Input
+                                        type="text" value={variant127.sku || ""}
+                                        onChange={(e) => setVariant127({ ...variant127, sku: e.target.value })}
+                                        placeholder="SKU"
+                                    />
+                                </div>
                                 <div className="space-y-1">
                                     <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">FOB (US$)</Label>
                                     <OperationInput label="" value={variant127.fob_unit_price || 0}
@@ -567,7 +587,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             </div>
 
                             {/* 220V Row */}
-                            <div className="grid grid-cols-4 gap-3 items-end">
+                            <div className="grid grid-cols-5 gap-3 items-end">
                                 <div className="flex items-center">
                                     <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded">220V</span>
                                 </div>
@@ -581,6 +601,14 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                             setFormData({ ...formData, quantity: (variant127.quantity || 0) + q });
                                         }}
                                         onFocus={(e) => e.target.select()}
+                                    />
+                                </div>
+                                <div className="grid gap-1">
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">SKU</Label>
+                                    <Input
+                                        type="text" value={variant220.sku || ""}
+                                        onChange={(e) => setVariant220({ ...variant220, sku: e.target.value })}
+                                        placeholder="SKU"
                                     />
                                 </div>
                                 <div className="space-y-1">

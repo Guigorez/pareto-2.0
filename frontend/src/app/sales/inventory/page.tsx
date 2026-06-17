@@ -262,7 +262,32 @@ export default function InventoryPage() {
                                         <XAxis type="number" dataKey="x" name="Dias de Estoque" unit="d" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748B' }} />
                                         <YAxis type="number" dataKey="y" name="Margem" unit="%" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748B' }} />
                                         <ZAxis type="number" dataKey="z" range={[60, 400]} name="Investimento Total" />
-                                        <Tooltip cursor={{ strokeDasharray: '3 3' }} contentStyle={{ backgroundColor: '#0F172A', border: 'none', borderRadius: '8px', color: '#fff' }} />
+                                        <Tooltip 
+                                            cursor={{ strokeDasharray: '3 3' }} 
+                                            content={({ active, payload }) => {
+                                                if (active && payload && payload.length) {
+                                                    const data = payload[0].payload;
+                                                    return (
+                                                        <div className="bg-slate-900 border border-slate-700 p-3 rounded-lg shadow-xl text-xs min-w-[200px] z-50">
+                                                            <p className="font-bold text-white mb-3 line-clamp-2">{data.name}</p>
+                                                            <div className="flex justify-between items-center text-slate-300 mb-1.5">
+                                                                <span>Margem Bruta:</span>
+                                                                <span className="font-medium text-emerald-400">{Number(data.y).toFixed(1)}%</span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center text-slate-300 mb-1.5">
+                                                                <span>Dias de Estoque:</span>
+                                                                <span className="font-medium text-white">{Number(data.x).toFixed(0)} dias</span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center text-slate-300 pt-1 border-t border-slate-800">
+                                                                <span>Valor Investido:</span>
+                                                                <span className="font-medium text-blue-400">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(data.z)}</span>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            }}
+                                        />
                                         <ReferenceLine x={45} stroke="#F43F5E" strokeDasharray="3 3" label={{ position: 'top', value: 'Risco Ruptura', fill: '#F43F5E', fontSize: 10, fontWeight: 'bold' }} />
                                         <ReferenceLine y={50} stroke="#10B981" strokeDasharray="3 3" label={{ position: 'right', value: 'Alvo Margem', fill: '#10B981', fontSize: 10, fontWeight: 'bold' }} />
                                         <Scatter name="Produtos" data={scatterData} fill="#10B981" fillOpacity={0.6} stroke="#059669" />
