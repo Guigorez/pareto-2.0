@@ -652,7 +652,7 @@ export function AdsWeeklyPlanner() {
                             ))}
                           </CommandGroup>
                           <CommandGroup heading="Grupos Comerciais (Auto-preencher SKUs)">
-                            {groupedProducts.map((group) => (
+                            {catalogGroups.map((group) => (
                               <CommandItem
                                 key={`prodgroup-${group.id}`}
                                 value={`prodgroup ${group.code || ''} ${group.name}`}
@@ -709,7 +709,7 @@ export function AdsWeeklyPlanner() {
                             ))}
                           </CommandGroup>
                           <CommandGroup heading="Grupos Comerciais (Auto-preencher Campanha)">
-                            {groupedProducts.map((group) => (
+                            {catalogGroups.map((group) => (
                               <CommandItem
                                 key={`prodgroup-single-${group.id}`}
                                 value={`prodgroup ${group.code || ''} ${group.name}`}
