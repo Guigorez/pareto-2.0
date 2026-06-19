@@ -29,6 +29,7 @@ from app.modules.purchase.models import *
 from app.modules.refunds.models import *
 from app.modules.sales.models import *
 from app.modules.tasks.models import *
+from app.modules.mercado_livre.models import *
 from app.core.company import Company, UserCompany
 
 target_metadata = SQLModel.metadata

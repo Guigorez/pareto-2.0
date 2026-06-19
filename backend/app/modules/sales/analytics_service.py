@@ -239,6 +239,18 @@ class AnalyticsService:
         for gi in _all_group_items:
             _groups_by_id[gi.group_id].append(gi)
 
+        # Pre-fetch group names
+        from app.modules.sales.models import AdsProductGroup
+        _group_names: Dict[int, str] = {}
+        if _groups_by_id:
+            _groups_db = session.execute(
+                select(AdsProductGroup.id, AdsProductGroup.name).where(
+                    AdsProductGroup.id.in_(list(_groups_by_id.keys()))
+                )
+            ).all()
+            for _gid, _gname in _groups_db:
+                _group_names[_gid] = _gname
+
         # Map each member SKU -> material_id, and find primary material_id per group
         _inv_skus = list({gi.product_sku.strip() for gi in _all_group_items})
         _sku_to_mat: Dict[str, str] = {}
@@ -348,6 +360,20 @@ class AnalyticsService:
                 # Skip hidden products
                 if key in _hidden_ids:
                     continue
+
+                # Map to commercial group if exists
+                _grp_info = _ads_group_map.get(str(key))
+                if _grp_info:
+                    _primary_mat, _ = _grp_info
+                    if _primary_mat:
+                        key = _primary_mat
+                        
+                        # Set name to group name
+                        for _gid, _members in _groups_by_id.items():
+                            if any(_sku_to_mat.get(m.product_sku.strip()) == _primary_mat for m in _members):
+                                if _gid in _group_names:
+                                    name = _group_names[_gid]
+                                break
 
                 # Priority: Inventory Table > SaleItem.cost > JSON cost
                 cost_price = inv_costs.get(code)

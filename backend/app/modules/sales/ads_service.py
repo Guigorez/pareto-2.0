@@ -152,6 +152,7 @@ class AdsService:
                 existing.ads_group_id = entry.ads_group_id
                 existing.channel = channel
                 existing.marketplace = marketplace
+                existing.ads_category = entry.ads_category
                 existing.updated_at = datetime.utcnow()
                 # Partial update: only overwrite a field when the incoming value is > 0.
                 # This prevents editing one field (e.g. "Valor Gasto") from accidentally
@@ -178,6 +179,7 @@ class AdsService:
                     orders_with_ads=entry.orders_with_ads if entry.orders_with_ads is not None else 0,
                     total_orders=entry.total_orders if entry.total_orders is not None else 0,
                     marketplace=marketplace,
+                    ads_category=entry.ads_category
                 )
                 session.add(new_record)
                 session.flush()
@@ -592,9 +594,6 @@ class AdsService:
         )
         channel = AdsService._resolve_channel(entry.marketplace, entry.channel)
         marketplace = AdsService._normalize_marketplace(entry.marketplace) or channel
-        daily_budget = round(entry.weekly_budget / 7, 2)
-        total_assigned = daily_budget * 6
-        last_day_budget = round(entry.weekly_budget - total_assigned, 2)
 
         daily_orders_with_ads = entry.orders_with_ads if entry.orders_with_ads else 0
         daily_total_orders = entry.total_orders if entry.total_orders else 0
@@ -607,7 +606,6 @@ class AdsService:
             
         daily_entries = []
         for i in range(7):
-            budget = daily_budget if i < 6 else last_day_budget
             current_date = ws_date + timedelta(days=i)
             
             # Fetch existing to preserve 'spent' if it exists
@@ -623,6 +621,7 @@ class AdsService:
             ).scalar_one_or_none()
 
             spent = existing.spent if existing else 0.0
+            budget = existing.budget if existing else 0.0
             orders_with_ads = existing.orders_with_ads if existing else orders_per_day
             total_orders = existing.total_orders if existing else total_orders_per_day
             
@@ -636,6 +635,7 @@ class AdsService:
                 spent=spent,
                 orders_with_ads=orders_with_ads,
                 total_orders=total_orders,
+                ads_category=entry.ads_category
             ))
 
         return AdsService.upsert_batch(session, company_id, daily_entries)
@@ -696,6 +696,7 @@ class AdsService:
                     "product_sku": str((row_context.get("primary_sku") if row_context else clean_sku) or clean_sku).strip(),
                     "product_name": str((row_context.get("name") if row_context else "") or ""),
                     "marketplace": row_marketplace,
+                    "ads_category": getattr(record, 'ads_category', 'DIARIO'),
                     "member_skus": [str(sku).strip() for sku in member_skus if str(sku).strip()],
                     "records": [],
                 }
@@ -857,6 +858,7 @@ class AdsService:
                 product_name=str(row["product_name"] or name_map.get(primary_sku) or primary_sku),
                 channel=row_marketplace,
                 marketplace=row_marketplace,
+                ads_category=row.get("ads_category", "DIARIO"),
                 week_start_date=week_start,
                 weekly_budget=round(total_budget, 2),
                 weekly_spent=round(total_spent, 2),

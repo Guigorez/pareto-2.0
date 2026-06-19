@@ -202,3 +202,18 @@ export function useBulkToggleVisibility() {
         },
     })
 }
+
+export function useDeleteProductGroup() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (groupId: number) => {
+            await api.delete(`/inventory/product-groups/${groupId}`)
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['product-groups'] })
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+        },
+    })
+}

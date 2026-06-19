@@ -4,7 +4,15 @@ from typing import List, Optional
 from sqlmodel import Session, select
 from sqlalchemy import func
 
-from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
+from app.modules.sales.models import (
+    AdsProductGroup,
+    AdsProductGroupItem,
+    AdSpend,
+    AdsPlan,
+    AdsDailySnapshot,
+    AdsAllocationAudit,
+    AdsSafetyProfile,
+)
 from app.modules.sales.schemas import (
     AdsProductGroupCreate,
     AdsProductGroupItemCreate,
@@ -124,15 +132,7 @@ class AdsGroupService:
         if existing:
             raise ValueError("SKU ja vinculado a esse grupo")
 
-        existing_in_other_group = session.execute(
-            select(AdsProductGroupItem).where(
-                AdsProductGroupItem.company_id == company_id,
-                func.trim(AdsProductGroupItem.product_sku) == clean_sku,
-                AdsProductGroupItem.group_id != group_id,
-            )
-        ).scalar_one_or_none()
-        if existing_in_other_group:
-            raise ValueError("SKU ja vinculado a outro grupo ADS")
+        # Permite que um SKU participe de multiplos grupos (ex: grupo permanente + campanha temporaria)
 
         if payload.is_primary:
             AdsGroupService._clear_primary_flag(session, company_id, group_id)
@@ -179,5 +179,77 @@ class AdsGroupService:
         if not item or item.company_id != company_id:
             return False
         session.delete(item)
+        session.commit()
+        return True
+
+    @staticmethod
+    def delete_group(session: Session, company_id: int, group_id: int) -> bool:
+        group = session.get(AdsProductGroup, group_id)
+        if not group or group.company_id != company_id:
+            return False
+
+        # 1. Delete group items
+        items = session.execute(
+            select(AdsProductGroupItem).where(
+                AdsProductGroupItem.company_id == company_id,
+                AdsProductGroupItem.group_id == group_id
+            )
+        ).scalars().all()
+        for item in items:
+            session.delete(item)
+
+        # 2. Delete planning entries (AdsPlan)
+        plans = session.execute(
+            select(AdsPlan).where(
+                AdsPlan.company_id == company_id,
+                AdsPlan.ads_group_id == group_id
+            )
+        ).scalars().all()
+        for plan in plans:
+            session.delete(plan)
+
+        # 3. Delete daily execution (AdSpend)
+        spends = session.execute(
+            select(AdSpend).where(
+                AdSpend.company_id == company_id,
+                AdSpend.ads_group_id == group_id
+            )
+        ).scalars().all()
+        for spend in spends:
+            session.delete(spend)
+
+        # 4. Nullify other references
+        snapshots = session.execute(
+            select(AdsDailySnapshot).where(
+                AdsDailySnapshot.company_id == company_id,
+                AdsDailySnapshot.ads_group_id == group_id
+            )
+        ).scalars().all()
+        for snapshot in snapshots:
+            snapshot.ads_group_id = None
+            session.add(snapshot)
+
+        audits = session.execute(
+            select(AdsAllocationAudit).where(
+                AdsAllocationAudit.company_id == company_id,
+                AdsAllocationAudit.ads_group_id == group_id
+            )
+        ).scalars().all()
+        for audit in audits:
+            audit.ads_group_id = None
+            session.add(audit)
+
+        safeties = session.execute(
+            select(AdsSafetyProfile).where(
+                AdsSafetyProfile.company_id == company_id,
+                AdsSafetyProfile.ads_group_id == group_id
+            )
+        ).scalars().all()
+        for safety in safeties:
+            safety.ads_group_id = None
+            session.add(safety)
+
+        # 5. Delete the group itself
+        session.delete(group)
         session.commit()
         return True

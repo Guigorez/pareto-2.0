@@ -165,6 +165,7 @@ class AdSpend(SQLModel, table=True):
     channel: str = Field(index=True)
     spend_date: date = Field(index=True)
     marketplace: Optional[str] = Field(default=None, index=True)
+    ads_category: str = Field(default="DIARIO", index=True)
 
     budget: float = Field(default=0.0)
     spent: float = Field(default=0.0)

@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     SECRET_KEY: str # Em produção, DEVE ser definida via .env
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
+    # Mercado Livre Integration
+    ML_CLIENT_ID: str = ""
+    ML_CLIENT_SECRET: str = ""
+    ML_REDIRECT_URI: str = "https://google.com"
+
     # Sentry Observability
     SENTRY_DSN: str = ""
 

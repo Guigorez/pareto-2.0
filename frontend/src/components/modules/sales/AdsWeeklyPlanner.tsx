@@ -1,16 +1,17 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
-import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Loader2, Pencil, Search, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState, useRef } from 'react'
+import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Loader2, Pencil, Search, Trash2, Store, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { useAdsWeeklyGrid, useDeleteAdsWeekly, useUpsertAdsSpend, useUpsertAdsWeekly, type AdSpendDailyGrid, type AdSpendWeeklyCreate, type AdSpendWeeklyGrid } from '@/hooks/use-ads'
+import { useAdsWeeklyGrid, useDeleteAdsWeekly, useUpsertAdsSpend, useUpsertAdsWeekly, useAdsGroups, useAdsGroupItems, useCreateAdsGroup, useAddAdsGroupItem, useDeleteAdsGroup, type AdSpendDailyGrid, type AdSpendWeeklyCreate, type AdSpendWeeklyGrid } from '@/hooks/use-ads'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useProductGroupItems, useProductGroups, useProductProfileCatalog } from '@/hooks/use-product-profile'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
+import { useProductProfileCatalog } from '@/hooks/use-product-profile'
 
 const DAYS_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab', 'Dom']
 const MARKETPLACE_OPTIONS = [{ value: 'ML', label: 'Mercado Livre' }, { value: 'AMAZON', label: 'Amazon' }, { value: 'SHOPEE', label: 'Shopee' }, { value: 'MAGALU', label: 'Magalu' }, { value: 'SITE', label: 'Site' }]
@@ -28,7 +29,7 @@ const getAcosDisplay = (acos: number | null | undefined, spent: number, orders: 
 const getMonday = (date: Date) => { const d = new Date(date); const day = d.getDay(); d.setDate(d.getDate() - day + (day === 0 ? -6 : 1)); d.setHours(0, 0, 0, 0); return d }
 const formatDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const getRowId = (row: AdSpendWeeklyGrid) => row.ads_group_id ? `group-${row.ads_group_id}-${row.marketplace ?? row.channel}` : `sku-${row.product_sku.trim()}-${row.marketplace ?? row.channel}`
-const getProductGroupKey = (row: AdSpendWeeklyGrid) => row.ads_group_id ? `group-${row.ads_group_id}` : `sku-${row.product_sku.trim()}`
+const getProductGroupKey = (row: AdSpendWeeklyGrid) => row.ads_group_id ? `group-${row.ads_group_id}-sku-${row.product_sku.trim()}` : `sku-${row.product_sku.trim()}`
 const getDailyKey = (row: AdSpendWeeklyGrid, day: string) => `${row.ads_group_id ?? row.product_sku.trim()}-${row.marketplace ?? row.channel}-${day}`
 const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const formatDateLabel = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
@@ -41,26 +42,55 @@ export function AdsWeeklyPlanner() {
   const [isAdding, setIsAdding] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [open, setOpen] = useState(false)
-  const [expandedProductId, setExpandedProductId] = useState<string | null>(null)
-  const [expandedMarketplaceIds, setExpandedMarketplaceIds] = useState<Set<string>>(new Set())
+  const [budgetTypeOpen, setBudgetTypeOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+  const budgetTypeRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setOpen(false)
+      }
+      if (budgetTypeRef.current && !budgetTypeRef.current.contains(event.target as Node)) {
+        setBudgetTypeOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+  const [addingMktGroupId, setAddingMktGroupId] = useState<string | null>(null)
+  const [expandedProducts, setExpandedProducts] = useState<Set<string>>(new Set())
+  const [activeMarketplaces, setActiveMarketplaces] = useState<Record<string, string>>({})
   const [isDeleting, setIsDeleting] = useState(false)
   const [selectedForDelete, setSelectedForDelete] = useState<Set<string>>(new Set())
   const [isEditingMode, setIsEditingMode] = useState(false)
   const [localSpent, setLocalSpent] = useState<Record<string, number>>({})
   const [localOrdersWithAds, setLocalOrdersWithAds] = useState<Record<string, number>>({})
+  const [localDailyBudgets, setLocalDailyBudgets] = useState<Record<string, number>>({})
   const [localWeeklyBudgets, setLocalWeeklyBudgets] = useState<Record<string, number>>({})
-  const [newPlan, setNewPlan] = useState<AdSpendWeeklyCreate>({ product_sku: '', ads_group_id: null, channel: 'GLOBAL', marketplace: 'ML', week_start_date: formatDate(getMonday(new Date())), weekly_budget: 0, orders_with_ads: 0, total_orders: 0 })
+  const [newPlan, setNewPlan] = useState<AdSpendWeeklyCreate>({ product_sku: '', ads_group_id: null, channel: 'GLOBAL', marketplace: 'SHOPEE', week_start_date: formatDate(getMonday(new Date())), ads_category: 'DIARIO', orders_with_ads: 0, total_orders: 0 })
   useEffect(() => setMounted(true), [])
 
   const weekStartStr = formatDate(currentMonday)
   const weekEnd = useMemo(() => { const end = new Date(currentMonday); end.setDate(end.getDate() + 6); return end }, [currentMonday])
   const { data: grid = [], isLoading } = useAdsWeeklyGrid(weekStartStr)
-  const { data: adsGroups = [] } = useProductGroups()
+  const { data: adsGroups = [] } = useAdsGroups()
   const { data: catalog = [] } = useProductProfileCatalog()
-  const { data: selectedGroupItems = [] } = useProductGroupItems(newPlan.ads_group_id)
+  const { data: selectedGroupItems = [] } = useAdsGroupItems(newPlan.ads_group_id)
   const upsertWeeklyMutation = useUpsertAdsWeekly()
   const upsertDailyMutation = useUpsertAdsSpend()
+  const createGroupMutation = useCreateAdsGroup()
+  const addGroupItemMutation = useAddAdsGroupItem()
   const deleteWeeklyMutation = useDeleteAdsWeekly()
+  const deleteGroupMutation = useDeleteAdsGroup()
+  const [createGroupOpen, setCreateGroupOpen] = useState(false)
+  const [nameCampaignOpen, setNameCampaignOpen] = useState(false)
+  const [newGroupName, setNewGroupName] = useState('')
+  const [newGroupSkus, setNewGroupSkus] = useState<string[]>([])
+  const [newGroupIds, setNewGroupIds] = useState<number[]>([])
+  const [activeTab, setActiveTab] = useState<string>('DIARIO')
 
   const filteredGrid = useMemo(() => {
     const search = selectedProduct.trim().toLowerCase()
@@ -87,19 +117,65 @@ export function AdsWeeklyPlanner() {
         current.member_skus = Array.from(new Set([...current.member_skus, ...(row.member_skus ?? [])]))
         return
       }
-      map.set(key, { id: key, product_name: row.product_name || row.product_sku, product_sku: row.product_sku, member_skus: [...(row.member_skus ?? [])], weekly_budget: row.weekly_budget, weekly_spent: row.weekly_spent, total_orders_with_ads: row.total_orders_with_ads, total_orders: row.total_orders, marketplaces: [row], _adsRevenue: adsRevenue, _totalRevenue: totalRevenue })
+      const catalogItem = catalog.find(c => c.product_sku === row.product_sku)
+      let productName = catalogItem ? catalogItem.erp_name : (row.product_name || row.product_sku)
+      if (row.ads_group_id) {
+        const groupName = adsGroups.find(g => g.id === row.ads_group_id)?.name
+        if (groupName) {
+          productName = groupName
+        }
+      }
+      map.set(key, { id: key, product_name: productName, product_sku: row.product_sku, member_skus: [...(row.member_skus ?? [])], weekly_budget: row.weekly_budget, weekly_spent: row.weekly_spent, total_orders_with_ads: row.total_orders_with_ads, total_orders: row.total_orders, marketplaces: [row], _adsRevenue: adsRevenue, _totalRevenue: totalRevenue })
     })
-    return Array.from(map.values()).map((group) => ({
+    
+    // Convert to array and filter by activeTab
+    return Array.from(map.values())
+      .filter((group) => {
+        // Find the dominant category for this group based on its marketplaces
+        const isCampanha = group.marketplaces.some(m => m.ads_category === 'CAMPANHA');
+        if (activeTab === 'DIARIO') return !isCampanha;
+        return group.id.startsWith(`group-${activeTab}-sku-`);
+      })
+      .map((group) => ({
       ...group,
       marketplaces: [...group.marketplaces].sort((a, b) => formatMarketplaceLabel(a.marketplace ?? a.channel).localeCompare(formatMarketplaceLabel(b.marketplace ?? b.channel), 'pt-BR')),
       weekly_acos: group._adsRevenue > 0 ? (group.weekly_spent / group._adsRevenue) * 100 : undefined,
       weekly_tacos: group._totalRevenue > 0 ? (group.weekly_spent / group._totalRevenue) * 100 : undefined
     }))
-  }, [filteredGrid])
+  }, [filteredGrid, activeTab, catalog])
+
+  const catalogGroups = useMemo(() => {
+    const map = new Map<number, { id: number, name: string, code?: string }>()
+    catalog.forEach(item => {
+      if (item.product_group_id && item.product_group_name) {
+        if (!map.has(item.product_group_id)) {
+          map.set(item.product_group_id, { id: item.product_group_id, name: item.product_group_name, code: item.product_group_code || undefined })
+        }
+      }
+    })
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  }, [catalog])
+
+  const combinedGroups = useMemo(() => {
+    return [...adsGroups].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  }, [adsGroups])
+
+  const campaignTabs = useMemo(() => {
+    const map = new Map<number, string>()
+    grid.forEach(row => {
+      if (row.ads_category === 'CAMPANHA' && row.ads_group_id) {
+        if (!map.has(row.ads_group_id)) {
+          const groupName = adsGroups.find(g => g.id === row.ads_group_id)?.name || `Campanha ${row.ads_group_id}`
+          map.set(row.ads_group_id, groupName)
+        }
+      }
+    })
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  }, [grid, adsGroups])
 
   const weeklyTotals = useMemo(() => {
     let budget = 0, spent = 0, ordersWithAds = 0, totalOrders = 0, adsRevenue = 0, totalRevenue = 0
-    filteredGrid.forEach((row) => {
+    groupedProducts.forEach((row) => {
       budget += row.weekly_budget
       spent += row.weekly_spent
       ordersWithAds += row.total_orders_with_ads
@@ -112,22 +188,48 @@ export function AdsWeeklyPlanner() {
       acos: adsRevenue > 0 ? (spent / adsRevenue) * 100 : undefined,
       tacos: totalRevenue > 0 ? (spent / totalRevenue) * 100 : undefined
     }
-  }, [filteredGrid])
+  }, [groupedProducts])
 
-  const resetPlanForm = () => { setNewPlan({ product_sku: '', ads_group_id: null, channel: 'GLOBAL', marketplace: 'ML', week_start_date: weekStartStr, weekly_budget: 0, orders_with_ads: 0, total_orders: 0 }); setIsAdding(false); setIsEditing(false) }
-  const toggleMarketplaceExpanded = (rowId: string) => setExpandedMarketplaceIds((prev) => { const next = new Set(prev); next.has(rowId) ? next.delete(rowId) : next.add(rowId); return next })
+  const resetPlanForm = () => { setNewPlan({ product_sku: '', ads_group_id: null, channel: 'GLOBAL', marketplace: 'SHOPEE', week_start_date: weekStartStr, ads_category: 'DIARIO', orders_with_ads: 0, total_orders: 0 }); setNewGroupSkus([]); setNewGroupIds([]); setIsAdding(false); setIsEditing(false) }
+  const toggleProduct = (id: string) => {
+      setExpandedProducts(prev => {
+          const next = new Set(prev)
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          return next
+      })
+  }
+  const selectMarketplace = (groupId: string, mktId: string) => {
+      setActiveMarketplaces(prev => ({ ...prev, [groupId]: mktId }))
+  }
   const toggleDeleteSelection = (rowId: string) => setSelectedForDelete((prev) => { const next = new Set(prev); next.has(rowId) ? next.delete(rowId) : next.add(rowId); return next })
+
+  const handleDeleteGroup = async (groupId: number, name: string) => {
+    if (!confirm(`Deseja excluir a campanha "${name}"? Todos os produtos e metas de planejamento desta campanha serão removidos.`)) return
+    try {
+      await deleteGroupMutation.mutateAsync(groupId)
+      toast.success('Campanha excluída com sucesso!')
+      if (activeTab === String(groupId)) {
+        setActiveTab('DIARIO')
+      }
+    } catch (e) {
+      toast.error('Erro ao excluir campanha')
+    }
+  }
 
   const saveDailyExecution = async (row: AdSpendWeeklyGrid, date: string) => {
     const key = getDailyKey(row, date)
     const spent = localSpent[key]
     const ordersWithAds = localOrdersWithAds[key]
-    if (spent === undefined && ordersWithAds === undefined) return
+    const budget = localDailyBudgets[key]
+    if (spent === undefined && ordersWithAds === undefined && budget === undefined) return
     const finalSpent = spent === undefined ? undefined : Number.isNaN(spent) ? null : spent
     const finalOrders = ordersWithAds === undefined ? undefined : Number.isNaN(ordersWithAds) ? null : ordersWithAds
-    await upsertDailyMutation.mutateAsync([{ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, marketplace: row.marketplace ?? row.channel, spend_date: date, budget: null, spent: finalSpent ?? null, orders_with_ads: finalOrders ?? null, total_orders: null }])
+    const finalBudget = budget === undefined ? undefined : Number.isNaN(budget) ? null : budget
+    await upsertDailyMutation.mutateAsync([{ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, marketplace: row.marketplace ?? row.channel, ads_category: row.ads_category || 'DIARIO', spend_date: date, budget: finalBudget ?? undefined, spent: finalSpent ?? null, orders_with_ads: finalOrders ?? null, total_orders: null }])
     setLocalSpent((prev) => { const next = { ...prev }; delete next[key]; return next })
     setLocalOrdersWithAds((prev) => { const next = { ...prev }; delete next[key]; return next })
+    setLocalDailyBudgets((prev) => { const next = { ...prev }; delete next[key]; return next })
     toast.success('Execucao diaria salva')
   }
 
@@ -136,12 +238,119 @@ export function AdsWeeklyPlanner() {
     let finalSku = newPlan.product_sku
     if (newPlan.ads_group_id) {
       const primary = selectedGroupItems.find((item) => item.is_primary) ?? selectedGroupItems[0]
-      if (!primary?.product_sku) return toast.error('Esse grupo ADS precisa ter pelo menos um SKU vinculado')
-      finalSku = primary.product_sku
+      let skuStr: string | undefined = primary?.product_sku
+      if (!skuStr) return toast.error('Esse grupo precisa ter pelo menos um SKU vinculado')
+      finalSku = skuStr
     }
-    await upsertWeeklyMutation.mutateAsync({ ...newPlan, product_sku: finalSku, channel: newPlan.marketplace ?? 'GLOBAL', week_start_date: weekStartStr })
-    toast.success(isEditing ? 'Planejamento atualizado' : 'Planejamento semanal criado')
+    
+    await upsertDailyMutation.mutateAsync([{ ads_group_id: newPlan.ads_group_id ?? null, product_sku: finalSku.trim(), channel: newPlan.marketplace ?? newPlan.channel, marketplace: newPlan.marketplace ?? newPlan.channel, ads_category: newPlan.ads_category || 'DIARIO', spend_date: weekStartStr, budget: null, spent: null, orders_with_ads: null, total_orders: null }])
+    toast.success('Planejamento adicionado à mesa')
     resetPlanForm()
+  }
+
+  const handleAddPlanClick = async () => {
+    if (newPlan.ads_category === 'CAMPANHA') {
+      let skusToGroup: string[] = [...newGroupSkus];
+      if (newGroupIds.length > 0) {
+        newGroupIds.forEach(groupId => {
+          const group = adsGroups.find(g => g.id === groupId);
+          if (group) {
+            // A safer approach: extract member SKUs from the grid for the selected group IDs.
+            const gridRow = grid.find((r: AdSpendWeeklyGrid) => r.ads_group_id === groupId);
+            if (gridRow && gridRow.member_skus) {
+              skusToGroup = [...skusToGroup, ...gridRow.member_skus];
+            } else if (gridRow) {
+              skusToGroup.push(gridRow.product_sku);
+            } else if (selectedGroupItems.length > 0 && newPlan.ads_group_id === groupId) {
+              skusToGroup = [...skusToGroup, ...selectedGroupItems.map(i => i.product_sku)];
+            }
+          }
+        });
+      }
+      
+      const uniqueSkus = Array.from(new Set(skusToGroup));
+      
+      if (uniqueSkus.length > 0) {
+        setNewGroupSkus(uniqueSkus);
+        setNameCampaignOpen(true);
+      } else {
+        toast.error('Não foi possível identificar os SKUs selecionados.');
+      }
+    } else {
+      handleAddPlan()
+    }
+  }
+
+  const handleAddMarketplaceToGroup = async (group: GroupedProductRow, mkt: string) => {
+    const isGroup = group.id.startsWith('group-')
+    const groupId = isGroup ? group.id.replace('group-', '') : null
+    
+    if (group.marketplaces.some(m => (m.marketplace ?? m.channel) === mkt)) {
+      return toast.error('Marketplace ja existe nesse produto')
+    }
+
+    await upsertDailyMutation.mutateAsync([{ 
+      ads_group_id: groupId ? parseInt(groupId, 10) : null, 
+      product_sku: group.product_sku.trim(), 
+      channel: mkt, 
+      marketplace: mkt, 
+      ads_category: group.marketplaces[0]?.ads_category || 'DIARIO', 
+      spend_date: weekStartStr, 
+      budget: null, 
+      spent: null, 
+      orders_with_ads: null, 
+      total_orders: null 
+    }])
+    toast.success(`Marketplace adicionado`)
+    selectMarketplace(group.id, mkt)
+  }
+
+  const handleCreateGroup = async () => {
+    if (!newGroupName.trim()) return toast.error('Digite um nome para a campanha')
+    if (newGroupSkus.length === 0) return toast.error('Selecione pelo menos um SKU')
+    try {
+      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split' })
+      for (const sku of newGroupSkus) {
+        await addGroupItemMutation.mutateAsync({ groupId: group.id, payload: { product_sku: sku, is_primary: sku === newGroupSkus[0] } })
+      }
+      setCreateGroupOpen(false)
+      setNewGroupName('')
+      setNewGroupSkus([])
+      toast.success('Campanha criada com sucesso!')
+      setNewPlan((prev) => ({ ...prev, ads_group_id: group.id, product_sku: '' }))
+    } catch (e) {
+      toast.error('Erro ao criar campanha')
+    }
+  }
+
+  const handleCreateGroupAndAdd = async () => {
+    if (!newGroupName.trim()) return toast.error('Digite um nome para a campanha')
+    if (newGroupSkus.length === 0) return toast.error('Selecione pelo menos um SKU')
+    try {
+      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split' })
+      for (const sku of newGroupSkus) {
+        await addGroupItemMutation.mutateAsync({ groupId: group.id, payload: { product_sku: sku, is_primary: sku === newGroupSkus[0] } })
+      }
+      setNameCampaignOpen(false)
+      setNewGroupName('')
+      
+      for (const sku of newGroupSkus) {
+        await upsertWeeklyMutation.mutateAsync({
+          ads_group_id: group.id, 
+          product_sku: sku, 
+          channel: newPlan.marketplace ?? newPlan.channel, 
+          marketplace: newPlan.marketplace ?? newPlan.channel, 
+          ads_category: 'CAMPANHA', 
+          week_start_date: weekStartStr, 
+          orders_with_ads: 0, 
+          total_orders: 0 
+        })
+      }
+      toast.success('Campanha criada e adicionada à mesa!')
+      resetPlanForm()
+    } catch (e) {
+      toast.error('Erro ao criar campanha')
+    }
   }
 
   const handleEditPlan = (row: AdSpendWeeklyGrid) => { setNewPlan({ product_sku: row.product_sku, ads_group_id: row.ads_group_id ?? null, channel: row.marketplace ?? row.channel, marketplace: row.marketplace ?? row.channel, week_start_date: weekStartStr, weekly_budget: row.weekly_budget, orders_with_ads: 0, total_orders: 0 }); setIsAdding(true); setIsEditing(true) }
@@ -149,9 +358,14 @@ export function AdsWeeklyPlanner() {
   const handleBatchDelete = async () => { if (selectedForDelete.size === 0) return toast.error('Selecione pelo menos um marketplace para excluir'); if (!confirm(`Deseja excluir o planejamento de ${selectedForDelete.size} marketplace(s)?`)) return; for (const rowId of selectedForDelete) { const row = filteredGrid.find((item) => getRowId(item) === rowId); if (!row) continue; await deleteWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, week_start_date: weekStartStr }) } toast.success(`${selectedForDelete.size} planejamento(s) removido(s)`); setSelectedForDelete(new Set()); setIsDeleting(false) }
   const handleBatchSaveBudgets = async () => { const changed = Object.keys(localWeeklyBudgets); if (changed.length === 0) { setIsEditingMode(false); return } for (const rowId of changed) { const row = filteredGrid.find((item) => getRowId(item) === rowId); if (!row) continue; await upsertWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, marketplace: row.marketplace ?? row.channel, week_start_date: weekStartStr, weekly_budget: localWeeklyBudgets[rowId], orders_with_ads: 0, total_orders: 0 }) } toast.success('Orcamentos atualizados'); setLocalWeeklyBudgets({}); setIsEditingMode(false) }
   const handleExportExcel = () => {
-    if (filteredGrid.length === 0) return toast.error('Nao ha dados para exportar')
+    const activeData = filteredGrid.filter(row => {
+      const isCampanha = row.ads_category === 'CAMPANHA';
+      if (activeTab === 'DIARIO') return !isCampanha;
+      return String(row.ads_group_id) === activeTab;
+    });
+    if (activeData.length === 0) return toast.error('Nao ha dados para exportar')
     const weekLabel = `${currentMonday.toLocaleDateString('pt-BR')} - ${weekEnd.toLocaleDateString('pt-BR')}`
-    const sections = filteredGrid.map((row) => {
+    const sections = activeData.map((row) => {
       const title = `${escapeHtml(row.product_name || row.product_sku)} - ${escapeHtml(formatMarketplaceLabel(row.marketplace ?? row.channel))}`
       const skuLabel = row.member_skus.length > 1 ? row.member_skus.join(' / ') : row.product_sku
       const dayRows = row.days.map((day, idx) => {
@@ -175,295 +389,667 @@ export function AdsWeeklyPlanner() {
     const displaySpent = localSpent[key] !== undefined ? localSpent[key] : day.spent
     const displayOrders = localOrdersWithAds[key] !== undefined ? localOrdersWithAds[key] : day.orders_with_ads
     const isChanged = localSpent[key] !== undefined || localOrdersWithAds[key] !== undefined
-    const isOverBudget = displaySpent > day.budget
+    const displayBudget = localDailyBudgets[key] !== undefined ? localDailyBudgets[key] : day.budget
+    const isOverBudget = displaySpent > displayBudget
     const displayAcos = getAcosDisplay(day.acos, displaySpent, displayOrders)
     const displayTacos = getAcosDisplay(day.tacos, displaySpent, day.total_orders)
-    return <div key={day.date} className={cn('grid grid-cols-[110px_140px_140px_140px_120px_120px_1fr] items-center gap-4 border-b px-4 py-3 last:border-b-0', isOverBudget ? 'border-rose-100 bg-rose-50/30' : 'border-slate-100')}><div><div className="text-xs font-bold uppercase tracking-wide text-slate-700">{DAYS_SHORT[idx]}</div><div className="text-xs text-slate-500">{mounted ? new Date(`${day.date}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '--/--'}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Gasto</div><input type="number" step="0.01" value={displaySpent ?? ''} onChange={(e) => setLocalSpent((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseFloat(e.target.value) }))} onBlur={() => saveDailyExecution(row, day.date)} className={cn('h-9 w-full rounded-md border px-2 text-right text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-emerald-400', isOverBudget ? 'border-rose-200 bg-white text-rose-600' : isChanged ? 'border-orange-200 bg-white text-orange-600' : 'border-slate-200 bg-white text-slate-700')} /></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Ads</div><input type="number" value={displayOrders ?? ''} onChange={(e) => setLocalOrdersWithAds((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseInt(e.target.value) }))} onBlur={() => saveDailyExecution(row, day.date)} className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="0" /></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Total</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{day.total_orders}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">ACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayAcos}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">TACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayTacos}</div></div><div className={cn('text-xs', isOverBudget ? 'text-rose-600' : 'text-slate-500')}>Orcamento do dia: {formatCurrency(day.budget)}</div></div>
+    return <div key={day.date} className={cn('grid grid-cols-[110px_140px_140px_140px_140px_120px_120px] items-center gap-4 border-b px-4 py-3 last:border-b-0', isOverBudget ? 'border-rose-100 bg-rose-50/30' : 'border-slate-100')}><div><div className="text-xs font-bold uppercase tracking-wide text-slate-700">{DAYS_SHORT[idx]}</div><div className="text-xs text-slate-500">{mounted ? new Date(`${day.date}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '--/--'}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Orçamento</div><input type="number" step="0.01" value={displayBudget ?? ''} onChange={(e) => setLocalDailyBudgets((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseFloat(e.target.value) }))} onBlur={() => saveDailyExecution(row, day.date)} className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-400" /></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Gasto</div><input type="number" step="0.01" value={displaySpent ?? ''} onChange={(e) => setLocalSpent((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseFloat(e.target.value) }))} onBlur={() => saveDailyExecution(row, day.date)} className={cn('h-9 w-full rounded-md border px-2 text-right text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-emerald-400', isOverBudget ? 'border-rose-200 bg-white text-rose-600' : isChanged ? 'border-orange-200 bg-white text-orange-600' : 'border-slate-200 bg-white text-slate-700')} /></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Ads</div><input type="number" value={displayOrders ?? ''} onChange={(e) => setLocalOrdersWithAds((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseInt(e.target.value) }))} onBlur={() => saveDailyExecution(row, day.date)} className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="0" /></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Total</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{day.total_orders}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">ACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayAcos}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">TACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayTacos}</div></div></div>
   }
 
   if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-orange-500" /></div>
   return <div className="space-y-4">
-    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 lg:flex-row lg:items-center lg:justify-between">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-1.5">
-            <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}><ChevronLeft className="h-4 w-4" /></Button>
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-[#f0f0f0] shadow-sm">
-                <span className="text-[11px] font-bold tracking-tight text-[#171717] min-w-[140px] text-center">
-                  {mounted ? `${currentMonday.toLocaleDateString('pt-BR')} - ${weekEnd.toLocaleDateString('pt-BR')}` : '...'}
-                </span>
-            </div>
-            <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}><ChevronRight className="h-4 w-4" /></Button>
-        </div>
-        <div className="relative group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#999999] group-focus-within:text-[#0a72ef] transition-colors" />
-            <input 
-                type="text" 
-                placeholder="Search product, marketplace or SKU..." 
-                value={selectedProduct} 
-                onChange={(e) => setSelectedProduct(e.target.value)} 
-                className="h-9 w-full sm:w-[320px] pl-9 pr-4 py-2 bg-white border border-[#f0f0f0] rounded-lg text-xs font-medium focus:ring-1 focus:ring-[#0a72ef] transition-all" 
-            />
-            {selectedProduct && (
-              <button 
-                onClick={() => setSelectedProduct('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#999999] hover:text-[#171717]"
-              >
-                CLEAR
-              </button>
+    <div className="flex flex-wrap gap-1 p-1 bg-slate-100/50 rounded-xl mb-4 w-fit border border-slate-200">
+      <div
+        onClick={() => setActiveTab('DIARIO')}
+        className={cn(
+          "px-6 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ease-in-out cursor-pointer select-none",
+          activeTab === 'DIARIO' 
+            ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/50" 
+            : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
+        )}
+      >
+        Ads Diário
+      </div>
+      {campaignTabs.map((group) => {
+        const tabKey = String(group.id);
+        return (
+          <div
+            key={tabKey}
+            onClick={() => setActiveTab(tabKey)}
+            className={cn(
+              "flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ease-in-out cursor-pointer select-none",
+              activeTab === tabKey 
+                ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/50" 
+                : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
             )}
+          >
+            <span>{group.name}</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleDeleteGroup(group.id, group.name);
+              }}
+              className="text-slate-400 hover:text-red-500 hover:bg-slate-200/50 p-0.5 rounded transition-all ml-1"
+              title="Excluir campanha"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+
+    <Dialog open={nameCampaignOpen} onOpenChange={setNameCampaignOpen}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Nome da Campanha</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <label className="text-xs font-bold uppercase text-slate-500">Nome para {newGroupSkus.length} SKU(s) selecionado(s)</label>
+            <Input placeholder="Ex: Campanha Dia das Maes" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setNameCampaignOpen(false)}>Cancelar</Button>
+          <Button onClick={handleCreateGroupAndAdd} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || !newGroupName.trim()} className="bg-[#0a72ef] hover:bg-[#0a72ef]/90">
+            {(createGroupMutation.isPending || addGroupItemMutation.isPending) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Criar e Adicionar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={createGroupOpen} onOpenChange={setCreateGroupOpen}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Criar Nova Campanha (Grupo ADS)</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <label className="text-xs font-bold uppercase text-slate-500">Nome da Campanha</label>
+            <Input placeholder="Ex: Campanha Dia das Maes" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <label className="text-xs font-bold uppercase text-slate-500">SKUs da Campanha</label>
+            <div className="max-h-[200px] overflow-y-auto rounded-md border border-slate-200">
+              {catalog.filter((c) => !c.is_hidden).map((item) => (
+                <div key={item.product_sku} className="flex items-center space-x-2 p-2 hover:bg-slate-50">
+                  <input type="checkbox" id={`sku-${item.product_sku}`} checked={newGroupSkus.includes(item.product_sku)} onChange={(e) => {
+                    if (e.target.checked) setNewGroupSkus([...newGroupSkus, item.product_sku])
+                    else setNewGroupSkus(newGroupSkus.filter(s => s !== item.product_sku))
+                  }} />
+                  <label htmlFor={`sku-${item.product_sku}`} className="text-sm cursor-pointer select-none">
+                    <span className="font-medium text-slate-700">{item.erp_name}</span> <span className="text-slate-400 text-xs">({item.product_sku})</span>
+                  </label>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setCreateGroupOpen(false)}>Cancelar</Button>
+          <Button onClick={handleCreateGroup} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || newGroupSkus.length === 0 || !newGroupName.trim()} className="bg-[#0a72ef] hover:bg-[#0a72ef]/90">
+            {(createGroupMutation.isPending || addGroupItemMutation.isPending) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Criar Campanha
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <div className="flex flex-col w-full">
+      {/* Cabeçalho de Planejamento Unificado */}
+      <div className="flex flex-col gap-4 bg-slate-50/50 p-4 lg:flex-row lg:items-center lg:justify-between border-b border-slate-200">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-1.5">
+              <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}><ChevronLeft className="h-4 w-4" /></Button>
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-[#f0f0f0] shadow-sm">
+                  <span className="text-[11px] font-bold tracking-tight text-[#171717] min-w-[140px] text-center">
+                    {mounted ? `${currentMonday.toLocaleDateString('pt-BR')} - ${weekEnd.toLocaleDateString('pt-BR')}` : '...'}
+                  </span>
+              </div>
+              <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}><ChevronRight className="h-4 w-4" /></Button>
+          </div>
+          <div className="relative group">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#999999] group-focus-within:text-[#0a72ef] transition-colors" />
+              <input 
+                  type="text" 
+                  placeholder="Search product, marketplace or SKU..." 
+                  value={selectedProduct} 
+                  onChange={(e) => setSelectedProduct(e.target.value)} 
+                  className="h-9 w-full sm:w-[320px] pl-9 pr-4 py-2 bg-white border border-[#f0f0f0] rounded-lg text-xs font-medium focus:ring-1 focus:ring-[#0a72ef] transition-all" 
+              />
+              {selectedProduct && (
+                <button 
+                  onClick={() => setSelectedProduct('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#999999] hover:text-[#171717]"
+                >
+                  CLEAR
+                </button>
+              )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {filteredGrid.length > 0 && !isDeleting && !isEditingMode && (
+              <>
+                  <Button variant="outline" size="sm" onClick={handleExportExcel}>Exportar Excel</Button>
+                  <Button variant="outline" size="sm" onClick={() => setIsDeleting(true)}>Excluir</Button>
+              </>
+          )}
+          {isDeleting && (
+              <>
+                  <Button size="sm" onClick={handleBatchDelete} disabled={selectedForDelete.size === 0 || deleteWeeklyMutation.isPending} className="bg-red-500 text-white hover:bg-red-600">
+                      {deleteWeeklyMutation.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
+                      Excluir ({selectedForDelete.size})
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => { setSelectedForDelete(new Set()); setIsDeleting(false) }}>Cancelar</Button>
+              </>
+          )}
+          <Button onClick={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }} variant={isAdding ? 'ghost' : 'default'} className={cn(isAdding ? 'text-slate-600' : 'bg-orange-500 hover:bg-orange-600')} size="sm">
+              {isAdding ? 'Cancelar' : 'Novo planejamento'}
+          </Button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {filteredGrid.length > 0 && !isDeleting && !isEditingMode && (
-            <>
-                <Button variant="outline" size="sm" onClick={handleExportExcel}>Exportar Excel</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsEditingMode(true)}>Editar orcamentos</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsDeleting(true)}>Excluir</Button>
-            </>
-        )}
-        {isEditingMode && (
-            <>
-                <Button size="sm" onClick={handleBatchSaveBudgets} disabled={Object.keys(localWeeklyBudgets).length === 0 || upsertWeeklyMutation.isPending} className="bg-orange-500 text-white hover:bg-orange-600">
-                    {upsertWeeklyMutation.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-                    Salvar orcamentos
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => { setIsEditingMode(false); setLocalWeeklyBudgets({}) }}>Cancelar</Button>
-            </>
-        )}
-        {isDeleting && (
-            <>
-                <Button size="sm" onClick={handleBatchDelete} disabled={selectedForDelete.size === 0 || deleteWeeklyMutation.isPending} className="bg-red-500 text-white hover:bg-red-600">
-                    {deleteWeeklyMutation.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-                    Excluir ({selectedForDelete.size})
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => { setSelectedForDelete(new Set()); setIsDeleting(false) }}>Cancelar</Button>
-            </>
-        )}
-        <Button onClick={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }} variant={isAdding ? 'ghost' : 'default'} className={cn(isAdding ? 'text-slate-600' : 'bg-orange-500 hover:bg-orange-600')} size="sm">
-            {isAdding ? 'Cancelar' : 'Novo planejamento'}
-        </Button>
-      </div>
-    </div>
-    {isAdding && <div className="flex flex-wrap items-end gap-4 rounded-xl border border-orange-100 bg-orange-50/60 p-4"><div className="flex flex-col space-y-1"><label className="px-1 text-xs font-bold uppercase text-slate-500">Grupo ou Produto</label><Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button variant="outline" role="combobox" aria-expanded={open} className="h-9 w-[350px] justify-between text-left font-normal truncate">{newPlan.ads_group_id ? adsGroups.find((group) => group.id === newPlan.ads_group_id)?.name || 'Grupo selecionado' : newPlan.product_sku ? catalog.find(item => item.product_sku === newPlan.product_sku)?.erp_name || newPlan.product_sku : 'Selecionar grupo ou SKU...'}</Button></PopoverTrigger><PopoverContent className="w-[350px] p-0" side="bottom" align="start" avoidCollisions={false}><Command><CommandInput placeholder="Buscar por nome ou SKU..." /><CommandList><CommandEmpty>Nenhum resultado encontrado.</CommandEmpty><CommandGroup heading="Grupos Comerciais">{adsGroups.map((group) => <CommandItem key={`group-${group.id}`} value={`group ${group.code} ${group.name}`} onSelect={() => { setNewPlan((prev) => ({ ...prev, ads_group_id: group.id, product_sku: '' })); setOpen(false) }}><Check className={cn('mr-2 h-4 w-4', newPlan.ads_group_id === group.id ? 'opacity-100' : 'opacity-0')} /><span className="font-medium truncate">{group.name}</span></CommandItem>)}</CommandGroup><CommandGroup heading="Produtos Individuais (SKUs)">{catalog.map((item) => <CommandItem key={`sku-${item.product_sku}`} value={`sku ${item.product_sku} ${item.erp_name}`} onSelect={() => { setNewPlan((prev) => ({ ...prev, ads_group_id: null, product_sku: item.product_sku })); setOpen(false) }}><Check className={cn('mr-2 h-4 w-4', newPlan.product_sku === item.product_sku ? 'opacity-100' : 'opacity-0')} /><div className="flex flex-col overflow-hidden"><span className="font-medium truncate">{item.erp_name}</span><span className="text-[10px] text-slate-500">{item.product_sku}</span></div></CommandItem>)}</CommandGroup></CommandList></Command></PopoverContent></Popover>{newPlan.ads_group_id && selectedGroupItems.length > 0 && <p className="px-1 text-[11px] text-slate-500">SKUs do grupo: {selectedGroupItems.map((item) => item.product_sku).join(', ')}</p>}</div><div className="flex flex-col space-y-1"><label className="px-1 text-xs font-bold uppercase text-slate-500">Marketplace</label><Select value={newPlan.marketplace ?? 'ML'} onValueChange={(value) => setNewPlan((prev) => ({ ...prev, marketplace: value, channel: value }))}><SelectTrigger className="h-9 w-[180px] bg-white"><SelectValue placeholder="Selecione o marketplace" /></SelectTrigger><SelectContent>{MARKETPLACE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div><div className="flex flex-col space-y-1"><label className="px-1 text-xs font-bold uppercase text-slate-500">Orcamento semanal (R$)</label><Input type="number" placeholder="Ex: 700" value={newPlan.weekly_budget || ''} onChange={(e) => setNewPlan((prev) => ({ ...prev, weekly_budget: parseFloat(e.target.value) || 0 }))} className="h-9 w-32" /></div><Button onClick={handleAddPlan} disabled={upsertWeeklyMutation.isPending || (!newPlan.ads_group_id && !newPlan.product_sku) || newPlan.weekly_budget <= 0} className="bg-emerald-600 hover:bg-emerald-700">{upsertWeeklyMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{isEditing ? 'Salvar' : 'Confirmar planejamento'}</Button>{(adsGroups.length === 0 && catalog.length === 0) && <p className="text-sm text-slate-500">Nenhum produto ou grupo encontrado no sistema.</p>}</div>}
-    <div className="overflow-x-auto rounded-xl border border-[#f0f0f0] bg-white">
-      <table className="w-full border-collapse">
-        <thead>
-          <tr className="bg-[#fafafa]">
-            <th className="px-6 py-4 text-left text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0] w-[35%]">Produto / SKU</th>
-            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Orcamento</th>
-            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Gasto</th>
-            <th className="px-4 py-4 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Uso</th>
-            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Ads</th>
-            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Total</th>
-            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">ACOS semana</th>
-            <th className="px-4 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">TACOS semana</th>
-            <th className="px-6 py-4 text-right text-[10px] font-bold uppercase tracking-[0.2em] text-[#999999] border-b border-[#f0f0f0]">Acoes</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {groupedProducts.flatMap((group) => {
-            const productBudgetUsage = group.weekly_budget > 0 ? (group.weekly_spent / group.weekly_budget) * 100 : 0
-            const isProductExpanded = expandedProductId === group.id
-            
-            const mainRow = (
-              <tr key={group.id} className="group hover:bg-[#fafafa] transition-colors">
-                <td className="px-6 py-4 border-b border-[#f0f0f0]">
-                  <button 
-                    type="button" 
-                    onClick={() => setExpandedProductId((prev) => prev === group.id ? null : group.id)} 
-                    className="flex w-full items-start gap-4 text-left"
+      {/* Adicionar Planejamento Form */}
+      {isAdding && (
+        <div className="flex flex-wrap items-end gap-4 border-b border-slate-200 bg-white p-4 animate-in fade-in zoom-in-95 duration-200">
+          <div className="flex flex-col space-y-1">
+            <label className="px-1 text-[10px] font-bold uppercase text-slate-500 tracking-widest">Tipo de Orçamento</label>
+            <div className="relative" ref={budgetTypeRef}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBudgetTypeOpen(!budgetTypeOpen)}
+                className="h-9 w-[180px] justify-between text-left font-normal truncate border-slate-200 text-slate-700 bg-white"
+              >
+                <span>{newPlan.ads_category === 'CAMPANHA' ? 'Campanha (GMV)' : 'Orçamento Diário'}</span>
+                <ChevronDown className="h-4 w-4 opacity-50" />
+              </Button>
+              {budgetTypeOpen && (
+                <div className="absolute top-[calc(100%+4px)] left-0 z-50 w-[180px] bg-white border border-slate-200 rounded-lg shadow-xl animate-in fade-in zoom-in-95 duration-100 p-1 flex flex-col gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewPlan((prev) => ({ ...prev, ads_category: 'DIARIO', ads_group_id: null, product_sku: '' }));
+                      setBudgetTypeOpen(false);
+                    }}
+                    className={cn(
+                      "w-full text-left px-2 py-1.5 text-xs font-semibold rounded-md transition-colors flex justify-between items-center",
+                      newPlan.ads_category === 'DIARIO' || !newPlan.ads_category
+                        ? "bg-slate-50 text-slate-900"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    )}
                   >
-                    <span className="mt-1 text-[#999999] group-hover:text-[#171717] transition-colors">
-                      {isProductExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                    </span>
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-xs font-bold text-[#171717] leading-tight group-hover:text-[#0a72ef] transition-colors">{group.product_name || 'Produto sem nome'}</span>
-                      <span className="text-[10px] font-medium text-[#999999] tracking-wider uppercase">
-                        {group.marketplaces.length} MKTPS | {group.member_skus.length > 1 ? group.member_skus.join(' / ') : group.product_sku}
-                      </span>
-                    </div>
+                    <span>Orçamento Diário</span>
+                    {(newPlan.ads_category === 'DIARIO' || !newPlan.ads_category) && <Check className="h-3.5 w-3.5 text-slate-700" />}
                   </button>
-                </td>
-                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
-                  <span className="text-xs font-bold text-[#666666] tracking-tight">{formatCurrency(group.weekly_budget)}</span>
-                </td>
-                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
-                  <span className="text-xs font-bold text-[#171717] tracking-tight">{formatCurrency(group.weekly_spent)}</span>
-                </td>
-                <td className="px-4 py-4 text-center border-b border-[#f0f0f0]">
-                  <span className={cn(
-                    'inline-flex px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight',
-                    productBudgetUsage >= 100 ? 'bg-rose-50 text-rose-600' : productBudgetUsage >= 85 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'
-                  )}>
-                    {formatPct(productBudgetUsage)}
-                  </span>
-                </td>
-                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
-                  <span className="text-xs font-bold text-[#171717] tracking-tighter">{group.total_orders_with_ads}</span>
-                </td>
-                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
-                  <span className="text-xs font-bold text-[#171717] tracking-tighter">{group.total_orders}</span>
-                </td>
-                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
-                  <div className="flex flex-col items-end gap-0.5">
-                    <span className="text-xs font-black text-[#0a72ef]">{formatOptionalPct(group.weekly_acos)}</span>
-                    <span className="text-[8px] font-bold uppercase text-[#999999] tracking-widest">ACOS</span>
-                  </div>
-                </td>
-                <td className="px-4 py-4 text-right border-b border-[#f0f0f0]">
-                  <div className="flex flex-col items-end gap-0.5">
-                    <span className="text-xs font-black text-[#de1d8d]">{formatOptionalPct(group.weekly_tacos)}</span>
-                    <span className="text-[8px] font-bold uppercase text-[#999999] tracking-widest">TACOS</span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-right border-b border-[#f0f0f0]">
-                   <span className={cn(
-                     "text-[9px] font-bold uppercase tracking-widest transition-all px-2 py-1 rounded",
-                     isProductExpanded ? "bg-[#171717] text-white" : "text-[#999999] group-hover:text-[#171717]"
-                   )}>
-                     {isProductExpanded ? 'FECHAR' : 'DETALHES'}
-                   </span>
-                </td>
-              </tr>
-            )
-
-            if (!isProductExpanded) return [mainRow]
-
-            const detailRow = (
-              <tr key={`${group.id}-details`} className="bg-[#fafafa]/50">
-                <td colSpan={9} className="px-6 py-4">
-                  <div className="overflow-hidden rounded-xl border border-[#f0f0f0] bg-white shadow-sm">
-                    <table className="w-full border-collapse">
-                      <thead>
-                        <tr className="bg-[#fafafa]/50 border-b border-[#f0f0f0]">
-                          <th className="px-4 py-3 text-left text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Marketplace</th>
-                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Orcamento</th>
-                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Gasto</th>
-                          <th className="px-4 py-3 text-center text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Uso</th>
-                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Ads</th>
-                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Total</th>
-                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">ACOS</th>
-                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">TACOS</th>
-                          <th className="px-4 py-3 text-right text-[9px] font-bold uppercase tracking-[0.2em] text-[#999999]">Acoes</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {group.marketplaces.map((row) => {
-                          const rowId = getRowId(row)
-                          const expanded = expandedMarketplaceIds.has(rowId)
-                          const rowBudgetUsage = row.weekly_budget > 0 ? (row.weekly_spent / row.weekly_budget) * 100 : 0
-                          
-                          const marketplaceRow = (
-                            <tr key={rowId} className="group hover:bg-[#fafafa] transition-colors border-b border-[#f0f0f0] last:border-0">
-                              <td className="px-4 py-3">
-                                <button type="button" onClick={() => toggleMarketplaceExpanded(rowId)} className="flex items-start gap-3 text-left">
-                                  <span className="mt-0.5 text-[#999999]">{expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}</span>
-                                  <div className="flex flex-col">
-                                    <span className="text-xs font-bold text-[#171717]">{formatMarketplaceLabel(row.marketplace ?? row.channel)}</span>
-                                    <span className="text-[9px] font-medium text-[#999999] uppercase tracking-tighter">Daily Execution</span>
-                                  </div>
-                                </button>
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                {isEditingMode ? (
-                                  <Input 
-                                    type="number" 
-                                    value={localWeeklyBudgets[rowId] ?? row.weekly_budget} 
-                                    onChange={(e) => setLocalWeeklyBudgets((prev) => ({ ...prev, [rowId]: parseFloat(e.target.value) || 0 }))} 
-                                    className="h-7 w-24 border-[#0a72ef]/20 text-right text-xs font-bold focus:ring-[#0a72ef]" 
-                                  />
-                                ) : (
-                                  <span className="text-xs font-bold text-[#666666]">{formatCurrency(row.weekly_budget)}</span>
-                                )}
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                <span className="text-xs font-bold text-[#171717]">{formatCurrency(row.weekly_spent)}</span>
-                              </td>
-                              <td className="px-4 py-3 text-center">
-                                <span className={cn(
-                                  'inline-flex px-1.5 py-0.5 rounded text-[9px] font-black',
-                                  rowBudgetUsage >= 100 ? 'bg-rose-50 text-rose-600' : 'bg-[#fafafa] text-[#666666]'
-                                )}>
-                                  {formatPct(rowBudgetUsage)}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-right text-xs font-bold text-[#171717]">{row.total_orders_with_ads}</td>
-                              <td className="px-4 py-3 text-right text-xs font-bold text-[#171717]">{row.total_orders}</td>
-                              <td className="px-4 py-3 text-right text-xs font-black text-[#0a72ef]">{getAcosDisplay(row.weekly_acos, row.weekly_spent, row.total_orders_with_ads)}</td>
-                              <td className="px-4 py-3 text-right text-xs font-black text-[#de1d8d]">{getAcosDisplay(row.weekly_tacos, row.weekly_spent, row.total_orders)}</td>
-                              <td className="px-4 py-3 text-right">
-                                {isDeleting ? (
-                                  <button type="button" onClick={() => toggleDeleteSelection(rowId)} className={cn('inline-flex h-5 w-5 items-center justify-center rounded border transition-colors', selectedForDelete.has(rowId) ? 'border-red-500 bg-red-500 text-white' : 'border-[#999999] bg-white')}><Check className="h-3 w-3" /></button>
-                                ) : (
-                                  <div className="flex justify-end gap-1">
-                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEditPlan(row)}><Pencil className="h-3 w-3 text-[#999999]" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => void handleSingleDelete(row)}><Trash2 className="h-3 w-3 text-[#ff5b4f]" /></Button>
-                                  </div>
-                                )}
-                              </td>
-                            </tr>
-                          )
-
-                          if (!expanded) return [marketplaceRow]
-
-                          const dailyRow = (
-                            <tr key={`${rowId}-daily`} className="bg-[#fafafa]/30">
-                              <td colSpan={9} className="px-4 py-3">
-                                <div className="rounded-lg border border-[#ebebeb] bg-white overflow-hidden">
-                                  <div className="grid grid-cols-[100px_1fr_1fr_1fr_1fr_1fr_1.5fr] gap-4 bg-[#fafafa] px-4 py-2 text-[9px] font-bold uppercase tracking-widest text-[#999999] border-b border-[#ebebeb]">
-                                    <div>Dia</div>
-                                    <div className="text-right">Gasto</div>
-                                    <div className="text-right">Ads</div>
-                                    <div className="text-right">Total</div>
-                                    <div className="text-right">ACOS</div>
-                                    <div className="text-right">TACOS</div>
-                                    <div className="text-right">Orcamento</div>
-                                  </div>
-                                  <div className="divide-y divide-[#f5f5f5]">
-                                    {row.days.map((day, dIdx) => renderExpandedDay(row, day, dIdx))}
-                                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewPlan((prev) => ({ ...prev, ads_category: 'CAMPANHA', ads_group_id: null, product_sku: '' }));
+                      setBudgetTypeOpen(false);
+                    }}
+                    className={cn(
+                      "w-full text-left px-2 py-1.5 text-xs font-semibold rounded-md transition-colors flex justify-between items-center",
+                      newPlan.ads_category === 'CAMPANHA'
+                        ? "bg-slate-50 text-slate-900"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    )}
+                  >
+                    <span>Campanha (GMV)</span>
+                    {newPlan.ads_category === 'CAMPANHA' && <Check className="h-3.5 w-3.5 text-slate-700" />}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-col space-y-1">
+            <label className="px-1 text-[10px] font-bold uppercase text-slate-500 tracking-widest">Produto / Grupo</label>
+            <div className="relative" ref={dropdownRef}>
+              <Button
+                variant="outline"
+                role="combobox"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="h-9 w-[350px] justify-between text-left font-normal truncate border-slate-200 text-slate-700"
+              >
+                {newPlan.ads_category === 'CAMPANHA' && (newGroupSkus.length > 0 || newGroupIds.length > 0)
+                  ? `${newGroupSkus.length + newGroupIds.length} item(s) selecionado(s)`
+                  : newPlan.ads_group_id
+                  ? combinedGroups.find((group) => group.id === newPlan.ads_group_id)?.name || 'Grupo selecionado'
+                  : newPlan.product_sku
+                  ? catalog.find(item => item.product_sku === newPlan.product_sku)?.erp_name || newPlan.product_sku
+                  : 'Buscar SKU ou Produto...'}
+              </Button>
+              {open && (
+                <div className="absolute top-[calc(100%+4px)] left-0 z-50 w-[350px] bg-white border border-slate-200 rounded-lg shadow-xl animate-in fade-in zoom-in-95 duration-100 p-0 overflow-hidden">
+                  <Command>
+                    <CommandInput placeholder="Buscar por nome ou SKU..." />
+                    <CommandList className="max-h-[300px] overflow-y-auto">
+                      <CommandEmpty>Nenhum resultado encontrado.</CommandEmpty>
+                      {newPlan.ads_category === 'CAMPANHA' ? (
+                        <>
+                          <CommandGroup heading="Campanhas Ads Existentes">
+                            {combinedGroups.map((group) => (
+                              <CommandItem
+                                key={`group-${group.id}`}
+                                value={`group ${group.code || ''} ${group.name}`}
+                                onSelect={() => {
+                                  if (newGroupIds.includes(group.id)) {
+                                    setNewGroupIds(newGroupIds.filter(id => id !== group.id));
+                                  } else {
+                                    setNewGroupIds([...newGroupIds, group.id]);
+                                  }
+                                  setNewPlan((prev) => ({ ...prev, ads_group_id: null, product_sku: '' }));
+                                }}
+                              >
+                                <Check className={cn('mr-2 h-4 w-4', newGroupIds.includes(group.id) ? 'opacity-100' : 'opacity-0')} />
+                                <span className="font-medium truncate">{group.name}</span>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                          <CommandGroup heading="Grupos Comerciais (Auto-preencher SKUs)">
+                            {groupedProducts.map((group) => (
+                              <CommandItem
+                                key={`prodgroup-${group.id}`}
+                                value={`prodgroup ${group.code || ''} ${group.name}`}
+                                onSelect={() => {
+                                  const skus = catalog.filter(c => c.product_group_id === group.id).map(c => c.product_sku);
+                                  setNewGroupSkus(Array.from(new Set([...newGroupSkus, ...skus])));
+                                  if (!newGroupName) setNewGroupName(group.name);
+                                }}
+                              >
+                                <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                                <span className="font-medium truncate">{group.name}</span>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                          <CommandGroup heading="Produtos Individuais (Selecionar vários)">
+                            {catalog.filter(item => !item.is_hidden).map((item) => (
+                              <CommandItem
+                                key={`sku-multi-${item.product_sku}`}
+                                value={`sku ${item.product_sku} ${item.erp_name}`}
+                                onSelect={() => {
+                                  if (newGroupSkus.includes(item.product_sku)) {
+                                    setNewGroupSkus(newGroupSkus.filter(s => s !== item.product_sku));
+                                  } else {
+                                    setNewGroupSkus([...newGroupSkus, item.product_sku]);
+                                  }
+                                  setNewPlan((prev) => ({ ...prev, ads_group_id: null, product_sku: '' }));
+                                }}
+                              >
+                                <Check className={cn('mr-2 h-4 w-4', newGroupSkus.includes(item.product_sku) ? 'opacity-100' : 'opacity-0')} />
+                                <div className="flex flex-col overflow-hidden">
+                                  <span className="font-medium truncate">{item.erp_name}</span>
+                                  <span className="text-[10px] text-slate-500">{item.product_sku}</span>
                                 </div>
-                              </td>
-                            </tr>
-                          )
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </>
+                      ) : (
+                        <>
+                          <CommandGroup heading="Campanhas Ads Existentes">
+                            {combinedGroups.map((group) => (
+                              <CommandItem
+                                key={`group-single-${group.id}`}
+                                value={`group ${group.code || ''} ${group.name}`}
+                                onSelect={() => {
+                                  setNewPlan((prev) => ({ ...prev, ads_group_id: group.id, product_sku: '' }));
+                                  setNewGroupSkus([]);
+                                  setOpen(false);
+                                }}
+                              >
+                                <Check className={cn('mr-2 h-4 w-4', newPlan.ads_group_id === group.id ? 'opacity-100' : 'opacity-0')} />
+                                <span className="font-medium truncate">{group.name}</span>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                          <CommandGroup heading="Grupos Comerciais (Auto-preencher Campanha)">
+                            {groupedProducts.map((group) => (
+                              <CommandItem
+                                key={`prodgroup-single-${group.id}`}
+                                value={`prodgroup ${group.code || ''} ${group.name}`}
+                                onSelect={() => {
+                                  const skus = catalog.filter(c => c.product_group_id === group.id).map(c => c.product_sku);
+                                  setNewGroupSkus(Array.from(new Set([...newGroupSkus, ...skus])));
+                                  setNewGroupName(group.name);
+                                  setNewPlan((prev) => ({ ...prev, ads_category: 'CAMPANHA', ads_group_id: null, product_sku: '' }));
+                                }}
+                              >
+                                <Plus className="mr-2 h-4 w-4 text-emerald-500" />
+                                <span className="font-medium truncate">{group.name}</span>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                          <CommandGroup heading="Produtos Individuais (SKUs)">
+                            {catalog.filter(item => !item.is_hidden).map((item) => (
+                            <CommandItem
+                              key={`sku-${item.product_sku}`}
+                              value={`sku ${item.product_sku} ${item.erp_name}`}
+                              onSelect={() => {
+                                setNewPlan((prev) => ({ ...prev, ads_group_id: null, product_sku: item.product_sku }));
+                                setNewGroupSkus([]);
+                                setOpen(false);
+                              }}
+                            >
+                              <Check className={cn('mr-2 h-4 w-4', newPlan.product_sku === item.product_sku ? 'opacity-100' : 'opacity-0')} />
+                              <div className="flex flex-col overflow-hidden">
+                                <span className="font-medium truncate">{item.erp_name}</span>
+                                <span className="text-[10px] text-slate-500">{item.product_sku}</span>
+                              </div>
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                        </>
+                      )}
+                    </CommandList>
+                  </Command>
+                </div>
+              )}
+            </div>
+            {newPlan.ads_group_id && selectedGroupItems.length > 0 && (
+              <p className="px-1 text-[11px] text-slate-500">SKUs da campanha: {selectedGroupItems.map((item) => item.product_sku).join(', ')}</p>
+            )}
+          </div>
+          <Button onClick={handleAddPlanClick} disabled={upsertDailyMutation.isPending || (newPlan.ads_category === 'CAMPANHA' ? (newGroupIds.length === 0 && newGroupSkus.length === 0) : (!newPlan.product_sku && !newPlan.ads_group_id))} className="bg-[#009b5a] hover:bg-[#00804b] text-white font-semibold h-9 px-6 transition-colors shadow-sm">
+            {upsertDailyMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Adicionar Produto à Mesa
+          </Button>
+          {(adsGroups.length === 0 && catalog.length === 0) && <p className="text-sm text-slate-500">Nenhum produto ou grupo encontrado no sistema.</p>}
+        </div>
+      )}
 
-                          return [marketplaceRow, dailyRow]
-                        })}
-                      </tbody>
-                    </table>
+      {/* Conteúdo da Tabela ou Estado Vazio */}
+      {groupedProducts.length > 0 ? (
+        <>
+          <div className="grid grid-cols-12 gap-4 p-4 bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+              <div className="col-span-3">Produto</div>
+              <div className="col-span-1 text-right">Orçamento</div>
+              <div className="col-span-1 text-right">Gasto</div>
+              <div className="col-span-1 text-right">Uso</div>
+              <div className="col-span-1 text-right">Ads</div>
+              <div className="col-span-1 text-right">Total</div>
+              <div className="col-span-2 text-right">ACOS semana</div>
+              <div className="col-span-2 text-right">TACOS semana</div>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+              {groupedProducts.map(group => {
+                  const productBudgetUsage = group.weekly_budget > 0 ? (group.weekly_spent / group.weekly_budget) * 100 : 0
+                  const isExpanded = expandedProducts.has(group.id)
+                  return (
+                      <div key={group.id} className="flex flex-col">
+                          <div 
+                              className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-slate-50 cursor-pointer transition-colors"
+                              onClick={() => toggleProduct(group.id)}
+                          >
+                              <div className="col-span-3 flex items-center gap-3 truncate">
+                                  <div className="text-slate-400 shrink-0">
+                                      {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                                  </div>
+                                  <div className="truncate">
+                                      <div className="text-sm font-bold text-slate-900 truncate">{group.product_name}</div>
+                                      <div className="text-[10px] text-slate-500 font-medium tracking-wide mt-0.5">
+                                          {group.marketplaces.length} MKTPS | {group.member_skus.length > 0 ? group.member_skus.map(sku => catalog.find(c => c.product_sku === sku)?.erp_name || sku).join(' / ') : group.product_sku}
+                                      </div>
+                                  </div>
+                              </div>
+                              <div className="col-span-1 text-right text-sm font-bold text-slate-600">
+                                  {formatCurrency(group.weekly_budget)}
+                              </div>
+                              <div className="col-span-1 text-right text-sm font-bold text-slate-900">
+                                  {formatCurrency(group.weekly_spent)}
+                              </div>
+                              <div className="col-span-1 text-right">
+                                  <span className={cn(
+                                      'inline-flex px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight',
+                                      productBudgetUsage >= 100 ? 'bg-rose-50 text-rose-600' : 'bg-[#fafafa] text-[#666666]'
+                                  )}>
+                                      {formatPct(productBudgetUsage)}
+                                  </span>
+                              </div>
+                              <div className="col-span-1 text-right text-sm font-bold text-slate-600">
+                                  {group.total_orders_with_ads}
+                              </div>
+                              <div className="col-span-1 text-right text-sm font-bold text-slate-600">
+                                  {group.total_orders}
+                              </div>
+                              <div className="col-span-2 flex justify-end items-center gap-2">
+                                  <div className="text-right text-sm font-bold text-blue-600">
+                                      {formatOptionalPct(group.weekly_acos)}
+                                  </div>
+                              </div>
+                              <div className="col-span-2 flex justify-end items-center gap-2">
+                                  <div className="text-right text-sm font-bold text-emerald-600">
+                                      {formatOptionalPct(group.weekly_tacos)}
+                                  </div>
+                                  <div className="ml-2 flex gap-1">
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-slate-200 transition-opacity" onClick={(e) => { e.stopPropagation(); handleEditPlan(group.marketplaces[0]); }}><Pencil className="h-3 w-3 text-slate-500" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-red-100 transition-opacity" onClick={(e) => { e.stopPropagation(); void handleSingleDelete(group.marketplaces[0]); }}><Trash2 className="h-3 w-3 text-red-500" /></Button>
+                                  </div>
+                              </div>
+                          </div>
+
+                          {isExpanded && (
+                              <div className="bg-slate-50/50 border-t border-slate-100 p-4 pl-12 space-y-4">
+                                  {/* Horizontal Tabs for Marketplaces */}
+                                  <div className="flex flex-wrap items-center gap-2">
+                                      {group.marketplaces.map((m: any) => {
+                                          const mktId = m.marketplace ?? m.channel;
+                                          const isActive = activeMarketplaces[group.id] === mktId || (group.marketplaces[0] === m && !activeMarketplaces[group.id]);
+                                          
+                                          return (
+                                              <button 
+                                                  key={mktId}
+                                                  onClick={(e) => { e.stopPropagation(); selectMarketplace(group.id, mktId); }}
+                                                  className={cn(
+                                                      "flex items-center gap-2 px-4 py-2 rounded-lg border text-xs font-bold transition-all",
+                                                      isActive 
+                                                          ? "bg-white border-blue-200 text-blue-700 shadow-sm" 
+                                                          : "bg-transparent border-slate-200 text-slate-500 hover:bg-white hover:border-slate-300"
+                                                  )}
+                                              >
+                                                  <Store className="h-4 w-4" />
+                                                  {formatMarketplaceLabel(mktId)}
+                                              </button>
+                                          )
+                                      })}
+                                      
+                                      <div className="relative">
+                                          <button 
+                                              className="flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-slate-300 text-slate-500 text-xs font-bold uppercase tracking-widest hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-all"
+                                              onClick={(e) => { e.stopPropagation(); setAddingMktGroupId(addingMktGroupId === group.id ? null : group.id); }}
+                                          >
+                                              <Plus className="h-4 w-4" /> Add Marketplace
+                                          </button>
+                                          
+                                          {addingMktGroupId === group.id && (
+                                              <div 
+                                                  className="absolute top-full left-0 mt-2 w-[200px] bg-white border border-slate-200 rounded-lg shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-100"
+                                                  onClick={(e) => e.stopPropagation()}
+                                              >
+                                                  <div className="flex flex-col gap-1">
+                                                      <div className="px-2 py-1.5 text-[10px] font-bold uppercase text-slate-400 tracking-widest mb-1 flex justify-between items-center">
+                                                          Escolher MKT 
+                                                          <button className="hover:text-slate-700" onClick={() => setAddingMktGroupId(null)}>✕</button>
+                                                      </div>
+                                                      {MARKETPLACE_OPTIONS.filter(mkt => !group.marketplaces.some((m: any) => (m.marketplace ?? m.channel) === mkt.value)).map((mkt) => (
+                                                          <button 
+                                                              key={mkt.value} 
+                                                              onClick={() => { 
+                                                                  void handleAddMarketplaceToGroup(group, mkt.value);
+                                                                  setAddingMktGroupId(null);
+                                                              }}
+                                                              className="text-left px-2 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-600 rounded-md transition-colors"
+                                                          >
+                                                              {mkt.label}
+                                                          </button>
+                                                      ))}
+                                                  </div>
+                                              </div>
+                                          )}
+                                      </div>
+                                  </div>
+
+                                  {/* Daily Execution Grid */}
+                                  {group.marketplaces.map((m: any) => {
+                                      const mktId = m.marketplace ?? m.channel;
+                                      const isActive = activeMarketplaces[group.id] === mktId || (group.marketplaces[0] === m && !activeMarketplaces[group.id]);
+                                      
+                                      if (!isActive) return null;
+
+                                      return (
+                                          <div key={mktId} className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-200">
+                                              {/* MARKETPLACE METRICS */}
+                                              <div className="flex items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100">
+                                                  <div className="grid grid-cols-6 gap-6 w-full">
+                                                      <div>
+                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Orçamento</div>
+                                                          <div className="text-sm font-bold text-slate-700">{formatCurrency(m.weekly_budget)}</div>
+                                                      </div>
+                                                      <div>
+                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Gasto</div>
+                                                          <div className="text-sm font-bold text-slate-700">{formatCurrency(m.weekly_spent)}</div>
+                                                      </div>
+                                                      <div>
+                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Ads (Peds)</div>
+                                                          <div className="text-sm font-bold text-slate-700">{m.total_orders_with_ads || 0}</div>
+                                                      </div>
+                                                      <div>
+                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Total (Peds)</div>
+                                                          <div className="text-sm font-bold text-slate-700">{m.total_orders || 0}</div>
+                                                      </div>
+                                                      <div>
+                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">ACOS</div>
+                                                          <div className="text-sm font-bold text-blue-600">{(m.weekly_acos && m.weekly_acos > 0) ? formatPct(m.weekly_acos) : '--'}</div>
+                                                      </div>
+                                                      <div>
+                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">TACOS</div>
+                                                          <div className="text-sm font-bold text-emerald-600">{(m.weekly_tacos && m.weekly_tacos > 0) ? formatPct(m.weekly_tacos) : '--'}</div>
+                                                      </div>
+                                                  </div>
+                                              </div>
+
+                                              <div className="grid grid-cols-7 gap-2">
+                                                  {m.days.map((day: any, i: number) => {
+                                                      const key = getDailyKey(m, day.date)
+                                                      const displaySpent = localSpent[key] !== undefined ? localSpent[key] : day.spent
+                                                      const displayOrders = localOrdersWithAds[key] !== undefined ? localOrdersWithAds[key] : day.orders_with_ads
+                                                      const isChanged = localSpent[key] !== undefined || localOrdersWithAds[key] !== undefined
+                                                      const displayBudget = localDailyBudgets[key] !== undefined ? localDailyBudgets[key] : day.budget
+                                                      const isOverBudget = displaySpent > displayBudget
+                                                      const displayAcos = getAcosDisplay(day.acos, displaySpent, displayOrders)
+                                                      const displayTacos = getAcosDisplay(day.tacos, displaySpent, day.total_orders)
+
+                                                      return (
+                                                          <div key={day.date} className={cn("p-2 border rounded space-y-2 flex flex-col", isOverBudget ? 'border-rose-200 bg-rose-50/30' : 'border-slate-100 bg-slate-50')}>
+                                                              <div className="text-center text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 pb-1 flex justify-between px-1">
+                                                                  <span>{DAYS_SHORT[i]}</span>
+                                                                  <span className="text-slate-400">{formatDateLabel(day.date)}</span>
+                                                              </div>
+                                                              
+                                                              <div className="grid grid-cols-2 gap-1.5 mb-1.5">
+                                                                  <div>
+                                                                      <label className="text-[8px] font-bold uppercase text-slate-400 block mb-0.5">Orç</label>
+                                                                      <input 
+                                                                          type="number" step="0.01" 
+                                                                          value={displayBudget ?? ''} 
+                                                                          onChange={(e) => setLocalDailyBudgets((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseFloat(e.target.value) }))} 
+                                                                          onBlur={() => saveDailyExecution(m, day.date)} 
+                                                                          className="w-full h-7 rounded border border-slate-200 text-[10px] px-1 text-right font-bold text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 bg-white" 
+                                                                      />
+                                                                  </div>
+                                                                  <div>
+                                                                      <label className="text-[8px] font-bold uppercase text-slate-400 block mb-0.5">Gasto</label>
+                                                                      <input 
+                                                                          type="number" step="0.01" 
+                                                                          value={displaySpent ?? ''} 
+                                                                          onChange={(e) => setLocalSpent((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseFloat(e.target.value) }))} 
+                                                                          onBlur={() => saveDailyExecution(m, day.date)} 
+                                                                          className={cn("w-full h-7 rounded border text-[10px] px-1 text-right font-bold outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500", isOverBudget ? 'border-rose-300 bg-rose-50 text-rose-700' : isChanged ? 'border-orange-300 bg-orange-50 text-orange-700' : 'border-slate-200 bg-white text-slate-700')} 
+                                                                      />
+                                                                  </div>
+                                                              </div>
+                                                              <div>
+                                                                  <label className="text-[8px] font-bold uppercase text-slate-400 block mb-0.5">Ads (Peds)</label>
+                                                                  <input 
+                                                                      type="number" 
+                                                                      value={displayOrders ?? ''} 
+                                                                      onChange={(e) => setLocalOrdersWithAds((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseInt(e.target.value) }))} 
+                                                                      onBlur={() => saveDailyExecution(m, day.date)} 
+                                                                      className="w-full h-7 rounded border border-slate-200 text-[10px] px-1 text-right font-bold text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 bg-white" 
+                                                                  />
+                                                              </div>
+
+                                                              <div className="pt-2 mt-auto border-t border-slate-100 space-y-1">
+                                                                  <div className="flex justify-between items-center">
+                                                                      <span className="text-[8px] font-bold text-slate-400 uppercase">TOT (Peds)</span>
+                                                                      <span className="text-[10px] font-bold text-slate-600">{day.total_orders}</span>
+                                                                  </div>
+                                                                  <div className="flex justify-between items-center">
+                                                                      <span className="text-[8px] font-bold text-slate-400 uppercase">ACOS</span>
+                                                                      <span className="text-[10px] font-bold text-blue-600">{displayAcos}</span>
+                                                                  </div>
+                                                                  <div className="flex justify-between items-center">
+                                                                      <span className="text-[8px] font-bold text-slate-400 uppercase">TACOS</span>
+                                                                      <span className="text-[10px] font-bold text-emerald-600">{displayTacos}</span>
+                                                                  </div>
+                                                              </div>
+                                                          </div>
+                                                      )
+                                                  })}
+                                              </div>
+                                          </div>
+                                      )
+                                  })}
+                              </div>
+                          )}
+                      </div>
+                  )
+              })}
+          </div>
+
+          {/* Totais do Rodapé */}
+          <div className="bg-slate-900 border-t border-slate-800 p-4">
+              <div className="grid grid-cols-12 gap-4 items-center">
+                  <div className="col-span-3 text-[10px] font-black uppercase tracking-[0.3em] text-white">
+                      Totais da Semana
                   </div>
-                </td>
-              </tr>
-            )
-
-            return [mainRow, detailRow]
-          })}
-        </tbody>
-        <tfoot>
-          <tr className="bg-[#171717] border-t border-[#171717]">
-            <td className="px-6 py-5 text-[10px] font-black uppercase tracking-[0.3em] text-white">Totais da Semana</td>
-            <td className="px-4 py-5 text-right text-xs font-black text-white/70">{formatCurrency(weeklyTotals.budget)}</td>
-            <td className="px-4 py-5 text-right text-xs font-black text-white">{formatCurrency(weeklyTotals.spent)}</td>
-            <td className="px-4 py-5 text-center">
-              <span className={cn(
-                "inline-flex px-2 py-0.5 rounded text-[10px] font-black tracking-tighter",
-                (weeklyTotals.spent / weeklyTotals.budget) >= 1 ? "bg-rose-500 text-white" : "bg-white text-[#171717]"
-              )}>
-                {formatPct(weeklyTotals.budget > 0 ? (weeklyTotals.spent / weeklyTotals.budget) * 100 : 0)}
-              </span>
-            </td>
-            <td className="px-4 py-5 text-right text-xs font-black text-white">{weeklyTotals.ordersWithAds}</td>
-            <td className="px-4 py-5 text-right text-xs font-black text-white">{weeklyTotals.totalOrders}</td>
-            <td className="px-4 py-5 text-right text-xs font-black text-[#60a5fa]">{formatOptionalPct(weeklyTotals.acos)}</td>
-            <td className="px-4 py-5 text-right text-xs font-black text-[#f472b6]">{formatOptionalPct(weeklyTotals.tacos)}</td>
-            <td className="px-6 py-5"></td>
-          </tr>
-        </tfoot>
-
-      </table>
+                  <div className="col-span-1 text-right text-xs font-black text-white/70">
+                      {formatCurrency(weeklyTotals.budget)}
+                  </div>
+                  <div className="col-span-1 text-right text-xs font-black text-white">
+                      {formatCurrency(weeklyTotals.spent)}
+                  </div>
+                  <div className="col-span-1 text-right text-xs font-black text-white">
+                      {formatPct(weeklyTotals.budget > 0 ? (weeklyTotals.spent / weeklyTotals.budget) * 100 : 0)}
+                  </div>
+                  <div className="col-span-1 text-right text-xs font-black text-white">
+                      {weeklyTotals.ordersWithAds}
+                  </div>
+                  <div className="col-span-1 text-right text-xs font-black text-white">
+                      {weeklyTotals.totalOrders}
+                  </div>
+                  <div className="col-span-2 text-right text-xs font-black text-blue-400">
+                      {formatOptionalPct(weeklyTotals.acos)}
+                  </div>
+                  <div className="col-span-2 text-right text-xs font-black text-emerald-400">
+                      {formatOptionalPct(weeklyTotals.tacos)}
+                  </div>
+              </div>
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col items-center justify-center bg-slate-50/30 p-12 text-center text-slate-500">
+          <Calendar className="mb-3 h-8 w-8 text-slate-300" />
+          <p className="font-semibold text-slate-600">Nenhum planejamento semanal</p>
+          <p className="mt-1 max-w-sm text-sm">Adicione um novo planejamento para que os produtos apareçam na mesa principal da semana.</p>
+        </div>
+      )}
     </div>
-    {groupedProducts.length === 0 && <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 p-12 text-center text-slate-500"><Calendar className="mb-3 h-8 w-8 text-slate-300" /><p className="font-semibold text-slate-600">Nenhum planejamento semanal</p><p className="mt-1 max-w-sm text-sm">Adicione um novo planejamento para que os produtos aparecam na mesa principal da semana.</p></div>}
   </div>
 }

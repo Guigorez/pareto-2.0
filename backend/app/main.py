@@ -156,6 +156,7 @@ from app.modules.search.router import router as search_router
 from app.modules.tasks.router import router as tasks_router
 
 from app.modules.cron.router import router as cron_router
+from app.modules.mercado_livre.router import router as mercado_livre_router
 
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
 app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])
@@ -187,6 +188,7 @@ app.include_router(ads_router, prefix=f"{settings.API_V1_STR}/ads", tags=["ADS /
 app.include_router(repurchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Repurchase suggestions"])
 app.include_router(cron_router, prefix=f"{settings.API_V1_STR}/cron", tags=["Cron Jobs"])
 app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory Analytics"])
+app.include_router(mercado_livre_router, prefix=f"{settings.API_V1_STR}/ml", tags=["Mercado Livre"])
 
 # Force reload to apply router changes
 @app.get("/")

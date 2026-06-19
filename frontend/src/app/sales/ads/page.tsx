@@ -69,66 +69,60 @@ export default function AdsPage() {
     }
 
     return (
-        <div className="min-h-screen bg-white font-sans text-[#171717] selection:bg-[#f2f2f2]">
-            <main className="mx-auto max-w-[1400px] px-6 py-12 space-y-12">
-                {/* Header Section */}
-                <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-4">
-                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#fafafa] shadow-[0_0_0_1px_rgba(0,0,0,0.08)] text-[10px] font-bold uppercase tracking-[0.2em] text-[#666666]">
-                                <Zap className="h-3 w-3 text-[#0a72ef]" />
-                                Operational Protagonist
-                            </div>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 rounded-full text-[10px] font-bold uppercase tracking-widest text-[#999999] hover:bg-[#fafafa]"
-                                onClick={() => {
-                                    void refetchSnapshots()
-                                    void refetchSafety()
-                                }}
-                                disabled={isRefreshing}
-                            >
-                                {isRefreshing ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <RefreshCcw className="mr-2 h-3 w-3" />}
-                                Sync Data
-                            </Button>
+        <div className="space-y-12 max-w-[1400px] mx-auto">
+            {/* Header Section */}
+            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+                <div className="space-y-4">
+                    <div className="flex items-center gap-4">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#fafafa] shadow-[0_0_0_1px_rgba(0,0,0,0.08)] text-[10px] font-bold uppercase tracking-[0.2em] text-[#666666]">
+                            <Zap className="h-3 w-3 text-[#0a72ef]" />
+                            Operational Protagonist
                         </div>
-                        <h1 className="text-5xl font-semibold tracking-tighter text-[#171717] lg:text-6xl">
-                            Mesa Semanal ADS.
-                        </h1>
-                        <p className="max-w-[600px] text-lg text-[#666666] leading-relaxed">
-                            O centro de comando da sua operação. Planeje a semana e execute o dia em uma única grade de alta performance.
-                        </p>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 rounded-full text-[10px] font-bold uppercase tracking-widest text-[#999999] hover:bg-[#fafafa]"
+                            onClick={() => {
+                                void refetchSnapshots()
+                                void refetchSafety()
+                            }}
+                            disabled={isRefreshing}
+                        >
+                            {isRefreshing ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <RefreshCcw className="mr-2 h-3 w-3" />}
+                            Sync Data
+                        </Button>
                     </div>
+                    <h1 className="text-5xl font-semibold tracking-tighter text-[#171717] lg:text-6xl">
+                        Mesa Semanal ADS.
+                    </h1>
+                    <p className="max-w-[600px] text-lg text-[#666666] leading-relaxed">
+                        O centro de comando da sua operação. Planeje a semana e execute o dia em uma única grade de alta performance.
+                    </p>
+                </div>
 
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                        {[
-                            { label: 'TACOS', value: formatPct(summary.tacos), icon: BarChart3, color: 'text-[#0a72ef]' },
-                            { label: 'SPEND', value: formatCurrency(summary.spent), icon: DollarSign, color: 'text-[#171717]' },
-                            { label: 'REVENUE', value: formatCurrency(summary.revenue), icon: TrendingUp, color: 'text-[#de1d8d]' },
-                            { label: 'BUDGET', value: formatPct(summary.budget > 0 ? (summary.spent / summary.budget) * 100 : 0), icon: Target, color: 'text-[#666666]' },
-                        ].map((m) => (
-                            <div key={m.label} className="rounded-xl bg-white p-4 shadow-[0_0_0_1px_rgba(0,0,0,0.08)] space-y-1">
-                                <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest text-[#999999]">
-                                    <m.icon className="h-3 w-3" />
-                                    {m.label}
-                                </div>
-                                <div className={`text-lg font-bold tracking-tight ${m.color}`}>
-                                    {m.value}
-                                </div>
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    {[
+                        { label: 'TACOS', value: formatPct(summary.tacos), icon: BarChart3, color: 'text-[#0a72ef]' },
+                        { label: 'SPEND', value: formatCurrency(summary.spent), icon: DollarSign, color: 'text-[#171717]' },
+                        { label: 'REVENUE', value: formatCurrency(summary.revenue), icon: TrendingUp, color: 'text-[#de1d8d]' },
+                        { label: 'BUDGET', value: formatPct(summary.budget > 0 ? (summary.spent / summary.budget) * 100 : 0), icon: Target, color: 'text-[#666666]' },
+                    ].map((m) => (
+                        <div key={m.label} className="rounded-xl bg-white p-4 shadow-[0_0_0_1px_rgba(0,0,0,0.08)] space-y-1">
+                            <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest text-[#999999]">
+                                <m.icon className="h-3 w-3" />
+                                {m.label}
                             </div>
-                        ))}
-                    </div>
+                            <div className={`text-lg font-bold tracking-tight ${m.color}`}>
+                                {m.value}
+                            </div>
+                        </div>
+                    ))}
                 </div>
+            </div>
 
-                {/* THE PROTAGONIST: THE TABLE */}
-                <div className="rounded-[24px] bg-white p-2 shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_24px_48px_-12px_rgba(0,0,0,0.08)]">
-                    <div className="overflow-hidden rounded-[18px]">
-                        <AdsWeeklyPlanner />
-                    </div>
-                </div>
+            {/* THE PROTAGONIST: THE TABLE */}
+            <AdsWeeklyPlanner />
 
-            </main>
         </div>
     )
 }

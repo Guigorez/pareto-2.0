@@ -12,6 +12,7 @@ export interface AdSpendEntry {
     orders_with_ads?: number | null
     total_orders?: number | null
     marketplace?: string
+    ads_category?: string
 }
 
 export interface AdsDashboardKPIs {
@@ -65,6 +66,7 @@ export interface AdSpendWeeklyGrid {
     total_orders_with_ads: number
     total_orders: number
     days: AdSpendDailyGrid[]
+    ads_category?: string
 }
 
 export interface AdSpendWeeklyCreate {
@@ -73,9 +75,10 @@ export interface AdSpendWeeklyCreate {
     channel: string
     marketplace?: string | null
     week_start_date: string
-    weekly_budget: number
+    weekly_budget?: number
     orders_with_ads?: number
     total_orders?: number
+    ads_category?: string
 }
 
 export interface AdsDailySnapshot {
@@ -502,6 +505,19 @@ export function useDeleteAdsWeekly() {
             queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
             queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
             queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
+        },
+    })
+}
+
+export function useDeleteAdsGroup() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (groupId: number) => {
+            await api.delete(`/ads/groups/${groupId}`)
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['ads-groups'] })
         },
     })
 }

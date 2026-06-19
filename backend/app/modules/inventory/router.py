@@ -158,6 +158,19 @@ def delete_product_group_item(
         raise HTTPException(status_code=404, detail="Item do grupo nao encontrado")
     return {"ok": True}
 
+
+@router.delete("/product-groups/{group_id}")
+def delete_product_group(
+    request: Request,
+    group_id: int,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    deleted = AdsGroupService.delete_group(session, company_id, group_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Grupo (campanha) nao encontrado")
+    return {"ok": True}
+
 @router.get("/analytics", response_model=InventoryAnalytics)
 def get_inventory_analytics(request: Request, session: Session = Depends(get_tenant_db_sync)):
     """

@@ -245,6 +245,7 @@ class AdSpendCreate(BaseModel):
     orders_with_ads: Optional[int] = None
     total_orders: Optional[int] = None
     marketplace: Optional[str] = None
+    ads_category: str = "DIARIO"
 
 
 class AdSpendWeeklyCreate(BaseModel):
@@ -253,7 +254,7 @@ class AdSpendWeeklyCreate(BaseModel):
     channel: str
     marketplace: Optional[str] = None
     week_start_date: Union[date, str]  # Should be a Monday
-    weekly_budget: float
+    ads_category: str = "DIARIO"
     orders_with_ads: Optional[int] = None  # Optional: if provided, applied to each day
     total_orders: Optional[int] = None
 
@@ -276,6 +277,7 @@ class AdSpendWeeklyGrid(BaseModel):
     product_name: Optional[str] = None
     channel: str
     marketplace: Optional[str] = None
+    ads_category: str = "DIARIO"
     week_start_date: date
     weekly_budget: float
     weekly_spent: float
