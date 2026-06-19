@@ -78,6 +78,19 @@ def update_ads_group(
         raise HTTPException(status_code=404, detail=str(exc))
 
 
+
+@router.delete("/groups/{group_id}")
+def delete_ads_group(
+    request: Request,
+    group_id: int,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    deleted = AdsGroupService.delete_group(session, company_id, group_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Grupo ADS não encontrado")
+    return {"ok": True}
+
 @router.get("/groups/{group_id}/items", response_model=List[AdsProductGroupItemResponse])
 def list_ads_group_items(
     request: Request,
