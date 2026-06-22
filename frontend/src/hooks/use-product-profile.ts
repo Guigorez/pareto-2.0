@@ -66,6 +66,7 @@ export function useProductProfileCatalog(search?: string, includeHidden: boolean
 
     return useQuery({
         queryKey: ['product-profile-catalog', search, includeHidden],
+        staleTime: 10 * 60 * 1000,
         queryFn: async () => {
             const { data } = await api.get<ProductProfileCatalogItem[]>(`/inventory/product-profiles/catalog?${params.toString()}`)
             return data

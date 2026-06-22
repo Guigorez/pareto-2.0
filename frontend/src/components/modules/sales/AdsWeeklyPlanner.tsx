@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState, useRef } from 'react'
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Loader2, Pencil, Search, Trash2, Store, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -12,28 +12,11 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
 import { useProductProfileCatalog } from '@/hooks/use-product-profile'
+import { DailyInputCell } from '@/components/modules/sales/DailyInputCell'
+import { ProductRow } from '@/components/modules/sales/ProductRow'
+import { DAYS_SHORT, MARKETPLACE_OPTIONS, type GroupedProductRow, formatCurrency, formatPct, formatOptionalPct, getAcosDisplay, getMonday, formatDate, getRowId, getProductGroupKey, getDailyKey, formatDateLabel, formatMarketplaceLabel } from './ads-utils'
 
-const DAYS_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab', 'Dom']
-const MARKETPLACE_OPTIONS = [{ value: 'ML', label: 'Mercado Livre' }, { value: 'AMAZON', label: 'Amazon' }, { value: 'SHOPEE', label: 'Shopee' }, { value: 'MAGALU', label: 'Magalu' }, { value: 'SITE', label: 'Site' }]
-
-type GroupedProductRow = { id: string; product_name: string; product_sku: string; member_skus: string[]; weekly_budget: number; weekly_spent: number; total_orders_with_ads: number; total_orders: number; marketplaces: AdSpendWeeklyGrid[]; _adsRevenue: number; _totalRevenue: number; weekly_acos?: number; weekly_tacos?: number }
-
-const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
-const formatPct = (value: number) => `${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(value)}%`
-const formatOptionalPct = (value?: number | null) => value === undefined || value === null ? '--' : formatPct(value)
-const getAcosDisplay = (acos: number | null | undefined, spent: number, orders: number) => {
-    if (acos != null) return formatOptionalPct(acos);
-    if (spent > 0 && orders === 0) return '0%';
-    return '--';
-}
-const getMonday = (date: Date) => { const d = new Date(date); const day = d.getDay(); d.setDate(d.getDate() - day + (day === 0 ? -6 : 1)); d.setHours(0, 0, 0, 0); return d }
-const formatDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-const getRowId = (row: AdSpendWeeklyGrid) => row.ads_group_id ? `group-${row.ads_group_id}-${row.marketplace ?? row.channel}` : `sku-${row.product_sku.trim()}-${row.marketplace ?? row.channel}`
-const getProductGroupKey = (row: AdSpendWeeklyGrid) => row.ads_group_id ? `group-${row.ads_group_id}-sku-${row.product_sku.trim()}` : `sku-${row.product_sku.trim()}`
-const getDailyKey = (row: AdSpendWeeklyGrid, day: string) => `${row.ads_group_id ?? row.product_sku.trim()}-${row.marketplace ?? row.channel}-${day}`
 const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-const formatDateLabel = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-const formatMarketplaceLabel = (value?: string | null) => MARKETPLACE_OPTIONS.find((option) => option.value === (value || '').trim().toUpperCase())?.label || (value || 'Global')
 
 export function AdsWeeklyPlanner() {
   const [mounted, setMounted] = useState(false)
@@ -66,10 +49,7 @@ export function AdsWeeklyPlanner() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [selectedForDelete, setSelectedForDelete] = useState<Set<string>>(new Set())
   const [isEditingMode, setIsEditingMode] = useState(false)
-  const [localSpent, setLocalSpent] = useState<Record<string, number>>({})
-  const [localOrdersWithAds, setLocalOrdersWithAds] = useState<Record<string, number>>({})
-  const [localDailyBudgets, setLocalDailyBudgets] = useState<Record<string, number>>({})
-  const [localWeeklyBudgets, setLocalWeeklyBudgets] = useState<Record<string, number>>({})
+        const [localWeeklyBudgets, setLocalWeeklyBudgets] = useState<Record<string, number>>({})
   const [newPlan, setNewPlan] = useState<AdSpendWeeklyCreate>({ product_sku: '', ads_group_id: null, channel: 'GLOBAL', marketplace: 'SHOPEE', week_start_date: formatDate(getMonday(new Date())), ads_category: 'DIARIO', orders_with_ads: 0, total_orders: 0 })
   useEffect(() => setMounted(true), [])
 
@@ -236,21 +216,28 @@ export function AdsWeeklyPlanner() {
     }
   }
 
-  const saveDailyExecution = async (row: AdSpendWeeklyGrid, date: string) => {
-    const key = getDailyKey(row, date)
-    const spent = localSpent[key]
-    const ordersWithAds = localOrdersWithAds[key]
-    const budget = localDailyBudgets[key]
-    if (spent === undefined && ordersWithAds === undefined && budget === undefined) return
-    const finalSpent = spent === undefined ? undefined : Number.isNaN(spent) ? null : spent
-    const finalOrders = ordersWithAds === undefined ? undefined : Number.isNaN(ordersWithAds) ? null : ordersWithAds
-    const finalBudget = budget === undefined ? undefined : Number.isNaN(budget) ? null : budget
-    await upsertDailyMutation.mutateAsync([{ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, marketplace: row.marketplace ?? row.channel, ads_category: row.ads_category || 'DIARIO', spend_date: date, budget: finalBudget ?? undefined, spent: finalSpent ?? null, orders_with_ads: finalOrders ?? null, total_orders: null }])
-    setLocalSpent((prev) => { const next = { ...prev }; delete next[key]; return next })
-    setLocalOrdersWithAds((prev) => { const next = { ...prev }; delete next[key]; return next })
-    setLocalDailyBudgets((prev) => { const next = { ...prev }; delete next[key]; return next })
-    toast.success('Execucao diaria salva')
-  }
+  const saveDailyField = useCallback(async (
+        row: AdSpendWeeklyGrid,
+        date: string,
+        field: 'budget' | 'spent' | 'orders_with_ads',
+        value: number | null
+    ) => {
+        const payload: Record<string, any> = {
+            ads_group_id: row.ads_group_id ?? null,
+            product_sku: row.product_sku.trim(),
+            channel: row.marketplace ?? row.channel,
+            marketplace: row.marketplace ?? row.channel,
+            ads_category: row.ads_category || 'DIARIO',
+            spend_date: date,
+            budget: undefined,
+            spent: null,
+            orders_with_ads: null,
+            total_orders: null,
+        }
+        payload[field] = value
+        await upsertDailyMutation.mutateAsync([payload as any])
+        toast.success('Execução diária salva')
+    }, [upsertDailyMutation])
 
   const handleAddPlan = async () => {
     if (!newPlan.ads_group_id && !newPlan.product_sku) return toast.error('Selecione um grupo ADS ou SKU')
@@ -404,15 +391,31 @@ export function AdsWeeklyPlanner() {
   }
 
   const renderExpandedDay = (row: AdSpendWeeklyGrid, day: AdSpendDailyGrid, idx: number) => {
-    const key = getDailyKey(row, day.date)
-    const displaySpent = localSpent[key] !== undefined ? localSpent[key] : day.spent
-    const displayOrders = localOrdersWithAds[key] !== undefined ? localOrdersWithAds[key] : day.orders_with_ads
-    const isChanged = localSpent[key] !== undefined || localOrdersWithAds[key] !== undefined
-    const displayBudget = localDailyBudgets[key] !== undefined ? localDailyBudgets[key] : day.budget
-    const isOverBudget = displaySpent > displayBudget
-    const displayAcos = getAcosDisplay(day.acos, displaySpent, displayOrders)
-    const displayTacos = getAcosDisplay(day.tacos, displaySpent, day.total_orders)
-    return <div key={day.date} className={cn('grid grid-cols-[110px_140px_140px_140px_140px_120px_120px] items-center gap-4 border-b px-4 py-3 last:border-b-0', isOverBudget ? 'border-rose-100 bg-rose-50/30' : 'border-slate-100')}><div><div className="text-xs font-bold uppercase tracking-wide text-slate-700">{DAYS_SHORT[idx]}</div><div className="text-xs text-slate-500">{mounted ? new Date(`${day.date}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '--/--'}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Orçamento</div><input type="number" step="0.01" value={displayBudget ?? ''} onChange={(e) => setLocalDailyBudgets((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseFloat(e.target.value) }))} onBlur={() => saveDailyExecution(row, day.date)} className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-400" /></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Gasto</div><input type="number" step="0.01" value={displaySpent ?? ''} onChange={(e) => setLocalSpent((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseFloat(e.target.value) }))} onBlur={() => saveDailyExecution(row, day.date)} className={cn('h-9 w-full rounded-md border px-2 text-right text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-emerald-400', isOverBudget ? 'border-rose-200 bg-white text-rose-600' : isChanged ? 'border-orange-200 bg-white text-orange-600' : 'border-slate-200 bg-white text-slate-700')} /></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Ads</div><input type="number" value={displayOrders ?? ''} onChange={(e) => setLocalOrdersWithAds((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseInt(e.target.value) }))} onBlur={() => saveDailyExecution(row, day.date)} className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="0" /></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Total</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{day.total_orders}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">ACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayAcos}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">TACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayTacos}</div></div></div>
+    const isOverBudget = day.spent > (day.budget ?? 0)
+    const displayAcos = getAcosDisplay(day.acos, day.spent, day.orders_with_ads)
+    const displayTacos = getAcosDisplay(day.tacos, day.spent, day.total_orders)
+    return <div key={day.date} className={cn('grid grid-cols-[110px_140px_140px_140px_140px_120px_120px] items-center gap-4 border-b px-4 py-3 last:border-b-0', isOverBudget ? 'border-rose-100 bg-rose-50/30' : 'border-slate-100')}><div><div className="text-xs font-bold uppercase tracking-wide text-slate-700">{DAYS_SHORT[idx]}</div><div className="text-xs text-slate-500">{mounted ? new Date(`${day.date}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '--/--'}</div></div>
+        <DailyInputCell
+            serverValue={day.budget}
+            type="budget"
+            label="Orçamento"
+            onCommit={(v) => saveDailyField(row, day.date, 'budget', v)}
+        />
+        <DailyInputCell
+            serverValue={day.spent}
+            type="spent"
+            label="Gasto"
+            isOverBudget={day.spent > (day.budget ?? 0)}
+            onCommit={(v) => saveDailyField(row, day.date, 'spent', v)}
+        />
+        <DailyInputCell
+            serverValue={day.orders_with_ads}
+            type="orders"
+            label="Ads"
+            step="1"
+            onCommit={(v) => saveDailyField(row, day.date, 'orders_with_ads', v)}
+        />
+        <div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Total</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{day.total_orders}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">ACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayAcos}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">TACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayTacos}</div></div></div>
   }
 
   if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-orange-500" /></div>
@@ -797,280 +800,29 @@ export function AdsWeeklyPlanner() {
           </div>
 
           <div className="divide-y divide-slate-100">
-              {groupedProducts.map(group => {
-                  const productBudgetUsage = group.weekly_budget > 0 ? (group.weekly_spent / group.weekly_budget) * 100 : 0
-                  const isExpanded = expandedProducts.has(group.id)
-                  return (
-                      <div key={group.id} className="flex flex-col">
-                          <div 
-                              className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-slate-50 cursor-pointer transition-colors group"
-                              onClick={() => toggleProduct(group.id)}
-                          >
-                              <div className="col-span-3 flex items-center gap-3 truncate">
-                                  {isDeleting && (
-                                      <input 
-                                          type="checkbox"
-                                          checked={group.marketplaces.every(m => selectedForDelete.has(getRowId(m)))}
-                                          onChange={(e) => {
-                                              e.stopPropagation();
-                                              const checked = e.target.checked;
-                                              setSelectedForDelete(prev => {
-                                                  const next = new Set(prev);
-                                                  group.marketplaces.forEach(m => {
-                                                      const rowId = getRowId(m);
-                                                      if (checked) next.add(rowId);
-                                                      else next.delete(rowId);
-                                                  });
-                                                  return next;
-                                              });
-                                          }}
-                                          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
-                                      />
-                                  )}
-                                  <div className="text-slate-400 shrink-0">
-                                      {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                                  </div>
-                                  <div className="truncate">
-                                      <div className="text-sm font-bold text-slate-900 truncate">{group.product_name}</div>
-                                      <div className="text-[10px] text-slate-500 font-medium tracking-wide mt-0.5">
-                                          {group.marketplaces.length} MKTPS | {group.member_skus.length > 0 ? group.member_skus.map(sku => catalog.find(c => c.product_sku === sku)?.erp_name || sku).join(' / ') : group.product_sku}
-                                      </div>
-                                  </div>
-                              </div>
-                              <div className="col-span-1 text-right text-sm font-bold text-slate-600">
-                                  {formatCurrency(group.weekly_budget)}
-                              </div>
-                              <div className="col-span-1 text-right text-sm font-bold text-slate-900">
-                                  {formatCurrency(group.weekly_spent)}
-                              </div>
-                              <div className="col-span-1 text-right">
-                                  <span className={cn(
-                                      'inline-flex px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight',
-                                      productBudgetUsage >= 100 ? 'bg-rose-50 text-rose-600' : 'bg-[#fafafa] text-[#666666]'
-                                  )}>
-                                      {formatPct(productBudgetUsage)}
-                                  </span>
-                              </div>
-                              <div className="col-span-1 text-right text-sm font-bold text-slate-600">
-                                  {group.total_orders_with_ads}
-                              </div>
-                              <div className="col-span-1 text-right text-sm font-bold text-slate-600">
-                                  {group.total_orders}
-                              </div>
-                              <div className="col-span-2 flex justify-end items-center gap-2">
-                                  <div className="text-right text-sm font-bold text-blue-600">
-                                      {formatOptionalPct(group.weekly_acos)}
-                                  </div>
-                              </div>
-                              <div className="col-span-2 flex justify-end items-center gap-2">
-                                  <div className="text-right text-sm font-bold text-emerald-600">
-                                      {formatOptionalPct(group.weekly_tacos)}
-                                  </div>
-                                  <div className="ml-2 flex gap-1">
-                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-slate-200 transition-opacity" onClick={(e) => { e.stopPropagation(); handleEditPlan(group.marketplaces[0]); }}><Pencil className="h-3 w-3 text-slate-500" /></Button>
-                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-red-100 transition-opacity" onClick={(e) => { e.stopPropagation(); void handleProductGroupDelete(group); }}><Trash2 className="h-3 w-3 text-red-500" /></Button>
-                                  </div>
-                              </div>
-                          </div>
-
-                          {isExpanded && (
-                              <div className="bg-slate-50/50 border-t border-slate-100 p-4 pl-12 space-y-4">
-                                  {/* Horizontal Tabs for Marketplaces */}
-                                  <div className="flex flex-wrap items-center gap-2">
-                                      {group.marketplaces.map((m: any) => {
-                                          const mktId = m.marketplace ?? m.channel;
-                                          const isActive = activeMarketplaces[group.id] === mktId || (group.marketplaces[0] === m && !activeMarketplaces[group.id]);
-                                          const rowId = getRowId(m);
-                                          const isSelected = selectedForDelete.has(rowId);
-                                          return (
-                                              <button 
-                                                  key={mktId}
-                                                  onClick={(e) => { e.stopPropagation(); selectMarketplace(group.id, mktId); }}
-                                                  className={cn(
-                                                      "flex items-center gap-2 px-4 py-2 rounded-lg border text-xs font-bold transition-all",
-                                                      isActive 
-                                                          ? "bg-white border-blue-200 text-blue-700 shadow-sm" 
-                                                          : "bg-transparent border-slate-200 text-slate-500 hover:bg-white hover:border-slate-300"
-                                                  )}
-                                              >
-                                                  {isDeleting && (
-                                                      <input 
-                                                          type="checkbox"
-                                                          checked={isSelected}
-                                                          onChange={(e) => {
-                                                              e.stopPropagation();
-                                                              toggleDeleteSelection(rowId);
-                                                          }}
-                                                          className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
-                                                      />
-                                                  )}
-                                                  <Store className="h-4 w-4 shrink-0" />
-                                                  {formatMarketplaceLabel(mktId)}
-                                              </button>
-                                          )
-                                      })}
-                                      
-                                      <div className="relative">
-                                          <button 
-                                              className="flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-slate-300 text-slate-500 text-xs font-bold uppercase tracking-widest hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-all"
-                                              onClick={(e) => { e.stopPropagation(); setAddingMktGroupId(addingMktGroupId === group.id ? null : group.id); }}
-                                          >
-                                              <Plus className="h-4 w-4" /> Add Marketplace
-                                          </button>
-                                          
-                                          {addingMktGroupId === group.id && (
-                                              <div 
-                                                  className="absolute top-full left-0 mt-2 w-[200px] bg-white border border-slate-200 rounded-lg shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-100"
-                                                  onClick={(e) => e.stopPropagation()}
-                                              >
-                                                  <div className="flex flex-col gap-1">
-                                                      <div className="px-2 py-1.5 text-[10px] font-bold uppercase text-slate-400 tracking-widest mb-1 flex justify-between items-center">
-                                                          Escolher MKT 
-                                                          <button className="hover:text-slate-700" onClick={() => setAddingMktGroupId(null)}>✕</button>
-                                                      </div>
-                                                      {MARKETPLACE_OPTIONS.filter(mkt => !group.marketplaces.some((m: any) => (m.marketplace ?? m.channel) === mkt.value)).map((mkt) => (
-                                                          <button 
-                                                              key={mkt.value} 
-                                                              onClick={() => { 
-                                                                  void handleAddMarketplaceToGroup(group, mkt.value);
-                                                                  setAddingMktGroupId(null);
-                                                              }}
-                                                              className="text-left px-2 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-600 rounded-md transition-colors"
-                                                          >
-                                                              {mkt.label}
-                                                          </button>
-                                                      ))}
-                                                  </div>
-                                              </div>
-                                          )}
-                                      </div>
-                                  </div>
-
-                                  {/* Daily Execution Grid */}
-                                  {group.marketplaces.map((m: any) => {
-                                      const mktId = m.marketplace ?? m.channel;
-                                      const isActive = activeMarketplaces[group.id] === mktId || (group.marketplaces[0] === m && !activeMarketplaces[group.id]);
-                                      
-                                      if (!isActive) return null;
-
-                                      return (
-                                          <div key={mktId} className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-200">
-                                              {/* MARKETPLACE METRICS */}
-                                              <div className="flex items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100">
-                                                  <div className="grid grid-cols-6 gap-6 flex-1">
-                                                      <div>
-                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Orçamento</div>
-                                                          <div className="text-sm font-bold text-slate-700">{formatCurrency(m.weekly_budget)}</div>
-                                                      </div>
-                                                      <div>
-                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Gasto</div>
-                                                          <div className="text-sm font-bold text-slate-700">{formatCurrency(m.weekly_spent)}</div>
-                                                      </div>
-                                                      <div>
-                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Ads (Peds)</div>
-                                                          <div className="text-sm font-bold text-slate-700">{m.total_orders_with_ads || 0}</div>
-                                                      </div>
-                                                      <div>
-                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Total (Peds)</div>
-                                                          <div className="text-sm font-bold text-slate-700">{m.total_orders || 0}</div>
-                                                      </div>
-                                                      <div>
-                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">ACOS</div>
-                                                          <div className="text-sm font-bold text-blue-600">{(m.weekly_acos && m.weekly_acos > 0) ? formatPct(m.weekly_acos) : '--'}</div>
-                                                      </div>
-                                                      <div>
-                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">TACOS</div>
-                                                          <div className="text-sm font-bold text-emerald-600">{(m.weekly_tacos && m.weekly_tacos > 0) ? formatPct(m.weekly_tacos) : '--'}</div>
-                                                      </div>
-                                                  </div>
-                                                  <Button 
-                                                      variant="ghost" 
-                                                      size="sm" 
-                                                      className="text-red-500 hover:bg-red-50 hover:text-red-600 h-8 flex gap-1 items-center font-bold text-xs" 
-                                                      onClick={(e) => { e.stopPropagation(); void handleSingleDelete(m); }}
-                                                  >
-                                                      <Trash2 className="h-4 w-4" />
-                                                      Excluir MKT
-                                                  </Button>
-                                              </div>
-
-                                              <div className="grid grid-cols-7 gap-2">
-                                                  {m.days.map((day: any, i: number) => {
-                                                      const key = getDailyKey(m, day.date)
-                                                      const displaySpent = localSpent[key] !== undefined ? localSpent[key] : day.spent
-                                                      const displayOrders = localOrdersWithAds[key] !== undefined ? localOrdersWithAds[key] : day.orders_with_ads
-                                                      const isChanged = localSpent[key] !== undefined || localOrdersWithAds[key] !== undefined
-                                                      const displayBudget = localDailyBudgets[key] !== undefined ? localDailyBudgets[key] : day.budget
-                                                      const isOverBudget = displaySpent > displayBudget
-                                                      const displayAcos = getAcosDisplay(day.acos, displaySpent, displayOrders)
-                                                      const displayTacos = getAcosDisplay(day.tacos, displaySpent, day.total_orders)
-
-                                                      return (
-                                                          <div key={day.date} className={cn("p-2 border rounded space-y-2 flex flex-col", isOverBudget ? 'border-rose-200 bg-rose-50/30' : 'border-slate-100 bg-slate-50')}>
-                                                              <div className="text-center text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 pb-1 flex justify-between px-1">
-                                                                  <span>{DAYS_SHORT[i]}</span>
-                                                                  <span className="text-slate-400">{formatDateLabel(day.date)}</span>
-                                                              </div>
-                                                              
-                                                              <div className="grid grid-cols-2 gap-1.5 mb-1.5">
-                                                                  <div>
-                                                                      <label className="text-[8px] font-bold uppercase text-slate-400 block mb-0.5">Orç</label>
-                                                                      <input 
-                                                                          type="number" step="0.01" 
-                                                                          value={displayBudget ?? ''} 
-                                                                          onChange={(e) => setLocalDailyBudgets((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseFloat(e.target.value) }))} 
-                                                                          onBlur={() => saveDailyExecution(m, day.date)} 
-                                                                          className="w-full h-7 rounded border border-slate-200 text-[10px] px-1 text-right font-bold text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 bg-white" 
-                                                                      />
-                                                                  </div>
-                                                                  <div>
-                                                                      <label className="text-[8px] font-bold uppercase text-slate-400 block mb-0.5">Gasto</label>
-                                                                      <input 
-                                                                          type="number" step="0.01" 
-                                                                          value={displaySpent ?? ''} 
-                                                                          onChange={(e) => setLocalSpent((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseFloat(e.target.value) }))} 
-                                                                          onBlur={() => saveDailyExecution(m, day.date)} 
-                                                                          className={cn("w-full h-7 rounded border text-[10px] px-1 text-right font-bold outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500", isOverBudget ? 'border-rose-300 bg-rose-50 text-rose-700' : isChanged ? 'border-orange-300 bg-orange-50 text-orange-700' : 'border-slate-200 bg-white text-slate-700')} 
-                                                                      />
-                                                                  </div>
-                                                              </div>
-                                                              <div>
-                                                                  <label className="text-[8px] font-bold uppercase text-slate-400 block mb-0.5">Ads (Peds)</label>
-                                                                  <input 
-                                                                      type="number" 
-                                                                      value={displayOrders ?? ''} 
-                                                                      onChange={(e) => setLocalOrdersWithAds((prev) => ({ ...prev, [key]: e.target.value === '' ? NaN : parseInt(e.target.value) }))} 
-                                                                      onBlur={() => saveDailyExecution(m, day.date)} 
-                                                                      className="w-full h-7 rounded border border-slate-200 text-[10px] px-1 text-right font-bold text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 bg-white" 
-                                                                  />
-                                                              </div>
-
-                                                              <div className="pt-2 mt-auto border-t border-slate-100 space-y-1">
-                                                                  <div className="flex justify-between items-center">
-                                                                      <span className="text-[8px] font-bold text-slate-400 uppercase">TOT (Peds)</span>
-                                                                      <span className="text-[10px] font-bold text-slate-600">{day.total_orders}</span>
-                                                                  </div>
-                                                                  <div className="flex justify-between items-center">
-                                                                      <span className="text-[8px] font-bold text-slate-400 uppercase">ACOS</span>
-                                                                      <span className="text-[10px] font-bold text-blue-600">{displayAcos}</span>
-                                                                  </div>
-                                                                  <div className="flex justify-between items-center">
-                                                                      <span className="text-[8px] font-bold text-slate-400 uppercase">TACOS</span>
-                                                                      <span className="text-[10px] font-bold text-emerald-600">{displayTacos}</span>
-                                                                  </div>
-                                                              </div>
-                                                          </div>
-                                                      )
-                                                  })}
-                                              </div>
-                                          </div>
-                                      )
-                                  })}
-                              </div>
-                          )}
-                      </div>
-                  )
-              })}
+              {groupedProducts.map(group => (
+    <ProductRow
+        key={group.id}
+        group={group}
+        isExpanded={expandedProducts.has(group.id)}
+        isDeleting={isDeleting}
+        selectedForDelete={selectedForDelete}
+        activeMarketplace={activeMarketplaces[group.id]}
+        addingMktGroupId={addingMktGroupId}
+        catalog={catalog}
+        mounted={mounted}
+        weekStartStr={weekStartStr}
+        onToggleExpand={toggleProduct}
+        onSelectMarketplace={selectMarketplace}
+        onToggleDeleteSelection={toggleDeleteSelection}
+        onEditPlan={handleEditPlan}
+        onDeleteProduct={handleProductGroupDelete}
+        onDeleteSingle={handleSingleDelete}
+        onAddMarketplace={handleAddMarketplaceToGroup}
+        onSetAddingMktGroupId={setAddingMktGroupId}
+        onSaveDailyField={saveDailyField}
+    />
+))}
           </div>
 
           {/* Totais do Rodapé */}

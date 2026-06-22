@@ -180,6 +180,7 @@ export function useAdsSpend(filters: AdsFilters = {}) {
 
     return useQuery({
         queryKey: ['ads-spend', filters],
+        staleTime: 5 * 60 * 1000,
         queryFn: async () => {
             const { data } = await api.get<AdSpendEntry[]>(`/ads/spend?${params.toString()}`)
             return data
@@ -194,6 +195,7 @@ export function useAdsDashboard(filters: { start_date?: string; end_date?: strin
 
     return useQuery({
         queryKey: ['ads-dashboard', filters],
+        staleTime: 5 * 60 * 1000,
         queryFn: async () => {
             const { data } = await api.get<AdsDashboardKPIs>(`/ads/dashboard?${params.toString()}`)
             return data
@@ -208,6 +210,7 @@ export function useAdsByProduct(filters: { start_date?: string; end_date?: strin
 
     return useQuery({
         queryKey: ['ads-by-product', filters],
+        staleTime: 5 * 60 * 1000,
         queryFn: async () => {
             const { data } = await api.get<AdSpendByProduct[]>(`/ads/by-product?${params.toString()}`)
             return data
@@ -225,6 +228,7 @@ export function useAdsDailySnapshots(filters: AdsFilters & { refresh?: boolean }
 
     return useQuery({
         queryKey: ['ads-daily-snapshots', filters],
+        staleTime: 5 * 60 * 1000,
         queryFn: async () => {
             const { data } = await api.get<AdsDailySnapshot[]>(`/ads/snapshots/daily?${params.toString()}`)
             return data
@@ -239,6 +243,7 @@ export function useAdsGroups(filters: { channel?: string; status?: string } = {}
 
     return useQuery({
         queryKey: ['ads-groups', filters],
+        staleTime: 5 * 60 * 1000,
         queryFn: async () => {
             const query = params.toString()
             const { data } = await api.get<AdsProductGroup[]>(`/ads/groups${query ? `?${query}` : ''}`)
@@ -250,6 +255,7 @@ export function useAdsGroups(filters: { channel?: string; status?: string } = {}
 export function useAdsGroupItems(groupId?: number | null) {
     return useQuery({
         queryKey: ['ads-group-items', groupId],
+        staleTime: 5 * 60 * 1000,
         enabled: Boolean(groupId),
         queryFn: async () => {
             const { data } = await api.get<AdsProductGroupItem[]>(`/ads/groups/${groupId}/items`)
@@ -327,6 +333,7 @@ export function useAdsSafetyProfiles(filters: { window_days?: number; product_sk
 
     return useQuery({
         queryKey: ['ads-safety-profiles', filters],
+        staleTime: 5 * 60 * 1000,
         queryFn: async () => {
             const { data } = await api.get<AdsSafetyProfile[]>(`/ads/safety-profile?${params.toString()}`)
             return data
@@ -423,14 +430,14 @@ export function useUpsertAdsSpend() {
             }
         },
         onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
             setTimeout(() => {
+                queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
                 queryClient.invalidateQueries({ queryKey: ['ads-spend'] })
                 queryClient.invalidateQueries({ queryKey: ['ads-dashboard'] })
                 queryClient.invalidateQueries({ queryKey: ['ads-by-product'] })
                 queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
                 queryClient.invalidateQueries({ queryKey: ['ads-safety-profiles'] })
-            }, 5000)
+            }, 8000)
         },
     })
 }
@@ -457,6 +464,7 @@ export function useDeleteAdSpend() {
 export function useAdsWeeklyGrid(weekStartDate: string, productSku?: string) {
     return useQuery({
         queryKey: ['ads-weekly-grid', weekStartDate, productSku],
+        staleTime: 5 * 60 * 1000,
         queryFn: async () => {
             const params = new URLSearchParams({ week_start_date: weekStartDate })
             if (productSku) params.append('product_sku', productSku)

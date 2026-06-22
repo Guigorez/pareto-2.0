@@ -1,0 +1,85 @@
+'use client'
+
+import { useState, useCallback, useRef, useEffect } from 'react'
+import { cn } from '@/lib/utils'
+
+interface DailyInputCellProps {
+  /** Valor inicial vindo do servidor (day.budget, day.spent, ou day.orders_with_ads) */
+  serverValue: number | null | undefined
+  /** Tipo do input para estilização condicional */
+  type: 'budget' | 'spent' | 'orders'
+  /** Label exibido acima do input */
+  label: string
+  /** step do input (0.01 para currency, 1 para orders) */
+  step?: string
+  /** Callback chamado no blur com o valor final */
+  onCommit: (value: number | null) => void
+  /** Se o gasto está acima do orçamento (apenas para type='spent') */
+  isOverBudget?: boolean
+}
+
+export function DailyInputCell({
+  serverValue,
+  type,
+  label,
+  step = '0.01',
+  onCommit,
+  isOverBudget = false,
+}: DailyInputCellProps) {
+  // Estado LOCAL — mudanças aqui NÃO re-renderizam o pai
+  const [localValue, setLocalValue] = useState<string>(
+    serverValue != null ? String(serverValue) : ''
+  )
+  const [isDirty, setIsDirty] = useState(false)
+  const prevServerValue = useRef(serverValue)
+
+  // Sincronizar com o servidor quando o valor externo muda
+  // (ex: após optimistic update ou refetch)
+  useEffect(() => {
+    if (prevServerValue.current !== serverValue && !isDirty) {
+      setLocalValue(serverValue != null ? String(serverValue) : '')
+    }
+    prevServerValue.current = serverValue
+  }, [serverValue, isDirty])
+
+  const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setLocalValue(e.target.value)
+    setIsDirty(true)
+  }, [])
+
+  const handleBlur = useCallback(() => {
+    if (!isDirty) return
+    const parsed = type === 'orders'
+      ? parseInt(localValue, 10)
+      : parseFloat(localValue)
+    onCommit(localValue === '' || Number.isNaN(parsed) ? null : parsed)
+    setIsDirty(false)
+  }, [localValue, isDirty, onCommit, type])
+
+  const className = cn(
+    'w-full h-7 rounded border text-[10px] px-1 text-right font-bold outline-none',
+    'focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500',
+    type === 'spent' && isOverBudget
+      ? 'border-rose-300 bg-rose-50 text-rose-700'
+      : type === 'spent' && isDirty
+        ? 'border-orange-300 bg-orange-50 text-orange-700'
+        : 'border-slate-200 bg-white text-slate-700'
+  )
+
+  return (
+    <div>
+      <label className="text-[8px] font-bold uppercase text-slate-400 block mb-0.5">
+        {label}
+      </label>
+      <input
+        type="number"
+        step={step}
+        value={localValue}
+        onChange={handleChange}
+        onBlur={handleBlur}
+        className={className}
+        placeholder={type === 'orders' ? '0' : undefined}
+      />
+    </div>
+  )
+}
