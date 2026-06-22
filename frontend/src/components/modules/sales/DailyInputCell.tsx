@@ -28,7 +28,7 @@ export function DailyInputCell({
 }: DailyInputCellProps) {
   // Estado LOCAL — mudanças aqui NÃO re-renderizam o pai
   const [localValue, setLocalValue] = useState<string>(
-    serverValue != null ? String(serverValue) : ''
+    serverValue != null && serverValue !== 0 ? String(serverValue) : ''
   )
   const [isDirty, setIsDirty] = useState(false)
   const prevServerValue = useRef(serverValue)
@@ -37,7 +37,7 @@ export function DailyInputCell({
   // (ex: após optimistic update ou refetch)
   useEffect(() => {
     if (prevServerValue.current !== serverValue && !isDirty) {
-      setLocalValue(serverValue != null ? String(serverValue) : '')
+      setLocalValue(serverValue != null && serverValue !== 0 ? String(serverValue) : '')
     }
     prevServerValue.current = serverValue
   }, [serverValue, isDirty])
@@ -78,7 +78,7 @@ export function DailyInputCell({
         onChange={handleChange}
         onBlur={handleBlur}
         className={className}
-        placeholder={type === 'orders' ? '0' : undefined}
+        placeholder="0"
       />
     </div>
   )
