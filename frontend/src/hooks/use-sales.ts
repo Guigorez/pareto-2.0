@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import api from "@/services/api"
-import { DashboardResponse, Sale, ProductPerformance, BuyerProfileMetrics, ProductTrendItem, ElasticityResponse } from "@/types/dashboard"
+import { DashboardResponse, Sale, ProductPerformance, BuyerProfileMetrics, ProductTrendItem, ElasticityResponse, ProductChannelStats } from "@/types/dashboard"
 import { format } from "date-fns"
 
 interface UseSalesParams {
@@ -153,6 +153,7 @@ export async function deleteGoal(period: string) {
     const response = await api.delete(`/sales/goals/${year}/${month}`)
     return response.data
 }
+
 export function useBuyerProfile(startDate?: Date, endDate?: Date) {
     return useQuery<BuyerProfileMetrics>({
         queryKey: ['buyer-profile', startDate, endDate],
@@ -190,6 +191,21 @@ export function useProductTrends(params: { endDate?: Date, top_n?: number }) {
             if (params.top_n) queryParams.append('top_n', params.top_n.toString())
 
             const response = await api.get(`/sales/analytics/product-trends?${queryParams.toString()}`)
+            return response.data
+        }
+    })
+}
+
+export function useProductChannelStats(sku?: string, startDate?: Date, endDate?: Date) {
+    return useQuery<ProductChannelStats[]>({
+        queryKey: ['product-channel-stats', sku, startDate, endDate],
+        enabled: !!sku,
+        queryFn: async () => {
+            const queryParams = new URLSearchParams()
+            if (startDate) queryParams.append('start_date', format(startDate, 'yyyy-MM-dd'))
+            if (endDate) queryParams.append('end_date', format(endDate, 'yyyy-MM-dd'))
+
+            const response = await api.get(`/sales/analytics/product/${sku}/channels?${queryParams.toString()}`)
             return response.data
         }
     })

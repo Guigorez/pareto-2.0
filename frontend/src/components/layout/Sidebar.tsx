@@ -58,6 +58,7 @@ const baseNavGroups = [
     category: "Vendas",
     items: [
       { label: "Vendas", href: "/sales", icon: BarChart2 },
+      { label: "Painel de Produto", href: "/sales/product-panel", icon: LayoutDashboard },
       { label: "Luneta", href: "/sales/goals", icon: Target },
       { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap },
       { label: "Estoque", href: "/sales/inventory", icon: Boxes },
@@ -102,6 +103,7 @@ const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
 const BETA_ALLOWED_ROUTES = [
   "/home",
   "/sales",
+  "/sales/product-panel",
   "/sales/goals",
   "/sales/quick-goal",
   "/sales/inventory",

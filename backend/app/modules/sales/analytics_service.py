@@ -361,20 +361,6 @@ class AnalyticsService:
                 if key in _hidden_ids:
                     continue
 
-                # Map to commercial group if exists
-                _grp_info = _ads_group_map.get(str(key))
-                if _grp_info:
-                    _primary_mat, _ = _grp_info
-                    if _primary_mat:
-                        key = _primary_mat
-                        
-                        # Set name to group name
-                        for _gid, _members in _groups_by_id.items():
-                            if any(_sku_to_mat.get(m.product_sku.strip()) == _primary_mat for m in _members):
-                                if _gid in _group_names:
-                                    name = _group_names[_gid]
-                                break
-
                 # Priority: Inventory Table > SaleItem.cost > JSON cost
                 cost_price = inv_costs.get(code)
                 if cost_price is None:
@@ -531,14 +517,17 @@ class AnalyticsService:
 
         # Resolve target product identifiers (sku and material_id) from inventory
         from app.modules.inventory.models import Inventory
-        from sqlalchemy import func as sa_func, cast, String
+        from sqlalchemy import func as sa_func, or_
         
         clean_sku = sku.strip()
+        conditions = [sa_func.trim(Inventory.sku) == clean_sku]
+        if clean_sku.isdigit():
+            conditions.append(Inventory.material_id == int(clean_sku))
+            
         inv_item = session.execute(
             select(Inventory).where(
                 Inventory.company_id == company_id,
-                (sa_func.trim(Inventory.sku) == clean_sku) | 
-                (cast(Inventory.material_id, String) == clean_sku)
+                or_(*conditions)
             )
         ).scalars().first()
 
@@ -651,6 +640,21 @@ class AnalyticsService:
                 stats["quantity"] = int(stats["quantity"]) + int(qty)
                 stats["orders"].add(sale.id)
 
+                city_val = sale.city.strip() if sale.city else ""
+                uf_val = sale.uf.strip() if sale.uf else ""
+                if city_val and uf_val:
+                    city_label = f"{city_val} - {uf_val}"
+                elif city_val:
+                    city_label = city_val
+                elif uf_val:
+                    city_label = uf_val
+                else:
+                    city_label = "Não Informado"
+                
+                if "city_sales" not in stats:
+                    stats["city_sales"] = defaultdict(float)
+                stats["city_sales"][city_label] += total
+
         from app.modules.sales.ads_service import AdsService
         from app.modules.inventory.models import Inventory
         from app.modules.sales.models import AdsProductGroupItem
@@ -665,10 +669,14 @@ class AnalyticsService:
 
         # Resolve literal SKU from Inventory if input is a material_id
         from app.modules.inventory.models import Inventory
+        _conds = [sa_func.trim(Inventory.sku) == clean_sku]
+        if clean_sku.isdigit():
+            _conds.append(Inventory.material_id == int(clean_sku))
+            
         _inv_item = session.execute(
             select(Inventory).where(
                 Inventory.company_id == company_id,
-                (sa_func.trim(Inventory.sku) == clean_sku) | (Inventory.material_id == clean_sku)
+                or_(*_conds)
             )
         ).scalars().first()
         _sku_for_group_lookup = _inv_item.sku.strip() if _inv_item else clean_sku
@@ -726,6 +734,10 @@ class AnalyticsService:
             real_profit = revenue - cost - comm - freight - taxes - logistics - ads_spent + tax_credit_total
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
 
+            city_sales_dict = stats.get("city_sales", {})
+            sorted_cities = sorted(city_sales_dict.items(), key=lambda x: x[1], reverse=True)
+            top_cities = [city for city, _ in sorted_cities[:5]]
+
             results.append({
                 "channel": ch_name,
                 "orders_count": len(stats["orders"]),
@@ -738,6 +750,8 @@ class AnalyticsService:
                 "ads_spend": round(ads_spent, 2),
                 "cost": round(cost, 2),
                 "margin_percent": round(margin_pct, 1),
+                "margin_amount": round(real_profit, 2),
+                "top_cities": top_cities,
             })
 
         results.sort(key=lambda x: x["total_revenue"], reverse=True)

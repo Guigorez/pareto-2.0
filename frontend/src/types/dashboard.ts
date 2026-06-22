@@ -30,6 +30,8 @@ export interface ProductChannelStats {
     ads_spend?: number
     cost?: number
     margin_percent?: number
+    margin_amount?: number
+    top_cities?: string[]
 }
 
 export interface ProductPerformance {

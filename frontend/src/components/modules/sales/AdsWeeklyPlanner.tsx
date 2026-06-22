@@ -119,12 +119,6 @@ export function AdsWeeklyPlanner() {
       }
       const catalogItem = catalog.find(c => c.product_sku === row.product_sku)
       let productName = catalogItem ? catalogItem.erp_name : (row.product_name || row.product_sku)
-      if (row.ads_group_id) {
-        const groupName = adsGroups.find(g => g.id === row.ads_group_id)?.name
-        if (groupName) {
-          productName = groupName
-        }
-      }
       map.set(key, { id: key, product_name: productName, product_sku: row.product_sku, member_skus: [...(row.member_skus ?? [])], weekly_budget: row.weekly_budget, weekly_spent: row.weekly_spent, total_orders_with_ads: row.total_orders_with_ads, total_orders: row.total_orders, marketplaces: [row], _adsRevenue: adsRevenue, _totalRevenue: totalRevenue })
     })
     
@@ -202,7 +196,15 @@ export function AdsWeeklyPlanner() {
   const selectMarketplace = (groupId: string, mktId: string) => {
       setActiveMarketplaces(prev => ({ ...prev, [groupId]: mktId }))
   }
-  const toggleDeleteSelection = (rowId: string) => setSelectedForDelete((prev) => { const next = new Set(prev); next.has(rowId) ? next.delete(rowId) : next.add(rowId); return next })
+  const toggleDeleteSelection = (rowId: string) => setSelectedForDelete((prev) => {
+    const next = new Set(prev);
+    if (next.has(rowId)) {
+      next.delete(rowId);
+    } else {
+      next.add(rowId);
+    }
+    return next;
+  })
 
   const handleDeleteGroup = async (groupId: number, name: string) => {
     if (!confirm(`Deseja excluir a campanha "${name}"? Todos os produtos e metas de planejamento desta campanha serão removidos.`)) return
@@ -214,6 +216,23 @@ export function AdsWeeklyPlanner() {
       }
     } catch (e) {
       toast.error('Erro ao excluir campanha')
+    }
+  }
+
+  const handleProductGroupDelete = async (group: GroupedProductRow) => {
+    if (!confirm(`Deseja excluir todo o planejamento da semana de todos os marketplaces para "${group.product_name || group.product_sku}"?`)) return
+    try {
+      for (const m of group.marketplaces) {
+        await deleteWeeklyMutation.mutateAsync({
+          ads_group_id: m.ads_group_id ?? null,
+          product_sku: m.product_sku.trim(),
+          channel: m.marketplace ?? m.channel,
+          week_start_date: weekStartStr
+        })
+      }
+      toast.success('Planejamento do produto removido em todos os marketplaces')
+    } catch {
+      toast.error('Erro ao excluir planejamento do produto')
     }
   }
 
@@ -784,10 +803,30 @@ export function AdsWeeklyPlanner() {
                   return (
                       <div key={group.id} className="flex flex-col">
                           <div 
-                              className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-slate-50 cursor-pointer transition-colors"
+                              className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-slate-50 cursor-pointer transition-colors group"
                               onClick={() => toggleProduct(group.id)}
                           >
                               <div className="col-span-3 flex items-center gap-3 truncate">
+                                  {isDeleting && (
+                                      <input 
+                                          type="checkbox"
+                                          checked={group.marketplaces.every(m => selectedForDelete.has(getRowId(m)))}
+                                          onChange={(e) => {
+                                              e.stopPropagation();
+                                              const checked = e.target.checked;
+                                              setSelectedForDelete(prev => {
+                                                  const next = new Set(prev);
+                                                  group.marketplaces.forEach(m => {
+                                                      const rowId = getRowId(m);
+                                                      if (checked) next.add(rowId);
+                                                      else next.delete(rowId);
+                                                  });
+                                                  return next;
+                                              });
+                                          }}
+                                          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                                      />
+                                  )}
                                   <div className="text-slate-400 shrink-0">
                                       {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                                   </div>
@@ -829,7 +868,7 @@ export function AdsWeeklyPlanner() {
                                   </div>
                                   <div className="ml-2 flex gap-1">
                                       <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-slate-200 transition-opacity" onClick={(e) => { e.stopPropagation(); handleEditPlan(group.marketplaces[0]); }}><Pencil className="h-3 w-3 text-slate-500" /></Button>
-                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-red-100 transition-opacity" onClick={(e) => { e.stopPropagation(); void handleSingleDelete(group.marketplaces[0]); }}><Trash2 className="h-3 w-3 text-red-500" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-red-100 transition-opacity" onClick={(e) => { e.stopPropagation(); void handleProductGroupDelete(group); }}><Trash2 className="h-3 w-3 text-red-500" /></Button>
                                   </div>
                               </div>
                           </div>
@@ -841,7 +880,8 @@ export function AdsWeeklyPlanner() {
                                       {group.marketplaces.map((m: any) => {
                                           const mktId = m.marketplace ?? m.channel;
                                           const isActive = activeMarketplaces[group.id] === mktId || (group.marketplaces[0] === m && !activeMarketplaces[group.id]);
-                                          
+                                          const rowId = getRowId(m);
+                                          const isSelected = selectedForDelete.has(rowId);
                                           return (
                                               <button 
                                                   key={mktId}
@@ -853,7 +893,18 @@ export function AdsWeeklyPlanner() {
                                                           : "bg-transparent border-slate-200 text-slate-500 hover:bg-white hover:border-slate-300"
                                                   )}
                                               >
-                                                  <Store className="h-4 w-4" />
+                                                  {isDeleting && (
+                                                      <input 
+                                                          type="checkbox"
+                                                          checked={isSelected}
+                                                          onChange={(e) => {
+                                                              e.stopPropagation();
+                                                              toggleDeleteSelection(rowId);
+                                                          }}
+                                                          className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                                                      />
+                                                  )}
+                                                  <Store className="h-4 w-4 shrink-0" />
                                                   {formatMarketplaceLabel(mktId)}
                                               </button>
                                           )
@@ -906,7 +957,7 @@ export function AdsWeeklyPlanner() {
                                           <div key={mktId} className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-200">
                                               {/* MARKETPLACE METRICS */}
                                               <div className="flex items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100">
-                                                  <div className="grid grid-cols-6 gap-6 w-full">
+                                                  <div className="grid grid-cols-6 gap-6 flex-1">
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Orçamento</div>
                                                           <div className="text-sm font-bold text-slate-700">{formatCurrency(m.weekly_budget)}</div>
@@ -932,6 +983,15 @@ export function AdsWeeklyPlanner() {
                                                           <div className="text-sm font-bold text-emerald-600">{(m.weekly_tacos && m.weekly_tacos > 0) ? formatPct(m.weekly_tacos) : '--'}</div>
                                                       </div>
                                                   </div>
+                                                  <Button 
+                                                      variant="ghost" 
+                                                      size="sm" 
+                                                      className="text-red-500 hover:bg-red-50 hover:text-red-600 h-8 flex gap-1 items-center font-bold text-xs" 
+                                                      onClick={(e) => { e.stopPropagation(); void handleSingleDelete(m); }}
+                                                  >
+                                                      <Trash2 className="h-4 w-4" />
+                                                      Excluir MKT
+                                                  </Button>
                                               </div>
 
                                               <div className="grid grid-cols-7 gap-2">
