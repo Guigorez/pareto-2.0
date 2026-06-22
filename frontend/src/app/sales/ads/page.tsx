@@ -1,12 +1,7 @@
 'use client'
 
-import { useMemo } from 'react'
 import {
-    TrendingUp,
     Zap,
-    Target,
-    BarChart3,
-    DollarSign,
     RefreshCcw,
     Loader2
 } from 'lucide-react'
@@ -16,11 +11,7 @@ import {
     useAdsDailySnapshots,
     useAdsSafetyProfiles,
 } from '@/hooks/use-ads'
-import { cn } from '@/lib/utils'
 
-const formatCurrency = (val: number) =>
-    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
-const formatPct = (val: number) => `${val.toFixed(1)}%`
 
 export default function AdsPage() {
     const today = new Date()
@@ -31,31 +22,19 @@ export default function AdsPage() {
     }
 
     const {
-        data: snapshots = [],
-        isLoading: loadingSnapshots,
+                isLoading: loadingSnapshots,
         refetch: refetchSnapshots,
         isFetching: fetchingSnapshots,
     } = useAdsDailySnapshots(filters)
 
     const {
-        data: safetyProfiles = [],
-        isLoading: loadingSafety,
+                isLoading: loadingSafety,
         refetch: refetchSafety,
         isFetching: fetchingSafety,
     } = useAdsSafetyProfiles({ window_days: 90 })
 
     const isLoading = loadingSnapshots || loadingSafety
     const isRefreshing = fetchingSnapshots || fetchingSafety
-
-    const summary = useMemo(() => {
-        if (snapshots.length === 0) return { spent: 0, revenue: 0, orders: 0, budget: 0, tacos: 0 }
-        const spent = snapshots.reduce((acc, s) => acc + s.spent_amount, 0)
-        const revenue = snapshots.reduce((acc, s) => acc + s.valid_revenue, 0)
-        const orders = snapshots.reduce((acc, s) => acc + s.valid_orders, 0)
-        const budget = snapshots.reduce((acc, s) => acc + s.budget_amount, 0)
-        const tacos = revenue > 0 ? (spent / revenue) * 100 : 0
-        return { spent, revenue, orders, budget, tacos }
-    }, [snapshots])
 
     if (isLoading) {
         return (
@@ -100,24 +79,7 @@ export default function AdsPage() {
                     </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    {[
-                        { label: 'TACOS', value: formatPct(summary.tacos), icon: BarChart3, color: 'text-[#0a72ef]' },
-                        { label: 'SPEND', value: formatCurrency(summary.spent), icon: DollarSign, color: 'text-[#171717]' },
-                        { label: 'REVENUE', value: formatCurrency(summary.revenue), icon: TrendingUp, color: 'text-[#de1d8d]' },
-                        { label: 'BUDGET', value: formatPct(summary.budget > 0 ? (summary.spent / summary.budget) * 100 : 0), icon: Target, color: 'text-[#666666]' },
-                    ].map((m) => (
-                        <div key={m.label} className="rounded-xl bg-white p-4 shadow-[0_0_0_1px_rgba(0,0,0,0.08)] space-y-1">
-                            <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest text-[#999999]">
-                                <m.icon className="h-3 w-3" />
-                                {m.label}
-                            </div>
-                            <div className={`text-lg font-bold tracking-tight ${m.color}`}>
-                                {m.value}
-                            </div>
-                        </div>
-                    ))}
-                </div>
+
             </div>
 
             {/* THE PROTAGONIST: THE TABLE */}
