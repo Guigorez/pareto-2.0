@@ -4,7 +4,6 @@ import { useCallback, useRef, useState } from "react";
 import { UploadCloud, Loader2, CheckCircle2, AlertCircle, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   useDeleteMarketplaceUpload,
   useMarketplaceUploads,
@@ -16,31 +15,22 @@ import type {
   MarketplaceUploadResponse,
 } from "@/types/marketplace";
 
-const MARKETPLACE_COLORS: Record<MarketplaceKey, string> = {
-  shopee: "bg-orange-50 border-orange-200",
-  amazon: "bg-yellow-50 border-yellow-200",
-  mercado_livre: "bg-blue-50 border-blue-200",
-  magalu: "bg-sky-50 border-sky-200",
-  olist: "bg-green-50 border-green-200",
-  madeira_madeira: "bg-amber-50 border-amber-200",
+const MARKETPLACE_LOGOS: Record<MarketplaceKey, string> = {
+  shopee: "/images/shopee_logo2_cropped.png",
+  amazon: "/images/amazon_logo2_cropped.png",
+  mercado_livre: "/images/meli_logo_cropped.png",
+  magalu: "/images/magalu_logo_cropped.png",
+  olist: "/images/olist_logo.png",
+  madeira_madeira: "/images/madeira_logo.png",
 };
 
-const MARKETPLACE_BADGE_VARIANTS: Record<MarketplaceKey, string> = {
-  shopee: "bg-orange-100 text-orange-700",
-  amazon: "bg-yellow-100 text-yellow-700",
-  mercado_livre: "bg-blue-100 text-blue-700",
-  magalu: "bg-sky-100 text-sky-700",
-  olist: "bg-green-100 text-green-700",
-  madeira_madeira: "bg-amber-100 text-amber-700",
-};
-
-const CONSOLIDATION_BADGE: Record<
-  "none" | "partial" | "confirmed",
-  { label: string; className: string }
-> = {
-  none: { label: "Não consolidado", className: "bg-slate-100 text-slate-500" },
-  partial: { label: "Parcial", className: "bg-yellow-100 text-yellow-700" },
-  confirmed: { label: "Confirmado", className: "bg-emerald-100 text-emerald-700" },
+const MARKETPLACE_STYLES: Record<MarketplaceKey, { theme: string; textClass: string; borderClass: string; iconBg: string; logoFilter: string }> = {
+  shopee: { theme: "bg-[#FF5722]/70 hover:bg-[#FF5722]/80", textClass: "text-white", borderClass: "border-[#FF5722]", iconBg: "bg-white/20 group-hover:bg-white/30", logoFilter: "brightness-0 invert" },
+  amazon: { theme: "bg-[#111827]/70 hover:bg-[#111827]/80", textClass: "text-white", borderClass: "border-[#111827]", iconBg: "bg-white/20 group-hover:bg-white/30", logoFilter: "brightness-0 invert" },
+  mercado_livre: { theme: "bg-[#FFE600]/70 hover:bg-[#FFE600]/80", textClass: "text-slate-900", borderClass: "border-[#FFE600]", iconBg: "bg-black/10 group-hover:bg-black/20", logoFilter: "brightness-0 opacity-20" },
+  magalu: { theme: "bg-[#0050f0]/70 hover:bg-[#0050f0]/80", textClass: "text-white", borderClass: "border-[#0050f0]", iconBg: "bg-white/20 group-hover:bg-white/30", logoFilter: "brightness-0 invert" },
+  olist: { theme: "bg-[#00A650]/70 hover:bg-[#00A650]/80", textClass: "text-white", borderClass: "border-[#00A650]", iconBg: "bg-white/20 group-hover:bg-white/30", logoFilter: "brightness-0 invert" },
+  madeira_madeira: { theme: "bg-[#FF6600]/70 hover:bg-[#FF6600]/80", textClass: "text-white", borderClass: "border-[#FF6600]", iconBg: "bg-white/20 group-hover:bg-white/30", logoFilter: "brightness-0 invert" },
 };
 
 function fmt(value: number) {
@@ -95,142 +85,119 @@ export function MarketplaceUploadCard({ marketplace, label, onResult }: Props) {
   };
 
   const latestUpload: MarketplaceUploadListItem | undefined = uploads?.[0];
-  const consolidationBadge = latestUpload
-    ? CONSOLIDATION_BADGE[latestUpload.consolidation_status ?? "none"]
-    : null;
+  const uploadCount = uploads?.length ?? 0;
 
   return (
-    <Card
-      className={cn(
-        "border-2 transition-all duration-200",
-        MARKETPLACE_COLORS[marketplace]
-      )}
-    >
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base font-semibold text-slate-800">{label}</CardTitle>
-          <span
-            className={cn(
-              "text-xs font-semibold px-2 py-0.5 rounded-full",
-              MARKETPLACE_BADGE_VARIANTS[marketplace]
+    <div className="flex flex-col gap-3">
+      <div
+        onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+        onDragLeave={() => setIsDragOver(false)}
+        onDrop={handleDrop}
+        onClick={() => !isPending && inputRef.current?.click()}
+        className={cn(
+          "relative rounded-[10px] p-6 cursor-pointer transition-all duration-300 border-2 flex flex-col items-center justify-center min-h-[160px] overflow-hidden group",
+          MARKETPLACE_STYLES[marketplace].theme,
+          MARKETPLACE_STYLES[marketplace].borderClass,
+          MARKETPLACE_STYLES[marketplace].textClass,
+          isDragOver && "brightness-110 shadow-sm",
+          isPending && "pointer-events-none opacity-80"
+        )}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          className="hidden"
+          onChange={handleInputChange}
+        />
+
+        {/* Upload count badge */}
+        {uploadCount > 0 && (
+          <div className="absolute top-3 right-3 text-[10px] font-semibold bg-white/20 px-2 py-0.5 rounded-full z-20 pointer-events-none backdrop-blur-sm">
+            {uploadCount} upload{uploadCount !== 1 ? 's' : ''}
+          </div>
+        )}
+
+        {/* Marca d'água gigantesca e translúcida (Fundo inteiro) */}
+        <div className="absolute inset-0 flex items-center justify-center p-4">
+          <img 
+            src={MARKETPLACE_LOGOS[marketplace]} 
+            alt="" 
+            className="w-full h-full object-contain opacity-100" 
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        </div>
+
+        {/* Conteúdo central (Ação de Upload) */}
+        <div className="relative z-10 flex flex-col items-center">
+          <h3 className="font-bold text-[16px] tracking-tight mb-4 drop-shadow-sm">{label}</h3>
+          
+          <div className={cn(
+            "w-10 h-10 rounded-full flex items-center justify-center mb-2 transition-colors",
+            MARKETPLACE_STYLES[marketplace].iconBg,
+            isDragOver && "bg-white/40"
+          )}>
+            {isPending ? (
+               <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+               <UploadCloud className="h-5 w-5" />
             )}
-          >
-            {uploads?.length ?? 0} upload{uploads?.length !== 1 ? "s" : ""}
+          </div>
+          
+          <span className={cn(
+            "text-[12px] font-medium opacity-80",
+            isDragOver && "opacity-100 font-bold"
+          )}>
+            {isPending ? "Processando..." : (isDragOver ? "Solte o arquivo aqui" : "Soltar arquivo aqui")}
           </span>
         </div>
-      </CardHeader>
+      </div>
 
-      <CardContent className="space-y-3">
-        {/* Dropzone */}
-        <div
-          onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
-          onDragLeave={() => setIsDragOver(false)}
-          onDrop={handleDrop}
-          onClick={() => !isPending && inputRef.current?.click()}
-          className={cn(
-            "border-2 border-dashed rounded-lg p-4 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors min-h-[100px]",
-            isDragOver
-              ? "border-blue-400 bg-blue-50"
-              : "border-slate-300 hover:border-slate-400 bg-white",
-            isPending && "pointer-events-none opacity-60"
-          )}
-        >
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            className="hidden"
-            onChange={handleInputChange}
-          />
-          {isPending ? (
-            <>
-              <Loader2 className="h-6 w-6 text-blue-500 animate-spin" />
-              <p className="text-xs text-slate-500">Processando...</p>
-            </>
-          ) : isDragOver ? (
-            <>
-              <UploadCloud className="h-6 w-6 text-blue-500" />
-              <p className="text-xs text-blue-600 font-medium">Solte o arquivo aqui</p>
-            </>
-          ) : (
-            <>
-              <UploadCloud className="h-6 w-6 text-slate-400" />
-              <p className="text-xs text-slate-500 text-center">
-                Arraste ou clique para enviar
-                <br />
-                <span className="text-slate-400">.xlsx, .xls, .csv</span>
-              </p>
-            </>
-          )}
+      {/* Alertas e Histórico (Fora do Dropzone) */}
+      
+      {/* Error State */}
+      {isError && (
+        <div className="flex items-start gap-2 text-red-600 bg-red-50 border border-red-100 rounded-[8px] px-3 py-2.5 shadow-sm">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <p className="text-xs">
+            {(error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
+              "Erro ao processar arquivo."}
+          </p>
         </div>
+      )}
 
-        {/* Error */}
-        {isError && (
-          <div className="flex items-center gap-2 text-red-600 bg-red-50 rounded-md px-3 py-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <p className="text-xs">
-              {(error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-                "Erro ao processar arquivo."}
+      {/* Upload Success (Current session) */}
+      {lastResult && (
+        <div className="flex items-center justify-between text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-[8px] px-3 py-2.5 shadow-sm animate-in fade-in slide-in-from-top-2">
+          <div className="flex items-center gap-2">
+             <CheckCircle2 className="h-4 w-4 shrink-0" />
+             <p className="text-xs font-medium">Upload finalizado</p>
+          </div>
+          <span className="text-[11px] font-semibold">{lastResult.total_records} registros</span>
+        </div>
+      )}
+
+      {/* Latest Upload History (From DB) */}
+      {!lastResult && latestUpload && (
+        <div className="text-xs text-slate-500 border border-slate-200 rounded-[8px] px-3 py-2 bg-white shadow-sm flex items-center justify-between group">
+          <div className="flex flex-col gap-0.5 truncate min-w-0 pr-2">
+            <p className="font-medium text-slate-700 truncate min-w-0" title={latestUpload.original_filename}>
+              {latestUpload.original_filename}
             </p>
+            <p className="text-[10px] opacity-70">Último arquivo enviado</p>
           </div>
-        )}
-
-        {/* Last result */}
-        {lastResult && (
-          <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 rounded-md px-3 py-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <p className="text-xs">
-              {lastResult.total_records} registros &mdash; Lucro:{" "}
-              <span className="font-semibold">{fmt(lastResult.total_lucro_liquido)}</span>
-            </p>
-          </div>
-        )}
-
-        {/* Latest upload summary */}
-        {latestUpload && (
-          <div className="text-xs text-slate-500 border border-slate-200 rounded-md px-3 py-2 bg-white space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-medium text-slate-700 truncate min-w-0">
-                {latestUpload.original_filename}
-              </p>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-slate-400 hover:text-red-500 shrink-0"
-                disabled={isDeleting}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  deleteUpload(latestUpload.upload_id);
-                }}
-              >
-                {isDeleting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="h-3.5 w-3.5" />
-                )}
-              </Button>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-slate-400">
-                {latestUpload.total_records} reg &bull; {fmt(latestUpload.total_lucro_liquido)} lucro
-              </p>
-              {consolidationBadge && (
-                <span
-                  className={cn(
-                    "text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap",
-                    consolidationBadge.className
-                  )}
-                >
-                  {consolidationBadge.label}
-                  {latestUpload.consolidation_status === "partial" && (
-                    <> ({latestUpload.confirmed_count}/{latestUpload.total_records})</>
-                  )}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-slate-400 hover:text-red-500 hover:bg-red-50 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+            disabled={isDeleting}
+            onClick={(e) => { e.stopPropagation(); deleteUpload(latestUpload.id); }}
+            title="Excluir último upload"
+          >
+            {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

@@ -24,7 +24,7 @@ interface ProductRowProps {
   selectedForDelete: Set<string>
   activeMarketplace: string | undefined
   addingMktGroupId: string | null
-  catalog: ProductProfileCatalogItem[]
+  catalogMap: Map<string, ProductProfileCatalogItem>
   mounted: boolean
   weekStartStr: string
   onToggleExpand: (id: string) => void
@@ -50,7 +50,7 @@ export const ProductRow = React.memo(function ProductRow({
   selectedForDelete,
   activeMarketplace,
   addingMktGroupId,
-  catalog,
+  catalogMap,
   mounted,
   weekStartStr,
   onToggleExpand,
@@ -97,7 +97,7 @@ export const ProductRow = React.memo(function ProductRow({
                                   <div className="truncate">
                                       <div className="text-sm font-bold text-slate-900 truncate">{group.product_name}</div>
                                       <div className="text-[10px] text-slate-500 font-medium tracking-wide mt-0.5">
-                                          {group.marketplaces.length} MKTPS | {group.member_skus.length > 0 ? group.member_skus.map(sku => catalog.find(c => c.product_sku === sku)?.erp_name || sku).join(' / ') : group.product_sku}
+                                          {group.marketplaces.length} MKTPS | {group.member_skus.length > 0 ? group.member_skus.map(sku => catalogMap.get(sku)?.erp_name || sku).join(' / ') : group.product_sku}
                                       </div>
                                   </div>
                               </div>

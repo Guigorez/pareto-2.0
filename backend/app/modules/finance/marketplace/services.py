@@ -667,10 +667,16 @@ class MarketplaceService:
             f"marketplace_{channel_key}_commission",
             configs.get("commission_percent", 0.175),
         )
+        if comm_rate > 1.0:
+            comm_rate = comm_rate / 100.0
+
         freight_rate = configs.get(
             f"marketplace_{channel_key}_freight",
             configs.get("freight_percent", 0.08),
         )
+        if freight_rate > 1.0:
+            freight_rate = freight_rate / 100.0
+
 
         # Index sales by marketplace_order_id for exact match
         sales_by_order: Dict[str, Sale] = {}
