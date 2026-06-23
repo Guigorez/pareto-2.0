@@ -191,7 +191,7 @@ export function MarketplaceUploadCard({ marketplace, label, onResult }: Props) {
             size="icon"
             className="h-7 w-7 text-slate-400 hover:text-red-500 hover:bg-red-50 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
             disabled={isDeleting}
-            onClick={(e) => { e.stopPropagation(); deleteUpload(latestUpload.id); }}
+            onClick={(e) => { e.stopPropagation(); deleteUpload(latestUpload.upload_id); }}
             title="Excluir último upload"
           >
             {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
