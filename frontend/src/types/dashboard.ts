@@ -103,11 +103,18 @@ export interface Sale {
     items_count: number
 }
 
+export interface CityPerformance {
+    city_name: string
+    revenue: number
+    orders_count: number
+}
+
 export interface DashboardResponse {
     kpis: DashboardKPIs
     top_products: ProductPerformance[]
     channel_performance: ChannelPerformance[]
     kpi_series: KPISeries
+    city_performance: CityPerformance[]
 }
 
 export interface StatePerformance {

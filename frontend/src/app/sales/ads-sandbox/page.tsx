@@ -3,8 +3,7 @@
 import { useState } from 'react'
 import {
     LayoutGrid,
-    Terminal,
-    GitMerge,
+    Layers,
     ArrowLeft,
     RefreshCcw,
 } from 'lucide-react'
@@ -12,76 +11,43 @@ import Link from 'next/link'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import {
-    useAdsDailySnapshots,
-    useAdsSafetyProfiles,
-} from '@/hooks/use-ads'
 
-// Sub-components (we will create these next)
-import { GalleryLayout } from '@/components/modules/sales/ads-sandbox/GalleryLayout'
-import { TerminalLayout } from '@/components/modules/sales/ads-sandbox/TerminalLayout'
-import { PipelineLayout } from '@/components/modules/sales/ads-sandbox/PipelineLayout'
+import { LayoutA } from '@/components/modules/sales/ads-sandbox/LayoutA'
+import { LayoutB } from '@/components/modules/sales/ads-sandbox/LayoutB'
 
 const tabs = [
-    { id: 'gallery', label: 'Master Grid', icon: LayoutGrid, description: 'The Protagonist Focus' },
-    { id: 'terminal', label: 'Execution Terminal', icon: Terminal, description: 'Technical Command' },
-    { id: 'pipeline', label: 'Flow Engine', icon: GitMerge, description: 'Modular Narrative' },
+    { id: 'a', label: 'Opção A', icon: LayoutGrid, description: 'Vercel Clássico' },
+    { id: 'b', label: 'Opção B', icon: Layers, description: 'Vercel Sem Bordas' },
 ] as const
 
 type TabId = (typeof tabs)[number]['id']
 
 export default function AdsSandboxPage() {
-    const [activeTab, setActiveTab] = useState<TabId>('gallery')
-
-    const today = new Date()
-    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
-    const filters = {
-        start_date: monthStart.toISOString().split('T')[0],
-        end_date: today.toISOString().split('T')[0],
-    }
-
-    const {
-        data: snapshots = [],
-        isLoading: loadingSnapshots,
-        refetch: refetchSnapshots,
-    } = useAdsDailySnapshots(filters)
-
-    const {
-        data: safetyProfiles = [],
-        isLoading: loadingSafety,
-        refetch: refetchSafety,
-    } = useAdsSafetyProfiles({ window_days: 90 })
-
-    const isLoading = loadingSnapshots || loadingSafety
-
-    const handleRefresh = () => {
-        void refetchSnapshots()
-        void refetchSafety()
-    }
+    const [activeTab, setActiveTab] = useState<TabId>('a')
 
     return (
-        <div className="min-h-screen bg-white font-sans text-[#171717] selection:bg-[#f2f2f2]">
+        <div className="min-h-screen bg-black font-sans text-[#ededed] selection:bg-white/10">
             {/* Header / Nav Switcher */}
-            <header className="sticky top-0 z-50 w-full border-b border-[#ebebeb] bg-white/80 backdrop-blur-md">
-                <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-6">
+            <header className="sticky top-0 z-50 w-full border-b border-white/[0.08] bg-black/90 backdrop-blur-md">
+                <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between px-6">
                     <div className="flex items-center gap-8">
                         <Link
                             href="/sales/ads"
-                            className="flex items-center gap-2 text-sm font-medium text-[#666666] transition-colors hover:text-[#171717]"
+                            className="flex items-center gap-2 text-sm font-medium text-white/50 transition-colors hover:text-white"
                         >
                             <ArrowLeft className="h-4 w-4" />
-                            Back to Production
+                            Voltar
                         </Link>
-                        <nav className="hidden h-10 items-center gap-1 rounded-full bg-[#fafafa] p-1 shadow-[0_0_0_1px_rgba(0,0,0,0.08)] md:flex">
+                        <nav className="hidden h-9 items-center gap-1 rounded-lg bg-white/[0.02] border border-white/[0.08] p-1 md:flex">
                             {tabs.map((tab) => (
                                 <button
                                     key={tab.id}
                                     onClick={() => setActiveTab(tab.id)}
                                     className={cn(
-                                        'flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200',
+                                        'flex items-center gap-2 rounded-md px-4 py-1 text-xs font-bold transition-all duration-200',
                                         activeTab === tab.id
-                                            ? 'bg-white text-[#171717] shadow-[0_2px_4px_rgba(0,0,0,0.04),0_0_0_1px_rgba(0,0,0,0.08)]'
-                                            : 'text-[#666666] hover:text-[#171717]'
+                                            ? 'bg-white/10 text-white'
+                                            : 'text-white/50 hover:text-white hover:bg-white/5'
                                     )}
                                 >
                                     <tab.icon className="h-3.5 w-3.5" />
@@ -91,46 +57,18 @@ export default function AdsSandboxPage() {
                         </nav>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 rounded-md text-[#666666] hover:bg-[#fafafa]"
-                            onClick={handleRefresh}
-                        >
-                            <RefreshCcw className="mr-2 h-3.5 w-3.5" />
-                            Sync Data
-                        </Button>
-                        <div className="h-4 w-px bg-[#ebebeb]" />
-                        <div className="text-xs font-medium uppercase tracking-[0.1em] text-[#666666]">
-                            Sandbox Mode
-                        </div>
+                    <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-white/40">
+                        Sandbox Visual
                     </div>
                 </div>
             </header>
 
             {/* Content Area */}
-            <main className="mx-auto max-w-[1200px] px-6 py-12">
-                {isLoading ? (
-                    <div className="flex h-[40vh] items-center justify-center">
-                        <div className="flex flex-col items-center gap-4">
-                            <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#171717] border-t-transparent" />
-                            <p className="text-sm font-medium text-[#666666]">Building the experience...</p>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 fill-mode-both">
-                        {activeTab === 'gallery' && (
-                            <GalleryLayout snapshots={snapshots} safetyProfiles={safetyProfiles} />
-                        )}
-                        {activeTab === 'terminal' && (
-                            <TerminalLayout snapshots={snapshots} safetyProfiles={safetyProfiles} />
-                        )}
-                        {activeTab === 'pipeline' && (
-                            <PipelineLayout snapshots={snapshots} safetyProfiles={safetyProfiles} />
-                        )}
-                    </div>
-                )}
+            <main className="mx-auto max-w-[1400px] px-6 py-8">
+                <div className="animate-in fade-in duration-500">
+                    {activeTab === 'a' && <LayoutA />}
+                    {activeTab === 'b' && <LayoutB />}
+                </div>
             </main>
         </div>
     )

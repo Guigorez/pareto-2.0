@@ -1,8 +1,8 @@
 import { FinancialPosting } from "@/types/finance";
 import { TableRow, TableCell } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
+import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface PostingRowProps {
@@ -10,7 +10,7 @@ interface PostingRowProps {
     isSelected: boolean;
     onToggleSelect: (id: number) => void;
     onSelect: (posting: FinancialPosting) => void;
-    getStatus: (posting: FinancialPosting) => { label: string; color: string; isOverdue: boolean };
+    getStatus: (posting: FinancialPosting) => { label: string; color: string; indicator: string };
 }
 
 export function PostingRow({
@@ -22,86 +22,68 @@ export function PostingRow({
 }: PostingRowProps) {
     const status = getStatus(posting);
 
+    const formatCurrency = (value: number) => {
+        return new Intl.NumberFormat("pt-BR", {
+            style: "currency",
+            currency: "BRL",
+        }).format(value);
+    };
+
     return (
         <TableRow
             className={cn(
-                "group border-slate-100 dark:border-slate-800 transition-colors cursor-pointer",
-                isSelected ? "bg-blue-100/30 dark:bg-blue-900/10" : "hover:bg-slate-100/30 dark:hover:bg-slate-800/30"
+                "group border-gray-100 transition-colors cursor-pointer",
+                isSelected ? "bg-gray-100" : "hover:bg-gray-50"
             )}
             onClick={() => onSelect(posting)}
         >
-            <TableCell className="px-2 text-center">
+            <TableCell className="px-8 text-center">
                 <div className="flex items-center justify-center h-11 w-11">
                     <Checkbox
                         checked={isSelected}
                         onCheckedChange={() => onToggleSelect(posting.id)}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-5 h-[20px] border-gray-400 dark:border-gray-500 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                        className="w-[18px] h-[18px] rounded-[4px] border-gray-300 data-[state=checked]:bg-gray-900 data-[state=checked]:text-white"
                     />
                 </div>
             </TableCell>
-            <TableCell className="py-4">
-                <div className="flex flex-col justify-center">
-                    <span className={cn(
-                        "font-semibold text-[13px] tracking-tight",
-                        status.isOverdue ? "text-rose-600 dark:text-rose-400" : "text-gray-700 dark:text-gray-200"
-                    )}>
-                        {format(new Date(posting.due_date + "T00:00:00"), "dd/MM/yyyy")}
-                    </span>
-                    {posting.payment_date && (
-                        <span className="text-[10px] text-green-600 dark:text-green-500 font-medium">
-                            Pago em {format(new Date(posting.payment_date + "T00:00:00"), "dd/MM")}
-                        </span>
-                    )}
-                </div>
-            </TableCell>
-            <TableCell className="py-4">
-                <div className="flex flex-col justify-center">
-                    <span className={cn(
-                        "font-bold text-sm tracking-tight",
-                        status.isOverdue ? "text-rose-600 dark:text-rose-400" : "text-slate-800 dark:text-[#f8fafc]"
-                    )}>
-                        {posting.title.replace(/\s\(\d+\/\d+\)$/, "")}
-                    </span>
-                    <span className="text-[11px] text-gray-600 dark:text-gray-400 font-medium">
-                        {posting.beneficiary}
-                    </span>
-                </div>
-            </TableCell>
-            <TableCell className="py-4">
-                <span className="text-[12px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                    {posting.category_name ?? "—"}
+            <TableCell className="px-8 py-4 whitespace-nowrap">
+                <span className="text-gray-900 font-mono tabular-nums text-[13px]">
+                    {format(new Date(posting.due_date + "T00:00:00"), "dd/MM/yyyy")}
                 </span>
             </TableCell>
-            <TableCell className="py-4 text-right">
-                <div className="flex flex-col items-end justify-center">
-                    <span className={cn(
-                        "font-bold text-sm tabular-nums tracking-tight",
-                        status.isOverdue ? "text-rose-600 dark:text-rose-400" : (posting.type === 'payable' ? "text-red-500" : "text-[#13ec5b]")
-                    )}>
-                        {posting.type === 'payable' ? "- " : "+ "}
-                        {new Intl.NumberFormat("pt-BR", {
-                            style: "currency",
-                            currency: "BRL",
-                        }).format(Number(posting.amount) + Number(posting.fines || 0) + Number(posting.interest || 0))}
-                    </span>
-                    {((posting.fines || 0) > 0 || (posting.interest || 0) > 0) && (
-                        <span className="text-[10px] text-gray-600 dark:text-gray-400 font-medium mt-0.5">
-                            (inclui taxas)
-                        </span>
+            <TableCell className="px-8 py-4">
+                <div className="flex items-center gap-2">
+                    {posting.type === 'receivable' ? (
+                        <ArrowDownRight size={16} className="text-green-500 shrink-0" />
+                    ) : (
+                        <ArrowUpRight size={16} className="text-slate-400 shrink-0" />
                     )}
+                    <span className="text-gray-900 font-medium text-[14px]">
+                        {posting.title.replace(/\s\(\d+\/\d+\)$/, "")}
+                    </span>
                 </div>
             </TableCell>
-            <TableCell className="py-4">
-                <Badge
-                    className={cn(
-                        "px-2.5 py-0.5 rounded-md text-[11px] font-semibold transition-all border-none shadow-none",
-                        status.color
-                    )}
-                    variant="secondary"
-                >
-                    {status.label}
-                </Badge>
+            <TableCell className="px-8 py-4">
+                <span className="text-gray-600 text-[13px]">
+                    {posting.beneficiary}
+                </span>
+            </TableCell>
+            <TableCell className="px-8 py-4">
+                <div className="flex items-center gap-2">
+                    <div className={cn("w-1.5 h-1.5 rounded-full", status.indicator)} />
+                    <span className={cn("text-[13px]", status.color)}>
+                        {status.label}
+                    </span>
+                </div>
+            </TableCell>
+            <TableCell className="px-8 py-4 text-right">
+                <span className={cn(
+                    "font-mono tabular-nums text-[14px] font-semibold",
+                    posting.type === 'receivable' ? "text-green-600" : "text-gray-900"
+                )}>
+                    {posting.type === 'receivable' ? '+' : '-'}{formatCurrency(posting.amount)}
+                </span>
             </TableCell>
         </TableRow>
     );

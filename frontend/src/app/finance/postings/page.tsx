@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { PostingList } from "@/components/modules/finance/PostingList";
 import { PostingDetailModal } from "@/components/modules/finance/PostingDetailModal";
 import { usePostings } from "@/hooks/use-finance";
@@ -17,12 +17,6 @@ import {
     Trash2 
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { CategoryManagementModal } from "@/components/modules/finance/CategoryManagementModal";
 import { useRouter } from "next/navigation";
 
@@ -36,6 +30,22 @@ export default function FinancePostingsPage() {
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
     const [categoryModalMode, setCategoryModalMode] = useState<"list" | "create">("list");
     const router = useRouter();
+
+    const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+    const categoryDropdownRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!isCategoryDropdownOpen) return;
+        const handleClickOutside = (event: MouseEvent) => {
+            if (categoryDropdownRef.current && !categoryDropdownRef.current.contains(event.target as Node)) {
+                setIsCategoryDropdownOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [isCategoryDropdownOpen]);
 
     const searchParams = useSearchParams();
 
@@ -61,7 +71,8 @@ export default function FinancePostingsPage() {
     const { data: historyData, isLoading: isLoadingHistory, error: errorHistory } = usePostings(historyFilters);
 
     // Filter purely for pending and overdue on the inbox tab
-    const pendingPostings = inboxData?.filter(p => p.status !== "paid") || [];
+    const pendingPayables = inboxData?.filter(p => p.status !== "paid" && p.type === "payable") || [];
+    const pendingReceivables = inboxData?.filter(p => p.status !== "paid" && p.type === "receivable") || [];
     const historyPostings = historyData || [];
 
     const isCreateOpenFromUrl = searchParams.get("create") === "true";
@@ -86,69 +97,86 @@ export default function FinancePostingsPage() {
     };
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="min-h-screen bg-white text-gray-900 p-8 space-y-6 relative selection:bg-gray-100">
+            
+            <div className="relative z-10">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <div className="flex items-center justify-between mb-4">
-                    <TabsList className="grid w-full max-w-md grid-cols-2">
-                        <TabsTrigger value="inbox">
+                    <TabsList variant="line" className="flex justify-start gap-6 border-b border-gray-200/60 pb-px w-auto h-auto">
+                        <TabsTrigger value="inbox" className="px-1 pb-3 text-[14px] data-[state=active]:text-slate-900">
                             A Pagar
-                            {pendingPostings.length > 0 && (
-                                <span className="ml-2 py-0.5 px-2 bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 rounded-full text-xs font-semibold">
-                                    {pendingPostings.length}
+                            {pendingPayables.length > 0 && (
+                                <span className="ml-2 py-0.5 px-2 bg-slate-100 text-slate-700 rounded-full text-[11px] font-mono font-semibold">
+                                    {pendingPayables.length}
                                 </span>
                             )}
                         </TabsTrigger>
-                        <TabsTrigger value="history">Histórico (Pagos)</TabsTrigger>
+                        <TabsTrigger value="receivables" className="px-1 pb-3 text-[14px] data-[state=active]:text-green-600">
+                            A Receber
+                            {pendingReceivables.length > 0 && (
+                                <span className="ml-2 py-0.5 px-2 bg-green-100 text-green-700 rounded-full text-[11px] font-mono font-semibold">
+                                    {pendingReceivables.length}
+                                </span>
+                            )}
+                        </TabsTrigger>
+                        <TabsTrigger value="history" className="px-1 pb-3 text-[14px]">
+                            Histórico
+                        </TabsTrigger>
                     </TabsList>
                     
                     <div className="flex items-center gap-3">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-10 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-2"
-                                >
-                                    <Tag className="h-4 w-4" />
-                                    <span className="hidden sm:inline">Categorias</span>
-                                    <ChevronDown className="h-3 w-3 opacity-50 font-bold" />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48">
-                                <DropdownMenuItem
-                                    onClick={() => {
-                                        setCategoryModalMode("create");
-                                        setIsCategoryModalOpen(true);
-                                    }}
-                                    className="gap-2 cursor-pointer"
-                                >
-                                    <Plus className="h-4 w-4 text-blue-500" />
-                                    Adicionar
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() => {
-                                        setCategoryModalMode("list");
-                                        setIsCategoryModalOpen(true);
-                                    }}
-                                    className="gap-2 cursor-pointer"
-                                >
-                                    <Edit2 className="h-4 w-4 text-amber-500" />
-                                    Editar
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() => {
-                                        setCategoryModalMode("list");
-                                        setIsCategoryModalOpen(true);
-                                    }}
-                                    className="gap-2 cursor-pointer"
-                                >
-                                    <Trash2 className="h-4 w-4 text-red-500" />
-                                    Excluir
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                        <div ref={categoryDropdownRef} className="relative">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setIsCategoryDropdownOpen(!isCategoryDropdownOpen)}
+                                className="h-9 border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300 text-gray-700 gap-2 font-medium text-[13px] shadow-sm transition-all rounded-md"
+                            >
+                                <Tag className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">Categorias</span>
+                                <ChevronDown className={`h-3 w-3 opacity-50 transition-transform duration-200 ${isCategoryDropdownOpen ? "rotate-180" : ""}`} />
+                            </Button>
+                            
+                            {isCategoryDropdownOpen && (
+                                <div className="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-gray-200 bg-white p-1 shadow-md animate-in fade-in-0 zoom-in-95">
+                                    <button
+                                        onClick={() => {
+                                            setCategoryModalMode("create");
+                                            setIsCategoryModalOpen(true);
+                                            setIsCategoryDropdownOpen(false);
+                                        }}
+                                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors text-left font-normal"
+                                    >
+                                        <Plus className="h-4 w-4 text-blue-500" />
+                                        Adicionar
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setCategoryModalMode("list");
+                                            setIsCategoryModalOpen(true);
+                                            setIsCategoryDropdownOpen(false);
+                                        }}
+                                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors text-left font-normal"
+                                    >
+                                        <Edit2 className="h-4 w-4 text-amber-500" />
+                                        Editar
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setCategoryModalMode("list");
+                                            setIsCategoryModalOpen(true);
+                                            setIsCategoryDropdownOpen(false);
+                                        }}
+                                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors text-left font-normal"
+                                    >
+                                        <Trash2 className="h-4 w-4 text-red-500" />
+                                        Excluir
+                                    </button>
+                                </div>
+                            )}
+                        </div>
 
-                        <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
+                        <div className="h-5 w-px bg-gray-200" />
 
                         <Button
                             variant="default"
@@ -159,9 +187,9 @@ export default function FinancePostingsPage() {
                                 params.set("create", "true");
                                 router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
                             }}
-                            className="h-10 bg-[#1e2952] hover:bg-slate-800 text-white gap-2 font-bold px-4"
+                            className="h-9 bg-black hover:bg-gray-800 text-white gap-2 font-medium text-[13px] px-4 shadow-sm transition-all rounded-md"
                         >
-                            <Plus className="h-4 w-4" />
+                            <Plus className="h-3.5 w-3.5" />
                             <span className="hidden sm:inline">Novo Lançamento</span>
                             <span className="sm:hidden">Novo</span>
                         </Button>
@@ -175,7 +203,22 @@ export default function FinancePostingsPage() {
                         <div className="py-10 text-center text-red-500">Erro ao carregar lançamentos.</div>
                     ) : (
                         <PostingList
-                            postings={pendingPostings}
+                            postings={pendingPayables}
+                            onSelectPosting={handleSelectPosting}
+                            onEditPosting={handleEditPosting}
+                            isLoading={isLoadingInbox}
+                        />
+                    )}
+                </TabsContent>
+
+                <TabsContent value="receivables" className="mt-0">
+                    {isLoadingInbox ? (
+                        <div className="py-10 text-center text-muted-foreground">Carregando recebimentos...</div>
+                    ) : errorInbox ? (
+                        <div className="py-10 text-center text-red-500">Erro ao carregar lançamentos.</div>
+                    ) : (
+                        <PostingList
+                            postings={pendingReceivables}
                             onSelectPosting={handleSelectPosting}
                             onEditPosting={handleEditPosting}
                             isLoading={isLoadingInbox}
@@ -229,6 +272,7 @@ export default function FinancePostingsPage() {
                 onOpenChange={setIsCategoryModalOpen}
                 initialMode={categoryModalMode}
             />
+            </div>
         </div>
     );
 }

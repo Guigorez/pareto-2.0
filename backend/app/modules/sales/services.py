@@ -110,6 +110,7 @@ class SalesAnalyticsService:
                 top_products=[],
                 channel_performance=[],
                 kpi_series=kpi_series or empty_series,
+                city_performance=[],
             )
 
         # 2. Calcular KPIs Gerais
@@ -198,6 +199,36 @@ class SalesAnalyticsService:
 
         sorted_channels = sorted(channels_map.items(), key=lambda x: x[1]["revenue"], reverse=True)
 
+        # 5. Performance por Cidade
+        cities_map = {}
+        for sale in sales_data:
+            city_val = sale.city.strip() if sale.city else ""
+            uf_val = sale.uf.strip() if sale.uf else ""
+            if city_val and uf_val:
+                city_label = f"{city_val}, {uf_val}"
+            elif city_val:
+                city_label = city_val
+            elif uf_val:
+                city_label = uf_val
+            else:
+                city_label = "Não Informado"
+                
+            if city_label not in cities_map:
+                cities_map[city_label] = {"revenue": 0.0, "orders": 0}
+            cities_map[city_label]["revenue"] += sale.total_value
+            cities_map[city_label]["orders"] += 1
+            
+        sorted_cities = sorted(cities_map.items(), key=lambda x: x[1]["revenue"], reverse=True)
+        from app.modules.sales.schemas import CityPerformance
+        city_performance = [
+            CityPerformance(
+                city_name=c_label,
+                revenue=round(c_data["revenue"], 2),
+                orders_count=c_data["orders"]
+            )
+            for c_label, c_data in sorted_cities[:10]
+        ]
+
         channel_performance = []
         for c_name, data in sorted_channels:
             c_revenue = data["revenue"]
@@ -232,4 +263,5 @@ class SalesAnalyticsService:
                 average_ticket=[],
                 average_cost=[],
             ),
+            city_performance=city_performance,
         )

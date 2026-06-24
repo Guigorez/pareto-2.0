@@ -37,7 +37,10 @@ export function DailyInputCell({
   // (ex: após optimistic update ou refetch)
   useEffect(() => {
     if (prevServerValue.current !== serverValue && !isDirty) {
-      setLocalValue(serverValue != null && serverValue !== 0 ? String(serverValue) : '')
+      const handle = requestAnimationFrame(() => {
+        setLocalValue(serverValue != null && serverValue !== 0 ? String(serverValue) : '')
+      })
+      return () => cancelAnimationFrame(handle)
     }
     prevServerValue.current = serverValue
   }, [serverValue, isDirty])
@@ -57,13 +60,13 @@ export function DailyInputCell({
   }, [localValue, isDirty, onCommit, type])
 
   const className = cn(
-    'w-full h-7 rounded border text-[10px] px-1 text-right font-bold outline-none',
-    'focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500',
+    'w-full h-7 rounded border text-[10px] px-1 text-right font-mono font-bold outline-none transition-colors',
+    'focus:border-[#0070f3] focus:ring-1 focus:ring-[#0070f3]',
     type === 'spent' && isOverBudget
-      ? 'border-rose-300 bg-rose-50 text-rose-700'
+      ? 'border-rose-300 bg-rose-50 text-rose-600'
       : type === 'spent' && isDirty
-        ? 'border-orange-300 bg-orange-50 text-orange-700'
-        : 'border-slate-200 bg-white text-slate-700'
+        ? 'border-orange-300 bg-orange-50 text-orange-600'
+        : 'border-slate-200 bg-white text-slate-900 placeholder:text-slate-400'
   )
 
   return (

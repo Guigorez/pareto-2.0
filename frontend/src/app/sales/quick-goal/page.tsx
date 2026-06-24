@@ -41,6 +41,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { estimateMarketplaceTargetPrice, resolveMarketplaceCommission } from "@/lib/marketplace-rules"
+import { getChannelBrand } from "@/components/modules/sales/product-panel/channelUtils"
 
 export default function QuickSimulatorPage() {
     const [price, setPrice] = useState(100.00)
@@ -177,7 +178,7 @@ export default function QuickSimulatorPage() {
                     <div className="col-span-12 md:col-span-5 bg-slate-50/80 border-r border-slate-200 p-6 lg:p-8 flex flex-col gap-6">
 
                         <div>
-                            <Label className="text-xs uppercase tracking-wider font-bold text-slate-500 mb-2 block">Parâmetros da Simulação</Label>
+                            <Label className="text-[10px] uppercase tracking-widest font-bold text-slate-500 mb-2 block">Parâmetros da Simulação</Label>
                             <div className="space-y-4">
                                 <div className="space-y-1.5">
                                     <Label>Selecione o Produto</Label>
@@ -357,7 +358,7 @@ export default function QuickSimulatorPage() {
                                             <Package className="w-2.5 h-2.5" /> Saldo em Estoque
                                         </p>
                                         <p className={cn(
-                                            "font-black text-base",
+                                            "font-mono font-bold text-lg tabular-nums tracking-tight",
                                             stock !== null && stock <= 0 ? "text-rose-600" : "text-slate-800"
                                         )}>
                                             {stock !== null ? stock : "--"} <span className="text-[10px] font-normal text-slate-400">un</span>
@@ -428,13 +429,14 @@ export default function QuickSimulatorPage() {
                                         Comparar
                                     </button>
                                 </div>
-                                <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
+                                <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden flex flex-col gap-0.5">
                                     {[
-                                        { name: 'Shopee', multiplier: 1.18, icon: ShoppingBag, color: 'text-orange-500', key: 'SHOPEE' },
-                                        { name: 'Mercado Livre', multiplier: 1.16, icon: ShoppingCart, color: 'text-yellow-500', key: 'ML' },
-                                        { name: 'Magalu', multiplier: 1.15, icon: ShoppingCart, color: 'text-blue-600', key: 'MAGALU' },
-                                        { name: 'Amazon', multiplier: 1.12, icon: Store, color: 'text-slate-700', key: 'AMAZON' },
+                                        { name: 'Shopee', multiplier: 1.18, key: 'SHOPEE' },
+                                        { name: 'Mercado Livre', multiplier: 1.16, key: 'ML' },
+                                        { name: 'Magalu', multiplier: 1.15, key: 'MAGALU' },
+                                        { name: 'Amazon', multiplier: 1.12, key: 'AMAZON' },
                                     ].map((mkt, idx) => {
+                                        const brand = getChannelBrand(mkt.name)
                                         // Get marketplace specific rates if available
                                         const mktConfig = marketplaceConfigs[mkt.key] || {}
 
@@ -526,22 +528,47 @@ export default function QuickSimulatorPage() {
                                         const rawPixSubsidy = mktPixSubsidy
 
                                         return (
-                                            <div key={idx} className="border-b border-slate-50 last:border-0">
-                                                <button
-                                                    onClick={() => setExpandedMkt(isExpanded ? null : idx)}
-                                                    className="w-full flex justify-between items-center p-3 hover:bg-slate-50 transition-colors text-[11px] outline-none"
-                                                >
-                                                    <div className="flex items-center gap-2">
-                                                        <mkt.icon className={cn("w-3 h-3", mkt.color)} />
-                                                        <span className="font-bold text-slate-700 uppercase tracking-tight">{mkt.name}</span>
+                                            <div key={idx} className="flex flex-col mb-1 rounded-md overflow-hidden border border-slate-100 shadow-sm">
+                                                <div className="relative">
+                                                    <div 
+                                                        className="absolute inset-0 pointer-events-none" 
+                                                        style={{ backgroundColor: brand.hex }} 
+                                                    />
+                                                    <button
+                                                        onClick={() => setExpandedMkt(isExpanded ? null : idx)}
+                                                        className="w-full flex justify-between items-center px-3 py-2 outline-none relative z-10"
+                                                    >
+                                                    <div className="flex items-center">
+                                                        {brand.logo ? (
+                                                            <img
+                                                                src={brand.logo}
+                                                                alt={brand.fallbackName}
+                                                                className="h-[18px] w-auto object-contain drop-shadow-sm"
+                                                            />
+                                                        ) : (
+                                                            <span className={cn(
+                                                                "font-black tracking-[0.2em] uppercase",
+                                                                brand.textOnBg === "light" ? "text-white" : "text-black"
+                                                            )}>
+                                                                {brand.fallbackName}
+                                                            </span>
+                                                        )}
                                                     </div>
-                                                    <div className="flex items-center gap-3">
-                                                        <span className="font-bold text-slate-900 tabular-nums">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className={cn(
+                                                            "font-mono text-[13px] font-bold tabular-nums",
+                                                            brand.textOnBg === "light" ? "text-white" : "text-black"
+                                                        )}>
                                                             R$ {mktPrice.toFixed(2)}
                                                         </span>
-                                                        <ChevronDown className={cn("w-3 h-3 text-slate-400 transition-transform duration-300", isExpanded && "rotate-180")} />
+                                                        <ChevronDown className={cn(
+                                                            "w-3.5 h-3.5 transition-transform duration-300", 
+                                                            isExpanded && "rotate-180",
+                                                            brand.textOnBg === "light" ? "text-white/80" : "text-black/50"
+                                                        )} />
                                                     </div>
                                                 </button>
+                                                </div>
 
                                                 <AnimatePresence>
                                                     {isExpanded && (
@@ -550,7 +577,7 @@ export default function QuickSimulatorPage() {
                                                             animate={{ height: 'auto', opacity: 1 }}
                                                             exit={{ height: 0, opacity: 0 }}
                                                             transition={{ duration: 0.3, ease: 'easeInOut' }}
-                                                            className="overflow-hidden bg-slate-50/50"
+                                                            className="overflow-hidden bg-white"
                                                         >
                                                             <div className="p-3 pt-0 space-y-1.5 border-t border-slate-100/50">
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500">
@@ -619,7 +646,7 @@ export default function QuickSimulatorPage() {
                             isProfitable ? "bg-white border-slate-100" : "bg-red-50/30 border-red-100"
                         )}>
                             <div>
-                                <h3 className="text-xl font-bold text-slate-900 leading-none">
+                                <h3 className="text-xl font-mono font-mono font-bold text-slate-900 tabular-nums leading-none">
                                     Simulador DRE (Total)
                                 </h3>
                                 <p className="text-xs text-muted-foreground mt-1.5">
@@ -646,7 +673,7 @@ export default function QuickSimulatorPage() {
                                         <span className="absolute left-4 top-3 text-slate-400 font-bold text-lg group-focus-within:text-blue-600 transition-colors">R$</span>
                                         <Input
                                             type="number"
-                                            className="pl-12 h-14 text-3xl font-black text-blue-600 border-slate-200 focus-visible:ring-blue-500 bg-white transition-all shadow-sm"
+                                            className="pl-12 h-14 text-4xl font-mono font-bold text-[#0070f3] tabular-nums tracking-tighter border-slate-200 focus-visible:ring-blue-500 bg-white transition-all shadow-sm"
                                             value={price}
                                             onChange={(e) => setPrice(Number(e.target.value))}
                                             step="0.10"
@@ -656,7 +683,7 @@ export default function QuickSimulatorPage() {
                                 <div className="text-right pb-1">
                                     <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Margem Líquida</p>
                                     <div className={cn(
-                                        "text-4xl font-black tracking-tighter tabular-nums drop-shadow-sm",
+                                        "text-5xl font-mono font-bold tracking-tighter tabular-nums tabular-nums drop-shadow-sm",
                                         isProfitable ? "text-emerald-500" : "text-red-500"
                                     )}>
                                         {financial.marginPct.toFixed(1)}%
@@ -668,7 +695,7 @@ export default function QuickSimulatorPage() {
                             <div className="space-y-4">
                                 <div className="flex justify-between items-baseline text-sm pb-2 border-b border-dashed border-slate-200">
                                     <span className="text-slate-500 font-medium tracking-tight">Receita Bruta Total ({volume} un)</span>
-                                    <span className="font-bold text-slate-900">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</span>
+                                    <span className="font-mono font-mono font-bold text-slate-900 tabular-nums">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</span>
                                 </div>
 
                                 <div className="space-y-2.5 pl-4 border-l-2 border-slate-100 text-sm">
@@ -683,7 +710,7 @@ export default function QuickSimulatorPage() {
                                     ].map((item, idx) => (
                                         <div key={idx} className="flex justify-between group">
                                             <span className="text-slate-500 group-hover:text-slate-900 transition-colors">{item.label}</span>
-                                            <span className="text-red-500 font-medium tabular-nums group-hover:bg-red-50 px-1 rounded transition-colors text-right">
+                                            <span className="text-red-500 font-mono font-medium tabular-nums tabular-nums group-hover:bg-red-50 px-1 rounded transition-colors text-right">
                                                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.value)}
                                             </span>
                                         </div>
@@ -699,13 +726,13 @@ export default function QuickSimulatorPage() {
                         <div className="p-6 lg:p-8 bg-slate-50/50 border-t flex justify-between items-center mt-auto">
                             <div>
                                 <p className="text-xs text-slate-500 font-medium">Você simulou um faturamento total de:</p>
-                                <p className="text-2xl font-black text-slate-900 mt-1">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</p>
+                                <p className="text-3xl font-mono font-mono font-bold text-slate-900 tabular-nums tracking-tighter mt-1">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</p>
                                 <p className="text-[10px] text-muted-foreground mt-0.5">Vendendo {volume} unidades a R$ {price.toFixed(2)}</p>
                             </div>
                             <div>
                                 <p className="text-xs text-slate-500 font-medium text-right">Lucro Total Estimado:</p>
                                 <p className={cn(
-                                    "text-2xl font-black mt-1 text-right",
+                                    "text-3xl font-mono font-bold mt-1 text-right tabular-nums tracking-tighter",
                                     isProfitable ? "text-emerald-600" : "text-red-600"
                                 )}>
                                     {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalProfit)}

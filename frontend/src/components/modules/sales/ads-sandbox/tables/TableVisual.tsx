@@ -54,91 +54,76 @@ const formatCurrency = (val: number) =>
 
 export function TableVisual() {
     return (
-        <div className="w-full bg-white font-sans">
-            <div className="px-8 py-6 border-b border-[#f0f0f0] flex items-center justify-between">
-                <div className="space-y-1">
-                    <h3 className="text-sm font-black uppercase tracking-widest text-[#171717]">Operational Performance</h3>
-                    <p className="text-[11px] text-[#999999]">Real-time efficiency tracking across the weekly grid.</p>
-                </div>
-                <div className="relative group">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#999999]" />
-                    <input 
-                        type="text" 
-                        placeholder="Quick search..."
-                        className="pl-9 pr-4 py-1.5 bg-[#fafafa] border border-[#ebebeb] rounded-full text-xs font-medium w-[200px] focus:ring-1 focus:ring-[#0a72ef] transition-all"
-                    />
-                </div>
-            </div>
-
+        <div className="w-full bg-transparent font-sans">
             <div className="overflow-x-auto">
                 <table className="w-full">
                     <thead>
                         <tr>
-                            <th className="px-8 py-5 text-left text-[9px] font-black uppercase tracking-[0.3em] text-[#666666]">Narrative / SKU</th>
-                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-[#666666]">Orcamento</th>
-                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-[#666666]">Gasto</th>
-                            <th className="px-4 py-5 text-center text-[9px] font-black uppercase tracking-[0.3em] text-[#666666]">Uso</th>
-                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-[#666666]">Ads</th>
-                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-[#666666]">Total</th>
-                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-[#666666]">ACOS</th>
-                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-[#666666]">TACOS</th>
+                            <th className="px-8 py-5 text-left text-[9px] font-black uppercase tracking-[0.3em] text-white/40">Narrative / SKU</th>
+                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-white/40">Orcamento</th>
+                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-white/40">Gasto</th>
+                            <th className="px-4 py-5 text-center text-[9px] font-black uppercase tracking-[0.3em] text-white/40">Uso</th>
+                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-white/40">Ads</th>
+                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-white/40">Total</th>
+                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-white/40">ACOS</th>
+                            <th className="px-4 py-5 text-right text-[9px] font-black uppercase tracking-[0.3em] text-white/40">TACOS</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#f5f5f5]">
+                    <tbody className="divide-y divide-white/5">
                         {mockData.map((row) => (
-                            <tr key={row.id} className="group transition-all hover:bg-[#fafafa]">
+                            <tr key={row.id} className="group transition-all hover:bg-white/5">
                                 <td className="px-8 py-6">
                                     <div className="flex items-center gap-4">
                                         <div className={cn(
-                                            "h-10 w-10 rounded-xl flex items-center justify-center shadow-sm border border-[#ebebeb]",
-                                            row.usage > 100 ? "bg-rose-50" : "bg-[#fafafa]"
+                                            "h-10 w-10 rounded-xl flex items-center justify-center shadow-sm border",
+                                            row.usage > 100 ? "bg-[#f43f5e]/10 border-[#f43f5e]/20" : "bg-white/5 border-white/10"
                                         )}>
-                                            <Activity className={cn("h-5 w-5", row.usage > 100 ? "text-rose-500" : "text-[#0a72ef]")} />
+                                            <Activity className={cn("h-5 w-5", row.usage > 100 ? "text-[#f43f5e]" : "text-[#0070f3]")} />
                                         </div>
                                         <div className="flex flex-col">
-                                            <span className="text-xs font-black text-[#171717]">{row.product}</span>
-                                            <span className="text-[10px] font-bold text-[#999999] tracking-tighter">{row.sku}</span>
+                                            <span className="text-xs font-black text-[#ededed]">{row.product}</span>
+                                            <span className="text-[10px] font-mono text-white/40 tracking-tighter">{row.sku}</span>
                                         </div>
                                     </div>
                                 </td>
                                 <td className="px-4 py-6 text-right">
-                                    <span className="text-xs font-bold text-[#666666]">{formatCurrency(row.budget)}</span>
+                                    <span className="text-xs font-mono tabular-nums font-bold text-white/60">{formatCurrency(row.budget)}</span>
                                 </td>
                                 <td className="px-4 py-6 text-right">
-                                    <span className="text-xs font-black text-[#171717]">{formatCurrency(row.spent)}</span>
+                                    <span className="text-xs font-mono tabular-nums font-black text-[#ededed]">{formatCurrency(row.spent)}</span>
                                 </td>
                                 <td className="px-4 py-6">
                                     <div className="flex flex-col items-center gap-1.5">
-                                        <div className="w-16 h-1 bg-[#ebebeb] rounded-full overflow-hidden">
+                                        <div className="w-16 h-1 bg-white/10 rounded-full overflow-hidden">
                                             <div 
-                                                className={cn("h-full transition-all", row.usage > 100 ? "bg-rose-500" : "bg-[#0a72ef]")}
+                                                className={cn("h-full transition-all", row.usage > 100 ? "bg-[#f43f5e]" : "bg-[#0070f3]")}
                                                 style={{ width: `${Math.min(row.usage, 100)}%` }}
                                             />
                                         </div>
-                                        <span className={cn("text-[10px] font-black", row.usage > 100 ? "text-rose-600" : "text-[#666666]")}>
+                                        <span className={cn("text-[10px] font-mono tabular-nums font-black", row.usage > 100 ? "text-[#f43f5e]" : "text-white/60")}>
                                             {row.usage}%
                                         </span>
                                     </div>
                                 </td>
                                 <td className="px-4 py-6 text-right">
                                     <div className="flex flex-col items-end">
-                                        <span className="text-xs font-black text-[#171717]">{row.ads_orders}</span>
-                                        <span className="text-[9px] font-bold text-[#999999] uppercase">Orders</span>
+                                        <span className="text-xs font-mono tabular-nums font-black text-[#ededed]">{row.ads_orders}</span>
+                                        <span className="text-[9px] font-bold text-white/30 uppercase">Orders</span>
                                     </div>
                                 </td>
                                 <td className="px-4 py-6 text-right">
-                                    <span className="text-xs font-black text-[#171717]">{row.total_orders}</span>
+                                    <span className="text-xs font-mono tabular-nums font-black text-[#ededed]">{row.total_orders}</span>
                                 </td>
                                 <td className="px-4 py-6 text-right">
-                                    <div className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0a72ef]/5 border border-[#0a72ef]/10">
-                                        <Target className="h-3 w-3 text-[#0a72ef]" />
-                                        <span className="text-xs font-black text-[#0a72ef]">{row.acos}%</span>
+                                    <div className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0070f3]/10 border border-[#0070f3]/20">
+                                        <Target className="h-3 w-3 text-[#0070f3]" />
+                                        <span className="text-xs font-mono tabular-nums font-black text-[#0070f3]">{row.acos}%</span>
                                     </div>
                                 </td>
                                 <td className="px-4 py-6 text-right">
-                                    <div className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#de1d8d]/5 border border-[#de1d8d]/10">
+                                    <div className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#de1d8d]/10 border border-[#de1d8d]/20">
                                         <Zap className="h-3 w-3 text-[#de1d8d]" />
-                                        <span className="text-xs font-black text-[#de1d8d]">{row.tacos}%</span>
+                                        <span className="text-xs font-mono tabular-nums font-black text-[#de1d8d]">{row.tacos}%</span>
                                     </div>
                                 </td>
                             </tr>

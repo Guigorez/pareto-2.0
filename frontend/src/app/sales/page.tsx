@@ -1,40 +1,59 @@
 'use client'
 
-import { useSearchParams, useRouter, usePathname } from "next/navigation"
-import { useState } from "react"
-import { endOfMonth, isSameDay, startOfMonth, subMonths } from "date-fns"
 import { useSalesDashboard } from "@/hooks/use-sales"
 import { useAdsDashboard } from "@/hooks/use-ads"
-import { KPICards } from "@/components/modules/sales/KPICards"
-import { ProductRankingTable } from "@/components/modules/sales/ProductRankingTable"
-import { ChannelMiniBar } from "@/components/modules/sales/ChannelMiniBar"
-import { Loader2, AlertCircle } from "lucide-react"
+import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Tabs, TabsContent } from "@/components/ui/tabs"
-import { StrategicDashboard } from "@/components/modules/sales/StrategicDashboard"
-import { BuyerDashboard } from "@/components/modules/sales/buyer/BuyerDashboard"
-import { TopStatesCard } from "@/components/modules/sales/TopStatesCard"
-import { DateRangeFilter } from "@/components/common/DateRangeFilter"
-import { useBuyerProfile } from "@/hooks/use-sales"
+import { useState, useMemo } from "react"
+import { formatCurrency, formatCurrencyWithCents, formatNumber, cn } from "@/lib/utils"
+import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Area, AreaChart } from 'recharts'
+import { subDays, startOfMonth, endOfMonth, isSameDay } from "date-fns"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Calendar } from "@/components/ui/calendar"
+import { ptBR } from "date-fns/locale"
+import { DateRange } from "react-day-picker"
+import { ProductChannelBreakdown } from "@/components/modules/sales/ProductChannelBreakdown"
+import { Fragment } from "react"
 
 export default function SalesPage() {
-    const searchParams = useSearchParams()
-    const router = useRouter()
-    const pathname = usePathname()
+    const [dateFilter, setDateFilter] = useState<'hoje' | 'ontem' | 'mes' | 'data'>('hoje')
+    const [customRange, setCustomRange] = useState<DateRange | undefined>(undefined)
+    const [expandedSku, setExpandedSku] = useState<string | null>(null)
 
-    const handleTabChange = (tab: string) => {
-        const params = new URLSearchParams(searchParams.toString())
-        params.set('tab', tab)
-        router.push(`${pathname}?${params.toString()}`)
-    }
+    // Determine the date range based on the local filter
+    const { startDate, endDate } = useMemo(() => {
+        const todayDate = new Date()
+        if (dateFilter === 'hoje') {
+            const start = new Date(todayDate.setHours(0,0,0,0))
+            const end = new Date(todayDate.setHours(23,59,59,999))
+            return { startDate: start, endDate: end }
+        }
+        if (dateFilter === 'ontem') {
+            const yesterday = subDays(new Date(), 1)
+            const start = new Date(yesterday.setHours(0,0,0,0))
+            const end = new Date(yesterday.setHours(23,59,59,999))
+            return { startDate: start, endDate: end }
+        }
+        if (dateFilter === 'mes') {
+            return { 
+                startDate: startOfMonth(new Date()), 
+                endDate: endOfMonth(new Date()) 
+            }
+        }
+        // dateFilter === 'data'
+        if (customRange?.from) {
+            const start = new Date(customRange.from.getTime())
+            start.setHours(0,0,0,0)
+            const end = customRange.to ? new Date(customRange.to.getTime()) : new Date(customRange.from.getTime())
+            end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
+        // Fallback to today
+        const start = new Date(todayDate.setHours(0,0,0,0))
+        const end = new Date(todayDate.setHours(23,59,59,999))
+        return { startDate: start, endDate: end }
+    }, [dateFilter, customRange])
 
-    // Parse dates from URL or undefined
-    const startDateParam = searchParams.get('start_date')
-    const endDateParam = searchParams.get('end_date')
-
-    const startDate = startDateParam ? new Date(`${startDateParam}T00:00:00`) : new Date(new Date().setHours(0,0,0,0))
-    const endDate = endDateParam ? new Date(`${endDateParam}T00:00:00`) : new Date(new Date().setHours(23,59,59,999))
-    
     const toLocalDateString = (value: Date) => {
         const year = value.getFullYear()
         const month = String(value.getMonth() + 1).padStart(2, '0')
@@ -42,104 +61,299 @@ export default function SalesPage() {
         return `${year}-${month}-${day}`
     }
 
+    const currentFilterLabel = useMemo(() => {
+        if (dateFilter === 'hoje') return 'HOJE'
+        if (dateFilter === 'ontem') return 'ONTEM'
+        if (dateFilter === 'mes') return 'ESTE MÊS'
+        if (customRange?.from) {
+            const formatDay = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })
+            if (customRange.to && !isSameDay(customRange.from, customRange.to)) {
+                return `${formatDay(customRange.from)} A ${formatDay(customRange.to)}`
+            }
+            return formatDay(customRange.from)
+        }
+        return 'PERSONALIZADO'
+    }, [dateFilter, customRange])
+
+    const customRangeLabel = useMemo(() => {
+        if (dateFilter === 'data' && customRange?.from) {
+            const formatDay = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+            if (customRange.to && !isSameDay(customRange.from, customRange.to)) {
+                return `${formatDay(customRange.from)} - ${formatDay(customRange.to)}`
+            }
+            return formatDay(customRange.from)
+        }
+        return "Data"
+    }, [dateFilter, customRange])
+
     const { data, isLoading, error } = useSalesDashboard({ startDate, endDate })
     const { data: adsDashboard } = useAdsDashboard({
         start_date: toLocalDateString(startDate),
         end_date: toLocalDateString(endDate),
     })
-    
-    const { data: buyerMetrics } = useBuyerProfile(startDate, endDate)
-    
-    const today = new Date()
-    const isCurrentMonth = Boolean(
-        startDate &&
-        endDate &&
-        isSameDay(startDate, startOfMonth(today)) &&
-        isSameDay(endDate, endOfMonth(today))
-    )
-    const previousMonth = subMonths(today, 1)
-    const previousMonthStart = startOfMonth(previousMonth)
-    const previousMonthEnd = endOfMonth(previousMonth)
-    const { data: previousMonthData } = useSalesDashboard({
-        startDate: previousMonthStart,
-        endDate: previousMonthEnd,
-        enabled: isCurrentMonth,
-    })
 
     if (isLoading) {
         return (
-            <div className="flex h-screen items-center justify-center">
-                <Loader2 className="h-8 w-8 text-emerald-600" />
+            <div className="flex h-[80vh] items-center justify-center bg-white rounded-xl border border-slate-200">
+                <Loader2 className="h-8 w-8 text-slate-800 animate-spin" />
             </div>
         )
     }
 
     if (error || !data) {
         return (
-            <div className="flex h-[50vh] items-center justify-center p-4">
-                <Alert variant="destructive" className="max-w-md">
+            <div className="flex h-[80vh] items-center justify-center bg-white p-4 rounded-xl border border-slate-200">
+                <Alert variant="destructive" className="max-w-md bg-red-50 border-red-200 text-red-700">
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>Erro ao carregar dados</AlertTitle>
                     <AlertDescription>
-                        Falha ao conectar com o servidor. Verifique se o backend está rodando em http://localhost:8000.
+                        Falha ao conectar com o servidor.
                     </AlertDescription>
                 </Alert>
             </div>
         )
     }
 
-    const activeTab = searchParams.get('tab') || 'operacao'
+    const { kpis, top_products, channel_performance, kpi_series, city_performance } = data;
+    const topByRevenue = [...(top_products || [])].sort((a: any, b: any) => b.total_revenue - a.total_revenue).slice(0, 10)
+
+    const revenueSeries = (kpi_series?.total_revenue || []).map((point: any) => {
+        const d = new Date(point.date)
+        return {
+            ...point,
+            formattedDate: isNaN(d.getTime()) 
+                ? point.date 
+                : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+        }
+    })
+
+    const CustomTooltip = ({ active, payload, label }: any) => {
+        if (active && payload && payload.length) {
+            return (
+                <div className="bg-white border border-slate-200 rounded-lg p-3 shadow-lg">
+                    <p className="text-slate-500 text-[10px] font-mono mb-1">{label}</p>
+                    <p className="text-slate-900 font-mono text-sm font-bold tabular-nums">
+                        R$ {formatCurrency(payload[0].value).replace('R$', '').trim()}
+                    </p>
+                </div>
+            )
+        }
+        return null
+    }
+
+    const today = new Date().toLocaleDateString('pt-BR')
+    
+    // Fallback calculation for Ticket se não vier da API direto (ex: dados mockados)
+    const avgTicket = kpis?.average_ticket || (kpis?.total_orders > 0 ? kpis.total_revenue / kpis.total_orders : 0)
 
     return (
-        <div className="space-y-6 px-4 py-6 xl:px-6 2xl:px-8">
-            <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
+        <div className="text-slate-900 animate-in fade-in duration-700 space-y-6">
+            
+
+            {/* 2. Core KPIs (5 Columns for the exact requested metrics) */}
+            <div className="grid grid-cols-2 md:grid-cols-5 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
+                <div className="p-6 border-r border-b md:border-b-0 border-slate-200 bg-white">
+                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">Faturamento</p>
+                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-emerald-600">
+                        {formatCurrency(kpis?.total_revenue || 0)}
+                    </p>
+                </div>
+                <div className="p-6 border-r border-b md:border-b-0 border-slate-200 bg-white">
+                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">Ticket Médio</p>
+                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-slate-900">
+                        {formatCurrency(avgTicket)}
+                    </p>
+                </div>
+                <div className="p-6 border-r border-b md:border-b-0 border-slate-200 bg-white">
+                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">Pedidos</p>
+                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-slate-900">
+                        {formatNumber(kpis?.total_orders || 0)} <span className="text-slate-400 text-base font-normal">UN</span>
+                    </p>
+                </div>
+                <div className="p-6 border-r border-slate-200 bg-white">
+                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">Margem Líquida</p>
+                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-amber-600">
+                        {kpis?.gross_margin_percent?.toFixed(2) || '0.00'}%
+                    </p>
+                </div>
+                <div className="p-6 bg-white">
+                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">ACOS / TACOS</p>
+                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-blue-600">
+                        {adsDashboard?.acos?.toFixed(1) || '0.0'} <span className="text-slate-300 text-xl font-light">/</span> {adsDashboard?.tacos?.toFixed(1) || '0.0'}
+                    </p>
+                </div>
+            </div>
+
+            {/* 3. Middle Section: Chart + (Channels & Cities) */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
                 
-                <TabsContent value="operacao" className="space-y-4 animate-in fade-in-50 duration-500">
-                    {/* KPIs Operacionais */}
-                    <KPICards
-                        data={data.kpis}
-                        series={data.kpi_series}
-                        comparison={isCurrentMonth ? previousMonthData?.kpis : undefined}
-                        comparisonLabel={isCurrentMonth ? "vs. mês anterior" : "vs. ontem"}
-                        adsMetrics={adsDashboard ? {
-                            acos: adsDashboard.acos,
-                            tacos: adsDashboard.tacos,
-                        } : undefined}
-                    />
-
-                    <div className="grid grid-cols-1 lg:grid-cols-5 xl:grid-cols-7 gap-6 items-start">
-                        {/* Main Content: Ranking de Produtos (Takes 5 of 7 columns on XL) */}
-                        <div className="lg:col-span-3 xl:col-span-5 min-w-0 space-y-4">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-h-[40px] px-6 md:px-12">
-                                <div className="flex items-center gap-2">
-                                    <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                                        Ranking de Produtos
-                                    </h2>
-                                </div>
-                                <div className="flex items-center">
-                                    <DateRangeFilter />
-                                </div>
-                            </div>
-                            <ProductRankingTable products={data.top_products} startDate={startDate} endDate={endDate} />
-                        </div>
-
-                        {/* Sidebar: Market Share & Top Estados (Takes 2 of 7 columns on XL) */}
-                        <aside className="lg:col-span-2 xl:col-span-2 lg:sticky lg:top-6 space-y-4">
-                            <ChannelMiniBar channels={data.channel_performance} />
-                            <TopStatesCard data={buyerMetrics?.top_states || []} />
-                        </aside>
+                {/* Chart (2/3 width) */}
+                <div className="lg:col-span-2 p-6 border-r border-b lg:border-b-0 border-slate-200 bg-slate-50/50">
+                    <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-[10px] font-mono text-slate-500 uppercase tracking-widest">Tendência de Receita</h3>
                     </div>
-                </TabsContent>
+                    <div className="h-[150px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart data={revenueSeries} margin={{ top: 0, left: 0, right: 0, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#0f172a" stopOpacity={0.05}/>
+                                        <stop offset="95%" stopColor="#0f172a" stopOpacity={0}/>
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid vertical={false} stroke="rgba(15,23,42,0.06)" />
+                                <XAxis dataKey="formattedDate" axisLine={false} tickLine={false} tick={{ fill: 'rgba(15,23,42,0.6)', fontSize: 10, fontFamily: 'monospace' }} dy={8} />
+                                <YAxis axisLine={false} tickLine={false} tick={{ fill: 'rgba(15,23,42,0.6)', fontSize: 10, fontFamily: 'monospace' }} tickFormatter={(v) => `${v >= 1000 ? (v/1000).toFixed(0) + 'k' : v}`} dx={-10} />
+                                <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'rgba(15,23,42,0.08)' }} />
+                                <Area type="monotone" dataKey="value" stroke="#0f172a" strokeWidth={1.5} fillOpacity={1} fill="url(#colorRev)" activeDot={{ r: 3, fill: '#fff', stroke: '#0f172a', strokeWidth: 2 }} />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
 
-                <TabsContent value="estrategia" className="space-y-4 animate-in fade-in-50 duration-500">
-                    <StrategicDashboard />
-                </TabsContent>
+                {/* Meta Info (1/3 width): Split into two stacked blocks */}
+                <div className="flex flex-col bg-white">
+                    <div className="p-6 border-b border-slate-200 flex-1 flex flex-col justify-center">
+                        <h3 className="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-4">Canais Principais</h3>
+                        <div className="space-y-3">
+                            {(channel_performance || []).slice(0, 3).map((c: any) => {
+                                const share = ((c.revenue / (kpis?.total_revenue || 1)) * 100).toFixed(1)
+                                return (
+                                    <div key={c.channel_name} className="flex items-center justify-between">
+                                        <span className="text-xs font-bold text-slate-800 uppercase truncate">{c.channel_name}</span>
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-16 h-1 bg-slate-100 rounded-full overflow-hidden">
+                                                <div className="h-full bg-slate-800" style={{ width: `${share}%` }} />
+                                            </div>
+                                            <span className="text-[10px] font-mono text-slate-500 tabular-nums w-8 text-right">{share}%</span>
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    </div>
+                    <div className="p-6 flex-1 flex flex-col justify-center">
+                        <h3 className="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-4">Top Cidades</h3>
+                        <div className="space-y-3">
+                            {(city_performance || []).slice(0, 3).map((city) => (
+                                <div key={city.city_name} className="flex items-center justify-between">
+                                    <span className="text-xs font-bold text-slate-800 uppercase truncate pr-2">{city.city_name}</span>
+                                    <span className="text-[10px] font-mono text-slate-500 tabular-nums">R$ {(city.revenue / 1000).toFixed(1)}k</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
 
-                <TabsContent value="buyer" className="space-y-4 animate-in fade-in-50 duration-500">
-                    <BuyerDashboard />
-                </TabsContent>
-
-            </Tabs>
+            {/* 4. The Wide Table (Bottom) */}
+            <div className="border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white">
+                    <h3 className="text-[10px] font-mono text-slate-500 uppercase tracking-widest">Top Produtos</h3>
+                    
+                    {/* Interactive Filters */}
+                    <div className="flex items-center gap-3">
+                        <div className="flex bg-slate-100 border border-slate-200 rounded-md p-0.5 items-center">
+                            {(['hoje', 'ontem', 'mes'] as const).map((f) => (
+                                <button
+                                    key={f}
+                                    onClick={() => setDateFilter(f)}
+                                    className={cn(
+                                        "px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all",
+                                        dateFilter === f ? "bg-white text-slate-900 shadow-sm font-semibold" : "text-slate-500 hover:text-slate-800"
+                                    )}
+                                >
+                                    {f}
+                                </button>
+                            ))}
+                            
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <button
+                                        className={cn(
+                                            "px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center gap-1.5",
+                                            dateFilter === 'data' ? "bg-white text-slate-900 shadow-sm font-semibold" : "text-slate-500 hover:text-slate-800"
+                                        )}
+                                    >
+                                        <CalendarIcon className="w-3 h-3 opacity-60" />
+                                        <span>{customRangeLabel}</span>
+                                    </button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0 rounded-xl shadow-xl border-slate-200" align="end">
+                                    <Calendar
+                                        initialFocus
+                                        mode="range"
+                                        defaultMonth={customRange?.from || new Date()}
+                                        selected={customRange}
+                                        onSelect={(range) => {
+                                            setCustomRange(range)
+                                            if (range?.from) {
+                                                setDateFilter('data')
+                                            }
+                                        }}
+                                        numberOfMonths={2}
+                                        locale={ptBR}
+                                    />
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                        <button className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-1.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider hover:bg-slate-50 transition-colors">
+                            <Camera className="w-3 h-3" />
+                            <span>Export</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <div className="w-full overflow-x-auto">
+                    <table className="w-full text-left border-collapse font-sans">
+                        <thead>
+                            <tr className="border-b border-slate-200 text-[10px] text-slate-500 bg-slate-50 uppercase font-mono tracking-widest">
+                                <th className="px-6 py-3 font-normal w-10">#</th>
+                                <th className="px-4 py-3 font-normal">Produto / SKU</th>
+                                <th className="px-4 py-3 font-normal text-right">Volume</th>
+                                <th className="px-4 py-3 font-normal text-right">Faturamento</th>
+                                <th className="px-4 py-3 font-normal text-right">Acos</th>
+                                <th className="px-4 py-3 font-normal text-right">Tacos</th>
+                                <th className="px-4 py-3 font-normal text-right">Margem</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {topByRevenue.map((p: any, i: number) => {
+                                const isExpanded = expandedSku === p.product_sku
+                                return (
+                                    <Fragment key={i}>
+                                        <tr 
+                                            onClick={() => setExpandedSku(isExpanded ? null : p.product_sku)}
+                                            className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors cursor-pointer"
+                                        >
+                                            <td className="px-6 py-3.5 text-[10px] font-mono text-slate-400">{String(i+1).padStart(2,'0')}</td>
+                                            <td className="px-4 py-3.5">
+                                                <p className="text-sm font-bold text-slate-800 truncate max-w-[200px] md:max-w-[400px]">{p.product_name}</p>
+                                                <p className="text-[10px] font-mono text-slate-400 mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
+                                            </td>
+                                            <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{formatNumber(p.orders_count)}</td>
+                                            <td className="px-4 py-3.5 text-right text-sm font-mono font-bold text-slate-900 tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
+                                            <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
+                                            <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
+                                            <td className="px-4 py-3.5 text-right text-sm font-mono tabular-nums">
+                                                <span className={(p.margin_percent || 0) >= 15 ? 'text-emerald-600 font-medium' : 'text-amber-600 font-medium'}>{(p.margin_percent || 0).toFixed(1)}%</span>
+                                            </td>
+                                        </tr>
+                                        {isExpanded && (
+                                            <ProductChannelBreakdown
+                                                sku={p.product_sku || ""}
+                                                productName={p.product_name}
+                                                startDate={startDate}
+                                                endDate={endDate}
+                                            />
+                                        )}
+                                    </Fragment>
+                                )
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     )
 }

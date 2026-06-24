@@ -1,63 +1,82 @@
 import { Button } from "@/components/ui/button";
-import { CheckCircle, Trash2, X } from "lucide-react";
+import { CheckCircle, Trash2, X, RotateCcw } from "lucide-react";
 
 interface BulkActionBarProps {
     selectedCount: number;
     onPay: () => void;
+    onRevert?: () => void;
     onDelete: () => void;
     onClear: () => void;
+    showPay?: boolean;
+    showRevert?: boolean;
 }
 
 export function BulkActionBar({
     selectedCount,
     onPay,
+    onRevert,
     onDelete,
-    onClear
+    onClear,
+    showPay = true,
+    showRevert = false
 }: BulkActionBarProps) {
     if (selectedCount === 0) return null;
 
     return (
         <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-6 py-3 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.1)] flex items-center gap-6 border border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                    <div className="h-11 w-11 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-xs text-white">
+            <div className="bg-white px-4 py-2.5 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.08)] flex items-center gap-4 border border-gray-200/80">
+                <div className="flex items-center gap-2.5 pl-2">
+                    <div className="bg-gray-100 text-gray-900 px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold border border-gray-200/50">
                         {selectedCount}
                     </div>
-                    <span className="text-sm font-semibold tracking-tight">Selecionados</span>
+                    <span className="text-[13px] font-medium text-gray-600 tracking-tight">Selecionados</span>
                 </div>
 
-                <div className="w-px h-[24px] bg-[#e2e8f0] dark:bg-slate-800" />
+                <div className="w-px h-4 bg-gray-200" />
 
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="default"
-                        onClick={onPay}
-                        className="h-11 px-4 bg-blue-600 hover:bg-blue-700 text-white gap-2 font-semibold text-xs transition-all shadow-md active:scale-95" /* primary CTA */
-                    >
-                        <CheckCircle size={16} />
-                        Pagar
-                    </Button>
+                <div className="flex items-center gap-1.5">
+                    {showPay && (
+                        <Button
+                            variant="default"
+                            onClick={onPay}
+                            className="h-8 px-4 bg-black hover:bg-gray-800 text-white gap-1.5 font-medium text-[13px] rounded-full transition-all shadow-sm active:scale-95"
+                        >
+                            <CheckCircle size={14} />
+                            Pagar
+                        </Button>
+                    )}
+                    
+                    {showRevert && onRevert && (
+                        <Button
+                            variant="outline"
+                            onClick={onRevert}
+                            className="h-8 px-4 bg-white border-gray-200 hover:bg-gray-50 text-gray-700 gap-1.5 font-medium text-[13px] rounded-full transition-all shadow-sm active:scale-95"
+                        >
+                            <RotateCcw size={14} />
+                            Retornar
+                        </Button>
+                    )}
 
                     <Button
                         variant="ghost"
                         size="sm"
                         onClick={onDelete}
-                        className="h-11 hover:bg-rose-100 dark:hover:bg-rose-500/10 text-rose-700 dark:text-rose-400 gap-2 font-semibold text-xs"
+                        className="h-8 px-3 hover:bg-red-50 text-red-600 hover:text-red-700 gap-1.5 font-medium text-[13px] rounded-full transition-colors"
                     >
-                        <Trash2 size={16} />
+                        <Trash2 size={14} />
                         Excluir
                     </Button>
                 </div>
 
-                <div className="w-px h-[24px] bg-[#e2e8f0] dark:bg-slate-800" />
+                <div className="w-px h-4 bg-gray-200" />
 
                 <Button
                     variant="ghost"
                     size="icon"
                     onClick={onClear}
-                    className="h-11 w-11 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600"
+                    className="h-8 w-8 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
                 >
-                    <X size={18} />
+                    <X size={16} />
                 </Button>
             </div>
         </div>

@@ -424,16 +424,16 @@ export function AdsWeeklyPlanner() {
         <div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Total</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{day.total_orders}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">ACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayAcos}</div></div><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">TACOS</div><div className="flex h-9 items-center justify-end rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-600">{displayTacos}</div></div></div>
   }
 
-  if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-orange-500" /></div>
-  return <div className="space-y-4">
-    <div className="flex flex-wrap gap-1 p-1 bg-slate-100/50 rounded-xl mb-4 w-fit border border-slate-200">
+  if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-[#0070f3]" /></div>
+  return <div className="w-full space-y-4 text-slate-900">
+    <div className="flex flex-wrap gap-1 p-1 bg-slate-50 rounded-lg mb-4 w-fit border border-slate-200">
       <div
         onClick={() => setActiveTab('DIARIO')}
         className={cn(
-          "px-6 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ease-in-out cursor-pointer select-none",
+          "px-6 py-2.5 text-xs font-bold rounded-md transition-all duration-200 ease-in-out cursor-pointer select-none",
           activeTab === 'DIARIO' 
-            ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/50" 
-            : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
+            ? "bg-white text-slate-950 shadow-sm border border-slate-200" 
+            : "text-slate-500 hover:text-slate-950 hover:bg-slate-100/50"
         )}
       >
         Ads Diário
@@ -445,10 +445,10 @@ export function AdsWeeklyPlanner() {
             key={tabKey}
             onClick={() => setActiveTab(tabKey)}
             className={cn(
-              "flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 ease-in-out cursor-pointer select-none",
+              "flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold rounded-md transition-all duration-200 ease-in-out cursor-pointer select-none",
               activeTab === tabKey 
-                ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/50" 
-                : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
+                ? "bg-white text-slate-950 shadow-sm border border-slate-200" 
+                : "text-slate-500 hover:text-slate-950 hover:bg-slate-100/50"
             )}
           >
             <span>{group.name}</span>
@@ -458,7 +458,7 @@ export function AdsWeeklyPlanner() {
                 e.stopPropagation();
                 void handleDeleteGroup(group.id, group.name);
               }}
-              className="text-slate-400 hover:text-red-500 hover:bg-slate-200/50 p-0.5 rounded transition-all ml-1"
+              className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 p-0.5 rounded transition-all ml-1"
               title="Excluir campanha"
             >
               <X className="h-3.5 w-3.5" />
@@ -481,7 +481,7 @@ export function AdsWeeklyPlanner() {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setNameCampaignOpen(false)}>Cancelar</Button>
-          <Button onClick={handleCreateGroupAndAdd} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || !newGroupName.trim()} className="bg-[#0a72ef] hover:bg-[#0a72ef]/90">
+          <Button onClick={handleCreateGroupAndAdd} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || !newGroupName.trim()} className="bg-[#0070f3] hover:bg-[#0070f3]/90 text-white">
             {(createGroupMutation.isPending || addGroupItemMutation.isPending) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Criar e Adicionar
           </Button>
@@ -518,7 +518,7 @@ export function AdsWeeklyPlanner() {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setCreateGroupOpen(false)}>Cancelar</Button>
-          <Button onClick={handleCreateGroup} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || newGroupSkus.length === 0 || !newGroupName.trim()} className="bg-[#0a72ef] hover:bg-[#0a72ef]/90">
+          <Button onClick={handleCreateGroup} disabled={createGroupMutation.isPending || addGroupItemMutation.isPending || newGroupSkus.length === 0 || !newGroupName.trim()} className="bg-[#0070f3] hover:bg-[#0070f3]/90 text-white">
             {(createGroupMutation.isPending || addGroupItemMutation.isPending) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Criar Campanha
           </Button>
@@ -526,32 +526,32 @@ export function AdsWeeklyPlanner() {
       </DialogContent>
     </Dialog>
 
-    <div className="flex flex-col w-full">
+    <div className="flex flex-col w-full space-y-0">
       {/* Cabeçalho de Planejamento Unificado */}
-      <div className="flex flex-col gap-4 bg-slate-50/50 p-4 lg:flex-row lg:items-center lg:justify-between border-b border-slate-200">
+      <div className="flex flex-col gap-4 bg-slate-50 border border-slate-200 rounded-t-2xl p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-1.5">
-              <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}><ChevronLeft className="h-4 w-4" /></Button>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-[#f0f0f0] shadow-sm">
-                  <span className="text-[11px] font-bold tracking-tight text-[#171717] min-w-[140px] text-center">
+              <button className="h-8 w-8 flex items-center justify-center rounded-md hover:bg-slate-200 transition-colors" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}><ChevronLeft className="h-4 w-4 text-slate-500" /></button>
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200">
+                  <span className="text-[11px] font-bold tracking-tight text-slate-900 min-w-[140px] text-center tabular-nums">
                     {mounted ? `${currentMonday.toLocaleDateString('pt-BR')} - ${weekEnd.toLocaleDateString('pt-BR')}` : '...'}
                   </span>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}><ChevronRight className="h-4 w-4" /></Button>
+              <button className="h-8 w-8 flex items-center justify-center rounded-md hover:bg-slate-200 transition-colors" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}><ChevronRight className="h-4 w-4 text-slate-500" /></button>
           </div>
           <div className="relative group">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#999999] group-focus-within:text-[#0a72ef] transition-colors" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 group-focus-within:text-[#0070f3] transition-colors" />
               <input 
                   type="text" 
                   placeholder="Search product, marketplace or SKU..." 
                   value={selectedProduct} 
                   onChange={(e) => setSelectedProduct(e.target.value)} 
-                  className="h-9 w-full sm:w-[320px] pl-9 pr-4 py-2 bg-white border border-[#f0f0f0] rounded-lg text-xs font-medium focus:ring-1 focus:ring-[#0a72ef] transition-all" 
+                  className="h-9 w-full sm:w-[320px] pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:ring-1 focus:ring-[#0070f3] transition-all text-slate-900 placeholder:text-slate-400" 
               />
               {selectedProduct && (
                 <button 
                   onClick={() => setSelectedProduct('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#999999] hover:text-[#171717]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 hover:text-slate-950"
                 >
                   CLEAR
                 </button>
@@ -562,22 +562,21 @@ export function AdsWeeklyPlanner() {
         <div className="flex flex-wrap items-center gap-2">
           {filteredGrid.length > 0 && !isDeleting && !isEditingMode && (
               <>
-                  <Button variant="outline" size="sm" onClick={handleExportExcel}>Exportar Excel</Button>
-                  <Button variant="outline" size="sm" onClick={() => setIsDeleting(true)}>Excluir</Button>
+                  <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={handleExportExcel}>Exportar Excel</button>
+                  <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => setIsDeleting(true)}>Excluir</button>
               </>
           )}
           {isDeleting && (
               <>
-                  <Button size="sm" onClick={handleBatchDelete} disabled={selectedForDelete.size === 0 || deleteWeeklyMutation.isPending} className="bg-red-500 text-white hover:bg-red-600">
-                      {deleteWeeklyMutation.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-                      Excluir ({selectedForDelete.size})
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => { setSelectedForDelete(new Set()); setIsDeleting(false) }}>Cancelar</Button>
+                  <button onClick={handleBatchDelete} disabled={selectedForDelete.size === 0 || deleteWeeklyMutation.isPending} className="px-4 py-2 rounded-lg bg-[#f43f5e] hover:bg-[#f43f5e]/90 text-white text-xs font-bold transition-colors">
+                      {deleteWeeklyMutation.isPending ? '...' : `Excluir (${selectedForDelete.size})`}
+                  </button>
+                  <button className="border border-slate-200 px-4 py-2 rounded-lg bg-transparent hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => { setSelectedForDelete(new Set()); setIsDeleting(false) }}>Cancelar</button>
               </>
           )}
-          <Button onClick={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }} variant={isAdding ? 'ghost' : 'default'} className={cn(isAdding ? 'text-slate-600' : 'bg-orange-500 hover:bg-orange-600')} size="sm">
+          <button onClick={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }} className={cn("px-4 py-2 rounded-lg text-xs font-bold transition-colors", isAdding ? 'border border-slate-200 bg-transparent text-slate-500 hover:text-slate-950' : 'bg-[#0070f3] hover:bg-[#0070f3]/90 text-white')}>
               {isAdding ? 'Cancelar' : 'Novo planejamento'}
-          </Button>
+          </button>
         </div>
       </div>
 
@@ -794,7 +793,7 @@ export function AdsWeeklyPlanner() {
       {/* Conteúdo da Tabela ou Estado Vazio */}
       {groupedProducts.length > 0 ? (
         <>
-          <div className="grid grid-cols-12 gap-4 p-4 bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          <div className="grid grid-cols-12 gap-4 p-4 bg-slate-100 border-x border-slate-200 text-[10px] font-bold uppercase tracking-widest text-slate-500">
               <div className="col-span-3">Produto</div>
               <div className="col-span-1 text-right">Orçamento</div>
               <div className="col-span-1 text-right">Gasto</div>
@@ -805,7 +804,7 @@ export function AdsWeeklyPlanner() {
               <div className="col-span-2 text-right">TACOS semana</div>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 border-x border-slate-200">
               {groupedProducts.map(group => (
     <ProductRow
         key={group.id}
@@ -832,39 +831,39 @@ export function AdsWeeklyPlanner() {
           </div>
 
           {/* Totais do Rodapé */}
-          <div className="bg-slate-900 border-t border-slate-800 p-4">
+          <div className="bg-slate-50 border border-slate-200 rounded-b-2xl p-4">
               <div className="grid grid-cols-12 gap-4 items-center">
-                  <div className="col-span-3 text-[10px] font-black uppercase tracking-[0.3em] text-white">
+                  <div className="col-span-3 text-[10px] font-black uppercase tracking-[0.3em] text-slate-900">
                       Totais da Semana
                   </div>
-                  <div className="col-span-1 text-right text-xs font-black text-white/70">
+                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-500">
                       {formatCurrency(weeklyTotals.budget)}
                   </div>
-                  <div className="col-span-1 text-right text-xs font-black text-white">
+                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-900">
                       {formatCurrency(weeklyTotals.spent)}
                   </div>
-                  <div className="col-span-1 text-right text-xs font-black text-white">
+                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-900">
                       {formatPct(weeklyTotals.budget > 0 ? (weeklyTotals.spent / weeklyTotals.budget) * 100 : 0)}
                   </div>
-                  <div className="col-span-1 text-right text-xs font-black text-white">
+                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-900">
                       {weeklyTotals.ordersWithAds}
                   </div>
-                  <div className="col-span-1 text-right text-xs font-black text-white">
+                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-900">
                       {weeklyTotals.totalOrders}
                   </div>
-                  <div className="col-span-2 text-right text-xs font-black text-blue-400">
+                  <div className="col-span-2 text-right text-xs font-mono tabular-nums font-black text-[#0070f3]">
                       {formatOptionalPct(weeklyTotals.acos)}
                   </div>
-                  <div className="col-span-2 text-right text-xs font-black text-emerald-400">
+                  <div className="col-span-2 text-right text-xs font-mono tabular-nums font-black text-[#4ade80]">
                       {formatOptionalPct(weeklyTotals.tacos)}
                   </div>
               </div>
           </div>
         </>
       ) : (
-        <div className="flex flex-col items-center justify-center bg-slate-50/30 p-12 text-center text-slate-500">
+        <div className="flex flex-col items-center justify-center bg-white border border-slate-200 border-t-0 rounded-b-2xl p-12 text-center text-slate-500">
           <Calendar className="mb-3 h-8 w-8 text-slate-300" />
-          <p className="font-semibold text-slate-600">Nenhum planejamento semanal</p>
+          <p className="font-semibold text-slate-900">Nenhum planejamento semanal</p>
           <p className="mt-1 max-w-sm text-sm">Adicione um novo planejamento para que os produtos apareçam na mesa principal da semana.</p>
         </div>
       )}

@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useCallback } from 'react'
+import React from 'react'
 import {
-  ChevronDown, ChevronUp, Pencil, Trash2, Store, Plus, X
+  ChevronDown, ChevronUp, Pencil, Trash2, Store, Plus
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -13,8 +13,7 @@ import type { ProductProfileCatalogItem } from '@/hooks/use-product-profile'
 import {
   DAYS_SHORT, MARKETPLACE_OPTIONS, type GroupedProductRow,
   formatCurrency, formatPct, formatOptionalPct, getAcosDisplay,
-  getMonday, formatDate, getRowId, getProductGroupKey,
-  getDailyKey, formatDateLabel, formatMarketplaceLabel,
+  getRowId, getDailyKey, formatDateLabel, formatMarketplaceLabel,
 } from './ads-utils'
 
 interface ProductRowProps {
@@ -88,57 +87,57 @@ export const ProductRow = React.memo(function ProductRow({
     }
 });
                                           }}
-                                          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                                          className="h-4 w-4 rounded border-slate-300 bg-white text-[#0070f3] focus:ring-[#0070f3] cursor-pointer shrink-0"
                                       />
                                   )}
-                                  <div className="text-slate-400 shrink-0">
-                                      {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                                  <div className="flex items-center justify-center h-6 w-6 rounded-md bg-slate-100 group-hover:bg-slate-200 transition-colors shrink-0">
+                                      {isExpanded ? <ChevronUp className="h-3.5 w-3.5 text-slate-500" /> : <ChevronDown className="h-3.5 w-3.5 text-slate-500" />}
                                   </div>
                                   <div className="truncate">
-                                      <div className="text-sm font-bold text-slate-900 truncate">{group.product_name}</div>
-                                      <div className="text-[10px] text-slate-500 font-medium tracking-wide mt-0.5">
+                                      <div className="text-xs font-bold text-slate-900 truncate">{group.product_name}</div>
+                                      <div className="text-[10px] text-slate-400 font-mono tracking-wide mt-0.5">
                                           {group.marketplaces.length} MKTPS | {group.member_skus.length > 0 ? group.member_skus.map(sku => catalogMap.get(sku)?.erp_name || sku).join(' / ') : group.product_sku}
                                       </div>
                                   </div>
                               </div>
-                              <div className="col-span-1 text-right text-sm font-bold text-slate-600">
+                              <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-500">
                                   {formatCurrency(group.weekly_budget)}
                               </div>
-                              <div className="col-span-1 text-right text-sm font-bold text-slate-900">
+                              <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-900">
                                   {formatCurrency(group.weekly_spent)}
                               </div>
                               <div className="col-span-1 text-right">
                                   <span className={cn(
-                                      'inline-flex px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight',
-                                      productBudgetUsage >= 100 ? 'bg-rose-50 text-rose-600' : 'bg-[#fafafa] text-[#666666]'
+                                      'text-xs font-mono tabular-nums font-bold',
+                                      productBudgetUsage >= 100 ? 'text-[#f43f5e]' : productBudgetUsage > 80 ? 'text-[#f5a623]' : 'text-slate-500'
                                   )}>
                                       {formatPct(productBudgetUsage)}
                                   </span>
                               </div>
-                              <div className="col-span-1 text-right text-sm font-bold text-slate-600">
+                              <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-900">
                                   {group.total_orders_with_ads}
                               </div>
-                              <div className="col-span-1 text-right text-sm font-bold text-slate-600">
+                              <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-900">
                                   {group.total_orders}
                               </div>
                               <div className="col-span-2 flex justify-end items-center gap-2">
-                                  <div className="text-right text-sm font-bold text-blue-600">
+                                  <div className="text-right text-xs font-mono tabular-nums font-bold text-[#0070f3]">
                                       {formatOptionalPct(group.weekly_acos)}
                                   </div>
                               </div>
                               <div className="col-span-2 flex justify-end items-center gap-2">
-                                  <div className="text-right text-sm font-bold text-emerald-600">
+                                  <div className="text-right text-xs font-mono tabular-nums font-bold text-[#4ade80]">
                                       {formatOptionalPct(group.weekly_tacos)}
                                   </div>
                                   <div className="ml-2 flex gap-1">
-                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-slate-200 transition-opacity" onClick={(e) => { e.stopPropagation(); onEditPlan(group.marketplaces[0]); }}><Pencil className="h-3 w-3 text-slate-500" /></Button>
-                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-red-100 transition-opacity" onClick={(e) => { e.stopPropagation(); void onDeleteProduct(group); }}><Trash2 className="h-3 w-3 text-red-500" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-slate-100 transition-opacity" onClick={(e) => { e.stopPropagation(); onEditPlan(group.marketplaces[0]); }}><Pencil className="h-3 w-3 text-slate-400" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-rose-50 transition-opacity" onClick={(e) => { e.stopPropagation(); void onDeleteProduct(group); }}><Trash2 className="h-3 w-3 text-[#f43f5e]" /></Button>
                                   </div>
                               </div>
                           </div>
 
                           {isExpanded && (
-                              <div className="bg-slate-50/50 border-t border-slate-100 p-4 pl-12 space-y-4">
+                              <div className="bg-slate-50/50 border-t border-slate-200 p-4 pl-12 space-y-4">
                                   {/* Horizontal Tabs for Marketplaces */}
                                   <div className="flex flex-wrap items-center gap-2">
                                       {group.marketplaces.map((m: any) => {
@@ -153,8 +152,8 @@ export const ProductRow = React.memo(function ProductRow({
                                                   className={cn(
                                                       "flex items-center gap-2 px-4 py-2 rounded-lg border text-xs font-bold transition-all",
                                                       isActive
-                                                          ? "bg-white border-blue-200 text-blue-700 shadow-sm"
-                                                          : "bg-transparent border-slate-200 text-slate-500 hover:bg-white hover:border-slate-300"
+                                                          ? "bg-white border-slate-200 text-slate-900 shadow-sm"
+                                                          : "bg-transparent border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                                                   )}
                                               >
                                                   {isDeleting && (
@@ -165,7 +164,7 @@ export const ProductRow = React.memo(function ProductRow({
                                                               e.stopPropagation();
                                                               onToggleDeleteSelection(rowId);
                                                           }}
-                                                          className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                                                          className="h-3.5 w-3.5 rounded border-slate-300 bg-white text-[#0070f3] focus:ring-[#0070f3] cursor-pointer shrink-0"
                                                       />
                                                   )}
                                                   <Store className="h-4 w-4 shrink-0" />
@@ -176,7 +175,7 @@ export const ProductRow = React.memo(function ProductRow({
 
                                       <div className="relative">
                                           <button
-                                              className="flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-slate-300 text-slate-500 text-xs font-bold uppercase tracking-widest hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-all"
+                                              className="flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-slate-300 text-slate-500 text-xs font-bold uppercase tracking-widest hover:border-[#0070f3] hover:text-[#0070f3] hover:bg-[#0070f3]/5 transition-all"
                                               onClick={(e) => { e.stopPropagation(); onSetAddingMktGroupId(addingMktGroupId === group.id ? null : group.id); }}
                                           >
                                               <Plus className="h-4 w-4" /> Add Marketplace
@@ -190,7 +189,7 @@ export const ProductRow = React.memo(function ProductRow({
                                                   <div className="flex flex-col gap-1">
                                                       <div className="px-2 py-1.5 text-[10px] font-bold uppercase text-slate-400 tracking-widest mb-1 flex justify-between items-center">
                                                           Escolher MKT
-                                                          <button className="hover:text-slate-700" onClick={() => onSetAddingMktGroupId(null)}>✕</button>
+                                                          <button className="hover:text-slate-950" onClick={() => onSetAddingMktGroupId(null)}>✕</button>
                                                       </div>
                                                       {MARKETPLACE_OPTIONS.filter(mkt => !group.marketplaces.some((m: any) => (m.marketplace ?? m.channel) === mkt.value)).map((mkt) => (
                                                           <button
@@ -199,7 +198,7 @@ export const ProductRow = React.memo(function ProductRow({
                                                                   void onAddMarketplace(group, mkt.value);
                                                                   onSetAddingMktGroupId(null);
                                                               }}
-                                                              className="text-left px-2 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-600 rounded-md transition-colors"
+                                                              className="text-left px-2 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100 hover:text-[#0070f3] rounded-md transition-colors"
                                                           >
                                                               {mkt.label}
                                                           </button>
@@ -224,33 +223,33 @@ export const ProductRow = React.memo(function ProductRow({
                                                   <div className="grid grid-cols-6 gap-6 flex-1">
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Orçamento</div>
-                                                          <div className="text-sm font-bold text-slate-700">{formatCurrency(m.weekly_budget)}</div>
+                                                          <div className="text-sm font-mono tabular-nums font-bold text-slate-900">{formatCurrency(m.weekly_budget)}</div>
                                                       </div>
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Gasto</div>
-                                                          <div className="text-sm font-bold text-slate-700">{formatCurrency(m.weekly_spent)}</div>
+                                                          <div className="text-sm font-mono tabular-nums font-bold text-slate-900">{formatCurrency(m.weekly_spent)}</div>
                                                       </div>
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Ads (Peds)</div>
-                                                          <div className="text-sm font-bold text-slate-700">{m.total_orders_with_ads || 0}</div>
+                                                          <div className="text-sm font-mono tabular-nums font-bold text-slate-900">{m.total_orders_with_ads || 0}</div>
                                                       </div>
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Total (Peds)</div>
-                                                          <div className="text-sm font-bold text-slate-700">{m.total_orders || 0}</div>
+                                                          <div className="text-sm font-mono tabular-nums font-bold text-slate-900">{m.total_orders || 0}</div>
                                                       </div>
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">ACOS</div>
-                                                          <div className="text-sm font-bold text-blue-600">{(m.weekly_acos && m.weekly_acos > 0) ? formatPct(m.weekly_acos) : '--'}</div>
+                                                          <div className="text-sm font-mono tabular-nums font-bold text-[#0070f3]">{(m.weekly_acos && m.weekly_acos > 0) ? formatPct(m.weekly_acos) : '--'}</div>
                                                       </div>
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">TACOS</div>
-                                                          <div className="text-sm font-bold text-emerald-600">{(m.weekly_tacos && m.weekly_tacos > 0) ? formatPct(m.weekly_tacos) : '--'}</div>
+                                                          <div className="text-sm font-mono tabular-nums font-bold text-[#4ade80]">{(m.weekly_tacos && m.weekly_tacos > 0) ? formatPct(m.weekly_tacos) : '--'}</div>
                                                       </div>
                                                   </div>
                                                   <Button
                                                       variant="ghost"
                                                       size="sm"
-                                                      className="text-red-500 hover:bg-red-50 hover:text-red-600 h-8 flex gap-1 items-center font-bold text-xs"
+                                                      className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 h-8 flex gap-1 items-center font-bold text-xs transition-colors"
                                                       onClick={(e) => { e.stopPropagation(); void onDeleteSingle(m); }}
                                                   >
                                                       <Trash2 className="h-4 w-4" />
@@ -261,8 +260,8 @@ export const ProductRow = React.memo(function ProductRow({
                                               <div className="grid grid-cols-7 gap-2">
                                                   {m.days.map((day: any, i: number) => {
     return (
-        <div key={day.date} className={cn("p-2 border rounded space-y-2 flex flex-col", day.spent > (day.budget ?? 0) ? 'border-rose-200 bg-rose-50/30' : 'border-slate-100 bg-slate-50')}>
-            <div className="text-center text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 pb-1 flex justify-between px-1">
+        <div key={day.date} className={cn("p-2 border rounded-lg space-y-2 flex flex-col", day.spent > (day.budget ?? 0) ? 'border-rose-200 bg-rose-50/40 text-rose-900' : 'border-slate-200 bg-slate-50/50 text-slate-800')}>
+            <div className="text-center text-[10px] font-bold uppercase text-slate-500 border-b border-slate-100/80 pb-1 flex justify-between px-1">
                 <span>{DAYS_SHORT[i]}</span>
                 <span className="text-slate-400">{formatDateLabel(day.date)}</span>
             </div>
@@ -292,16 +291,16 @@ export const ProductRow = React.memo(function ProductRow({
 
             <div className="pt-2 mt-auto border-t border-slate-100 space-y-1">
                 <div className="flex justify-between items-center">
-                    <span className="text-[8px] font-bold text-slate-400 uppercase">TOT (Peds)</span>
-                    <span className="text-[10px] font-bold text-slate-600">{day.total_orders}</span>
+                    <span className="text-[8px] font-bold text-slate-500 uppercase">TOT (Peds)</span>
+                    <span className="text-[10px] font-bold text-slate-900">{day.total_orders}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                    <span className="text-[8px] font-bold text-slate-400 uppercase">ACOS</span>
-                    <span className="text-[10px] font-bold text-blue-600">{getAcosDisplay(day.acos, day.spent, day.orders_with_ads)}</span>
+                    <span className="text-[8px] font-bold text-slate-500 uppercase">ACOS</span>
+                    <span className="text-[10px] font-bold text-[#0070f3]">{getAcosDisplay(day.acos, day.spent, day.orders_with_ads)}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                    <span className="text-[8px] font-bold text-slate-400 uppercase">TACOS</span>
-                    <span className="text-[10px] font-bold text-emerald-600">{getAcosDisplay(day.tacos, day.spent, day.total_orders)}</span>
+                    <span className="text-[8px] font-bold text-slate-500 uppercase">TACOS</span>
+                    <span className="text-[10px] font-bold text-[#4ade80]">{getAcosDisplay(day.tacos, day.spent, day.total_orders)}</span>
                 </div>
             </div>
         </div>

@@ -21,6 +21,8 @@ import {
     ChevronUp,
     ArrowRight,
     ArrowLeft,
+    ArrowUpRight,
+    ArrowDownRight,
     CheckCircle2,
     Calendar,
     Copy,
@@ -466,6 +468,45 @@ export function CreatePostingSheet({
                 <div className="overflow-y-auto max-h-[70vh] no-scrollbar">
                     {(step === 1 || isEditMode) && (
                         <div className="p-6 space-y-5">
+
+                            {/* SECTION: Tipo de Lançamento */}
+                            <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
+                                <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800">
+                                    <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Tipo de Lançamento</h3>
+                                </div>
+                                <div className="p-5">
+                                    <Controller
+                                        name="type"
+                                        control={form.control}
+                                        render={({ field }) => (
+                                            <div className="flex bg-gray-100 dark:bg-[#111] rounded-lg p-1 w-full max-w-sm">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => field.onChange('payable')}
+                                                    className={cn(
+                                                        "flex-1 py-2 px-3 text-sm font-semibold rounded-md transition-all flex items-center justify-center gap-2",
+                                                        field.value === 'payable' ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                                                    )}
+                                                >
+                                                    <ArrowUpRight size={16} className={field.value === 'payable' ? "text-slate-400" : ""} />
+                                                    A Pagar (Saída)
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => field.onChange('receivable')}
+                                                    className={cn(
+                                                        "flex-1 py-2 px-3 text-sm font-semibold rounded-md transition-all flex items-center justify-center gap-2",
+                                                        field.value === 'receivable' ? "bg-white dark:bg-gray-800 text-green-600 dark:text-green-500 shadow-sm" : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                                                    )}
+                                                >
+                                                    <ArrowDownRight size={16} className={field.value === 'receivable' ? "text-green-500" : ""} />
+                                                    A Receber (Entrada)
+                                                </button>
+                                            </div>
+                                        )}
+                                    />
+                                </div>
+                            </div>
 
                             {/* SECTION: Descrição */}
                             <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">

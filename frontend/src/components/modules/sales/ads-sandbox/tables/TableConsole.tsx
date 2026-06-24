@@ -54,87 +54,95 @@ const formatCurrency = (val: number) =>
 
 export function TableConsole() {
     return (
-        <div className="w-full bg-white font-mono text-[11px]">
-            <div className="bg-[#171717] text-[#666666] px-6 py-2 flex items-center justify-between border-b border-[#333]">
+        <div className="w-full bg-transparent font-mono tabular-nums text-[11px]">
+            {/* Minimalist Inline Controls */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
                 <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2">
-                        <Terminal className="h-3 w-3 text-[#0a72ef]" />
-                        <span className="font-bold tracking-widest text-[9px] uppercase">Ads_Console_v2.0</span>
-                    </div>
-                    <div className="h-3 w-px bg-[#333]" />
-                    <div className="flex items-center gap-2">
-                        <Cpu className="h-3 w-3" />
-                        <span className="uppercase text-[9px]">Status: Operational</span>
-                    </div>
+                    {/* Inline Date Selector */}
+                    <button className="flex items-center gap-2 text-[#ededed] hover:text-[#0070f3] transition-colors">
+                        <span className="text-[#0070f3]">~</span>
+                        <span className="font-bold underline decoration-white/20 underline-offset-4">18 Jun - 24 Jun</span>
+                    </button>
+                    <span className="text-white/20">|</span>
+                    <span className="text-white/40 uppercase tracking-widest text-[9px]">Live_Sync_Active</span>
                 </div>
-                <div className="flex items-center gap-4">
-                    <span className="uppercase text-[9px] text-[#0a72ef]">Live_Sync_Active</span>
+
+                <div className="flex items-center gap-4 text-[10px] font-bold uppercase tracking-widest">
+                    <button className="text-[#f43f5e] hover:text-red-400 transition-colors">
+                        [Excluir]
+                    </button>
+                    <button className="text-white/50 hover:text-white transition-colors">
+                        [Exportar_Excel]
+                    </button>
+                    <button className="text-[#0070f3] hover:text-blue-400 transition-colors">
+                        [Novo_Planejamento]
+                    </button>
                 </div>
             </div>
 
             <div className="overflow-x-auto">
                 <table className="w-full border-collapse">
                     <thead>
-                        <tr className="bg-[#fafafa]">
-                            <th className="px-6 py-3 text-left border-b border-[#ebebeb] uppercase font-bold text-[#999999]">Node_Identifier</th>
-                            <th className="px-4 py-3 text-right border-b border-[#ebebeb] uppercase font-bold text-[#999999]">Orcamento</th>
-                            <th className="px-4 py-3 text-right border-b border-[#ebebeb] uppercase font-bold text-[#999999]">Gasto</th>
-                            <th className="px-4 py-3 text-center border-b border-[#ebebeb] uppercase font-bold text-[#999999]">Uso</th>
-                            <th className="px-4 py-3 text-right border-b border-[#ebebeb] uppercase font-bold text-[#999999]">Ads_Orders</th>
-                            <th className="px-4 py-3 text-right border-b border-[#ebebeb] uppercase font-bold text-[#999999]">Total_Orders</th>
-                            <th className="px-4 py-3 text-right border-b border-[#ebebeb] uppercase font-bold text-[#999999]">ACOS_WK</th>
-                            <th className="px-4 py-3 text-right border-b border-[#ebebeb] uppercase font-bold text-[#999999]">TACOS_WK</th>
+                        <tr className="bg-black">
+                            <th className="px-6 py-3 text-left border-b border-white/5 uppercase font-bold text-white/30">Node_Identifier</th>
+                            <th className="px-4 py-3 text-right border-b border-white/5 uppercase font-bold text-white/30">Orcamento</th>
+                            <th className="px-4 py-3 text-right border-b border-white/5 uppercase font-bold text-white/30">Gasto</th>
+                            <th className="px-4 py-3 text-center border-b border-white/5 uppercase font-bold text-white/30">Uso</th>
+                            <th className="px-4 py-3 text-right border-b border-white/5 uppercase font-bold text-white/30">Ads_Orders</th>
+                            <th className="px-4 py-3 text-right border-b border-white/5 uppercase font-bold text-white/30">Total_Orders</th>
+                            <th className="px-4 py-3 text-right border-b border-white/5 uppercase font-bold text-white/30">ACOS_WK</th>
+                            <th className="px-4 py-3 text-right border-b border-white/5 uppercase font-bold text-white/30">TACOS_WK</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#f0f0f0]">
+                    <tbody className="divide-y divide-white/5">
                         {mockData.map((row) => (
-                            <tr key={row.id} className="hover:bg-[#fcfcfc] transition-colors group">
+                            <tr key={row.id} className="hover:bg-white/5 transition-colors group">
                                 <td className="px-6 py-4">
                                     <div className="flex flex-col">
-                                        <span className="font-bold text-[#171717]">{row.product}</span>
-                                        <span className="text-[#999999]">[SKU: {row.sku}]</span>
+                                        <span className="font-bold text-[#ededed]">{row.product}</span>
+                                        <span className="text-white/40">[SKU: {row.sku}]</span>
                                     </div>
                                 </td>
-                                <td className="px-4 py-4 text-right font-bold text-[#666666]">
+                                <td className="px-4 py-4 text-right font-bold text-white/50">
                                     {formatCurrency(row.budget)}
                                 </td>
-                                <td className="px-4 py-4 text-right font-bold text-[#171717]">
+                                <td className="px-4 py-4 text-right font-bold text-[#ededed]">
                                     {formatCurrency(row.spent)}
                                 </td>
                                 <td className="px-4 py-4 text-center">
                                     <span className={cn(
                                         "px-2 py-0.5 border",
-                                        row.usage > 100 ? "border-rose-200 text-rose-600 bg-rose-50" : 
-                                        "border-[#0a72ef]/20 text-[#0a72ef] bg-[#0a72ef]/5"
+                                        row.usage > 100 ? "border-[#f43f5e]/20 text-[#f43f5e] bg-[#f43f5e]/10" : 
+                                        "border-[#4ade80]/20 text-[#4ade80] bg-[#4ade80]/10"
                                     )}>
                                         {row.usage}%
                                     </span>
                                 </td>
-                                <td className="px-4 py-4 text-right text-[#171717] font-bold">
+                                <td className="px-4 py-4 text-right text-[#ededed] font-bold">
                                     {row.ads_orders.toString().padStart(3, '0')}
                                 </td>
-                                <td className="px-4 py-4 text-right text-[#171717] font-bold">
+                                <td className="px-4 py-4 text-right text-[#ededed] font-bold">
                                     {row.total_orders.toString().padStart(3, '0')}
                                 </td>
                                 <td className="px-4 py-4 text-right">
-                                    <span className="font-bold text-[#0a72ef]">{row.acos.toFixed(1)}%</span>
+                                    <span className="font-bold text-[#0070f3]">{row.acos.toFixed(1)}%</span>
                                 </td>
                                 <td className="px-4 py-4 text-right">
-                                    <span className="font-bold text-[#de1d8d]">{row.tacos.toFixed(1)}%</span>
+                                    <span className="font-bold text-[#f5a623]">{row.tacos.toFixed(1)}%</span>
                                 </td>
                             </tr>
                         ))}
                     </tbody>
-                    <tfoot className="bg-[#171717] text-[#fff]">
+                    <tfoot className="bg-[#050505] text-[#ededed]">
                         <tr>
-                            <td className="px-6 py-3 font-bold uppercase tracking-widest text-[#666666]">Sys_Totals</td>
-                            <td className="px-4 py-3 text-right font-bold">{formatCurrency(15500)}</td>
-                            <td className="px-4 py-3 text-right font-bold">{formatCurrency(10100.50)}</td>
-                            <td className="px-4 py-3 text-center text-[#0a72ef]">65%</td>
-                            <td className="px-4 py-3 text-right">287</td>
-                            <td className="px-4 py-3 text-right">780</td>
-                            <td className="px-4 py-3 text-right text-[#0a72ef]">15.2%</td>
-                            <td className="px-4 py-3 text-right text-[#de1d8d]">6.5%</td>
+                            <td className="px-6 py-3 font-bold uppercase tracking-widest text-white/50 border-t border-white/[0.08]">Sys_Totals</td>
+                            <td className="px-4 py-3 text-right font-bold border-t border-white/[0.08]">{formatCurrency(15500)}</td>
+                            <td className="px-4 py-3 text-right font-bold border-t border-white/[0.08]">{formatCurrency(10100.50)}</td>
+                            <td className="px-4 py-3 text-center text-[#4ade80] border-t border-white/[0.08]">65%</td>
+                            <td className="px-4 py-3 text-right border-t border-white/[0.08]">287</td>
+                            <td className="px-4 py-3 text-right border-t border-white/[0.08]">780</td>
+                            <td className="px-4 py-3 text-right text-[#0070f3] border-t border-white/[0.08]">15.2%</td>
+                            <td className="px-4 py-3 text-right text-[#f5a623] border-t border-white/[0.08]">6.5%</td>
                         </tr>
                     </tfoot>
                 </table>

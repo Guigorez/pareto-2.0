@@ -143,11 +143,18 @@ class ElasticityResponse(BaseModel):
     summary: ElasticitySummary
 
 
+class CityPerformance(BaseModel):
+    city_name: str
+    revenue: float
+    orders_count: int
+
+
 class DashboardResponse(BaseModel):
     kpis: DashboardKPIs
     top_products: List[ProductPerformance]
     channel_performance: List[ChannelPerformance]
     kpi_series: KPISeries
+    city_performance: List[CityPerformance] = []
 
     model_config = ConfigDict(from_attributes=True)
 

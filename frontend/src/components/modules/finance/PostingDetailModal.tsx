@@ -317,10 +317,10 @@ export function PostingDetailModal({
                         <div className="pb-6">
                             <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1">Valor</p>
                             <div className="flex items-baseline gap-0.5">
-                                <span className="text-[40px] leading-none font-bold text-gray-900 dark:text-white tracking-tight">
+                                <span className="text-[40px] leading-none font-bold text-gray-900 dark:text-white tracking-tighter tabular-nums">
                                     {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalAmount).split(',')[0]}
                                 </span>
-                                <span className="text-lg font-bold text-gray-400">
+                                <span className="text-lg font-bold text-gray-400 tabular-nums">
                                     ,{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalAmount).split(',')[1]}
                                 </span>
                             </div>
@@ -468,11 +468,11 @@ export function PostingDetailModal({
                 <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-900 flex items-center justify-center bg-gray-50/50 dark:bg-gray-900/10">
                     <Button
                         size="sm"
-                        className="font-bold rounded-lg bg-[#1e2952] text-white hover:bg-[#1a2342] h-10 px-8 transition-all shadow-sm w-full"
+                        className="h-10 w-full bg-black hover:bg-gray-800 text-white gap-2 font-medium text-[14px] rounded-md transition-all shadow-sm"
                         onClick={handleToggleStatus}
                         disabled={isUpdating}
                     >
-                        <CheckCircle2 size={14} className="mr-1.5" />
+                        <CheckCircle2 size={16} />
                         {posting.status === "paid" ? "Marcar Pendente" : "Marcar como Pago"}
                     </Button>
                 </div>
@@ -561,11 +561,11 @@ export function PostingDetailModal({
                             )}
                         </div>
                         <Button 
-                            className="w-full font-bold rounded-lg bg-[#1e2952] text-white hover:bg-[#1a2342] h-10 mt-2 transition-all"
+                            className="w-full h-10 mt-2 bg-black hover:bg-gray-800 text-white gap-2 font-medium text-[14px] rounded-md transition-all shadow-sm"
                             onClick={handleConfirmPayment}
                             disabled={isUpdating || isUploadingReceipt}
                         >
-                            <CheckCircle2 size={14} className="mr-1.5" />
+                            <CheckCircle2 size={16} />
                             Confirmar Pagamento
                         </Button>
                     </div>

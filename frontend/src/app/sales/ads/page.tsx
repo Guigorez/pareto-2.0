@@ -48,43 +48,12 @@ export default function AdsPage() {
     }
 
     return (
-        <div className="space-y-12 max-w-[1400px] mx-auto">
-            {/* Header Section */}
-            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-                <div className="space-y-4">
-                    <div className="flex items-center gap-4">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#fafafa] shadow-[0_0_0_1px_rgba(0,0,0,0.08)] text-[10px] font-bold uppercase tracking-[0.2em] text-[#666666]">
-                            <Zap className="h-3 w-3 text-[#0a72ef]" />
-                            Operational Protagonist
-                        </div>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 rounded-full text-[10px] font-bold uppercase tracking-widest text-[#999999] hover:bg-[#fafafa]"
-                            onClick={() => {
-                                void refetchSnapshots()
-                                void refetchSafety()
-                            }}
-                            disabled={isRefreshing}
-                        >
-                            {isRefreshing ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <RefreshCcw className="mr-2 h-3 w-3" />}
-                            Sync Data
-                        </Button>
-                    </div>
-                    <h1 className="text-5xl font-semibold tracking-tighter text-[#171717] lg:text-6xl">
-                        Mesa Semanal ADS.
-                    </h1>
-                    <p className="max-w-[600px] text-lg text-[#666666] leading-relaxed">
-                        O centro de comando da sua operação. Planeje a semana e execute o dia em uma única grade de alta performance.
-                    </p>
-                </div>
+        <div className="min-h-screen font-sans text-slate-900 pb-12">
+            <div className="space-y-12 max-w-[1400px] mx-auto px-6 pt-12">
 
-
+                {/* THE PROTAGONIST: THE TABLE */}
+                <AdsWeeklyPlanner />
             </div>
-
-            {/* THE PROTAGONIST: THE TABLE */}
-            <AdsWeeklyPlanner />
-
         </div>
     )
 }

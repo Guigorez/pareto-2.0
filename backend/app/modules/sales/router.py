@@ -130,7 +130,10 @@ def get_sales_dashboard(
     if not start_date:
         start_date = end_date
 
-    series_start = end_date - timedelta(days=6)
+    if start_date != end_date:
+        series_start = start_date
+    else:
+        series_start = end_date - timedelta(days=6)
     company_id = request.state.company["id"]
 
     try:

@@ -1,13 +1,10 @@
 'use client'
 
-import { useState, useMemo, useEffect, useRef, useCallback } from "react"
+import { useState, useMemo, useEffect, useRef } from "react"
 import {
     Calendar, Plus, Target, TrendingUp,
-    Save, CheckCircle, Trash2, List, Check, ChevronDown
+    Save, CheckCircle, List, Check, ChevronDown, History
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow
@@ -16,11 +13,10 @@ import {
     AlertDialog, AlertDialogCancel, AlertDialogContent,
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Progress } from "@/components/ui/progress"
 import {
-    Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
-} from "@/components/ui/sheet"
-import { useQueryClient, useMutation } from "@tanstack/react-query"
+    Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog"
+import { useQueryClient } from "@tanstack/react-query"
 import {
     useGoalByPeriod, useGoalPeriods, useGoalProgress,
     useGoalCycles, saveGoal, deleteGoal, useGoalPerformance
@@ -44,7 +40,7 @@ function distributeVolume(total: number, count: number): number[] {
 }
 
 /* ═══════════════════════════════════════════════════════
-   MONTH PICKER — Inline dropdown (no portal)
+   MONTH PICKER (Light Mode)
    ═══════════════════════════════════════════════════════ */
 
 function MonthPicker({ value, options, onChange }: {
@@ -68,34 +64,35 @@ function MonthPicker({ value, options, onChange }: {
         const [y, mo] = m.split('-')
         return new Date(parseInt(y), parseInt(mo) - 1)
             .toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
+            .toUpperCase()
     }
 
     return (
         <div ref={ref} className="relative">
             <button
                 onClick={() => setOpen(o => !o)}
-                className="flex h-9 w-44 items-center gap-2 rounded-md border border-input bg-white px-3 text-sm shadow-xs transition-colors hover:bg-slate-50"
+                className="flex items-center gap-2 border border-slate-200 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-700 text-[13px] min-w-[160px] shadow-sm"
             >
-                <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="flex-1 text-left truncate">{formatLabel(value)}</span>
-                <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground shrink-0 transition-transform", open && "rotate-180")} />
+                <Calendar className="h-4 w-4 text-blue-600 shrink-0" />
+                <span className="flex-1 text-left truncate tracking-wide">{formatLabel(value)}</span>
+                <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open && "rotate-180")} />
             </button>
 
             {open && (
-                <div className="absolute left-0 top-full z-50 mt-1 w-44 rounded-md border bg-popover p-1 shadow-md animate-in fade-in-0 zoom-in-95">
+                <div className="absolute left-0 top-full z-50 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl animate-in fade-in-0 zoom-in-95">
                     <div className="max-h-[280px] overflow-y-auto scrollbar-thin">
                         {options.map(m => (
                             <button
                                 key={m}
                                 onClick={() => { onChange(m); setOpen(false) }}
                                 className={cn(
-                                    "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm cursor-default transition-colors",
+                                    "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[13px] cursor-default transition-colors",
                                     m === value
-                                        ? "bg-accent text-accent-foreground font-medium"
-                                        : "hover:bg-accent/50"
+                                        ? "bg-blue-50 text-blue-700 font-medium"
+                                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                                 )}
                             >
-                                <Check className={cn("h-3.5 w-3.5 shrink-0", m === value ? "opacity-100" : "opacity-0")} />
+                                <Check className={cn("h-3.5 w-3.5 shrink-0 text-blue-600", m === value ? "opacity-100" : "opacity-0")} />
                                 {formatLabel(m)}
                             </button>
                         ))}
@@ -107,7 +104,7 @@ function MonthPicker({ value, options, onChange }: {
 }
 
 /* ═══════════════════════════════════════════════════════
-   COMMAND CENTER — Compact progress for active month
+   COMMAND CENTER
    ═══════════════════════════════════════════════════════ */
 
 function CommandCenter({ period }: { period: string }) {
@@ -117,71 +114,61 @@ function CommandCenter({ period }: { period: string }) {
     if (!progressData || progressData.goal_status === "none") return null
 
     const {
-        total_target_volume, total_sold_volume, total_target_revenue,
-        total_actual_revenue, total_actual_margin_pct, progress_pct, days_remaining
+        total_target_volume, total_sold_volume, total_actual_revenue, total_actual_margin_pct, progress_pct, days_remaining
     } = progressData
 
     const isSuccess = progress_pct >= 100
 
     return (
-        <Card className="bg-slate-900 text-white border-none shadow-xl overflow-hidden relative">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl -mr-8 -mt-8" />
-            <CardContent className="p-6 relative z-10">
-                <div className="flex flex-col md:flex-row items-center gap-6">
+        <div className="bg-slate-900 border-none shadow-xl overflow-hidden relative rounded-2xl mb-8">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
+            <div className="p-6 md:p-8 relative z-10">
+                <div className="flex flex-col md:flex-row items-center gap-8">
                     {/* Gauge */}
-                    <div className="relative w-24 h-24 flex-shrink-0 flex items-center justify-center">
+                    <div className="relative w-28 h-28 flex-shrink-0 flex items-center justify-center">
                         <svg className="w-full h-full transform -rotate-90">
-                            <circle cx="48" cy="48" r="40" fill="none" stroke="currentColor" strokeWidth="8" className="text-slate-800" />
+                            <circle cx="56" cy="56" r="48" fill="none" stroke="currentColor" strokeWidth="8" className="text-white/10" />
                             <circle
-                                cx="48" cy="48" r="40" fill="none" stroke="currentColor" strokeWidth="8"
-                                className={isSuccess ? "text-emerald-500" : "text-blue-500"}
-                                strokeDasharray="251"
-                                strokeDashoffset={251 - (251 * Math.min(progress_pct, 100)) / 100}
+                                cx="56" cy="56" r="48" fill="none" stroke="currentColor" strokeWidth="8"
+                                className={isSuccess ? "text-emerald-400" : "text-blue-500"}
+                                strokeDasharray="301"
+                                strokeDashoffset={301 - (301 * Math.min(progress_pct, 100)) / 100}
                                 strokeLinecap="round"
                             />
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center">
-                            <span className="text-xl font-black">{progress_pct}%</span>
+                            <span className="text-2xl font-black text-white">{progress_pct}%</span>
                         </div>
                     </div>
 
                     {/* Stats */}
-                    <div className="flex-1 grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-6">
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Volume</p>
-                            <p className="text-lg font-black mt-0.5">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Volume Realizado</p>
+                            <p className="text-2xl font-black text-white">
                                 {total_sold_volume} <span className="text-slate-500 text-sm font-normal">/ {total_target_volume}</span>
                             </p>
                         </div>
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Faturamento Real</p>
-                            <p className="text-lg font-black mt-0.5">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Faturamento Real</p>
+                            <p className="text-2xl font-black text-white">
                                 {fmt.format(total_actual_revenue)}
                             </p>
                         </div>
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Margem Real</p>
-                            <p className="text-lg font-black mt-0.5">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Margem Real Global</p>
+                            <p className={cn("text-2xl font-black", (total_actual_margin_pct || 0) >= 20 ? "text-emerald-400" : (total_actual_margin_pct || 0) > 0 ? "text-amber-400" : "text-red-400")}>
                                 {(total_actual_margin_pct || 0).toFixed(1)}%
                             </p>
                         </div>
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Dias Restantes</p>
-                            <p className="text-lg font-black mt-0.5">{days_remaining}</p>
-                        </div>
-                        <div className="col-span-2 md:col-span-1">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Progresso</p>
-                            <div className="mt-2">
-                                <Progress
-                                    value={Math.min(progress_pct, 100)}
-                                    className="h-2 bg-slate-800"
-                                />
-                            </div>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Dias Restantes</p>
+                            <p className="text-2xl font-black text-white">{days_remaining}</p>
                         </div>
                     </div>
                 </div>
-            </CardContent>
-        </Card>
+            </div>
+        </div>
     )
 }
 
@@ -207,13 +194,13 @@ export default function GoalsPage() {
     // Data fetching
     const { data: periodsData, isLoading: periodsLoading } = useGoalPeriods(selectedPeriod)
     const { data: savedGoal, isLoading: goalLoading } = useGoalByPeriod(selectedPeriod)
-    const { data: progressData } = useGoalProgress(selectedPeriod)
     const { data: performanceData } = useGoalPerformance(selectedPeriod)
     const { data: inventoryData, isLoading: inventoryLoading } = useInventory(500)
     const inventory = useMemo(() => inventoryData || [], [inventoryData])
     const { data: cycles = [] } = useGoalCycles()
     const financialConfigs = useFinancialConfigs()
     const { data: catalogData = [] } = useProductProfileCatalog('', true)
+    
     const taxCreditMap = useMemo(() => {
         const m: Record<string, number> = {}
         catalogData.forEach((item: any) => {
@@ -234,7 +221,6 @@ export default function GoalsPage() {
 
     const currentPeriodNumber = periodsData?.current_period || 0
 
-    // Month selector options
     const monthOptions = useMemo(() => {
         const opts: string[] = []
         const now = new Date()
@@ -248,17 +234,14 @@ export default function GoalsPage() {
         return [...new Set(opts)].sort()
     }, [cycles])
 
-    // Load saved goal into local state
     const initializationRef = useRef<string | null>(null)
 
     useEffect(() => {
-        // Wait for all data to be ready
         if (goalLoading || periodsLoading || inventoryLoading) return
         
         const goalId = savedGoal?.goal?.id || 'none'
         const initKey = `${selectedPeriod}-${goalId}`
 
-        // Prevent infinite loop by checking if we already initialized for this period and goal state
         if (initializationRef.current === initKey) return
 
         if (savedGoal?.products && savedGoal.products.length > 0) {
@@ -291,7 +274,6 @@ export default function GoalsPage() {
         initializationRef.current = initKey
     }, [savedGoal, inventory, periods, goalLoading, periodsLoading, inventoryLoading, selectedPeriod])
 
-    // Keep products' taxCredit synced with taxCreditMap when it loads
     useEffect(() => {
         if (Object.keys(taxCreditMap).length === 0) return
         setProducts(prev => prev.map(p => ({
@@ -300,10 +282,6 @@ export default function GoalsPage() {
         })))
     }, [taxCreditMap])
 
-    // Computed
-
-
-    // Handlers
     const handleVolumeChange = (idx: number, value: number) => {
         setProducts(prev => {
             const next = [...prev]
@@ -336,7 +314,7 @@ export default function GoalsPage() {
              financialConfigs.freight_percent + 
              financialConfigs.ads_percent) / 100
 
-        const targetMargin = 0.20 // 20%
+        const targetMargin = 0.20 
         const divisor = 1 - variableCostsRate - targetMargin
         const safeDivisor = divisor > 0 ? divisor : 1
         
@@ -404,57 +382,58 @@ export default function GoalsPage() {
     const hasGoal = products.length > 0
     const goalStatus = savedGoal?.status || "none"
 
-
-    const periodDisplay = useMemo(() => {
-        const [y, m] = selectedPeriod.split('-')
-        return new Date(parseInt(y), parseInt(m) - 1)
-            .toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
-    }, [selectedPeriod])
-
     return (
-        <div className="max-w-[1600px] mx-auto py-6 px-4 space-y-6">
+        <div className="max-w-[1200px] mx-auto py-8 px-4 sm:px-6 md:px-8 space-y-6 animate-in fade-in duration-700">
+            
             {/* ── Header ── */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                    <div className="h-12 w-12 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20 text-white">
-                        <Target className="w-6 h-6" />
+            <header className="flex flex-col lg:flex-row justify-between lg:items-end gap-6 mb-8">
+                <div>
+                    <div className="flex items-center gap-3 mb-3">
+                        <div>
+                            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Metas de Vendas</h1>
+                            {goalStatus !== "none" && (
+                                <span className={cn(
+                                    "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider mt-1 inline-block",
+                                    goalStatus === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                                )}>
+                                    {goalStatus === "active" ? "Ativa" : "Rascunho"}
+                                </span>
+                            )}
+                        </div>
                     </div>
-                    <div>
-                        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Meta de Vendas</h1>
-                        <p className="text-muted-foreground mt-0.5 capitalize">{periodDisplay}</p>
+                    <div className="flex items-center gap-3 mt-4">
+                        <MonthPicker
+                            value={selectedPeriod}
+                            options={monthOptions}
+                            onChange={setSelectedPeriod}
+                        />
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                    <MonthPicker
-                        value={selectedPeriod}
-                        options={monthOptions}
-                        onChange={setSelectedPeriod}
-                    />
-
+                <div className="flex flex-wrap items-center gap-2 md:gap-3">
+                    {/* Histórico Dialog */}
                     {(cycles as any[]).length > 0 && (
-                        <Sheet>
-                            <SheetTrigger asChild>
-                                <Button variant="outline" size="sm" className="bg-slate-50">
-                                    <List className="h-4 w-4 mr-2" /> Histórico
-                                </Button>
-                            </SheetTrigger>
-                            <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-                                <SheetHeader className="mb-6">
-                                    <SheetTitle className="flex items-center gap-2">
+                        <Dialog>
+                            <DialogTrigger asChild>
+                                <button className="flex items-center gap-2 border border-slate-200 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-700 text-[13px] shadow-sm">
+                                    <History className="w-4 h-4 text-slate-500" /> Histórico
+                                </button>
+                            </DialogTrigger>
+                            <DialogContent className="w-full max-w-xl max-h-[80vh] overflow-y-auto">
+                                <DialogHeader className="mb-4">
+                                    <DialogTitle className="flex items-center gap-2">
                                         <TrendingUp className="h-5 w-5 text-blue-600" />
                                         Histórico de Metas
-                                    </SheetTitle>
-                                    <SheetDescription>
-                                        Visualize e alterne entre todos os meses configurados.
-                                    </SheetDescription>
-                                </SheetHeader>
+                                    </DialogTitle>
+                                    <DialogDescription>
+                                        Visualize todos os meses configurados.
+                                    </DialogDescription>
+                                </DialogHeader>
                                 <Table>
                                     <TableHeader>
-                                        <TableRow className="bg-slate-50">
+                                        <TableRow>
                                             <TableHead>Período</TableHead>
-                                            <TableHead>Status</TableHead>
-                                            <TableHead className="text-right">Meta Itens</TableHead>
+                                            <TableHead className="text-right">Vol</TableHead>
                                             <TableHead className="text-right">Meta R$</TableHead>
                                             <TableHead className="text-right">Real R$</TableHead>
                                         </TableRow>
@@ -464,25 +443,15 @@ export default function GoalsPage() {
                                             <TableRow
                                                 key={cycle.id}
                                                 className={cn(
-                                                    "cursor-pointer hover:bg-slate-50 transition-colors",
-                                                    cycle.period === selectedPeriod && "bg-blue-50/50"
+                                                    "cursor-pointer transition-colors hover:bg-slate-50",
+                                                    cycle.period === selectedPeriod ? "bg-blue-50/50" : ""
                                                 )}
                                                 onClick={() => setSelectedPeriod(cycle.period)}
                                             >
-                                                <TableCell className="font-semibold whitespace-nowrap">
+                                                <TableCell className="font-semibold whitespace-nowrap text-slate-900">
                                                     {cycle.month_name} {cycle.year}
                                                 </TableCell>
-                                                <TableCell>
-                                                    <Badge variant="outline" className={cn(
-                                                        "text-[10px] font-bold uppercase",
-                                                        cycle.status === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
-                                                        cycle.status === "draft" ? "bg-amber-50 text-amber-700 border-amber-200" :
-                                                        "bg-slate-50 text-slate-500 border-slate-200"
-                                                    )}>
-                                                        {cycle.status === "active" ? "Ativa" : cycle.status === "draft" ? "Rascunho" : cycle.status}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell className="text-right font-medium">{cycle.target_items} un</TableCell>
+                                                <TableCell className="text-right font-medium text-slate-600">{cycle.target_items}</TableCell>
                                                 <TableCell className="text-right font-medium text-slate-500">
                                                     {fmt.format(cycle.target_revenue)}
                                                 </TableCell>
@@ -493,48 +462,45 @@ export default function GoalsPage() {
                                         ))}
                                     </TableBody>
                                 </Table>
-                            </SheetContent>
-                        </Sheet>
+                            </DialogContent>
+                        </Dialog>
                     )}
 
-                    <Button variant="outline" size="sm" onClick={() => setAddDialogOpen(true)} disabled={isLoading || periods.length === 0}>
-                        <Plus className="h-4 w-4 mr-1" /> Produto
-                    </Button>
+                    <button 
+                        onClick={() => setAddDialogOpen(true)} 
+                        disabled={isLoading || periods.length === 0}
+                        className="flex items-center gap-2 border border-slate-200 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-700 text-[13px] shadow-sm disabled:opacity-50"
+                    >
+                        <Plus className="w-4 h-4 text-slate-500" /> Produto
+                    </button>
 
                     {hasGoal && (
                         <>
-                            <Button variant="outline" size="sm" onClick={() => handleSave("draft")} disabled={!hasChanges || isSaving}>
-                                <Save className="h-4 w-4 mr-1" />
-                                {isSaving ? "Salvando..." : "Salvar"}
-                            </Button>
-                            <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => handleSave("active")} disabled={isSaving || products.length === 0}>
-                                <CheckCircle className="h-4 w-4 mr-1" /> Confirmar
-                            </Button>
-                            <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => setDeleteDialogOpen(true)}>
-                                <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <button 
+                                onClick={() => handleSave("draft")} 
+                                disabled={!hasChanges || isSaving}
+                                className="flex items-center gap-2 border border-slate-200 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-700 text-[13px] shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                <Save className="w-4 h-4 text-slate-500" /> {isSaving ? "Salvando..." : "Salvar"}
+                            </button>
+                            <button 
+                                onClick={() => handleSave("active")} 
+                                disabled={isSaving || products.length === 0}
+                                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700 transition-colors text-[13px] shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                <CheckCircle className="w-4 h-4" /> Confirmar
+                            </button>
                         </>
                     )}
-
-                    {goalStatus !== "none" && (
-                        <Badge variant="outline" className={cn(
-                            "text-[10px] font-bold uppercase",
-                            goalStatus === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
-                            goalStatus === "draft" ? "bg-amber-50 text-amber-700 border-amber-200" :
-                            "bg-slate-50 text-slate-500"
-                        )}>
-                            {goalStatus === "active" ? "Ativa" : goalStatus === "draft" ? "Rascunho" : goalStatus}
-                        </Badge>
-                    )}
                 </div>
-            </div>
+            </header>
 
             {/* ── Loading ── */}
             {isLoading && (
-                <div className="flex items-center justify-center h-48">
-                    <div className="text-center space-y-3">
+                <div className="flex items-center justify-center h-48 border border-slate-200 rounded-2xl bg-slate-50 border-dashed">
+                    <div className="text-center space-y-3 text-slate-500">
                         <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 animate-spin mx-auto" />
-                        <p className="text-muted-foreground text-sm">Carregando dados...</p>
+                        <p className="text-sm font-medium">Carregando dados...</p>
                     </div>
                 </div>
             )}
@@ -542,42 +508,31 @@ export default function GoalsPage() {
             {/* ── Content ── */}
             {!isLoading && (
                 <>
-                    {/* Command Center (Progress) */}
-                    <CommandCenter period={selectedPeriod} />
-
-                    {/* Empty State */}
                     {!hasGoal && (
-                        <Card className="border-dashed border-2 border-slate-200">
-                            <CardContent className="py-16 flex flex-col items-center text-center">
-                                <div className="h-16 w-16 rounded-2xl bg-blue-50 flex items-center justify-center mb-4">
-                                    <Target className="h-8 w-8 text-blue-500" />
-                                </div>
-                                <h3 className="text-lg font-bold text-slate-900 mb-1">Nenhuma meta para este mês</h3>
-                                <p className="text-sm text-muted-foreground mb-6 max-w-sm">
-                                    Comece adicionando produtos e definindo o volume e preço por período.
-                                </p>
-                                <Button onClick={() => setAddDialogOpen(true)} disabled={periods.length === 0}>
-                                    <Plus className="h-4 w-4 mr-2" /> Adicionar Primeiro Produto
-                                </Button>
-                            </CardContent>
-                        </Card>
+                        <div className="text-center py-24 border-2 border-slate-200 border-dashed rounded-2xl bg-slate-50">
+                            <Target className="w-10 h-10 text-slate-400 mx-auto mb-4" />
+                            <h3 className="text-slate-900 font-bold mb-2">Nenhuma meta definida</h3>
+                            <p className="text-slate-500 text-sm mb-6 max-w-sm mx-auto">Comece adicionando produtos para projetar seu volume e preço ao longo das semanas.</p>
+                            <button 
+                                onClick={() => setAddDialogOpen(true)}
+                                disabled={periods.length === 0}
+                                className="px-4 py-2 bg-white border border-slate-200 shadow-sm rounded-lg text-sm text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 font-medium"
+                            >
+                                <Plus className="w-4 h-4 inline-block mr-2" /> Adicionar Produto
+                            </button>
+                        </div>
                     )}
 
-                    {/* Luneta Table */}
                     {hasGoal && (
-                        <>
-
-
-                            <LunetaTable
-                                products={products}
-                                periods={periods}
-                                currentPeriodNumber={currentPeriodNumber}
-                                onVolumeChange={handleVolumeChange}
-                                onPriceChange={handlePriceChange}
-                                onRemoveProduct={handleRemoveProduct}
-                                performanceData={performanceData}
-                            />
-                        </>
+                        <LunetaTable
+                            products={products}
+                            periods={periods}
+                            currentPeriodNumber={currentPeriodNumber}
+                            onVolumeChange={handleVolumeChange}
+                            onPriceChange={handlePriceChange}
+                            onRemoveProduct={handleRemoveProduct}
+                            performanceData={performanceData}
+                        />
                     )}
                 </>
             )}
@@ -596,13 +551,15 @@ export default function GoalsPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Excluir Meta</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Tem certeza que deseja excluir a meta de <strong>{periodDisplay}</strong>?
+                            Tem certeza que deseja excluir toda a meta deste mês?
                             Esta ação não pode ser desfeita.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <Button variant="destructive" onClick={handleDelete}>Excluir</Button>
+                        <button className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors text-sm font-medium" onClick={handleDelete}>
+                            Excluir
+                        </button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
