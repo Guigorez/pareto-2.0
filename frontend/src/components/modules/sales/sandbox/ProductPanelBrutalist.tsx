@@ -85,7 +85,7 @@ export function ProductPanelBrutalist({ product, period }: Props) {
               <Tooltip
                 contentStyle={{ background: "#000", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }}
                 labelStyle={{ color: "rgba(255,255,255,0.5)" }}
-                formatter={(v: number) => [formatBRL(v), "Receita"]}
+                formatter={(v: any) => [formatBRL(v), "Receita"]}
               />
               <Area type="monotone" dataKey="revenue" stroke="#ededed" strokeWidth={1.5} fill="url(#sigGrad)" />
             </AreaChart>

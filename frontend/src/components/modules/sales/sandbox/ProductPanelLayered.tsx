@@ -71,7 +71,7 @@ export function ProductPanelLayered({ product, period }: Props) {
               <Tooltip
                 contentStyle={{ background: "#000", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 11 }}
                 labelStyle={{ color: "rgba(255,255,255,0.4)" }}
-                formatter={(v: number, name: string) => [name === "revenue" ? formatBRL(v) : v, name === "revenue" ? "Receita" : "Pedidos"]}
+                formatter={(v: any, name: any) => [name === "revenue" ? formatBRL(v) : v, name === "revenue" ? "Receita" : "Pedidos"]}
               />
               <Bar yAxisId="ord" dataKey="orders" fill="rgba(255,255,255,0.06)" radius={[2, 2, 0, 0]} />
               <Area yAxisId="rev" type="monotone" dataKey="revenue" stroke="#f5a623" strokeWidth={1.5} fill="url(#termGrad)" />
