@@ -44,12 +44,12 @@ import { estimateMarketplaceTargetPrice, resolveMarketplaceCommission } from "@/
 import { getChannelBrand } from "@/components/modules/sales/product-panel/channelUtils"
 
 export default function QuickSimulatorPage() {
-    const [price, setPrice] = useState(100.00)
-    const [volume, setVolume] = useState(100)
-    const [cmv, setCmv] = useState(0.00)
+    const [price, setPrice] = useState<number | "">("")
+    const [volume, setVolume] = useState<number | "">("")
+    const [cmv, setCmv] = useState<number | "">("")
     const [productName, setProductName] = useState("")
     const [selectedSku, setSelectedSku] = useState<string | null>(null)
-    const [otherCosts, setOtherCosts] = useState(0)
+    const [otherCosts, setOtherCosts] = useState<number | "">("")
     const [stock, setStock] = useState<number | null>(null)
 
     // Sales Analysis State
@@ -64,7 +64,7 @@ export default function QuickSimulatorPage() {
     const { marketplaceConfigs } = useMarketplaceConfigs()
     const { data: inventory = [], isLoading } = useInventory(200)
 
-    const [adsValue, setAdsValue] = useState(0)
+    const [adsValue, setAdsValue] = useState<number | "">("")
     const [expandedMkt, setExpandedMkt] = useState<number | null>(null)
     const [suggestionMode, setSuggestionMode] = useState<'compare' | 'suggest'>('suggest')
     const [open, setOpen] = useState(false)
@@ -88,8 +88,9 @@ export default function QuickSimulatorPage() {
 
     // Sync adsValue with config if available and not yet set
     useEffect(() => {
-        if (configs.ads_percent !== 0 && adsValue === 0) {
-            setAdsValue(price * configs.ads_percent)
+        if (configs.ads_percent !== 0 && (adsValue === 0 || adsValue === "")) {
+            const currentPrice = price === "" ? 0 : price;
+            setAdsValue(currentPrice * configs.ads_percent)
         }
     }, [configs.ads_percent, price, adsValue])
 
@@ -126,25 +127,31 @@ export default function QuickSimulatorPage() {
     // In a generic simulator, these could also be editable, but we'll leave them as placeholders for the clone
     // --- DRE Logic (Right Column) ---
     const financial = useMemo(() => {
+        const safePrice = price === "" ? 0 : price;
+        const safeVolume = volume === "" ? 0 : volume;
+        const safeCmv = cmv === "" ? 0 : cmv;
+        const safeAdsValue = adsValue === "" ? 0 : adsValue;
+        const safeOtherCosts = otherCosts === "" ? 0 : otherCosts;
+
         const taxPct = configs.tax_percent / 100
         const commissionPct = configs.commission_percent / 100
         const freightPct = configs.freight_percent / 100
         const logisticsVal = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
         
         // Unit values
-        const unitTax = price * taxPct
-        const unitCommission = price * commissionPct
-        const unitFreight = price * freightPct
+        const unitTax = safePrice * taxPct
+        const unitCommission = safePrice * commissionPct
+        const unitFreight = safePrice * freightPct
         
         // Total values
-        const totalRevenue = price * volume
-        const totalCmv = cmv * volume
-        const totalTax = unitTax * volume
-        const totalCommission = unitCommission * volume
-        const totalFreight = unitFreight * volume
-        const totalLogistics = logisticsVal * volume
-        const totalAds = adsValue // adsValue is already Total
-        const totalOther = otherCosts // otherCosts is already Total
+        const totalRevenue = safePrice * safeVolume
+        const totalCmv = safeCmv * safeVolume
+        const totalTax = unitTax * safeVolume
+        const totalCommission = unitCommission * safeVolume
+        const totalFreight = unitFreight * safeVolume
+        const totalLogistics = logisticsVal * safeVolume
+        const totalAds = safeAdsValue // adsValue is already Total
+        const totalOther = safeOtherCosts // otherCosts is already Total
 
         const totalCosts = totalCmv + totalTax + totalCommission + totalFreight + totalLogistics + totalAds + totalOther
         const totalProfit = totalRevenue - totalCosts
@@ -162,7 +169,7 @@ export default function QuickSimulatorPage() {
             totalProfit,
             marginPct,
             // Unit values for reference if needed
-            unitProfit: volume > 0 ? totalProfit / volume : 0
+            unitProfit: (volume === "" ? 0 : volume) > 0 ? totalProfit / (volume === "" ? 0 : volume) : 0
         }
     }, [price, volume, cmv, configs, adsValue, otherCosts])
 
@@ -251,8 +258,11 @@ export default function QuickSimulatorPage() {
                                         <Label>Volume Estimado (un)</Label>
                                         <Input
                                             type="number"
-                                            value={volume}
-                                            onChange={(e) => setVolume(Number(e.target.value))}
+                                            value={volume === "" ? "" : volume}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                setVolume(val === "" ? "" : Number(val));
+                                            }}
                                             className="bg-white"
                                         />
                                     </div>
@@ -263,8 +273,11 @@ export default function QuickSimulatorPage() {
                                             <Input
                                                 type="number"
                                                 step="0.10"
-                                                value={cmv}
-                                                onChange={(e) => setCmv(Number(e.target.value))}
+                                                value={cmv === "" ? "" : cmv}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    setCmv(val === "" ? "" : Number(val));
+                                                }}
                                                 className="pl-9 bg-white"
                                             />
                                         </div>
@@ -278,8 +291,11 @@ export default function QuickSimulatorPage() {
                                             <Input
                                                 type="number"
                                                 step="0.10"
-                                                value={adsValue}
-                                                onChange={(e) => setAdsValue(Number(e.target.value))}
+                                                value={adsValue === "" ? "" : adsValue}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    setAdsValue(val === "" ? "" : Number(val));
+                                                }}
                                                 className="pl-9 bg-white"
                                             />
                                         </div>
@@ -291,8 +307,11 @@ export default function QuickSimulatorPage() {
                                             <Input
                                                 type="number"
                                                 step="0.10"
-                                                value={otherCosts}
-                                                onChange={(e) => setOtherCosts(Number(e.target.value))}
+                                                value={otherCosts === "" ? "" : otherCosts}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    setOtherCosts(val === "" ? "" : Number(val));
+                                                }}
                                                 className="pl-9 bg-white"
                                             />
                                         </div>
@@ -440,8 +459,14 @@ export default function QuickSimulatorPage() {
                                         // Get marketplace specific rates if available
                                         const mktConfig = marketplaceConfigs[mkt.key] || {}
 
+                                        const safePrice = price === "" ? 0 : price;
+                                        const safeVolume = volume === "" ? 0 : volume;
+                                        const safeCmv = cmv === "" ? 0 : cmv;
+                                        const safeAdsValue = adsValue === "" ? 0 : adsValue;
+                                        const safeOtherCosts = otherCosts === "" ? 0 : otherCosts;
+
                                         const resolvedCommission = resolveMarketplaceCommission(
-                                            price,
+                                            safePrice,
                                             mktConfig,
                                             configs.commission_percent
                                         )
@@ -450,9 +475,9 @@ export default function QuickSimulatorPage() {
                                         const taxRate = configs.tax_percent / 100
                                         const mktPixRate = resolvedCommission.pixSubsidyPercent / 100
                                         const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
-                                        const unitAds = volume > 0 ? adsValue / volume : 0
-                                        const unitOther = volume > 0 ? otherCosts / volume : 0
-                                        const fixedUnitCosts = cmv + unitOther
+                                        const unitAds = safeVolume > 0 ? safeAdsValue / safeVolume : 0
+                                        const unitOther = safeVolume > 0 ? safeOtherCosts / safeVolume : 0
+                                        const fixedUnitCosts = safeCmv + unitOther
 
                                         let mktPrice = 0
                                         let mktProfit = 0
@@ -461,15 +486,15 @@ export default function QuickSimulatorPage() {
                                         let mktFreight = 0
                                         let mktLogistics = unitLogistics
                                         let mktTax = 0
-                                        let mktAds = mktPrice * (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0)
+                                        let mktAds = mktPrice * (financial.totalRevenue > 0 ? safeAdsValue / financial.totalRevenue : 0)
                                         let mktPixSubsidy = 0
 
                                         if (suggestionMode === 'compare') {
-                                            mktPrice = price
+                                            mktPrice = safePrice
                                             mktCommission = resolvedCommission.commissionAmount
                                             mktFreight = mktPrice * mktFreightRate
                                             mktTax = mktPrice * taxRate
-                                            mktAds = mktPrice * (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0)
+                                            mktAds = mktPrice * (financial.totalRevenue > 0 ? safeAdsValue / financial.totalRevenue : 0)
                                             mktPixSubsidy = resolvedCommission.pixSubsidyAmount
                                             mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts
                                             mktMarginPct = mktPrice > 0 ? (mktProfit / mktPrice) * 100 : 0
@@ -479,7 +504,7 @@ export default function QuickSimulatorPage() {
 
                                             if (totalVariableRates >= 1) {
                                                 // Handle edge case where cost is 100% or more
-                                                mktPrice = (fixedUnitCosts + unitLogistics) > 0 ? (fixedUnitCosts + unitLogistics) * 2 : price // Fallback
+                                                mktPrice = (fixedUnitCosts + unitLogistics) > 0 ? (fixedUnitCosts + unitLogistics) * 2 : safePrice // Fallback
                                                 mktProfit = 0
                                                 mktMarginPct = 0
                                                 const fallbackResolvedCommission = resolveMarketplaceCommission(
@@ -490,16 +515,16 @@ export default function QuickSimulatorPage() {
                                                 mktCommission = fallbackResolvedCommission.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
                                                 mktTax = mktPrice * taxRate
-                                                mktAds = mktPrice * (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0)
+                                                mktAds = mktPrice * (financial.totalRevenue > 0 ? safeAdsValue / financial.totalRevenue : 0)
                                                 mktPixSubsidy = fallbackResolvedCommission.pixSubsidyAmount
                                             } else {
                                                 mktPrice = estimateMarketplaceTargetPrice({
-                                                    seedPrice: price,
+                                                    seedPrice: safePrice,
                                                     fixedUnitCosts: fixedUnitCosts + unitLogistics,
                                                     freightRate: mktFreightRate,
                                                     taxRate,
                                                     logisticsRate: 0,
-                                                    adsRate: (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0),
+                                                    adsRate: (financial.totalRevenue > 0 ? safeAdsValue / financial.totalRevenue : 0),
                                                     targetMarginPct,
                                                     marketplaceConfig: mktConfig,
                                                     fallbackCommissionPercent: configs.commission_percent,
@@ -512,7 +537,7 @@ export default function QuickSimulatorPage() {
                                                 mktCommission = pricedResolvedCommission.commissionAmount
                                                 mktFreight = mktPrice * mktFreightRate
                                                 mktTax = mktPrice * taxRate
-                                                mktAds = mktPrice * (financial.totalRevenue > 0 ? adsValue / financial.totalRevenue : 0)
+                                                mktAds = mktPrice * (financial.totalRevenue > 0 ? safeAdsValue / financial.totalRevenue : 0)
                                                 mktPixSubsidy = pricedResolvedCommission.pixSubsidyAmount
                                                 mktProfit = mktPrice - mktCommission - mktFreight - mktLogistics - mktTax - mktAds - mktPixSubsidy - fixedUnitCosts
                                                 mktMarginPct = financial.marginPct
@@ -602,7 +627,7 @@ export default function QuickSimulatorPage() {
                                                                 </div>
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
                                                                     <span>(-) CMV (Custo Produto)</span>
-                                                                    <span>R$ {cmv.toFixed(2)}</span>
+                                                                    <span>R$ {(typeof cmv === "number" ? cmv : 0).toFixed(2)}</span>
                                                                 </div>
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
                                                                     <span>(-) ADS (Valor Absoluto)</span>
@@ -616,7 +641,7 @@ export default function QuickSimulatorPage() {
                                                                 )}
                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
                                                                     <span>(-) Outros Custos</span>
-                                                                    <span>R$ {otherCosts.toFixed(2)}</span>
+                                                                    <span>R$ {(typeof otherCosts === "number" ? otherCosts : 0).toFixed(2)}</span>
                                                                 </div>
                                                                 <div className="pt-1.5 mt-1.5 border-t border-slate-200 flex justify-between items-center">
                                                                     <span className="font-bold text-[10px] text-slate-600">Margem Líquida</span>
@@ -674,8 +699,11 @@ export default function QuickSimulatorPage() {
                                         <Input
                                             type="number"
                                             className="pl-12 h-14 text-4xl font-mono font-bold text-[#0070f3] tabular-nums tracking-tighter border-slate-200 focus-visible:ring-blue-500 bg-white transition-all shadow-sm"
-                                            value={price}
-                                            onChange={(e) => setPrice(Number(e.target.value))}
+                                            value={price === "" ? "" : price}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                setPrice(val === "" ? "" : Number(val));
+                                            }}
                                             step="0.10"
                                         />
                                     </div>
@@ -727,7 +755,7 @@ export default function QuickSimulatorPage() {
                             <div>
                                 <p className="text-xs text-slate-500 font-medium">Você simulou um faturamento total de:</p>
                                 <p className="text-3xl font-mono font-mono font-bold text-slate-900 tabular-nums tracking-tighter mt-1">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</p>
-                                <p className="text-[10px] text-muted-foreground mt-0.5">Vendendo {volume} unidades a R$ {price.toFixed(2)}</p>
+                                <p className="text-[10px] text-muted-foreground mt-0.5">Vendendo {volume === "" ? 0 : volume} unidades a R$ {(typeof price === "number" ? price : 0).toFixed(2)}</p>
                             </div>
                             <div>
                                 <p className="text-xs text-slate-500 font-medium text-right">Lucro Total Estimado:</p>
