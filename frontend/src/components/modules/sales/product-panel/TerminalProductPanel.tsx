@@ -150,7 +150,7 @@ export function TerminalProductPanel({ product, startDate, endDate }: TerminalPr
                 <Tooltip
                   contentStyle={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 8, fontSize: 11, boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
                   labelStyle={{ color: "#64748b", fontWeight: 500, marginBottom: 4 }}
-                  formatter={(v: number, name: string) => [name === "revenue" ? formatBRL(v) : v, name === "revenue" ? "Receita" : "Itens Vendidos"]}
+                  formatter={(v: any, name: any) => [name === "revenue" ? formatBRL(v) : v, name === "revenue" ? "Receita" : "Itens Vendidos"]}
                 />
                 <Bar yAxisId="ord" dataKey="orders" fill="#0f172a" fillOpacity={0.04} radius={[2, 2, 0, 0]} />
                 <Area yAxisId="rev" type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={1.5} fill="#3b82f6" fillOpacity={0.04} />
