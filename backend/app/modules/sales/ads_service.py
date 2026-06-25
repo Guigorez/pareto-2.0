@@ -194,7 +194,8 @@ class AdsService:
             if val_orders > 0 and val_spent >= 0:
                 AdsService.apply_ads_to_sales(
                     session, company_id, clean_sku, d,
-                    val_spent, val_orders
+                    val_spent, val_orders,
+                    ads_group_id=entry.ads_group_id
                 )
 
         session.commit()
@@ -208,11 +209,13 @@ class AdsService:
         product_sku: str,
         spend_date: date,
         spent: float,
-        orders_with_ads: int
+        orders_with_ads: int,
+        ads_group_id: Optional[int] = None,
     ) -> int:
         """
         Distributes ads cost equally among orders that came from ads.
-        Only applies to Sales where the primary product matches product_sku.
+        When ads_group_id is provided, finds ALL member SKUs of the group
+        and matches sales containing ANY of them (not just the primary).
         Uses Inventory mapping for material_id -> SKU translation.
         """
         if isinstance(spend_date, str):
@@ -220,65 +223,78 @@ class AdsService:
 
         from app.modules.inventory.models import Inventory
 
-        # 1. Setup SKU mapping (copy logic from get_weekly_grid)
-        # We need to know which material_id corresponds to this SKU
-        target_sku = product_sku.strip()
-        inv_row = session.execute(
-            select(Inventory.material_id).where(
-                Inventory.company_id == company_id,
-                func.trim(Inventory.sku) == target_sku
-            )
-        ).scalar_one_or_none()
-        
-        target_mat_id = str(inv_row) if inv_row is not None else None
+        # 1. Resolve all target SKUs (group members or single SKU)
+        target_skus: List[str] = []
+        if ads_group_id:
+            group_context = AdsService._load_ads_group_context(
+                session, company_id, [ads_group_id]
+            ).get(ads_group_id)
+            if group_context:
+                member_skus = group_context.get("member_skus", [])
+                if isinstance(member_skus, list) and member_skus:
+                    target_skus = [s.strip() for s in member_skus if isinstance(s, str) and s.strip()]
 
-        # 2. Find Sales for this company on this specific date (optimized query)
-        # Filter by date directly in the database to avoid fetching ALL sales
+        if not target_skus:
+            target_skus = [product_sku.strip()]
+
+        # 2. Map each target SKU to its material_id for matching against Sale.items JSON
+        target_mat_ids: Dict[str, Optional[str]] = {}
+        for sku in target_skus:
+            inv_row = session.execute(
+                select(Inventory.material_id).where(
+                    Inventory.company_id == company_id,
+                    func.trim(Inventory.sku) == sku
+                )
+            ).scalars().first()
+            target_mat_ids[sku] = str(inv_row) if inv_row is not None else None
+
+        # Build a set of all matchable codes (SKUs + material_ids)
+        all_matchable_codes = set(target_skus)
+        for mat_id in target_mat_ids.values():
+            if mat_id:
+                all_matchable_codes.add(mat_id)
+
+        # 3. Find Sales for this company on this specific date
         sales_query = select(Sale).where(
             Sale.company_id == company_id,
             Sale.issue_date == spend_date,
             Sale.items_count > 0,
         )
         sales = session.execute(sales_query).scalars().all()
-        
+
         if not sales:
             return 0
-        
-        # 3. First, RESET real_ads_cost for ALL sales containing this product on this day
+
+        # 4. RESET real_ads_cost for ALL sales containing ANY member SKU on this day
         # This prevents duplication if the user updates the spend values
         for sale in sales:
-            has_product = False
             items = AnalyticsService._parse_sale_items(sale)
-            for item in items:
-                code_str = str(item.get("code") or "").strip()
-                # Match by SKU directly or by translated material_id
-                if code_str == target_sku or (target_mat_id and code_str == target_mat_id):
-                    has_product = True
-                    break
-            
+            has_product = any(
+                str(item.get("code") or "").strip() in all_matchable_codes
+                for item in items
+            )
             if has_product:
                 sale.real_ads_cost = 0.0
                 session.add(sale)
 
-        # 4. Find matching sales to distribute cost
+        # 5. Find matching sales to distribute cost (any member SKU matches)
         matching_sales = []
         for sale in sales:
             items = AnalyticsService._parse_sale_items(sale)
             for item in items:
                 code_str = str(item.get("code") or "").strip()
-                if code_str == target_sku or (target_mat_id and code_str == target_mat_id):
+                if code_str in all_matchable_codes:
                     matching_sales.append(sale.id)
                     break
-        
+
         if not matching_sales or orders_with_ads <= 0:
             return 0
-            
-        # 5. Distribute spent equally among matching sales
+
+        # 6. Distribute spent equally among matching sales
         cost_per_order = spent / orders_with_ads
         consolidated_at = datetime.utcnow()
-        
+
         updated_count = 0
-        # Apply to up to orders_with_ads sales
         for sale_id in matching_sales[:orders_with_ads]:
             sale = session.get(Sale, sale_id)
             if sale:
@@ -286,7 +302,7 @@ class AdsService:
                 sale.ads_consolidated_at = consolidated_at
                 session.add(sale)
                 updated_count += 1
-        
+
         return updated_count
 
     @staticmethod

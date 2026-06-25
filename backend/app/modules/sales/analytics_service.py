@@ -113,13 +113,11 @@ class AnalyticsService:
         if applied_rule:
             commission_percent = float(applied_rule.get("percent", 0.0))
             fixed_fee = float(applied_rule.get("fixedFee", 0.0))
-            pix_subsidy_percent = float(applied_rule.get("pixSubsidyPercent", 0.0))
         else:
             commission_percent = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0)))
             fixed_fee = 0.0
-            pix_subsidy_percent = 0.0
 
-        unit_commission = (unit_price * (commission_percent / 100)) + fixed_fee + (unit_price * (pix_subsidy_percent / 100))
+        unit_commission = (unit_price * (commission_percent / 100)) + fixed_fee
         return unit_commission * quantity
 
     @staticmethod
@@ -230,6 +228,14 @@ class AnalyticsService:
 
         inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
         tax_credits = AnalyticsService._get_tax_credits(session, company_id)
+
+        # Build SKU to Material ID mapping to canonicalize product keys
+        from app.modules.inventory.models import Inventory
+        _inv_items = session.execute(select(Inventory.sku, Inventory.material_id).where(Inventory.company_id == company_id)).all()
+        sku_to_material_id = {}
+        for row in _inv_items:
+            if row.sku and row.material_id:
+                sku_to_material_id[str(row.sku).strip()] = str(row.material_id)
 
         # Hidden products filter
         from app.modules.inventory.hidden_filter import get_hidden_material_ids
@@ -350,7 +356,8 @@ class AnalyticsService:
                     name = (item.get("name") or "Produto Desconhecido").strip()  # type: ignore[union-attr]
                     if exclude_air_fryer and is_excluded_product_name(name):
                         continue
-                    code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
+                    raw_code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
+                    code = sku_to_material_id.get(raw_code, raw_code)
                     total = item_totals[idx]
                     qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
                     item_real_commission: Optional[float] = None
@@ -359,7 +366,8 @@ class AnalyticsService:
                     name = (item.name or "Produto Desconhecido").strip()  # type: ignore[union-attr]
                     if exclude_air_fryer and is_excluded_product_name(name):
                         continue
-                    code = str(item.code or "").strip()  # type: ignore[union-attr]
+                    raw_code = str(item.code or "").strip()  # type: ignore[union-attr]
+                    code = sku_to_material_id.get(raw_code, raw_code)
                     total = item_totals[idx]
                     qty = float(item.quantity or 0)  # type: ignore[union-attr]
                     item_real_commission = item.real_commission  # type: ignore[union-attr]
@@ -378,9 +386,21 @@ class AnalyticsService:
                 total_cost = cost_price * qty
 
                 unit_price = total / qty if qty > 0 else 0.0
-                commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
+                if item_real_commission is not None:
+                    commission_amount = item_real_commission
+                else:
+                    commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
+                revenue_ratio = (total / items_revenue_sum) if items_revenue_sum > 0 else 0
+                
                 # Freight for this item based on item total
-                item_freight = total * freight_rate
+                if use_raw:
+                    item_freight = total * freight_rate
+                else:
+                    item_real_freight = getattr(sale, "real_freight", None)
+                    if item_real_freight is not None:
+                        item_freight = float(item_real_freight) * revenue_ratio
+                    else:
+                        item_freight = total * freight_rate
 
                 tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
                 
@@ -389,7 +409,6 @@ class AnalyticsService:
                 # Logistics cost: (fixed_per_order * proportional_revenue) + (fixed_per_item * quantity)
                 order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
                 item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
-                revenue_ratio = (total / items_revenue_sum) if items_revenue_sum > 0 else 0
                 logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
                 item_deductions = commission_amount + \
@@ -415,6 +434,16 @@ class AnalyticsService:
                 stats["quantity"] = int(stats["quantity"]) + int(qty)
                 stats["orders"].add(sale.id)
 
+        # Pre-calculate active group members per channel to distribute ads fairly
+        group_channel_active_members = defaultdict(lambda: defaultdict(int))
+        for k, stats in product_stats.items():
+            _grp_info = _ads_group_map.get(str(k))
+            if _grp_info:
+                _primary_mat = str(_grp_info[0])
+                for ch_key in stats.keys():
+                    if ch_key.startswith("_ch_") and float(stats[ch_key]) > 0:
+                        group_channel_active_members[_primary_mat][ch_key[4:]] += 1
+
         # 3. Convert to List and Sort
         results = []
         for key, stats in product_stats.items():
@@ -425,22 +454,29 @@ class AnalyticsService:
             deductions = float(stats.get("deductions", 0.0))
             tax_credit_total = float(stats.get("tax_credit", 0.0))
 
-            # Add real ads spend for this product across all channels
+            # Add real ads spend for this product — ONLY from channels where it had sales
             ads_total = 0.0
+            # Determine which channels this product actually sold on
+            _product_channels = {
+                k[4:]  # strip "_ch_" prefix to get channel name
+                for k in stats.keys()
+                if k.startswith("_ch_") and float(stats[k]) > 0
+            }
             # Check if this product belongs to an ads group
             _grp_info = _ads_group_map.get(str(key))
             if _grp_info:
-                # Use primary's material_id to find spend, then divide by member count
-                _primary_mat, _member_count = _grp_info
+                # Use primary's material_id to find spend, then divide by active member count in that channel
+                _primary_mat = str(_grp_info[0])
                 for ch_key, ch_spent in ads_lookup.items():
-                    if str(ch_key[0]) == str(_primary_mat):
-                        ads_total += ch_spent
-                ads_total = ads_total / max(_member_count, 1)
+                    channel_name = ch_key[1]
+                    if str(ch_key[0]) == _primary_mat and channel_name in _product_channels:
+                        active_members = group_channel_active_members[_primary_mat][channel_name]
+                        ads_total += ch_spent / max(active_members, 1)
             else:
                 # No group: direct lookup by material_id/SKU
                 lookup_key = str(key)
                 for ch_key, ch_spent in ads_lookup.items():
-                    if str(ch_key[0]) == lookup_key:
+                    if str(ch_key[0]) == lookup_key and ch_key[1] in _product_channels:
                         ads_total += ch_spent
             
             # Real Margin calculation: CMV + deductions + real ads spend
@@ -470,6 +506,9 @@ class AnalyticsService:
                     "margin_percent": round(margin_pct, 1),
                     "acos": round(acos, 1),
                     "tacos": round(tacos, 1),
+                    "_ads_total": ads_total,
+                    "_cost": cost,
+                    "_deductions": deductions,
                 }
             )
 
@@ -480,18 +519,12 @@ class AnalyticsService:
         total_revenue_accum = sum(p["total_revenue"] for p in results)
         
         # Calculate total cost of all products (CMV + Deductions + Ads)
-        total_cost_accum = 0.0
-        # Build a lookup for all ads to avoid O(N^2)
-        ads_by_sku = defaultdict(float)
-        for (sku, _), spent in ads_lookup.items():
-            ads_by_sku[sku] += spent
-
-        for item_key, stats in product_stats.items():
-            cost = float(stats["cost"])
-            deductions = float(stats.get("deductions", 0.0))
-            ads_spent = ads_by_sku.get(item_key, 0.0)
-            
-            total_cost_accum += (cost + deductions + ads_spent)
+        # Global totals must include ALL ads spent in the period (even if no sales occurred)
+        global_ads_spent = sum(ads_lookup.values())
+        total_cost_accum = sum(
+            p["_cost"] + p["_deductions"]
+            for p in results
+        ) + global_ads_spent
 
         # 5. Return Top N and Totals
         final_result = [
@@ -620,12 +653,24 @@ class AnalyticsService:
                 total_cost = cost_price * qty
 
                 unit_price = total / qty if qty > 0 else 0.0
-                commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
-                item_freight = total * freight_rate
+                if item_real_commission_val is not None:
+                    commission_amount = item_real_commission_val
+                else:
+                    commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
+                revenue_ratio = (total / items_revenue_sum) if items_revenue_sum > 0 else 0
+                
+                if use_raw:
+                    item_freight = total * freight_rate
+                else:
+                    item_real_freight = getattr(sale, "real_freight", None)
+                    if item_real_freight is not None:
+                        item_freight = float(item_real_freight) * revenue_ratio
+                    else:
+                        item_freight = total * freight_rate
+                
                 item_taxes = total * taxes_rate
                 order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
                 item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
-                revenue_ratio = (total / items_revenue_sum) if items_revenue_sum > 0 else 0
                 item_logistics = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
                 stats = channel_stats[channel_name]

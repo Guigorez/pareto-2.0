@@ -143,10 +143,12 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
                                     <span>- Comissão <span className="text-slate-400 text-[10px] ml-2">{commRate.toFixed(1)}%</span></span>
                                     <span>{formatCurrencyRaw(displayCommission)}</span>
                                 </div>
-                                <div className="flex justify-between py-1.5 text-slate-500 group hover:text-slate-800 transition-colors">
-                                    <span>- Subsídio Pix <span className="text-slate-400 text-[10px] ml-2">{pixSubsidyPct.toFixed(1)}%</span></span>
-                                    <span>{formatCurrencyRaw(pixSubsidyAmount)}</span>
-                                </div>
+                                {pixSubsidyAmount > 0 && (
+                                    <div className="flex justify-between py-1.5 text-slate-500 group hover:text-slate-800 transition-colors">
+                                        <span>- Subsídio Pix <span className="text-slate-400 text-[10px] ml-2">{pixSubsidyPct.toFixed(1)}%</span></span>
+                                        <span>{formatCurrencyRaw(pixSubsidyAmount)}</span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between py-1.5 text-slate-500 group hover:text-slate-800 transition-colors">
                                     <span>- Frete</span>
                                     <span>{formatCurrencyRaw(channel.freight_amount || 0)}</span>
