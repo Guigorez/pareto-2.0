@@ -230,7 +230,7 @@ export default function QuickSimulatorPage() {
         const totalAds = safeAdsValue // adsValue is already Total
         const totalOther = safeOtherCosts // otherCosts is already Total
 
-        const totalTaxCredit = taxCredit * volume
+        const totalTaxCredit = taxCredit * safeVolume
         const totalCosts = totalCmv + totalTax + totalCommission + totalFreight + totalLogistics + totalAds + totalOther
         const totalProfit = totalRevenue - totalCosts + totalTaxCredit
         const marginPct = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0
