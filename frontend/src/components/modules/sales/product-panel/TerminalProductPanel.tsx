@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { InventoryItem } from "@/types/inventory";
-import { useProductChannelStats, useProductTrends } from "@/hooks/use-sales";
+import { useProductChannelStats, useProductTrends, useSalesDashboard } from "@/hooks/use-sales";
 import { useProductProfileCatalog } from "@/hooks/use-product-profile";
 import { getChannelBrand, formatBRL } from "./channelUtils";
 import { Package, Clock, Truck, MapPin, Loader2 } from "lucide-react";
@@ -25,9 +25,26 @@ export function TerminalProductPanel({ product, startDate, endDate }: TerminalPr
   const imageUrl = profile?.image_url;
 
   const { data: trends, isLoading: isTrendsLoading } = useProductTrends({ endDate: endDate || new Date(), top_n: 100 });
+  const { data: dashboardData, isLoading: isDashboardLoading } = useSalesDashboard({ startDate, endDate, enabled: product?.sku === "ALL" });
 
   const chartData = useMemo(() => {
-    if (!trends || !product) return [];
+    if (!product) return [];
+    
+    if (product.sku === "ALL" && dashboardData?.kpi_series) {
+      const revSeries = dashboardData.kpi_series.total_revenue;
+      const ordSeries = dashboardData.kpi_series.total_orders;
+      return revSeries.map((pt, i) => {
+        const [year, month, day] = pt.date.split("-").map(Number);
+        const dateObj = new Date(year, month - 1, day);
+        return {
+          date: format(dateObj, "dd/MM", { locale: ptBR }),
+          revenue: pt.value,
+          orders: ordSeries[i]?.value || 0,
+        };
+      });
+    }
+
+    if (!trends) return [];
     const trend = trends.find(t => t.product_name.trim().toLowerCase() === product.product_name?.trim().toLowerCase());
     
     if (trend) {
@@ -81,16 +98,16 @@ export function TerminalProductPanel({ product, startDate, endDate }: TerminalPr
   }, [product, channelStats, startDate, endDate]);
 
   if (!product) return null;
-  if (isChannelsLoading || isTrendsLoading) {
+  if (isChannelsLoading || isTrendsLoading || isDashboardLoading) {
     return (
-      <div className="flex h-96 items-center justify-center bg-white rounded-2xl border border-slate-200">
+      <div className="flex h-96 items-center justify-center bg-white border border-slate-200">
         <Loader2 className="h-8 w-8 animate-spin text-slate-300" />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col bg-white min-h-full animate-in fade-in duration-500 rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+    <div className="flex flex-col bg-white min-h-full animate-in fade-in duration-500 overflow-hidden border border-slate-200 shadow-sm">
       {/* ═══ TOP STRIP: Product + KPIs ═══ */}
       <div className="flex flex-col md:flex-row border-b border-slate-200 bg-slate-50/50">
         {/* Product info */}
@@ -167,7 +184,7 @@ export function TerminalProductPanel({ product, startDate, endDate }: TerminalPr
           <span className="text-xs mt-2 font-mono uppercase font-medium tracking-widest text-slate-400">Sem vendas no período</span>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-px bg-slate-100">
+        <div className="flex flex-col border border-slate-200 overflow-hidden bg-white shadow-sm">
           {processedData.map((ch, i) => {
             const share = totals && totals.rev > 0 ? (ch.total_revenue / totals.rev) * 100 : 0;
             const abcCurve = share > 30 ? "A" : share > 12 ? "B" : "C";
@@ -177,73 +194,79 @@ export function TerminalProductPanel({ product, startDate, endDate }: TerminalPr
             return (
               <div
                 key={ch.channel}
-                className="group flex flex-col bg-white hover:bg-slate-50 transition-all duration-300 overflow-hidden"
+                className="group flex flex-col xl:flex-row border-b border-slate-100 last:border-b-0 hover:bg-slate-50 transition-colors"
               >
-                {/* Brand banner */}
+                {/* Brand Banner */}
                 <div
-                  className="relative flex items-center justify-center overflow-hidden border-b border-black/5"
-                  style={{ height: 100, background: ch.brand.hex }}
+                  className="relative flex items-center justify-center shrink-0 overflow-hidden xl:w-[220px]"
+                  style={{ minHeight: 120, background: ch.brand.hex }}
                 >
-                  {ch.brand.logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                  {ch.brand.logo && (
                     <img
                       src={ch.brand.logo}
                       alt={ch.brand.fallbackName}
-                      className="h-10 w-auto object-contain transition-transform duration-500 group-hover:scale-110 drop-shadow-sm"
+                      className="h-10 w-auto max-w-[160px] object-contain transition-transform duration-500 group-hover:scale-105 drop-shadow-sm"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        const fallbackSpan = e.currentTarget.parentElement?.querySelector('.logo-fallback-text') as HTMLElement;
+                        if (fallbackSpan) fallbackSpan.style.display = '-webkit-box';
+                      }}
                     />
-                  ) : (
-                    <span className={cn(
-                      "font-black text-2xl tracking-[0.2em] uppercase px-4 text-center drop-shadow-sm",
-                      ch.brand.textOnBg === "light" ? "text-white" : "text-black"
-                    )}>
-                      {ch.brand.fallbackName}
-                    </span>
                   )}
+                  <span 
+                    className={cn(
+                      "logo-fallback-text font-black text-lg tracking-[0.1em] uppercase px-4 text-center drop-shadow-sm break-words line-clamp-3",
+                      ch.brand.textOnBg === "light" ? "text-white" : "text-slate-800"
+                    )}
+                    style={{ display: ch.brand.logo ? 'none' : '-webkit-box', WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                  >
+                    {ch.brand.fallbackName || ch.channel || "OUTROS"}
+                  </span>
                   <div className={cn(
-                    "absolute top-2.5 right-2.5 w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shadow-sm",
+                    "absolute top-3 right-3 w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shadow-sm",
                     "bg-white/90 text-slate-900"
                   )}>
                     {abcCurve}
                   </div>
-                  <div className="absolute top-2.5 left-2.5 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/20 backdrop-blur-sm text-white shadow-sm">
+                  <div className="absolute top-3 left-3 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/20 backdrop-blur-sm text-white shadow-sm">
                     #{i + 1}
                   </div>
                 </div>
 
                 {/* Data zone */}
-                <div className="flex flex-col gap-4 p-5 flex-1">
+                <div className="flex-1 flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-6 gap-y-6 p-6">
                   {/* Revenue */}
-                  <div className="flex flex-col gap-0.5">
+                  <div className="flex flex-col gap-0.5 min-w-[140px]">
                     <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Faturamento</span>
-                    <span className="font-mono text-2xl font-bold tabular-nums text-slate-900 tracking-tight">{formatBRL(ch.total_revenue)}</span>
+                    <span className="font-mono text-xl font-bold text-slate-900 tabular-nums">{formatBRL(ch.total_revenue)}</span>
                   </div>
 
-                  {/* Metrics grid */}
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Margem</span>
-                        <span className={`font-mono text-base font-semibold tabular-nums ${isProfitable ? "text-emerald-600" : "text-rose-500"}`}>
-                          {marginPct.toFixed(1)}%
-                        </span>
-                        <span className="font-mono text-[10px] font-medium text-slate-500 tabular-nums">{formatBRL(ch.marg)}</span>
-                      </div>
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Ticket</span>
-                        <span className="font-mono text-base font-medium tabular-nums text-slate-700">{formatBRL(ch.ticket)}</span>
-                      </div>
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Pedidos</span>
-                        <span className="font-mono text-base font-medium tabular-nums text-slate-700">{ch.orders_count}</span>
-                      </div>
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Qtd Vendida</span>
-                        <span className="font-mono text-base font-medium tabular-nums text-slate-700">{ch.items_sold}</span>
-                      </div>
+                  {/* Margin */}
+                  <div className="flex flex-col gap-0.5 min-w-[120px]">
+                    <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Margem</span>
+                    <div className="flex items-baseline gap-2">
+                      <span className={`font-mono text-lg font-semibold tabular-nums ${isProfitable ? "text-emerald-600" : "text-rose-500"}`}>
+                        {marginPct.toFixed(1)}%
+                      </span>
+                      <span className="font-mono text-[10px] font-medium text-slate-500 tabular-nums">{formatBRL(ch.marg)}</span>
                     </div>
+                  </div>
 
-                  {/* Top Cities (if available) */}
-                  {ch.top_cities && ch.top_cities.length > 0 && (
-                    <div className="flex flex-col gap-2 pt-4 border-t border-slate-100">
+                  {/* Qtd Vendida e Ticket */}
+                  <div className="flex gap-8 min-w-[160px]">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Ticket</span>
+                      <span className="font-mono text-base font-medium text-slate-700 tabular-nums">{formatBRL(ch.ticket)}</span>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Qtd Vendida</span>
+                      <span className="font-mono text-base font-medium text-slate-700 tabular-nums">{ch.items_sold}</span>
+                    </div>
+                  </div>
+
+                  {/* Top Cities */}
+                  {ch.top_cities && ch.top_cities.length > 0 ? (
+                    <div className="flex flex-col gap-1.5 min-w-[180px] xl:flex-1">
                       <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1">
                         <MapPin className="w-2.5 h-2.5" /> Principais Cidades
                       </span>
@@ -255,15 +278,14 @@ export function TerminalProductPanel({ product, startDate, endDate }: TerminalPr
                         ))}
                       </div>
                     </div>
+                  ) : (
+                    <div className="xl:flex-1 min-w-[180px]" />
                   )}
 
-                  {/* Share bar */}
-                  <div className="mt-auto pt-4 flex flex-col gap-1.5">
-                    <div className="flex justify-between items-center">
-                      <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">Share</span>
-                      <span className="font-mono text-[10px] font-bold text-slate-700">{share.toFixed(0)}%</span>
-                    </div>
-                    <div className="h-[4px] w-full bg-slate-100 rounded-full overflow-hidden">
+                  {/* Share indicator */}
+                  <div className="flex flex-col items-end gap-1.5 ml-auto w-24 shrink-0">
+                    <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">{share.toFixed(0)}%</span>
+                    <div className="w-full h-[4px] bg-slate-100 rounded-full overflow-hidden">
                       <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${share}%`, background: ch.brand.hex }} />
                     </div>
                   </div>

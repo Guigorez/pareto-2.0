@@ -79,6 +79,7 @@ class ProductChannelStats(BaseModel):
     tax_amount: float = 0.0
     logistics_amount: float = 0.0
     ads_spend: float = 0.0
+    tax_credit: float = 0.0
     cost: float = 0.0
     top_cities: List[str] = []
 

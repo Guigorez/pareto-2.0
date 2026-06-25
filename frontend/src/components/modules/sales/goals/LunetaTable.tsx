@@ -2,7 +2,8 @@
 
 import React, { useState } from "react"
 import { Trash2, ChevronDown, ChevronUp, CheckCircle, Save } from "lucide-react"
-import { useFinancialConfigs } from "@/hooks/use-app-config"
+import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
+import { resolveMarketplaceCommission } from "@/lib/marketplace-rules"
 import { cn } from "@/lib/utils"
 
 export interface LunetaProduct {
@@ -81,16 +82,19 @@ function distributeVolume(total: number, count: number): number[] {
     )
 }
 
-function calcMarketplaceMargins(price: number, cost: number, taxCredit: number = 0, configs: any) {
+function calcMarketplaceMargins(price: number, cost: number, taxCredit: number = 0, globalConfigs: any, marketplaceConfigs: Record<string, any>) {
     if (price <= 0) return marketplaces.map(mp => ({ ...mp, marginPct: 0 }))
     
     return marketplaces.map(mp => {
-        const tax = price * ((configs.tax_percent || 0) / 100)
-        const commission = price * (mp.commission / 100)
-        const freight = price * ((configs.freight_percent || 0) / 100)
-        const ads = price * ((configs.ads_percent || 0) / 100)
-        const logistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
-        const profit = price - cost - tax - commission - freight - logistics - ads + taxCredit
+        const mkpConfig = marketplaceConfigs[mp.name] || {}
+        const resolvedComm = resolveMarketplaceCommission(price, mkpConfig, mp.commission || globalConfigs.commission_percent)
+        
+        const tax = price * ((globalConfigs.tax_percent || 0) / 100)
+        const freightRate = mkpConfig.freight ?? globalConfigs.freight_percent ?? 0
+        const freight = price * (freightRate / 100)
+        const ads = price * ((globalConfigs.ads_percent || 0) / 100)
+        const logistics = (globalConfigs.logistics_fixed_per_order || 0) + (globalConfigs.logistics_fixed_per_item || 0)
+        const profit = price - cost - tax - resolvedComm.totalFeeAmount - freight - logistics - ads + taxCredit
         return { ...mp, marginPct: (profit / price) * 100 }
     })
 }
@@ -157,6 +161,7 @@ export function LunetaTable({
 }: LunetaTableProps) {
     const [expandedRows, setExpandedRows] = useState<string[]>([])
     const configs = useFinancialConfigs()
+    const { marketplaceConfigs } = useMarketplaceConfigs()
 
     const toggleRow = (id: string) => {
         setExpandedRows(prev =>
@@ -206,7 +211,7 @@ export function LunetaTable({
                                                     const isPast = period.number < currentPeriodNumber
                                                     const planVol = volumes[wi]
                                                     const price = product.weeklyPrices[wi] || 0
-                                                    const margins = calcMarketplaceMargins(price, product.cost, product.taxCredit, configs)
+                                                    const margins = calcMarketplaceMargins(price, product.cost, product.taxCredit, configs, marketplaceConfigs)
                                                     const pPerf = perf?.periods.find(p => p.period === period.number)
 
                                                     return (

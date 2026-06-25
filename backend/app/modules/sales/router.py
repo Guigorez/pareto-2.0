@@ -288,7 +288,8 @@ def get_analytics_top_products(
             end_date = end
 
     company_id = request.state.company["id"]
-    return AnalyticsService.get_top_products_v2(session, start_date, end_date, company_id, top_n)
+    products, _, _ = AnalyticsService.get_top_products_v2(session, start_date, end_date, company_id, top_n)
+    return products
 
 
 

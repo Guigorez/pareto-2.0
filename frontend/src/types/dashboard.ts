@@ -28,6 +28,7 @@ export interface ProductChannelStats {
     tax_amount?: number
     logistics_amount?: number
     ads_spend?: number
+    tax_credit?: number
     cost?: number
     margin_percent?: number
     margin_amount?: number

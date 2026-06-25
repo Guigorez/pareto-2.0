@@ -53,16 +53,20 @@ type ProductFormState = {
 }
 
 function toFormState(product?: ProductProfileCatalogItem | null): ProductFormState {
+    const formatValue = (val: number | null | undefined) => {
+        if (val == null || val === 0) return ''
+        return val.toString()
+    }
     return {
         display_name: product?.display_name ?? '',
         image_url: product?.image_url ?? '',
-        weight_kg: product?.weight_kg?.toString() ?? '',
-        height_cm: product?.height_cm?.toString() ?? '',
-        width_cm: product?.width_cm?.toString() ?? '',
-        length_cm: product?.length_cm?.toString() ?? '',
+        weight_kg: formatValue(product?.weight_kg),
+        height_cm: formatValue(product?.height_cm),
+        width_cm: formatValue(product?.width_cm),
+        length_cm: formatValue(product?.length_cm),
         notes: product?.notes ?? '',
-        tax_credit: product?.tax_credit?.toString() ?? '',
-        cost_price: product?.cost_price?.toString() ?? '',
+        tax_credit: formatValue(product?.tax_credit),
+        cost_price: formatValue(product?.cost_price),
     }
 }
 
@@ -437,18 +441,18 @@ export default function ProductProfilePage() {
                                 <div className="space-y-6">
                                     <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Logística & Cubagem</h3>
                                     <div className="grid grid-cols-2 gap-x-8 gap-y-6">
-                                        <VInput label="Peso" value={formState.weight_kg} onChange={(e) => setFormState(p => ({...p, weight_kg: e.target.value}))} type="number" suffix="kg" />
-                                        <VInput label="Comprimento" value={formState.length_cm} onChange={(e) => setFormState(p => ({...p, length_cm: e.target.value}))} type="number" suffix="cm" />
-                                        <VInput label="Largura" value={formState.width_cm} onChange={(e) => setFormState(p => ({...p, width_cm: e.target.value}))} type="number" suffix="cm" />
-                                        <VInput label="Altura" value={formState.height_cm} onChange={(e) => setFormState(p => ({...p, height_cm: e.target.value}))} type="number" suffix="cm" />
+                                        <VInput label="Peso" value={formState.weight_kg} onChange={(e) => setFormState(p => ({...p, weight_kg: e.target.value}))} type="number" suffix="kg" placeholder="0" />
+                                        <VInput label="Comprimento" value={formState.length_cm} onChange={(e) => setFormState(p => ({...p, length_cm: e.target.value}))} type="number" suffix="cm" placeholder="0" />
+                                        <VInput label="Largura" value={formState.width_cm} onChange={(e) => setFormState(p => ({...p, width_cm: e.target.value}))} type="number" suffix="cm" placeholder="0" />
+                                        <VInput label="Altura" value={formState.height_cm} onChange={(e) => setFormState(p => ({...p, height_cm: e.target.value}))} type="number" suffix="cm" placeholder="0" />
                                     </div>
                                 </div>
 
                                 <div className="space-y-6">
                                     <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Financeiro</h3>
                                     <div className="grid grid-cols-2 gap-x-8 gap-y-6">
-                                        <VInput label="CMV (Custo de Venda)" value={formState.cost_price} onChange={(e) => setFormState(p => ({...p, cost_price: e.target.value}))} type="number" suffix="R$" />
-                                        <VInput label="Crédito de ICMS" value={formState.tax_credit} onChange={(e) => setFormState(p => ({...p, tax_credit: e.target.value}))} type="number" suffix="R$" />
+                                        <VInput label="CMV (Custo de Venda)" value={formState.cost_price} onChange={(e) => setFormState(p => ({...p, cost_price: e.target.value}))} type="number" suffix="R$" placeholder="0" />
+                                        <VInput label="Crédito de ICMS" value={formState.tax_credit} onChange={(e) => setFormState(p => ({...p, tax_credit: e.target.value}))} type="number" suffix="R$" placeholder="0" />
                                     </div>
                                 </div>
 

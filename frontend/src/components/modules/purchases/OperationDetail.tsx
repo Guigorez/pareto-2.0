@@ -325,6 +325,7 @@ export const OperationInput = ({
     type?: string;
 }) => {
     const formatValue = (val: number) => {
+        if (val === 0) return '';
         return new Intl.NumberFormat('pt-BR', {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
@@ -332,7 +333,9 @@ export const OperationInput = ({
     };
 
     const [localValue, setLocalValue] = useState<string>(
-        type === "number" ? formatValue(value) : value.toString()
+        type === "number"
+            ? (value === 0 || value == null ? '' : formatValue(value))
+            : (value === 0 || value == null ? '' : value.toString())
     );
 
     // Sync local state if external value changes significantly
@@ -340,10 +343,10 @@ export const OperationInput = ({
         if (type === "number") {
             const currentVal = parseFloat(localValue.replace(/\./g, '').replace(',', '.'));
             if (isNaN(currentVal) || Math.abs(currentVal - value) > 0.0001) {
-                setLocalValue(formatValue(value));
+                setLocalValue(value === 0 || value == null ? '' : formatValue(value));
             }
-        } else if (localValue !== value.toString()) {
-            setLocalValue(value.toString());
+        } else if (localValue !== (value == null ? '' : value.toString())) {
+            setLocalValue(value === 0 || value == null ? '' : value.toString());
         }
     }, [value, type]);
 
@@ -378,7 +381,7 @@ export const OperationInput = ({
             const normalized = localValue.replace(/\./g, '').replace(',', '.');
             const parsed = parseFloat(normalized);
             if (isNaN(parsed) || localValue === "") {
-                setLocalValue(formatValue(0));
+                setLocalValue('');
                 onChange(0);
             } else {
                 setLocalValue(formatValue(parsed));
@@ -392,6 +395,7 @@ export const OperationInput = ({
             <Input
                 type="text" // Using text type to avoid native number input quirks with clearing/formatting
                 value={localValue}
+                placeholder="0,00"
                 onChange={handleTextChange}
                 onBlur={handleBlur}
                 onFocus={(e) => e.target.select()}

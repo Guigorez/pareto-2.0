@@ -391,7 +391,8 @@ export default function TaxesManager() {
                                 <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">II (%)</label>
                                 <input 
                                     type="number" 
-                                    value={formData.ii_rate} 
+                                    value={Number(formData.ii_rate) === 0 ? '' : formData.ii_rate} 
+                                    placeholder="0"
                                     onChange={e => setFormData({ ...formData, ii_rate: e.target.value })} 
                                     className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all font-mono"
                                 />
@@ -400,7 +401,8 @@ export default function TaxesManager() {
                                 <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">IPI (%)</label>
                                 <input 
                                     type="number" 
-                                    value={formData.ipi_rate} 
+                                    value={Number(formData.ipi_rate) === 0 ? '' : formData.ipi_rate} 
+                                    placeholder="0"
                                     onChange={e => setFormData({ ...formData, ipi_rate: e.target.value })} 
                                     className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all font-mono"
                                 />
@@ -409,7 +411,8 @@ export default function TaxesManager() {
                                 <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">PIS (%)</label>
                                 <input 
                                     type="number" 
-                                    value={formData.pis_rate} 
+                                    value={Number(formData.pis_rate) === 0 ? '' : formData.pis_rate} 
+                                    placeholder="0"
                                     onChange={e => setFormData({ ...formData, pis_rate: e.target.value })} 
                                     className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all font-mono"
                                 />
@@ -418,7 +421,8 @@ export default function TaxesManager() {
                                 <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-2">COFINS (%)</label>
                                 <input 
                                     type="number" 
-                                    value={formData.cofins_rate} 
+                                    value={Number(formData.cofins_rate) === 0 ? '' : formData.cofins_rate} 
+                                    placeholder="0"
                                     onChange={e => setFormData({ ...formData, cofins_rate: e.target.value })} 
                                     className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-200 outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-50 placeholder:text-slate-300 bg-white transition-all font-mono"
                                 />
@@ -427,7 +431,8 @@ export default function TaxesManager() {
                                 <label className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 mb-2">ICMS (%)</label>
                                 <input 
                                     type="number" 
-                                    value={formData.icms_rate} 
+                                    value={Number(formData.icms_rate) === 0 ? '' : formData.icms_rate} 
+                                    placeholder="0"
                                     onChange={e => setFormData({ ...formData, icms_rate: e.target.value })} 
                                     className="h-9 px-3 w-full text-[12px] rounded-lg border border-slate-400 outline-none focus:border-slate-600 focus:ring-4 focus:ring-slate-100 placeholder:text-slate-300 bg-white transition-all font-mono font-bold text-slate-900"
                                 />

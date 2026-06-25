@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator"
 import { Calendar } from "@/components/ui/calendar"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { useInventory } from "@/hooks/use-inventory"
+import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import api from "@/services/api"
 import { ProductChannelStats } from "@/types/dashboard"
 import {
@@ -43,6 +44,66 @@ import { cn } from "@/lib/utils"
 import { estimateMarketplaceTargetPrice, resolveMarketplaceCommission } from "@/lib/marketplace-rules"
 import { getChannelBrand } from "@/components/modules/sales/product-panel/channelUtils"
 
+interface QuickGoalInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> {
+    value: number | "";
+    onChange: (val: number | "") => void;
+}
+
+function QuickGoalInput({ value, onChange, placeholder = "0", ...props }: QuickGoalInputProps) {
+    const [prevValue, setPrevValue] = useState(value);
+    const [local, setLocal] = useState(value === "" ? "" : value.toString());
+
+    if (value !== prevValue) {
+        setPrevValue(value);
+        if (value === "") {
+            setLocal("");
+        } else {
+            const parsed = parseFloat(local.replace(',', '.'));
+            const currentVal = isNaN(parsed) ? "" : parsed;
+            if (currentVal !== value) {
+                setLocal(value.toString());
+            }
+        }
+    }
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const val = e.target.value;
+        setLocal(val);
+        if (val === "") {
+            onChange("");
+        } else {
+            const parsed = parseFloat(val.replace(',', '.'));
+            onChange(isNaN(parsed) ? "" : parsed);
+        }
+    };
+
+    const handleBlur = () => {
+        if (local === "") {
+            onChange("");
+        } else {
+            const parsed = parseFloat(local.replace(',', '.'));
+            if (isNaN(parsed)) {
+                setLocal("");
+                onChange("");
+            } else {
+                setLocal(parsed.toString());
+                onChange(parsed);
+            }
+        }
+    };
+
+    return (
+        <Input
+            {...props}
+            type="number"
+            value={local}
+            placeholder={placeholder}
+            onChange={handleChange}
+            onBlur={handleBlur}
+        />
+    );
+}
+
 export default function QuickSimulatorPage() {
     const [price, setPrice] = useState<number | "">("")
     const [volume, setVolume] = useState<number | "">("")
@@ -63,6 +124,22 @@ export default function QuickSimulatorPage() {
     const configs = useFinancialConfigs()
     const { marketplaceConfigs } = useMarketplaceConfigs()
     const { data: inventory = [], isLoading } = useInventory(200)
+    const { data: catalogData = [] } = useProductProfileCatalog('', true)
+    
+    const taxCreditMap = useMemo(() => {
+        const m: Record<string, number> = {}
+        catalogData.forEach((item) => {
+            if (item.product_sku) m[item.product_sku.trim()] = item.tax_credit || 0
+        })
+        return m
+    }, [catalogData])
+
+    const taxCredit = useMemo(() => {
+        if (!selectedSku) return 0
+        const currentItem = inventory.find(i => i.material_id.toString() === selectedSku)
+        const skuToLook = currentItem?.sku?.trim() || selectedSku
+        return taxCreditMap[skuToLook] || 0
+    }, [selectedSku, inventory, taxCreditMap])
 
     const [adsValue, setAdsValue] = useState<number | "">("")
     const [expandedMkt, setExpandedMkt] = useState<number | null>(null)
@@ -153,8 +230,9 @@ export default function QuickSimulatorPage() {
         const totalAds = safeAdsValue // adsValue is already Total
         const totalOther = safeOtherCosts // otherCosts is already Total
 
+        const totalTaxCredit = taxCredit * volume
         const totalCosts = totalCmv + totalTax + totalCommission + totalFreight + totalLogistics + totalAds + totalOther
-        const totalProfit = totalRevenue - totalCosts
+        const totalProfit = totalRevenue - totalCosts + totalTaxCredit
         const marginPct = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0
 
         return {
@@ -166,12 +244,13 @@ export default function QuickSimulatorPage() {
             totalLogistics,
             totalAds,
             totalOther,
+            totalTaxCredit,
             totalProfit,
             marginPct,
             // Unit values for reference if needed
             unitProfit: (volume === "" ? 0 : volume) > 0 ? totalProfit / (volume === "" ? 0 : volume) : 0
         }
-    }, [price, volume, cmv, configs, adsValue, otherCosts])
+    }, [price, volume, cmv, configs, adsValue, otherCosts, taxCredit])
 
     const isProfitable = financial.totalProfit > 0
 
@@ -255,14 +334,9 @@ export default function QuickSimulatorPage() {
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <Label>Volume Estimado (un)</Label>
-                                        <Input
-                                            type="number"
-                                            value={volume === "" ? "" : volume}
-                                            onChange={(e) => {
-                                                const val = e.target.value;
-                                                setVolume(val === "" ? "" : Number(val));
-                                            }}
+                                        <QuickGoalInput
+                                            value={volume}
+                                            onChange={setVolume}
                                             className="bg-white"
                                         />
                                     </div>
@@ -270,14 +344,10 @@ export default function QuickSimulatorPage() {
                                         <Label>Custo do Produto (CMV)</Label>
                                         <div className="relative">
                                             <span className="absolute left-3 top-2.5 text-slate-500 text-xs">R$</span>
-                                            <Input
-                                                type="number"
+                                            <QuickGoalInput
                                                 step="0.10"
-                                                value={cmv === "" ? "" : cmv}
-                                                onChange={(e) => {
-                                                    const val = e.target.value;
-                                                    setCmv(val === "" ? "" : Number(val));
-                                                }}
+                                                value={cmv}
+                                                onChange={setCmv}
                                                 className="pl-9 bg-white"
                                             />
                                         </div>
@@ -288,14 +358,10 @@ export default function QuickSimulatorPage() {
                                         <Label>Investimento ADS (Total)</Label>
                                         <div className="relative">
                                             <span className="absolute left-3 top-2.5 text-slate-500 text-xs">R$</span>
-                                            <Input
-                                                type="number"
+                                            <QuickGoalInput
                                                 step="0.10"
-                                                value={adsValue === "" ? "" : adsValue}
-                                                onChange={(e) => {
-                                                    const val = e.target.value;
-                                                    setAdsValue(val === "" ? "" : Number(val));
-                                                }}
+                                                value={adsValue}
+                                                onChange={setAdsValue}
                                                 className="pl-9 bg-white"
                                             />
                                         </div>
@@ -304,14 +370,10 @@ export default function QuickSimulatorPage() {
                                         <Label>Outros Custos (Total)</Label>
                                         <div className="relative">
                                             <span className="absolute left-3 top-2.5 text-slate-500 text-xs">R$</span>
-                                            <Input
-                                                type="number"
+                                            <QuickGoalInput
                                                 step="0.10"
-                                                value={otherCosts === "" ? "" : otherCosts}
-                                                onChange={(e) => {
-                                                    const val = e.target.value;
-                                                    setOtherCosts(val === "" ? "" : Number(val));
-                                                }}
+                                                value={otherCosts}
+                                                onChange={setOtherCosts}
                                                 className="pl-9 bg-white"
                                             />
                                         </div>
@@ -451,7 +513,7 @@ export default function QuickSimulatorPage() {
                                 <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden flex flex-col gap-0.5">
                                     {[
                                         { name: 'Shopee', multiplier: 1.18, key: 'SHOPEE' },
-                                        { name: 'Mercado Livre', multiplier: 1.16, key: 'ML' },
+                                        { name: 'Mercado Livre', multiplier: 1.16, key: 'MERCADO' },
                                         { name: 'Magalu', multiplier: 1.15, key: 'MAGALU' },
                                         { name: 'Amazon', multiplier: 1.12, key: 'AMAZON' },
                                     ].map((mkt, idx) => {
@@ -475,9 +537,9 @@ export default function QuickSimulatorPage() {
                                         const taxRate = configs.tax_percent / 100
                                         const mktPixRate = resolvedCommission.pixSubsidyPercent / 100
                                         const unitLogistics = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
-                                        const unitAds = safeVolume > 0 ? safeAdsValue / safeVolume : 0
-                                        const unitOther = safeVolume > 0 ? safeOtherCosts / safeVolume : 0
-                                        const fixedUnitCosts = safeCmv + unitOther
+                                         const unitAds = safeVolume > 0 ? safeAdsValue / safeVolume : 0
+                                         const unitOther = safeVolume > 0 ? safeOtherCosts / safeVolume : 0
+                                         const fixedUnitCosts = safeCmv + unitOther - taxCredit
 
                                         let mktPrice = 0
                                         let mktProfit = 0
@@ -643,6 +705,10 @@ export default function QuickSimulatorPage() {
                                                                     <span>(-) Outros Custos</span>
                                                                     <span>R$ {(typeof otherCosts === "number" ? otherCosts : 0).toFixed(2)}</span>
                                                                 </div>
+                                                                <div className="flex justify-between items-center text-[10px] text-blue-600/80 italic font-medium">
+                                                                    <span>(+) Crédito ICMS (Unitário)</span>
+                                                                    <span>R$ {taxCredit.toFixed(2)}</span>
+                                                                </div>
                                                                 <div className="pt-1.5 mt-1.5 border-t border-slate-200 flex justify-between items-center">
                                                                     <span className="font-bold text-[10px] text-slate-600">Margem Líquida</span>
                                                                     <span className={cn(
@@ -696,14 +762,10 @@ export default function QuickSimulatorPage() {
                                     <Label className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Qual Preço você quer praticar?</Label>
                                     <div className="relative group">
                                         <span className="absolute left-4 top-3 text-slate-400 font-bold text-lg group-focus-within:text-blue-600 transition-colors">R$</span>
-                                        <Input
-                                            type="number"
+                                        <QuickGoalInput
                                             className="pl-12 h-14 text-4xl font-mono font-bold text-[#0070f3] tabular-nums tracking-tighter border-slate-200 focus-visible:ring-blue-500 bg-white transition-all shadow-sm"
-                                            value={price === "" ? "" : price}
-                                            onChange={(e) => {
-                                                const val = e.target.value;
-                                                setPrice(val === "" ? "" : Number(val));
-                                            }}
+                                             value={price}
+                                             onChange={setPrice}
                                             step="0.10"
                                         />
                                     </div>
@@ -730,10 +792,10 @@ export default function QuickSimulatorPage() {
                                     {[
                                         { label: `(-) Comissão (${(configs.commission_percent || 0).toFixed(1)}%)`, value: financial.totalCommission },
                                         { label: `(-) Frete (${(configs.freight_percent || 0).toFixed(1)}%)`, value: financial.totalFreight },
-                                         { label: `(-) Logística (Fixo)`, value: financial.totalLogistics },
-                                        { label: `(-) Impostos (${(configs.tax_percent || 0).toFixed(2)}%)`, value: financial.totalTax },
-                                        { label: "(-) CMV Total (Custo Produto)", value: financial.totalCmv },
                                         { label: `(-) ADS Total (Investimento)`, value: financial.totalAds },
+                                        { label: `(-) Logística (Fixo)`, value: financial.totalLogistics },
+                                        { label: "(-) CMV Total (Custo Produto)", value: financial.totalCmv },
+                                        { label: `(-) Impostos (${(configs.tax_percent || 0).toFixed(2)}%)`, value: financial.totalTax },
                                         { label: "(-) Outros Custos Totais", value: financial.totalOther },
                                     ].map((item, idx) => (
                                         <div key={idx} className="flex justify-between group">
@@ -743,6 +805,12 @@ export default function QuickSimulatorPage() {
                                             </span>
                                         </div>
                                     ))}
+                                        <div className="flex justify-between group">
+                                            <span className="text-blue-600 group-hover:text-blue-700 transition-colors font-medium">(+) Crédito ICMS Total</span>
+                                            <span className="text-blue-600 font-mono font-medium tabular-nums group-hover:bg-blue-50 px-1 rounded transition-colors text-right">
+                                                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalTaxCredit)}
+                                            </span>
+                                        </div>
                                 </div>
 
 

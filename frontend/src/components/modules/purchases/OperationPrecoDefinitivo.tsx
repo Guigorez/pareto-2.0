@@ -16,8 +16,10 @@ interface Props {
     operation?: ImportOperation;
 }
 
-const fmt = (v: number) =>
-    new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+const fmt = (v: number) => {
+    if (v === 0) return '';
+    return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+};
 
 function CostInput({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
     const [local, setLocal] = useState(fmt(value));
@@ -32,14 +34,18 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
         setLocal(raw);
         const normalized = raw.replace(/\./g, '').replace(',', '.');
         const parsed = parseFloat(normalized);
-        if (!isNaN(parsed)) onChange(parsed);
+        if (!isNaN(parsed)) {
+            onChange(parsed);
+        } else if (raw === "") {
+            onChange(0);
+        }
     };
 
     const handleBlur = () => {
         const normalized = local.replace(/\./g, '').replace(',', '.');
         const parsed = parseFloat(normalized);
         if (isNaN(parsed) || local === "") {
-            setLocal(fmt(0));
+            setLocal('');
             onChange(0);
         } else {
             setLocal(fmt(parsed));
@@ -54,6 +60,7 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
                 <Input
                     type="text"
                     value={local}
+                    placeholder="0,00"
                     onChange={handleChange}
                     onBlur={handleBlur}
                     onFocus={(e) => e.target.select()}

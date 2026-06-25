@@ -48,9 +48,9 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
 
     useEffect(() => {
         let mounted = true
-        if (isOpen && product?.id) {
+        if (isOpen && product?.sku) {
             setLoadingForecast(true)
-            forecastApi.getSku(product.id)
+            forecastApi.getSku(product.sku)
                 .then(data => {
                     if (mounted) setForecastData(data)
                 })
@@ -67,7 +67,7 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
             setForecastData(null)
         }
         return () => { mounted = false }
-    }, [isOpen, product?.id])
+    }, [isOpen, product?.sku])
 
     if (!product) return null
 
@@ -207,179 +207,101 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
 
     return (
         <Sheet open={isOpen} onOpenChange={onOpenChange}>
-            <SheetContent className="w-full sm:max-w-[850px] overflow-y-auto px-6 py-6 border-l shadow-2xl bg-white">
-                <SheetHeader className="pb-4 border-b">
-                    <div className="flex justify-between items-start mb-1">
-                        <div>
-                            <SheetTitle className="text-2xl font-black tracking-tight text-slate-900 flex items-center gap-2">
-                                {product.name}
-                            </SheetTitle>
-                            <SheetDescription className="text-sm mt-1 mb-3">
-                                <span className="font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded mr-2">{product.sku}</span>
-                                <span className="text-slate-600 font-medium tracking-tight">Estoque Físico: <span className="text-slate-900">{product.stock} un</span></span>
-                            </SheetDescription>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline" className={cn(
-                            "shadow-sm border-none font-bold text-white px-2.5 py-0.5 uppercase tracking-wide",
-                            product.abc === 'A' ? "bg-emerald-500" :
-                                product.abc === 'B' ? "bg-amber-500" : "bg-slate-500"
-                        )}>
+            <SheetContent className="w-full sm:max-w-[600px] overflow-y-auto px-8 py-8 border-l border-slate-200 shadow-xl bg-white text-slate-900">
+                <SheetHeader className="pb-6 border-b border-slate-100">
+                    <div className="flex items-center justify-between mb-2">
+                        <Badge variant="outline" className="bg-slate-50 text-slate-500 border-slate-200 px-2 py-0.5 text-[10px] uppercase font-bold tracking-widest">
                             Curva {product.abc}
                         </Badge>
-                        {product.stock === 0 ? (
-                            <Badge variant="destructive" className="shadow-sm font-bold uppercase tracking-wide">Ruptura Total</Badge>
-                        ) : stockDays < 30 ? (
-                            <Badge variant="destructive" className="bg-red-500 shadow-sm font-bold uppercase tracking-wide">Estoque Crítico</Badge>
-                        ) : stockDays > 90 ? (
-                            <Badge className="bg-amber-500 hover:bg-amber-600 shadow-sm text-white font-bold border-transparent uppercase tracking-wide">Excesso</Badge>
-                        ) : (
-                            <Badge className="bg-emerald-500 hover:bg-emerald-600 shadow-sm text-white font-bold border-transparent uppercase tracking-wide">Saudável</Badge>
-                        )}
-                        {hasAiTrend && (
-                            <Badge variant="secondary" className="bg-indigo-100 text-indigo-700 hover:bg-indigo-200 border-indigo-200 shadow-sm gap-1 ml-auto font-bold uppercase tracking-wide">
-                                <Brain className="w-3.5 h-3.5" />
-                                Monitorado por IA
-                            </Badge>
-                        )}
+                        <div className="flex items-center gap-2">
+                            {product.stock === 0 ? (
+                                <Badge variant="secondary" className="bg-red-50 text-red-600 border-none font-bold uppercase tracking-widest text-[10px]">Ruptura Total</Badge>
+                            ) : stockDays < 30 ? (
+                                <Badge variant="secondary" className="bg-red-50 text-red-600 border-none font-bold uppercase tracking-widest text-[10px]">Estoque Crítico</Badge>
+                            ) : stockDays > 90 ? (
+                                <Badge variant="secondary" className="bg-amber-50 text-amber-600 border-none font-bold uppercase tracking-widest text-[10px]">Excesso</Badge>
+                            ) : (
+                                <Badge variant="secondary" className="bg-emerald-50 text-emerald-600 border-none font-bold uppercase tracking-widest text-[10px]">Saudável</Badge>
+                            )}
+                            {hasAiTrend && (
+                                <Badge variant="secondary" className="bg-indigo-50 text-indigo-600 border-none font-bold uppercase tracking-widest text-[10px] gap-1 flex items-center">
+                                    Monitorado
+                                </Badge>
+                            )}
+                        </div>
                     </div>
+                    <SheetTitle className="text-2xl font-bold tracking-tight text-slate-900">
+                        {product.name}
+                    </SheetTitle>
+                    <SheetDescription className="text-sm mt-1">
+                        <span className="font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded text-xs mr-2 border border-slate-200">{product.sku}</span>
+                    </SheetDescription>
                 </SheetHeader>
 
-                <div className="space-y-6 mt-6 pb-12">
+                <div className="space-y-8 mt-8 pb-12">
                     {/* -- A.I. Insight Alert (Topo) -- */}
                     {!loadingForecast && forecastData?.interpretation && (
-                        <div className="bg-white border rounded-xl p-4 shadow-sm relative overflow-hidden group">
-                            <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-indigo-500 to-purple-500 rounded-l-xl"></div>
-                            <div className="flex items-start gap-3 ml-2">
-                                <div className="p-2 bg-indigo-50 rounded-lg text-indigo-600 mt-0.5">
-                                    <Brain className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <h4 className="text-sm font-bold text-slate-900 mb-1">Diagnóstico da Inteligência</h4>
-                                    <p className="text-sm text-slate-600 leading-relaxed font-medium">
-                                        {forecastData.interpretation}
-                                    </p>
-                                </div>
-                            </div>
+                        <div>
+                            <h4 className="text-[10px] uppercase font-bold tracking-widest text-slate-400 mb-3 flex items-center gap-2">
+                                <Brain className="w-3.5 h-3.5 text-blue-500" />
+                                Diagnóstico da Inteligência
+                            </h4>
+                            <p className="text-sm text-slate-700 leading-relaxed font-sans">
+                                {forecastData.interpretation}
+                            </p>
                         </div>
                     )}
 
-                    {/* -- KPI Dashboard Section -- */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {/* KPI 1: Saudabilidade */}
-                        <div className="bg-white border text-center p-4 rounded-xl shadow-sm hover:shadow-md transition-shadow relative">
-                            <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <button className="absolute top-2 right-2 text-slate-300 hover:text-slate-500 transition-colors">
-                                            <HelpCircle className="h-3.5 w-3.5" />
-                                        </button>
-                                    </TooltipTrigger>
-                                    <TooltipContent side="top">
-                                        <p className="max-w-xs text-[11px] leading-tight">Quantos dias o estoque atual dura considerando a previsão de vendas da IA.</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-                            <h3 className="text-[11px] uppercase font-bold tracking-widest text-slate-500 mb-2">Cobertura</h3>
-                            <div className="flex flex-col items-center justify-center">
-                                <div className="text-3xl font-black text-slate-800 tracking-tighter mb-1">
-                                    {stockDays}<span className="text-base font-semibold text-slate-400 ml-1">dias</span>
-                                </div>
-                                <div className="relative w-3/4 mt-2">
-                                    <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden flex">
-                                        <div className="h-full bg-red-400 w-[25%]" />
-                                        <div className="h-full bg-emerald-400 w-[50%]" />
-                                        <div className="h-full bg-amber-400 w-[25%]" />
-                                    </div>
-                                    <div 
-                                        className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full border-2 border-slate-800 shadow-sm transition-all duration-500" 
-                                        style={{ left: `calc(${markerPosition}% - 6px)` }}
-                                    />
-                                </div>
-                            </div>
+                    {/* KPIs - Minimal List */}
+                    <div className="grid grid-cols-2 gap-y-6 gap-x-4">
+                        <div>
+                            <p className="text-[10px] uppercase font-bold tracking-widest text-slate-400 mb-1">Estoque Atual</p>
+                            <p className="text-2xl font-bold text-slate-900 tabular-nums font-mono">
+                                {product.stock} <span className="text-sm font-normal text-slate-400 font-sans">un</span>
+                            </p>
                         </div>
-
-                        {/* KPI 2: Tendência */}
-                        <div className="bg-white border text-center p-4 rounded-xl shadow-sm hover:shadow-md transition-shadow relative">
-                            <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <button className="absolute top-2 right-2 text-slate-300 hover:text-slate-500 transition-colors">
-                                            <HelpCircle className="h-3.5 w-3.5" />
-                                        </button>
-                                    </TooltipTrigger>
-                                    <TooltipContent side="top">
-                                        <p className="max-w-xs text-[11px] leading-tight">Sugestão algorítmica baseada em Curva ABC e tendências de mercado para manutenção do SKU.</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-                            <h3 className="text-[11px] uppercase font-bold tracking-widest text-slate-500 mb-2">Decisão de Importação</h3>
-                            <div className="flex flex-col items-center justify-center h-full pb-2">
-                                <div className={cn("text-xl font-black tracking-tight mb-1", repurchaseColor)}>
-                                    {repurchaseRec}
-                                </div>
-                                <div className="text-xs text-slate-400 font-medium">{repurchaseReason}</div>
-                            </div>
+                        <div>
+                            <p className="text-[10px] uppercase font-bold tracking-widest text-slate-400 mb-1">Cobertura</p>
+                            <p className="text-2xl font-bold text-emerald-600 tabular-nums font-mono">
+                                {stockDays} <span className="text-sm font-normal text-slate-400 font-sans">dias</span>
+                            </p>
                         </div>
-
-                        {/* KPI 3: Action Timing */}
-                        <div className="bg-white border text-center p-4 rounded-xl shadow-sm hover:shadow-md transition-shadow flex flex-col items-center justify-center relative">
-                            <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <button className="absolute top-2 right-2 text-slate-300 hover:text-slate-500 transition-colors">
-                                            <HelpCircle className="h-3.5 w-3.5" />
-                                        </button>
-                                    </TooltipTrigger>
-                                    <TooltipContent side="top">
-                                        <p className="max-w-xs text-[11px] leading-tight">Data ideal para disparar o pedido considerando o tempo de entrega (Lead Time) do fornecedor.</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-                            <h3 className="text-[11px] uppercase font-bold tracking-widest text-slate-500 mb-2">Timing de Pedido</h3>
-                            <div className={cn("inline-flex flex-col justify-center items-center px-4 py-2 mt-1 rounded-lg w-full", orderTimeBg)}>
-                                <div className={cn("text-sm", orderTimeColor)}>{orderAction}</div>
-                                <div className="text-[10px] text-slate-500 font-semibold mt-1 uppercase opacity-80">Gatilho: {criticalOrderPoint} dias</div>
-                            </div>
+                        <div>
+                            <p className="text-[10px] uppercase font-bold tracking-widest text-slate-400 mb-1">Decisão Sugerida</p>
+                            <p className="text-sm font-bold text-slate-900 mt-1 flex items-center gap-1.5 font-sans">
+                                {repurchaseRec}
+                            </p>
+                            <p className="text-[10px] font-normal text-slate-500 mt-1 font-sans">{repurchaseReason}</p>
+                        </div>
+                        <div>
+                            <p className="text-[10px] uppercase font-bold tracking-widest text-slate-400 mb-1">Timing do Pedido</p>
+                            <p className={cn("text-sm font-bold mt-1 font-sans", daysUntilOrder <= 0 ? "text-red-600" : daysUntilOrder < 15 ? "text-amber-600" : "text-blue-600")}>
+                                {orderAction}
+                            </p>
+                            <p className="text-[10px] font-normal text-slate-500 mt-1 font-sans">Gatilho: {criticalOrderPoint} dias</p>
                         </div>
                     </div>
 
-                    {/* -- Main Chart Section -- */}
-                    <div className="bg-white border rounded-xl shadow-sm overflow-hidden">
-                        <div className="px-5 py-3 border-b bg-slate-50 flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <div className="p-1.5 bg-blue-100/50 text-blue-600 rounded-md">
-                                    <Activity className="h-4 w-4" />
-                                </div>
-                                <h3 className="font-bold text-slate-800 tracking-tight text-sm">Cenário de Demanda Projetada</h3>
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <button className="text-slate-300 hover:text-slate-500 transition-colors">
-                                                <HelpCircle className="h-3.5 w-3.5" />
-                                            </button>
-                                        </TooltipTrigger>
-                                        <TooltipContent side="right">
-                                            <p className="max-w-xs text-[11px] leading-tight">Gráfico que une vendas reais e projeção matemática (Holt-Winters) para os próximos períodos.</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            </div>
-
+                    {/* Chart Area */}
+                    <div className="pt-6 border-t border-slate-100">
+                        <div className="flex items-center justify-between mb-4">
+                            <h4 className="text-[10px] uppercase font-bold tracking-widest text-slate-400 flex items-center gap-2">
+                                <Activity className="w-3.5 h-3.5" />
+                                Projeção de Demanda
+                            </h4>
+                            
                             {/* Horizon Buttons */}
                             {forecastData && (
-                                <div className="flex bg-slate-200/50 p-0.5 rounded-md">
+                                <div className="flex bg-slate-100 border border-slate-200 p-0.5 rounded-md">
                                     {([30, 60, 90] as const).map((h) => (
                                         <button
                                             key={h}
                                             onClick={() => setHorizon(h)}
                                             className={cn(
-                                                "px-2.5 py-1 text-[11px] font-bold rounded-sm transition-all shadow-none outline-none",
+                                                "px-2 py-0.5 text-[10px] font-bold rounded-sm transition-all shadow-none outline-none font-mono",
                                                 horizon === h
-                                                    ? "bg-white text-blue-600 shadow-sm"
-                                                    : "text-slate-500 hover:text-slate-700"
+                                                    ? "bg-white text-slate-800 shadow-sm"
+                                                    : "text-slate-400 hover:text-slate-600"
                                             )}
                                         >
                                             {h}D
@@ -388,35 +310,38 @@ export function ProductStrategySheet({ product, isOpen, onOpenChange }: ProductS
                                 </div>
                             )}
                         </div>
-                        <div className="p-2 pt-6 h-[320px]">
+                        
+                        <div className="h-56 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-center relative overflow-hidden">
                             {loadingForecast ? (
-                                <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm gap-3">
+                                <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm gap-3 relative z-10">
                                     <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
-                                    <p className="font-medium animate-pulse">Sincronizando modelo matemático...</p>
+                                    <p className="font-medium animate-pulse font-sans">Sincronizando modelo...</p>
                                 </div>
                             ) : forecastData ? (
-                                <div className="h-full flex flex-col">
-                                    <ForecastChart
-                                        historical={forecastData.historical}
-                                        forecast={forecastData.forecast}
-                                        horizon={horizon}
-                                        stockoutDate={forecastData.stockout.stockout_date}
-                                    />
-                                    <div className="flex items-center justify-between px-6 pt-2 pb-2">
-                                        <p className="text-[11px] font-bold flex items-center gap-1">
+                                <div className="h-full w-full flex flex-col relative z-10">
+                                    <div className="flex-1 p-2">
+                                        <ForecastChart
+                                            historical={forecastData.historical}
+                                            forecast={forecastData.forecast}
+                                            horizon={horizon}
+                                            stockoutDate={forecastData.stockout.stockout_date}
+                                        />
+                                    </div>
+                                    <div className="flex items-center justify-between px-4 py-2 border-t border-slate-200 bg-white/50">
+                                        <p className="text-[10px] font-bold flex items-center gap-1">
                                             {trendIcon}
-                                            <span className={trendColor}>{trendStatus}</span>
-                                            <span className="text-slate-400 ml-1 font-medium">{trendSubtext}</span>
+                                            <span className={trendColor.replace('text-emerald-700', 'text-emerald-600').replace('text-red-700', 'text-red-600').replace('text-[#4ade80]', 'text-emerald-600').replace('text-red-400', 'text-red-600')}>{trendStatus}</span>
+                                            <span className="text-slate-500 ml-1 font-medium font-sans">{trendSubtext}</span>
                                         </p>
-                                        <p className="text-[10px] text-slate-400 font-medium">
-                                            Estatística: Holt-Winters (80% Conf.)
+                                        <p className="text-[10px] text-slate-400 font-medium font-sans">
+                                            Holt-Winters (80% Conf.)
                                         </p>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
+                                <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm relative z-10">
                                     <AlertTriangle className="h-8 w-8 mb-2 opacity-30 text-amber-500" />
-                                    <p className="font-medium text-slate-500">Insuficiência de Dados (Mínimo: 14 dias).</p>
+                                    <p className="font-medium text-slate-500 font-sans">Insuficiência de Dados (Mínimo: 14 dias).</p>
                                 </div>
                             )}
                         </div>

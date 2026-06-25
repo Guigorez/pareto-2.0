@@ -11,6 +11,7 @@ import { fetchABCXYZAnalysis, ABCXYZProduct } from "@/api/abc-xyz"
 import { InventoryAnalyticsDashboard } from "@/components/modules/inventory/analytics/InventoryAnalyticsDashboard"
 import { ABCXYZMatrix } from "@/components/modules/inventory/ABCXYZMatrix"
 import { ABCXYZTable } from "@/components/modules/inventory/ABCXYZTable"
+import { ProductStrategySheet } from "@/components/modules/sales/inventory/ProductStrategySheet"
 
 export default function InventoryPage() {
     const searchParams = useSearchParams()
@@ -21,6 +22,10 @@ export default function InventoryPage() {
 
     // Filters State
     const [searchTerm, setSearchTerm] = useState<string>("")
+
+    // Sheet State
+    const [selectedProduct, setSelectedProduct] = useState<any>(null)
+    const [isSheetOpen, setIsSheetOpen] = useState(false)
 
     // ABC/XYZ State
     const [abcXyzData, setAbcXyzData] = useState<ABCXYZProduct[]>([])
@@ -203,7 +208,14 @@ export default function InventoryPage() {
                                     const isOverstock = coverage > 180;
 
                                     return (
-                                        <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                                        <tr 
+                                            key={p.id} 
+                                            className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors cursor-pointer"
+                                            onClick={() => {
+                                                setSelectedProduct(p)
+                                                setIsSheetOpen(true)
+                                            }}
+                                        >
                                             <td className="px-6 py-3.5">
                                                 <p className="text-sm font-bold text-slate-900 truncate max-w-[200px] md:max-w-[400px]">{p.name}</p>
                                                 <p className="text-[10px] font-mono text-slate-400 mt-0.5">{p.sku}</p>
@@ -295,6 +307,13 @@ export default function InventoryPage() {
                     )}
                 </div>
             )}
+
+            {/* Strategy Sheet Component */}
+            <ProductStrategySheet
+                product={selectedProduct}
+                isOpen={isSheetOpen}
+                onOpenChange={setIsSheetOpen}
+            />
         </div>
     )
 }

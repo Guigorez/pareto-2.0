@@ -557,7 +557,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                 <div className="grid gap-1">
                                     <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quantidade</Label>
                                     <Input
-                                        type="number" value={variant127.quantity}
+                                        type="number" value={variant127.quantity === 0 ? "" : variant127.quantity}
+                                        placeholder="0"
                                         onChange={(e) => {
                                             const q = Number(e.target.value);
                                             setVariant127({ ...variant127, quantity: q });
@@ -594,7 +595,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                 <div className="grid gap-1">
                                     <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quantidade</Label>
                                     <Input
-                                        type="number" value={variant220.quantity}
+                                        type="number" value={variant220.quantity === 0 ? "" : variant220.quantity}
+                                        placeholder="0"
                                         onChange={(e) => {
                                             const q = Number(e.target.value);
                                             setVariant220({ ...variant220, quantity: q });
@@ -637,7 +639,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                 <Input
                                     id="quantity"
                                     type="number"
-                                    value={formData.quantity}
+                                    value={formData.quantity === 0 ? "" : formData.quantity}
+                                    placeholder="0"
                                     onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
                                     onFocus={(e) => e.target.select()}
                                     required
@@ -658,7 +661,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                 <Input
                                     id="qtt_ctn"
                                     type="number"
-                                    value={formData.quantity_per_carton}
+                                    value={formData.quantity_per_carton === 0 ? "" : formData.quantity_per_carton}
+                                    placeholder="0"
                                     onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
                                     onFocus={(e) => e.target.select()}
                                 />
@@ -675,7 +679,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                 <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Qtd por Cartoon</Label>
                                 <Input
                                     type="number"
-                                    value={formData.quantity_per_carton}
+                                    value={formData.quantity_per_carton === 0 ? "" : formData.quantity_per_carton}
+                                    placeholder="0"
                                     onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
                                     onFocus={(e) => e.target.select()}
                                 />
@@ -690,7 +695,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             <Input
                                 id="ctn_l"
                                 type="number"
-                                value={formData.carton_length}
+                                value={formData.carton_length === 0 ? "" : formData.carton_length}
+                                placeholder="0"
                                 onChange={(e) => setFormData({ ...formData, carton_length: Number(e.target.value) })}
                                 onFocus={(e) => e.target.select()}
                             />
@@ -700,7 +706,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             <Input
                                 id="ctn_w"
                                 type="number"
-                                value={formData.carton_width}
+                                value={formData.carton_width === 0 ? "" : formData.carton_width}
+                                placeholder="0"
                                 onChange={(e) => setFormData({ ...formData, carton_width: Number(e.target.value) })}
                                 onFocus={(e) => e.target.select()}
                             />
@@ -710,7 +717,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             <Input
                                 id="ctn_h"
                                 type="number"
-                                value={formData.carton_height}
+                                value={formData.carton_height === 0 ? "" : formData.carton_height}
+                                placeholder="0"
                                 onChange={(e) => setFormData({ ...formData, carton_height: Number(e.target.value) })}
                                 onFocus={(e) => e.target.select()}
                             />
@@ -724,7 +732,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             <Input
                                 id="ctn_nw"
                                 type="number"
-                                value={formData.carton_net_weight}
+                                value={formData.carton_net_weight === 0 ? "" : formData.carton_net_weight}
+                                placeholder="0"
                                 onChange={(e) => setFormData({ ...formData, carton_net_weight: Number(e.target.value) })}
                                 onFocus={(e) => e.target.select()}
                             />
@@ -734,7 +743,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             <Input
                                 id="ctn_gw"
                                 type="number"
-                                value={formData.carton_gross_weight}
+                                value={formData.carton_gross_weight === 0 ? "" : formData.carton_gross_weight}
+                                placeholder="0"
                                 onChange={(e) => setFormData({ ...formData, carton_gross_weight: Number(e.target.value) })}
                                 onFocus={(e) => e.target.select()}
                             />

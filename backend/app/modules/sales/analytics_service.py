@@ -23,6 +23,20 @@ from app.modules.sales.schemas import (
 
 import time
 
+# Maps raw ERP channel names (after uppercase + strip) to the config key prefix
+# e.g. "MERCADO LIVRE" -> "ML" so we look up marketplace_ML_commission, marketplace_ML_freight
+CHANNEL_CONFIG_MAP: Dict[str, str] = {
+    "MERCADO LIVRE": "ML",
+    "MERCADO": "ML",
+    "MERCADOLIVRE": "ML",
+}
+
+def _normalize_channel_for_config(raw_channel: str) -> str:
+    """Return the config-key version of a channel name.
+    E.g. 'MERCADO LIVRE' -> 'ML', 'SHOPEE' -> 'SHOPEE' (passthrough)."""
+    return CHANNEL_CONFIG_MAP.get(raw_channel, raw_channel)
+
+
 class AnalyticsService:
     # Simples cache em memória (TTL: 5 min)
     _cache: Dict[str, Tuple[float, Any]] = {}
@@ -75,8 +89,10 @@ class AnalyticsService:
         if unit_price <= 0 or quantity <= 0:
             return 0.0
 
+        config_ch = _normalize_channel_for_config(channel_name)
+
         # Try to parse rules from JSON
-        rules_str = configs.get(f"marketplace_{channel_name}_commission_rules")
+        rules_str = configs.get(f"marketplace_{config_ch}_commission_rules")
         applied_rule = None
         if rules_str and isinstance(rules_str, str):
             try:
@@ -99,7 +115,7 @@ class AnalyticsService:
             fixed_fee = float(applied_rule.get("fixedFee", 0.0))
             pix_subsidy_percent = float(applied_rule.get("pixSubsidyPercent", 0.0))
         else:
-            commission_percent = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0)))
+            commission_percent = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0)))
             fixed_fee = 0.0
             pix_subsidy_percent = 0.0
 
@@ -301,18 +317,12 @@ class AnalyticsService:
         for sale in sales:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
+            config_ch = _normalize_channel_for_config(channel_name)
             
-            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
+            comm_rate = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0))) / 100.0
             
-            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
+            freight_rate = float(configs.get(f"marketplace_{config_ch}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
-            # Hybrid freight: real value if consolidated, else estimate
-            total_sale_value = float(sale.total_value or 0)
-            effective_freight = (
-                abs(float(sale.real_freight))
-                if sale.real_freight is not None
-                else total_sale_value * freight_rate
-            )
             # Distribute freight proportionally across items in this sale
             sale_item_rows = sale_items_map.get(sale.id or 0, [])
 
@@ -367,14 +377,10 @@ class AnalyticsService:
                     cost_price = item_cost_fallback
                 total_cost = cost_price * qty
 
-                # Hybrid commission: real per-item if available, else rule-based estimate
-                if item_real_commission is not None:
-                    commission_amount = abs(float(item_real_commission))
-                else:
-                    unit_price = total / qty if qty > 0 else 0.0
-                    commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
-                # Proportional freight for this item
-                item_freight = effective_freight * (item_totals[idx] / items_revenue_sum)
+                unit_price = total / qty if qty > 0 else 0.0
+                commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
+                # Freight for this item based on item total
+                item_freight = total * freight_rate
 
                 tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
                 
@@ -520,19 +526,25 @@ class AnalyticsService:
         from sqlalchemy import func as sa_func, or_
         
         clean_sku = sku.strip()
-        conditions = [sa_func.trim(Inventory.sku) == clean_sku]
-        if clean_sku.isdigit():
-            conditions.append(Inventory.material_id == int(clean_sku))
-            
-        inv_item = session.execute(
-            select(Inventory).where(
-                Inventory.company_id == company_id,
-                or_(*conditions)
-            )
-        ).scalars().first()
+        is_all_products = clean_sku.upper() == "ALL"
+        
+        target_material_id = None
+        target_sku = None
+        
+        if not is_all_products:
+            conditions = [sa_func.trim(Inventory.sku) == clean_sku]
+            if clean_sku.isdigit():
+                conditions.append(Inventory.material_id == int(clean_sku))
+                
+            inv_item = session.execute(
+                select(Inventory).where(
+                    Inventory.company_id == company_id,
+                    or_(*conditions)
+                )
+            ).scalars().first()
 
-        target_material_id = str(inv_item.material_id) if inv_item else None
-        target_sku = inv_item.sku.strip() if inv_item and inv_item.sku else None
+            target_material_id = str(inv_item.material_id) if inv_item else None
+            target_sku = inv_item.sku.strip() if inv_item and inv_item.sku else None
 
         query = select(Sale).where(
             Sale.company_id == company_id,
@@ -562,20 +574,13 @@ class AnalyticsService:
         for sale in sales:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
+            config_ch = _normalize_channel_for_config(channel_name)
 
-            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
+            comm_rate = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0))) / 100.0
                 
-            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
+            freight_rate = float(configs.get(f"marketplace_{config_ch}_freight", configs.get("freight_percent", 0.0))) / 100.0
                 
             taxes_rate = float(configs.get("tax_percent", 0.0)) / 100.0
-
-            # Hybrid freight
-            total_sale_value = float(sale.total_value or 0)
-            effective_freight = (
-                abs(float(sale.real_freight))
-                if sale.real_freight is not None
-                else total_sale_value * freight_rate
-            )
 
             sale_item_rows = sale_items_map.get(sale.id or 0, [])
             use_raw = not sale_item_rows
@@ -594,7 +599,7 @@ class AnalyticsService:
             for idx, item in enumerate(rows_to_iter):
                 if use_raw:
                     code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
-                    if code != clean_sku and code != target_material_id and code != target_sku:
+                    if not is_all_products and code != clean_sku and code != target_material_id and code != target_sku:
                         continue
                     total = item_totals_local[idx]
                     qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
@@ -602,7 +607,7 @@ class AnalyticsService:
                     item_cost_fb = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
                 else:
                     code = str(item.code or "").strip()  # type: ignore[union-attr]
-                    if code != clean_sku and code != target_material_id and code != target_sku:
+                    if not is_all_products and code != clean_sku and code != target_material_id and code != target_sku:
                         continue
                     total = item_totals_local[idx]
                     qty = float(item.quantity or 0)  # type: ignore[union-attr]
@@ -614,12 +619,9 @@ class AnalyticsService:
                     cost_price = item_cost_fb
                 total_cost = cost_price * qty
 
-                if item_real_commission_val is not None:
-                    commission_amount = abs(float(item_real_commission_val))
-                else:
-                    unit_price = total / qty if qty > 0 else 0.0
-                    commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
-                item_freight = effective_freight * (item_totals_local[idx] / items_revenue_sum)
+                unit_price = total / qty if qty > 0 else 0.0
+                commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
+                item_freight = total * freight_rate
                 item_taxes = total * taxes_rate
                 order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
                 item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
@@ -748,6 +750,7 @@ class AnalyticsService:
                 "tax_amount": round(taxes, 2),
                 "logistics_amount": round(logistics, 2),
                 "ads_spend": round(ads_spent, 2),
+                "tax_credit": round(tax_credit_total, 2),
                 "cost": round(cost, 2),
                 "margin_percent": round(margin_pct, 1),
                 "margin_amount": round(real_profit, 2),

@@ -349,6 +349,53 @@ function ProductDetailsSheet({ item }: { item: PurchaseItem }) {
     )
 }
 
+interface QuickPurchaseInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> {
+    value: number;
+    onChange: (val: number) => void;
+}
+
+function QuickPurchaseInput({ value, onChange, placeholder = "0", ...props }: QuickPurchaseInputProps) {
+    const [prevValue, setPrevValue] = useState(value);
+    const [local, setLocal] = useState(value === 0 ? "" : value.toString());
+
+    if (value !== prevValue) {
+        setPrevValue(value);
+        const parsed = parseFloat(local.replace(',', '.'));
+        const currentVal = isNaN(parsed) ? 0 : parsed;
+        if (currentVal !== value) {
+            setLocal(value === 0 ? "" : value.toString());
+        }
+    }
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const val = e.target.value;
+        setLocal(val);
+        const parsed = parseFloat(val.replace(',', '.'));
+        onChange(isNaN(parsed) ? 0 : parsed);
+    };
+
+    const handleBlur = () => {
+        const parsed = parseFloat(local.replace(',', '.'));
+        if (isNaN(parsed) || parsed === 0) {
+            setLocal("");
+            onChange(0);
+        } else {
+            setLocal(parsed.toString());
+        }
+    };
+
+    return (
+        <Input
+            {...props}
+            type="number"
+            value={local}
+            placeholder={placeholder}
+            onChange={handleChange}
+            onBlur={handleBlur}
+        />
+    );
+}
+
 export default function QuickPurchasePage() {
     const purchaseConfigs = usePurchaseConfigs()
     const containerCapacity = purchaseConfigs.cbm_40hc || 67.5
@@ -815,28 +862,27 @@ export default function QuickPurchasePage() {
                                                     </div>
                                                     <div>
                                                         <Label className="text-[10px]">FOB Unit (USD)</Label>
-                                                        <Input 
-                                                            type="number" step="0.01"
+                                                        <QuickPurchaseInput 
+                                                            step="0.01"
                                                             value={item.unit_fob || 0} 
-                                                            onChange={e => handleUpdateItem(item.id!, 'unit_fob', Number(e.target.value))}
+                                                            onChange={val => handleUpdateItem(item.id!, 'unit_fob', val)}
                                                             className="h-8 text-xs font-semibold"
                                                         />
                                                     </div>
                                                     <div>
                                                         <Label className="text-[10px]">Qtd por Caixa (CTN)</Label>
-                                                        <Input 
-                                                            type="number"
+                                                        <QuickPurchaseInput 
                                                             value={item.carton_quantity || 0} 
-                                                            onChange={e => handleUpdateItem(item.id!, 'carton_quantity', Number(e.target.value))}
+                                                            onChange={val => handleUpdateItem(item.id!, 'carton_quantity', val)}
                                                             className="h-8 text-xs font-semibold"
                                                         />
                                                     </div>
                                                     <div>
                                                         <Label className="text-[10px] text-blue-600 font-bold">Preço de Venda (R$)</Label>
-                                                        <Input 
-                                                            type="number" step="0.10"
+                                                        <QuickPurchaseInput 
+                                                            step="0.10"
                                                             value={item.sale_price || 0} 
-                                                            onChange={e => handleUpdateItem(item.id!, 'sale_price', Number(e.target.value))}
+                                                            onChange={val => handleUpdateItem(item.id!, 'sale_price', val)}
                                                             className="h-8 text-xs border-blue-200 focus-visible:ring-blue-500 font-bold text-blue-600 bg-blue-50/20"
                                                         />
                                                     </div>
@@ -850,24 +896,21 @@ export default function QuickPurchasePage() {
                                                             ) : null}
                                                         </div>
                                                         <div className="grid grid-cols-3 gap-2 mt-1">
-                                                            <Input 
-                                                                type="number"
-                                                                value={item.carton_length || ''} 
-                                                                onChange={e => handleUpdateItem(item.id!, 'carton_length', Number(e.target.value))}
+                                                            <QuickPurchaseInput 
+                                                                value={item.carton_length || 0} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'carton_length', val)}
                                                                 placeholder="Compr."
                                                                 className="h-8 text-xs text-center font-semibold"
                                                             />
-                                                            <Input 
-                                                                type="number"
-                                                                value={item.carton_width || ''} 
-                                                                onChange={e => handleUpdateItem(item.id!, 'carton_width', Number(e.target.value))}
+                                                            <QuickPurchaseInput 
+                                                                value={item.carton_width || 0} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'carton_width', val)}
                                                                 placeholder="Larg."
                                                                 className="h-8 text-xs text-center font-semibold"
                                                             />
-                                                            <Input 
-                                                                type="number"
-                                                                value={item.carton_height || ''} 
-                                                                onChange={e => handleUpdateItem(item.id!, 'carton_height', Number(e.target.value))}
+                                                            <QuickPurchaseInput 
+                                                                value={item.carton_height || 0} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'carton_height', val)}
                                                                 placeholder="Alt."
                                                                 className="h-8 text-xs text-center font-semibold"
                                                             />
@@ -876,17 +919,17 @@ export default function QuickPurchasePage() {
                                                     <div className="col-span-2">
                                                         <Label className="text-[10px]">CTN - Peso Líq. / Bruto (KG)</Label>
                                                         <div className="grid grid-cols-2 gap-2 mt-1">
-                                                            <Input 
-                                                                type="number" step="0.1"
-                                                                value={item.carton_net_weight || ''} 
-                                                                onChange={e => handleUpdateItem(item.id!, 'carton_net_weight', Number(e.target.value))}
+                                                            <QuickPurchaseInput 
+                                                                step="0.1"
+                                                                value={item.carton_net_weight || 0} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'carton_net_weight', val)}
                                                                 placeholder="Peso Líquido (N)"
                                                                 className="h-8 text-xs text-center font-semibold"
                                                             />
-                                                            <Input 
-                                                                type="number" step="0.1"
-                                                                value={item.carton_gross_weight || ''} 
-                                                                onChange={e => handleUpdateItem(item.id!, 'carton_gross_weight', Number(e.target.value))}
+                                                            <QuickPurchaseInput 
+                                                                step="0.1"
+                                                                value={item.carton_gross_weight || 0} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'carton_gross_weight', val)}
                                                                 placeholder="Peso Bruto (G)"
                                                                 className="h-8 text-xs text-center font-semibold"
                                                             />
@@ -924,10 +967,9 @@ export default function QuickPurchasePage() {
                                                     {item.is_auto_quantity === false && (
                                                         <div className="col-span-2">
                                                             <Label className="text-[10px] font-bold text-slate-700">Quantidade (Unidades)</Label>
-                                                            <Input 
-                                                                type="number"
-                                                                value={item.quantity || ''} 
-                                                                onChange={e => handleUpdateItem(item.id!, 'quantity', Number(e.target.value))}
+                                                            <QuickPurchaseInput 
+                                                                value={item.quantity || 0} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'quantity', val)}
                                                                 placeholder="Ex: 5000"
                                                                 className="h-8 text-xs font-semibold"
                                                             />
@@ -1038,37 +1080,37 @@ export default function QuickPurchasePage() {
                                                                 <div className="space-y-4">
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Taxa USD (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="0.01"
+                                                                        <QuickPurchaseInput 
+                                                                            step="0.01"
                                                                             value={premissas.exchange_rate} 
-                                                                            onChange={e => updatePremissa('exchange_rate', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('exchange_rate', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Frete Marítimo Global (USD)</Label>
-                                                                        <Input 
-                                                                            type="number" step="100"
+                                                                        <QuickPurchaseInput 
+                                                                            step="100"
                                                                             value={premissas.freight_value} 
-                                                                            onChange={e => updatePremissa('freight_value', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('freight_value', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Seguro Internacional Global (USD)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.insurance_value} 
-                                                                            onChange={e => updatePremissa('insurance_value', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('insurance_value', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Acréscimo / THC (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.thc_value} 
-                                                                            onChange={e => updatePremissa('thc_value', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('thc_value', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
@@ -1083,55 +1125,55 @@ export default function QuickPurchasePage() {
                                                                 <div className="space-y-4">
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Agente de Carga (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.freight_agent_fee} 
-                                                                            onChange={e => updatePremissa('freight_agent_fee', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('freight_agent_fee', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Marinha Mercante (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.merchant_marine_tax} 
-                                                                            onChange={e => updatePremissa('merchant_marine_tax', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('merchant_marine_tax', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Armazenagem (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.storage_fee} 
-                                                                            onChange={e => updatePremissa('storage_fee', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('storage_fee', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Taxa Siscomex (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.siscomex_value} 
-                                                                            onChange={e => updatePremissa('siscomex_value', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('siscomex_value', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Desembaraço / Despachante (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.customs_broker_fee} 
-                                                                            onChange={e => updatePremissa('customs_broker_fee', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('customs_broker_fee', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Outras Despesas Aduaneiras (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.li_licensing_fee} 
-                                                                            onChange={e => updatePremissa('li_licensing_fee', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('li_licensing_fee', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
@@ -1146,46 +1188,46 @@ export default function QuickPurchasePage() {
                                                                 <div className="space-y-4">
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Recebimento Lisa (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.lisa_reception_fee} 
-                                                                            onChange={e => updatePremissa('lisa_reception_fee', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('lisa_reception_fee', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">ICMS Fixo (%)</Label>
-                                                                        <Input 
-                                                                            type="number" step="0.5"
+                                                                        <QuickPurchaseInput 
+                                                                            step="0.5"
                                                                             value={premissas.icms_fixed_cost} 
-                                                                            onChange={e => updatePremissa('icms_fixed_cost', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('icms_fixed_cost', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Inspeção (USD)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.inspection_fee} 
-                                                                            onChange={e => updatePremissa('inspection_fee', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('inspection_fee', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Assessoria (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="10"
+                                                                        <QuickPurchaseInput 
+                                                                            step="10"
                                                                             value={premissas.advisory_fee} 
-                                                                            onChange={e => updatePremissa('advisory_fee', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('advisory_fee', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>
                                                                     <div className="space-y-1.5">
                                                                         <Label className="text-xs font-bold text-slate-600">Transporte Nacional (R$)</Label>
-                                                                        <Input 
-                                                                            type="number" step="100"
+                                                                        <QuickPurchaseInput 
+                                                                            step="100"
                                                                             value={premissas.national_transport_cost} 
-                                                                            onChange={e => updatePremissa('national_transport_cost', Number(e.target.value))}
+                                                                            onChange={val => updatePremissa('national_transport_cost', val)}
                                                                             className="bg-white h-9 text-sm font-semibold"
                                                                         />
                                                                     </div>

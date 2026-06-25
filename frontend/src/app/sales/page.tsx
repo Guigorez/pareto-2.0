@@ -14,6 +14,14 @@ import { ptBR } from "date-fns/locale"
 import { DateRange } from "react-day-picker"
 import { ProductChannelBreakdown } from "@/components/modules/sales/ProductChannelBreakdown"
 import { Fragment } from "react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import * as htmlToImage from "html-to-image"
+import { Download, Image as ImageIcon } from "lucide-react"
 
 export default function SalesPage() {
     const [dateFilter, setDateFilter] = useState<'hoje' | 'ontem' | 'mes' | 'data'>('hoje')
@@ -92,6 +100,90 @@ export default function SalesPage() {
         end_date: toLocalDateString(endDate),
     })
 
+    const handleExportImage = async () => {
+        const element = document.getElementById('dashboard-content')
+        if (!element) return
+        
+        try {
+            const dataUrl = await htmlToImage.toPng(element, { 
+                pixelRatio: 2,
+                backgroundColor: '#ffffff'
+            })
+            const link = document.createElement("a")
+            link.download = `dashboard_${toLocalDateString(new Date())}.png`
+            link.href = dataUrl
+            link.click()
+        } catch (err) {
+            console.error("Error generating image:", err)
+        }
+    }
+
+    const handleExportExcel = () => {
+        if (!data?.kpis || !data?.top_products) return
+        
+        const avgTicketCalc = data.kpis.average_ticket || (data.kpis.total_orders > 0 ? data.kpis.total_revenue / data.kpis.total_orders : 0)
+        
+        const kpisTable = `<table style="border-collapse:collapse;width:100%;margin-bottom:24px;font-family:sans-serif;font-size:12px;">
+            <tr><th colspan="4" style="background:#0f172a;color:#ffffff;font-size:15px;text-align:left;padding:12px 10px;border:1px solid #0f172a;">Resumo Geral</th></tr>
+            <tr>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Faturamento</strong></td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(data.kpis.total_revenue)}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Ticket Médio</strong></td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(avgTicketCalc)}</td>
+            </tr>
+            <tr>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Pedidos</strong></td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${data.kpis.total_orders}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Margem Líquida</strong></td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${data.kpis.gross_margin_percent?.toFixed(2) || '0.00'}%</td>
+            </tr>
+        </table>`
+
+        const topByRevenue = [...data.top_products].sort((a: any, b: any) => b.total_revenue - a.total_revenue).slice(0, 10)
+        
+        const productsRows = topByRevenue.map(p => {
+            return `<tr>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${p.product_sku || 'S/N'} - ${p.product_name}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(p.total_revenue)}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${p.orders_count}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${(p.margin_percent || 0).toFixed(2)}%</td>
+            </tr>`
+        }).join('')
+
+        const productsTable = `<table style="border-collapse:collapse;width:100%;font-family:sans-serif;font-size:12px;">
+            <tr><th colspan="4" style="background:#f8fafc;font-size:16px;text-align:left;padding:12px 10px;border:1px solid #cbd5e1;">Top Produtos</th></tr>
+            <tr>
+                <th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Produto / SKU</th>
+                <th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Faturamento</th>
+                <th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Volume</th>
+                <th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Margem</th>
+            </tr>
+            ${productsRows}
+        </table>`
+
+        const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="UTF-8" /><meta name="ProgId" content="Excel.Sheet" /><meta name="Generator" content="Pareto Dashboard" /></head>
+        <body>
+            <table style="border-collapse:collapse;width:100%;margin-bottom:20px;font-family:sans-serif;">
+                <tr><td style="font-size:22px;font-weight:700;padding:8px 0;">Dashboard de Vendas</td></tr>
+                <tr><td style="font-size:12px;color:#475569;padding-bottom:8px;">Período: ${currentFilterLabel}</td></tr>
+            </table>
+            ${kpisTable}
+            ${productsTable}
+        </body>
+        </html>`
+
+        const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8;' })
+        const url = window.URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `vendas-${toLocalDateString(new Date())}.xls`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
+    }
+
     if (isLoading) {
         return (
             <div className="flex h-[80vh] items-center justify-center bg-white rounded-xl border border-slate-200">
@@ -147,7 +239,7 @@ export default function SalesPage() {
     const avgTicket = kpis?.average_ticket || (kpis?.total_orders > 0 ? kpis.total_revenue / kpis.total_orders : 0)
 
     return (
-        <div className="text-slate-900 animate-in fade-in duration-700 space-y-6">
+        <div id="dashboard-content" className="text-slate-900 animate-in fade-in duration-700 space-y-6 p-2 bg-white rounded-xl">
             
 
             {/* 2. Core KPIs (5 Columns for the exact requested metrics) */}
@@ -253,6 +345,25 @@ export default function SalesPage() {
                     
                     {/* Interactive Filters */}
                     <div className="flex items-center gap-3">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-1.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider hover:bg-slate-50 transition-colors">
+                                    <Camera className="w-3 h-3" />
+                                    <span>Export</span>
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-48 font-mono text-xs shadow-xl border-slate-200">
+                                <DropdownMenuItem onClick={handleExportImage} className="cursor-pointer flex items-center gap-2 py-2">
+                                    <ImageIcon className="w-4 h-4 text-blue-500" />
+                                    <span>Salvar Imagem (PNG)</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={handleExportExcel} className="cursor-pointer flex items-center gap-2 py-2">
+                                    <Download className="w-4 h-4 text-emerald-500" />
+                                    <span>Baixar Planilha (Excel)</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
                         <div className="flex bg-slate-100 border border-slate-200 rounded-md p-0.5 items-center">
                             {(['hoje', 'ontem', 'mes'] as const).map((f) => (
                                 <button
@@ -297,10 +408,6 @@ export default function SalesPage() {
                                 </PopoverContent>
                             </Popover>
                         </div>
-                        <button className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-1.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider hover:bg-slate-50 transition-colors">
-                            <Camera className="w-3 h-3" />
-                            <span>Export</span>
-                        </button>
                     </div>
                 </div>
                 
@@ -310,8 +417,8 @@ export default function SalesPage() {
                             <tr className="border-b border-slate-200 text-[10px] text-slate-500 bg-slate-50 uppercase font-mono tracking-widest">
                                 <th className="px-6 py-3 font-normal w-10">#</th>
                                 <th className="px-4 py-3 font-normal">Produto / SKU</th>
-                                <th className="px-4 py-3 font-normal text-right">Volume</th>
                                 <th className="px-4 py-3 font-normal text-right">Faturamento</th>
+                                <th className="px-4 py-3 font-normal text-right">Volume</th>
                                 <th className="px-4 py-3 font-normal text-right">Acos</th>
                                 <th className="px-4 py-3 font-normal text-right">Tacos</th>
                                 <th className="px-4 py-3 font-normal text-right">Margem</th>
@@ -331,8 +438,8 @@ export default function SalesPage() {
                                                 <p className="text-sm font-bold text-slate-800 truncate max-w-[200px] md:max-w-[400px]">{p.product_name}</p>
                                                 <p className="text-[10px] font-mono text-slate-400 mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
                                             </td>
-                                            <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{formatNumber(p.orders_count)}</td>
                                             <td className="px-4 py-3.5 text-right text-sm font-mono font-bold text-slate-900 tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
+                                            <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{formatNumber(p.orders_count)}</td>
                                             <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
                                             <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
                                             <td className="px-4 py-3.5 text-right text-sm font-mono tabular-nums">

@@ -15,7 +15,11 @@ export interface ChannelBrand {
 }
 
 export function getChannelBrand(channelName: string): ChannelBrand {
-  const n = channelName.toLowerCase();
+  const raw = channelName || "";
+  const n = raw.toLowerCase().trim();
+
+  if (!n || n === "..." || n === "-" || n === "null")
+    return { logo: null, fallbackName: "OUTROS", bgClass: "bg-slate-200", hex: "#e2e8f0", textOnBg: "dark" };
 
   if (n.includes("mercado livre") || n.includes("meli") || n.includes("ml ") || n === "ml")
     return { logo: "/images/meli_logo_cropped.png", fallbackName: "Mercado Livre", bgClass: "bg-[#FFF159]", hex: "#FFF159", textOnBg: "dark" };
