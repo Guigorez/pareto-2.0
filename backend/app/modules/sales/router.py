@@ -35,9 +35,55 @@ from app.modules.sales.services import SalesAnalyticsService
 from app.modules.sales.sync_service import SyncService
 
 from app.modules.sales.sop_router import router as sop_router
+from app.modules.sales.ads_agent.agent_service import run_daily_analysis
 
 router = APIRouter()
 router.include_router(sop_router)
+
+@router.post("/ads_agent/run")
+async def trigger_ads_agent(
+    request: Request,
+    target_date: Optional[date] = Query(None, description="Data da análise (YYYY-MM-DD)"),
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """
+    Aciona manualmente a análise da Guilhermina Megatron para um dia específico.
+    Se a data não for fornecida, analisa o dia de ontem.
+    """
+    if not target_date:
+        target_date = date.today() - timedelta(days=1)
+    
+    try:
+        company_id = request.state.company["id"]
+        report = await run_daily_analysis(session, target_date, company_id)
+        return {"date": target_date, "report": report}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/ads_agent/dispatch")
+async def trigger_ads_agent_dispatch(
+    request: Request,
+    target_date: Optional[date] = Query(None, description="Data da análise (YYYY-MM-DD)"),
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """
+    Aciona manualmente a análise da Guilhermina e envia para o Telegram.
+    """
+    if not target_date:
+        target_date = date.today() - timedelta(days=1)
+    
+    try:
+        from app.modules.sales.ads_agent.telegram_dispatch import dispatch_guilhermina_report
+        company_id = request.state.company["id"]
+        success = await dispatch_guilhermina_report(session, target_date, company_id)
+        if not success:
+            raise HTTPException(status_code=500, detail="Falha ao enviar para o Telegram")
+        return {"success": True, "date": target_date}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+        import traceback
+        traceback.print_exc()
+        return {"error": str(e)}
 
 
 def get_default_date_range() -> tuple[date, date]:

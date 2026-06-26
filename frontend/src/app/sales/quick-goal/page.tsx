@@ -513,7 +513,7 @@ export default function QuickSimulatorPage() {
                                 <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden flex flex-col gap-0.5">
                                     {[
                                         { name: 'Shopee', multiplier: 1.18, key: 'SHOPEE' },
-                                        { name: 'Mercado Livre', multiplier: 1.16, key: 'MERCADO' },
+                                        { name: 'Mercado Livre', multiplier: 1.16, key: 'ML' },
                                         { name: 'Magalu', multiplier: 1.15, key: 'MAGALU' },
                                         { name: 'Amazon', multiplier: 1.12, key: 'AMAZON' },
                                     ].map((mkt, idx) => {
@@ -546,7 +546,7 @@ export default function QuickSimulatorPage() {
                                         let mktMarginPct = 0
                                         let mktCommission = 0
                                         let mktFreight = 0
-                                        let mktLogistics = unitLogistics
+                                        const mktLogistics = unitLogistics
                                         let mktTax = 0
                                         let mktAds = mktPrice * (financial.totalRevenue > 0 ? safeAdsValue / financial.totalRevenue : 0)
                                         let mktPixSubsidy = 0

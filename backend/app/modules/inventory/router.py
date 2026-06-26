@@ -8,7 +8,7 @@ from sqlmodel import Session, func, select
 
 from app.core.dependencies import get_tenant_db_sync
 from app.modules.inventory.hidden_filter import get_hidden_skus
-from app.modules.inventory.models import Inventory
+from app.modules.inventory.models import Inventory, ProductProfile
 from app.modules.inventory.product_profile_service import (
     BulkVisibilityPayload,
     ProductProfileService,
@@ -348,6 +348,18 @@ def get_inventory(
     query = select(Inventory).where(Inventory.company_id == company_id, Inventory.quantity > 0).order_by(Inventory.quantity.desc()).limit(limit)
     results = session.exec(query).all()
 
+    # Load product profiles for these items to override cost_price if manually set
+    skus = [item.sku.strip() for item in results if item.sku]
+    profiles = []
+    if skus:
+        profiles = session.exec(
+            select(ProductProfile).where(
+                ProductProfile.company_id == company_id,
+                ProductProfile.product_sku.in_(skus)
+            )
+        ).all()
+    profiles_by_sku = {p.product_sku.strip(): p for p in profiles}
+
     
     # Enrich with Sales Data (Last 30 days)
     # This allows checking "Dead Stock" vs "Active Stock"
@@ -429,6 +441,9 @@ def get_inventory(
         item_sku = (item.sku or "").strip()
         if item_sku and item_sku in hidden_skus:
             continue
+            
+        profile = profiles_by_sku.get(item_sku)
+        effective_cost_price = profile.cost_price if profile and profile.cost_price is not None else item.cost_price
 
         # Strategy: Try ID first, then Name
         sales_qty = 0
@@ -458,7 +473,7 @@ def get_inventory(
             barcode=item.barcode,
             quantity=item.quantity,
             reserved=item.reserved,
-            cost_price=item.cost_price,
+            cost_price=effective_cost_price,
             sales_period=sales_qty,  # Real sales volume in last 30d
             sales_revenue=sales_rev, # Real sales revenue in last 30d
             trend=trend_list         # Real daily sales trend

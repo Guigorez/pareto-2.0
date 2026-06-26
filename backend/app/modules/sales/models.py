@@ -171,6 +171,13 @@ class AdSpend(SQLModel, table=True):
     spent: float = Field(default=0.0)
     orders_with_ads: int = Field(default=0)
     total_orders: int = Field(default=0)
+    
+    # Funnel metrics
+    impressions: int = Field(default=0)
+    clicks: int = Field(default=0)
+    revenue: float = Field(default=0.0)
+    items_sold: int = Field(default=0)
+
     ads_consolidated_at: Optional[datetime] = Field(default=None)
     
     created_at: datetime = Field(default_factory=datetime.utcnow)
@@ -333,6 +340,7 @@ class AdsProductGroup(SQLModel, table=True):
     allocation_rule: str = Field(default="equal_split", index=True)
     status: str = Field(default="active", index=True)
     notes: Optional[str] = Field(default=None)
+    shopee_product_id: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

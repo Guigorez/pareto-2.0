@@ -254,6 +254,10 @@ class AdSpendCreate(BaseModel):
     spent: Optional[float] = None
     orders_with_ads: Optional[int] = None
     total_orders: Optional[int] = None
+    impressions: Optional[int] = None
+    clicks: Optional[int] = None
+    revenue: Optional[float] = None
+    items_sold: Optional[int] = None
     marketplace: Optional[str] = None
     ads_category: str = "DIARIO"
 
@@ -275,6 +279,10 @@ class AdSpendDailyGrid(BaseModel):
     spent: float
     orders_with_ads: int = 0
     total_orders: int = 0
+    impressions: int = 0
+    clicks: int = 0
+    revenue: float = 0.0
+    items_sold: int = 0
     acos: Optional[float] = None
     tacos: Optional[float] = None
 
@@ -291,6 +299,10 @@ class AdSpendWeeklyGrid(BaseModel):
     week_start_date: date
     weekly_budget: float
     weekly_spent: float
+    weekly_impressions: int = 0
+    weekly_clicks: int = 0
+    weekly_revenue: float = 0.0
+    weekly_items_sold: int = 0
     weekly_acos: Optional[float] = None
     weekly_tacos: Optional[float] = None
     total_orders_with_ads: int = 0
@@ -425,6 +437,7 @@ class AdsProductGroupBase(BaseModel):
     allocation_rule: Literal["equal_split", "by_revenue", "by_orders", "by_units", "manual_weight"] = "equal_split"
     status: str = "active"
     notes: Optional[str] = None
+    shopee_product_id: Optional[str] = None
 
 
 class AdsProductGroupCreate(AdsProductGroupBase):
@@ -437,6 +450,7 @@ class AdsProductGroupUpdate(BaseModel):
     allocation_rule: Optional[Literal["equal_split", "by_revenue", "by_orders", "by_units", "manual_weight"]] = None
     status: Optional[str] = None
     notes: Optional[str] = None
+    shopee_product_id: Optional[str] = None
 
 
 class AdsProductGroupResponse(AdsProductGroupBase):

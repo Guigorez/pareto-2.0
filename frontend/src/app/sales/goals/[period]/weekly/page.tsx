@@ -6,7 +6,6 @@ import { Calendar, Lock, LockOpen, Target, TrendingUp } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import {
     Table,
     TableBody,
@@ -20,14 +19,35 @@ import { GoalPriceSimulator } from "@/components/modules/sales/goals/GoalPriceSi
 import { useInventory } from "@/hooks/use-inventory"
 import { useGoalByPeriod, saveGoal, useGoalPeriods } from "@/hooks/use-sales"
 import { useQueryClient } from "@tanstack/react-query"
+import { calcMarketplaceMargins } from "@/components/modules/sales/goals/LunetaTable"
+import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
+import { useProductProfileCatalog, type ProductProfileCatalogItem } from "@/hooks/use-product-profile"
+
+interface PeriodResponse {
+    number: number
+    start: string
+    end: string
+}
+
+interface WeekItem {
+    number: number
+    label: string
+    start: Date
+    end: Date
+}
+
+interface SavedProductResponse {
+    product_code?: string
+    product_name: string
+    target_volume: number
+    weekly_config?: Array<{
+        price: number
+    }>
+}
 
 // ... imports
 
-interface WeeklyConfigItem {
-    period: number
-    volume: number
-    price: number
-}
+
 
 interface Product {
     id: string
@@ -57,10 +77,10 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     const { period } = use(params)
 
     // Fetch periods from API instead of locally
-    const { data: periodsData, isLoading: periodsLoading, error: periodsError } = useGoalPeriods(period || "2026-01")
-    const weeks = useMemo(() => {
+    const { data: periodsData } = useGoalPeriods(period || "2026-01")
+    const weeks: WeekItem[] = useMemo(() => {
         if (!periodsData?.periods) return []
-        return periodsData.periods.map((p: any) => ({
+        return (periodsData.periods as PeriodResponse[]).map((p) => ({
             number: p.number,
             label: `${p.start.slice(8, 10)}/${p.start.slice(5, 7)} - ${p.end.slice(8, 10)}/${p.end.slice(5, 7)}`,
             start: new Date(p.start),
@@ -80,7 +100,19 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     const [monthlyGoals, setMonthlyGoals] = useState<Record<string, number>>({})
     const [weeklyPrices, setWeeklyPrices] = useState<Record<string, number[]>>({})
 
-    const isLoading = inventoryLoading || goalLoading
+    const configs = useFinancialConfigs()
+    const { marketplaceConfigs } = useMarketplaceConfigs()
+    const { data: catalogData = [] } = useProductProfileCatalog('', true)
+
+    const taxCreditMap = useMemo(() => {
+        const m: Record<string, number> = {};
+        (catalogData as ProductProfileCatalogItem[]).forEach((item) => {
+            if (item.product_sku) m[item.product_sku.trim()] = item.tax_credit || 0
+        })
+        return m
+    }, [catalogData])
+
+    const isLoading = inventoryLoading || goalLoading || configs.isLoading || marketplaceConfigs.isLoading || !catalogData.length
 
     // Transform inventory data to Product format
     const products: Product[] = useMemo(() => {
@@ -103,15 +135,15 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
             }, {})
             setWeeklyPrices(initialPrices)
         }
-    }, [products, weeklyPrices])
+    }, [products, weeklyPrices, weeks])
 
     useEffect(() => {
         // Priority 1: API Data
         if (savedGoalData && savedGoalData.products && savedGoalData.products.length > 0 && products.length > 0) {
-            const goals: Record<string, number> = {}
-            const prices: Record<string, number[]> = {}
+            const goals: Record<string, number> = {};
+            const prices: Record<string, number[]> = {};
 
-            savedGoalData.products.forEach((p: any) => {
+            (savedGoalData.products as SavedProductResponse[]).forEach((p) => {
                 const prod = products.find(prod =>
                     (p.product_code && prod.sku?.trim() === p.product_code?.trim() && prod.sku !== "N/A") ||
                     prod.name === p.product_name
@@ -122,7 +154,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
 
                 // Extract prices from weekly_config if available
                 if (p.weekly_config && Array.isArray(p.weekly_config)) {
-                    prices[pid] = p.weekly_config.map((w: any) => w.price)
+                    prices[pid] = p.weekly_config.map((w) => w.price)
                 }
             })
 
@@ -157,7 +189,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
             acc[product.id] = distributeVolume(volume, weeks.length)
             return acc
         }, {})
-    }, [monthlyGoals, products])
+    }, [monthlyGoals, products, weeks.length])
 
     const activeProducts = products.filter((product) => (monthlyGoals[product.id] || 0) > 0)
 
@@ -171,10 +203,18 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
         })
     }
 
+    interface SimulationState {
+        productId: string
+        productName: string
+        weekNumber: number
+        weekIndex: number
+        volumeGoal: number
+        currentPrice: number
+    }
+
     // --- Simulator State ---
     const [simulatorOpen, setSimulatorOpen] = useState(false)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [activeSimulation, setActiveSimulation] = useState<any | null>(null)
+    const [activeSimulation, setActiveSimulation] = useState<SimulationState | null>(null)
 
     const openSimulator = (product: Product, weekIndex: number, currentPrice: number, volume: number) => {
         setActiveSimulation({
@@ -206,11 +246,19 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                 const base = Math.floor(volume / weeks.length)
                 const remainder = volume % weeks.length
 
-                const weeklyConfig = weeks.map((period: any, i: number) => ({
-                    period: period.number,
-                    volume: i === weeks.length - 1 ? base + remainder : base,
-                    price: prices[i] || 0
-                }))
+                const weeklyConfig = weeks.map((period, i: number) => {
+                    const price = prices[i] || 0
+                    const taxCredit = taxCreditMap[p.sku?.trim()] || 0
+                    const margins = calcMarketplaceMargins(price, p.cost, taxCredit, configs, marketplaceConfigs || {})
+                    const siteMargin = margins.find(m => m.id === 'mgl')?.marginPct ?? 20
+
+                    return {
+                        period: period.number,
+                        volume: i === weeks.length - 1 ? base + remainder : base,
+                        price: price,
+                        target_margin: Number(siteMargin.toFixed(1))
+                    }
+                })
 
                 return {
                     material_id: parseInt(p.id),
@@ -333,7 +381,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                             <TableHeader>
                                 <TableRow className="bg-slate-50">
                                     <TableHead className="w-[26%]">Produto</TableHead>
-                                    {weeks.map((week: any) => (
+                                    {weeks.map((week) => (
                                         <TableHead key={week.number} className="text-center min-w-[160px]">
                                             <div className="flex flex-col items-center">
                                                 <span className="text-sm font-semibold">Período {week.number}</span>
@@ -357,7 +405,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                                                 <span className="text-xs text-muted-foreground">SKU {product.sku}</span>
                                             </div>
                                         </TableCell>
-                                        {weeks.map((week: any, index: number) => {
+                                        {weeks.map((week, index: number) => {
                                             const isCurrent = week.number === currentWeekNumber
                                             const isLocked = !isCurrent
                                             const weeklyQty = weeklyVolumes[product.id]?.[index] ?? 0

@@ -98,6 +98,7 @@ class ProductProfileService:
                     quantity=row.quantity,
                     reserved=row.reserved,
                     cost_price=profile.cost_price if profile and profile.cost_price is not None else row.cost_price,
+                    shopee_product_id=profile.shopee_product_id if profile else None,
                     tax_credit=profile.tax_credit if profile else 0.0,
                     product_group_id=group.id if group else None,
                     product_group_name=group.name if group else None,
@@ -137,11 +138,11 @@ class ProductProfileService:
         profile.width_cm = payload.width_cm
         profile.length_cm = payload.length_cm
         profile.notes = payload.notes.strip() if payload.notes else None
-        if payload.tax_credit is not None:
-            profile.tax_credit = payload.tax_credit
+        profile.cost_price = payload.cost_price
+        profile.tax_credit = payload.tax_credit if payload.tax_credit is not None else 0.0
+        profile.shopee_product_id = payload.shopee_product_id.strip() if payload.shopee_product_id else None
         if payload.is_hidden is not None:
             profile.is_hidden = payload.is_hidden
-        profile.cost_price = payload.cost_price
         profile.updated_at = datetime.utcnow()
 
         # Update cost_price in Inventory table if it exists

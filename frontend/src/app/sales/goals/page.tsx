@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, useRef } from "react"
 import {
     Calendar, Plus, Target, TrendingUp,
-    Save, CheckCircle, List, Check, ChevronDown, History
+    Save, CheckCircle, Check, ChevronDown, History
 } from "lucide-react"
 import {
     Table, TableBody, TableCell, TableHead,
@@ -18,15 +18,32 @@ import {
 } from "@/components/ui/dialog"
 import { useQueryClient } from "@tanstack/react-query"
 import {
-    useGoalByPeriod, useGoalPeriods, useGoalProgress,
+    useGoalByPeriod, useGoalPeriods,
     useGoalCycles, saveGoal, deleteGoal, useGoalPerformance
 } from "@/hooks/use-sales"
 import { useInventory } from "@/hooks/use-inventory"
-import { useFinancialConfigs } from "@/hooks/use-app-config"
+import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { cn } from "@/lib/utils"
-import { LunetaTable, type LunetaProduct, type LunetaPeriod } from "@/components/modules/sales/goals/LunetaTable"
+import { LunetaTable, calcMarketplaceMargins, calcMarketplacePrices, type LunetaProduct, type LunetaPeriod } from "@/components/modules/sales/goals/LunetaTable"
 import { AddProductDialog } from "@/components/modules/sales/goals/AddProductDialog"
-import { useProductProfileCatalog } from "@/hooks/use-product-profile"
+import { useProductProfileCatalog, type ProductProfileCatalogItem } from "@/hooks/use-product-profile"
+
+interface GoalCycle {
+    id: number | string
+    period: string
+    month_name: string
+    year: number
+    target_items: number
+    target_revenue: number
+    actual_revenue: number
+    status: string
+}
+
+interface PeriodResponse {
+    number: number
+    start: string
+    end: string
+}
 
 const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -103,74 +120,7 @@ function MonthPicker({ value, options, onChange }: {
     )
 }
 
-/* ═══════════════════════════════════════════════════════
-   COMMAND CENTER
-   ═══════════════════════════════════════════════════════ */
 
-function CommandCenter({ period }: { period: string }) {
-    const { data: progressData, isLoading } = useGoalProgress(period)
-
-    if (isLoading) return <div className="h-24 animate-pulse bg-slate-100 rounded-2xl" />
-    if (!progressData || progressData.goal_status === "none") return null
-
-    const {
-        total_target_volume, total_sold_volume, total_actual_revenue, total_actual_margin_pct, progress_pct, days_remaining
-    } = progressData
-
-    const isSuccess = progress_pct >= 100
-
-    return (
-        <div className="bg-slate-900 border-none shadow-xl overflow-hidden relative rounded-2xl mb-8">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
-            <div className="p-6 md:p-8 relative z-10">
-                <div className="flex flex-col md:flex-row items-center gap-8">
-                    {/* Gauge */}
-                    <div className="relative w-28 h-28 flex-shrink-0 flex items-center justify-center">
-                        <svg className="w-full h-full transform -rotate-90">
-                            <circle cx="56" cy="56" r="48" fill="none" stroke="currentColor" strokeWidth="8" className="text-white/10" />
-                            <circle
-                                cx="56" cy="56" r="48" fill="none" stroke="currentColor" strokeWidth="8"
-                                className={isSuccess ? "text-emerald-400" : "text-blue-500"}
-                                strokeDasharray="301"
-                                strokeDashoffset={301 - (301 * Math.min(progress_pct, 100)) / 100}
-                                strokeLinecap="round"
-                            />
-                        </svg>
-                        <div className="absolute inset-0 flex flex-col items-center justify-center">
-                            <span className="text-2xl font-black text-white">{progress_pct}%</span>
-                        </div>
-                    </div>
-
-                    {/* Stats */}
-                    <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-6">
-                        <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Volume Realizado</p>
-                            <p className="text-2xl font-black text-white">
-                                {total_sold_volume} <span className="text-slate-500 text-sm font-normal">/ {total_target_volume}</span>
-                            </p>
-                        </div>
-                        <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Faturamento Real</p>
-                            <p className="text-2xl font-black text-white">
-                                {fmt.format(total_actual_revenue)}
-                            </p>
-                        </div>
-                        <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Margem Real Global</p>
-                            <p className={cn("text-2xl font-black", (total_actual_margin_pct || 0) >= 20 ? "text-emerald-400" : (total_actual_margin_pct || 0) > 0 ? "text-amber-400" : "text-red-400")}>
-                                {(total_actual_margin_pct || 0).toFixed(1)}%
-                            </p>
-                        </div>
-                        <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Dias Restantes</p>
-                            <p className="text-2xl font-black text-white">{days_remaining}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    )
-}
 
 /* ═══════════════════════════════════════════════════════
    MAIN PAGE
@@ -199,11 +149,12 @@ export default function GoalsPage() {
     const inventory = useMemo(() => inventoryData || [], [inventoryData])
     const { data: cycles = [] } = useGoalCycles()
     const financialConfigs = useFinancialConfigs()
+    const { marketplaceConfigs } = useMarketplaceConfigs()
     const { data: catalogData = [] } = useProductProfileCatalog('', true)
     
     const taxCreditMap = useMemo(() => {
-        const m: Record<string, number> = {}
-        catalogData.forEach((item: any) => {
+        const m: Record<string, number> = {};
+        (catalogData as ProductProfileCatalogItem[]).forEach((item) => {
             if (item.product_sku) m[item.product_sku.trim()] = item.tax_credit || 0
         })
         return m
@@ -211,7 +162,7 @@ export default function GoalsPage() {
 
     const periods: LunetaPeriod[] = useMemo(() => {
         if (!periodsData?.periods) return []
-        return periodsData.periods.map((p: any) => ({
+        return (periodsData.periods as PeriodResponse[]).map((p) => ({
             number: p.number,
             label: `${p.start.slice(8, 10)}/${p.start.slice(5, 7)} - ${p.end.slice(8, 10)}/${p.end.slice(5, 7)}`,
             start: p.start,
@@ -228,7 +179,7 @@ export default function GoalsPage() {
             const d = new Date(now.getFullYear(), now.getMonth() + i, 1)
             opts.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
         }
-        (cycles as any[]).forEach((c: any) => {
+        (cycles as GoalCycle[]).forEach((c) => {
             if (!opts.includes(c.period)) opts.unshift(c.period)
         })
         return [...new Set(opts)].sort()
@@ -245,24 +196,59 @@ export default function GoalsPage() {
         if (initializationRef.current === initKey) return
 
         if (savedGoal?.products && savedGoal.products.length > 0) {
-            const loaded: LunetaProduct[] = savedGoal.products.map((p: any) => {
-                const inv = inventory.find((i: any) =>
+            interface SavedGoalProduct {
+                material_id?: string | number
+                product_code?: string
+                product_name: string
+                cost?: number
+                target_volume: number
+                weekly_config?: Array<{
+                    price: number
+                    target_margin?: number
+                }>
+            }
+            const loaded: LunetaProduct[] = savedGoal.products.map((p: SavedGoalProduct) => {
+                const inv = inventory.find((i) =>
                     (p.product_code && i.sku?.trim() === p.product_code?.trim() && i.sku !== "N/A") ||
                     i.product_name === p.product_name ||
                     i.material_id?.toString() === p.material_id?.toString()
                 )
-                const weeklyConfig: any[] = p.weekly_config || []
+                const weeklyConfig = p.weekly_config || []
+                const cost = inv?.cost_price || p.cost || 0
+                const taxCredit = taxCreditMap[(p.product_code || "").trim()] || 0
+
                 return {
-                    materialId: inv?.material_id?.toString() || p.material_id?.toString() || '',
+                    materialId: inv?.material_id?.toString() || '',
                     name: p.product_name,
-                    sku: p.product_code,
+                    sku: (p.product_code || '').trim(),
                     stock: inv?.quantity || 0,
-                    cost: inv?.cost_price || 0,
-                    taxCredit: taxCreditMap[p.product_code?.trim()] || 0,
+                    cost,
+                    taxCredit,
                     targetVolume: p.target_volume,
                     weeklyPrices: periods.length > 0
-                        ? periods.map((_, i) => weeklyConfig[i]?.price || 0)
-                        : weeklyConfig.map((w: any) => w.price || 0)
+                        ? periods.map((_, i) => {
+                            const w = weeklyConfig[i]
+                            if (w?.target_margin !== undefined && w?.target_margin !== null) {
+                                return w.target_margin
+                            }
+                            if (w && w.price > 0 && cost > 0 && !financialConfigs.isLoading) {
+                                const margins = calcMarketplaceMargins(w.price, cost, taxCredit, financialConfigs, marketplaceConfigs || {})
+                                const siteMargin = margins.find(m => m.id === 'mgl')?.marginPct ?? 20
+                                return Number(siteMargin.toFixed(1))
+                            }
+                            return 20
+                        })
+                        : weeklyConfig.map((w) => {
+                            if (w?.target_margin !== undefined && w?.target_margin !== null) {
+                                return w.target_margin
+                            }
+                            if (w && w.price > 0 && cost > 0 && !financialConfigs.isLoading) {
+                                const margins = calcMarketplaceMargins(w.price, cost, taxCredit, financialConfigs, marketplaceConfigs || {})
+                                const siteMargin = margins.find(m => m.id === 'mgl')?.marginPct ?? 20
+                                return Number(siteMargin.toFixed(1))
+                            }
+                            return 20
+                        })
                 }
             })
             setProducts(loaded)
@@ -272,7 +258,7 @@ export default function GoalsPage() {
         setHasChanges(false)
         setInitialized(true)
         initializationRef.current = initKey
-    }, [savedGoal, inventory, periods, goalLoading, periodsLoading, inventoryLoading, selectedPeriod])
+    }, [savedGoal, inventory, periods, goalLoading, periodsLoading, inventoryLoading, selectedPeriod, financialConfigs, marketplaceConfigs, taxCreditMap])
 
     useEffect(() => {
         if (Object.keys(taxCreditMap).length === 0) return
@@ -307,29 +293,28 @@ export default function GoalsPage() {
         setHasChanges(true)
     }
 
-    const handleAddProduct = (item: any, targetVolume: number) => {
-        const variableCostsRate = 
-            (financialConfigs.tax_percent + 
-             financialConfigs.commission_percent + 
-             financialConfigs.freight_percent + 
-             financialConfigs.ads_percent) / 100
+    interface CatalogItem {
+        materialId?: string | number
+        material_id?: string | number
+        name?: string
+        product_name?: string
+        sku?: string
+        stock?: number
+        quantity?: number
+        cost?: number
+        cost_price?: number
+    }
 
-        const targetMargin = 0.20 
-        const divisor = 1 - variableCostsRate - targetMargin
-        const safeDivisor = divisor > 0 ? divisor : 1
-        
-        const costWithLogistics = item.cost_price + (financialConfigs.logistics_fixed_per_order || 0) + (financialConfigs.logistics_fixed_per_item || 0)
-        const defaultPrice = Number((costWithLogistics / safeDivisor).toFixed(2))
-
+    const handleAddProduct = (item: CatalogItem, targetVolume: number) => {
         setProducts(prev => [...prev, {
-            materialId: item.materialId?.toString() || item.material_id?.toString(),
-            name: item.name || item.product_name,
+            materialId: item.materialId?.toString() || item.material_id?.toString() || "",
+            name: item.name || item.product_name || "Sem Nome",
             sku: item.sku || "N/A",
-            stock: item.stock || item.quantity,
-            cost: item.cost || item.cost_price,
+            stock: item.stock || item.quantity || 0,
+            cost: item.cost || item.cost_price || 0,
             taxCredit: taxCreditMap[(item.sku || "").trim()] || 0,
             targetVolume,
-            weeklyPrices: periods.map(() => defaultPrice)
+            weeklyPrices: periods.map(() => 20) // default target margin is 20%
         }])
         setHasChanges(true)
         setAddDialogOpen(false)
@@ -345,11 +330,18 @@ export default function GoalsPage() {
                     product_code: p.sku,
                     product_name: p.name,
                     target_volume: p.targetVolume,
-                    weekly_config: periods.map((period, i) => ({
-                        period: period.number,
-                        volume: vols[i],
-                        price: p.weeklyPrices[i] || 0
-                    }))
+                    weekly_config: periods.map((period, i) => {
+                        const targetMargin = p.weeklyPrices[i] || 0
+                        const calculatedPrices = calcMarketplacePrices(targetMargin, p.cost, p.taxCredit, financialConfigs, marketplaceConfigs || {})
+                        const sitePrice = calculatedPrices.find(cp => cp.id === 'mgl')?.price || 0
+                        
+                        return {
+                            period: period.number,
+                            volume: vols[i],
+                            price: Number(sitePrice.toFixed(2)),
+                            target_margin: targetMargin
+                        }
+                    })
                 }
             })
             await saveGoal(selectedPeriod, payload, status)
@@ -412,7 +404,7 @@ export default function GoalsPage() {
 
                 <div className="flex flex-wrap items-center gap-2 md:gap-3">
                     {/* Histórico Dialog */}
-                    {(cycles as any[]).length > 0 && (
+                    {(cycles as GoalCycle[]).length > 0 && (
                         <Dialog>
                             <DialogTrigger asChild>
                                 <button className="flex items-center gap-2 border border-slate-200 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-700 text-[13px] shadow-sm">
@@ -439,7 +431,7 @@ export default function GoalsPage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {(cycles as any[]).map((cycle: any) => (
+                                        {(cycles as GoalCycle[]).map((cycle) => (
                                             <TableRow
                                                 key={cycle.id}
                                                 className={cn(

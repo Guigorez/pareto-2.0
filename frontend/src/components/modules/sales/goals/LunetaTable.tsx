@@ -1,10 +1,10 @@
 'use client'
 
 import React, { useState } from "react"
-import { Trash2, ChevronDown, ChevronUp, CheckCircle, Save } from "lucide-react"
+import { Trash2, ChevronDown, ChevronUp, Pencil } from "lucide-react"
+import { GoalMarginSimulator } from "./GoalMarginSimulator"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
-import { resolveMarketplaceCommission } from "@/lib/marketplace-rules"
-import { cn } from "@/lib/utils"
+import { resolveMarketplaceCommission, estimateMarketplaceTargetPrice, type MarketplaceConfig } from "@/lib/marketplace-rules"
 
 export interface LunetaProduct {
     materialId: string
@@ -65,7 +65,7 @@ interface LunetaTableProps {
 }
 
 const marketplaces = [
-    { id: 'web', name: 'SITE', commission: 5, color: 'text-white' },
+    { id: 'mgl', name: 'Magalu',  commission: 13, color: 'text-[#0086ff]' },
     { id: 'amz', name: 'AMZN', commission: 11, color: 'text-[#f5a623]' },
     { id: 'ml',  name: 'MELI', commission: 16, color: 'text-[#ffe600]' },
     { id: 'sho', name: 'SHOP', commission: 20, color: 'text-[#ee4d2d]' },
@@ -82,11 +82,34 @@ function distributeVolume(total: number, count: number): number[] {
     )
 }
 
-function calcMarketplaceMargins(price: number, cost: number, taxCredit: number = 0, globalConfigs: any, marketplaceConfigs: Record<string, any>) {
+interface GlobalConfigsShape {
+    tax_percent: number
+    commission_percent: number
+    ads_percent: number
+    logistics_fixed_per_order: number
+    logistics_fixed_per_item: number
+    freight_percent: number
+}
+
+export function calcMarketplaceMargins(
+    price: number,
+    cost: number,
+    taxCredit: number = 0,
+    globalConfigs: GlobalConfigsShape,
+    marketplaceConfigs: Record<string, MarketplaceConfig>
+) {
     if (price <= 0) return marketplaces.map(mp => ({ ...mp, marginPct: 0 }))
     
+    const KEY_MAP: Record<string, string> = {
+        'AMZN': 'AMAZON',
+        'MELI': 'ML',
+        'SHOP': 'SHOPEE',
+        'MGL': 'MAGALU',
+    }
+
     return marketplaces.map(mp => {
-        const mkpConfig = marketplaceConfigs[mp.name] || {}
+        const configKey = KEY_MAP[mp.name] || mp.name
+        const mkpConfig = marketplaceConfigs[configKey] || {}
         const resolvedComm = resolveMarketplaceCommission(price, mkpConfig, mp.commission || globalConfigs.commission_percent)
         
         const tax = price * ((globalConfigs.tax_percent || 0) / 100)
@@ -99,7 +122,58 @@ function calcMarketplaceMargins(price: number, cost: number, taxCredit: number =
     })
 }
 
-function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemove, onVolumeChange, totalRealVol }: any) {
+export function calcMarketplacePrices(
+    targetMargin: number,
+    cost: number,
+    taxCredit: number = 0,
+    globalConfigs: GlobalConfigsShape,
+    marketplaceConfigs: Record<string, MarketplaceConfig>
+) {
+    const targetMarginDec = targetMargin / 100
+    const taxRate = (globalConfigs.tax_percent || 0) / 100
+    const adsRate = (globalConfigs.ads_percent || 0) / 100
+    const logistics = (globalConfigs.logistics_fixed_per_order || 0) + (globalConfigs.logistics_fixed_per_item || 0)
+    const fixedUnitCosts = cost + logistics - taxCredit
+
+    const KEY_MAP: Record<string, string> = {
+        'AMZN': 'AMAZON',
+        'MELI': 'ML',
+        'SHOP': 'SHOPEE',
+        'Magalu': 'MAGALU',
+    }
+
+    return marketplaces.map(mp => {
+        const configKey = KEY_MAP[mp.name] || mp.name
+        const mkpConfig = marketplaceConfigs[configKey] || {}
+        const freightRate = (mkpConfig.freight ?? globalConfigs.freight_percent ?? 0) / 100
+        
+        const calculatedPrice = estimateMarketplaceTargetPrice({
+            seedPrice: cost * 1.5,
+            fixedUnitCosts,
+            freightRate,
+            taxRate,
+            logisticsRate: 0,
+            adsRate,
+            targetMarginPct: targetMarginDec,
+            marketplaceConfig: mkpConfig,
+            fallbackCommissionPercent: mp.commission || globalConfigs.commission_percent
+        })
+        
+        return { ...mp, price: calculatedPrice }
+    })
+}
+
+interface ProductCompactRowProps {
+    product: LunetaProduct
+    productIndex: number
+    isExpanded: boolean
+    onExpand: () => void
+    onRemove: (productIndex: number) => void
+    onVolumeChange: (productIndex: number, value: number) => void
+    totalRealVol: number
+}
+
+function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemove, onVolumeChange, totalRealVol }: ProductCompactRowProps) {
     return (
         <div 
             className={`flex flex-col md:flex-row md:items-center justify-between p-4 md:p-5 cursor-pointer hover:bg-slate-50 transition-colors group/row ${isExpanded ? 'bg-slate-50' : ''}`}
@@ -160,6 +234,17 @@ export function LunetaTable({
     performanceData
 }: LunetaTableProps) {
     const [expandedRows, setExpandedRows] = useState<string[]>([])
+    const [simulatingPeriod, setSimulatingPeriod] = useState<{
+        productIndex: number;
+        periodIndex: number;
+        productName: string;
+        sku: string;
+        weekNumber: number;
+        volumeGoal: number;
+        currentMargin: number;
+        cost: number;
+        taxCredit: number;
+    } | null>(null)
     const configs = useFinancialConfigs()
     const { marketplaceConfigs } = useMarketplaceConfigs()
 
@@ -177,7 +262,7 @@ export function LunetaTable({
                 {products.map((product, pi) => {
                     const isExpanded = expandedRows.includes(product.sku)
                     const volumes = distributeVolume(product.targetVolume, periods.length)
-                    const perf = performanceData?.products?.find(p => p.product_code === product.sku)
+                    const perf = performanceData?.products?.find(p => p.product_code?.trim() === product.sku?.trim())
                     const totalRealVol = perf?.periods.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
 
                     return (
@@ -199,19 +284,19 @@ export function LunetaTable({
                                             <thead>
                                                 <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500 bg-slate-100/50">
                                                     <th className="px-6 py-3 font-bold">Período</th>
+                                                    <th className="px-6 py-3 font-bold w-32 text-right">Realizado</th>
                                                     <th className="px-6 py-3 font-bold text-right w-24">Vol. Alvo</th>
-                                                    <th className="px-6 py-3 font-bold w-40">Preço Alvo (R$)</th>
-                                                    <th className="px-6 py-3 font-bold min-w-[280px]">Margem por Marketplace (MC%)</th>
-                                                    <th className="px-6 py-3 font-bold w-32">Realizado</th>
+                                                    <th className="px-6 py-3 font-bold w-40">Margem Alvo (MC%)</th>
+                                                    <th className="px-6 py-3 font-bold min-w-[280px]">Preço por Marketplace (R$)</th>
+                                                    <th className="px-6 py-3 font-bold w-20 text-center">Ações</th>
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-slate-100">
                                                 {periods.map((period, wi) => {
                                                     const isCurrent = period.number === currentPeriodNumber
-                                                    const isPast = period.number < currentPeriodNumber
                                                     const planVol = volumes[wi]
-                                                    const price = product.weeklyPrices[wi] || 0
-                                                    const margins = calcMarketplaceMargins(price, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                    const targetMargin = product.weeklyPrices[wi] || 0
+                                                    const calculatedPrices = calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
                                                     const pPerf = perf?.periods.find(p => p.period === period.number)
 
                                                     return (
@@ -222,38 +307,59 @@ export function LunetaTable({
                                                                     {isCurrent && <span className="text-[9px] uppercase text-blue-700 font-bold px-1.5 py-0.5 rounded bg-blue-100">Atual</span>}
                                                                 </div>
                                                             </td>
-                                                            <td className="px-6 py-3 text-right font-mono text-slate-500 font-medium">
-                                                                {planVol} un
-                                                            </td>
-                                                            <td className="px-6 py-2">
-                                                                <input 
-                                                                    type="number"
-                                                                    value={price || ''}
-                                                                    onChange={(e) => onPriceChange(pi, wi, Number(e.target.value))}
-                                                                    disabled={isPast}
-                                                                    className={`w-full font-mono text-slate-900 font-semibold bg-white border border-slate-200 hover:border-slate-300 rounded px-2 py-1.5 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:opacity-50 disabled:bg-slate-50 transition-colors`}
-                                                                />
-                                                            </td>
-                                                            <td className="px-6 py-2">
-                                                                {/* Pílulas de Margem Horizontal na Planilha */}
-                                                                <div className="flex items-center gap-1.5">
-                                                                    {margins.map(m => (
-                                                                        <div key={m.id} className="flex items-center gap-1.5 bg-white border border-slate-200 shadow-sm px-2 py-1 rounded text-[10px]">
-                                                                            <span className="text-slate-500 font-medium">{m.name}</span>
-                                                                            <span className={`font-mono font-bold ${m.marginPct >= 20 ? 'text-emerald-600' : m.marginPct > 0 ? 'text-amber-500' : 'text-red-500'}`}>
-                                                                                {m.marginPct.toFixed(1)}%
-                                                                            </span>
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
-                                                            </td>
-                                                            <td className="px-6 py-3">
-                                                                <div className="flex items-center gap-2">
+                                                            <td className="px-6 py-3 text-right">
+                                                                <div className="flex items-center justify-end gap-2">
                                                                     <span className="font-mono font-bold text-slate-900">{pPerf?.real_vol || 0}</span>
                                                                     {pPerf && (
                                                                         <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: pPerf.status === 'success' ? '#10b981' : pPerf.status === 'danger' ? '#ef4444' : '#f59e0b' }} />
                                                                     )}
                                                                 </div>
+                                                            </td>
+                                                            <td className="px-6 py-3 text-right font-mono text-slate-500 font-medium">
+                                                                {planVol} un
+                                                            </td>
+                                                            <td className="px-6 py-2">
+                                                                <div className="relative flex items-center">
+                                                                    <input 
+                                                                        type="number"
+                                                                        value={targetMargin || ''}
+                                                                        onChange={(e) => onPriceChange(pi, wi, Number(e.target.value))}
+                                                                        className={`w-full font-mono text-slate-900 font-semibold bg-white border border-slate-200 hover:border-slate-300 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:opacity-50 disabled:bg-slate-50 transition-colors text-right`}
+                                                                    />
+                                                                    <span className="absolute right-2 text-[11px] font-bold text-slate-400 pointer-events-none">%</span>
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-6 py-2">
+                                                                {/* Pílulas de Preços Calculados por Marketplace */}
+                                                                <div className="flex items-center gap-1.5">
+                                                                    {calculatedPrices.map(m => (
+                                                                        <div key={m.id} className="flex items-center gap-1.5 bg-white border border-slate-200 shadow-sm px-2 py-1 rounded text-[10px]">
+                                                                            <span className="text-slate-500 font-medium">{m.name}</span>
+                                                                            <span className="font-mono font-bold text-slate-900">
+                                                                                {fmt.format(m.price)}
+                                                                            </span>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-6 py-2 text-center">
+                                                                <button
+                                                                    onClick={() => setSimulatingPeriod({
+                                                                        productIndex: pi,
+                                                                        periodIndex: wi,
+                                                                        productName: product.name,
+                                                                        sku: product.sku,
+                                                                        weekNumber: period.number,
+                                                                        volumeGoal: planVol,
+                                                                        currentMargin: targetMargin,
+                                                                        cost: product.cost,
+                                                                        taxCredit: product.taxCredit || 0
+                                                                    })}
+                                                                    className="p-1.5 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                                                                    title="Editar Margem / Ver Simulador"
+                                                                >
+                                                                    <Pencil className="w-3.5 h-3.5" />
+                                                                </button>
                                                             </td>
                                                         </tr>
                                                     )
@@ -267,6 +373,24 @@ export function LunetaTable({
                     )
                 })}
             </div>
+            {simulatingPeriod && (
+                <GoalMarginSimulator
+                    key={`${simulatingPeriod.sku}-${simulatingPeriod.weekNumber}-${simulatingPeriod.currentMargin}`}
+                    isOpen={!!simulatingPeriod}
+                    onOpenChange={(open) => !open && setSimulatingPeriod(null)}
+                    productName={simulatingPeriod.productName}
+                    sku={simulatingPeriod.sku}
+                    weekNumber={simulatingPeriod.weekNumber}
+                    volumeGoal={simulatingPeriod.volumeGoal}
+                    currentMargin={simulatingPeriod.currentMargin}
+                    cost={simulatingPeriod.cost}
+                    taxCredit={simulatingPeriod.taxCredit}
+                    onSave={(newMargin) => {
+                        onPriceChange(simulatingPeriod.productIndex, simulatingPeriod.periodIndex, newMargin)
+                        setSimulatingPeriod(null)
+                    }}
+                />
+            )}
         </div>
     )
 }

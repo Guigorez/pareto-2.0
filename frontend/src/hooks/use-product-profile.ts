@@ -11,6 +11,7 @@ export interface ProductGroup {
     allocation_rule: 'equal_split' | 'by_revenue' | 'by_orders' | 'by_units' | 'manual_weight'
     status: string
     notes?: string | null
+    shopee_product_id?: string | null
     created_at: string
     updated_at: string
 }
@@ -39,6 +40,7 @@ export interface ProductProfileCatalogItem {
     quantity: number
     reserved: number
     cost_price: number
+    shopee_product_id: string | null
     tax_credit: number
     product_group_id?: number | null
     product_group_name?: string | null
@@ -56,6 +58,21 @@ export interface ProductProfilePayload {
     tax_credit?: number | null
     is_hidden?: boolean | null
     cost_price?: number | null
+    shopee_product_id?: string | null
+}
+
+export type ProductProfileUpsert = {
+    display_name?: string | null
+    image_url?: string | null
+    weight_kg?: number | null
+    height_cm?: number | null
+    width_cm?: number | null
+    length_cm?: number | null
+    notes?: string | null
+    is_hidden?: boolean | null
+    tax_credit?: number | null
+    cost_price?: number | null
+    shopee_product_id?: string | null
 }
 
 export function useProductProfileCatalog(search?: string, includeHidden: boolean = true) {
@@ -136,6 +153,20 @@ export function useAddProductGroupItem() {
             queryClient.invalidateQueries({ queryKey: ['product-groups'] })
             queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
             queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+        },
+    })
+}
+
+export function useUpdateProductGroup() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async ({ groupId, payload }: { groupId: number; payload: Partial<ProductGroup> }) => {
+            const { data } = await api.patch<ProductGroup>(`/sales/ads/groups/${groupId}`, payload)
+            return data
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: ['product-groups'] })
         },
     })
 }

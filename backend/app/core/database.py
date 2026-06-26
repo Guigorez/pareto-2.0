@@ -262,6 +262,9 @@ async def init_db():
             await conn.execute(text(
                 "ALTER TABLE product_profiles ADD COLUMN IF NOT EXISTS cost_price DOUBLE PRECISION"
             ))
+            await conn.execute(text(
+                "ALTER TABLE product_profiles ADD COLUMN IF NOT EXISTS shopee_product_id VARCHAR(255)"
+            ))
             
             # PurchaseItemVariant columns
             await conn.execute(text(
@@ -309,6 +312,14 @@ async def init_db():
                 pass
             try:
                 await conn.execute(text("ALTER TABLE product_profiles ADD COLUMN cost_price DOUBLE PRECISION"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE product_profiles ADD COLUMN shopee_product_id VARCHAR(255)"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE ads_product_groups ADD COLUMN shopee_product_id VARCHAR(255)"))
             except Exception:
                 pass
             

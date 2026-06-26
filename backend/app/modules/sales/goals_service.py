@@ -200,6 +200,7 @@ class GoalsService:
         from app.modules.sales.period_utils import (
             get_period_number,
             get_periods_for_month,
+            get_period_dates,
         )
         
         # 1. Get the current month goal
@@ -241,16 +242,20 @@ class GoalsService:
         target_revenue = sum(p.get("target_revenue", 0) for p in goal_products.values())
         target_volume = sum(p.get("target_volume", 0) for p in goal_products.values())
             
-        # 2. Get real sales for the month
-        _, last_day = calendar.monthrange(year, month)
-        start_date = date(year, month, 1)
-        end_date = date(year, month, last_day)
-        
-        sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
-
-        
         # We need period evolution too
         month_periods = get_periods_for_month(year, month)
+        _, last_day = calendar.monthrange(year, month)
+        
+        if month_periods:
+            p_start, _ = get_period_dates(month_periods[0]["number"])
+            _, p_end = get_period_dates(month_periods[-1]["number"])
+            start_date = min(date(year, month, 1), p_start)
+            end_date = max(date(year, month, last_day), p_end)
+        else:
+            start_date = date(year, month, 1)
+            end_date = date(year, month, last_day)
+
+        sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
         # Initialize periods dict mapped by period number
         evolution_dict = {
             p["number"]: {
@@ -462,7 +467,7 @@ class GoalsService:
         import json
         
         from app.modules.sales.analytics_service import AnalyticsService
-        from app.modules.sales.period_utils import get_period_number
+        from app.modules.sales.period_utils import get_period_number, get_periods_for_month, get_period_dates
         from app.modules.inventory.models import Inventory
 
         goal = GoalsService.get_goal_by_period(session, year, month, company_id)
@@ -500,9 +505,18 @@ class GoalsService:
                 return name_to_cost[p_name.lower()]
             return 0.0
 
+        month_periods = get_periods_for_month(year, month)
         _, last_day = calendar.monthrange(year, month)
-        start_date = date(year, month, 1)
-        end_date = date(year, month, last_day)
+        
+        if month_periods:
+            p_start, _ = get_period_dates(month_periods[0]["number"])
+            _, p_end = get_period_dates(month_periods[-1]["number"])
+            start_date = min(date(year, month, 1), p_start)
+            end_date = max(date(year, month, last_day), p_end)
+        else:
+            start_date = date(year, month, 1)
+            end_date = date(year, month, last_day)
+
         sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
 
         # Structure: {(code, period): {"vol": 0, "rev": 0.0, "margin": 0.0}}

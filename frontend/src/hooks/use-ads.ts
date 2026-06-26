@@ -11,6 +11,10 @@ export interface AdSpendEntry {
     spent?: number | null
     orders_with_ads?: number | null
     total_orders?: number | null
+    impressions?: number | null
+    clicks?: number | null
+    revenue?: number | null
+    items_sold?: number | null
     marketplace?: string
     ads_category?: string
 }
@@ -46,6 +50,10 @@ export interface AdSpendDailyGrid {
     spent: number
     orders_with_ads: number
     total_orders: number
+    impressions: number
+    clicks: number
+    revenue: number
+    items_sold: number
     acos?: number
     tacos?: number
 }
@@ -61,6 +69,10 @@ export interface AdSpendWeeklyGrid {
     week_start_date: string
     weekly_budget: number
     weekly_spent: number
+    weekly_impressions: number
+    weekly_clicks: number
+    weekly_revenue: number
+    weekly_items_sold: number
     weekly_acos?: number
     weekly_tacos?: number
     total_orders_with_ads: number
@@ -78,6 +90,10 @@ export interface AdSpendWeeklyCreate {
     weekly_budget?: number
     orders_with_ads?: number
     total_orders?: number
+    impressions?: number
+    clicks?: number
+    revenue?: number
+    items_sold?: number
     ads_category?: string
 }
 

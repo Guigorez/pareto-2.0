@@ -165,6 +165,14 @@ class AdsService:
                     existing.orders_with_ads = entry.orders_with_ads
                 if entry.total_orders is not None:
                     existing.total_orders = entry.total_orders
+                if entry.impressions is not None:
+                    existing.impressions = entry.impressions
+                if entry.clicks is not None:
+                    existing.clicks = entry.clicks
+                if entry.revenue is not None:
+                    existing.revenue = entry.revenue
+                if entry.items_sold is not None:
+                    existing.items_sold = entry.items_sold
                 session.add(existing)
                 results.append(existing)
             else:
@@ -178,6 +186,10 @@ class AdsService:
                     spent=entry.spent if entry.spent is not None else 0.0,
                     orders_with_ads=entry.orders_with_ads if entry.orders_with_ads is not None else 0,
                     total_orders=entry.total_orders if entry.total_orders is not None else 0,
+                    impressions=entry.impressions if entry.impressions is not None else 0,
+                    clicks=entry.clicks if entry.clicks is not None else 0,
+                    revenue=entry.revenue if entry.revenue is not None else 0.0,
+                    items_sold=entry.items_sold if entry.items_sold is not None else 0,
                     marketplace=marketplace,
                     ads_category=entry.ads_category
                 )
@@ -700,20 +712,18 @@ class AdsService:
             clean_sku = record.product_sku.strip()
             effective_group_id = record.ads_group_id or sku_to_group_id.get(clean_sku)
             row_marketplace = AdsService._normalize_marketplace(record.marketplace) or AdsService._normalize_marketplace(record.channel) or "GLOBAL"
-            row_key = f"group:{effective_group_id}:{row_marketplace}" if effective_group_id else f"sku:{clean_sku}:{row_marketplace}"
+            row_key = f"sku:{clean_sku}:{row_marketplace}"
             if row_key not in grouped:
                 row_context = group_context.get(effective_group_id) if effective_group_id else None
-                member_skus = row_context.get("member_skus", []) if row_context else [clean_sku]
-                if not isinstance(member_skus, list) or not member_skus:
-                    member_skus = [clean_sku]
+                member_skus = [clean_sku]
                 grouped[row_key] = {
                     "ads_group_id": effective_group_id,
                     "group_code": row_context.get("code") if row_context else None,
-                    "product_sku": str((row_context.get("primary_sku") if row_context else clean_sku) or clean_sku).strip(),
+                    "product_sku": clean_sku,
                     "product_name": str((row_context.get("name") if row_context else "") or ""),
                     "marketplace": row_marketplace,
                     "ads_category": getattr(record, 'ads_category', 'DIARIO'),
-                    "member_skus": [str(sku).strip() for sku in member_skus if str(sku).strip()],
+                    "member_skus": member_skus,
                     "records": [],
                 }
             grouped[row_key]["records"].append(record)
@@ -825,18 +835,26 @@ class AdsService:
             total_ads_revenue = 0.0
             total_orders_with_ads = 0
             total_orders = 0
+            total_impressions = 0
+            total_clicks = 0
+            total_revenue_funnel = 0.0
+            total_items_sold = 0
 
-            merged_days = defaultdict(lambda: {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0})
+            merged_days = defaultdict(lambda: {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0})
             for r in day_records:
                 d_key = r.spend_date
                 merged_days[d_key]["budget"] += r.budget
                 merged_days[d_key]["spent"] += r.spent
                 merged_days[d_key]["orders_with_ads"] += r.orders_with_ads
                 merged_days[d_key]["total_orders"] += r.total_orders
+                merged_days[d_key]["impressions"] += r.impressions
+                merged_days[d_key]["clicks"] += r.clicks
+                merged_days[d_key]["revenue"] += r.revenue
+                merged_days[d_key]["items_sold"] += r.items_sold
 
             for i in range(7):
                 d = week_start + timedelta(days=i)
-                m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0})
+                m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0})
                 real_total = sum(real_sales_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
                 day_revenue = sum(revenue_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
                 day_ads_revenue = AdsService._estimate_ads_revenue(
@@ -853,6 +871,10 @@ class AdsService:
                     spent=m["spent"],
                     orders_with_ads=m["orders_with_ads"],
                     total_orders=real_total,
+                    impressions=m["impressions"],
+                    clicks=m["clicks"],
+                    revenue=m["revenue"],
+                    items_sold=m["items_sold"],
                     acos=round(day_acos, 1) if day_acos is not None else None,
                     tacos=round(day_tacos, 1) if day_tacos is not None else None,
                 )
@@ -863,6 +885,10 @@ class AdsService:
                 total_ads_revenue += day_ads_revenue
                 total_orders_with_ads += grid_day.orders_with_ads
                 total_orders += grid_day.total_orders
+                total_impressions += grid_day.impressions
+                total_clicks += grid_day.clicks
+                total_revenue_funnel += grid_day.revenue
+                total_items_sold += grid_day.items_sold
 
             weekly_acos = (total_spent / total_ads_revenue * 100) if total_ads_revenue > 0 else None
             weekly_tacos = (total_spent / total_revenue * 100) if total_revenue > 0 else None
@@ -878,6 +904,10 @@ class AdsService:
                 week_start_date=week_start,
                 weekly_budget=round(total_budget, 2),
                 weekly_spent=round(total_spent, 2),
+                weekly_impressions=total_impressions,
+                weekly_clicks=total_clicks,
+                weekly_revenue=round(total_revenue_funnel, 2),
+                weekly_items_sold=total_items_sold,
                 weekly_acos=round(weekly_acos, 1) if weekly_acos is not None else None,
                 weekly_tacos=round(weekly_tacos, 1) if weekly_tacos is not None else None,
                 total_orders_with_ads=total_orders_with_ads,

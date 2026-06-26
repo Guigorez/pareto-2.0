@@ -220,3 +220,39 @@ async def diag_erp_header(
         return df.to_dicts()
     finally:
         company_context.reset(token)
+
+
+@router.post("/guilhermina/daily-report")
+async def trigger_guilhermina_daily_report(
+    background_tasks: BackgroundTasks,
+    company_id: int = 1,
+    x_cron_secret: Optional[str] = Header(None),
+):
+    """
+    Executa a análise diária da Guilhermina e envia via Telegram.
+    Disparado pelo Render Cron Job às 09:00 AM (BRT).
+    Protegido por X-Cron-Secret header.
+    """
+    _require_cron_secret(x_cron_secret)
+
+    from datetime import date
+    from sqlmodel import Session
+    from app.core.database import engine
+    from app.modules.sales.ads_agent.telegram_dispatch import dispatch_guilhermina_report
+
+    async def run():
+        today = date.today()
+        with Session(engine) as db:
+            ok = await dispatch_guilhermina_report(db, today, company_id)
+            status = "sent" if ok else "failed"
+            print(f"[Guilhermina] Telegram dispatch {status} for {today} (company {company_id})")
+
+    background_tasks.add_task(run)
+
+    return {
+        "status": "accepted",
+        "message": "Guilhermina daily report started in background.",
+        "company_id": company_id,
+    }
+
+

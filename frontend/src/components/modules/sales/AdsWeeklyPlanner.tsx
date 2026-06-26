@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsUpDown, Loader2, Pencil, Search, Trash2, Store, Plus, X } from 'lucide-react'
+import ExcelJS from 'exceljs'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -15,10 +16,14 @@ import { useProductProfileCatalog } from '@/hooks/use-product-profile'
 import { DailyInputCell } from '@/components/modules/sales/DailyInputCell'
 import { ProductRow } from '@/components/modules/sales/ProductRow'
 import { DAYS_SHORT, MARKETPLACE_OPTIONS, type GroupedProductRow, formatCurrency, formatPct, formatOptionalPct, getAcosDisplay, getMonday, formatDate, getRowId, getProductGroupKey, getDailyKey, formatDateLabel, formatMarketplaceLabel } from './ads-utils'
+import api from '@/services/api'
+
+import { useQueryClient } from '@tanstack/react-query'
 
 const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 
 export function AdsWeeklyPlanner() {
+  const queryClient = useQueryClient()
   const [mounted, setMounted] = useState(false)
   const [currentMonday, setCurrentMonday] = useState(() => getMonday(new Date()))
   const [selectedProduct, setSelectedProduct] = useState('')
@@ -68,6 +73,7 @@ export function AdsWeeklyPlanner() {
   const [createGroupOpen, setCreateGroupOpen] = useState(false)
   const [nameCampaignOpen, setNameCampaignOpen] = useState(false)
   const [newGroupName, setNewGroupName] = useState('')
+  const [newGroupShopeeId, setNewGroupShopeeId] = useState('')
   const [newGroupSkus, setNewGroupSkus] = useState<string[]>([])
   const [newGroupIds, setNewGroupIds] = useState<number[]>([])
   const [activeTab, setActiveTab] = useState<string>('DIARIO')
@@ -225,7 +231,7 @@ export function AdsWeeklyPlanner() {
   const saveDailyField = useCallback(async (
         row: AdSpendWeeklyGrid,
         date: string,
-        field: 'budget' | 'spent' | 'orders_with_ads',
+        field: keyof AdSpendDailyGrid,
         value: number | null
     ) => {
         const payload: Record<string, any> = {
@@ -235,10 +241,6 @@ export function AdsWeeklyPlanner() {
             marketplace: row.marketplace ?? row.channel,
             ads_category: row.ads_category || 'DIARIO',
             spend_date: date,
-            budget: undefined,
-            spent: null,
-            orders_with_ads: null,
-            total_orders: null,
         }
         payload[field] = value
         await upsertDailyMutation.mutateAsync([payload as any])
@@ -321,12 +323,13 @@ export function AdsWeeklyPlanner() {
     if (!newGroupName.trim()) return toast.error('Digite um nome para a campanha')
     if (newGroupSkus.length === 0) return toast.error('Selecione pelo menos um SKU')
     try {
-      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split' })
+      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split', shopee_product_id: newGroupShopeeId.trim() || null })
       for (const sku of newGroupSkus) {
         await addGroupItemMutation.mutateAsync({ groupId: group.id, payload: { product_sku: sku, is_primary: sku === newGroupSkus[0] } })
       }
       setCreateGroupOpen(false)
       setNewGroupName('')
+      setNewGroupShopeeId('')
       setNewGroupSkus([])
       toast.success('Campanha criada com sucesso!')
       setNewPlan((prev) => ({ ...prev, ads_group_id: group.id, product_sku: '' }))
@@ -339,12 +342,13 @@ export function AdsWeeklyPlanner() {
     if (!newGroupName.trim()) return toast.error('Digite um nome para a campanha')
     if (newGroupSkus.length === 0) return toast.error('Selecione pelo menos um SKU')
     try {
-      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split' })
+      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split', shopee_product_id: newGroupShopeeId.trim() || null })
       for (const sku of newGroupSkus) {
         await addGroupItemMutation.mutateAsync({ groupId: group.id, payload: { product_sku: sku, is_primary: sku === newGroupSkus[0] } })
       }
       setNameCampaignOpen(false)
       setNewGroupName('')
+      setNewGroupShopeeId('')
       
       for (const sku of newGroupSkus) {
         await upsertWeeklyMutation.mutateAsync({
@@ -369,32 +373,142 @@ export function AdsWeeklyPlanner() {
   const handleSingleDelete = useCallback(async (row: AdSpendWeeklyGrid) => { if (!confirm(`Deseja excluir todo o planejamento da semana para ${(row.product_name || row.group_code || row.product_sku)} - ${formatMarketplaceLabel(row.marketplace ?? row.channel)}?`)) return; await deleteWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, week_start_date: weekStartStr }); toast.success('Planejamento removido') }, [deleteWeeklyMutation, weekStartStr])
   const handleBatchDelete = async () => { if (selectedForDelete.size === 0) return toast.error('Selecione pelo menos um marketplace para excluir'); if (!confirm(`Deseja excluir o planejamento de ${selectedForDelete.size} marketplace(s)?`)) return; for (const rowId of selectedForDelete) { const row = filteredGrid.find((item) => getRowId(item) === rowId); if (!row) continue; await deleteWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, week_start_date: weekStartStr }) } toast.success(`${selectedForDelete.size} planejamento(s) removido(s)`); setSelectedForDelete(new Set()); setIsDeleting(false) }
   const handleBatchSaveBudgets = async () => { const changed = Object.keys(localWeeklyBudgets); if (changed.length === 0) { setIsEditingMode(false); return } for (const rowId of changed) { const row = filteredGrid.find((item) => getRowId(item) === rowId); if (!row) continue; await upsertWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, marketplace: row.marketplace ?? row.channel, week_start_date: weekStartStr, weekly_budget: localWeeklyBudgets[rowId], orders_with_ads: 0, total_orders: 0 }) } toast.success('Orcamentos atualizados'); setLocalWeeklyBudgets({}); setIsEditingMode(false) }
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     const activeData = filteredGrid.filter(row => {
       const isCampanha = row.ads_category === 'CAMPANHA';
       if (activeTab === 'DIARIO') return !isCampanha;
       return String(row.ads_group_id) === activeTab;
     });
     if (activeData.length === 0) return toast.error('Nao ha dados para exportar')
+
     const weekLabel = `${currentMonday.toLocaleDateString('pt-BR')} - ${weekEnd.toLocaleDateString('pt-BR')}`
-    const sections = activeData.map((row) => {
-      const title = `${escapeHtml(row.product_name || row.product_sku)} - ${escapeHtml(formatMarketplaceLabel(row.marketplace ?? row.channel))}`
-      const skuLabel = row.member_skus.length > 1 ? row.member_skus.join(' / ') : row.product_sku
-      const dayRows = row.days.map((day, idx) => {
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Planejamento Semanal');
+
+    // Add Title
+    worksheet.mergeCells('A1:H1');
+    worksheet.getCell('A1').value = 'ADS - Planejamento semanal';
+    worksheet.getCell('A1').font = { size: 16, bold: true };
+    
+    worksheet.mergeCells('A2:H2');
+    worksheet.getCell('A2').value = `Semana: ${weekLabel}`;
+    worksheet.getCell('A2').font = { size: 10, color: { argb: 'FF475569' } };
+
+    // Totals Table
+    worksheet.addRow([]);
+    worksheet.mergeCells('A4:H4');
+    worksheet.getCell('A4').value = 'Resumo da semana';
+    worksheet.getCell('A4').font = { color: { argb: 'FFFFFFFF' }, bold: true };
+    worksheet.getCell('A4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    
+    const usage = weeklyTotals.budget > 0 ? (weeklyTotals.spent / weeklyTotals.budget) * 100 : 0;
+    const totalsRow = worksheet.addRow([
+      'Orcamento total', weeklyTotals.budget,
+      'Gasto total', weeklyTotals.spent,
+      'Uso medio', (usage / 100),
+      'ADS / Total / ACOS / TACOS', `${weeklyTotals.ordersWithAds} / ${weeklyTotals.totalOrders} | ${getAcosDisplay(weeklyTotals.acos, weeklyTotals.spent, weeklyTotals.ordersWithAds)} | ${getAcosDisplay(weeklyTotals.tacos, weeklyTotals.spent, weeklyTotals.totalOrders)}`
+    ]);
+    
+    totalsRow.font = { size: 10 };
+    [1,3,5,7].forEach(col => { totalsRow.getCell(col).font = { bold: true }; });
+    totalsRow.getCell(2).numFmt = '"R$" #,##0.00';
+    totalsRow.getCell(4).numFmt = '"R$" #,##0.00';
+    totalsRow.getCell(6).numFmt = '0.00%';
+
+    // Add a border to the totals block
+    ['A4','B4','C4','D4','E4','F4','G4','H4'].forEach(cell => {
+      worksheet.getCell(cell).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+    });
+    [1,2,3,4,5,6,7,8].forEach(col => {
+      totalsRow.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+    });
+
+    let currentRow = 6;
+
+    activeData.forEach(row => {
+      worksheet.addRow([]);
+      currentRow++;
+
+      const title = `${row.product_name || row.product_sku} - ${formatMarketplaceLabel(row.marketplace ?? row.channel)}`;
+      const skuLabel = row.member_skus.length > 1 ? row.member_skus.join(' / ') : row.product_sku;
+
+      worksheet.mergeCells(`A${currentRow}:H${currentRow}`);
+      worksheet.getCell(`A${currentRow}`).value = title;
+      worksheet.getCell(`A${currentRow}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      worksheet.getCell(`A${currentRow}`).font = { bold: true, size: 12 };
+      worksheet.getCell(`A${currentRow}`).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+      currentRow++;
+
+      const usage = row.weekly_budget > 0 ? (row.weekly_spent / row.weekly_budget) : 0;
+      const r1 = worksheet.addRow(['SKUs', skuLabel, 'Orcamento semana', row.weekly_budget, 'Gasto semana', row.weekly_spent, 'Uso', usage]);
+      r1.font = { size: 10 };
+      [1,3,5,7].forEach(col => { r1.getCell(col).font = { bold: true }; });
+      r1.getCell(4).numFmt = '"R$" #,##0.00';
+      r1.getCell(6).numFmt = '"R$" #,##0.00';
+      r1.getCell(8).numFmt = '0.00%';
+      [1,2,3,4,5,6,7,8].forEach(col => { r1.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} }; });
+      currentRow++;
+
+      const r2 = worksheet.addRow(['ADS semana', row.total_orders_with_ads, 'Total pedidos', row.total_orders, 'ACOS semana', getAcosDisplay(row.weekly_acos, row.weekly_spent, row.total_orders_with_ads), 'TACOS semana', getAcosDisplay(row.weekly_tacos, row.weekly_spent, row.total_orders)]);
+      r2.font = { size: 10 };
+      [1,3,5,7].forEach(col => { r2.getCell(col).font = { bold: true }; });
+      [1,2,3,4,5,6,7,8].forEach(col => { r2.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} }; });
+      currentRow++;
+
+      const headers = worksheet.addRow(['Dia', 'Orcamento', 'Gasto', 'ADS', 'Total', 'ACOS', 'TACOS', 'Status']);
+      headers.font = { bold: true, size: 10 };
+      headers.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      [1,2,3,4,5,6,7,8].forEach(col => { headers.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} }; });
+      currentRow++;
+
+      row.days.forEach((day, idx) => {
         const isForaDaMeta = (day.acos != null && day.acos > 7) || (day.tacos != null && day.tacos > 5) || (day.spent > 0 && day.orders_with_ads === 0);
         const statusLabel = isForaDaMeta ? 'Fora da Meta' : 'Dentro da Meta';
-        return `<tr><td style="border:1px solid #cbd5e1;padding:8px 10px;">${DAYS_SHORT[idx]} ${formatDateLabel(day.date)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(day.budget)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(day.spent)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${day.orders_with_ads}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${day.total_orders}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${getAcosDisplay(day.acos, day.spent, day.orders_with_ads)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${getAcosDisplay(day.tacos, day.spent, day.total_orders)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;${isForaDaMeta ? 'color:#ef4444;font-weight:bold;' : 'color:#10b981;font-weight:bold;'}">${statusLabel}</td></tr>`;
-      }).join('')
-      return `<table style="border-collapse:collapse;width:100%;margin-bottom:24px;font-family:sans-serif;font-size:12px;"><tr><th colspan="8" style="background:#f8fafc;font-size:16px;text-align:left;padding:12px 10px;border:1px solid #cbd5e1;">${title}</th></tr><tr><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>SKUs</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${escapeHtml(skuLabel)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Orcamento semana</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(row.weekly_budget)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Gasto semana</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(row.weekly_spent)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Uso</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatPct(row.weekly_budget > 0 ? (row.weekly_spent / row.weekly_budget) * 100 : 0)}</td></tr><tr><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>ADS semana</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${row.total_orders_with_ads}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Total pedidos</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${row.total_orders}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>ACOS semana</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${getAcosDisplay(row.weekly_acos, row.weekly_spent, row.total_orders_with_ads)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>TACOS semana</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${getAcosDisplay(row.weekly_tacos, row.weekly_spent, row.total_orders)}</td></tr><tr><th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Dia</th><th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Orcamento</th><th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Gasto</th><th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">ADS</th><th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Total</th><th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">ACOS</th><th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">TACOS</th><th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Status</th></tr>${dayRows}</table>`
-    }).join('')
-    const totalsTable = `<table style="border-collapse:collapse;width:100%;margin-top:12px;font-family:sans-serif;font-size:12px;"><tr><th colspan="8" style="background:#0f172a;color:#ffffff;font-size:15px;text-align:left;padding:12px 10px;border:1px solid #0f172a;">Resumo da semana</th></tr><tr><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Orcamento total</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(weeklyTotals.budget)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Gasto total</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(weeklyTotals.spent)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Uso medio</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatPct(weeklyTotals.budget > 0 ? (weeklyTotals.spent / weeklyTotals.budget) * 100 : 0)}</td><td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>ADS / Total / ACOS / TACOS</strong></td><td style="border:1px solid #cbd5e1;padding:8px 10px;">${weeklyTotals.ordersWithAds} / ${weeklyTotals.totalOrders} | ${getAcosDisplay(weeklyTotals.acos, weeklyTotals.spent, weeklyTotals.ordersWithAds)} | ${getAcosDisplay(weeklyTotals.tacos, weeklyTotals.spent, weeklyTotals.totalOrders)}</td></tr></table>`
-    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8" /><meta name="ProgId" content="Excel.Sheet" /><meta name="Generator" content="Pareto ADS" /></head><body><table style="border-collapse:collapse;width:100%;margin-bottom:20px;font-family:sans-serif;"><tr><td style="font-size:22px;font-weight:700;padding:8px 0;">ADS - Planejamento semanal</td></tr><tr><td style="font-size:12px;color:#475569;padding-bottom:8px;">Semana: ${weekLabel}</td></tr></table>${totalsTable}<div style="height:16px;"></div>${sections}</body></html>`
-    const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8;' })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url; link.download = `ads-semana-${weekStartStr}-marketplaces.xls`; document.body.appendChild(link); link.click(); document.body.removeChild(link); window.URL.revokeObjectURL(url)
-    toast.success('Planilha exportada')
+        
+        const dr = worksheet.addRow([
+          `${DAYS_SHORT[idx]} ${formatDateLabel(day.date)}`,
+          day.budget,
+          day.spent,
+          day.orders_with_ads,
+          day.total_orders,
+          getAcosDisplay(day.acos, day.spent, day.orders_with_ads),
+          getAcosDisplay(day.tacos, day.spent, day.total_orders),
+          statusLabel
+        ]);
+        
+        dr.font = { size: 10 };
+        dr.getCell(2).numFmt = '"R$" #,##0.00';
+        dr.getCell(3).numFmt = '"R$" #,##0.00';
+        
+        if (isForaDaMeta) {
+            dr.getCell(8).font = { bold: true, color: { argb: 'FFEF4444' } };
+        } else {
+            dr.getCell(8).font = { bold: true, color: { argb: 'FF10B981' } };
+        }
+
+        [1,2,3,4,5,6,7,8].forEach(col => { dr.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} }; });
+        currentRow++;
+      });
+    });
+
+    worksheet.columns.forEach((column) => {
+      column.width = 18;
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ads-semana-${weekStartStr}-marketplaces.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+    toast.success('Planilha exportada');
   }
+
 
   const renderExpandedDay = (row: AdSpendWeeklyGrid, day: AdSpendDailyGrid, idx: number) => {
     const isOverBudget = day.spent > (day.budget ?? 0)
@@ -478,6 +592,10 @@ export function AdsWeeklyPlanner() {
             <label className="text-xs font-bold uppercase text-slate-500">Nome para {newGroupSkus.length} SKU(s) selecionado(s)</label>
             <Input placeholder="Ex: Campanha Dia das Maes" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
           </div>
+          <div className="space-y-2">
+            <label className="text-xs font-bold uppercase text-slate-500">ID Produto Shopee (Opcional)</label>
+            <Input placeholder="Ex: 22598098387" value={newGroupShopeeId} onChange={(e) => setNewGroupShopeeId(e.target.value)} />
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setNameCampaignOpen(false)}>Cancelar</Button>
@@ -498,6 +616,10 @@ export function AdsWeeklyPlanner() {
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase text-slate-500">Nome da Campanha</label>
             <Input placeholder="Ex: Campanha Dia das Maes" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <label className="text-xs font-bold uppercase text-slate-500">ID Produto Shopee (Opcional)</label>
+            <Input placeholder="Ex: 22598098387" value={newGroupShopeeId} onChange={(e) => setNewGroupShopeeId(e.target.value)} />
           </div>
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase text-slate-500">SKUs da Campanha</label>
@@ -562,6 +684,28 @@ export function AdsWeeklyPlanner() {
         <div className="flex flex-wrap items-center gap-2">
           {filteredGrid.length > 0 && !isDeleting && !isEditingMode && (
               <>
+                  <input type="file" accept=".csv" className="hidden" id="shopee-csv-upload" onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      const formData = new FormData()
+                      formData.append('file', file)
+                      const toastId = toast.loading('Processando CSV...')
+                      try {
+                          const { data } = await api.post('/sales/ads/upload/shopee', formData, {
+                              headers: { 'Content-Type': 'multipart/form-data' }
+                          })
+                          toast.success(`${data.inserted_count} registros processados com sucesso!`, { id: toastId })
+                          if (data.unmapped_products?.length > 0) {
+                              toast.warning(`${data.unmapped_products.length} produtos não mapeados.`, { duration: 5000 })
+                          }
+                          queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+                          queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
+                      } catch (err: any) {
+                          toast.error(err.response?.data?.detail || 'Erro ao processar CSV', { id: toastId })
+                      }
+                      e.target.value = ''
+                  }} />
+                  <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => document.getElementById('shopee-csv-upload')?.click()}>Importar CSV Shopee</button>
                   <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={handleExportExcel}>Exportar Excel</button>
                   <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => setIsDeleting(true)}>Excluir</button>
               </>

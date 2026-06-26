@@ -3,7 +3,7 @@ from typing import List, Optional
 import json
 from collections import defaultdict
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File
 from sqlmodel import Session, select, and_
 
 from app.core.dependencies import get_tenant_db_sync
@@ -28,9 +28,22 @@ from app.modules.sales.ads_service import AdsService
 from app.modules.sales.ads_group_service import AdsGroupService
 from app.modules.sales.ads_snapshot_service import AdsSnapshotService
 from app.modules.sales.ads_safety_service import AdsSafetyService
+from app.modules.sales.ads_upload_service import AdsUploadService
 from app.modules.sales.models import SaleItem
 
 router = APIRouter(tags=["ADS / Marketing"])
+
+
+@router.post("/upload/shopee", summary="Upload Shopee Ads CSV")
+async def upload_shopee_csv(
+    request: Request,
+    file: UploadFile = File(...),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company_id
+    if not file.filename.endswith(".csv"):
+        raise HTTPException(400, "Arquivo deve ser um CSV.")
+    return await AdsUploadService.process_shopee_csv(session, company_id, file)
 
 
 def get_default_date_range(start: Optional[date] = None, end: Optional[date] = None):

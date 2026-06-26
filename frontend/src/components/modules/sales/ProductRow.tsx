@@ -6,8 +6,8 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { DailyInputCell } from '@/components/modules/sales/DailyInputCell'
-import type { AdSpendWeeklyGrid } from '@/hooks/use-ads'
+import { DailyMetricsPopover } from '@/components/modules/sales/DailyMetricsPopover'
+import type { AdSpendDailyGrid, AdSpendWeeklyGrid } from '@/hooks/use-ads'
 import type { ProductProfileCatalogItem } from '@/hooks/use-product-profile'
 
 import {
@@ -37,7 +37,7 @@ interface ProductRowProps {
   onSaveDailyField: (
     row: AdSpendWeeklyGrid,
     date: string,
-    field: 'budget' | 'spent' | 'orders_with_ads',
+    field: keyof AdSpendDailyGrid,
     value: number | null
   ) => void
 }
@@ -266,28 +266,26 @@ export const ProductRow = React.memo(function ProductRow({
                 <span className="text-slate-400">{formatDateLabel(day.date)}</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 mb-1.5">
-            <DailyInputCell
-                serverValue={day.budget}
-                type="budget"
-                label="Orç"
-                onCommit={(v) => onSaveDailyField(m, day.date, 'budget', v)}
-            />
-            <DailyInputCell
-                serverValue={day.spent}
-                type="spent"
-                label="Gasto"
-                isOverBudget={day.spent > (day.budget ?? 0)}
-                onCommit={(v) => onSaveDailyField(m, day.date, 'spent', v)}
-            />
-        </div>
-        <DailyInputCell
-            serverValue={day.orders_with_ads}
-            type="orders"
-            label="Ads (Peds)"
-            step="1"
-            onCommit={(v) => onSaveDailyField(m, day.date, 'orders_with_ads', v)}
-        />
+            <div className="flex flex-col gap-1.5 mt-2 mb-2">
+                <div className="flex justify-between items-center text-xs font-mono">
+                    <span className="text-[9px] text-slate-500 uppercase font-bold">Investimento:</span>
+                    <span className="font-bold text-slate-900">{formatCurrency(day.spent)}</span>
+                </div>
+                {m.ads_category === 'CAMPANHA' ? (
+                  <div className="flex justify-between items-center text-xs font-mono">
+                      <span className="text-[9px] text-slate-500 uppercase font-bold">Vendas (R$):</span>
+                      <span className="font-bold text-[#0070f3]">{formatCurrency(day.revenue)}</span>
+                  </div>
+                ) : (
+                  <div className="flex justify-between items-center text-xs font-mono">
+                      <span className="text-[9px] text-slate-500 uppercase font-bold">Ads (Peds):</span>
+                      <span className="font-bold text-slate-900">{day.orders_with_ads}</span>
+                  </div>
+                )}
+                <div className="mt-1 w-full flex">
+                    <DailyMetricsPopover row={m} day={day} saveDailyField={onSaveDailyField} />
+                </div>
+            </div>
 
             <div className="pt-2 mt-auto border-t border-slate-100 space-y-1">
                 <div className="flex justify-between items-center">

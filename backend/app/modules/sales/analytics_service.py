@@ -113,11 +113,13 @@ class AnalyticsService:
         if applied_rule:
             commission_percent = float(applied_rule.get("percent", 0.0))
             fixed_fee = float(applied_rule.get("fixedFee", 0.0))
+            pix_subsidy_percent = float(applied_rule.get("pixSubsidyPercent", 0.0))
         else:
             commission_percent = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0)))
             fixed_fee = 0.0
+            pix_subsidy_percent = 0.0
 
-        unit_commission = (unit_price * (commission_percent / 100)) + fixed_fee
+        unit_commission = (unit_price * (commission_percent / 100)) + fixed_fee + (unit_price * (pix_subsidy_percent / 100))
         return unit_commission * quantity
 
     @staticmethod

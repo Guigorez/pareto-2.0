@@ -4,7 +4,7 @@ import api from "@/services/api"
 import { Loader2, ChevronDown, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useMarketplaceConfigs, useFinancialConfigs } from "@/hooks/use-app-config"
-import { resolveMarketplaceCommission } from "@/lib/marketplace-rules"
+import { resolveMarketplaceCommission, type MarketplaceConfig } from "@/lib/marketplace-rules"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 
 interface ProductChannelBreakdownProps {
@@ -21,12 +21,19 @@ interface ChannelV1Props {
     toggleExpand: () => void
     productName?: string
     imageUrl?: string | null
-    marketplaceConfigs: Record<string, any>
+    marketplaceConfigs: Record<string, MarketplaceConfig>
     globalConfigs: { tax_percent: number, commission_percent: number, ads_percent: number, logistics_fixed_per_order: number, logistics_fixed_per_item: number, freight_percent: number, isLoading: boolean }
 }
 
 function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName, imageUrl, marketplaceConfigs, globalConfigs }: ChannelV1Props) {
-    const rawName = channel.channel.split(' ')[0].toUpperCase()
+    const rawNameRaw = channel.channel.split(' ')[0].toUpperCase()
+    const nameMap: Record<string, string> = {
+        'MERCADO': 'ML',
+        'MELI': 'ML',
+        'AMZN': 'AMAZON',
+        'SHOP': 'SHOPEE',
+    }
+    const rawName = nameMap[rawNameRaw] || rawNameRaw
     const mkpConfig = marketplaceConfigs[rawName] || {}
 
     const avgPrice = channel.items_sold > 0 ? channel.total_revenue / channel.items_sold : 0
@@ -320,7 +327,7 @@ export function ProductChannelBreakdown({ sku, productName, startDate, endDate }
         fetchData()
     }, [sku, startDate, endDate])
 
-    if (!sku || sku === "undefined") return <tr><td colSpan={7} className="py-8 text-center text-slate-400 text-sm font-bold uppercase tracking-widest">// SKU_NOT_FOUND</td></tr>
+    if (!sku || sku === "undefined") return <tr><td colSpan={7} className="py-8 text-center text-slate-400 text-sm font-bold uppercase tracking-widest">{"// SKU_NOT_FOUND"}</td></tr>
 
     if (loading) return (
         <tr>
@@ -333,9 +340,9 @@ export function ProductChannelBreakdown({ sku, productName, startDate, endDate }
         </tr>
     )
 
-    if (error) return <tr><td colSpan={7} className="py-8 text-center text-rose-500 text-sm font-black uppercase tracking-widest bg-slate-50/50 rounded-b-2xl">// ERROR_FETCHING_CHANNELS</td></tr>
+    if (error) return <tr><td colSpan={7} className="py-8 text-center text-rose-500 text-sm font-black uppercase tracking-widest bg-slate-50/50 rounded-b-2xl">{"// ERROR_FETCHING_CHANNELS"}</td></tr>
 
-    if (!data.length) return <tr><td colSpan={7} className="py-8 text-center text-slate-400 text-sm font-black uppercase tracking-widest bg-slate-50/50 rounded-b-2xl">// NO_CHANNELS_DATA</td></tr>
+    if (!data.length) return <tr><td colSpan={7} className="py-8 text-center text-slate-400 text-sm font-black uppercase tracking-widest bg-slate-50/50 rounded-b-2xl">{"// NO_CHANNELS_DATA"}</td></tr>
 
     const grandTotal = data.reduce((acc, curr) => acc + curr.total_revenue, 0)
 

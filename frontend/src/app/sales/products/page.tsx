@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -30,6 +31,7 @@ import {
     useProductGroups,
     useProductProfileCatalog,
     useToggleProductVisibility,
+    useUpdateProductGroup,
     useUpdateProductGroupItem,
     useUpsertProductProfile,
     type ProductProfileCatalogItem,
@@ -50,6 +52,7 @@ type ProductFormState = {
     notes: string
     tax_credit: string
     cost_price: string
+    target_net_margin: string
 }
 
 function toFormState(product?: ProductProfileCatalogItem | null): ProductFormState {
@@ -67,6 +70,7 @@ function toFormState(product?: ProductProfileCatalogItem | null): ProductFormSta
         notes: product?.notes ?? '',
         tax_credit: formatValue(product?.tax_credit),
         cost_price: formatValue(product?.cost_price),
+        target_net_margin: product?.target_net_margin?.toString() ?? '',
     }
 }
 
@@ -120,11 +124,13 @@ export default function ProductProfilePage() {
     const { data: catalog = [], isLoading, refetch: refetchCatalog } = useProductProfileCatalog(search, true)
     const { data: groups = [] } = useProductGroups()
     const { data: selectedGroupItems = [] } = useProductGroupItems(selectedGroupId)
+    const selectedGroup = groups.find((g) => g.id === selectedGroupId)
 
     const upsertProfileMutation = useUpsertProductProfile()
     const createGroupMutation = useCreateProductGroup()
     const addGroupItemMutation = useAddProductGroupItem()
     const updateGroupItemMutation = useUpdateProductGroupItem()
+    const updateGroupMutation = useUpdateProductGroup()
     const deleteGroupItemMutation = useDeleteProductGroupItem()
     const toggleVisibilityMutation = useToggleProductVisibility()
     const bulkToggleMutation = useBulkToggleVisibility()
@@ -193,6 +199,7 @@ export default function ProductProfilePage() {
                 notes: formState.notes || null,
                 tax_credit: formState.tax_credit ? Number(formState.tax_credit) : null,
                 cost_price: formState.cost_price ? Number(formState.cost_price) : null,
+                target_net_margin: formState.target_net_margin ? parseFloat(formState.target_net_margin) : null,
             },
         })
         toast.success('Perfil do produto atualizado')
@@ -453,6 +460,7 @@ export default function ProductProfilePage() {
                                     <div className="grid grid-cols-2 gap-x-8 gap-y-6">
                                         <VInput label="CMV (Custo de Venda)" value={formState.cost_price} onChange={(e) => setFormState(p => ({...p, cost_price: e.target.value}))} type="number" suffix="R$" placeholder="0" />
                                         <VInput label="Crédito de ICMS" value={formState.tax_credit} onChange={(e) => setFormState(p => ({...p, tax_credit: e.target.value}))} type="number" suffix="R$" placeholder="0" />
+                                        <VInput label="Margem Líquida Alvo (%)" value={formState.target_net_margin || ''} onChange={(e) => setFormState(p => ({...p, target_net_margin: e.target.value}))} type="number" step="0.1" />
                                     </div>
                                 </div>
 
@@ -643,10 +651,30 @@ export default function ProductProfilePage() {
                                     </div>
                                 </CardHeader>
                                 <CardContent className="p-0">
-                                    {selectedGroupId ? (
-                                        <div className="divide-y divide-slate-100">
-                                            {selectedGroupItems.map((item) => {
-                                                const product = catalog.find((catalogItem) => catalogItem.product_sku === item.product_sku)
+                                    {selectedGroupId && selectedGroup ? (
+                                        <div className="flex flex-col">
+                                            <div className="p-4 border-b border-slate-100 bg-slate-50/50">
+                                                <Label className="text-xs font-bold uppercase text-slate-500 mb-2 block">ID Produto Shopee (Ads)</Label>
+                                                <div className="flex gap-2">
+                                                    <Input
+                                                        key={`shopee-id-${selectedGroupId}`}
+                                                        placeholder="Ex: 22598098387"
+                                                        defaultValue={selectedGroup.shopee_product_id || ''}
+                                                        onBlur={(e) => {
+                                                            if (e.target.value !== (selectedGroup.shopee_product_id || '')) {
+                                                                updateGroupMutation.mutate({
+                                                                    groupId: selectedGroupId,
+                                                                    payload: { shopee_product_id: e.target.value || null }
+                                                                })
+                                                            }
+                                                        }}
+                                                        className="h-8 max-w-[200px]"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <div className="divide-y divide-slate-100">
+                                                {selectedGroupItems.map((item) => {
+                                                    const product = catalog.find((catalogItem) => catalogItem.product_sku === item.product_sku)
                                                 return (
                                                     <div key={item.id} className="flex flex-col justify-between gap-3 px-6 py-4">
                                                         <div className="min-w-0">
@@ -677,6 +705,7 @@ export default function ProductProfilePage() {
                                                 </div>
                                             )}
                                         </div>
+                                    </div>
                                     ) : (
                                         <div className="px-6 py-10 text-center text-sm text-slate-500">
                                             Selecione ou crie um grupo comercial.

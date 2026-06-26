@@ -100,6 +100,7 @@ class ProductProfile(SQLModel, table=True):
     is_hidden: bool = Field(default=False)
     tax_credit: float = Field(default=0.0)
     cost_price: Optional[float] = Field(default=None)
+    shopee_product_id: Optional[str] = Field(default=None)
 
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

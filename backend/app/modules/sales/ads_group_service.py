@@ -74,6 +74,7 @@ class AdsGroupService:
             allocation_rule=payload.allocation_rule,
             status=payload.status,
             notes=payload.notes,
+            shopee_product_id=payload.shopee_product_id.strip() if getattr(payload, 'shopee_product_id', None) else None,
         )
         session.add(group)
         session.commit()
@@ -96,6 +97,9 @@ class AdsGroupService:
             group.status = payload.status
         if payload.notes is not None:
             group.notes = payload.notes
+        if "shopee_product_id" in payload.model_fields_set:
+            val = payload.shopee_product_id
+            group.shopee_product_id = val.strip() if val else None
         group.updated_at = datetime.utcnow()
 
         session.add(group)

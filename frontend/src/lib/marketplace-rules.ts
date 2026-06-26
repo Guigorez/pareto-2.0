@@ -92,7 +92,7 @@ export function resolveMarketplaceCommission(
   const appliedRule = findMarketplaceCommissionRule(price, marketplaceConfig?.commissionRules)
   const commissionPercent = appliedRule?.percent ?? marketplaceConfig?.commission ?? fallbackCommissionPercent
   const fixedFee = appliedRule?.fixedFee ?? 0
-  const pixSubsidyPercent = 0 // Disabled for sales page calculations
+  const pixSubsidyPercent = appliedRule?.pixSubsidyPercent ?? 0
 
   const commissionAmount = price * (commissionPercent / 100) + fixedFee
   const pixSubsidyAmount = price * (pixSubsidyPercent / 100)
