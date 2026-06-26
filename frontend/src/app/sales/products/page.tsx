@@ -657,19 +657,29 @@ export default function ProductProfilePage() {
                                                 <Label className="text-xs font-bold uppercase text-slate-500 mb-2 block">ID Produto Shopee (Ads)</Label>
                                                 <div className="flex gap-2">
                                                     <Input
+                                                        id={`shopee-id-${selectedGroupId}`}
                                                         key={`shopee-id-${selectedGroupId}`}
                                                         placeholder="Ex: 22598098387"
                                                         defaultValue={selectedGroup.shopee_product_id || ''}
-                                                        onBlur={(e) => {
-                                                            if (e.target.value !== (selectedGroup.shopee_product_id || '')) {
-                                                                updateGroupMutation.mutate({
-                                                                    groupId: selectedGroupId,
-                                                                    payload: { shopee_product_id: e.target.value || null }
-                                                                })
-                                                            }
-                                                        }}
                                                         className="h-8 max-w-[200px]"
                                                     />
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
+                                                        className="h-8"
+                                                        onClick={() => {
+                                                            const val = (document.getElementById(`shopee-id-${selectedGroupId}`) as HTMLInputElement)?.value
+                                                            updateGroupMutation.mutate({
+                                                                groupId: selectedGroupId,
+                                                                payload: { shopee_product_id: val || null }
+                                                            }, {
+                                                                onSuccess: () => toast.success('ID salvo!')
+                                                            })
+                                                        }}
+                                                        disabled={updateGroupMutation.isPending}
+                                                    >
+                                                        Salvar
+                                                    </Button>
                                                 </div>
                                             </div>
                                             <div className="divide-y divide-slate-100">

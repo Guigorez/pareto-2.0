@@ -162,7 +162,7 @@ export function useUpdateProductGroup() {
 
     return useMutation({
         mutationFn: async ({ groupId, payload }: { groupId: number; payload: Partial<ProductGroup> }) => {
-            const { data } = await api.patch<ProductGroup>(`/sales/ads/groups/${groupId}`, payload)
+            const { data } = await api.patch<ProductGroup>(`/ads/groups/${groupId}`, payload)
             return data
         },
         onSuccess: (data) => {
