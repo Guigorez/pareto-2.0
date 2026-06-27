@@ -691,7 +691,7 @@ export function AdsWeeklyPlanner() {
                       formData.append('file', file)
                       const toastId = toast.loading('Processando CSV...')
                       try {
-                          const { data } = await api.post('/sales/ads/upload/shopee', formData, {
+                          const { data } = await api.post('/ads/upload/shopee', formData, {
                               headers: { 'Content-Type': 'multipart/form-data' }
                           })
                           toast.success(`${data.inserted_count} registros processados com sucesso!`, { id: toastId })
