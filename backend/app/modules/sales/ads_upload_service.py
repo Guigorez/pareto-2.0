@@ -2,6 +2,7 @@ import csv
 import io
 import datetime
 from typing import List, Dict, Any, Tuple
+import unicodedata
 from sqlalchemy.orm import Session
 from fastapi import UploadFile, HTTPException
 
@@ -12,17 +13,40 @@ from app.modules.sales.ads_service import AdsService
 
 class AdsUploadService:
     @staticmethod
+    def _normalize_label(value: str) -> str:
+        normalized = unicodedata.normalize("NFKD", value or "")
+        normalized = "".join(c for c in normalized if not unicodedata.combining(c))
+        return normalized.strip().lower()
+
+    @staticmethod
+    def _decode_csv(content: bytes) -> str:
+        for encoding in ("utf-8-sig", "utf-8", "cp1252", "latin1"):
+            try:
+                return content.decode(encoding)
+            except UnicodeDecodeError:
+                continue
+        return content.decode("latin1", errors="replace")
+
+    @staticmethod
+    def _build_reader(text: str):
+        sample = text[:8192]
+        candidate_delimiters = [",", ";", "|", "\t"]
+        sample_lines = [line for line in sample.splitlines() if line.strip()][:20]
+        delimiter_scores = {
+            delimiter: sum(line.count(delimiter) for line in sample_lines)
+            for delimiter in candidate_delimiters
+        }
+        best_delimiter = max(delimiter_scores, key=delimiter_scores.get, default=",")
+        delimiter = best_delimiter if delimiter_scores.get(best_delimiter, 0) > 0 else ","
+        return csv.reader(io.StringIO(text), delimiter=delimiter)
+
+    @staticmethod
     async def process_shopee_csv(
         session: Session, company_id: int, file: UploadFile
     ) -> Dict[str, Any]:
         content = await file.read()
-        try:
-            # Try utf-8 first, fallback to latin1 (common for CSVs in Brazil)
-            text = content.decode("utf-8")
-        except UnicodeDecodeError:
-            text = content.decode("latin1")
-
-        reader = csv.reader(io.StringIO(text))
+        text = AdsUploadService._decode_csv(content)
+        reader = AdsUploadService._build_reader(text)
         
         # We need to find the header row, which starts with '#' or 'Nome do Anúncio'
         header_row = None
@@ -32,13 +56,17 @@ class AdsUploadService:
         for row in reader:
             if not row:
                 continue
+            first_col = row[0].strip().lstrip("\ufeff")
+            first_col_norm = AdsUploadService._normalize_label(first_col)
             
             # Find the period
-            if row[0] == "Período" and len(row) > 1:
+            if first_col_norm == "periodo" and len(row) > 1:
                 period_str = row[1].strip()
 
-            if row[0] == "#" and "ID do produto" in row:
-                header_row = row
+            if first_col == "#" and any(
+                AdsUploadService._normalize_label(col) == "id do produto" for col in row
+            ):
+                header_row = [col.strip().lstrip("\ufeff") for col in row]
                 break
                 
         if not header_row:
