@@ -48,25 +48,39 @@ class AdsUploadService:
         text = AdsUploadService._decode_csv(content)
         reader = AdsUploadService._build_reader(text)
         
-        # We need to find the header row, which starts with '#' or 'Nome do Anúncio'
+        # We need to find the real table header after metadata lines.
         header_row = None
         period_str = None
         rows_data = []
 
+        required_header_tokens = {
+            "nome do anuncio",
+            "id do produto",
+        }
+
         for row in reader:
             if not row:
                 continue
-            first_col = row[0].strip().lstrip("\ufeff")
-            first_col_norm = AdsUploadService._normalize_label(first_col)
-            
-            # Find the period
-            if first_col_norm == "periodo" and len(row) > 1:
-                period_str = row[1].strip()
 
-            if first_col == "#" and any(
-                AdsUploadService._normalize_label(col) == "id do produto" for col in row
-            ):
-                header_row = [col.strip().lstrip("\ufeff") for col in row]
+            cleaned_row = [col.strip().lstrip("\ufeff") for col in row if col is not None]
+            if not cleaned_row:
+                continue
+
+            first_col_norm = AdsUploadService._normalize_label(cleaned_row[0])
+            
+            # Find the period from metadata block
+            if first_col_norm == "periodo" and len(cleaned_row) > 1:
+                period_str = cleaned_row[1].strip()
+
+            normalized_cols = {
+                AdsUploadService._normalize_label(col)
+                for col in cleaned_row
+                if col.strip()
+            }
+
+            # Robust header detection: do not rely on first column being exactly '#'
+            if required_header_tokens.issubset(normalized_cols):
+                header_row = cleaned_row
                 break
                 
         if not header_row:
@@ -74,9 +88,12 @@ class AdsUploadService:
         
         # Read the actual data rows
         for row in reader:
-            if not row or not row[0].strip():
+            if not row:
                 continue
-            rows_data.append(dict(zip(header_row, row)))
+            cleaned = [c.strip() if isinstance(c, str) else c for c in row]
+            if not cleaned or not str(cleaned[0]).strip():
+                continue
+            rows_data.append(dict(zip(header_row, cleaned)))
 
         # Extract target_date from period. Format is usually "25/06/2026 - 25/06/2026"
         target_date = datetime.date.today()
