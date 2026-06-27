@@ -43,7 +43,7 @@ export function SecondaryHeader() {
     const HeaderContainer = ({ children, className }: { children: React.ReactNode, className?: string }) => (
         <div className={cn(
             "fixed top-14 right-0 z-20 h-11 border-b border-slate-100 bg-white/80 backdrop-blur-md px-6 transition-all duration-300 left-4 flex items-center justify-between",
-            isCollapsed ? "md:left-20" : "md:left-[264px]",
+            isCollapsed ? "md:left-20" : "md:left-[228px]",
             className
         )}>
             {children}
@@ -147,7 +147,7 @@ export function SecondaryHeader() {
         return (
             <div className={cn(
                 "fixed top-14 right-0 z-20 h-px border-b border-slate-100 bg-white/80 backdrop-blur-md transition-all duration-300 left-4",
-                isCollapsed ? "md:left-20" : "md:left-[264px]"
+                isCollapsed ? "md:left-20" : "md:left-[228px]"
             )} />
         )
     }

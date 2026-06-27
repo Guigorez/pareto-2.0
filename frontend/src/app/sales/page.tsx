@@ -239,52 +239,52 @@ export default function SalesPage() {
     const avgTicket = kpis?.average_ticket || (kpis?.total_orders > 0 ? kpis.total_revenue / kpis.total_orders : 0)
 
     return (
-        <div id="dashboard-content" className="text-slate-900 animate-in fade-in duration-700 space-y-6 p-2 bg-white rounded-xl">
+        <div id="dashboard-content" className="text-slate-900 animate-in fade-in duration-700 space-y-6 md:p-2 bg-white rounded-xl min-w-0 w-full mx-auto">
             
 
-            {/* 2. Core KPIs (5 Columns for the exact requested metrics) */}
-            <div className="grid grid-cols-2 md:grid-cols-5 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
-                <div className="p-6 border-r border-b md:border-b-0 border-slate-200 bg-white">
-                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">Faturamento</p>
-                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-emerald-600">
+            {/* 2. Core KPIs (Swipeable on mobile, 5 Columns on desktop) */}
+            <div className="flex overflow-x-auto snap-x snap-mandatory md:grid md:grid-cols-5 divide-x divide-slate-200 border border-slate-200 rounded-xl bg-white shadow-sm custom-scrollbar min-w-0 w-full">
+                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
+                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Faturamento</p>
+                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-emerald-600 leading-tight">
                         {formatCurrency(kpis?.total_revenue || 0)}
                     </p>
                 </div>
-                <div className="p-6 border-r border-b md:border-b-0 border-slate-200 bg-white">
-                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">Ticket Médio</p>
-                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-slate-900">
+                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
+                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Ticket Médio</p>
+                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-slate-900 leading-tight">
                         {formatCurrency(avgTicket)}
                     </p>
                 </div>
-                <div className="p-6 border-r border-b md:border-b-0 border-slate-200 bg-white">
-                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">Pedidos</p>
-                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-slate-900">
-                        {formatNumber(kpis?.total_orders || 0)} <span className="text-slate-400 text-base font-normal">UN</span>
+                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
+                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Pedidos</p>
+                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-slate-900 leading-tight">
+                        {formatNumber(kpis?.total_orders || 0)} <span className="text-slate-400 text-[9px] md:text-base font-normal">UN</span>
                     </p>
                 </div>
-                <div className="p-6 border-r border-slate-200 bg-white">
-                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">Margem Líquida</p>
-                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-amber-600">
+                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
+                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Margem Líquida</p>
+                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-amber-600 leading-tight">
                         {kpis?.gross_margin_percent?.toFixed(2) || '0.00'}%
                     </p>
                 </div>
-                <div className="p-6 bg-white">
-                    <p className="text-slate-500 text-[10px] font-mono uppercase mb-2">ACOS / TACOS</p>
-                    <p className="text-3xl font-bold tabular-nums tracking-tighter text-blue-600">
-                        {adsDashboard?.acos?.toFixed(1) || '0.0'} <span className="text-slate-300 text-xl font-light">/</span> {adsDashboard?.tacos?.toFixed(1) || '0.0'}
+                <div className="snap-start min-w-[75px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
+                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">ACOS / TACOS</p>
+                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-blue-600 leading-tight">
+                        {adsDashboard?.acos?.toFixed(1) || '0.0'} <span className="text-slate-300 text-[9px] md:text-xl font-light">/</span> {adsDashboard?.tacos?.toFixed(1) || '0.0'}
                     </p>
                 </div>
             </div>
 
             {/* 3. Middle Section: Chart + (Channels & Cities) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
+            <div className="grid grid-cols-5 lg:grid-cols-3 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden min-w-0 w-full">
                 
                 {/* Chart (2/3 width) */}
-                <div className="lg:col-span-2 p-6 border-r border-b lg:border-b-0 border-slate-200 bg-slate-50/50">
-                    <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-[10px] font-mono text-slate-500 uppercase tracking-widest">Tendência de Receita</h3>
+                <div className="col-span-3 lg:col-span-2 p-1.5 md:p-6 border-r border-slate-200 bg-slate-50/50 min-w-0 w-full">
+                    <div className="flex items-center justify-between mb-2 md:mb-4">
+                        <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 uppercase tracking-widest">Tendência de Receita</h3>
                     </div>
-                    <div className="h-[150px] w-full">
+                    <div className="h-[120px] md:h-[150px] w-full">
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={revenueSeries} margin={{ top: 0, left: 0, right: 0, bottom: 0 }}>
                                 <defs>
@@ -304,33 +304,33 @@ export default function SalesPage() {
                 </div>
 
                 {/* Meta Info (1/3 width): Split into two stacked blocks */}
-                <div className="flex flex-col bg-white">
-                    <div className="p-6 border-b border-slate-200 flex-1 flex flex-col justify-center">
-                        <h3 className="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-4">Canais Principais</h3>
-                        <div className="space-y-3">
+                <div className="col-span-2 lg:col-span-1 flex flex-col bg-white min-w-0">
+                    <div className="p-1.5 md:p-6 border-b border-slate-200 flex-1 flex flex-col justify-center min-w-0">
+                        <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-1 md:mb-4 truncate">Canais Principais</h3>
+                        <div className="space-y-1 md:space-y-3">
                             {(channel_performance || []).slice(0, 3).map((c: any) => {
                                 const share = ((c.revenue / (kpis?.total_revenue || 1)) * 100).toFixed(1)
                                 return (
-                                    <div key={c.channel_name} className="flex items-center justify-between">
-                                        <span className="text-xs font-bold text-slate-800 uppercase truncate">{c.channel_name}</span>
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-16 h-1 bg-slate-100 rounded-full overflow-hidden">
+                                    <div key={c.channel_name} className="flex items-center justify-between gap-1 md:gap-0">
+                                        <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 uppercase truncate flex-1 min-w-0">{c.channel_name}</span>
+                                        <div className="flex items-center gap-1 md:gap-3 justify-end shrink-0">
+                                            <div className="w-8 md:w-16 h-1 bg-slate-100 rounded-full overflow-hidden shrink-0">
                                                 <div className="h-full bg-slate-800" style={{ width: `${share}%` }} />
                                             </div>
-                                            <span className="text-[10px] font-mono text-slate-500 tabular-nums w-8 text-right">{share}%</span>
+                                            <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 tabular-nums w-5 md:w-8 text-right shrink-0">{share}%</span>
                                         </div>
                                     </div>
                                 )
                             })}
                         </div>
                     </div>
-                    <div className="p-6 flex-1 flex flex-col justify-center">
-                        <h3 className="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-4">Top Cidades</h3>
-                        <div className="space-y-3">
+                    <div className="p-1.5 md:p-6 flex-1 flex flex-col justify-center min-w-0">
+                        <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-1 md:mb-4 truncate">Top Cidades</h3>
+                        <div className="space-y-1 md:space-y-3">
                             {(city_performance || []).slice(0, 3).map((city) => (
-                                <div key={city.city_name} className="flex items-center justify-between">
-                                    <span className="text-xs font-bold text-slate-800 uppercase truncate pr-2">{city.city_name}</span>
-                                    <span className="text-[10px] font-mono text-slate-500 tabular-nums">R$ {(city.revenue / 1000).toFixed(1)}k</span>
+                                <div key={city.city_name} className="flex items-center justify-between gap-1 md:gap-0">
+                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{city.city_name}</span>
+                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 tabular-nums shrink-0">R$ {(city.revenue / 1000).toFixed(1)}k</span>
                                 </div>
                             ))}
                         </div>
@@ -339,38 +339,18 @@ export default function SalesPage() {
             </div>
 
             {/* 4. The Wide Table (Bottom) */}
-            <div className="border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white">
-                    <h3 className="text-[10px] font-mono text-slate-500 uppercase tracking-widest">Top Produtos</h3>
+            <div className="border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden min-w-0 w-full">
+                <div className="px-2 py-1.5 md:px-6 md:py-4 border-b border-slate-200 flex flex-row items-center justify-between gap-2 md:gap-4 bg-white">
+                    <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 uppercase tracking-widest whitespace-nowrap">Top Produtos</h3>
                     
-                    {/* Interactive Filters */}
-                    <div className="flex items-center gap-3">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <button className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-1.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider hover:bg-slate-50 transition-colors">
-                                    <Camera className="w-3 h-3" />
-                                    <span>Export</span>
-                                </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start" className="w-48 font-mono text-xs shadow-xl border-slate-200">
-                                <DropdownMenuItem onClick={handleExportImage} className="cursor-pointer flex items-center gap-2 py-2">
-                                    <ImageIcon className="w-4 h-4 text-blue-500" />
-                                    <span>Salvar Imagem (PNG)</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={handleExportExcel} className="cursor-pointer flex items-center gap-2 py-2">
-                                    <Download className="w-4 h-4 text-emerald-500" />
-                                    <span>Baixar Planilha (Excel)</span>
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-
-                        <div className="flex bg-slate-100 border border-slate-200 rounded-md p-0.5 items-center">
+                    <div className="flex-none">
+                        <div className="flex flex-row bg-slate-100 border border-slate-200 rounded-md p-0.5 items-center gap-0">
                             {(['hoje', 'ontem', 'mes'] as const).map((f) => (
                                 <button
                                     key={f}
                                     onClick={() => setDateFilter(f)}
                                     className={cn(
-                                        "px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all",
+                                        "px-1.5 py-1 md:px-4 md:py-1.5 rounded text-[7px] md:text-[10px] font-mono uppercase tracking-wider transition-all whitespace-nowrap",
                                         dateFilter === f ? "bg-white text-slate-900 shadow-sm font-semibold" : "text-slate-500 hover:text-slate-800"
                                     )}
                                 >
@@ -382,11 +362,11 @@ export default function SalesPage() {
                                 <PopoverTrigger asChild>
                                     <button
                                         className={cn(
-                                            "px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center gap-1.5",
+                                            "px-1.5 py-1 md:px-4 md:py-1.5 rounded text-[7px] md:text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1 md:gap-1.5 whitespace-nowrap",
                                             dateFilter === 'data' ? "bg-white text-slate-900 shadow-sm font-semibold" : "text-slate-500 hover:text-slate-800"
                                         )}
                                     >
-                                        <CalendarIcon className="w-3 h-3 opacity-60" />
+                                        <CalendarIcon className="w-2.5 h-2.5 md:w-3 md:h-3 opacity-60" />
                                         <span>{customRangeLabel}</span>
                                     </button>
                                 </PopoverTrigger>
@@ -414,14 +394,14 @@ export default function SalesPage() {
                 <div className="w-full overflow-x-auto">
                     <table className="w-full text-left border-collapse font-sans">
                         <thead>
-                            <tr className="border-b border-slate-200 text-[10px] text-slate-500 bg-slate-50 uppercase font-mono tracking-widest">
-                                <th className="px-6 py-3 font-normal w-10">#</th>
-                                <th className="px-4 py-3 font-normal">Produto / SKU</th>
-                                <th className="px-4 py-3 font-normal text-right">Faturamento</th>
-                                <th className="px-4 py-3 font-normal text-right">Volume</th>
-                                <th className="px-4 py-3 font-normal text-right">Acos</th>
-                                <th className="px-4 py-3 font-normal text-right">Tacos</th>
-                                <th className="px-4 py-3 font-normal text-right">Margem</th>
+                            <tr className="border-b border-slate-200 text-[8px] md:text-[10px] text-slate-500 bg-slate-50 uppercase font-mono tracking-tighter md:tracking-widest">
+                                <th className="hidden md:table-cell px-6 py-3 font-normal w-10">#</th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal">Produto</th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Faturam.</th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Vol.</th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Acos</th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Tacos</th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Margem</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -433,16 +413,16 @@ export default function SalesPage() {
                                             onClick={() => setExpandedSku(isExpanded ? null : p.product_sku)}
                                             className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors cursor-pointer"
                                         >
-                                            <td className="px-6 py-3.5 text-[10px] font-mono text-slate-400">{String(i+1).padStart(2,'0')}</td>
-                                            <td className="px-4 py-3.5">
-                                                <p className="text-sm font-bold text-slate-800 truncate max-w-[200px] md:max-w-[400px]">{p.product_name}</p>
-                                                <p className="text-[10px] font-mono text-slate-400 mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
+                                            <td className="hidden md:table-cell px-6 py-3.5 text-[10px] font-mono text-slate-400">{String(i+1).padStart(2,'0')}</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5">
+                                                <p className="text-[9px] md:text-sm font-bold text-slate-800 line-clamp-2 md:line-clamp-1 max-w-[90px] min-w-[70px] md:min-w-0 md:max-w-[400px] md:truncate leading-tight">{p.product_name}</p>
+                                                <p className="text-[7px] md:text-[10px] font-mono text-slate-400 mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
                                             </td>
-                                            <td className="px-4 py-3.5 text-right text-sm font-mono font-bold text-slate-900 tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
-                                            <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{formatNumber(p.orders_count)}</td>
-                                            <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
-                                            <td className="px-4 py-3.5 text-right text-sm font-mono text-slate-600 tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
-                                            <td className="px-4 py-3.5 text-right text-sm font-mono tabular-nums">
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono font-bold text-slate-900 tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 tabular-nums">{formatNumber(p.orders_count)}</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono tabular-nums">
                                                 <span className={(p.margin_percent || 0) >= 15 ? 'text-emerald-600 font-medium' : 'text-amber-600 font-medium'}>{(p.margin_percent || 0).toFixed(1)}%</span>
                                             </td>
                                         </tr>

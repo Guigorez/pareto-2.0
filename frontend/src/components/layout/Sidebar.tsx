@@ -36,7 +36,9 @@ import {
   ChevronDown,
   MoreHorizontal,
   Bell,
-  Boxes
+  Boxes,
+  PanelLeftOpen,
+  PanelLeftClose
 } from "lucide-react";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useUserContext } from "@/context/UserContext";
@@ -135,7 +137,7 @@ const navGroups = IS_BETA
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { isCollapsed } = useSidebar();
+  const { isCollapsed, toggleSidebar } = useSidebar();
   const { currentUser, logout } = useUserContext();
   const { open: openCommandPalette } = useCommandPalette();
 
@@ -212,11 +214,11 @@ export function Sidebar() {
     return (
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden border-r border-slate-100 bg-white transition-all duration-300 md:flex",
-          isCollapsed ? "w-20" : "w-[264px]"
+          "fixed inset-y-0 left-0 z-40 hidden border-r border-white/[0.08] bg-[#000000] transition-all duration-300 md:flex",
+          isCollapsed ? "w-20" : "w-[228px]"
         )}
       >
-        <div className="flex w-full flex-col bg-white" />
+        <div className="flex w-full flex-col bg-[#000000]" />
       </aside>
     );
   }
@@ -225,7 +227,7 @@ export function Sidebar() {
     <aside
       className={cn(
         "fixed inset-y-0 left-0 z-40 hidden border-r border-slate-100 bg-white transition-all duration-300 md:flex",
-        isCollapsed ? "w-20" : "w-[264px]"
+        isCollapsed ? "w-20" : "w-[228px]"
       )}
     >
       <div className="flex w-full flex-col bg-white">
@@ -233,36 +235,48 @@ export function Sidebar() {
         {/* Top Section: Company Switcher & Search */}
         <div className={cn("px-4 pt-4 flex flex-col gap-3", isCollapsed && "px-3")}>
           
-          {/* Company Switcher (Topmost) */}
-          <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
-            <SelectTrigger
-              hideChevron
-              className={cn(
-                "h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-left transition-all hover:bg-slate-50 focus:ring-0",
-                isCollapsed && "h-11 justify-center px-0 [&>span]:hidden [&>svg]:hidden border-none"
-              )}
-            >
-              <div className="flex items-center justify-between w-full">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {!isCollapsed && (
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="truncate text-sm font-semibold text-slate-900 tracking-tight">
-                        {activeCompany ? activeCompany.trading_name || activeCompany.name : "Pareto"}
-                      </span>
-                      <Badge variant="secondary" className="h-4 px-1 text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border-none">
-                        {activeCompany?.slug === "pareto" ? "Admin" : activeCompany?.slug || "Pro"}
-                      </Badge>
+          {/* Header Row: Company Switcher & Toggle */}
+          {isCollapsed ? (
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={toggleSidebar}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
+                  >
+                    <PanelLeftOpen className="h-[13px] w-[13px]" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right" className="rounded-lg border-slate-100 bg-slate-900 text-white font-medium text-xs shadow-vercel">
+                  Expandir menu
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            <div className="flex items-center justify-between gap-2 w-full">
+              <div className="flex-1 min-w-0">
+                <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
+                  <SelectTrigger
+                    hideChevron
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-left transition-all hover:bg-slate-50 focus:ring-0"
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="truncate text-sm font-semibold text-slate-900 tracking-tight">
+                          {activeCompany ? activeCompany.trading_name || activeCompany.name : "Pareto"}
+                        </span>
+                        <Badge variant="secondary" className="h-4 px-1 text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border-none">
+                          {activeCompany?.slug === "pareto" ? "Admin" : activeCompany?.slug || "Pro"}
+                        </Badge>
+                      </div>
+                      <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0 ml-1" />
                     </div>
-                  )}
-                </div>
-                {!isCollapsed && <ChevronDown className="h-3.5 w-3.5 text-slate-400" />}
-              </div>
-            </SelectTrigger>
+                  </SelectTrigger>
 
             <SelectContent
               position="popper"
               sideOffset={8}
-              className="w-[15rem] rounded-xl border-slate-100 bg-white p-1.5"
+              className="w-[15rem] rounded-xl border-slate-100 bg-white p-1.5 shadow-vercel"
             >
               <div className="px-2 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                 Suas Organizações
@@ -287,17 +301,35 @@ export function Sidebar() {
               ))}
             </SelectContent>
           </Select>
+              </div>
+              <TooltipProvider delayDuration={0}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      onClick={toggleSidebar}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
+                    >
+                      <PanelLeftClose className="h-[13px] w-[13px]" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="rounded-lg border-slate-100 bg-slate-900 text-white font-medium text-xs shadow-vercel">
+                    Recolher menu
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
+          )}
 
           {/* Search Trigger (Below Switcher) */}
           <button
             onClick={openCommandPalette}
             className={cn(
               "group flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 text-left transition-all hover:bg-slate-50",
-              isCollapsed && "justify-center px-0 border-none bg-transparent hover:bg-slate-50"
+              isCollapsed && "w-9 justify-center px-0 border-none bg-transparent hover:bg-slate-50"
             )}
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-600" />
+            <div className={cn("flex items-center gap-2 min-w-0", isCollapsed && "gap-0")}>
+              <Search className={cn("h-3.5 w-3.5 text-slate-400 group-hover:text-slate-600", isCollapsed && "h-[13px] w-[13px]")} />
               {!isCollapsed && (
                 <span className="truncate text-sm font-medium text-slate-400 group-hover:text-slate-600">
                   Pesquisar...
@@ -314,7 +346,7 @@ export function Sidebar() {
         </div>
 
         {/* Navigation */}
-        <div className={cn("mt-2 flex-1 overflow-y-auto px-4 pb-4", isCollapsed && "px-3 mt-4")}>
+        <div className={cn("mt-2 flex-1 overflow-y-auto custom-scrollbar px-4 pb-4", isCollapsed && "px-3 mt-4")}>
           <nav className="space-y-6">
             {navGroups.map((group, index) => (
               <div key={index} className="space-y-1.5">
@@ -349,7 +381,7 @@ export function Sidebar() {
                   type="button"
                   className={cn(
                     "flex items-center gap-3 rounded-lg transition-colors hover:bg-slate-50 min-w-0 flex-1",
-                    isCollapsed && "justify-center"
+                    isCollapsed && "h-9 w-9 justify-center flex-none"
                   )}
                 >
                   <Avatar className="h-6 w-6 border border-slate-100 shrink-0">
@@ -437,7 +469,7 @@ function NavItem({
             href={item.href}
             className={cn(
               "group flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all duration-200 border",
-              isCollapsed && "justify-center px-0",
+              isCollapsed && "h-9 w-9 justify-center p-0",
               isActive
                 ? "bg-slate-100 text-slate-900 border-slate-200/50"
                 : "text-slate-500 hover:text-slate-900 hover:bg-slate-50/50 border-transparent"

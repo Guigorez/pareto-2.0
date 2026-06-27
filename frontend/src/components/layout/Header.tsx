@@ -6,6 +6,7 @@ import { useSidebar } from "@/providers/SidebarProvider"
 import { useUserContext } from "@/context/UserContext"
 import { cn } from "@/lib/utils"
 import { useCommandPalette } from "@/providers/CommandPaletteProvider"
+import { PanelLeftOpen } from "lucide-react"
 
 const breadcrumbConfig = [
     { match: (pathname: string) => pathname === "/" || pathname === "/home", section: "Home", page: "Visao geral" },
@@ -61,18 +62,16 @@ export function Header() {
         <header
             className={cn(
                 "fixed top-0 right-0 z-30 flex h-14 items-center justify-between bg-white/80 backdrop-blur-md px-6 transition-all duration-300 left-4",
-                isCollapsed ? "md:left-20" : "md:left-[264px]"
+                isCollapsed ? "md:left-20" : "md:left-[228px]"
             )}
         >
             <div className="flex min-w-0 items-center gap-4">
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 px-2 rounded-md text-slate-500 hover:bg-slate-50 md:hidden font-bold text-[10px] uppercase tracking-wider"
+                <button
+                    className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0 md:hidden"
                     onClick={() => setMobileOpen(true)}
                 >
-                    Menu
-                </Button>
+                    <PanelLeftOpen className="h-[13px] w-[13px]" />
+                </button>
 
 
 

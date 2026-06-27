@@ -48,7 +48,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     const hasSecondaryHeader = isPurchases || isSales;
 
     return (
-        <div className="flex min-h-screen bg-background">
+        <div className="flex min-h-screen bg-background w-full max-w-[100vw] overflow-x-hidden">
             <Sidebar />
             <MobileSidebar />
             
@@ -56,15 +56,15 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
                 className={cn(
                     "pointer-events-none fixed z-20 hidden w-px bg-slate-100 md:block",
                     "top-20",
-                    isCollapsed ? "left-[80px]" : "left-[264px]",
+                    isCollapsed ? "left-[80px]" : "left-[228px]",
                     "bottom-0"
                 )}
                 aria-hidden="true"
             />
             <div className={cn(
-                "flex-1 flex flex-col transition-all duration-300 min-h-screen",
-                isCollapsed ? "md:ml-20" : "md:ml-[264px]",
-                hasSecondaryHeader ? "pt-[104px]" : "pt-14"
+                "flex-1 flex flex-col transition-all duration-300 min-h-screen min-w-0",
+                isCollapsed ? "md:ml-20" : "md:ml-[228px]",
+                hasSecondaryHeader ? "pt-[72px] md:pt-[104px]" : "pt-14"
             )}>
                 <Header />
 
