@@ -40,7 +40,7 @@ async def upload_shopee_csv(
     file: UploadFile = File(...),
     session: Session = Depends(get_tenant_db_sync),
 ):
-    company_id = request.state.company_id
+    company_id = request.state.company["id"]
     if not file.filename.endswith(".csv"):
         raise HTTPException(400, "Arquivo deve ser um CSV.")
     return await AdsUploadService.process_shopee_csv(session, company_id, file)
