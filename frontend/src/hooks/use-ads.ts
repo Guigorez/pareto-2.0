@@ -15,6 +15,7 @@ export interface AdSpendEntry {
     clicks?: number | null
     revenue?: number | null
     items_sold?: number | null
+    add_to_cart?: number | null
     marketplace?: string
     ads_category?: string
 }
@@ -54,6 +55,7 @@ export interface AdSpendDailyGrid {
     clicks: number
     revenue: number
     items_sold: number
+    add_to_cart: number
     acos?: number
     tacos?: number
 }

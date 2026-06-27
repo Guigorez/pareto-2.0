@@ -138,16 +138,15 @@ export function SmartDistributeButton({ operation, containers, containerType, on
     return (
         <>
             <Button
-                variant="outline"
                 size="sm"
                 onClick={() => setIsConfirmOpen(true)}
                 disabled={loading}
-                className="h-9 border-amber-200 text-amber-700 hover:bg-amber-50 gap-2"
+                className="h-8 bg-slate-900 text-white hover:bg-slate-800 gap-2 font-bold text-[11px] tracking-wide rounded-lg transition-all px-4"
             >
                 {loading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
                 ) : (
-                    <Zap className="w-3.5 h-3.5" />
+                    <Zap className="w-3.5 h-3.5 text-white" />
                 )}
                 Distribuir Produtos
             </Button>

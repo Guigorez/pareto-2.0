@@ -91,21 +91,19 @@ export function OperationKPIs({ operation }: Props) {
     ];
 
     return (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-sm flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
             {kpis.map((kpi) => (
                 <div
                     key={kpi.label}
-                    className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm hover:shadow-md transition-shadow"
+                    className="flex-1 p-5 hover:bg-slate-50/50 transition-colors flex flex-col justify-between gap-3"
                 >
-                    <div className="flex items-center gap-3 mb-3">
-                        <div className={`w-9 h-9 rounded-xl ${kpi.bg} flex items-center justify-center`}>
-                            <kpi.icon className={`w-4 h-4 ${kpi.color}`} />
-                        </div>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="flex items-center gap-2">
+                        <kpi.icon className={`w-3.5 h-3.5 ${kpi.color} opacity-70`} />
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                             {kpi.label}
                         </span>
                     </div>
-                    <div className="text-2xl font-bold text-slate-800 tracking-tight">
+                    <div className="text-xl font-mono font-bold text-slate-800 tracking-tight tabular-nums">
                         {kpi.value}
                     </div>
                 </div>

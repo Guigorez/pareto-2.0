@@ -27,6 +27,12 @@ interface ProductInsight {
   produto: string
   leitura: string
   acao_sugerida: string
+  metricas?: {
+    acos?: string | number
+    tacos?: string | number
+    ctr?: string | number
+    margem?: string | number
+  }
 }
 
 interface GuilherminaReport {
@@ -40,31 +46,43 @@ interface GuilherminaReport {
 const STATUS_CONFIG = {
   Critico: {
     label: 'Crítico',
-    badge: 'bg-rose-100 text-rose-700',
-    barColor: 'bg-rose-500',
-    iconBg: 'bg-rose-100 text-rose-600',
-    icon: <AlertTriangle className="h-4 w-4" />,
+    badge: 'bg-rose-100 text-rose-700 border-rose-200',
+    barColor: 'bg-gradient-to-r from-rose-50 to-white',
+    borderColor: 'border-rose-200',
+    iconBg: 'bg-rose-100 border-rose-200',
+    iconColor: 'text-rose-600',
+    textColor: 'text-rose-700',
+    icon: <AlertTriangle className="h-7 w-7 text-rose-600" />,
   },
   Atencao: {
     label: 'Atenção',
-    badge: 'bg-amber-100 text-amber-700',
-    barColor: 'bg-amber-500',
-    iconBg: 'bg-amber-100 text-amber-600',
-    icon: <TrendingDown className="h-4 w-4" />,
+    badge: 'bg-amber-100 text-amber-700 border-amber-200',
+    barColor: 'bg-gradient-to-r from-amber-50 to-white',
+    borderColor: 'border-amber-200',
+    iconBg: 'bg-amber-100 border-amber-200',
+    iconColor: 'text-amber-600',
+    textColor: 'text-amber-700',
+    icon: <TrendingDown className="h-7 w-7 text-amber-600" />,
   },
   Positivo: {
     label: 'Positivo',
-    badge: 'bg-emerald-100 text-emerald-700',
-    barColor: 'bg-emerald-500',
-    iconBg: 'bg-emerald-100 text-emerald-600',
-    icon: <TrendingUp className="h-4 w-4" />,
+    badge: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+    barColor: 'bg-gradient-to-r from-emerald-50 to-white',
+    borderColor: 'border-emerald-200',
+    iconBg: 'bg-emerald-100 border-emerald-200',
+    iconColor: 'text-emerald-600',
+    textColor: 'text-emerald-700',
+    icon: <TrendingUp className="h-7 w-7 text-emerald-600" />,
   },
   Neutro: {
     label: 'Neutro',
-    badge: 'bg-slate-100 text-slate-600',
-    barColor: 'bg-slate-400',
-    iconBg: 'bg-slate-100 text-slate-500',
-    icon: <Minus className="h-4 w-4" />,
+    badge: 'bg-slate-100 text-slate-600 border-slate-200',
+    barColor: 'bg-gradient-to-r from-slate-50 to-white',
+    borderColor: 'border-slate-200',
+    iconBg: 'bg-slate-100 border-slate-200',
+    iconColor: 'text-slate-500',
+    textColor: 'text-slate-700',
+    icon: <Minus className="h-7 w-7 text-slate-500" />,
   },
 }
 
@@ -102,8 +120,8 @@ export function GuilherminaInsights() {
       }
 
       setReport(parsed)
-    } catch (err: any) {
-      setError(err.message || 'Falha na comunicação com a Guilhermina.')
+    } catch (err) {
+      setError((err as Error).message || 'Falha na comunicação com a Guilhermina.')
     } finally {
       setLoading(false)
     }
@@ -112,237 +130,227 @@ export function GuilherminaInsights() {
   const statusConfig = report ? (STATUS_CONFIG[report.status_conta] ?? STATUS_CONFIG.Neutro) : null
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 font-sans animate-in fade-in duration-700">
+      
       {/* ── HEADER ── */}
-      <div className="flex items-start justify-between bg-slate-900 rounded-2xl p-6 text-white shadow-lg overflow-hidden relative">
-        <div className="absolute top-0 right-0 opacity-[0.07] pointer-events-none translate-x-1/4 -translate-y-1/4">
-          <Bot size={260} />
+      <div className="flex flex-col md:flex-row items-center justify-between bg-white border border-slate-200 px-5 py-4 rounded-xl shadow-sm gap-4">
+        <div className="flex items-center gap-3">
+           <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center">
+             <Bot className="w-5 h-5 text-emerald-600" />
+           </div>
+           <div>
+             <h2 className="text-slate-900 font-bold text-lg tracking-tight">Guilhermina.AI</h2>
+             <span className="text-slate-500 text-[10px] uppercase tracking-wider">Analista de Tráfego</span>
+           </div>
         </div>
-
-        {/* Left: identity */}
-        <div className="relative z-10 max-w-2xl">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="bg-emerald-500/20 p-2 rounded-lg border border-emerald-500/30">
-              <Bot className="h-6 w-6 text-emerald-400" />
-            </div>
-            <h2 className="text-2xl font-black tracking-tight text-slate-50">Guilhermina Megatron</h2>
-            <Badge
-              variant="outline"
-              className="text-emerald-400 border-emerald-400/50 uppercase tracking-widest text-[10px] font-bold"
-            >
-              Analista de Tráfego Pago
-            </Badge>
-          </div>
-          <p className="text-slate-400 text-sm leading-relaxed">
-            Implacável. Fria. Orientada a resultado. Cruzamento de ACOS, TACOS e ROAS por produto — sem emoção, só corte ou escala.
-          </p>
-        </div>
-
-        {/* Right: date picker + run button */}
-        <div className="relative z-10 flex flex-col items-end gap-3">
-          {/* Date Picker */}
-          <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                disabled={loading}
-                className="bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white font-mono text-sm gap-2 min-w-[170px] justify-start"
-              >
-                <CalendarIcon className="h-4 w-4 text-slate-400 shrink-0" />
-                {format(selectedDate, "dd 'de' MMMM", { locale: ptBR })}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="end">
-              <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={(d) => {
-                  if (d) {
-                    setSelectedDate(d)
-                    setCalendarOpen(false)
-                  }
-                }}
-                disabled={{ after: new Date() }}
-                initialFocus
-                locale={ptBR}
-              />
-            </PopoverContent>
-          </Popover>
-
-          <div className="flex items-center gap-2 w-full mt-1">
-            {/* Run Button */}
+        
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+          {/* Date Picker (Inline Custom) */}
+          <div className="relative">
             <Button
-              onClick={runAnalysis}
-              disabled={loading}
-              className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-4 py-2 rounded-xl gap-2 shadow-md disabled:opacity-60 transition-all text-sm"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Analisando
-                </>
-              ) : (
-                <>
-                  <Zap className="h-4 w-4" />
-                  Rodar Análise
-                </>
-              )}
-            </Button>
-
-            {/* Telegram Button */}
-            <Button
-              onClick={async () => {
-                const toastId = toast.loading('Enviando para o Telegram...')
-                try {
-                  const yyyy = selectedDate.getFullYear()
-                  const mm = String(selectedDate.getMonth() + 1).padStart(2, '0')
-                  const dd = String(selectedDate.getDate()).padStart(2, '0')
-                  const targetDate = `${yyyy}-${mm}-${dd}`
-                  await api.post('/sales/ads_agent/dispatch', null, { params: { target_date: targetDate } })
-                  toast.success('Relatório enviado para o Telegram!', { id: toastId })
-                } catch (err: any) {
-                  toast.error(err.response?.data?.detail || 'Erro ao enviar para o Telegram.', { id: toastId })
-                }
-              }}
-              disabled={loading}
               variant="outline"
-              className="bg-[#229ED9] hover:bg-[#1CA0DE] border-transparent text-white font-bold px-3 py-2 rounded-xl shadow-md disabled:opacity-60 transition-all flex-shrink-0"
-              title="Enviar para o Telegram"
+              onClick={() => setCalendarOpen(!calendarOpen)}
+              disabled={loading}
+              className="w-full sm:w-auto bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-mono text-sm gap-2"
             >
-              <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.19-.08-.05-.19-.02-.27 0l-3.21 2.02c-.55.35-1.05.52-1.52.51-.52-.01-1.52-.29-2.26-.54-.61-.21-1.09-.32-1.05-.67.02-.18.27-.37.75-.58 2.93-1.27 4.88-2.11 5.86-2.52 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.11.1.08.13.19.14.28-.01.07.01.21 0 .25z"/>
-              </svg>
+              <CalendarIcon className="h-4 w-4 shrink-0" />
+              {format(selectedDate, "dd 'de' MMM", { locale: ptBR })}
             </Button>
+            
+            {calendarOpen && (
+              <>
+                <div 
+                  className="fixed inset-0 z-40" 
+                  onClick={() => setCalendarOpen(false)}
+                />
+                <div className="absolute right-0 top-full mt-2 z-50 bg-white rounded-md border shadow-md animate-in fade-in zoom-in-95 duration-200">
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={(d) => {
+                      if (d) {
+                        setSelectedDate(d)
+                        setCalendarOpen(false)
+                      }
+                    }}
+                    disabled={{ after: new Date() }}
+                    initialFocus
+                    locale={ptBR}
+                  />
+                </div>
+              </>
+            )}
           </div>
+
+          {/* Run Button */}
+          <Button
+            onClick={runAnalysis}
+            disabled={loading}
+            className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-lg gap-2 shadow-sm transition-all"
+          >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Zap className="h-4 w-4" />
+            )}
+            Executar Análise
+          </Button>
+
+          {/* Telegram Button */}
+          <Button
+            onClick={async () => {
+              const toastId = toast.loading('Enviando para o Telegram...')
+              try {
+                const yyyy = selectedDate.getFullYear()
+                const mm = String(selectedDate.getMonth() + 1).padStart(2, '0')
+                const dd = String(selectedDate.getDate()).padStart(2, '0')
+                const targetDate = `${yyyy}-${mm}-${dd}`
+                await api.post('/sales/ads_agent/dispatch', null, { params: { target_date: targetDate } })
+                toast.success('Relatório enviado para o Telegram!', { id: toastId })
+              } catch (err) {
+                const axiosError = err as { response?: { data?: { detail?: string } } }
+                toast.error(axiosError.response?.data?.detail || 'Erro ao enviar para o Telegram.', { id: toastId })
+              }
+            }}
+            disabled={loading}
+            variant="outline"
+            className="bg-[#229ED9] hover:bg-[#1CA0DE] border-transparent text-white px-3 py-2 rounded-lg shadow-sm disabled:opacity-60 transition-all flex-shrink-0"
+            title="Enviar para o Telegram"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.19-.08-.05-.19-.02-.27 0l-3.21 2.02c-.55.35-1.05.52-1.52.51-.52-.01-1.52-.29-2.26-.54-.61-.21-1.09-.32-1.05-.67.02-.18.27-.37.75-.58 2.93-1.27 4.88-2.11 5.86-2.52 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.11.1.08.13.19.14.28-.01.07.01.21 0 .25z"/>
+            </svg>
+          </Button>
         </div>
       </div>
 
       {/* ── ERROR ── */}
       {error && (
         <div className="bg-rose-50 border border-rose-200 rounded-xl px-5 py-4 text-rose-700 text-sm font-medium flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <AlertTriangle className="h-5 w-5 shrink-0" />
           {error}
         </div>
       )}
 
       {/* ── LOADING SKELETON ── */}
       {loading && (
-        <div className="space-y-4">
-          <Card className="overflow-hidden border-slate-200">
-            <div className="h-1.5 w-full bg-slate-200 animate-pulse" />
-            <CardContent className="p-5 space-y-3">
-              <div className="h-3 bg-slate-100 rounded animate-pulse w-1/4" />
-              <div className="h-3 bg-slate-100 rounded animate-pulse w-full" />
-              <div className="h-3 bg-slate-100 rounded animate-pulse w-5/6" />
-            </CardContent>
-          </Card>
-          <Card className="overflow-hidden border-slate-200">
-            <div className="h-1.5 w-full bg-slate-200 animate-pulse" />
-            <CardContent className="p-0">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="flex gap-4 px-5 py-4 border-b border-slate-50 last:border-0">
-                  <div className="h-3 bg-slate-100 rounded animate-pulse w-[160px] shrink-0" />
-                  <div className="h-3 bg-slate-100 rounded animate-pulse flex-1" />
-                  <div className="h-3 bg-slate-100 rounded animate-pulse w-[240px] shrink-0" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="col-span-1 md:col-span-3 bg-white border border-slate-200 rounded-2xl p-6 h-[100px] flex items-center shadow-sm">
+             <div className="w-14 h-14 bg-slate-100 rounded-full animate-pulse mr-4" />
+             <div className="space-y-2 flex-1">
+               <div className="h-4 bg-slate-100 rounded animate-pulse w-[150px]" />
+               <div className="h-3 bg-slate-100 rounded animate-pulse w-full max-w-[500px]" />
+             </div>
+          </div>
+          {[1, 2, 3].map(i => (
+             <div key={i} className="col-span-1 bg-white border border-slate-200 rounded-2xl p-6 h-[250px] shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="h-4 bg-slate-100 rounded animate-pulse w-[80%] mb-4" />
+                  <div className="flex gap-2 mb-6">
+                     <div className="h-6 w-16 bg-slate-100 rounded animate-pulse" />
+                     <div className="h-6 w-16 bg-slate-100 rounded animate-pulse" />
+                  </div>
                 </div>
-              ))}
-            </CardContent>
-          </Card>
+                <div className="space-y-3">
+                   <div className="h-2.5 bg-slate-100 rounded animate-pulse w-full" />
+                   <div className="h-2.5 bg-slate-100 rounded animate-pulse w-[90%]" />
+                </div>
+             </div>
+          ))}
         </div>
       )}
 
-      {/* ── REPORT ── */}
+      {/* ── REPORT GRID (Bento Box B) ── */}
       {report && statusConfig && (
-        <div className="space-y-5">
-          {/* Global Status Card */}
-          <Card className="overflow-hidden border-slate-200 shadow-sm">
-            <div className={cn('h-1.5 w-full', statusConfig.barColor)} />
-            <CardContent className="p-5 flex items-start gap-4">
-              <div className={cn('mt-0.5 flex items-center justify-center rounded-lg p-2 shrink-0', statusConfig.iconBg)}>
-                {statusConfig.icon}
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                    Status Geral da Conta
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          
+          {/* Banner Horizontal Status (col-span-full) */}
+          <div className={cn(
+            "col-span-1 md:col-span-3 border rounded-2xl p-6 flex flex-col sm:flex-row items-center gap-6 shadow-sm transition-all",
+            statusConfig.barColor,
+            statusConfig.borderColor
+          )}>
+             <div className={cn(
+               "w-14 h-14 rounded-full flex items-center justify-center shrink-0 border shadow-sm",
+               statusConfig.iconBg
+             )}>
+               {statusConfig.icon}
+             </div>
+             <div className="text-center sm:text-left">
+               <div className="flex flex-col sm:flex-row items-center gap-3 mb-1">
+                 <h3 className={cn("text-lg font-bold tracking-tight", statusConfig.textColor)}>
+                   {STATUS_CONFIG[report.status_conta]?.label || 'Análise Concluída'}
+                 </h3>
+                 <span className={cn(
+                   "text-[10px] px-2 py-0.5 rounded-full border font-bold uppercase",
+                   statusConfig.badge
+                 )}>
+                   ALERTA DE SISTEMA
+                 </span>
+               </div>
+               <p className="text-slate-700 text-sm leading-relaxed max-w-4xl">
+                 {report.analise_global}
+               </p>
+             </div>
+          </div>
+
+          {/* Produtos Grid */}
+          {report.analise_individual.map((item, idx) => (
+            <div key={idx} className="col-span-1 bg-white border border-slate-200 rounded-2xl p-6 hover:-translate-y-1 transition-transform flex flex-col justify-between h-full shadow-sm">
+              <div>
+                <div className="flex justify-between items-start mb-4 gap-4">
+                   <h4 className="text-slate-900 text-[14px] font-semibold leading-snug">{item.produto}</h4>
+                   <div className="bg-emerald-50 w-6 h-6 rounded-full flex items-center justify-center shrink-0 border border-emerald-100">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                   </div>
+                </div>
+
+                {/* Badges de Metricas Compactas Inline */}
+                <div className="flex flex-wrap gap-2 mb-6">
+                  <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
+                    <span className="text-slate-400 mr-1.5">ACOS</span>
+                    {item.metricas?.acos ?? '-'}
                   </span>
-                  <Badge className={cn('uppercase tracking-widest text-[10px] font-bold', statusConfig.badge)}>
-                    {statusConfig.label}
-                  </Badge>
-                  <span className="text-[10px] text-slate-400 font-mono ml-auto">
-                    {format(selectedDate, "dd/MM/yyyy")}
+                  <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
+                    <span className="text-slate-400 mr-1.5">TACOS</span>
+                    {item.metricas?.tacos ?? '-'}
+                  </span>
+                  <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
+                    <span className="text-slate-400 mr-1.5">CTR</span>
+                    {item.metricas?.ctr ?? '-'}
+                  </span>
+                  <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
+                    <span className="text-slate-400 mr-1.5">MRG</span>
+                    {item.metricas?.margem ?? '-'}
                   </span>
                 </div>
-                <p className="text-sm text-slate-700 leading-relaxed">{report.analise_global}</p>
+                
+                <div className="space-y-4">
+                   <div>
+                     <span className="text-slate-400 text-[9px] font-bold uppercase tracking-wider block mb-1.5">Leitura do Dia</span>
+                     <p className="text-slate-600 text-[13px] leading-relaxed line-clamp-3">{item.leitura}</p>
+                   </div>
+                   <div className="bg-emerald-50/50 border border-emerald-100/50 p-3 rounded-xl">
+                     <span className="text-emerald-700/60 text-[9px] font-bold uppercase tracking-wider block mb-1.5">Ação Sugerida</span>
+                     <p className="text-emerald-800 text-[13px] leading-relaxed font-medium line-clamp-3">{item.acao_sugerida}</p>
+                   </div>
+                </div>
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Product Table */}
-          <Card className="overflow-hidden border-slate-200 shadow-sm">
-            <div className="bg-slate-50 border-b border-slate-100 px-5 py-3 flex items-center gap-2">
-              <Bot className="h-4 w-4 text-slate-400" />
-              <span className="text-xs font-black uppercase tracking-widest text-slate-700">
-                Análise Individual por Produto
-              </span>
-              <span className="ml-auto text-[10px] text-slate-400 font-mono">
-                {report.analise_individual.length} produto{report.analise_individual.length !== 1 ? 's' : ''}
-              </span>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/50">
-                    <th className="text-left text-[10px] font-bold uppercase tracking-widest text-slate-400 px-5 py-3 w-[180px]">
-                      Produto
-                    </th>
-                    <th className="text-left text-[10px] font-bold uppercase tracking-widest text-slate-400 px-5 py-3">
-                      Leitura
-                    </th>
-                    <th className="text-left text-[10px] font-bold uppercase tracking-widest text-slate-400 px-5 py-3 w-[300px]">
-                      Ação sugerida
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {report.analise_individual.map((item, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
-                      {/* Produto */}
-                      <td className="px-5 py-4 align-top">
-                        <span className="font-semibold text-slate-900 text-[13px] leading-snug">
-                          {item.produto}
-                        </span>
-                      </td>
+          ))}
 
-                      {/* Leitura */}
-                      <td className="px-5 py-4 align-top">
-                        <p className="text-slate-600 text-[13px] leading-relaxed">{item.leitura}</p>
-                      </td>
-
-                      {/* Ação Sugerida */}
-                      <td className="px-5 py-4 align-top">
-                        <div className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                          <p className="text-slate-700 text-[13px] leading-relaxed">{item.acao_sugerida}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
         </div>
       )}
 
       {/* ── EMPTY STATE ── */}
       {!report && !loading && !error && (
-        <div className="text-center py-20 text-slate-400">
-          <Bot className="h-12 w-12 mx-auto mb-4 opacity-25" />
-          <p className="text-sm font-semibold text-slate-500">Selecione uma data e clique em "Rodar Análise".</p>
-          <p className="text-xs mt-1 opacity-70">A análise leva cerca de 30 segundos.</p>
+        <div className="text-center py-24 text-slate-400 border border-slate-200 border-dashed rounded-2xl bg-slate-50/50 mt-4">
+          <Bot className="h-12 w-12 mx-auto mb-4 text-slate-300" />
+          <p className="text-sm font-semibold text-slate-600">Selecione uma data e execute a análise.</p>
+          <p className="text-xs mt-1 text-slate-400">A Guilhermina processará os dados do dia em alguns segundos.</p>
         </div>
       )}
     </div>
   )
 }
+

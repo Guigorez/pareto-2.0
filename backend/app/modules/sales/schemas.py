@@ -219,6 +219,55 @@ class ProductMarginAnalysis(BaseModel):
     category_quadrant: str  # "Stars", "Cash Cows", "Question Marks", "Dogs"
 
 
+class AdsTargetGoal(BaseModel):
+    product_sku: str
+    marketplace: str
+    target_acos: float
+    target_tacos: float
+    daily_budget: float
+
+
+# --- Novas schemas para o S&OP ---
+
+
+class SOPSheetCreate(BaseModel):
+    name: str
+    start_year: int
+    start_month: int
+    end_year: int
+    end_month: int
+
+
+class SOPSheetUpdate(BaseModel):
+    name: Optional[str] = None
+    start_year: Optional[int] = None
+    start_month: Optional[int] = None
+    end_year: Optional[int] = None
+    end_month: Optional[int] = None
+    display_order: Optional[int] = None
+
+
+class SOPSheetResponse(SOPSheetCreate):
+    id: int
+    display_order: int
+    created_at: datetime
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SOPSheetProductCreate(BaseModel):
+    material_id: int
+
+
+class SOPSheetProductResponse(BaseModel):
+    id: int
+    sheet_id: int
+    material_id: int
+    display_order: int
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
 class GenderProductRow(BaseModel):
     product_name: str
     channel: str
@@ -258,6 +307,7 @@ class AdSpendCreate(BaseModel):
     clicks: Optional[int] = None
     revenue: Optional[float] = None
     items_sold: Optional[int] = None
+    add_to_cart: Optional[int] = None
     marketplace: Optional[str] = None
     ads_category: str = "DIARIO"
 
@@ -283,6 +333,7 @@ class AdSpendDailyGrid(BaseModel):
     clicks: int = 0
     revenue: float = 0.0
     items_sold: int = 0
+    add_to_cart: int = 0
     acos: Optional[float] = None
     tacos: Optional[float] = None
 
@@ -303,6 +354,7 @@ class AdSpendWeeklyGrid(BaseModel):
     weekly_clicks: int = 0
     weekly_revenue: float = 0.0
     weekly_items_sold: int = 0
+    weekly_add_to_cart: int = 0
     weekly_acos: Optional[float] = None
     weekly_tacos: Optional[float] = None
     total_orders_with_ads: int = 0

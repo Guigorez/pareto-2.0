@@ -53,11 +53,6 @@ class AdsUploadService:
         period_str = None
         rows_data = []
 
-        required_header_tokens = {
-            "nome do anuncio",
-            "id do produto",
-        }
-
         for row in reader:
             if not row:
                 continue
@@ -78,8 +73,8 @@ class AdsUploadService:
                 if col.strip()
             }
 
-            # Robust header detection: do not rely on first column being exactly '#'
-            if required_header_tokens.issubset(normalized_cols):
+            # Robust header detection: check for id do produto and one of the possible name columns
+            if "id do produto" in normalized_cols and ("nome do anuncio" in normalized_cols or "nome do produto" in normalized_cols):
                 header_row = cleaned_row
                 break
                 
@@ -120,11 +115,11 @@ class AdsUploadService:
         # Load primary SKUs for these groups
         group_ids = list(shopee_to_group.values())
         primary_items = session.query(AdsProductGroupItem).filter(
-            AdsProductGroupItem.ads_group_id.in_(group_ids),
+            AdsProductGroupItem.group_id.in_(group_ids),
             AdsProductGroupItem.is_primary == True
         ).all()
         
-        group_to_primary_sku = {item.ads_group_id: item.product_sku for item in primary_items}
+        group_to_primary_sku = {item.group_id: item.product_sku for item in primary_items}
 
         ad_spends = []
         unmapped_products = []
@@ -136,19 +131,24 @@ class AdsUploadService:
                 continue
                 
             despesas_str = data.get("Despesas", "0").replace(",", ".")
-            receita_str = data.get("Receita direta", "0").replace(",", ".")
-            conversoes_str = data.get("Conversões Diretas", "0")
             impressoes_str = data.get("Impressões", "0")
             cliques_str = data.get("Cliques", "0")
             itens_vendidos_str = data.get("Itens Vendidos Diretos", "0")
+            add_to_cart_str = data.get("Add to Cart", "0")
             
+            def safe_float(v):
+                return 0.0 if not v or v == "-" else float(v)
+            def safe_int(v):
+                return 0 if not v or v == "-" else int(v)
+
             try:
-                despesas = float(despesas_str)
-                receita = float(receita_str)
-                conversoes = int(conversoes_str)
-                impressoes = int(impressoes_str)
-                cliques = int(cliques_str)
-                itens_vendidos = int(itens_vendidos_str)
+                despesas = safe_float(despesas_str)
+                receita = 0.0  # Not extracted anymore
+                impressoes = safe_int(impressoes_str)
+                cliques = safe_int(cliques_str)
+                itens_vendidos = safe_int(itens_vendidos_str)
+                conversoes = itens_vendidos  # Map items sold to orders directly
+                add_to_cart = safe_int(add_to_cart_str)
             except ValueError:
                 continue
                 
@@ -159,7 +159,7 @@ class AdsUploadService:
             if not group_id:
                 unmapped_products.append({
                     "shopee_id": shopee_id,
-                    "name": data.get("Nome do Anúncio", "Desconhecido")
+                    "name": data.get("Nome do Anúncio") or data.get("Nome do Produto") or "Desconhecido"
                 })
                 continue
             
@@ -175,12 +175,14 @@ class AdsUploadService:
                     product_sku=product_sku,
                     channel="SHOPEE",
                     spend_date=target_date,
+                    budget=despesas,
                     spent=despesas,
                     revenue=receita,
                     orders_with_ads=conversoes,
                     items_sold=itens_vendidos,
                     impressions=impressoes,
                     clicks=cliques,
+                    add_to_cart=add_to_cart,
                     marketplace="SHOPEE",
                     ads_category="DIARIO"
                 )

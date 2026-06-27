@@ -2,23 +2,21 @@
 
 import React, { useState, useEffect } from 'react';
 import { ImportOperation } from '@/api/purchase';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { DollarSign, Factory, Ship } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Box } from 'lucide-react';
 
 interface Props {
     operation: ImportOperation;
     onUpdate: (data: Partial<ImportOperation>) => void;
 }
 
-const fmt = (v: number) =>
+const fmtBrl = (v: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
-const fmtUSD = (v: number) =>
+const fmtUsd = (v: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }).format(v);
 
 export function OperationFinanceiro({ operation, onUpdate }: Props) {
-    // We can still use local state for inputs to avoid lag, 
-    // but we notify parent on change.
     const [pctPrimeiro, setPctPrimeiro] = useState<number>(operation.financeiro_pct_primeiro ?? 100);
     const [pctSegundo, setPctSegundo] = useState<number>(operation.financeiro_pct_segundo ?? 0);
     const [datePrimeiro, setDatePrimeiro] = useState<string>(
@@ -31,7 +29,6 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
         operation.date_nacionalizacao ? operation.date_nacionalizacao.split('T')[0] : ''
     );
 
-    // Sync from props if operation changes externally
     useEffect(() => {
         setPctPrimeiro(operation.financeiro_pct_primeiro ?? 100);
         setPctSegundo(operation.financeiro_pct_segundo ?? 0);
@@ -40,258 +37,184 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
         if (operation.date_nacionalizacao) setDateNacionalizacao(operation.date_nacionalizacao.split('T')[0]);
     }, [operation]);
 
-    // Aggregate across all containers → all items
-    const allItems = operation.containers?.flatMap(c => c.items || []) || [];
+    const handleChange = (fields: Partial<ImportOperation>) => {
+        onUpdate(fields);
+    };
 
-    // PI = 30% TTL FOB, Mold = 70% TTL FOB
+    const allItems = operation.containers?.flatMap(c => c.items || []) || [];
     const PI = allItems.reduce((sum, item) => sum + (item.fob_30_percent || 0), 0);
     const Mold = allItems.reduce((sum, item) => sum + (item.fob_70_percent || 0), 0);
     const dolar = operation.exchange_rate || 1;
 
-    // Total Pagamentos in BRL
     const totalPagamentosBRL = (PI + Mold) * dolar;
-
-    // Real Total Cost in BRL
     const realTotalImportCost = allItems.reduce((sum, item) => sum + (item.real_total_import_cost || 0), 0);
-
-    // Nacionalização (R$) = Real Total Import Cost - Total Pagamentos convertidos
     const nacionalizacao = realTotalImportCost - totalPagamentosBRL;
 
     const valorPrimeiroPagamento = PI * (pctPrimeiro / 100);
     const valorSegundoPagamento = PI * (pctSegundo / 100) + Mold;
 
-    const handleChange = (fields: Partial<ImportOperation>) => {
-        onUpdate(fields);
-    };
-
     return (
-        <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            {/* Summary Cards */}
-            <div className="grid gap-6 md:grid-cols-3">
-                {/* Primeiro Pagamento */}
-                <Card className="border shadow-sm border-blue-100">
-                    <CardHeader className="pb-3 bg-blue-50 rounded-t-lg">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <CardTitle className="text-sm font-bold text-blue-700">
-                                    Primeiro Pagamento
-                                </CardTitle>
-                                <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mt-0.5">
-                                    % da PI
-                                </p>
-                            </div>
-                            <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-                                <DollarSign className="w-5 h-5 text-blue-500" />
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="pt-4 space-y-3">
-                        <p className="text-2xl font-bold text-slate-800 font-mono tracking-tight">
-                            {fmtUSD(valorPrimeiroPagamento)}
-                        </p>
-                        <div className="flex items-center gap-2">
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                value={pctPrimeiro}
-                                onChange={(e) => {
-                                    let val = Number(e.target.value);
-                                    if (val < 0) val = 0;
-                                    if (val > 100) val = 100;
-                                    setPctPrimeiro(val);
-                                    const s = 100 - val;
-                                    setPctSegundo(s);
-                                    handleChange({
-                                        financeiro_pct_primeiro: val,
-                                        financeiro_pct_segundo: s
-                                    });
-                                }}
-                                className="w-16 h-8 text-sm text-center border-slate-200 rounded font-mono"
-                            />
-                            <span className="text-xs text-slate-500 font-medium">% da PI</span>
-                        </div>
-                        <div className="pt-2 border-t border-slate-100/50">
-                            <label className="text-xs text-slate-500 block mb-1">Data Prevista</label>
-                            <input
-                                type="date"
-                                value={datePrimeiro}
-                                onChange={(e) => {
-                                    const v = e.target.value;
-                                    setDatePrimeiro(v);
-                                    handleChange({ date_primeiro_pagamento: v ? new Date(v).toISOString() : null });
-                                }}
-                                className="w-full text-sm border-slate-200 rounded px-2 py-1 outline-none text-slate-600 focus:ring-1 focus:ring-blue-500/50"
-                            />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Segundo Pagamento */}
-                <Card className="border shadow-sm border-amber-100">
-                    <CardHeader className="pb-3 bg-amber-50 rounded-t-lg">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <CardTitle className="text-sm font-bold text-amber-700">
-                                    Segundo Pagamento
-                                </CardTitle>
-                                <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mt-0.5">
-                                    % da PI + Mold
-                                </p>
-                            </div>
-                            <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
-                                <Factory className="w-5 h-5 text-amber-500" />
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="pt-4 space-y-3">
-                        <p className="text-2xl font-bold text-slate-800 font-mono tracking-tight">
-                            {fmtUSD(valorSegundoPagamento)}
-                        </p>
-                        <div className="flex items-center gap-2">
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                value={pctSegundo}
-                                onChange={(e) => {
-                                    let val = Number(e.target.value);
-                                    if (val < 0) val = 0;
-                                    if (val > 100) val = 100;
-                                    setPctSegundo(val);
-                                    const p = 100 - val;
-                                    setPctPrimeiro(p);
-                                    handleChange({
-                                        financeiro_pct_segundo: val,
-                                        financeiro_pct_primeiro: p
-                                    });
-                                }}
-                                className="w-16 h-8 text-sm text-center border-slate-200 rounded font-mono"
-                            />
-                            <span className="text-xs text-slate-500 font-medium">% da PI + Mold</span>
-                        </div>
-                        <div className="pt-2 border-t border-slate-100/50">
-                            <label className="text-xs text-slate-500 block mb-1">Data Prevista</label>
-                            <input
-                                type="date"
-                                value={dateSegundo}
-                                onChange={(e) => {
-                                    const v = e.target.value;
-                                    setDateSegundo(v);
-                                    handleChange({ date_segundo_pagamento: v ? new Date(v).toISOString() : null });
-                                }}
-                                className="w-full text-sm border-slate-200 rounded px-2 py-1 outline-none text-amber-600 focus:ring-1 focus:ring-amber-500/50"
-                            />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Nacionalização */}
-                <Card className="border shadow-sm border-emerald-100">
-                    <CardHeader className="pb-3 bg-emerald-50 rounded-t-lg">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <CardTitle className="text-sm font-bold text-emerald-700">
-                                    Nacionalização
-                                </CardTitle>
-                                <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mt-0.5">
-                                    REAL TTL IMPORT COST − Total Pagamentos
-                                </p>
-                            </div>
-                            <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
-                                <Ship className="w-5 h-5 text-emerald-500" />
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="pt-4">
-                        <p className="text-2xl font-bold text-slate-800 font-mono tracking-tight">
-                            {fmt(nacionalizacao)}
-                        </p>
-                        <p className="text-xs text-slate-400 mt-2">Diferença entre Custo Real e Pagamentos (Convertido a {fmt(dolar)})</p>
-                        <div className="pt-3 border-t border-slate-100/50 mt-4">
-                            <label className="text-xs text-slate-500 block mb-1">Data Prevista</label>
-                            <input
-                                type="date"
-                                value={dateNacionalizacao}
-                                onChange={(e) => {
-                                    const v = e.target.value;
-                                    setDateNacionalizacao(v);
-                                    handleChange({ date_nacionalizacao: v ? new Date(v).toISOString() : null });
-                                }}
-                                className="w-full text-sm border-slate-200 rounded px-2 py-1 outline-none text-emerald-600 focus:ring-1 focus:ring-emerald-500/50"
-                            />
-                        </div>
-                    </CardContent>
-                </Card>
+        <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300 font-sans">
+            <div className="border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-sm flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-slate-200">
+                <StripMetric 
+                    title="Primeiro Pagamento" 
+                    value={fmtUsd(valorPrimeiroPagamento)} 
+                    color="text-blue-600"
+                    pct={pctPrimeiro}
+                    setPct={(val: number) => {
+                        setPctPrimeiro(val);
+                        const p2 = 100 - val;
+                        setPctSegundo(p2);
+                        handleChange({ financeiro_pct_primeiro: val, financeiro_pct_segundo: p2 });
+                    }}
+                    label="da PI"
+                    date={datePrimeiro}
+                    setDate={(val: string) => {
+                        setDatePrimeiro(val);
+                        handleChange({ date_primeiro_pagamento: val ? new Date(val).toISOString() : null });
+                    }}
+                />
+                <StripMetric 
+                    title="Segundo Pagamento" 
+                    value={fmtUsd(valorSegundoPagamento)} 
+                    color="text-amber-600"
+                    pct={pctSegundo}
+                    setPct={(val: number) => {
+                        setPctSegundo(val);
+                        const p1 = 100 - val;
+                        setPctPrimeiro(p1);
+                        handleChange({ financeiro_pct_segundo: val, financeiro_pct_primeiro: p1 });
+                    }}
+                    label="da PI + Mold"
+                    date={dateSegundo}
+                    setDate={(val: string) => {
+                        setDateSegundo(val);
+                        handleChange({ date_segundo_pagamento: val ? new Date(val).toISOString() : null });
+                    }}
+                />
+                <StripMetric 
+                    title="Nacionalização" 
+                    value={fmtBrl(nacionalizacao)} 
+                    sub="Diferença Real/Pgto" 
+                    color="text-emerald-600"
+                    date={dateNacionalizacao}
+                    setDate={(val: string) => {
+                        setDateNacionalizacao(val);
+                        handleChange({ date_nacionalizacao: val ? new Date(val).toISOString() : null });
+                    }}
+                />
             </div>
 
-            {/* Per-Container Breakdown */}
-            <Card className="border-slate-100 shadow-sm">
-                <CardHeader className="pb-3 border-b border-slate-50 bg-slate-50/50">
-                    <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-                        Resumo por Contêiner
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-4">
-                    {(!operation.containers || operation.containers.length === 0) ? (
-                        <p className="text-sm text-slate-400 text-center py-8">Nenhum contêiner vinculado.</p>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="border-b border-slate-100">
-                                        <th className="text-left py-2 px-3 text-xs font-bold text-slate-400">Contêiner</th>
-                                        <th className="text-right py-2 px-3 text-xs font-bold text-slate-400">PI</th>
-                                        <th className="text-right py-2 px-3 text-xs font-bold text-slate-400">Mold</th>
-                                        <th className="text-right py-2 px-3 text-xs font-bold text-blue-500">1º Pgto</th>
-                                        <th className="text-right py-2 px-3 text-xs font-bold text-amber-500">2º Pgto</th>
-                                        <th className="text-right py-2 px-3 text-xs font-bold text-slate-400">REAL TTL IMPORT COST</th>
-                                        <th className="text-right py-2 px-3 text-xs font-bold text-slate-400">Nacionalização (R$)</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {operation.containers.map((container) => {
-                                        const items = container.items || [];
-                                        const cPI = items.reduce((s, i) => s + (i.fob_30_percent || 0), 0);
-                                        const cMold = items.reduce((s, i) => s + (i.fob_70_percent || 0), 0);
-                                        const cReal = items.reduce((s, i) => s + (i.real_total_import_cost || 0), 0);
+            <div className="border border-slate-200 rounded-2xl bg-white p-1 overflow-hidden shadow-sm">
+                {(!operation.containers || operation.containers.length === 0) ? (
+                    <p className="text-sm text-slate-400 text-center py-8">Nenhum contêiner vinculado.</p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="bg-slate-50/50 border-b border-slate-100">
+                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold">Contêiner</th>
+                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">PI</th>
+                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">Mold</th>
+                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">1º Pgto</th>
+                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">2º Pgto</th>
+                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">Real TTL Cost</th>
+                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">Nacionalização (R$)</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {operation.containers.map((container) => {
+                                    const items = container.items || [];
+                                    const cPI = items.reduce((s, i) => s + (i.fob_30_percent || 0), 0);
+                                    const cMold = items.reduce((s, i) => s + (i.fob_70_percent || 0), 0);
+                                    const cReal = items.reduce((s, i) => s + (i.real_total_import_cost || 0), 0);
+                                    const cTotalPagosBRL = (cPI + cMold) * dolar;
+                                    const cNac = cReal - cTotalPagosBRL;
+                                    const cValorPrimeiro = cPI * (pctPrimeiro / 100);
+                                    const cValorSegundo = cPI * (pctSegundo / 100) + cMold;
 
-                                        // Total pagamentos for this container in BRL
-                                        const cTotalPagosBRL = (cPI + cMold) * dolar;
-                                        const cNac = cReal - cTotalPagosBRL;
+                                    return (
+                                        <tr key={container.id} className="group hover:bg-slate-50/50 transition-colors">
+                                            <td className="px-6 py-3 font-medium text-slate-700 text-xs">
+                                                <div className="flex items-center gap-2">
+                                                    <Box className="w-3 h-3 text-slate-400" />
+                                                    {container.name}
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-3 text-right font-mono text-slate-500 text-xs tabular-nums">{fmtUsd(cPI)}</td>
+                                            <td className="px-6 py-3 text-right font-mono text-slate-500 text-xs tabular-nums">{fmtUsd(cMold)}</td>
+                                            <td className="px-6 py-3 text-right font-mono text-blue-600 text-xs tabular-nums font-medium">{fmtUsd(cValorPrimeiro)}</td>
+                                            <td className="px-6 py-3 text-right font-mono text-amber-600 text-xs tabular-nums font-medium">{fmtUsd(cValorSegundo)}</td>
+                                            <td className="px-6 py-3 text-right font-mono text-slate-600 text-xs tabular-nums">{fmtBrl(cReal)}</td>
+                                            <td className="px-6 py-3 text-right font-mono text-emerald-600 text-xs tabular-nums font-medium">{fmtBrl(cNac)}</td>
+                                        </tr>
+                                    );
+                                })}
+                                <tr className="bg-slate-50/50 border-t border-slate-200">
+                                    <td className="px-6 py-4 font-bold text-slate-700 text-xs">TOTAL</td>
+                                    <td className="px-6 py-4 text-right font-mono text-slate-600 text-xs tabular-nums font-bold">{fmtUsd(PI)}</td>
+                                    <td className="px-6 py-4 text-right font-mono text-slate-600 text-xs tabular-nums font-bold">{fmtUsd(Mold)}</td>
+                                    <td className="px-6 py-4 text-right font-mono text-blue-700 text-xs tabular-nums font-bold">{fmtUsd(valorPrimeiroPagamento)}</td>
+                                    <td className="px-6 py-4 text-right font-mono text-amber-700 text-xs tabular-nums font-bold">{fmtUsd(valorSegundoPagamento)}</td>
+                                    <td className="px-6 py-4 text-right font-mono text-slate-800 text-xs tabular-nums font-bold">{fmtBrl(realTotalImportCost)}</td>
+                                    <td className="px-6 py-4 text-right font-mono text-emerald-700 text-xs tabular-nums font-bold">{fmtBrl(nacionalizacao)}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
 
-                                        const cValorPrimeiro = cPI * (pctPrimeiro / 100);
-                                        const cValorSegundo = cPI * (pctSegundo / 100) + cMold;
-
-                                        return (
-                                            <tr key={container.id} className="border-b border-slate-50 hover:bg-slate-50/30 transition-colors">
-                                                <td className="py-2.5 px-3 font-semibold text-slate-700">{container.name}</td>
-                                                <td className="py-2.5 px-3 text-right font-mono text-slate-500">{fmtUSD(cPI)}</td>
-                                                <td className="py-2.5 px-3 text-right font-mono text-slate-500">{fmtUSD(cMold)}</td>
-                                                <td className="py-2.5 px-3 text-right font-mono font-medium text-blue-600 bg-blue-50/30">{fmtUSD(cValorPrimeiro)}</td>
-                                                <td className="py-2.5 px-3 text-right font-mono font-medium text-amber-600 bg-amber-50/30">{fmtUSD(cValorSegundo)}</td>
-                                                <td className="py-2.5 px-3 text-right font-mono text-slate-600">{fmt(cReal)}</td>
-                                                <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-600">{fmt(cNac)}</td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                                <tfoot>
-                                    <tr className="bg-slate-50/50 font-bold">
-                                        <td className="py-2.5 px-3 text-slate-700">Total</td>
-                                        <td className="py-2.5 px-3 text-right font-mono text-slate-500">{fmtUSD(PI)}</td>
-                                        <td className="py-2.5 px-3 text-right font-mono text-slate-500">{fmtUSD(Mold)}</td>
-                                        <td className="py-2.5 px-3 text-right font-mono text-blue-700 bg-blue-50/30">{fmtUSD(valorPrimeiroPagamento)}</td>
-                                        <td className="py-2.5 px-3 text-right font-mono text-amber-700 bg-amber-50/30">{fmtUSD(valorSegundoPagamento)}</td>
-                                        <td className="py-2.5 px-3 text-right font-mono text-slate-800">{fmt(realTotalImportCost)}</td>
-                                        <td className="py-2.5 px-3 text-right font-mono text-emerald-700">{fmt(nacionalizacao)}</td>
-                                    </tr>
-                                </tfoot>
-                            </table>
+function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDate }: any) {
+    return (
+        <div className="flex-1 p-6 hover:bg-slate-50/50 transition-colors group flex flex-col justify-between">
+            <div>
+                <div className="text-slate-400 text-[10px] uppercase tracking-wider mb-2 font-bold">{title}</div>
+                <div className={cn("text-2xl font-mono tracking-tight font-bold", color)}>{value}</div>
+                {sub ? (
+                    <div className="text-slate-400 text-xs mt-1 h-[26px] flex items-center font-medium">{sub}</div>
+                ) : (
+                    <div className="flex items-center gap-2 mt-1">
+                        <div className="relative flex items-center">
+                            <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                value={pct}
+                                onChange={(e) => {
+                                    let v = Number(e.target.value);
+                                    if (v < 0) v = 0;
+                                    if (v > 100) v = 100;
+                                    setPct(v);
+                                }}
+                                className="w-16 bg-slate-100 hover:bg-slate-200 focus:bg-slate-200 transition-colors rounded-md py-1 px-2 pr-5 text-slate-700 text-xs font-mono outline-none border border-slate-200 focus:border-slate-300 shadow-sm"
+                            />
+                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] font-medium">%</span>
                         </div>
-                    )}
-                </CardContent>
-            </Card>
-        </div >
+                        <span className="text-slate-400 text-xs font-medium">{label}</span>
+                    </div>
+                )}
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-slate-100">
+                <div className="text-slate-400 text-[10px] mb-2 font-bold">Data Prevista</div>
+                <div className="relative inline-flex group/date">
+                    <input 
+                        type="date"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
+                    />
+                    <div className="bg-slate-50 group-hover/date:bg-slate-100 transition-colors rounded-md px-4 py-1.5 flex items-center justify-center border border-slate-200 shadow-sm group-focus-within/date:border-slate-300 pointer-events-none">
+                        <span className={cn("text-xs font-mono font-medium", date ? "text-slate-700" : "text-slate-400 tracking-[0.2em]")}>
+                            {date ? date.split('-').reverse().join('/') : '--/--/----'}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
     );
 }

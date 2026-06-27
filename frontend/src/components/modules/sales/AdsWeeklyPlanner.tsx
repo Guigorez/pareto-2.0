@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { useAdsWeeklyGrid, useDeleteAdsWeekly, useUpsertAdsSpend, useUpsertAdsWeekly, useAdsGroups, useAdsGroupItems, useCreateAdsGroup, useAddAdsGroupItem, useDeleteAdsGroup, type AdSpendDailyGrid, type AdSpendWeeklyCreate, type AdSpendWeeklyGrid } from '@/hooks/use-ads'
+import { useAdsWeeklyGrid, useDeleteAdsWeekly, useUpsertAdsSpend, useUpsertAdsWeekly, useAdsGroups, useAdsGroupItems, useCreateAdsGroup, useAddAdsGroupItem, useDeleteAdsGroup, type AdSpendDailyGrid, type AdSpendWeeklyCreate, type AdSpendWeeklyGrid, type AdSpendEntry } from '@/hooks/use-ads'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -110,7 +110,7 @@ export function AdsWeeklyPlanner() {
         return
       }
       const catalogItem = catalogMap.get(row.product_sku)
-      let productName = catalogItem ? catalogItem.erp_name : (row.product_name || row.product_sku)
+      const productName = catalogItem ? catalogItem.erp_name : (row.product_name || row.product_sku)
       map.set(key, { id: key, product_name: productName, product_sku: row.product_sku, member_skus: [...(row.member_skus ?? [])], weekly_budget: row.weekly_budget, weekly_spent: row.weekly_spent, total_orders_with_ads: row.total_orders_with_ads, total_orders: row.total_orders, marketplaces: [row], _adsRevenue: adsRevenue, _totalRevenue: totalRevenue })
     })
     
@@ -234,16 +234,16 @@ export function AdsWeeklyPlanner() {
         field: keyof AdSpendDailyGrid,
         value: number | null
     ) => {
-        const payload: Record<string, any> = {
+        const payload: Omit<AdSpendEntry, 'id'> = {
             ads_group_id: row.ads_group_id ?? null,
             product_sku: row.product_sku.trim(),
             channel: row.marketplace ?? row.channel,
             marketplace: row.marketplace ?? row.channel,
             ads_category: row.ads_category || 'DIARIO',
             spend_date: date,
-        }
-        payload[field] = value
-        await upsertDailyMutation.mutateAsync([payload as any])
+        };
+        (payload as Record<string, string | number | null | undefined>)[field] = value
+        await upsertDailyMutation.mutateAsync([payload])
         toast.success('Execução diária salva')
     }, [upsertDailyMutation])
 
@@ -252,7 +252,7 @@ export function AdsWeeklyPlanner() {
     let finalSku = newPlan.product_sku
     if (newPlan.ads_group_id) {
       const primary = selectedGroupItems.find((item) => item.is_primary) ?? selectedGroupItems[0]
-      let skuStr: string | undefined = primary?.product_sku
+      const skuStr: string | undefined = primary?.product_sku
       if (!skuStr) return toast.error('Esse grupo precisa ter pelo menos um SKU vinculado')
       finalSku = skuStr
     }
@@ -492,8 +492,8 @@ export function AdsWeeklyPlanner() {
       });
     });
 
-    worksheet.columns.forEach((column) => {
-      column.width = 18;
+    worksheet.columns.forEach((column: Partial<ExcelJS.Column>) => {
+      if (column) column.width = 18;
     });
 
     const buffer = await workbook.xlsx.writeBuffer();
@@ -691,18 +691,17 @@ export function AdsWeeklyPlanner() {
                       formData.append('file', file)
                       const toastId = toast.loading('Processando CSV...')
                       try {
-                          const { data } = await api.post('/ads/upload/shopee', formData, {
-                              headers: { 'Content-Type': 'multipart/form-data' }
-                          })
+                          const { data } = await api.post('/ads/upload/shopee', formData)
                           toast.success(`${data.inserted_count} registros processados com sucesso!`, { id: toastId })
                           if (data.unmapped_products?.length > 0) {
                               toast.warning(`${data.unmapped_products.length} produtos não mapeados.`, { duration: 5000 })
                           }
                           queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
                           queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
-                      } catch (err: any) {
-                          toast.error(err.response?.data?.detail || 'Erro ao processar CSV', { id: toastId })
-                      }
+                       } catch (err) {
+                           const axiosError = err as { response?: { data?: { detail?: string } } }
+                           toast.error(axiosError.response?.data?.detail || 'Erro ao processar CSV', { id: toastId })
+                       }
                       e.target.value = ''
                   }} />
                   <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => document.getElementById('shopee-csv-upload')?.click()}>Importar CSV Shopee</button>

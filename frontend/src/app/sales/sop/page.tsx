@@ -1,5 +1,5 @@
 import React from "react";
-import SOPMatrix from "@/components/modules/sales/sop/SOPMatrix";
+import SOPExplorer from "@/components/modules/sales/sop/SOPExplorer";
 
 export const metadata = {
   title: "S&OP Mestre | Pareto",
@@ -7,5 +7,5 @@ export const metadata = {
 };
 
 export default function SOPPage() {
-  return <SOPMatrix />;
+  return <SOPExplorer />;
 }

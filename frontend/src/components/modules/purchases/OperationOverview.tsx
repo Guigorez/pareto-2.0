@@ -257,28 +257,28 @@ export function OperationOverview({ operationId }: Props) {
     return (
         <div className="space-y-6 pb-12">
             {/* Operation Header */}
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-white px-5 py-4 rounded-2xl border border-slate-200 shadow-sm">
                 <div>
-                    <h3 className="text-sm font-bold text-slate-800">Base de Cálculo</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Defina qual base será considerada para os cálculos desta operação.</p>
+                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Base de Cálculo</h3>
+                    <p className="text-[11px] font-medium text-slate-500 mt-1">Defina qual base será considerada para os cálculos desta operação.</p>
                 </div>
-                <div className="flex items-center gap-1 p-1 bg-slate-100/50 border border-slate-200 rounded-lg">
+                <div className="flex items-center p-0.5 bg-slate-100/80 border border-slate-200/60 rounded-lg">
                     <button
                         onClick={() => handleCalculationModeChange('premissas')}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                        className={`px-4 py-1.5 text-[11px] font-bold rounded-md transition-all tracking-wide ${
                             operation.calculation_mode === 'premissas' || !operation.calculation_mode
-                                ? 'bg-white text-slate-800 shadow-sm border border-slate-200'
-                                : 'text-slate-500 hover:text-slate-700'
+                                ? 'bg-white text-slate-800 shadow-sm border border-slate-200/50'
+                                : 'text-slate-500 hover:text-slate-800'
                         }`}
                     >
                         Premissas
                     </button>
                     <button
                         onClick={() => handleCalculationModeChange('preco_definitivo')}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                        className={`px-4 py-1.5 text-[11px] font-bold rounded-md transition-all tracking-wide ${
                             operation.calculation_mode === 'preco_definitivo'
-                                ? 'bg-white text-slate-800 shadow-sm border border-slate-200'
-                                : 'text-slate-500 hover:text-slate-700'
+                                ? 'bg-white text-slate-800 shadow-sm border border-slate-200/50'
+                                : 'text-slate-500 hover:text-slate-800'
                         }`}
                     >
                         Preço Definitivo

@@ -177,6 +177,7 @@ class AdSpend(SQLModel, table=True):
     clicks: int = Field(default=0)
     revenue: float = Field(default=0.0)
     items_sold: int = Field(default=0)
+    add_to_cart: int = Field(default=0)
 
     ads_consolidated_at: Optional[datetime] = Field(default=None)
     
@@ -391,3 +392,40 @@ class SOPTarget(SQLModel, table=True):
     planned_purchase_qty: int = Field(default=0)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class SOPSheet(SQLModel, table=True):
+    """
+    Uma aba do S&OP. O usuário cria livremente e adiciona produtos a ela.
+    Cada aba tem seu próprio período (mês inicial → mês final).
+    """
+    __tablename__ = "sop_sheets"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    name: str
+    start_year: int = Field(default=2026)
+    start_month: int = Field(default=1)
+    end_year: int = Field(default=2026)
+    end_month: int = Field(default=12)
+    display_order: int = Field(default=0)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class SOPSheetProduct(SQLModel, table=True):
+    """
+    Associação entre uma aba do S&OP e um produto do inventário.
+    """
+    __tablename__ = "sop_sheet_products"
+    __table_args__ = (
+        UniqueConstraint("sheet_id", "material_id", name="uq_sop_sheet_product"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    sheet_id: int = Field(foreign_key="sop_sheets.id", index=True)
+    material_id: int = Field(index=True)
+    display_order: int = Field(default=0)
+    created_at: datetime = Field(default_factory=datetime.utcnow)

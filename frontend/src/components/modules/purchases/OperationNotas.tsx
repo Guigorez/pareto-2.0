@@ -146,9 +146,9 @@ export function OperationNotas({ operationId }: { operationId: number }) {
     }
 
     return (
-        <div className="max-w-4xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col h-[600px] overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-                <h3 className="font-medium text-sm text-slate-700">Notas da Operação</h3>
+        <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[600px] overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100">
+                <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Notas da Operação</h3>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -160,7 +160,7 @@ export function OperationNotas({ operationId }: { operationId: number }) {
                         {notes.map(note => (
                             <div key={note.id} className="flex gap-4 group">
                                 <Avatar className="w-10 h-10 border-2 border-white shadow-sm shrink-0">
-                                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                                    <AvatarFallback className="bg-slate-100 text-slate-600 text-[10px] font-bold">
                                         {note.author_name.substring(0, 2).toUpperCase()}
                                     </AvatarFallback>
                                 </Avatar>
@@ -215,7 +215,7 @@ export function OperationNotas({ operationId }: { operationId: number }) {
                         value={inputValue}
                         onChange={handleInputChange}
                         placeholder="Escreva uma nota ou @mencione alguém..."
-                        className="w-full pl-4 pr-12 py-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 min-h-[80px] resize-none"
+                        className="w-full pl-4 pr-12 py-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-slate-300 focus:border-slate-300 transition-all min-h-[80px] resize-none"
                     />
                     <Button
                         size="sm"

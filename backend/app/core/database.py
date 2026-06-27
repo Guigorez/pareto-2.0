@@ -248,6 +248,9 @@ async def init_db():
                 "ALTER TABLE ad_spend ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
             ))
             await conn.execute(text(
+                "ALTER TABLE ad_spend ADD COLUMN IF NOT EXISTS add_to_cart INTEGER DEFAULT 0"
+            ))
+            await conn.execute(text(
                 "ALTER TABLE ads_plans ADD COLUMN IF NOT EXISTS ads_group_id INTEGER"
             ))
             await conn.execute(text(
@@ -292,6 +295,10 @@ async def init_db():
                 pass
             try:
                 await conn.execute(text("ALTER TABLE ad_spend ADD COLUMN ads_group_id INTEGER"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("ALTER TABLE ad_spend ADD COLUMN add_to_cart INTEGER DEFAULT 0"))
             except Exception:
                 pass
             try:

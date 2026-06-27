@@ -257,7 +257,7 @@ export const ProductRow = React.memo(function ProductRow({
                                                   </Button>
                                               </div>
 
-                                              <div className="grid grid-cols-7 gap-2">
+                                              <div className="grid grid-cols-7 gap-2 items-start">
                                                   {m.days.map((day: any, i: number) => {
     return (
         <div key={day.date} className={cn("p-2 border rounded-lg space-y-2 flex flex-col", day.spent > (day.budget ?? 0) ? 'border-rose-200 bg-rose-50/40 text-rose-900' : 'border-slate-200 bg-slate-50/50 text-slate-800')}>

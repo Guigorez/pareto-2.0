@@ -144,11 +144,11 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                 {initialTab === 'premissas' && (
                     <div className="space-y-4 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                            <Card className="border-slate-100 shadow-sm">
-                                <CardHeader className="pb-3 border-b border-slate-50 mb-4 bg-slate-50/50">
-                                    <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">1. Câmbio e Frete Global</CardTitle>
+                            <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
+                                <CardHeader className="px-5 py-4 border-b border-slate-100">
+                                    <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">1. Câmbio e Frete Global</CardTitle>
                                 </CardHeader>
-                                <CardContent className="space-y-4">
+                                <CardContent className="p-5 pt-5 space-y-5">
                                     <OperationInput
                                         label="Dólar Compras (R$)"
                                         value={operation.exchange_rate}
@@ -172,11 +172,11 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                 </CardContent>
                             </Card>
 
-                            <Card className="border-slate-100 shadow-sm">
-                                <CardHeader className="pb-3 border-b border-slate-50 mb-4 bg-slate-50/50">
-                                    <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">2. Nacionalização</CardTitle>
+                            <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
+                                <CardHeader className="px-5 py-4 border-b border-slate-100">
+                                    <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">2. Nacionalização</CardTitle>
                                 </CardHeader>
-                                <CardContent className="space-y-4">
+                                <CardContent className="p-5 pt-5 space-y-5">
                                     <OperationInput
                                         label="Agente de Carga (R$)"
                                         value={operation.freight_agent_fee}
@@ -192,10 +192,10 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                         value={operation.storage_fee}
                                         onChange={(v) => setOperation(prev => prev ? { ...prev, storage_fee: Number(v) } : prev)}
                                     />
-                                    <div className="space-y-2">
+                                    <div className="space-y-1.5">
                                         <div className="flex items-center gap-2">
-                                            <Label className="text-xs text-muted-foreground">Taxa Siscomex (BRL)</Label>
-                                            <span className="text-[10px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded-full font-medium animate-pulse">
+                                            <Label className="text-[11px] font-semibold text-slate-500">Taxa Siscomex (BRL)</Label>
+                                            <span className="text-[9px] border border-slate-200 bg-slate-50 text-slate-400 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">
                                                 AUTOMÁTICO
                                             </span>
                                         </div>
@@ -203,7 +203,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                             type="number"
                                             value={operation.siscomex_value || 0}
                                             readOnly
-                                            className="font-medium bg-slate-50"
+                                            className="font-mono tabular-nums text-sm bg-slate-50/50 border-slate-200 h-9"
                                         />
                                     </div>
                                      <OperationInput
@@ -219,11 +219,11 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                 </CardContent>
                             </Card>
 
-                            <Card className="border-slate-100 shadow-sm">
-                                <CardHeader className="pb-3 border-b border-slate-50 mb-4 bg-slate-50/50">
-                                    <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-widest">3. Outros Custos</CardTitle>
+                            <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
+                                <CardHeader className="px-5 py-4 border-b border-slate-100">
+                                    <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">3. Outros Custos</CardTitle>
                                 </CardHeader>
-                                <CardContent className="space-y-4">
+                                <CardContent className="p-5 pt-5 space-y-5">
                                     <OperationInput
                                         label="Recebimento Lisa (R$)"
                                         value={operation.lisa_reception_fee}
@@ -390,8 +390,8 @@ export const OperationInput = ({
     };
 
     return (
-        <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">{label}</Label>
+        <div className="space-y-1.5">
+            <Label className="text-[11px] font-semibold text-slate-500">{label}</Label>
             <Input
                 type="text" // Using text type to avoid native number input quirks with clearing/formatting
                 value={localValue}
@@ -399,7 +399,7 @@ export const OperationInput = ({
                 onChange={handleTextChange}
                 onBlur={handleBlur}
                 onFocus={(e) => e.target.select()}
-                className="font-medium"
+                className="font-mono tabular-nums text-sm border-slate-200 shadow-sm h-9 focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
             />
         </div>
     );

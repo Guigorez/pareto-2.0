@@ -71,12 +71,12 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
     return (
         <div className="space-y-4">
             {/* Phase Stepper — compact version */}
-            <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <div className="flex items-center justify-between mb-5">
+                    <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         Timeline da Importação
                     </h3>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-[10px] text-slate-400 font-medium tabular-nums">
                         Etapa {activeIndex + 1} de {TIMELINE_STEPS.length}
                     </span>
                 </div>
@@ -203,16 +203,16 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
             {containers && containers.length > 0 && (
                 <div className="grid grid-cols-12 gap-4">
                     {/* Left: Container List */}
-                    <div className="col-span-4 bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+                    <div className="col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                        <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-4">
                             Produtos
                         </h4>
                         <ProductOverviewList containers={containers} />
                     </div>
 
                     {/* Right: Gantt Chart */}
-                    <div className="col-span-8 bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+                    <div className="col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                        <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-4">
                             Calendário de Importação
                         </h4>
                         <ImportGanttChart
