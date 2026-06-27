@@ -323,7 +323,7 @@ export function AdsWeeklyPlanner() {
     if (!newGroupName.trim()) return toast.error('Digite um nome para a campanha')
     if (newGroupSkus.length === 0) return toast.error('Selecione pelo menos um SKU')
     try {
-      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split', shopee_product_id: newGroupShopeeId.trim() || null })
+      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split' })
       for (const sku of newGroupSkus) {
         await addGroupItemMutation.mutateAsync({ groupId: group.id, payload: { product_sku: sku, is_primary: sku === newGroupSkus[0] } })
       }
@@ -342,7 +342,7 @@ export function AdsWeeklyPlanner() {
     if (!newGroupName.trim()) return toast.error('Digite um nome para a campanha')
     if (newGroupSkus.length === 0) return toast.error('Selecione pelo menos um SKU')
     try {
-      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split', shopee_product_id: newGroupShopeeId.trim() || null })
+      const group = await createGroupMutation.mutateAsync({ code: newGroupName.trim().toUpperCase().replace(/\s+/g, '_'), name: newGroupName.trim(), allocation_rule: 'equal_split' })
       for (const sku of newGroupSkus) {
         await addGroupItemMutation.mutateAsync({ groupId: group.id, payload: { product_sku: sku, is_primary: sku === newGroupSkus[0] } })
       }
