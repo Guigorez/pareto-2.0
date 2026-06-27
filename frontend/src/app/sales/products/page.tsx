@@ -52,7 +52,7 @@ type ProductFormState = {
     notes: string
     tax_credit: string
     cost_price: string
-    target_net_margin: string
+
 }
 
 function toFormState(product?: ProductProfileCatalogItem | null): ProductFormState {
@@ -70,7 +70,6 @@ function toFormState(product?: ProductProfileCatalogItem | null): ProductFormSta
         notes: product?.notes ?? '',
         tax_credit: formatValue(product?.tax_credit),
         cost_price: formatValue(product?.cost_price),
-        target_net_margin: product?.target_net_margin?.toString() ?? '',
     }
 }
 
@@ -199,7 +198,6 @@ export default function ProductProfilePage() {
                 notes: formState.notes || null,
                 tax_credit: formState.tax_credit ? Number(formState.tax_credit) : null,
                 cost_price: formState.cost_price ? Number(formState.cost_price) : null,
-                target_net_margin: formState.target_net_margin ? parseFloat(formState.target_net_margin) : null,
             },
         })
         toast.success('Perfil do produto atualizado')
@@ -460,7 +458,6 @@ export default function ProductProfilePage() {
                                     <div className="grid grid-cols-2 gap-x-8 gap-y-6">
                                         <VInput label="CMV (Custo de Venda)" value={formState.cost_price} onChange={(e) => setFormState(p => ({...p, cost_price: e.target.value}))} type="number" suffix="R$" placeholder="0" />
                                         <VInput label="Crédito de ICMS" value={formState.tax_credit} onChange={(e) => setFormState(p => ({...p, tax_credit: e.target.value}))} type="number" suffix="R$" placeholder="0" />
-                                        <VInput label="Margem Líquida Alvo (%)" value={formState.target_net_margin || ''} onChange={(e) => setFormState(p => ({...p, target_net_margin: e.target.value}))} type="number" step="0.1" />
                                     </div>
                                 </div>
 
