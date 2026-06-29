@@ -149,7 +149,7 @@ export default function MarketplacePage() {
                {summaryData && summaryData.map((mk, index) => (
                  <div key={mk.marketplace} className="border border-slate-200 dark:border-white/[0.08] rounded-2xl bg-white dark:bg-[#0a0a0a] p-6 hover:bg-slate-50 dark:hover:bg-white/[0.02] transition-colors shadow-sm dark:shadow-none relative overflow-hidden">
                     <div className="flex justify-between items-start mb-6">
-                       <h3 className="text-slate-900 dark:text-[#ededed] font-medium">{MARKETPLACE_LABELS[mk.marketplace] || mk.marketplace}</h3>
+                       <h3 className="text-slate-900 dark:text-[#ededed] font-medium">{MARKETPLACE_LABELS[mk.marketplace as MarketplaceKey] || mk.marketplace}</h3>
                        
                        {/* Sparkline Visual (Placeholder dinâmico) */}
                        <div className="flex gap-[3px] group" title="Histórico de Uploads 2024">
@@ -403,7 +403,7 @@ export default function MarketplacePage() {
                                  </td>
                                  <td className="px-4 py-3 text-slate-900 dark:text-[#ededed] font-mono text-xs align-top">
                                      <div className="font-semibold text-slate-800 dark:text-white/90">{row.order_id}</div>
-                                     <div className="text-[10px] text-slate-500 dark:text-white/40 font-sans mt-0.5 max-w-[200px] truncate" title={row.product_name || row.sku}>
+                                     <div className="text-[10px] text-slate-500 dark:text-white/40 font-sans mt-0.5 max-w-[200px] truncate" title={row.product_name || row.sku || undefined}>
                                          {row.product_name || row.sku || "Produto Desconhecido"}
                                      </div>
                                  </td>
