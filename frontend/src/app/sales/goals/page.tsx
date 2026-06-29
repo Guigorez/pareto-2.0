@@ -24,7 +24,8 @@ import {
 import { useInventory } from "@/hooks/use-inventory"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { cn } from "@/lib/utils"
-import { LunetaTable, calcMarketplaceMargins, calcMarketplacePrices, type LunetaProduct, type LunetaPeriod } from "@/components/modules/sales/goals/LunetaTable"
+import { LunetaTable, calcMarketplaceMargins, type LunetaProduct, type LunetaPeriod } from "@/components/modules/sales/goals/LunetaTable"
+import { calcMarketplacePrices } from "@/components/modules/sales/goals/goal-utils"
 import { AddProductDialog } from "@/components/modules/sales/goals/AddProductDialog"
 import { useProductProfileCatalog, type ProductProfileCatalogItem } from "@/hooks/use-product-profile"
 

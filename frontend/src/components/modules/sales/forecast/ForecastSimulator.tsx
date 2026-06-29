@@ -15,7 +15,7 @@ import { Save, Plus, Settings2, Calculator, ArrowRightLeft, TrendingUp, Download
 import api from "@/services/api";
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config";
 import { useProductProfileCatalog } from "@/hooks/use-product-profile";
-import { calcMarketplacePrices } from "@/components/modules/sales/goals/LunetaTable";
+import { calcMarketplacePrices } from "@/components/modules/sales/goals/goal-utils";
 
 export default function ForecastSimulator() {
   const [scenarios, setScenarios] = useState<ForecastScenario[]>([]);
