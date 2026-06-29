@@ -37,12 +37,6 @@ interface GoalMarginSimulatorProps {
     onSave: (newMargin: number) => void
 }
 
-const marketplaces = [
-    { id: 'mgl', name: 'MGL', displayName: 'Magalu', commission: 13, color: 'text-[#0086ff]', bgSelected: 'bg-[#0086ff]/10 border-[#0086ff]' },
-    { id: 'amz', name: 'AMZN', displayName: 'Amazon', commission: 11, color: 'text-[#f5a623]', bgSelected: 'bg-[#f5a623]/10 border-[#f5a623]' },
-    { id: 'ml',  name: 'MELI', displayName: 'Mercado Livre', commission: 16, color: 'text-[#ffe600]', bgSelected: 'bg-[#ffe600]/10 border-[#ffe600]' },
-    { id: 'sho', name: 'SHOP', displayName: 'Shopee', commission: 20, color: 'text-[#ee4d2d]', bgSelected: 'bg-[#ee4d2d]/10 border-[#ee4d2d]' },
-]
 
 const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
