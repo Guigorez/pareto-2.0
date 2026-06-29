@@ -24,7 +24,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
         return (
             <div className="h-screen w-screen flex items-center justify-center bg-background">
                 <div className="flex flex-col items-center gap-4">
-                    <div className="w-10 h-10 border-2 border-slate-200 border-t-foreground rounded-full animate-spin" />
+                    <div className="w-10 h-10 border-2 border-slate-200 dark:border-white/[0.08] border-t-foreground rounded-full animate-spin" />
                     <p className="text-sm font-medium text-muted-foreground">Inicializando...</p>
                 </div>
             </div>
@@ -44,8 +44,9 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     // Páginas que tem SecondaryHeader 
     const isPurchases = pathname.startsWith('/purchases');
     const isSales = pathname === '/sales';
+    const isForecast = pathname.startsWith('/sales/forecast');
     
-    const hasSecondaryHeader = isPurchases || isSales;
+    const hasSecondaryHeader = isPurchases || isSales || isForecast;
 
     return (
         <div className="flex min-h-screen bg-background w-full max-w-[100vw] overflow-x-hidden">
@@ -54,7 +55,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
             
             <div
                 className={cn(
-                    "pointer-events-none fixed z-20 hidden w-px bg-slate-100 md:block",
+                    "pointer-events-none fixed z-20 hidden w-px bg-slate-100 dark:bg-white/[0.04] md:block",
                     "top-20",
                     isCollapsed ? "left-[80px]" : "left-[228px]",
                     "bottom-0"

@@ -2,7 +2,7 @@
 """
 ╔══════════════════════════════════════════════════════╗
 ║            PARETO 2.0 — SYSTEM BIOS                  ║
-║   O Sistema Operacional do Economista (Dev Mode)     ║
+║        [ CYBER-BRUTALIST DIAGNOSTIC MODE ]           ║
 ╚══════════════════════════════════════════════════════╝
 
 A retro-style monitoring console for the Pareto 2.0 dev environment.
@@ -40,16 +40,16 @@ SERVICES = {
     "Telegram Watchdog": None,  # Background process, no specific port
 }
 
-# Theme colors (retro BIOS / clean cyan)
-COLOR_TITLE = "bold #88c0d0"
+# Theme colors (Sci-Fi Brutalist)
+COLOR_TITLE = "bold white"
 COLOR_LINE = "dim white"
 COLOR_TEXT = "white"
-COLOR_OK = "bold #a3be8c"
-COLOR_WARN = "bold #ebcb8b"
-COLOR_FAIL = "bold #bf616a"
-COLOR_BAR = "#88c0d0"
-COLOR_BAR_BG = "dim"
-COLOR_HIGHLIGHT = "bold #8fbcbb"
+COLOR_OK = "bold #4ade80"  # Neon green
+COLOR_WARN = "bold #facc15" # Neon yellow
+COLOR_FAIL = "bold #f87171" # Neon red
+COLOR_BAR = "white"
+COLOR_BAR_BG = "dim white"
+COLOR_HIGHLIGHT = "bold white"
 
 
 def is_port_in_use(port: int) -> bool:
@@ -268,7 +268,7 @@ def generate_services_table() -> Group:
     line = Text("─" * 80, style=COLOR_LINE)
 
     table = Table(
-        box=box.SIMPLE, expand=True, border_style=COLOR_LINE, header_style=COLOR_LINE
+        box=box.SQUARE, expand=True, border_style=COLOR_LINE, header_style=COLOR_LINE
     )
     table.add_column("#", justify="right", style=COLOR_TEXT)
     table.add_column("Component", style=COLOR_HIGHLIGHT)

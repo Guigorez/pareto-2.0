@@ -180,10 +180,22 @@ export function MarketplaceUploadCard({ marketplace, label, onResult }: Props) {
       {/* Latest Upload History (From DB) */}
       {!lastResult && latestUpload && (
         <div className="text-xs text-slate-500 border border-slate-200 rounded-[8px] px-3 py-2 bg-white shadow-sm flex items-center justify-between group">
-          <div className="flex flex-col gap-0.5 truncate min-w-0 pr-2">
-            <p className="font-medium text-slate-700 truncate min-w-0" title={latestUpload.original_filename}>
-              {latestUpload.original_filename}
-            </p>
+          <div className="flex flex-col gap-0.5 min-w-0 pr-2">
+            <div className="flex items-center gap-2">
+              <p className="font-medium text-slate-700 truncate min-w-0" title={latestUpload.original_filename}>
+                {latestUpload.original_filename}
+              </p>
+              {latestUpload.consolidation_status === "confirmed" && (
+                <span className="bg-emerald-100 text-emerald-700 text-[9px] px-1.5 py-0.5 rounded font-semibold whitespace-nowrap">
+                  Confirmado
+                </span>
+              )}
+              {latestUpload.consolidation_status === "partial" && (
+                <span className="bg-amber-100 text-amber-700 text-[9px] px-1.5 py-0.5 rounded font-semibold whitespace-nowrap">
+                  Parcial
+                </span>
+              )}
+            </div>
             <p className="text-[10px] opacity-70">Último arquivo enviado</p>
           </div>
           <Button

@@ -209,6 +209,7 @@ class SOPMatrixRow(BaseModel):
     product_sku: str
     product_name: str
     initial_stock: int
+    unit_cost: float
     months: List[SOPMonthData]
 
 class SOPMatrixResponse(BaseModel):
@@ -416,11 +417,15 @@ def get_sop_matrix(
                 revenue=rev
             ))
             
+        inv_item = inventory_map.get(mat_id)
+        unit_cost = inv_item.cost_price if inv_item else 0.0
+        
         rows.append(SOPMatrixRow(
             material_id=mat_id,
             product_sku=clean_sku or str(mat_id),
             product_name=display_name,
             initial_stock=initial_stock,
+            unit_cost=unit_cost,
             months=months_data
         ))
         

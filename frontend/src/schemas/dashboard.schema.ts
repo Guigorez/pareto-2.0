@@ -13,6 +13,8 @@ export const DashboardKPIsSchema = z.object({
     average_ticket: z.number().default(0),
     average_cost: z.number().default(0),
     gross_margin_percent: z.number().default(0),
+    consolidated_revenue: z.number().default(0),
+    coverage_pct: z.number().default(0),
 });
 
 export const DailyMetricPointSchema = z.object({

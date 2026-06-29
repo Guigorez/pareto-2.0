@@ -268,32 +268,32 @@ export default function SOPExplorer() {
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-64px)] w-full bg-white font-sans">
+    <div className="flex flex-col min-h-[calc(100vh-64px)] w-full bg-white dark:bg-[#000000] font-sans transition-colors">
       
       {/* Global Header */}
-      <div className="flex items-center justify-end px-2 py-2 bg-white shrink-0 sticky top-0 z-50">
+      <div className="flex items-center justify-end px-2 py-2 bg-white dark:bg-[#000000] shrink-0 sticky top-0 z-50 transition-colors">
         {activeSheet && (
           <div className="flex items-center gap-2">
             <button 
               onClick={() => {}}
               disabled={loading}
-              className="border border-slate-200 px-3 py-1.5 rounded-md text-xs hover:bg-slate-50 text-slate-700 flex items-center transition-colors disabled:opacity-50"
+              className="border border-slate-200 dark:border-white/10 px-3 py-1.5 rounded-md text-xs hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-white/80 flex items-center transition-colors disabled:opacity-50"
             >
-              <Calendar className="w-3 h-3 mr-2 text-slate-400" /> Selecionar Data
+              <Calendar className="w-3 h-3 mr-2 text-slate-400 dark:text-white/50" /> Selecionar Data
             </button>
             <button 
               onClick={handleAddMonth}
               disabled={loading}
-              className="border border-slate-200 px-3 py-1.5 rounded-md text-xs hover:bg-slate-50 text-slate-700 flex items-center transition-colors disabled:opacity-50"
+              className="border border-slate-200 dark:border-white/10 px-3 py-1.5 rounded-md text-xs hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-white/80 flex items-center transition-colors disabled:opacity-50"
             >
-              <Plus className="w-3 h-3 mr-2 text-slate-400" /> Adicionar Meses
+              <Plus className="w-3 h-3 mr-2 text-slate-400 dark:text-white/50" /> Adicionar Meses
             </button>
             <button 
               onClick={handleExport}
               disabled={loading || isExporting}
-              className="bg-slate-900 px-3 py-1.5 rounded-md text-xs hover:bg-black text-white flex items-center transition-colors disabled:opacity-50"
+              className="bg-slate-900 dark:bg-white/10 px-3 py-1.5 rounded-md text-xs hover:bg-black dark:hover:bg-white/20 text-white flex items-center transition-colors disabled:opacity-50"
             >
-              {isExporting ? <Loader2 className="w-3 h-3 animate-spin mr-2" /> : <Download className="w-3 h-3 mr-2 text-slate-300" />}
+              {isExporting ? <Loader2 className="w-3 h-3 animate-spin mr-2" /> : <Download className="w-3 h-3 mr-2 text-slate-300 dark:text-white/70" />}
               Exportar Compras
             </button>
             <button
@@ -315,7 +315,7 @@ export default function SOPExplorer() {
         
         {loading ? (
            <div className="flex-1 flex items-center justify-center">
-              <div className="flex flex-col items-center gap-2 text-slate-400">
+              <div className="flex flex-col items-center gap-2 text-slate-400 dark:text-white/50">
                  <Loader2 className="w-6 h-6 animate-spin" />
                  <span className="text-[11px] font-bold uppercase tracking-widest">Carregando matriz...</span>
               </div>
@@ -328,7 +328,7 @@ export default function SOPExplorer() {
               rows={matrixData.rows}
             />
             
-            <div className="shrink-0 border border-slate-200 rounded-md bg-white shadow-sm flex flex-col">
+            <div className="shrink-0 border border-slate-200 dark:border-white/[0.08] rounded-md bg-white dark:bg-[#0a0a0a] shadow-sm flex flex-col transition-colors">
               <SOPTabBar 
                 sheets={sheets}
                 activeSheetId={activeSheetId}
@@ -350,7 +350,7 @@ export default function SOPExplorer() {
             </div>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-slate-400 text-sm">
+          <div className="flex-1 flex items-center justify-center text-slate-400 dark:text-white/50 text-sm">
             {sheets.length === 0 ? "Crie uma nova aba para começar" : "Selecione uma aba"}
           </div>
         )}

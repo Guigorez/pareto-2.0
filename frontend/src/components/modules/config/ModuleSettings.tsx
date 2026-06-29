@@ -60,7 +60,7 @@ export function ModuleSettings() {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center p-12">
-                <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+                <Loader2 className="h-8 w-8 animate-spin text-slate-400 dark:text-white/40" />
             </div>
         )
     }
@@ -69,7 +69,7 @@ export function ModuleSettings() {
         <div className="space-y-6">
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
+                    <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <TrendingUp className="h-5 w-5 text-primary" />
                         Módulo de Vendas
                     </CardTitle>
@@ -86,12 +86,12 @@ export function ModuleSettings() {
                                 type="number"
                                 value={localConfigs['sales_min_markup'] || '30'}
                                 onChange={(e) => handleChange('sales_min_markup', e.target.value)}
-                                className="bg-slate-50/50"
+                                className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                             />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="goalType" className="text-slate-700 font-semibold">Cálculo de Meta Padrão</Label>
-                            <Input id="goalType" value="Sazonalidade + Crescimento" disabled className="bg-slate-100" />
+                            <Input id="goalType" value="Sazonalidade + Crescimento" disabled className="bg-slate-200 dark:bg-white/[0.04]" />
                         </div>
                     </div>
                     <div className="flex justify-end pt-2">
@@ -105,7 +105,7 @@ export function ModuleSettings() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
+                    <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <ShoppingCart className="h-5 w-5 text-primary" />
                         Módulo de Suprimentos
                     </CardTitle>
@@ -122,7 +122,7 @@ export function ModuleSettings() {
                                 type="number"
                                 value={localConfigs['procurement_leadtime'] || '45'}
                                 onChange={(e) => handleChange('procurement_leadtime', e.target.value)}
-                                className="bg-slate-50/50"
+                                className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                             />
                         </div>
                         <div className="space-y-2">
@@ -132,7 +132,7 @@ export function ModuleSettings() {
                                 type="number"
                                 value={localConfigs['procurement_safety_stock'] || '15'}
                                 onChange={(e) => handleChange('procurement_safety_stock', e.target.value)}
-                                className="bg-slate-50/50"
+                                className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                             />
                         </div>
                     </div>
@@ -147,7 +147,7 @@ export function ModuleSettings() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
+                    <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <Calculator className="h-5 w-5 text-primary" />
                         Simulador de Preço (Config Default)
                     </CardTitle>
@@ -156,11 +156,11 @@ export function ModuleSettings() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="p-4 border border-dashed rounded-lg bg-slate-50 flex items-center gap-3 border-slate-200">
-                        <Package className="h-8 w-8 text-slate-400" />
+                    <div className="p-4 border border-dashed rounded-lg bg-slate-50 dark:bg-[#0a0a0a] flex items-center gap-3 border-slate-100 dark:border-white/[0.08]">
+                        <Package className="h-8 w-8 text-slate-400 dark:text-white/40" />
                         <div>
                             <p className="text-sm font-semibold text-slate-700">Integração Financeira Ativa</p>
-                            <p className="text-xs text-slate-500 mt-1">As taxas de impostos e marketing são puxadas automaticamente da aba 'Financeiro' para garantir consistência entre o DRE e as simulações individuais de produto.</p>
+                            <p className="text-xs text-slate-500 dark:text-white/50 mt-1">As taxas de impostos e marketing são puxadas automaticamente da aba 'Financeiro' para garantir consistência entre o DRE e as simulações individuais de produto.</p>
                         </div>
                     </div>
                 </CardContent>

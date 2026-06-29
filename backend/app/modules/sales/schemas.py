@@ -53,6 +53,8 @@ class DashboardKPIs(BaseModel):
     average_ticket: float
     average_cost: float
     gross_margin_percent: float
+    consolidated_revenue: float = 0.0
+    coverage_pct: float = 0.0
 
 
 class DailyMetricPoint(BaseModel):

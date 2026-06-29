@@ -175,6 +175,66 @@ def _channel_variants_for_marketplace(marketplace: str) -> List[str]:
 class MarketplaceService:
 
     @staticmethod
+    def detect_marketplace(file_bytes: bytes, filename: str) -> str:
+        import io
+        import os
+        ext = os.path.splitext(filename)[1].lower()
+        
+        df = None
+        if ext == ".csv":
+            for enc in ["utf-8", "latin1", "cp1252"]:
+                try:
+                    df = pd.read_csv(io.BytesIO(file_bytes), nrows=15, sep=None, engine="python", encoding=enc)
+                    break
+                except Exception:
+                    continue
+        else:
+            try:
+                df = pd.read_excel(io.BytesIO(file_bytes), nrows=15)
+            except Exception:
+                pass
+
+        if df is None:
+            raise ValueError("Falha ao ler o cabeçalho do arquivo. Verifique se é um CSV ou Excel válido.")
+            
+        # Concatena colunas e as primeiras 15 linhas em uma única string em minúsculo para busca
+        all_text = " ".join([str(c) for c in df.columns]).lower()
+        for _, row in df.iterrows():
+            all_text += " " + " ".join([str(x) for x in row.values if pd.notna(x)]).lower()
+        
+        # Shopee: "id do pedido" ou "order id" e ("opção de envio" ou "status do pedido")
+        if ("id do pedido" in all_text or "order id" in all_text) and ("opção de envio" in all_text or "status do pedido" in all_text):
+            return "shopee"
+            
+        # Amazon: "order-id" ou "id do pedido", e ("sku" ou "asin")
+        if ("order-id" in all_text or "id do pedido" in all_text) and ("sku" in all_text or "asin" in all_text) and "status do pedido" not in all_text:
+            return "amazon"
+            
+        # Mercado Livre: "número da venda" ou "numero da venda"
+        if "número da venda" in all_text or "numero da venda" in all_text:
+            return "mercado_livre"
+            
+        # Magalu: "pedido", "loja", "total cliente"
+        if "pedido" in all_text and "loja" in all_text and "total cliente" in all_text:
+            return "magalu"
+            
+        # Olist: "pedido", "status", "valor do repasse"
+        if "pedido" in all_text and "valor do repasse" in all_text:
+            return "olist"
+            
+        # MadeiraMadeira: "código", "nome", "valor aprovado"
+        if ("código" in all_text or "codigo" in all_text) and "valor aprovado" in all_text:
+            return "madeira_madeira"
+            
+        # Fallbacks genéricos
+        if "order-id" in all_text: return "amazon"
+        if "número da venda" in all_text or "numero da venda" in all_text: return "mercado_livre"
+        if "id do pedido" in all_text: return "shopee"
+        if "pedido" in all_text and "loja" in all_text: return "magalu"
+
+        raise ValueError("Não foi possível identificar o marketplace automaticamente a partir da planilha. Verifique o formato do arquivo.")
+
+    @staticmethod
     async def process_upload(
         session: AsyncSession,
         file_bytes: bytes,
@@ -189,6 +249,9 @@ class MarketplaceService:
         Raises ValueError para marketplace invalido.
         Raises RuntimeError se o processamento falhar.
         """
+        if marketplace == "auto":
+            marketplace = MarketplaceService.detect_marketplace(file_bytes, filename)
+            
         if marketplace not in _PROCESSOR_MAP:
             raise ValueError(f"Marketplace '{marketplace}' invalido. Opcoes: {list(_PROCESSOR_MAP)}")
 
@@ -689,17 +752,31 @@ class MarketplaceService:
 
         # Group records by order_id
         records_by_orderid: Dict[str, List[MarketplaceSalesRecord]] = {}
+        unmatched_early: List[MarketplaceSalesRecord] = []
         for r in records:
             oid = (r.order_id or "").strip()
             if marketplace == "magalu":
                 oid = oid.replace("LU-", "")
             if oid:
                 records_by_orderid.setdefault(oid, []).append(r)
+            else:
+                unmatched_early.append(r)
 
         matched_sale_ids: set = set()
         matched_record_ids: set = set()
         matched: List[ConsolidationMatch] = []
         unmatched_records: List[MarketplaceSalesRecordSchema] = []
+
+        for r in unmatched_early:
+            unmatched_records.append(
+                MarketplaceSalesRecordSchema(
+                    order_id="", product_name=r.product_name, sku=r.sku,
+                    faturamento=r.faturamento, frete=r.frete, comissoes=r.comissoes,
+                    lucro_liquido=r.lucro_liquido, contagem_pedidos=r.contagem_pedidos,
+                    dia=r.dia, mes=r.mes, ano=r.ano, empresa_tag=r.empresa_tag,
+                    marketplace=r.marketplace,
+                )
+            )
 
         for oid, rec_list in records_by_orderid.items():
             sale = sales_by_order.get(oid)

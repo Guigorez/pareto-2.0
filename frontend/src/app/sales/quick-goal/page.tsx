@@ -255,16 +255,20 @@ export default function QuickSimulatorPage() {
     const isProfitable = financial.totalProfit > 0
 
     return (
-        <div className="max-w-6xl mx-auto py-8 px-4 space-y-6">
+        <div className="min-h-[calc(100vh-64px)] bg-white dark:bg-[#000000] relative overflow-hidden -mx-4 sm:-mx-6 md:-mx-8 -mt-4 sm:-mt-6 md:-mt-8 p-4 sm:p-6 md:p-8">
+            {/* Efeito de luz ambiente espelhado do Sandbox */}
+            <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-white/[0.03] rounded-full blur-[120px] pointer-events-none z-0" />
+            
+            <div className="max-w-6xl mx-auto py-8 px-4 space-y-6 relative z-10">
 
-            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+            <div className="bg-white dark:bg-[#0a0a0a] rounded-2xl shadow-xl border border-slate-200 dark:border-white/[0.08] overflow-hidden">
                 <div className="grid grid-cols-12 items-stretch">
 
                     {/* --- LEFT COLUMN (CONTEXT & INPUTS) --- */}
-                    <div className="col-span-12 md:col-span-5 bg-slate-50/80 border-r border-slate-200 p-6 lg:p-8 flex flex-col gap-6">
+                    <div className="col-span-12 md:col-span-5 bg-slate-50 dark:bg-[#050505]/80 border-r border-slate-200 dark:border-white/[0.08] p-6 lg:p-8 flex flex-col gap-6">
 
                         <div>
-                            <Label className="text-[10px] uppercase tracking-widest font-bold text-slate-500 mb-2 block">Parâmetros da Simulação</Label>
+                            <Label className="text-[10px] uppercase tracking-widest font-bold text-slate-500 dark:text-white/50 mb-2 block">Parâmetros da Simulação</Label>
                             <div className="space-y-4">
                                 <div className="space-y-1.5">
                                     <Label>Selecione o Produto</Label>
@@ -273,7 +277,7 @@ export default function QuickSimulatorPage() {
                                             variant="outline"
                                             role="combobox"
                                             aria-expanded={open}
-                                            className="w-full justify-between bg-white font-normal"
+                                            className="w-full justify-between bg-white dark:bg-[#0a0a0a] font-normal"
                                             disabled={isLoading}
                                             onClick={() => setOpen(!open)}
                                         >
@@ -337,18 +341,18 @@ export default function QuickSimulatorPage() {
                                         <QuickGoalInput
                                             value={volume}
                                             onChange={setVolume}
-                                            className="bg-white"
+                                            className="bg-white dark:bg-[#0a0a0a]"
                                         />
                                     </div>
                                     <div className="space-y-1.5">
                                         <Label>Custo do Produto (CMV)</Label>
                                         <div className="relative">
-                                            <span className="absolute left-3 top-2.5 text-slate-500 text-xs">R$</span>
+                                            <span className="absolute left-3 top-2.5 text-slate-500 dark:text-white/50 text-xs">R$</span>
                                             <QuickGoalInput
                                                 step="0.10"
                                                 value={cmv}
                                                 onChange={setCmv}
-                                                className="pl-9 bg-white"
+                                                className="pl-9 bg-white dark:bg-[#0a0a0a]"
                                             />
                                         </div>
                                     </div>
@@ -357,24 +361,24 @@ export default function QuickSimulatorPage() {
                                     <div className="space-y-1.5">
                                         <Label>Investimento ADS (Total)</Label>
                                         <div className="relative">
-                                            <span className="absolute left-3 top-2.5 text-slate-500 text-xs">R$</span>
+                                            <span className="absolute left-3 top-2.5 text-slate-500 dark:text-white/50 text-xs">R$</span>
                                             <QuickGoalInput
                                                 step="0.10"
                                                 value={adsValue}
                                                 onChange={setAdsValue}
-                                                className="pl-9 bg-white"
+                                                className="pl-9 bg-white dark:bg-[#0a0a0a]"
                                             />
                                         </div>
                                     </div>
                                     <div className="space-y-1.5">
                                         <Label>Outros Custos (Total)</Label>
                                         <div className="relative">
-                                            <span className="absolute left-3 top-2.5 text-slate-500 text-xs">R$</span>
+                                            <span className="absolute left-3 top-2.5 text-slate-500 dark:text-white/50 text-xs">R$</span>
                                             <QuickGoalInput
                                                 step="0.10"
                                                 value={otherCosts}
                                                 onChange={setOtherCosts}
-                                                className="pl-9 bg-white"
+                                                className="pl-9 bg-white dark:bg-[#0a0a0a]"
                                             />
                                         </div>
                                     </div>
@@ -387,7 +391,7 @@ export default function QuickSimulatorPage() {
                             {/* Histórico de Vendas */}
                             <div className="space-y-4">
                                 <div className="flex items-center justify-between">
-                                    <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                    <h4 className="text-[10px] font-bold text-slate-400 dark:text-white/40 uppercase tracking-widest flex items-center gap-2">
                                         <History className="w-3 h-3" />
                                         Histórico de Vendas
                                     </h4>
@@ -396,7 +400,7 @@ export default function QuickSimulatorPage() {
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            className="h-7 px-2 text-[9px] font-bold bg-white border-slate-200 text-slate-600 hover:text-blue-600"
+                                            className="h-7 px-2 text-[9px] font-bold bg-white dark:bg-[#0a0a0a] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-white/60 hover:text-blue-600"
                                             onClick={() => setCalendarOpen(!calendarOpen)}
                                         >
                                             <CalendarIcon className="mr-1 h-3 w-3" />
@@ -434,49 +438,49 @@ export default function QuickSimulatorPage() {
                                 </div>
 
                                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                                    <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm transition-all hover:border-blue-100">
-                                        <p className="text-[9px] text-slate-400 uppercase font-bold mb-1 flex items-center gap-1">
+                                    <div className="bg-white dark:bg-[#0a0a0a] p-3 rounded-lg border border-slate-100 dark:border-white/[0.04] shadow-sm transition-all hover:border-blue-100">
+                                        <p className="text-[9px] text-slate-400 dark:text-white/40 uppercase font-bold mb-1 flex items-center gap-1">
                                             <Package className="w-2.5 h-2.5" /> Saldo em Estoque
                                         </p>
                                         <p className={cn(
                                             "font-mono font-bold text-lg tabular-nums tracking-tight",
-                                            stock !== null && stock <= 0 ? "text-rose-600" : "text-slate-800"
+                                            stock !== null && stock <= 0 ? "text-rose-600" : "text-slate-800 dark:text-white/90"
                                         )}>
-                                            {stock !== null ? stock : "--"} <span className="text-[10px] font-normal text-slate-400">un</span>
+                                            {stock !== null ? stock : "--"} <span className="text-[10px] font-normal text-slate-400 dark:text-white/40">un</span>
                                         </p>
                                     </div>
-                                    <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm transition-all hover:border-blue-100">
-                                        <p className="text-[9px] text-slate-400 uppercase font-bold mb-1 flex items-center gap-1">
+                                    <div className="bg-white dark:bg-[#0a0a0a] p-3 rounded-lg border border-slate-100 dark:border-white/[0.04] shadow-sm transition-all hover:border-blue-100">
+                                        <p className="text-[9px] text-slate-400 dark:text-white/40 uppercase font-bold mb-1 flex items-center gap-1">
                                             <History className="w-2.5 h-2.5" /> Vol. Vendido
                                         </p>
                                         {isLoadingSales ? (
-                                            <div className="h-5 w-12 animate-pulse bg-slate-100 rounded" />
+                                            <div className="h-5 w-12 animate-pulse bg-slate-100 dark:bg-white/[0.04] rounded" />
                                         ) : (
-                                            <p className="font-black text-slate-800 text-base">
-                                                {salesData?.volume || 0} <span className="text-[10px] font-normal text-slate-400">un</span>
+                                            <p className="font-black text-slate-800 dark:text-white/90 text-base">
+                                                {salesData?.volume || 0} <span className="text-[10px] font-normal text-slate-400 dark:text-white/40">un</span>
                                             </p>
                                         )}
                                     </div>
-                                    <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm transition-all hover:border-blue-100">
-                                        <p className="text-[9px] text-slate-400 uppercase font-bold mb-1 flex items-center gap-1">
+                                    <div className="bg-white dark:bg-[#0a0a0a] p-3 rounded-lg border border-slate-100 dark:border-white/[0.04] shadow-sm transition-all hover:border-blue-100">
+                                        <p className="text-[9px] text-slate-400 dark:text-white/40 uppercase font-bold mb-1 flex items-center gap-1">
                                             <ArrowUpRight className="w-2.5 h-2.5" /> Ticket Médio
                                         </p>
                                         {isLoadingSales ? (
-                                            <div className="h-5 w-12 animate-pulse bg-slate-100 rounded" />
+                                            <div className="h-5 w-12 animate-pulse bg-slate-100 dark:bg-white/[0.04] rounded" />
                                         ) : (
-                                            <p className="font-black text-slate-800 text-base">
+                                            <p className="font-black text-slate-800 dark:text-white/90 text-base">
                                                 R$ {(salesData?.volume && salesData.volume > 0 ? (salesData.revenue / salesData.volume) : 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </p>
                                         )}
                                     </div>
-                                    <div className="bg-white p-3 rounded-lg border border-slate-100 shadow-sm transition-all hover:border-emerald-100">
-                                        <p className="text-[9px] text-slate-400 uppercase font-bold mb-1 flex items-center gap-1">
+                                    <div className="bg-white dark:bg-[#0a0a0a] p-3 rounded-lg border border-slate-100 dark:border-white/[0.04] shadow-sm transition-all hover:border-emerald-100">
+                                        <p className="text-[9px] text-slate-400 dark:text-white/40 uppercase font-bold mb-1 flex items-center gap-1">
                                             <TrendingUp className="w-2.5 h-2.5" /> Receita
                                         </p>
                                         {isLoadingSales ? (
-                                            <div className="h-5 w-20 animate-pulse bg-slate-100 rounded" />
+                                            <div className="h-5 w-20 animate-pulse bg-slate-100 dark:bg-white/[0.04] rounded" />
                                         ) : (
-                                            <p className="font-black text-slate-800 text-base text-emerald-600">
+                                            <p className="font-black text-slate-800 dark:text-white/90 text-base text-emerald-600">
                                                 R$ {salesData?.revenue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </p>
                                         )}
@@ -486,16 +490,16 @@ export default function QuickSimulatorPage() {
 
                             {/* Marketplace Suggestions */}
                             <div className="space-y-3 mt-auto">
-                                <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                <h4 className="text-[10px] font-bold text-slate-400 dark:text-white/40 uppercase tracking-widest flex items-center gap-2">
                                     <Store className="w-3 h-3" />
                                     Sugestão Marketplaces
                                 </h4>
-                                <div className="flex bg-slate-100 p-1 rounded-md mb-2">
+                                <div className="flex bg-slate-100 dark:bg-white/[0.04] p-1 rounded-md mb-2">
                                     <button
                                         onClick={() => setSuggestionMode('suggest')}
                                         className={cn(
                                             "flex-1 text-[10px] font-bold uppercase tracking-wider py-1.5 rounded-sm transition-all",
-                                            suggestionMode === 'suggest' ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                            suggestionMode === 'suggest' ? "bg-white dark:bg-[#0a0a0a] text-blue-600 shadow-sm" : "text-slate-500 dark:text-white/50 hover:text-slate-700 dark:text-white/80"
                                         )}
                                     >
                                         Manter Margem
@@ -504,13 +508,13 @@ export default function QuickSimulatorPage() {
                                         onClick={() => setSuggestionMode('compare')}
                                         className={cn(
                                             "flex-1 text-[10px] font-bold uppercase tracking-wider py-1.5 rounded-sm transition-all",
-                                            suggestionMode === 'compare' ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                            suggestionMode === 'compare' ? "bg-white dark:bg-[#0a0a0a] text-blue-600 shadow-sm" : "text-slate-500 dark:text-white/50 hover:text-slate-700 dark:text-white/80"
                                         )}
                                     >
                                         Comparar
                                     </button>
                                 </div>
-                                <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden flex flex-col gap-0.5">
+                                <div className="bg-white dark:bg-[#0a0a0a] rounded-lg border border-slate-100 dark:border-white/[0.04] shadow-sm overflow-hidden flex flex-col gap-0.5">
                                     {[
                                         { name: 'Shopee', multiplier: 1.18, key: 'SHOPEE' },
                                         { name: 'Mercado Livre', multiplier: 1.16, key: 'ML' },
@@ -615,7 +619,7 @@ export default function QuickSimulatorPage() {
                                         const rawPixSubsidy = mktPixSubsidy
 
                                         return (
-                                            <div key={idx} className="flex flex-col mb-1 rounded-md overflow-hidden border border-slate-100 shadow-sm">
+                                            <div key={idx} className="flex flex-col mb-1 rounded-md overflow-hidden border border-slate-100 dark:border-white/[0.04] shadow-sm">
                                                 <div className="relative">
                                                     <div 
                                                         className="absolute inset-0 pointer-events-none" 
@@ -664,44 +668,44 @@ export default function QuickSimulatorPage() {
                                                             animate={{ height: 'auto', opacity: 1 }}
                                                             exit={{ height: 0, opacity: 0 }}
                                                             transition={{ duration: 0.3, ease: 'easeInOut' }}
-                                                            className="overflow-hidden bg-white"
+                                                            className="overflow-hidden bg-white dark:bg-[#0a0a0a]"
                                                         >
-                                                            <div className="p-3 pt-0 space-y-1.5 border-t border-slate-100/50">
-                                                                <div className="flex justify-between items-center text-[10px] text-slate-500">
+                                                            <div className="p-3 pt-0 space-y-1.5 border-t border-slate-100 dark:border-white/[0.04]/50">
+                                                                <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-white/50">
                                                                     <span>Receita Bruta ({mkt.name})</span>
-                                                                    <span className="font-medium text-slate-700">R$ {mktPrice.toFixed(2)}</span>
+                                                                    <span className="font-medium text-slate-700 dark:text-white/80">R$ {mktPrice.toFixed(2)}</span>
                                                                 </div>
-                                                                <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-white/50/80 italic">
                                                                     <span>(-) Comissão ({ (mktCommissionRate * 100).toFixed(1) }%)</span>
                                                                     <span>R$ {rawCommission.toFixed(2)}</span>
                                                                 </div>
-                                                                <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-white/50/80 italic">
                                                                     <span>(-) Frete ({ (mktFreightRate * 100).toFixed(1) }%)</span>
                                                                     <span>R$ {rawFreight.toFixed(2)}</span>
                                                                 </div>
-                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                 <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-white/50/80 italic">
                                                                      <span>(-) Logística (Fixo)</span>
                                                                      <span>R$ {mktLogistics.toFixed(2)}</span>
                                                                  </div>
-                                                                <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-white/50/80 italic">
                                                                     <span>(-) Impostos ({ (configs.tax_percent).toFixed(2) }%)</span>
                                                                     <span>R$ {rawTax.toFixed(2)}</span>
                                                                 </div>
-                                                                <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-white/50/80 italic">
                                                                     <span>(-) CMV (Custo Produto)</span>
                                                                     <span>R$ {(typeof cmv === "number" ? cmv : 0).toFixed(2)}</span>
                                                                 </div>
-                                                                <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-white/50/80 italic">
                                                                     <span>(-) ADS (Valor Absoluto)</span>
                                                                     <span>R$ {mktAds.toFixed(2)}</span>
                                                                 </div>
                                                                 {rawPixSubsidy > 0 && (
-                                                                    <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                    <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-white/50/80 italic">
                                                                         <span>(-) Subsídio Pix ({resolvedCommission.pixSubsidyPercent.toFixed(1)}%)</span>
                                                                         <span>R$ {rawPixSubsidy.toFixed(2)}</span>
                                                                     </div>
                                                                 )}
-                                                                <div className="flex justify-between items-center text-[10px] text-slate-500/80 italic">
+                                                                <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-white/50/80 italic">
                                                                     <span>(-) Outros Custos</span>
                                                                     <span>R$ {(typeof otherCosts === "number" ? otherCosts : 0).toFixed(2)}</span>
                                                                 </div>
@@ -709,8 +713,8 @@ export default function QuickSimulatorPage() {
                                                                     <span>(+) Crédito ICMS (Unitário)</span>
                                                                     <span>R$ {taxCredit.toFixed(2)}</span>
                                                                 </div>
-                                                                <div className="pt-1.5 mt-1.5 border-t border-slate-200 flex justify-between items-center">
-                                                                    <span className="font-bold text-[10px] text-slate-600">Margem Líquida</span>
+                                                                <div className="pt-1.5 mt-1.5 border-t border-slate-200 dark:border-white/[0.08] flex justify-between items-center">
+                                                                    <span className="font-bold text-[10px] text-slate-600 dark:text-white/60">Margem Líquida</span>
                                                                     <span className={cn(
                                                                         "font-black text-[11px]",
                                                                         mktIsProfitable ? "text-emerald-600" : "text-red-600"
@@ -729,21 +733,21 @@ export default function QuickSimulatorPage() {
                             </div>
                         </div>
 
-                    <div className="col-span-12 md:col-span-7 flex flex-col bg-white">
+                    <div className="col-span-12 md:col-span-7 flex flex-col bg-white dark:bg-[#0a0a0a]">
 
                         {/* Header Compacto */}
                         <div className={cn(
                             "px-6 lg:px-8 py-4 flex items-center justify-between border-b transition-colors duration-300",
-                            isProfitable ? "bg-white border-slate-100" : "bg-red-50/30 border-red-100"
+                            isProfitable ? "bg-white dark:bg-[#0a0a0a] border-slate-100 dark:border-white/[0.04]" : "bg-red-50/30 border-red-100"
                         )}>
                             <div>
-                                <h3 className="text-xl font-mono font-mono font-bold text-slate-900 tabular-nums leading-none">
+                                <h3 className="text-xl font-mono font-mono font-bold text-slate-900 dark:text-[#ededed] tabular-nums leading-none">
                                     Simulador DRE (Total)
                                 </h3>
                                 <p className="text-xs text-muted-foreground mt-1.5">
-                                    Simulando: <span className="font-medium text-slate-700">{productName}</span>
+                                    Simulando: <span className="font-medium text-slate-700 dark:text-white/80">{productName}</span>
                                     <span className="mx-2">•</span>
-                                    Volume projetado: <span className="font-medium text-slate-700">{volume} un</span>
+                                    Volume projetado: <span className="font-medium text-slate-700 dark:text-white/80">{volume} un</span>
                                 </p>
                             </div>
                             <div className={cn(
@@ -757,13 +761,13 @@ export default function QuickSimulatorPage() {
                         <div className="p-6 lg:p-8 flex-1 space-y-8">
 
                             {/* Input de Preço */}
-                            <div className="flex items-end gap-6 bg-slate-50/50 p-5 rounded-xl border border-slate-100 shadow-inner">
+                            <div className="flex items-end gap-6 bg-slate-50 dark:bg-[#050505]/50 p-5 rounded-xl border border-slate-100 dark:border-white/[0.04] shadow-inner">
                                 <div className="flex-1 space-y-1.5">
                                     <Label className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Qual Preço você quer praticar?</Label>
                                     <div className="relative group">
-                                        <span className="absolute left-4 top-3 text-slate-400 font-bold text-lg group-focus-within:text-blue-600 transition-colors">R$</span>
+                                        <span className="absolute left-4 top-3 text-slate-400 dark:text-white/40 font-bold text-lg group-focus-within:text-blue-600 transition-colors">R$</span>
                                         <QuickGoalInput
-                                            className="pl-12 h-14 text-4xl font-mono font-bold text-[#0070f3] tabular-nums tracking-tighter border-slate-200 focus-visible:ring-blue-500 bg-white transition-all shadow-sm"
+                                            className="pl-12 h-14 text-4xl font-mono font-bold text-[#0070f3] tabular-nums tracking-tighter border-slate-200 dark:border-white/[0.08] focus-visible:ring-blue-500 bg-white dark:bg-[#0a0a0a] transition-all shadow-sm"
                                              value={price}
                                              onChange={setPrice}
                                             step="0.10"
@@ -783,12 +787,12 @@ export default function QuickSimulatorPage() {
 
                             {/* DRE Lista */}
                             <div className="space-y-4">
-                                <div className="flex justify-between items-baseline text-sm pb-2 border-b border-dashed border-slate-200">
-                                    <span className="text-slate-500 font-medium tracking-tight">Receita Bruta Total ({volume} un)</span>
-                                    <span className="font-mono font-mono font-bold text-slate-900 tabular-nums">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</span>
+                                <div className="flex justify-between items-baseline text-sm pb-2 border-b border-dashed border-slate-200 dark:border-white/[0.08]">
+                                    <span className="text-slate-500 dark:text-white/50 font-medium tracking-tight">Receita Bruta Total ({volume} un)</span>
+                                    <span className="font-mono font-mono font-bold text-slate-900 dark:text-[#ededed] tabular-nums">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</span>
                                 </div>
 
-                                <div className="space-y-2.5 pl-4 border-l-2 border-slate-100 text-sm">
+                                <div className="space-y-2.5 pl-4 border-l-2 border-slate-100 dark:border-white/[0.04] text-sm">
                                     {[
                                         { label: `(-) Comissão (${(configs.commission_percent || 0).toFixed(1)}%)`, value: financial.totalCommission },
                                         { label: `(-) Frete (${(configs.freight_percent || 0).toFixed(1)}%)`, value: financial.totalFreight },
@@ -799,7 +803,7 @@ export default function QuickSimulatorPage() {
                                         { label: "(-) Outros Custos Totais", value: financial.totalOther },
                                     ].map((item, idx) => (
                                         <div key={idx} className="flex justify-between group">
-                                            <span className="text-slate-500 group-hover:text-slate-900 transition-colors">{item.label}</span>
+                                            <span className="text-slate-500 dark:text-white/50 group-hover:text-slate-900 dark:text-[#ededed] transition-colors">{item.label}</span>
                                             <span className="text-red-500 font-mono font-medium tabular-nums tabular-nums group-hover:bg-red-50 px-1 rounded transition-colors text-right">
                                                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.value)}
                                             </span>
@@ -819,14 +823,14 @@ export default function QuickSimulatorPage() {
                         </div>
 
                         {/* Footer (Faturamento Geral) */}
-                        <div className="p-6 lg:p-8 bg-slate-50/50 border-t flex justify-between items-center mt-auto">
+                        <div className="p-6 lg:p-8 bg-slate-50 dark:bg-[#050505]/50 border-t flex justify-between items-center mt-auto">
                             <div>
-                                <p className="text-xs text-slate-500 font-medium">Você simulou um faturamento total de:</p>
-                                <p className="text-3xl font-mono font-mono font-bold text-slate-900 tabular-nums tracking-tighter mt-1">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</p>
+                                <p className="text-xs text-slate-500 dark:text-white/50 font-medium">Você simulou um faturamento total de:</p>
+                                <p className="text-3xl font-mono font-mono font-bold text-slate-900 dark:text-[#ededed] tabular-nums tracking-tighter mt-1">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(financial.totalRevenue)}</p>
                                 <p className="text-[10px] text-muted-foreground mt-0.5">Vendendo {volume === "" ? 0 : volume} unidades a R$ {(typeof price === "number" ? price : 0).toFixed(2)}</p>
                             </div>
                             <div>
-                                <p className="text-xs text-slate-500 font-medium text-right">Lucro Total Estimado:</p>
+                                <p className="text-xs text-slate-500 dark:text-white/50 font-medium text-right">Lucro Total Estimado:</p>
                                 <p className={cn(
                                     "text-3xl font-mono font-bold mt-1 text-right tabular-nums tracking-tighter",
                                     isProfitable ? "text-emerald-600" : "text-red-600"
@@ -835,10 +839,10 @@ export default function QuickSimulatorPage() {
                                 </p>
                             </div>
                         </div>
-
                     </div>
                 </div>
             </div>
+        </div>
         </div>
     )
 }

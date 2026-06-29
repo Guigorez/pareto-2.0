@@ -1,0 +1,58 @@
+import { estimateMarketplaceTargetPrice, type MarketplaceConfig } from "@/lib/marketplace-rules"
+
+export interface GlobalConfigsShape {
+    tax_percent: number
+    commission_percent: number
+    ads_percent: number
+    logistics_fixed_per_order: number
+    logistics_fixed_per_item: number
+    freight_percent: number
+}
+
+export const marketplaces = [
+    { id: 'mgl', name: 'Magalu',  commission: 13, color: 'text-slate-500 dark:text-[#0086ff]' },
+    { id: 'amz', name: 'AMZN', commission: 11, color: 'text-slate-500 dark:text-[#f5a623]' },
+    { id: 'ml',  name: 'MELI', commission: 16, color: 'text-slate-500 dark:text-[#ffe600]' },
+    { id: 'sho', name: 'SHOP', commission: 20, color: 'text-slate-500 dark:text-[#ee4d2d]' },
+]
+
+export function calcMarketplacePrices(
+    targetMargin: number,
+    cost: number,
+    taxCredit: number = 0,
+    globalConfigs: GlobalConfigsShape,
+    marketplaceConfigs: Record<string, MarketplaceConfig>
+) {
+    const targetMarginDec = targetMargin / 100
+    const taxRate = (globalConfigs.tax_percent || 0) / 100
+    const adsRate = (globalConfigs.ads_percent || 0) / 100
+    const logistics = (globalConfigs.logistics_fixed_per_order || 0) + (globalConfigs.logistics_fixed_per_item || 0)
+    const fixedUnitCosts = cost + logistics - taxCredit
+
+    const KEY_MAP: Record<string, string> = {
+        'AMZN': 'AMAZON',
+        'MELI': 'ML',
+        'SHOP': 'SHOPEE',
+        'Magalu': 'MAGALU',
+    }
+
+    return marketplaces.map(mp => {
+        const configKey = KEY_MAP[mp.name] || mp.name
+        const mkpConfig = marketplaceConfigs[configKey] || {}
+        const freightRate = (mkpConfig.freight ?? globalConfigs.freight_percent ?? 0) / 100
+        
+        const calculatedPrice = estimateMarketplaceTargetPrice({
+            seedPrice: cost * 1.5,
+            fixedUnitCosts,
+            freightRate,
+            taxRate,
+            logisticsRate: 0,
+            adsRate,
+            targetMarginPct: targetMarginDec,
+            marketplaceConfig: mkpConfig,
+            fallbackCommissionPercent: mp.commission || globalConfigs.commission_percent
+        })
+        
+        return { ...mp, price: calculatedPrice }
+    })
+}

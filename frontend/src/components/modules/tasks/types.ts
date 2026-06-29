@@ -88,5 +88,4 @@ export const CURRENT_USER: User = {
 // Em produção, isso virá de uma API ou contexto global
 export const INITIAL_TASKS: Task[] = [];
 
-// Re-export para compatibilidade temporária durante migração
-export { LEGACY_MOCK_USERS as MOCK_USERS, LEGACY_MOCK_TASKS as MOCK_TASKS } from './mockData';
+// (Removido export de compatibilidade circular)

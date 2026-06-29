@@ -1,0 +1,69 @@
+from typing import List
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.core.dependencies import RequirePermission
+from app.core.permissions import PermissionsRegistry
+from app.modules.auth.models import Team, TeamMember
+
+router = APIRouter()
+
+class TeamCreate(BaseModel):
+    name: str
+    description: str | None = None
+
+class TeamResponse(BaseModel):
+    id: int
+    name: str
+    description: str | None = None
+    member_count: int = 0
+
+@router.get("/", response_model=List[TeamResponse])
+async def list_teams(db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view"))):
+    stmt = select(Team)
+    result = await db.execute(stmt)
+    teams = result.scalars().all()
+    
+    response = []
+    for t in teams:
+        count_stmt = select(TeamMember).where(TeamMember.team_id == t.id)
+        count_res = await db.execute(count_stmt)
+        response.append({
+            "id": t.id,
+            "name": t.name,
+            "description": t.description,
+            "member_count": len(count_res.scalars().all())
+        })
+    return response
+
+@router.post("/", response_model=TeamResponse)
+async def create_team(payload: TeamCreate, db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit"))):
+    existing = await db.execute(select(Team).where(Team.name == payload.name))
+    if existing.scalars().first():
+        raise HTTPException(400, "Team already exists")
+        
+    team = Team(name=payload.name, description=payload.description)
+    db.add(team)
+    await db.commit()
+    await db.refresh(team)
+    
+    return {
+        "id": team.id,
+        "name": team.name,
+        "description": team.description,
+        "member_count": 0
+    }
+
+@router.delete("/{team_id}")
+async def delete_team(team_id: int, db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_delete"))):
+    team = await db.get(Team, team_id)
+    if not team:
+        raise HTTPException(404, "Team not found")
+        
+    await db.execute(text("DELETE FROM team_members WHERE team_id = :tid"), {"tid": team_id})
+    await db.delete(team)
+    await db.commit()
+    return {"message": "Team deleted"}

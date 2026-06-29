@@ -9,7 +9,6 @@ const tabs = [
     { name: 'Visao Geral', href: '/sales' },
     { name: 'Metas', href: '/sales/goals' },
     { name: 'Margem Real', href: '/sales/margin' },
-    { name: 'Perfil do Produto', href: '/sales/products' },
     { name: 'Perfil do Comprador', href: '/sales/buyer' },
     { name: 'Reembolsos', href: '/sales/refunds' },
     { name: 'Estoque', href: '/sales/inventory' },

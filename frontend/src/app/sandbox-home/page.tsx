@@ -89,7 +89,7 @@ export default function SandboxHome() {
         }
 
         fetchTasksData()
-    }, [currentUser])
+    }, [currentUser?.id])
 
     const isLoading = isSalesLoading || isInventoryLoading || isTasksLoading
 

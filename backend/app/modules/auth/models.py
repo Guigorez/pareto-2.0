@@ -27,3 +27,18 @@ class RolePermission(SQLModel, table=True):
     can_delete: bool = Field(default=False)
 
     role: Optional[Role] = Relationship(back_populates="permissions")
+
+class Team(SQLModel, table=True):
+    __tablename__ = "teams"
+
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    name: str = Field(index=True, unique=True, nullable=False)
+    description: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow, sa_column=Column(DateTime, default=datetime.utcnow))
+
+class TeamMember(SQLModel, table=True):
+    __tablename__ = "team_members"
+
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    team_id: int = Field(foreign_key="teams.id", nullable=False)
+    user_id: str = Field(nullable=False) # String because user IDs are UUIDs from Better Auth

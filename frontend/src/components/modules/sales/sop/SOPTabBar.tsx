@@ -57,7 +57,7 @@ export function SOPTabBar({
 
   return (
     <>
-      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 pr-4 shrink-0">
+      <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#050505] pr-4 shrink-0 transition-colors">
         
         {/* Left Side: Tabs + New Tab + Add Product */}
         <div className="flex items-center px-2 h-10 overflow-x-auto no-scrollbar">
@@ -69,8 +69,8 @@ export function SOPTabBar({
                 className={cn(
                   "h-full px-4 flex items-center cursor-pointer border-b-2 transition-colors shrink-0 group relative",
                   isActive 
-                    ? "border-slate-900 text-slate-900" 
-                    : "border-transparent text-slate-500 hover:text-slate-900"
+                    ? "border-slate-900 text-slate-900 dark:border-[#ededed] dark:text-[#ededed]" 
+                    : "border-transparent text-slate-500 hover:text-slate-900 dark:text-white/50 dark:hover:text-white"
                 )}
                 onClick={() => onSelect(sheet.id)}
                 onDoubleClick={() => handleStartEdit(sheet)}
@@ -82,7 +82,7 @@ export function SOPTabBar({
                     onChange={(e) => setEditName(e.target.value)}
                     onBlur={handleSaveEdit}
                     onKeyDown={handleKeyDown}
-                    className="h-7 w-24 bg-white border border-slate-300 rounded px-2 text-sm font-medium outline-none focus:border-slate-900"
+                    className="h-7 w-24 bg-white dark:bg-[#000] border border-slate-300 dark:border-white/10 rounded px-2 text-sm font-medium outline-none focus:border-slate-900 dark:focus:border-white/30 dark:text-white transition-colors"
                   />
                 ) : (
                   <span className="text-sm font-medium">{sheet.name}</span>
@@ -117,7 +117,7 @@ export function SOPTabBar({
           
           <button
             onClick={() => setIsCreateOpen(true)}
-            className="ml-2 h-7 px-2 flex items-center justify-center text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-900 hover:bg-slate-200 transition-colors rounded-md whitespace-nowrap shrink-0"
+            className="ml-2 h-7 px-2 flex items-center justify-center text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-900 hover:bg-slate-200 dark:text-white/70 dark:hover:text-white dark:hover:bg-white/5 transition-colors rounded-md whitespace-nowrap shrink-0"
             title="Criar nova família (aba)"
           >
             <Plus className="w-3 h-3 mr-1" /> Nova Aba
@@ -125,11 +125,11 @@ export function SOPTabBar({
         </div>
 
         {/* Right Side: Search & Save */}
-        <div className="flex items-center gap-3 shrink-0 pl-4 border-l border-slate-200">
+        <div className="flex items-center gap-3 shrink-0 pl-4 border-l border-slate-200 dark:border-white/[0.08] transition-colors">
           <button
             onClick={onAddProduct}
             disabled={!activeSheetId}
-            className="h-7 px-2 flex items-center justify-center text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-900 hover:bg-slate-200 transition-colors rounded-md whitespace-nowrap shrink-0 disabled:opacity-50 disabled:hover:bg-transparent"
+            className="h-7 px-2 flex items-center justify-center text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-900 hover:bg-slate-200 dark:text-white/70 dark:hover:text-white dark:hover:bg-white/5 transition-colors rounded-md whitespace-nowrap shrink-0 disabled:opacity-50 disabled:hover:bg-transparent dark:disabled:hover:bg-transparent"
           >
             <Plus className="w-3 h-3 mr-1" /> Produto
           </button>
@@ -140,7 +140,7 @@ export function SOPTabBar({
               placeholder="Buscar SKU..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="bg-white border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-sm outline-none focus:border-slate-900 text-slate-900 shadow-sm w-48 transition-colors" 
+              className="bg-white dark:bg-[#000] border border-slate-200 dark:border-white/10 rounded-lg pl-9 pr-3 py-1.5 text-sm outline-none focus:border-slate-900 dark:focus:border-white/30 text-slate-900 dark:text-white shadow-sm w-48 transition-colors" 
             />
           </div>
         </div>

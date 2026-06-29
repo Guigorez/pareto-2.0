@@ -79,23 +79,23 @@ export function AddProductDialog({ isOpen, onClose, sheetId, onAdded }: AddProdu
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl bg-white border-slate-100">
+      <DialogContent className="max-w-2xl bg-white dark:bg-[#0a0a0a] border-slate-100 dark:border-white/[0.08] transition-colors">
         <DialogHeader>
-          <DialogTitle className="text-slate-900 font-bold">Adicionar Produtos à Aba</DialogTitle>
+          <DialogTitle className="text-slate-900 dark:text-[#ededed] font-bold">Adicionar Produtos à Aba</DialogTitle>
         </DialogHeader>
 
         <div className="relative mb-4 mt-2">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400 dark:text-white/40" />
           <Input
             placeholder="Buscar por nome ou SKU..."
-            className="pl-9 bg-slate-50 border-slate-200 text-sm h-9"
+            className="pl-9 bg-slate-50 dark:bg-[#000] border-slate-200 dark:border-white/10 text-sm h-9 dark:text-[#ededed] focus-visible:ring-slate-900 dark:focus-visible:ring-white/30 transition-colors"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
 
-        <div className="border border-slate-100 rounded-lg overflow-hidden h-[400px] flex flex-col">
-          <div className="grid grid-cols-12 bg-slate-50 border-b border-slate-100 px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        <div className="border border-slate-100 dark:border-white/[0.08] rounded-lg overflow-hidden h-[400px] flex flex-col transition-colors">
+          <div className="grid grid-cols-12 bg-slate-50 dark:bg-[#050505] border-b border-slate-100 dark:border-white/[0.08] px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-white/40 transition-colors">
             <div className="col-span-1"></div>
             <div className="col-span-3">SKU</div>
             <div className="col-span-8">Produto</div>
@@ -103,34 +103,34 @@ export function AddProductDialog({ isOpen, onClose, sheetId, onAdded }: AddProdu
           
           <div className="flex-1 overflow-y-auto overflow-x-hidden p-0">
             {loading ? (
-              <div className="flex justify-center items-center h-full text-slate-400">
+              <div className="flex justify-center items-center h-full text-slate-400 dark:text-white/50">
                 <Loader2 className="w-5 h-5 animate-spin mr-2" />
                 Carregando...
               </div>
             ) : filtered.length === 0 ? (
-              <div className="flex justify-center items-center h-full text-slate-400 text-sm">
+              <div className="flex justify-center items-center h-full text-slate-400 dark:text-white/50 text-sm">
                 Nenhum produto disponível encontrado.
               </div>
             ) : (
-              <div className="divide-y divide-slate-50">
+              <div className="divide-y divide-slate-50 dark:divide-white/[0.08]">
                 {filtered.map((p) => (
                   <div
                     key={p.material_id}
-                    className="grid grid-cols-12 items-center px-4 py-2.5 hover:bg-slate-50 cursor-pointer transition-colors"
+                    className="grid grid-cols-12 items-center px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer transition-colors"
                     onClick={() => toggleSelection(p.material_id)}
                   >
                     <div className="col-span-1 flex justify-center">
                       <input
                         type="checkbox"
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 w-4 h-4 cursor-pointer"
+                        className="rounded border-slate-300 dark:border-white/20 text-slate-900 dark:text-white focus:ring-slate-900 dark:focus:ring-white/30 dark:bg-[#000] w-4 h-4 cursor-pointer"
                         checked={selectedIds.has(p.material_id)}
                         onChange={() => {}} // handled by parent div click
                       />
                     </div>
-                    <div className="col-span-3 text-[11px] font-mono text-slate-500 truncate pr-2">
+                    <div className="col-span-3 text-[11px] font-mono text-slate-500 dark:text-white/40 truncate pr-2">
                       {p.sku || p.material_id}
                     </div>
-                    <div className="col-span-8 text-[12px] font-semibold text-slate-900 truncate">
+                    <div className="col-span-8 text-[12px] font-semibold text-slate-900 dark:text-[#ededed] truncate">
                       {p.product_name}
                     </div>
                   </div>
@@ -140,19 +140,19 @@ export function AddProductDialog({ isOpen, onClose, sheetId, onAdded }: AddProdu
           </div>
         </div>
 
-        <DialogFooter className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
-          <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+        <DialogFooter className="mt-4 flex items-center justify-between border-t border-slate-100 dark:border-white/[0.08] pt-4 transition-colors">
+          <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400 dark:text-white/40">
             {selectedIds.size} selecionado(s)
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={onClose} className="h-9">
+            <Button variant="outline" size="sm" onClick={onClose} className="h-9 dark:border-white/20 dark:text-[#ededed] dark:hover:bg-white/[0.02]">
               Cancelar
             </Button>
             <Button 
               size="sm" 
               onClick={handleAdd}
               disabled={selectedIds.size === 0 || saving}
-              className="h-9 bg-slate-900 text-white hover:bg-black uppercase text-[11px] font-bold tracking-widest"
+              className="h-9 bg-slate-900 dark:bg-[#ededed] text-white dark:text-[#000] hover:bg-black dark:hover:bg-white uppercase text-[11px] font-bold tracking-widest transition-colors"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Adicionar"}
             </Button>

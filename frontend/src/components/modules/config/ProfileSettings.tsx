@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { User, Lock, Camera, Save, Loader2 } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { User, Lock, Camera, Save, Loader2, Globe } from 'lucide-react'
 import { useUserContext } from '@/context/UserContext'
 import { toast } from 'sonner'
 
@@ -14,6 +15,9 @@ export function ProfileSettings() {
     const [name, setName] = useState(currentUser?.name || '')
     const [nickname, setNickname] = useState(currentUser?.nickname || '')
     const [email, setEmail] = useState(currentUser?.email || '')
+    const [language, setLanguage] = useState(currentUser?.language || 'pt-BR')
+    const [currency, setCurrency] = useState(currentUser?.currency || 'BRL')
+    const [timezone, setTimezone] = useState(currentUser?.timezone || 'America/Sao_Paulo')
     const [saving, setSaving] = useState(false)
     const [avatarPreview, setAvatarPreview] = useState<string | null>(currentUser?.avatar || null)
     const avatarInputRef = useRef<HTMLInputElement>(null)
@@ -25,7 +29,10 @@ export function ProfileSettings() {
         setNickname(currentUser.nickname || '')
         setEmail(currentUser.email || '')
         setAvatarPreview(currentUser.avatar || null)
-    }, [currentUser])
+        setLanguage(currentUser.language || 'pt-BR')
+        setCurrency(currentUser.currency || 'BRL')
+        setTimezone(currentUser.timezone || 'America/Sao_Paulo')
+    }, [currentUser?.id])
 
     const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
@@ -62,7 +69,10 @@ export function ProfileSettings() {
                 name,
                 nickname,
                 email,
-                avatar: avatarPreview || currentUser.avatar
+                avatar: avatarPreview || currentUser.avatar,
+                language,
+                currency,
+                timezone
             })
         }
 
@@ -97,14 +107,14 @@ export function ProfileSettings() {
         }, 800)
     }
 
-    if (!currentUser) return <div className="p-8 text-center text-slate-500 animate-pulse">Carregando perfil...</div>;
+    if (!currentUser) return <div className="p-8 text-center text-slate-500 dark:text-white/50 animate-pulse">Carregando perfil...</div>;
 
     return (
         <div className="space-y-6">
             {/* Dados Pessoais */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
+                    <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <User className="h-5 w-5 text-primary" />
                         Dados Pessoais
                     </CardTitle>
@@ -117,7 +127,7 @@ export function ProfileSettings() {
                         {/* Avatar */}
                         <div className="flex items-center gap-6">
                             <div className="relative group">
-                                <div className="h-20 w-20 rounded-full bg-slate-200 border-2 border-slate-100 overflow-hidden flex items-center justify-center text-xl font-bold text-slate-500">
+                                <div className="h-20 w-20 rounded-full bg-slate-100 dark:bg-white/[0.08] border-2 border-slate-200 dark:border-white/[0.04] overflow-hidden flex items-center justify-center text-xl font-bold text-slate-500 dark:text-white/50">
                                     {avatarPreview ? (
                                         <img src={avatarPreview} alt="Avatar" className="h-full w-full object-cover" />
                                     ) : (
@@ -141,11 +151,11 @@ export function ProfileSettings() {
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <p className="text-sm font-semibold text-slate-800">{currentUser.name}</p>
+                                    <p className="text-sm font-semibold text-slate-800 dark:text-[#ededed]">{currentUser.name}</p>
                                     <span className="text-[10px] font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded uppercase">{currentUser.role}</span>
                                 </div>
-                                <p className="text-xs text-slate-500 mt-0.5">@{currentUser.nickname}</p>
-                                <p className="text-xs text-slate-400 mt-1">JPG ou PNG. Máximo 2MB.</p>
+                                <p className="text-xs text-slate-500 dark:text-white/50 mt-0.5">@{currentUser.nickname}</p>
+                                <p className="text-xs text-slate-400 dark:text-white/40 mt-1">JPG ou PNG. Máximo 2MB.</p>
                             </div>
                         </div>
 
@@ -157,18 +167,18 @@ export function ProfileSettings() {
                                     id="profile_name"
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
-                                    className="bg-slate-50/50"
+                                    className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                                 />
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="profile_nickname" className="text-slate-700 font-semibold">Nickname (@)</Label>
                                 <div className="relative">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">@</span>
+                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40 text-sm">@</span>
                                     <Input
                                         id="profile_nickname"
                                         value={nickname}
                                         onChange={(e) => setNickname(e.target.value)}
-                                        className="bg-slate-50/50 pl-7"
+                                        className="bg-slate-50 dark:bg-[#0a0a0a]/50 pl-7"
                                         placeholder="seu_nome"
                                     />
                                 </div>
@@ -180,7 +190,7 @@ export function ProfileSettings() {
                                     type="email"
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    className="bg-slate-50/50"
+                                    className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                                 />
                             </div>
                         </div>
@@ -195,10 +205,73 @@ export function ProfileSettings() {
                 </CardContent>
             </Card>
 
+            {/* Preferências Regionais */}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
+                        <Globe className="h-5 w-5 text-primary" />
+                        Preferências Regionais
+                    </CardTitle>
+                    <CardDescription>
+                        Idioma, moeda e fuso horário da sua conta.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="space-y-2">
+                            <Label className="text-slate-700 font-semibold">Idioma do Sistema</Label>
+                            <Select value={language} onValueChange={setLanguage}>
+                                <SelectTrigger className="bg-slate-50 border-slate-200">
+                                    <SelectValue placeholder="Selecione o idioma" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="pt-BR">Português (Brasil)</SelectItem>
+                                    <SelectItem value="en-US">English (US)</SelectItem>
+                                    <SelectItem value="es-ES">Español (España)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label className="text-slate-700 font-semibold">Moeda Padrão</Label>
+                            <Select value={currency} onValueChange={setCurrency}>
+                                <SelectTrigger className="bg-slate-50 border-slate-200">
+                                    <SelectValue placeholder="Selecione a moeda" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="BRL">Real Brasileiro (BRL - R$)</SelectItem>
+                                    <SelectItem value="USD">Dólar Americano (USD - $)</SelectItem>
+                                    <SelectItem value="EUR">Euro (EUR - €)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label className="text-slate-700 font-semibold">Fuso Horário</Label>
+                            <Select value={timezone} onValueChange={setTimezone}>
+                                <SelectTrigger className="bg-slate-50 border-slate-200">
+                                    <SelectValue placeholder="Selecione o fuso" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="America/Sao_Paulo">Brasília (GMT-3)</SelectItem>
+                                    <SelectItem value="America/Manaus">Manaus (GMT-4)</SelectItem>
+                                    <SelectItem value="America/New_York">New York (EST/EDT)</SelectItem>
+                                    <SelectItem value="Europe/London">London (GMT/BST)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <div className="flex justify-end pt-4 border-t">
+                        <Button type="button" onClick={handleSaveProfile} disabled={saving} className="gap-2 px-8">
+                            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                            Salvar Preferências
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+
             {/* Segurança */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
+                    <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <Lock className="h-5 w-5 text-primary" />
                         Segurança
                     </CardTitle>
@@ -217,7 +290,7 @@ export function ProfileSettings() {
                                     value={oldPassword}
                                     onChange={(e) => setOldPassword(e.target.value)}
                                     placeholder="••••••••"
-                                    className="bg-slate-50/50"
+                                    className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -228,7 +301,7 @@ export function ProfileSettings() {
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.target.value)}
                                     placeholder="••••••••"
-                                    className="bg-slate-50/50"
+                                    className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -239,7 +312,7 @@ export function ProfileSettings() {
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                     placeholder="••••••••"
-                                    className="bg-slate-50/50"
+                                    className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                                 />
                             </div>
                         </div>

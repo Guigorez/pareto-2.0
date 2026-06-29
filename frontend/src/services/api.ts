@@ -1,4 +1,5 @@
 import axios from 'axios';
+// @ts-ignore
 import Cookies from 'js-cookie';
 
 export function getApiUrl(): string {
@@ -37,6 +38,10 @@ api.interceptors.request.use(async (config) => {
                 const token = await clerk.session.getToken();
                 if (token) {
                     config.headers['Authorization'] = `Bearer ${token}`;
+                }
+                if (clerk.user) {
+                    const email = clerk.user.primaryEmailAddress?.emailAddress;
+                    if (email) config.headers['X-User-Email'] = email;
                 }
             } catch (e) {
                 console.error("Failed to get Clerk token", e);

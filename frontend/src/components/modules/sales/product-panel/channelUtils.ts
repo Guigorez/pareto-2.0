@@ -40,7 +40,7 @@ export function getChannelBrand(channelName: string): ChannelBrand {
     return { logo: null, fallbackName: "MadeiraMadeira", bgClass: "bg-[#FF8D4B]", hex: "#FF8D4B", textOnBg: "light" };
 
   if (n.includes("novoon") || n.includes("site") || n.includes("loja") || n.includes("manual") || n.includes("venda"))
-    return { logo: "/images/novoon_logo.png", fallbackName: "Loja Própria", bgClass: "bg-white", hex: "#ffffff", textOnBg: "dark" };
+    return { logo: "/images/novoon_logo_preto.png", fallbackName: "Loja Própria", bgClass: "bg-white", hex: "#ffffff", textOnBg: "dark" };
 
   return { logo: null, fallbackName: channelName, bgClass: "bg-slate-200", hex: "#e2e8f0", textOnBg: "dark" };
 }

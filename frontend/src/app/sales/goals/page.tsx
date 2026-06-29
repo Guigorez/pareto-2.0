@@ -88,15 +88,15 @@ function MonthPicker({ value, options, onChange }: {
         <div ref={ref} className="relative">
             <button
                 onClick={() => setOpen(o => !o)}
-                className="flex items-center gap-2 border border-slate-200 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-700 text-[13px] min-w-[160px] shadow-sm"
+                className="flex items-center gap-2 border border-slate-200 dark:border-white/[0.08] px-3 py-2 rounded-lg bg-white dark:bg-[#0a0a0a] hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors text-slate-700 dark:text-white/80 text-[13px] min-w-[160px] shadow-sm"
             >
-                <Calendar className="h-4 w-4 text-blue-600 shrink-0" />
+                <Calendar className="h-4 w-4 text-blue-600 dark:text-[#0070f3] shrink-0" />
                 <span className="flex-1 text-left truncate tracking-wide">{formatLabel(value)}</span>
                 <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open && "rotate-180")} />
             </button>
 
             {open && (
-                <div className="absolute left-0 top-full z-50 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl animate-in fade-in-0 zoom-in-95">
+                <div className="absolute left-0 top-full z-50 mt-2 w-48 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#000] p-1.5 shadow-xl animate-in fade-in-0 zoom-in-95">
                     <div className="max-h-[280px] overflow-y-auto scrollbar-thin">
                         {options.map(m => (
                             <button
@@ -105,11 +105,11 @@ function MonthPicker({ value, options, onChange }: {
                                 className={cn(
                                     "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[13px] cursor-default transition-colors",
                                     m === value
-                                        ? "bg-blue-50 text-blue-700 font-medium"
-                                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                                        ? "bg-blue-50 dark:bg-white/[0.04] text-blue-700 dark:text-[#ededed] font-medium"
+                                        : "text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-[#ededed] hover:bg-slate-50 dark:hover:bg-white/[0.02]"
                                 )}
                             >
-                                <Check className={cn("h-3.5 w-3.5 shrink-0 text-blue-600", m === value ? "opacity-100" : "opacity-0")} />
+                                <Check className={cn("h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-[#0070f3]", m === value ? "opacity-100" : "opacity-0")} />
                                 {formatLabel(m)}
                             </button>
                         ))}
@@ -375,14 +375,18 @@ export default function GoalsPage() {
     const goalStatus = savedGoal?.status || "none"
 
     return (
-        <div className="max-w-[1200px] mx-auto py-8 px-4 sm:px-6 md:px-8 space-y-6 animate-in fade-in duration-700">
+        <div className="w-full min-h-[calc(100vh-64px)] bg-white dark:bg-[#000000] transition-colors relative overflow-hidden">
+            {/* Efeito de luz ambiente espelhado do Sandbox */}
+            <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-white/[0.03] rounded-full blur-[120px] pointer-events-none" />
+            
+            <div className="max-w-[1200px] mx-auto py-8 px-4 sm:px-6 md:px-8 space-y-6 animate-in fade-in duration-700 relative z-10">
             
             {/* ── Header ── */}
             <header className="flex flex-col lg:flex-row justify-between lg:items-end gap-6 mb-8">
                 <div>
                     <div className="flex items-center gap-3 mb-3">
                         <div>
-                            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Metas de Vendas</h1>
+                            <h1 className="text-3xl font-bold text-slate-900 dark:text-[#ededed] tracking-tight">Metas de Vendas</h1>
                             {goalStatus !== "none" && (
                                 <span className={cn(
                                     "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider mt-1 inline-block",
@@ -407,27 +411,27 @@ export default function GoalsPage() {
                     {(cycles as GoalCycle[]).length > 0 && (
                         <Dialog>
                             <DialogTrigger asChild>
-                                <button className="flex items-center gap-2 border border-slate-200 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-700 text-[13px] shadow-sm">
-                                    <History className="w-4 h-4 text-slate-500" /> Histórico
+                                <button className="flex items-center gap-2 border border-slate-200 dark:border-white/[0.08] px-3 py-2 rounded-lg bg-white dark:bg-[#0a0a0a] hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors text-slate-700 dark:text-white/70 hover:text-slate-900 dark:hover:text-white text-[13px] shadow-sm">
+                                    <History className="w-4 h-4 text-slate-500 dark:text-white/50" /> Histórico
                                 </button>
                             </DialogTrigger>
-                            <DialogContent className="w-full max-w-xl max-h-[80vh] overflow-y-auto">
+                            <DialogContent className="w-full max-w-xl max-h-[80vh] overflow-y-auto bg-white dark:bg-[#0a0a0a] border-slate-200 dark:border-white/[0.08]">
                                 <DialogHeader className="mb-4">
-                                    <DialogTitle className="flex items-center gap-2">
-                                        <TrendingUp className="h-5 w-5 text-blue-600" />
+                                    <DialogTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed]">
+                                        <TrendingUp className="h-5 w-5 text-blue-600 dark:text-[#0070f3]" />
                                         Histórico de Metas
                                     </DialogTitle>
-                                    <DialogDescription>
+                                    <DialogDescription className="text-slate-500 dark:text-white/50">
                                         Visualize todos os meses configurados.
                                     </DialogDescription>
                                 </DialogHeader>
                                 <Table>
                                     <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Período</TableHead>
-                                            <TableHead className="text-right">Vol</TableHead>
-                                            <TableHead className="text-right">Meta R$</TableHead>
-                                            <TableHead className="text-right">Real R$</TableHead>
+                                        <TableRow className="border-b border-slate-200 dark:border-white/[0.04] hover:bg-transparent dark:hover:bg-transparent">
+                                            <TableHead className="text-slate-500 dark:text-white/40">Período</TableHead>
+                                            <TableHead className="text-right text-slate-500 dark:text-white/40">Vol</TableHead>
+                                            <TableHead className="text-right text-slate-500 dark:text-white/40">Meta R$</TableHead>
+                                            <TableHead className="text-right text-slate-500 dark:text-white/40">Real R$</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -435,19 +439,19 @@ export default function GoalsPage() {
                                             <TableRow
                                                 key={cycle.id}
                                                 className={cn(
-                                                    "cursor-pointer transition-colors hover:bg-slate-50",
-                                                    cycle.period === selectedPeriod ? "bg-blue-50/50" : ""
+                                                    "cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.02] border-b border-slate-100 dark:border-white/[0.02]",
+                                                    cycle.period === selectedPeriod ? "bg-blue-50/50 dark:bg-white/[0.04]" : ""
                                                 )}
                                                 onClick={() => setSelectedPeriod(cycle.period)}
                                             >
-                                                <TableCell className="font-semibold whitespace-nowrap text-slate-900">
+                                                <TableCell className="font-semibold whitespace-nowrap text-slate-900 dark:text-[#ededed]">
                                                     {cycle.month_name} {cycle.year}
                                                 </TableCell>
-                                                <TableCell className="text-right font-medium text-slate-600">{cycle.target_items}</TableCell>
-                                                <TableCell className="text-right font-medium text-slate-500">
+                                                <TableCell className="text-right font-medium text-slate-600 dark:text-white/70">{cycle.target_items}</TableCell>
+                                                <TableCell className="text-right font-medium text-slate-500 dark:text-white/50">
                                                     {fmt.format(cycle.target_revenue)}
                                                 </TableCell>
-                                                <TableCell className="text-right font-bold text-emerald-600">
+                                                <TableCell className="text-right font-bold text-emerald-600 dark:text-[#4ade80]">
                                                     {fmt.format(cycle.actual_revenue || 0)}
                                                 </TableCell>
                                             </TableRow>
@@ -461,9 +465,9 @@ export default function GoalsPage() {
                     <button 
                         onClick={() => setAddDialogOpen(true)} 
                         disabled={isLoading || periods.length === 0}
-                        className="flex items-center gap-2 border border-slate-200 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-700 text-[13px] shadow-sm disabled:opacity-50"
+                        className="flex items-center gap-2 border border-slate-200 dark:border-white/[0.08] px-3 py-2 rounded-lg bg-white dark:bg-[#0a0a0a] hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors text-slate-700 dark:text-white/70 hover:text-slate-900 dark:hover:text-white text-[13px] shadow-sm disabled:opacity-50"
                     >
-                        <Plus className="w-4 h-4 text-slate-500" /> Produto
+                        <Plus className="w-4 h-4 text-slate-500 dark:text-white/50" /> Produto
                     </button>
 
                     {hasGoal && (
@@ -471,14 +475,14 @@ export default function GoalsPage() {
                             <button 
                                 onClick={() => handleSave("draft")} 
                                 disabled={!hasChanges || isSaving}
-                                className="flex items-center gap-2 border border-slate-200 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-700 text-[13px] shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="flex items-center gap-2 border border-slate-200 dark:border-white/[0.08] px-3 py-2 rounded-lg bg-white dark:bg-[#0a0a0a] hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors text-slate-700 dark:text-white/70 hover:text-slate-900 dark:hover:text-white text-[13px] shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                <Save className="w-4 h-4 text-slate-500" /> {isSaving ? "Salvando..." : "Salvar"}
+                                <Save className="w-4 h-4 text-slate-500 dark:text-white/50" /> {isSaving ? "Salvando..." : "Salvar"}
                             </button>
                             <button 
                                 onClick={() => handleSave("active")} 
                                 disabled={isSaving || products.length === 0}
-                                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700 transition-colors text-[13px] shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 dark:bg-[#ededed] text-white dark:text-black font-medium hover:bg-emerald-700 dark:hover:bg-white transition-colors text-[13px] shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <CheckCircle className="w-4 h-4" /> Confirmar
                             </button>
@@ -489,9 +493,9 @@ export default function GoalsPage() {
 
             {/* ── Loading ── */}
             {isLoading && (
-                <div className="flex items-center justify-center h-48 border border-slate-200 rounded-2xl bg-slate-50 border-dashed">
-                    <div className="text-center space-y-3 text-slate-500">
-                        <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 animate-spin mx-auto" />
+                <div className="flex items-center justify-center h-48 border border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border-dashed">
+                    <div className="text-center space-y-3 text-slate-500 dark:text-white/50">
+                        <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-[#0070f3] animate-spin mx-auto" />
                         <p className="text-sm font-medium">Carregando dados...</p>
                     </div>
                 </div>
@@ -501,14 +505,14 @@ export default function GoalsPage() {
             {!isLoading && (
                 <>
                     {!hasGoal && (
-                        <div className="text-center py-24 border-2 border-slate-200 border-dashed rounded-2xl bg-slate-50">
-                            <Target className="w-10 h-10 text-slate-400 mx-auto mb-4" />
-                            <h3 className="text-slate-900 font-bold mb-2">Nenhuma meta definida</h3>
-                            <p className="text-slate-500 text-sm mb-6 max-w-sm mx-auto">Comece adicionando produtos para projetar seu volume e preço ao longo das semanas.</p>
+                        <div className="text-center py-24 border-2 border-slate-200 dark:border-white/10 border-dashed rounded-2xl bg-slate-50 dark:bg-[#0a0a0a] transition-colors">
+                            <Target className="w-10 h-10 text-slate-400 dark:text-white/20 mx-auto mb-4" />
+                            <h3 className="text-slate-900 dark:text-[#ededed] font-bold mb-2">Nenhuma meta definida</h3>
+                            <p className="text-slate-500 dark:text-white/50 text-sm mb-6 max-w-sm mx-auto">Comece adicionando produtos para projetar seu volume e preço ao longo das semanas.</p>
                             <button 
                                 onClick={() => setAddDialogOpen(true)}
                                 disabled={periods.length === 0}
-                                className="px-4 py-2 bg-white border border-slate-200 shadow-sm rounded-lg text-sm text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 font-medium"
+                                className="px-4 py-2 bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/[0.08] shadow-sm rounded-lg text-sm text-slate-700 dark:text-white/70 hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors disabled:opacity-50 font-medium"
                             >
                                 <Plus className="w-4 h-4 inline-block mr-2" /> Adicionar Produto
                             </button>
@@ -539,22 +543,23 @@ export default function GoalsPage() {
             />
 
             <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-                <AlertDialogContent>
+                <AlertDialogContent className="bg-white dark:bg-[#0a0a0a] border-slate-200 dark:border-white/[0.08]">
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Excluir Meta</AlertDialogTitle>
-                        <AlertDialogDescription>
+                        <AlertDialogTitle className="text-slate-900 dark:text-[#ededed]">Excluir Meta</AlertDialogTitle>
+                        <AlertDialogDescription className="text-slate-500 dark:text-white/50">
                             Tem certeza que deseja excluir toda a meta deste mês?
                             Esta ação não pode ser desfeita.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogCancel className="dark:bg-transparent dark:text-white dark:hover:bg-white/[0.04] dark:border-white/10">Cancelar</AlertDialogCancel>
                         <button className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors text-sm font-medium" onClick={handleDelete}>
                             Excluir
                         </button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+        </div>
         </div>
     )
 }

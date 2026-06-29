@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
+from app.core.dependencies import get_current_user, RequirePermission
+from app.core.permissions import PermissionsRegistry
 from app.modules.auth.models import Role, RolePermission
 from app.modules.auth.schemas import (
     PermissionSchema,
@@ -19,14 +21,7 @@ router = APIRouter()
 # ========================
 # AVAILABLE RESOURCES
 # ========================
-AVAILABLE_RESOURCES = [
-    "/dashboard",
-    "/sales",
-    "/finance",
-    "/purchases",
-    "/tasks",
-    "/settings",
-]
+AVAILABLE_RESOURCES = [item.value for item in PermissionsRegistry]
 
 
 # ========================
@@ -34,14 +29,14 @@ AVAILABLE_RESOURCES = [
 # ========================
 
 @router.get("/", response_model=List[RoleResponse])
-async def list_roles(db: AsyncSession = Depends(get_db)):
+async def list_roles(db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view"))):
     stmt = select(Role).options(selectinload(Role.permissions))
     result = await db.execute(stmt)
     return result.scalars().all()
 
 
 @router.post("/", response_model=RoleResponse, status_code=201)
-async def create_role(payload: RoleCreate, db: AsyncSession = Depends(get_db)):
+async def create_role(payload: RoleCreate, db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit"))):
     # Check unique name
     existing = await db.execute(select(Role).where(Role.name == payload.name))
     if existing.scalars().first():
@@ -69,7 +64,9 @@ async def create_role(payload: RoleCreate, db: AsyncSession = Depends(get_db)):
 
 
 @router.put("/{role_id}", response_model=RoleResponse)
-async def update_role(role_id: int, payload: RoleUpdate, db: AsyncSession = Depends(get_db)):
+async def update_role(role_id: int, payload: RoleUpdate, db: AsyncSession = Depends(get_db), current_user: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit"))):
+    if role_id == 1:
+        raise HTTPException(403, "A função de Administrador não pode ser editada.")
     stmt = select(Role).where(Role.id == role_id).options(selectinload(Role.permissions))
     result = await db.execute(stmt)
     role = result.scalars().first()
@@ -90,7 +87,9 @@ async def update_role(role_id: int, payload: RoleUpdate, db: AsyncSession = Depe
 
 
 @router.delete("/{role_id}")
-async def delete_role(role_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_role(role_id: int, db: AsyncSession = Depends(get_db), current_user: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_delete"))):
+    if role_id == 1:
+        raise HTTPException(403, "A função de Administrador não pode ser excluída.")
     stmt = select(Role).where(Role.id == role_id)
     result = await db.execute(stmt)
     role = result.scalars().first()
@@ -106,8 +105,11 @@ async def delete_role(role_id: int, db: AsyncSession = Depends(get_db)):
 async def update_permissions(
     role_id: int,
     permissions: List[PermissionSchema],
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit"))
 ):
+    if role_id == 1:
+        raise HTTPException(403, "O Administrador já possui acesso irrestrito ao sistema por padrão.")
     stmt = select(Role).where(Role.id == role_id).options(selectinload(Role.permissions))
     result = await db.execute(stmt)
     role = result.scalars().first()
@@ -137,7 +139,7 @@ async def update_permissions(
 
 
 @router.get("/resources")
-async def list_resources():
+async def list_resources(_: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view"))):
     return AVAILABLE_RESOURCES
 
 

@@ -13,10 +13,10 @@ import {
 import { useRoles, useCreateRole, useDeleteRole, useUpdateRole, useUpdatePermissions, type Role, type Permission } from '@/hooks/use-roles'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import routeMapData from './VisualExplorer/route-map.json'
+import { PERMISSIONS } from '@/config/permissions'
 
-// Generate Permissions from Route Map
-const ROUTE_CONTEXTS = Object.keys(routeMapData.routes).map(routeKey => ({
+// Generate Permissions from Registry
+const ROUTE_CONTEXTS = Object.values(PERMISSIONS).map(routeKey => ({
     resource: routeKey, // e.g., "Vendas / Pedidos"
     label: routeKey
 }))

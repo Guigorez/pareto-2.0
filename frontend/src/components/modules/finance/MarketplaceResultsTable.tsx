@@ -3,11 +3,13 @@
 import type { MarketplaceSalesRecord, MarketplaceUploadResponse } from "@/types/marketplace";
 
 function fmt(value: number) {
+  // Normalize -0 to 0
+  const normalizedValue = value === 0 ? 0 : value;
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
     minimumFractionDigits: 2,
-  }).format(value);
+  }).format(normalizedValue);
 }
 
 interface Props {
@@ -77,7 +79,7 @@ export function MarketplaceResultsTable({ data }: Props) {
                 <td className="px-3 py-2 text-slate-500">{rec.sku ?? "—"}</td>
                 <td className="px-3 py-2 text-right text-slate-700">{fmt(rec.faturamento)}</td>
                 <td className="px-3 py-2 text-right text-slate-500">{fmt(rec.frete)}</td>
-                <td className="px-3 py-2 text-right text-red-600">-{fmt(rec.comissoes)}</td>
+                <td className="px-3 py-2 text-right text-red-600">{fmt(-rec.comissoes)}</td>
                 <td
                   className={`px-3 py-2 text-right font-semibold ${
                     rec.lucro_liquido >= 0 ? "text-emerald-600" : "text-red-500"

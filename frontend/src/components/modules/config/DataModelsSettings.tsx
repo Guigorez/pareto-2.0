@@ -20,14 +20,14 @@ export function DataModelsSettings() {
     return (
         <div className="space-y-4">
             {/* Sub-tab Navigation */}
-            <div className="flex gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+            <div className="flex gap-1 p-1 bg-slate-200 dark:bg-white/[0.08] rounded-lg w-fit">
                 <button
                     onClick={() => setSubTab('connection')}
                     className={cn(
                         "px-4 py-2 text-sm font-medium rounded-md transition-all",
                         subTab === 'connection'
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-500 hover:text-slate-700"
+                            ? "bg-white text-slate-900 dark:text-[#ededed] shadow-sm"
+                            : "text-slate-500 dark:text-white/50 hover:text-slate-700"
                     )}
                 >
                     <div className="flex items-center gap-2">
@@ -40,8 +40,8 @@ export function DataModelsSettings() {
                     className={cn(
                         "px-4 py-2 text-sm font-medium rounded-md transition-all",
                         subTab === 'explorer'
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-500 hover:text-slate-700"
+                            ? "bg-white text-slate-900 dark:text-[#ededed] shadow-sm"
+                            : "text-slate-500 dark:text-white/50 hover:text-slate-700"
                     )}
                 >
                     <div className="flex items-center gap-2">
@@ -101,7 +101,7 @@ function ConnectionTab() {
     }
 
     if (isLoading) {
-        return <div className="flex items-center justify-center p-12"><Loader2 className="h-8 w-8 animate-spin text-slate-400" /></div>
+        return <div className="flex items-center justify-center p-12"><Loader2 className="h-8 w-8 animate-spin text-slate-400 dark:text-white/40" /></div>
     }
 
     return (
@@ -110,7 +110,7 @@ function ConnectionTab() {
                 <CardHeader>
                     <div className="flex items-center justify-between">
                         <div>
-                            <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
+                            <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                                 <Database className="h-5 w-5 text-primary" />
                                 Banco de Dados Externo (SQL Server)
                             </CardTitle>
@@ -128,25 +128,25 @@ function ConnectionTab() {
                             <div className="space-y-2">
                                 <Label htmlFor="erp_server" className="text-slate-700 font-semibold">Servidor / Host</Label>
                                 <div className="relative">
-                                    <Server className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                                    <Input id="erp_server" className="pl-9 bg-slate-50/50" placeholder="ex: 192.168.0.10" value={localConfigs['erp_server'] || ''} onChange={(e) => handleChange('erp_server', e.target.value)} />
+                                    <Server className="absolute left-3 top-3 h-4 w-4 text-slate-400 dark:text-white/40" />
+                                    <Input id="erp_server" className="pl-9 bg-slate-50 dark:bg-[#0a0a0a]/50" placeholder="ex: 192.168.0.10" value={localConfigs['erp_server'] || ''} onChange={(e) => handleChange('erp_server', e.target.value)} />
                                 </div>
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="erp_database" className="text-slate-700 font-semibold">Nome do Banco</Label>
-                                <Input id="erp_database" placeholder="ex: AmbarAnimoShop" value={localConfigs['erp_database'] || ''} onChange={(e) => handleChange('erp_database', e.target.value)} className="bg-slate-50/50" />
+                                <Input id="erp_database" placeholder="ex: AmbarAnimoShop" value={localConfigs['erp_database'] || ''} onChange={(e) => handleChange('erp_database', e.target.value)} className="bg-slate-50 dark:bg-[#0a0a0a]/50" />
                             </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
                                 <Label htmlFor="erp_user" className="text-slate-700 font-semibold">Usuário (SQL Auth)</Label>
-                                <Input id="erp_user" placeholder="sa" value={localConfigs['erp_user'] || ''} onChange={(e) => handleChange('erp_user', e.target.value)} className="bg-slate-50/50" />
+                                <Input id="erp_user" placeholder="sa" value={localConfigs['erp_user'] || ''} onChange={(e) => handleChange('erp_user', e.target.value)} className="bg-slate-50 dark:bg-[#0a0a0a]/50" />
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="erp_password" className="text-slate-700 font-semibold">Senha</Label>
                                 <div className="relative">
-                                    <Key className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                                    <Input id="erp_password" type="password" className="pl-9 bg-slate-50/50" placeholder="********" value={localConfigs['erp_password'] || ''} onChange={(e) => handleChange('erp_password', e.target.value)} />
+                                    <Key className="absolute left-3 top-3 h-4 w-4 text-slate-400 dark:text-white/40" />
+                                    <Input id="erp_password" type="password" className="pl-9 bg-slate-50 dark:bg-[#0a0a0a]/50" placeholder="********" value={localConfigs['erp_password'] || ''} onChange={(e) => handleChange('erp_password', e.target.value)} />
                                 </div>
                             </div>
                         </div>
@@ -180,7 +180,7 @@ function ConnectionTab() {
 
 function ExplorerTab() {
     return (
-        <div className="rounded-xl border border-slate-200 overflow-hidden bg-white" style={{ height: 'calc(100vh - 280px)' }}>
+        <div className="rounded-xl border border-slate-100 dark:border-white/[0.08] overflow-hidden bg-white" style={{ height: 'calc(100vh - 280px)' }}>
             <ExplorerCanvas />
         </div>
     )

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Building2, Globe, Save, Loader2, Plus, X, ImageIcon, Upload } from 'lucide-react'
+import { Building2, Save, Loader2, Plus, X, ImageIcon, Upload } from 'lucide-react'
 import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
 import { toast } from 'sonner'
 
@@ -82,16 +82,16 @@ function ExpandableField({ title, configPrefix, configs, onSave }: {
                             placeholder="Rótulo (ex: Principal)"
                             value={item.label}
                             onChange={(e) => updateItem(idx, 'label', e.target.value)}
-                            className="w-36 bg-slate-50/50 text-xs h-9"
+                            className="w-36 bg-slate-50 dark:bg-[#0a0a0a]/50 text-xs h-9"
                         />
                         <Input
                             placeholder={configPrefix === 'cnpj' ? '00.000.000/0000-00' : 'email@empresa.com'}
                             value={item.value}
                             onChange={(e) => updateItem(idx, 'value', e.target.value)}
-                            className="flex-1 bg-slate-50/50 h-9"
+                            className="flex-1 bg-slate-50 dark:bg-[#0a0a0a]/50 h-9"
                         />
                         {items.length > 1 && (
-                            <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(idx)} className="h-9 w-9 text-slate-400 hover:text-red-500">
+                            <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(idx)} className="h-9 w-9 text-slate-400 dark:text-white/40 hover:text-red-500">
                                 <X className="h-3.5 w-3.5" />
                             </Button>
                         )}
@@ -179,7 +179,7 @@ export function GeneralSettings() {
     }
 
     if (isLoading) {
-        return <div className="flex items-center justify-center p-12"><Loader2 className="h-8 w-8 animate-spin text-slate-400" /></div>
+        return <div className="flex items-center justify-center p-12"><Loader2 className="h-8 w-8 animate-spin text-slate-400 dark:text-white/40" /></div>
     }
 
     return (
@@ -187,7 +187,7 @@ export function GeneralSettings() {
             {/* Logo + Company Name */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
+                    <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <Building2 className="h-5 w-5 text-primary" />
                         Informações da Empresa
                     </CardTitle>
@@ -199,7 +199,7 @@ export function GeneralSettings() {
                         <div className="flex items-center gap-6">
                             <div
                                 onClick={() => fileInputRef.current?.click()}
-                                className="h-20 w-20 rounded-xl border-2 border-dashed border-slate-200 flex items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-all overflow-hidden group"
+                                className="h-20 w-20 rounded-xl border-2 border-dashed border-slate-200 dark:border-white/[0.08] flex items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-all overflow-hidden group"
                             >
                                 {logoPreview ? (
                                     <img src={logoPreview} alt="Logo" className="h-full w-full object-contain p-1" />
@@ -208,8 +208,8 @@ export function GeneralSettings() {
                                 )}
                             </div>
                             <div>
-                                <p className="text-sm font-semibold text-slate-800">Logo da Empresa</p>
-                                <p className="text-xs text-slate-500 mt-0.5">JPG ou PNG. Máximo 2MB.</p>
+                                <p className="text-sm font-semibold text-slate-800 dark:text-[#ededed]">Logo da Empresa</p>
+                                <p className="text-xs text-slate-500 dark:text-white/50 mt-0.5">JPG ou PNG. Máximo 2MB.</p>
                                 <Button type="button" variant="outline" size="sm" className="mt-2 gap-1.5 text-xs h-7" onClick={() => fileInputRef.current?.click()}>
                                     <Upload className="h-3 w-3" />
                                     {logoPreview ? 'Alterar Logo' : 'Enviar Logo'}
@@ -222,11 +222,11 @@ export function GeneralSettings() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
                                 <Label htmlFor="company_name" className="text-slate-700 font-semibold">Razão Social</Label>
-                                <Input id="company_name" placeholder="Ex: Animo Shop LTDA" value={localConfigs['company_name'] || ''} onChange={(e) => handleChange('company_name', e.target.value)} className="bg-slate-50/50" />
+                                <Input id="company_name" placeholder="Ex: Animo Shop LTDA" value={localConfigs['company_name'] || ''} onChange={(e) => handleChange('company_name', e.target.value)} className="bg-slate-50 dark:bg-[#0a0a0a]/50" />
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="company_trading_name" className="text-slate-700 font-semibold">Nome Fantasia</Label>
-                                <Input id="company_trading_name" placeholder="Ex: Animo Shop" value={localConfigs['company_trading_name'] || ''} onChange={(e) => handleChange('company_trading_name', e.target.value)} className="bg-slate-50/50" />
+                                <Input id="company_trading_name" placeholder="Ex: Animo Shop" value={localConfigs['company_trading_name'] || ''} onChange={(e) => handleChange('company_trading_name', e.target.value)} className="bg-slate-50 dark:bg-[#0a0a0a]/50" />
                             </div>
                         </div>
 
@@ -264,28 +264,7 @@ export function GeneralSettings() {
                 </CardContent>
             </Card>
 
-            {/* Regional Preferences */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
-                        <Globe className="h-5 w-5 text-primary" />
-                        Preferências Regionais
-                    </CardTitle>
-                    <CardDescription>Moeda, fuso horário e formatos de data padrão para o sistema.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                            <Label className="text-slate-700 font-semibold">Moeda Padrão</Label>
-                            <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-600 font-medium">Real Brasileiro (BRL - R$)</div>
-                        </div>
-                        <div className="space-y-2">
-                            <Label className="text-slate-700 font-semibold">Fuso Horário</Label>
-                            <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-600 font-medium">Brasília (GMT-3)</div>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
+
         </div>
     )
 }

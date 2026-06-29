@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -38,65 +39,75 @@ import {
   Bell,
   Boxes,
   PanelLeftOpen,
-  PanelLeftClose
+  PanelLeftClose,
+  ShieldCheck,
+  User,
+  LifeBuoy,
+  LogOut,
+  Lock,
+  Sun,
+  Moon
 } from "lucide-react";
+import { NotificationMenu } from "./NotificationMenu";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useUserContext } from "@/context/UserContext";
+import { useRBAC } from "@/hooks/useRBAC";
 import { useCommandPalette } from "@/providers/CommandPaletteProvider";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
+// @ts-ignore
 import Cookies from "js-cookie";
 import api from "@/services/api";
+import { PERMISSIONS } from "@/config/permissions";
 
 const baseNavGroups = [
   {
     category: "",
     items: [
-      { label: "Home", href: "/home", icon: Home },
-      { label: "Tarefas", href: "/tasks", icon: CheckSquare },
+      { label: "Home", href: "/home", icon: Home, permission: PERMISSIONS.PAGE_HOME },
+      { label: "Tarefas", href: "/tasks", icon: CheckSquare, permission: PERMISSIONS.PAGE_TASKS },
     ],
   },
   {
     category: "Vendas",
     items: [
-      { label: "Vendas", href: "/sales", icon: BarChart2 },
-      { label: "Painel de Produto", href: "/sales/product-panel", icon: LayoutDashboard },
-      { label: "Luneta", href: "/sales/goals", icon: Target },
-      { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap },
-      { label: "Estoque", href: "/sales/inventory", icon: Boxes },
-      { label: "S&OP Mestre", href: "/sales/sop", icon: Target },
-      { label: "Perfil do Produto", href: "/sales/products", icon: Package },
+      { label: "Vendas", href: "/sales", icon: BarChart2, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
+      { label: "Painel de Produto", href: "/sales/product-panel", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_SALES_PRODUCT_PANEL },
+      { label: "Luneta", href: "/sales/goals", icon: Target, permission: PERMISSIONS.PAGE_SALES_GOALS },
+      { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
+      { label: "Estoque", href: "/sales/inventory", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
+      { label: "S&OP Mestre", href: "/sales/sop", icon: Target, permission: PERMISSIONS.PAGE_SALES_SOP },
     ],
   },
   {
     category: "Marketing",
     items: [
-      { label: "Anúncios (ADS)", href: "/sales/ads", icon: Megaphone },
+      { label: "Anúncios (ADS)", href: "/sales/ads", icon: Megaphone, permission: PERMISSIONS.PAGE_MARKETING_ADS },
     ],
   },
   {
     category: "Compras",
     items: [
-      { label: "Importação", href: "/purchases", icon: ShoppingCart },
-      { label: "Pesquisa Rápida", href: "/purchases/quick-purchase", icon: Zap },
+      { label: "Importação", href: "/purchases", icon: ShoppingCart, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
+      { label: "Pesquisa Rápida", href: "/purchases/quick-purchase", icon: Zap, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
     ],
   },
   {
     category: "Financeiro & Gestão",
     items: [
-      { label: "Dashboard", href: "/finance", icon: LayoutDashboard },
-      { label: "Lançamentos", href: "/finance/postings", icon: PlusCircle },
-      { label: "DRE (P&L)", href: "/finance/dre", icon: FileText },
-      { label: "Reunião mensal", href: "/reuniao", icon: Users },
-      { label: "Marketplaces", href: "/finance/marketplace", icon: Globe },
-      { label: "Extrato LisaLog", href: "/finance/lisalog", icon: List },
+      { label: "Dashboard", href: "/finance", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
+      { label: "Lançamentos", href: "/finance/postings", icon: PlusCircle, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
+      { label: "DRE (P&L)", href: "/finance/dre", icon: FileText, permission: PERMISSIONS.PAGE_FINANCE_DRE },
+      { label: "Reunião mensal", href: "/reuniao", icon: Users, permission: PERMISSIONS.PAGE_FINANCE_MEETING },
+      { label: "Marketplaces", href: "/finance/marketplace", icon: Globe, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
+      { label: "Extrato LisaLog", href: "/finance/lisalog", icon: List, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
     ],
   },
   {
     category: "Sistema",
     items: [
-      { label: "Suporte", href: "/help", icon: HelpCircle },
-      { label: "Configuração", href: "/settings", icon: Settings },
+      { label: "Suporte", href: "/help", icon: HelpCircle, permission: PERMISSIONS.PAGE_SYSTEM_SUPPORT },
+      { label: "Configuração", href: "/settings", icon: Settings, permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS },
     ],
   },
 ];
@@ -138,55 +149,31 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { isCollapsed, toggleSidebar } = useSidebar();
-  const { currentUser, logout } = useUserContext();
+  const { currentUser, logout, companies, activeCompany, activeCompanySlug, handleCompanySwitch } = useUserContext();
+  const { hasPermission } = useRBAC();
   const { open: openCommandPalette } = useCommandPalette();
+  const { theme, setTheme } = useTheme();
 
-  const [companies, setCompanies] = useState<any[]>([]);
-  const [activeCompanySlug, setActiveCompanySlug] = useState<string>("");
+  // Filter items based on RBAC permissions
+  const permittedGroups = navGroups.map(group => {
+    // Check permission for each item
+    const allowedItems = group.items.filter(item => hasPermission(item.permission as any));
+    
+    // If no items in this group are allowed, hide the whole group
+    if (allowedItems.length === 0) return null;
+    
+    // Return the group but only with the allowed items
+    return {
+      ...group,
+      items: allowedItems
+    };
+  }).filter(Boolean) as typeof navGroups;
+
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const fetchCompanies = async () => {
-      try {
-        const response = await api.get("/auth/me/companies");
-        const fetchedCompanies = response.data;
-        setCompanies(fetchedCompanies);
-
-        let currentSlug = Cookies.get("pareto_company_slug");
-        if (!currentSlug && fetchedCompanies.length > 0) {
-          const defaultCompany =
-            fetchedCompanies.find((company: any) => company.is_default) || fetchedCompanies[0];
-          currentSlug = defaultCompany.slug;
-          if (currentSlug) {
-            Cookies.set("pareto_company_slug", currentSlug);
-            window.location.reload();
-          }
-        }
-
-        if (currentSlug) {
-          setActiveCompanySlug(currentSlug);
-        }
-      } catch (error) {
-        console.error("Failed to fetch companies", error);
-      }
-    };
-
-    fetchCompanies();
-  }, [currentUser]);
-
-  const handleCompanySwitch = (slug: string) => {
-    Cookies.set("pareto_company_slug", slug);
-    setActiveCompanySlug(slug);
-    window.location.reload();
-  };
-
-  const activeCompany = companies.find((company) => company.slug === activeCompanySlug);
 
   const isActive = (href: string) => {
     if (href === "/home") return pathname === "/" || pathname === "/home";
@@ -226,11 +213,11 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-40 hidden border-r border-slate-100 bg-white transition-all duration-300 md:flex",
+        "fixed inset-y-0 left-0 z-40 hidden border-r border-slate-100 dark:border-white/[0.04] bg-white dark:bg-[#000000] transition-all duration-300 md:flex",
         isCollapsed ? "w-20" : "w-[228px]"
       )}
     >
-      <div className="flex w-full flex-col bg-white">
+      <div className="flex w-full flex-col bg-white dark:bg-[#000000]">
         
         {/* Top Section: Company Switcher & Search */}
         <div className={cn("px-4 pt-4 flex flex-col gap-3", isCollapsed && "px-3")}>
@@ -242,12 +229,12 @@ export function Sidebar() {
                 <TooltipTrigger asChild>
                   <button
                     onClick={toggleSidebar}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 dark:bg-white/[0.04] text-slate-400 dark:text-white/40 hover:text-slate-600 dark:text-white/60 transition-colors shrink-0"
                   >
                     <PanelLeftOpen className="h-[13px] w-[13px]" />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="right" className="rounded-lg border-slate-100 bg-slate-900 text-white font-medium text-xs shadow-vercel">
+                <TooltipContent side="right" className="rounded-lg border-slate-100 dark:border-white/[0.04] bg-slate-900 dark:bg-white/[0.08] text-white font-medium text-xs shadow-vercel">
                   Expandir menu
                 </TooltipContent>
               </Tooltip>
@@ -258,41 +245,41 @@ export function Sidebar() {
                 <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
                   <SelectTrigger
                     hideChevron
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-left transition-all hover:bg-slate-50 focus:ring-0"
+                    className="h-10 w-full rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#000000] px-3 text-left transition-all hover:bg-slate-50 dark:bg-[#0a0a0a] focus:ring-0"
                   >
                     <div className="flex items-center justify-between w-full">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="truncate text-sm font-semibold text-slate-900 tracking-tight">
+                        <span className="truncate text-sm font-semibold text-slate-900 dark:text-[#ededed] tracking-tight">
                           {activeCompany ? activeCompany.trading_name || activeCompany.name : "Pareto"}
                         </span>
-                        <Badge variant="secondary" className="h-4 px-1 text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border-none">
+                        <Badge variant="secondary" className="h-4 px-1 text-[9px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-white/[0.04] text-slate-500 dark:text-white/50 border-none">
                           {activeCompany?.slug === "pareto" ? "Admin" : activeCompany?.slug || "Pro"}
                         </Badge>
                       </div>
-                      <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0 ml-1" />
+                      <ChevronDown className="h-3.5 w-3.5 text-slate-400 dark:text-white/40 shrink-0 ml-1" />
                     </div>
                   </SelectTrigger>
 
             <SelectContent
               position="popper"
               sideOffset={8}
-              className="w-[15rem] rounded-xl border-slate-100 bg-white p-1.5 shadow-vercel"
+              className="w-[15rem] rounded-xl border-slate-100 dark:border-white/[0.04] bg-white dark:bg-[#000000] p-1.5 shadow-vercel"
             >
-              <div className="px-2 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              <div className="px-2 py-1.5 text-[10px] font-bold text-slate-400 dark:text-white/40 uppercase tracking-widest">
                 Suas Organizações
               </div>
               {companies?.map((company) => (
                 <SelectItem
                   key={company.id}
                   value={company.slug}
-                  className="rounded-lg py-2 focus:bg-slate-50 cursor-pointer"
+                  className="rounded-lg py-2 focus:bg-slate-50 dark:bg-[#0a0a0a] cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-slate-900">
+                      <div className="truncate text-sm font-medium text-slate-900 dark:text-[#ededed]">
                         {company.trading_name || company.name}
                       </div>
-                      <div className="truncate text-[10px] text-slate-400 font-mono tracking-tight uppercase">
+                      <div className="truncate text-[10px] text-slate-400 dark:text-white/40 font-mono tracking-tight uppercase">
                         {company.slug}
                       </div>
                     </div>
@@ -307,12 +294,12 @@ export function Sidebar() {
                   <TooltipTrigger asChild>
                     <button
                       onClick={toggleSidebar}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 dark:bg-white/[0.04] text-slate-400 dark:text-white/40 hover:text-slate-600 dark:text-white/60 transition-colors shrink-0"
                     >
                       <PanelLeftClose className="h-[13px] w-[13px]" />
                     </button>
                   </TooltipTrigger>
-                  <TooltipContent side="bottom" className="rounded-lg border-slate-100 bg-slate-900 text-white font-medium text-xs shadow-vercel">
+                  <TooltipContent side="bottom" className="rounded-lg border-slate-100 dark:border-white/[0.04] bg-slate-900 dark:bg-white/[0.08] text-white font-medium text-xs shadow-vercel">
                     Recolher menu
                   </TooltipContent>
                 </Tooltip>
@@ -324,20 +311,20 @@ export function Sidebar() {
           <button
             onClick={openCommandPalette}
             className={cn(
-              "group flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 text-left transition-all hover:bg-slate-50",
-              isCollapsed && "w-9 justify-center px-0 border-none bg-transparent hover:bg-slate-50"
+              "group flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#000000] px-2.5 text-left transition-all hover:bg-slate-50 dark:bg-[#0a0a0a]",
+              isCollapsed && "w-9 justify-center px-0 border-none bg-transparent hover:bg-slate-50 dark:bg-[#0a0a0a]"
             )}
           >
             <div className={cn("flex items-center gap-2 min-w-0", isCollapsed && "gap-0")}>
-              <Search className={cn("h-3.5 w-3.5 text-slate-400 group-hover:text-slate-600", isCollapsed && "h-[13px] w-[13px]")} />
+              <Search className={cn("h-3.5 w-3.5 text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:text-white/60", isCollapsed && "h-[13px] w-[13px]")} />
               {!isCollapsed && (
-                <span className="truncate text-sm font-medium text-slate-400 group-hover:text-slate-600">
+                <span className="truncate text-sm font-medium text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:text-white/60">
                   Pesquisar...
                 </span>
               )}
             </div>
             {!isCollapsed && (
-              <div className="flex items-center gap-1 rounded bg-slate-50 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-400 border border-slate-100">
+              <div className="flex items-center gap-1 rounded bg-slate-50 dark:bg-[#0a0a0a] px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-400 dark:text-white/40 border border-slate-100 dark:border-white/[0.04]">
                 <span className="text-[10px]">⌘</span>
                 <span>K</span>
               </div>
@@ -348,10 +335,10 @@ export function Sidebar() {
         {/* Navigation */}
         <div className={cn("mt-2 flex-1 overflow-y-auto custom-scrollbar px-4 pb-4", isCollapsed && "px-3 mt-4")}>
           <nav className="space-y-6">
-            {navGroups.map((group, index) => (
+            {permittedGroups.map((group, index) => (
               <div key={index} className="space-y-1.5">
                 {index > 0 && (
-                  <div className="mx-2 my-3 h-px bg-slate-100/60" />
+                  <div className="mx-2 my-3 h-px bg-slate-100 dark:bg-white/[0.04]" />
                 )}
 
                 <div className="space-y-0.5">
@@ -373,26 +360,26 @@ export function Sidebar() {
         </div>
 
         {/* User Footer */}
-        <div className={cn("mt-auto border-t border-slate-100 p-4", isCollapsed && "px-3")}>
+        <div className={cn("mt-auto border-t border-slate-100 dark:border-white/[0.04] p-4", isCollapsed && "px-3")}>
           <div className="flex items-center justify-between gap-2">
             <Popover>
               <PopoverTrigger asChild>
                 <button
                   type="button"
                   className={cn(
-                    "flex items-center gap-3 rounded-lg transition-colors hover:bg-slate-50 min-w-0 flex-1",
+                    "flex items-center gap-3 rounded-lg transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] min-w-0 flex-1",
                     isCollapsed && "h-9 w-9 justify-center flex-none"
                   )}
                 >
-                  <Avatar className="h-6 w-6 border border-slate-100 shrink-0">
+                  <Avatar className="h-6 w-6 border border-slate-100 dark:border-white/[0.04] shrink-0">
                     <AvatarImage src={currentUser?.avatar} className="object-cover" />
-                    <AvatarFallback className="bg-slate-50 text-slate-600 text-[10px] font-bold">
+                    <AvatarFallback className="bg-slate-50 dark:bg-[#0a0a0a] text-slate-600 dark:text-white/60 text-[10px] font-bold">
                       {currentUser?.name?.[0].toUpperCase() || 'U'}
                     </AvatarFallback>
                   </Avatar>
 
                   {!isCollapsed && (
-                    <span className="truncate text-sm font-medium text-slate-900 tracking-tight">
+                    <span className="truncate text-sm font-medium text-slate-900 dark:text-[#ededed] tracking-tight">
                       {currentUser?.nickname || currentUser?.name?.split(' ')[0].toLowerCase() || 'user'}
                     </span>
                   )}
@@ -403,46 +390,79 @@ export function Sidebar() {
                 side="right"
                 align="end"
                 sideOffset={12}
-                className="w-56 rounded-xl border-slate-100 bg-white p-1.5"
+                className="w-64 rounded-xl border-slate-100 dark:border-white/[0.04] bg-white dark:bg-[#000000] p-1.5 shadow-xl"
               >
-                <div className="px-3 py-2 border-b border-slate-100 mb-1">
-                  <div className="text-sm font-semibold text-slate-900">{currentUser?.name}</div>
-                  <div className="text-[11px] text-slate-400 font-mono">{currentUser?.email}</div>
+                <div className="px-3 py-3 border-b border-slate-100 dark:border-white/[0.04] mb-1.5 flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-[#ededed] truncate max-w-[130px]">{currentUser?.name}</div>
+                    <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/50">
+                      <ShieldCheck className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+                      <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest">{currentUser?.role === 'admin' ? 'Admin' : currentUser?.role || 'User'}</span>
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-slate-400 dark:text-white/40 font-mono truncate">{currentUser?.email}</div>
                 </div>
                 
                 <Link
                   href="/settings?tab=profile"
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]"
                 >
+                  <User className="h-4 w-4" />
                   Perfil
                 </Link>
 
-                <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">
-                  <span>Modo escuro</span>
-                  <Switch className="scale-75 origin-right" />
+                <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed] cursor-pointer">
+                  <div className="flex items-center gap-3">
+                    <Globe className="h-4 w-4" />
+                    <span>Idioma e Moeda</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-400 uppercase">{currentUser?.language?.split('-')[0] || 'PT'} • {currentUser?.currency || 'BRL'}</span>
                 </div>
 
-                <div className="my-1.5 h-px bg-slate-100 mx-1" />
+                <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]">
+                  <div className="flex items-center gap-3">
+                    {theme === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                    <span>Modo escuro</span>
+                  </div>
+                  <Switch 
+                    className="scale-75 origin-right" 
+                    checked={theme === "dark"} 
+                    onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")} 
+                  />
+                </div>
+
+                <Link
+                  href="/suporte"
+                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]"
+                >
+                  <LifeBuoy className="h-4 w-4" />
+                  Suporte / Reportar Problema
+                </Link>
+
+                <div className="my-1.5 h-px bg-slate-100 dark:bg-white/[0.04] mx-1" />
 
                 <Button
                   variant="ghost"
-                  className="flex h-9 w-full justify-start gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-500 hover:bg-rose-50 hover:text-rose-600"
+                  className="flex h-9 w-full justify-start gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30"
                   onClick={logout}
                 >
+                  <LogOut className="h-4 w-4" />
                   Sair
                 </Button>
+
+                <div className="mt-2 flex items-center justify-center gap-1.5 px-3 py-1.5">
+                    <Lock className="h-3 w-3 text-emerald-500" />
+                    <span className="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-semibold">Conexão Segura E2EE</span>
+                </div>
               </PopoverContent>
             </Popover>
 
             {!isCollapsed && (
               <div className="flex items-center gap-1">
-                <button className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-100 bg-white text-slate-500 transition-all hover:bg-slate-50 hover:text-slate-900">
+                <button className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-100 dark:border-white/[0.04] bg-white dark:bg-[#000000] text-slate-500 dark:text-white/50 transition-all hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]">
                   <MoreHorizontal className="h-[13px] w-[13px]" />
                 </button>
-                <button className="relative flex h-7 w-7 items-center justify-center rounded-full border border-slate-100 bg-white text-slate-500 transition-all hover:bg-slate-50 hover:text-slate-900">
-                  <Bell className="h-[11px] w-[11px]" />
-                  <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-blue-500 ring-2 ring-white" />
-                </button>
+                <NotificationMenu />
               </div>
             )}
           </div>
@@ -471,21 +491,21 @@ function NavItem({
               "group flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all duration-200 border",
               isCollapsed && "h-9 w-9 justify-center p-0",
               isActive
-                ? "bg-slate-100 text-slate-900 border-slate-200/50"
-                : "text-slate-500 hover:text-slate-900 hover:bg-slate-50/50 border-transparent"
+                ? "bg-slate-100 dark:bg-white/[0.04] text-slate-900 dark:text-[#ededed] border-slate-200 dark:border-white/[0.08]"
+                : "text-slate-500 dark:text-white/50 hover:text-slate-900 dark:text-[#ededed] hover:bg-slate-50 dark:bg-[#0a0a0a]/50 border-transparent"
             )}
           >
             {item.icon && (
               <item.icon 
                 className={cn(
                   "h-[13px] w-[13px] shrink-0 transition-colors",
-                  isActive ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600"
+                  isActive ? "text-slate-900 dark:text-[#ededed]" : "text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:text-white/60"
                 )} 
               />
             )}
             {!isCollapsed && <span className="truncate">{item.label}</span>}
             {isCollapsed && !item.icon && (
-              <span className="text-[10px] font-bold text-slate-400">
+              <span className="text-[10px] font-bold text-slate-400 dark:text-white/40">
                 {item.label.substring(0, 1).toUpperCase()}
               </span>
             )}
@@ -493,7 +513,7 @@ function NavItem({
         </TooltipTrigger>
 
         {isCollapsed && (
-          <TooltipContent side="right" className="rounded-lg border-slate-100 bg-white font-medium text-slate-900 shadow-vercel">
+          <TooltipContent side="right" className="rounded-lg border-slate-100 dark:border-white/[0.04] bg-white dark:bg-[#000000] font-medium text-slate-900 dark:text-[#ededed] shadow-vercel">
             {item.label}
           </TooltipContent>
         )}

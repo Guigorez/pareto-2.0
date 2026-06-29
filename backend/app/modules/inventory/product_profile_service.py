@@ -76,6 +76,7 @@ class ProductProfileService:
             if search_term:
                 haystacks = [
                     sku.lower(),
+                    str(row.material_id).lower() if row.material_id else "",
                     erp_name.lower(),
                     (display_name or "").lower(),
                     ((group.name if group else "") or "").lower(),
@@ -137,6 +138,17 @@ class ProductProfileService:
         profile.height_cm = payload.height_cm
         profile.width_cm = payload.width_cm
         profile.length_cm = payload.length_cm
+        
+        profile.storage_cost_m2 = payload.storage_cost_m2
+        profile.units_per_pallet = payload.units_per_pallet
+        profile.supplier_name = payload.supplier_name.strip() if payload.supplier_name else None
+        profile.supplier_moq = payload.supplier_moq
+        profile.supplier_lead_time = payload.supplier_lead_time
+        profile.ncm = payload.ncm.strip() if payload.ncm else None
+        profile.ean = payload.ean.strip() if payload.ean else None
+        profile.qc_score = payload.qc_score
+        profile.qc_problems = payload.qc_problems.strip() if payload.qc_problems else None
+
         profile.notes = payload.notes.strip() if payload.notes else None
         profile.cost_price = payload.cost_price
         profile.tax_credit = payload.tax_credit if payload.tax_credit is not None else 0.0

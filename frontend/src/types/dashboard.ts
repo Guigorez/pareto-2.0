@@ -4,6 +4,8 @@ export interface DashboardKPIs {
     average_ticket: number
     average_cost: number
     gross_margin_percent: number
+    consolidated_revenue: number
+    coverage_pct: number
 }
 
 export interface DailyMetricPoint {

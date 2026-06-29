@@ -65,11 +65,11 @@ export default function SettingsPage() {
   return (
     <div className="flex min-h-[calc(100vh-60px)] w-full">
       {/* Sidebar Navigation */}
-      <div className="w-64 xl:w-72 flex-shrink-0 border-r border-[#ececf1] bg-[#fcfcfc] overflow-y-auto">
+      <div className="w-64 xl:w-72 flex-shrink-0 border-r border-[#ececf1] dark:border-white/[0.04] bg-[#fcfcfc] dark:bg-[#000000] overflow-y-auto">
         <div className="py-8 px-6 space-y-8">
           {SETTINGS_SECTIONS.map((section, idx) => (
             <div key={idx} className="space-y-3">
-              <h3 className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              <h3 className="text-[11px] font-bold tracking-wider text-slate-400 dark:text-white/40 uppercase">
                 {section.title}
               </h3>
               <div className="space-y-0.5">
@@ -82,8 +82,8 @@ export default function SettingsPage() {
                       className={cn(
                         "block px-3 py-2 rounded-[8px] text-[13px] font-medium transition-all duration-200",
                     isActive 
-                      ? "bg-white text-slate-900 shadow-sm border border-[#ececf1]" 
-                      : "text-slate-600 hover:bg-slate-100/60 hover:text-slate-900 border border-transparent"
+                      ? "bg-white dark:bg-white/[0.04] text-slate-900 dark:text-[#ededed] shadow-sm border border-[#ececf1] dark:border-white/[0.08]" 
+                      : "text-slate-600 dark:text-white/60 hover:bg-slate-100/60 dark:hover:bg-[#0a0a0a] hover:text-slate-900 dark:hover:text-[#ededed] border border-transparent"
                   )}
                 >
                   {item.label}
@@ -97,9 +97,10 @@ export default function SettingsPage() {
   </div>
 
   {/* Main Content Area */}
-  <div className="flex-1 overflow-y-auto bg-background">
+  <div className="flex-1 overflow-y-auto bg-background dark:bg-[#000000] relative">
+    <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-white/[0.03] rounded-full blur-[120px] pointer-events-none z-0" />
     {/* Content Container */}
-    <div className="p-8 xl:p-12 max-w-5xl">
+    <div className="relative z-10 p-8 xl:p-12 max-w-5xl">
       <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
         {renderContent()}
       </div>

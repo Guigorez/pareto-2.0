@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, keepPreviousData } from "@tanstack/react-query"
 import api from "@/services/api"
 import { DashboardResponse, Sale, ProductPerformance, BuyerProfileMetrics, ProductTrendItem, ElasticityResponse, ProductChannelStats } from "@/types/dashboard"
 import { format } from "date-fns"
@@ -13,6 +13,7 @@ export function useSalesDashboard(params?: UseSalesParams) {
     return useQuery<DashboardResponse>({
         queryKey: ['sales-dashboard', params],
         enabled: params?.enabled ?? true,
+        placeholderData: keepPreviousData,
         queryFn: async () => {
             const queryParams = new URLSearchParams()
             if (params?.startDate) queryParams.append('start_date', format(params.startDate, 'yyyy-MM-dd'))

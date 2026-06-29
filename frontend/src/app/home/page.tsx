@@ -89,7 +89,7 @@ export default function Home() {
         }
 
         fetchTasksData()
-    }, [currentUser])
+    }, [currentUser?.id])
 
     const isLoading = isSalesLoading || isInventoryLoading || isTasksLoading
 
@@ -133,7 +133,7 @@ export default function Home() {
                         
                         <p>
                             O sistema operou nominalmente durante a madrugada. 
-                            O faturamento manteve a sua tendência de alta, registrando um acumulado que você pode inspecionar nas{' '}
+                            O faturamento diário já pode ser acompanhado em tempo real através das suas{' '}
                             <button 
                                 onClick={() => toggleLens('sales')}
                                 className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'sales' ? 'text-emerald-600 border-emerald-600' : 'text-slate-900 border-slate-300 hover:text-emerald-600 hover:border-emerald-600'}`}
@@ -181,20 +181,32 @@ export default function Home() {
                             </div>
                         </div>
 
-                        <p>
-                            Apesar disso, o motor de logística identificou falhas graves. Identificamos {stockAlerts.length} produtos com ruptura, gerando{' '}
-                            <button 
-                                onClick={() => toggleLens('alerts')}
-                                className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'alerts' ? 'text-rose-600 border-rose-600' : 'text-slate-900 border-slate-300 hover:text-rose-600 hover:border-rose-600'}`}
-                            >
-                                alertas críticos de estoque
-                            </button>{' '}
-                            que demandam atenção.
-                        </p>
+                        {stockAlerts.length > 0 ? (
+                            <p>
+                                Apesar disso, o motor de logística identificou falhas graves. Identificamos {stockAlerts.length} produtos com ruptura, gerando{' '}
+                                <button 
+                                    onClick={() => toggleLens('alerts')}
+                                    className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'alerts' ? 'text-rose-600 border-rose-600' : 'text-slate-900 border-slate-300 hover:text-rose-600 hover:border-rose-600'}`}
+                                >
+                                    alertas críticos de estoque
+                                </button>{' '}
+                                que demandam atenção.
+                            </p>
+                        ) : (
+                            <p>
+                                O motor de logística reporta operação normal. Não há rupturas registradas no momento, atestando a estabilidade nos{' '}
+                                <button 
+                                    onClick={() => toggleLens('alerts')}
+                                    className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'alerts' ? 'text-emerald-600 border-emerald-600' : 'text-slate-900 border-slate-300 hover:text-emerald-600 hover:border-emerald-600'}`}
+                                >
+                                    níveis de estoque
+                                </button>.
+                            </p>
+                        )}
 
                         {/* Expanding Lens: Alerts */}
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'alerts' ? 'max-h-[500px] opacity-100 mt-8 mb-12' : 'max-h-0 opacity-0 m-0'}`}>
-                            <div className="p-6 bg-rose-50/50 border border-rose-100 shadow-xl rounded-2xl text-left">
+                            <div className={`p-6 border shadow-xl rounded-2xl text-left ${stockAlerts.length > 0 ? 'bg-rose-50/50 border-rose-100' : 'bg-slate-50 border-slate-200'}`}>
                                 <div className="space-y-3">
                                     {stockAlerts.slice(0, 3).map((item, i) => (
                                         <div key={i} className="flex justify-between items-center text-sm group">
@@ -209,15 +221,27 @@ export default function Home() {
                             </div>
                         </div>
 
-                        <p>
-                            Para organizar seu dia, separamos as pendências operacionais no seu{' '}
-                            <button 
-                                onClick={() => toggleLens('tasks')}
-                                className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'tasks' ? 'text-blue-600 border-blue-600' : 'text-slate-900 border-slate-300 hover:text-blue-600 hover:border-blue-600'}`}
-                            >
-                                quadro de tarefas
-                            </button>.
-                        </p>
+                        {urgentTasks.length > 0 ? (
+                            <p>
+                                Para organizar seu dia, separamos as pendências operacionais urgentes no seu{' '}
+                                <button 
+                                    onClick={() => toggleLens('tasks')}
+                                    className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'tasks' ? 'text-blue-600 border-blue-600' : 'text-slate-900 border-slate-300 hover:text-blue-600 hover:border-blue-600'}`}
+                                >
+                                    quadro de tarefas
+                                </button>.
+                            </p>
+                        ) : (
+                            <p>
+                                Você não possui ações pendentes urgentes, mas pode revisar seu planejamento diário no{' '}
+                                <button 
+                                    onClick={() => toggleLens('tasks')}
+                                    className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'tasks' ? 'text-blue-600 border-blue-600' : 'text-slate-900 border-slate-300 hover:text-blue-600 hover:border-blue-600'}`}
+                                >
+                                    quadro de tarefas
+                                </button>.
+                            </p>
+                        )}
 
                         {/* Expanding Lens: Tasks */}
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'tasks' ? 'max-h-[500px] opacity-100 mt-8' : 'max-h-0 opacity-0 m-0'}`}>

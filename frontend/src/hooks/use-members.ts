@@ -5,6 +5,7 @@ export interface Member {
     id: string
     email: string
     full_name: string | null
+    nickname: string | null
     is_active: boolean
     is_superuser: boolean
     role_id: number | null

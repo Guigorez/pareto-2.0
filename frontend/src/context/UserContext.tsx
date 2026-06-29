@@ -2,8 +2,9 @@
 
 import { createContext, useContext, useMemo, useEffect, useState } from 'react'
 import { User } from '@/components/modules/tasks/types'
-import { useUser, useClerk } from '@clerk/nextjs'
+import { useUser, useClerk, useAuth } from '@clerk/nextjs'
 import { toast } from 'sonner'
+// @ts-ignore
 import Cookies from 'js-cookie'
 import api from '@/services/api'
 
@@ -12,6 +13,13 @@ type UserRole = 'admin' | 'supervisor' | 'user' | 'gerente'
 export interface AppUser extends User {
   nickname: string
   role: UserRole
+  language?: string
+  currency?: string
+  timezone?: string
+  favoritePages?: string[]
+  is_superuser?: boolean
+  permissions?: any[]
+  db_id?: string
 }
 
 interface UserContextValue {
@@ -29,7 +37,11 @@ const UserContext = createContext<UserContextValue | null>(null)
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { user, isLoaded: isClerkLoaded } = useUser();
-  const { signOut } = useClerk();
+  const clerk = useClerk();
+  const { getToken } = useAuth();
+  const { signOut } = clerk;
+  
+  const [dbUser, setDbUser] = useState<any>(null);
 
   const isLoading = !isClerkLoaded;
 
@@ -57,13 +69,20 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
     return {
       id: user.id,
-      name: user.fullName || user.firstName || "Usuário",
+      name: (user.unsafeMetadata?.name as string) || user.fullName || user.firstName || "Usuário",
       email: email,
       avatar: user.imageUrl || `https://ui-avatars.com/api/?name=${user.firstName}&background=random`,
-      nickname: user.firstName || "Usuário",
-      role: 'admin' // Temporário até integrar role do banco/metadata
+      nickname: (user.unsafeMetadata?.nickname as string) || user.firstName || "Usuário",
+      language: (user.unsafeMetadata?.language as string) || 'pt-BR',
+      currency: (user.unsafeMetadata?.currency as string) || 'BRL',
+      timezone: (user.unsafeMetadata?.timezone as string) || 'America/Sao_Paulo',
+      favoritePages: (user.unsafeMetadata?.favoritePages as string[]) || [],
+      role: 'admin', // Temporário até integrar role do banco/metadata
+      is_superuser: dbUser?.is_superuser || false,
+      permissions: dbUser?.permissions || [],
+      db_id: dbUser?.id
     } as AppUser
-  }, [user])
+  }, [user, dbUser])
 
   const logout = async () => {
     await signOut();
@@ -71,14 +90,70 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   }
 
   const updateProfile = async (id: string, data: any) => {
-    console.warn("Update profile is not fully implemented yet in current context API.")
+    if (!user) return;
+    try {
+      const updates: any = {};
+      if ((data.name && data.name !== currentUser?.name) || 
+          (data.nickname && data.nickname !== currentUser?.nickname) ||
+          (data.language && data.language !== currentUser?.language) ||
+          (data.currency && data.currency !== currentUser?.currency) ||
+          (data.timezone && data.timezone !== currentUser?.timezone) ||
+          (data.favoritePages !== undefined)) {
+        try {
+          const newMetadata = {
+            ...user.unsafeMetadata,
+          };
+          if (data.name) newMetadata.name = data.name;
+          if (data.nickname) newMetadata.nickname = data.nickname;
+          if (data.language) newMetadata.language = data.language;
+          if (data.currency) newMetadata.currency = data.currency;
+          if (data.timezone) newMetadata.timezone = data.timezone;
+          if (data.favoritePages !== undefined) newMetadata.favoritePages = data.favoritePages;
+          
+          await user.update({
+            unsafeMetadata: newMetadata
+          });
+        } catch (err) {
+          console.error('Erro ao atualizar metadata do usuário:', err);
+          toast.error("Erro ao atualizar o nome no servidor.");
+        }
+      }
+      
+      if (data.avatar && data.avatar.startsWith('data:image')) {
+        const res = await fetch(data.avatar);
+        const blob = await res.blob();
+        const file = new File([blob], "avatar.png", { type: blob.type });
+        await user.setProfileImage({ file });
+      }
+
+      // Sincroniza o perfil com a nossa base interna para exibir corretamente na tabela de Membros
+      try {
+        const targetId = currentUser?.db_id || id;
+        const token = await getToken();
+        await api.put(`/members/${targetId}`, {
+          avatar_base64: data.avatar || undefined,
+          full_name: data.name,
+          nickname: data.nickname
+        }, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "X-User-Email": currentUser?.email
+          }
+        });
+      } catch (err) {
+        console.error('Falha ao sincronizar perfil interno:', err);
+      }
+    } catch (error) {
+      console.error("Error updating profile", error);
+      toast.error("Erro ao atualizar o perfil no servidor.");
+    }
   }
 
   const [companies, setCompanies] = useState<any[]>([]);
   const [activeCompanySlug, setActiveCompanySlug] = useState<string>("");
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!user) return;
 
     const fetchCompanies = async () => {
       try {
@@ -93,12 +168,25 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
           currentSlug = defaultCompany.slug;
           if (currentSlug) {
             Cookies.set("pareto_company_slug", currentSlug);
-            window.location.reload();
           }
         }
 
         if (currentSlug) {
           setActiveCompanySlug(currentSlug);
+        }
+        
+        // Fetch User Permissions from DB
+        try {
+          const token = await getToken();
+          const userRes = await api.get("/members/me", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "X-User-Email": user?.primaryEmailAddress?.emailAddress
+            }
+          });
+          setDbUser(userRes.data);
+        } catch (err) {
+          console.error("Failed to fetch user permissions", err);
         }
       } catch (error) {
         console.error("Failed to fetch companies", error);
@@ -106,7 +194,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     };
 
     fetchCompanies();
-  }, [currentUser]);
+  }, [user?.id]);
 
   const handleCompanySwitch = (slug: string) => {
     Cookies.set("pareto_company_slug", slug);

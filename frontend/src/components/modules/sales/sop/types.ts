@@ -40,6 +40,7 @@ export interface SOPMatrixRow {
     product_sku: string;
     product_name: string;
     initial_stock: number;
+    unit_cost: number;
     months: SOPMonthData[];
 }
 

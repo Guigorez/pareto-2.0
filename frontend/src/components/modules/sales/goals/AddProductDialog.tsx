@@ -76,35 +76,35 @@ export function AddProductDialog({
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="sm:max-w-lg bg-white dark:bg-[#0a0a0a] border-slate-200 dark:border-white/[0.08]">
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        <Package className="h-5 w-5 text-blue-600" />
+                    <DialogTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed]">
+                        <Package className="h-5 w-5 text-blue-600 dark:text-[#0070f3]" />
                         Adicionar Produto à Meta
                     </DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="text-slate-500 dark:text-white/50">
                         Selecione um produto do inventário e defina o volume mensal.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4 py-2">
                     <div className="space-y-1.5 w-full">
-                        <Label>Produto</Label>
+                        <Label className="text-slate-900 dark:text-[#ededed]">Produto</Label>
                         {/* Inline search + list — no Popover/Portal needed */}
-                        <div className="w-full rounded-md border border-input bg-white overflow-hidden">
-                            <div className="flex items-center gap-2 px-3 border-b border-slate-100">
-                                <Search className="h-4 w-4 shrink-0 text-slate-400" />
+                        <div className="w-full rounded-md border border-input dark:border-white/10 bg-white dark:bg-[#000] overflow-hidden">
+                            <div className="flex items-center gap-2 px-3 border-b border-slate-100 dark:border-white/[0.04]">
+                                <Search className="h-4 w-4 shrink-0 text-slate-400 dark:text-white/40" />
                                 <input
                                     type="text"
                                     placeholder="Buscar por nome ou SKU..."
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
-                                    className="flex w-full py-2.5 text-sm bg-transparent outline-none placeholder:text-slate-400"
+                                    className="flex w-full py-2.5 text-sm bg-transparent outline-none placeholder:text-slate-400 dark:placeholder:text-white/40 text-slate-900 dark:text-[#ededed]"
                                 />
                             </div>
                             <div className="max-h-[200px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
                                 {filteredItems.length === 0 ? (
-                                    <p className="py-4 text-center text-sm text-muted-foreground">
+                                    <p className="py-4 text-center text-sm text-muted-foreground dark:text-white/50">
                                         Nenhum produto encontrado.
                                     </p>
                                 ) : (
@@ -114,17 +114,17 @@ export function AddProductDialog({
                                             type="button"
                                             onClick={() => setSelectedItem(item)}
                                             className={cn(
-                                                "flex items-center gap-2 w-full px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50",
-                                                selectedItem?.material_id === item.material_id && "bg-blue-50 hover:bg-blue-50"
+                                                "flex items-center gap-2 w-full px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.04]",
+                                                selectedItem?.material_id === item.material_id && "bg-blue-50 hover:bg-blue-50 dark:bg-white/[0.08] dark:hover:bg-white/[0.08]"
                                             )}
                                         >
                                             <Check className={cn(
-                                                "h-4 w-4 shrink-0 text-blue-600",
+                                                "h-4 w-4 shrink-0 text-blue-600 dark:text-[#0070f3]",
                                                 selectedItem?.material_id === item.material_id ? "opacity-100" : "opacity-0"
                                             )} />
                                             <div className="flex flex-col min-w-0 flex-1">
-                                                <span className="font-medium truncate">{item.product_name}</span>
-                                                <span className="text-[10px] text-muted-foreground">
+                                                <span className="font-medium truncate text-slate-900 dark:text-[#ededed]">{item.product_name}</span>
+                                                <span className="text-[10px] text-muted-foreground dark:text-white/50">
                                                     SKU: {item.sku || "N/A"} • Estoque: {item.quantity} un • Custo: R$ {item.cost_price.toFixed(2)}
                                                 </span>
                                             </div>
@@ -136,18 +136,18 @@ export function AddProductDialog({
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label>Meta Mensal (unidades)</Label>
+                        <Label className="text-slate-900 dark:text-[#ededed]">Meta Mensal (unidades)</Label>
                         <Input
                             type="number"
                             min={1}
                             value={targetVolume}
                             onChange={(e) => setTargetVolume(Math.max(0, Number(e.target.value)))}
-                            className="bg-white"
+                            className="bg-white dark:bg-[#000] border-slate-200 dark:border-white/10 text-slate-900 dark:text-[#ededed] focus-visible:ring-blue-500 dark:focus-visible:ring-white/50"
                         />
                     </div>
 
                     {selectedItem && (
-                        <div className="bg-slate-50 rounded-lg p-3 text-xs text-slate-600 space-y-1">
+                        <div className="bg-slate-50 dark:bg-white/[0.02] border border-transparent dark:border-white/[0.04] rounded-lg p-3 text-xs text-slate-600 dark:text-white/70 space-y-1">
                             <p><strong>Custo unitário:</strong> R$ {selectedItem.cost_price.toFixed(2)}</p>
                             <p><strong>Estoque atual:</strong> {selectedItem.quantity} un</p>
                             <p><strong>Preço sugerido:</strong> R$ {((selectedItem.cost_price + logisticsVal) / safeDivisor).toFixed(2)} (20% margem líquida)</p>
@@ -156,13 +156,13 @@ export function AddProductDialog({
                 </div>
 
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => handleOpenChange(false)}>
+                    <Button variant="outline" onClick={() => handleOpenChange(false)} className="dark:bg-transparent dark:border-white/10 dark:text-white dark:hover:bg-white/[0.04]">
                         Cancelar
                     </Button>
                     <Button
                         onClick={handleAdd}
                         disabled={!selectedItem || targetVolume <= 0}
-                        className="bg-blue-600 hover:bg-blue-700"
+                        className="bg-blue-600 dark:bg-[#ededed] text-white dark:text-black hover:bg-blue-700 dark:hover:bg-white"
                     >
                         <Plus className="h-4 w-4 mr-1" />
                         Adicionar

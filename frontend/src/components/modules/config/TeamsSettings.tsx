@@ -5,60 +5,57 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Search, MoreVertical, Plus, Calendar, Download, Edit2, Archive, Trash2 } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Search, MoreVertical, Plus, Download, Edit2, Archive, Trash2, Loader2, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
-
-// Mock Data
-const MOCK_TEAMS = [
-  {
-    id: 't1',
-    name: 'Time de Vendas B2B',
-    description: 'Responsável por contas enterprise e fechamento de grandes parcerias. Quota: R$1.2M/trimestre.',
-    manager: { name: 'Luciana Alves', initials: 'LA', color: 'bg-slate-100 text-slate-700' },
-    status: { label: 'Ativo', variant: 'success' },
-    membersCount: 6,
-    memberInitials: ['LA', 'JS', 'MR', 'PF', 'CB'],
-    createdAt: '23 Jan, 2026'
-  },
-  {
-    id: 't2',
-    name: 'Time de Marketing',
-    description: 'Campanhas de aquisição, branding e parcerias estratégicas em todos os canais digitais.',
-    manager: { name: 'Guilherme Andrade (Você)', initials: 'GA', color: 'bg-emerald-100 text-emerald-700' },
-    status: { label: 'Ativo', variant: 'success' },
-    membersCount: 6,
-    memberInitials: ['GA', 'TS', 'RN', 'LG', 'MP'],
-    createdAt: '18 Jan, 2026'
-  },
-  {
-    id: 't3',
-    name: 'Customer Success',
-    description: 'Integração, retenção e suporte especializado para as principais contas (alto MRR).',
-    manager: { name: 'Rafael Souza', initials: 'RS', color: 'bg-amber-100 text-amber-700' },
-    status: { label: '1 Vaga', variant: 'warning' },
-    membersCount: 5,
-    memberInitials: ['RS', 'FD', 'AB', 'ML'],
-    createdAt: '25 Dez, 2025'
-  },
-  {
-    id: 't4',
-    name: 'Suporte Técnico',
-    description: 'Atendimento de primeiro e segundo nível, resolução de tickets e escalonamentos técnicos.',
-    manager: { name: 'Carlos Magno', initials: 'CM', color: 'bg-rose-100 text-rose-700' },
-    status: { label: 'Ativo', variant: 'success' },
-    membersCount: 3,
-    memberInitials: ['CM', 'BV'],
-    createdAt: '31 Dez, 2025'
-  }
-]
+import { useTeams, useCreateTeam, useDeleteTeam, Team } from '@/hooks/use-teams'
+import { toast } from 'sonner'
 
 export function TeamsSettings() {
   const [searchQuery, setSearchQuery] = useState('')
+  const { data: teams, isLoading } = useTeams()
+  const createTeam = useCreateTeam()
+  const deleteTeam = useDeleteTeam()
+  
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [newTeamName, setNewTeamName] = useState('')
+  const [newTeamDesc, setNewTeamDesc] = useState('')
 
-  const filteredTeams = MOCK_TEAMS.filter(t => 
-    t.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    t.manager.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const handleCreateTeam = async () => {
+    if (!newTeamName.trim()) {
+      toast.error('O nome da equipe é obrigatório')
+      return
+    }
+    try {
+      await createTeam.mutateAsync({ name: newTeamName, description: newTeamDesc })
+      toast.success('Equipe criada com sucesso')
+      setIsCreateModalOpen(false)
+      setNewTeamName('')
+      setNewTeamDesc('')
+    } catch (e) {
+      toast.error('Erro ao criar equipe')
+    }
+  }
+
+  const handleDeleteTeam = async (id: number) => {
+    if (confirm('Tem certeza que deseja excluir esta equipe? Todos os membros perderão esse vínculo.')) {
+      try {
+        await deleteTeam.mutateAsync(id)
+        toast.success('Equipe excluída')
+      } catch (e) {
+        toast.error('Erro ao excluir equipe')
+      }
+    }
+  }
+
+  const filteredTeams = (teams || []).filter(t => 
+    t.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
+
+  if (isLoading) {
+    return <div className="flex justify-center p-12"><Loader2 className="h-8 w-8 animate-spin text-slate-400" /></div>
+  }
 
   return (
     <div className="space-y-6">
@@ -89,10 +86,47 @@ export function TeamsSettings() {
             <Download className="h-4 w-4" />
             Exportar
           </Button>
-          <Button className="h-9 gap-2 shadow-sm whitespace-nowrap">
-            <Plus className="h-4 w-4" />
-            Nova Equipe
-          </Button>
+          <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+            <DialogTrigger asChild>
+              <Button className="h-9 gap-2 shadow-sm whitespace-nowrap">
+                <Plus className="h-4 w-4" />
+                Nova Equipe
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Nova Equipe</DialogTitle>
+                    <DialogDescription>
+                        Crie uma nova organização de membros para o sistema.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                        <Label>Nome da Equipe</Label>
+                        <Input 
+                            placeholder="Ex: Time de Vendas B2B" 
+                            value={newTeamName} 
+                            onChange={(e) => setNewTeamName(e.target.value)}
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label>Descrição (Opcional)</Label>
+                        <Input 
+                            placeholder="Responsável por grandes parcerias..." 
+                            value={newTeamDesc} 
+                            onChange={(e) => setNewTeamDesc(e.target.value)}
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>Cancelar</Button>
+                    <Button onClick={handleCreateTeam} disabled={createTeam.isPending}>
+                        {createTeam.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                        Salvar
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
@@ -116,7 +150,7 @@ export function TeamsSettings() {
                     <DropdownMenuItem className="cursor-pointer">
                       <Archive className="h-4 w-4 mr-2 text-slate-500" /> Arquivar Equipe
                     </DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50">
+                    <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50" onClick={() => handleDeleteTeam(team.id)}>
                       <Trash2 className="h-4 w-4 mr-2" /> Excluir Equipe
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -124,26 +158,23 @@ export function TeamsSettings() {
               </div>
               
               <p className="text-[13px] text-slate-500 leading-relaxed mb-6 min-h-[40px]">
-                {team.description}
+                {team.description || "Sem descrição."}
               </p>
 
               <div className="grid grid-cols-2 gap-6 mb-6">
                 <div>
                   <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">Gerenciado por</span>
                   <div className="flex items-center gap-2">
-                    <div className={cn("h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white", team.manager.color)}>
-                      {team.manager.initials}
+                    <div className="h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white bg-slate-100 text-slate-700">
+                      --
                     </div>
-                    <span className="text-sm text-slate-700 font-medium truncate">{team.manager.name}</span>
+                    <span className="text-sm text-slate-700 font-medium truncate">A definir</span>
                   </div>
                 </div>
                 <div>
                   <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">Status</span>
-                  <span className={cn(
-                    "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold",
-                    team.status.variant === 'success' ? "bg-emerald-50 text-emerald-700 border border-emerald-200/50" : "bg-amber-50 text-amber-700 border border-amber-200/50"
-                  )}>
-                    {team.status.label}
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/50">
+                    Ativo
                   </span>
                 </div>
               </div>
@@ -152,31 +183,16 @@ export function TeamsSettings() {
                 <div>
                   <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">Membros</span>
                   <div className="flex items-center">
-                    <div className="flex -space-x-2">
-                      {team.memberInitials.slice(0, 4).map((initials, i) => (
-                        <div 
-                          key={i} 
-                          className="h-7 w-7 rounded-full bg-slate-200 border-2 border-white flex items-center justify-center text-[10px] font-bold text-slate-600 z-10 hover:z-20 transition-transform hover:scale-110"
-                          style={{ zIndex: 10 - i }}
-                        >
-                          {initials}
-                        </div>
-                      ))}
-                      {team.membersCount > 4 && (
-                        <div 
-                          className="h-7 w-7 rounded-full bg-slate-50 border-2 border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-500 z-0"
-                        >
-                          +{team.membersCount - 4}
-                        </div>
-                      )}
-                    </div>
+                      <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600 h-7">
+                        <Users className="h-4 w-4 text-slate-400" />
+                        {(team as any).member_count} membros
+                      </div>
                   </div>
                 </div>
                 <div>
                   <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">Data de Criação</span>
                   <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600 h-7">
-                    <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                    {team.createdAt}
+                    Recente
                   </div>
                 </div>
               </div>

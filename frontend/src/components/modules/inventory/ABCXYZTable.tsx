@@ -30,7 +30,7 @@ export function ABCXYZTable({ data, filter }: ABCXYZTableProps) {
         const colors: Record<string, string> = {
             'A': "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400",
             'B': "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
-            'C': "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+            'C': "bg-slate-100 text-slate-600 dark:bg-[#050505] dark:text-slate-400"
         }
         return (
             <Badge variant="outline" className={cn("font-black text-xs border-none", colors[abc])}>
@@ -53,10 +53,10 @@ export function ABCXYZTable({ data, filter }: ABCXYZTableProps) {
     }
 
     return (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+        <div className="bg-white dark:bg-[#0a0a0a] rounded-xl border border-slate-200 dark:border-white/[0.08] overflow-hidden shadow-sm">
             <Table>
                 <TableHeader>
-                    <TableRow className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 hover:bg-transparent">
+                    <TableRow className="bg-slate-50/50 dark:bg-[#050505]/30 border-b border-slate-100 dark:border-white/[0.08] hover:bg-transparent">
                         <TableHead className="py-4 px-6 font-bold text-[10px] uppercase text-slate-500 tracking-wider">Produto</TableHead>
                         <TableHead className="py-4 px-4 font-bold text-[10px] uppercase text-slate-500 tracking-wider text-center">Curva</TableHead>
                         <TableHead className="py-4 px-4 font-bold text-[10px] uppercase text-slate-500 tracking-wider text-center">Variab.</TableHead>
@@ -68,7 +68,7 @@ export function ABCXYZTable({ data, filter }: ABCXYZTableProps) {
                 <TableBody>
                     {filteredData.length > 0 ? (
                         filteredData.map((product) => (
-                            <TableRow key={product.sku} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                            <TableRow key={product.sku} className="border-b border-slate-50 dark:border-white/[0.08] hover:bg-slate-50/50 dark:hover:bg-[#050505]/50 transition-colors">
                                 <TableCell className="py-4 px-6">
                                     <div className="font-bold text-slate-900 dark:text-slate-100 text-sm whitespace-nowrap overflow-hidden text-ellipsis max-w-[250px]" title={product.name}>
                                         {product.name}

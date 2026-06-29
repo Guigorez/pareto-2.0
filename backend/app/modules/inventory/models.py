@@ -92,10 +92,26 @@ class ProductProfile(SQLModel, table=True):
 
     display_name: Optional[str] = Field(default=None)
     image_url: Optional[str] = Field(default=None)
+    
+    # Logística
     weight_kg: Optional[float] = Field(default=None)
     height_cm: Optional[float] = Field(default=None)
     width_cm: Optional[float] = Field(default=None)
     length_cm: Optional[float] = Field(default=None)
+    storage_cost_m2: Optional[float] = Field(default=None)
+    units_per_pallet: Optional[float] = Field(default=None)
+    
+    # Fornecedor
+    supplier_name: Optional[str] = Field(default=None)
+    supplier_moq: Optional[float] = Field(default=None)
+    supplier_lead_time: Optional[int] = Field(default=None)
+    
+    # Aduaneira & Qualidade
+    ncm: Optional[str] = Field(default=None)
+    ean: Optional[str] = Field(default=None)
+    qc_score: Optional[float] = Field(default=None)
+    qc_problems: Optional[str] = Field(default=None)
+
     notes: Optional[str] = Field(default=None)
     is_hidden: bool = Field(default=False)
     tax_credit: float = Field(default=0.0)

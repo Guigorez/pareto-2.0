@@ -45,6 +45,16 @@ export interface ProductProfileCatalogItem {
     product_group_id?: number | null
     product_group_name?: string | null
     product_group_code?: string | null
+
+    storage_cost_m2?: number | null
+    units_per_pallet?: number | null
+    supplier_name?: string | null
+    supplier_moq?: number | null
+    supplier_lead_time?: number | null
+    ncm?: string | null
+    ean?: string | null
+    qc_score?: number | null
+    qc_problems?: string | null
 }
 
 export interface ProductProfilePayload {
@@ -54,6 +64,17 @@ export interface ProductProfilePayload {
     height_cm?: number | null
     width_cm?: number | null
     length_cm?: number | null
+    
+    storage_cost_m2?: number | null
+    units_per_pallet?: number | null
+    supplier_name?: string | null
+    supplier_moq?: number | null
+    supplier_lead_time?: number | null
+    ncm?: string | null
+    ean?: string | null
+    qc_score?: number | null
+    qc_problems?: string | null
+
     notes?: string | null
     tax_credit?: number | null
     is_hidden?: boolean | null
@@ -91,6 +112,39 @@ export function useProductProfileCatalog(search?: string, includeHidden: boolean
     })
 }
 
+export function useProductProfile(sku: string) {
+    return useQuery({
+        queryKey: ['product-profile', sku],
+        enabled: Boolean(sku),
+        queryFn: async () => {
+            const { data } = await api.get<ProductProfileCatalogItem>(`/inventory/product-profiles/${sku}`)
+            return data
+        },
+    })
+}
+
+export interface InventoryHistorySnapshot {
+    id: number;
+    company_id: number;
+    material_id: number;
+    snapshot_date: string;
+    quantity: number;
+    reserved: number;
+    cost_price: number;
+    synced_at: string;
+}
+
+export function useInventoryHistory(sku: string) {
+    return useQuery({
+        queryKey: ['inventory-history', sku],
+        enabled: Boolean(sku),
+        queryFn: async () => {
+            const { data } = await api.get<InventoryHistorySnapshot[]>(`/inventory/product-profiles/${sku}/history`)
+            return data
+        },
+    })
+}
+
 export function useProductGroups() {
     return useQuery({
         queryKey: ['product-groups'],
@@ -120,8 +174,9 @@ export function useUpsertProductProfile() {
             const { data } = await api.put(`/inventory/product-profiles/${params.productSku}`, params.payload)
             return data
         },
-        onSuccess: () => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+            queryClient.invalidateQueries({ queryKey: ['product-profile', variables.productSku] })
         },
     })
 }

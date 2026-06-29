@@ -7,6 +7,7 @@ import { useUserContext } from "@/context/UserContext"
 import { cn } from "@/lib/utils"
 import { useCommandPalette } from "@/providers/CommandPaletteProvider"
 import { PanelLeftOpen } from "lucide-react"
+import { NotificationMenu } from "./NotificationMenu"
 
 const breadcrumbConfig = [
     { match: (pathname: string) => pathname === "/" || pathname === "/home", section: "Home", page: "Visao geral" },
@@ -61,13 +62,13 @@ export function Header() {
     return (
         <header
             className={cn(
-                "fixed top-0 right-0 z-30 flex h-14 items-center justify-between bg-white/80 backdrop-blur-md px-6 transition-all duration-300 left-4",
+                "fixed top-0 right-0 z-30 flex h-14 items-center justify-between bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md px-6 transition-all duration-300 left-4",
                 isCollapsed ? "md:left-20" : "md:left-[228px]"
             )}
         >
             <div className="flex min-w-0 items-center gap-4">
                 <button
-                    className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0 md:hidden"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.04] text-slate-400 dark:text-white/40 hover:text-slate-600 dark:hover:text-white/60 transition-colors shrink-0 md:hidden"
                     onClick={() => setMobileOpen(true)}
                 >
                     <PanelLeftOpen className="h-[13px] w-[13px]" />
@@ -77,20 +78,21 @@ export function Header() {
 
                 <div className="min-w-0 flex items-center gap-3 text-sm">
                     <div className="hidden items-center gap-2 md:flex font-medium">
-                        <span className="text-slate-400 font-normal">{section}</span>
-                        <span className="text-slate-200 font-light">/</span>
-                        <span className="text-[#171717] font-semibold tracking-tight">{page}</span>
+                        <span className="text-slate-400 dark:text-white/40 font-normal">{section}</span>
+                        <span className="text-slate-200 dark:text-white/20 font-light">/</span>
+                        <span className="text-[#171717] dark:text-[#ededed] font-semibold tracking-tight">{page}</span>
                     </div>
 
                     {/* Mobile version */}
                     <div className="flex flex-col md:hidden">
-                        <span className="text-sm font-bold leading-tight text-slate-900">{page}</span>
-                        <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">{section}</span>
+                        <span className="text-sm font-bold leading-tight text-slate-900 dark:text-[#ededed]">{page}</span>
+                        <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 dark:text-white/40">{section}</span>
                     </div>
                 </div>
             </div>
-
-
+            <div className="flex items-center gap-2 md:hidden">
+                <NotificationMenu />
+            </div>
         </header>
     )
 }

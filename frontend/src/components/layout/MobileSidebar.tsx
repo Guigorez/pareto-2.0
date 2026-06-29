@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 import {
   Select,
   SelectContent,
@@ -9,9 +10,11 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { useUserContext } from "@/context/UserContext";
+import { useRBAC } from "@/hooks/useRBAC";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useCommandPalette } from "@/providers/CommandPaletteProvider";
+import { PERMISSIONS } from "@/config/permissions";
 import {
   Sheet,
   SheetContent,
@@ -42,58 +45,67 @@ import {
   HelpCircle,
   Search,
   ChevronDown,
-  Boxes
+  Boxes,
+  MoreHorizontal,
+  Bell,
+  PanelLeftClose,
+  ShieldCheck,
+  User,
+  LifeBuoy,
+  LogOut,
+  Lock,
+  Sun,
+  Moon
 } from "lucide-react";
 
 const baseNavGroups = [
   {
     category: "",
     items: [
-      { label: "Home", href: "/home", icon: Home },
-      { label: "Tarefas", href: "/tasks", icon: CheckSquare },
+      { label: "Home", href: "/home", icon: Home, permission: PERMISSIONS.PAGE_HOME },
+      { label: "Tarefas", href: "/tasks", icon: CheckSquare, permission: PERMISSIONS.PAGE_TASKS },
     ],
   },
   {
     category: "Vendas",
     items: [
-      { label: "Vendas", href: "/sales", icon: BarChart2 },
-      { label: "Painel de Produto", href: "/sales/product-panel", icon: LayoutDashboard },
-      { label: "Luneta", href: "/sales/goals", icon: Target },
-      { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap },
-      { label: "Estoque", href: "/sales/inventory", icon: Boxes },
-      { label: "S&OP Mestre", href: "/sales/sop", icon: Target },
-      { label: "Perfil do Produto", href: "/sales/products", icon: Package },
+      { label: "Vendas", href: "/sales", icon: BarChart2, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
+      { label: "Painel de Produto", href: "/sales/product-panel", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_SALES_PRODUCT_PANEL },
+      { label: "Luneta", href: "/sales/goals", icon: Target, permission: PERMISSIONS.PAGE_SALES_GOALS },
+      { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
+      { label: "Estoque", href: "/sales/inventory", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
+      { label: "S&OP Mestre", href: "/sales/sop", icon: Target, permission: PERMISSIONS.PAGE_SALES_SOP },
     ],
   },
   {
     category: "Marketing",
     items: [
-      { label: "Anúncios (ADS)", href: "/sales/ads", icon: Megaphone },
+      { label: "Anúncios (ADS)", href: "/sales/ads", icon: Megaphone, permission: PERMISSIONS.PAGE_MARKETING_ADS },
     ],
   },
   {
     category: "Compras",
     items: [
-      { label: "Importação", href: "/purchases", icon: ShoppingCart },
-      { label: "Pesquisa Rápida", href: "/purchases/quick-purchase", icon: Zap },
+      { label: "Importação", href: "/purchases", icon: ShoppingCart, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
+      { label: "Pesquisa Rápida", href: "/purchases/quick-purchase", icon: Zap, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
     ],
   },
   {
     category: "Financeiro & Gestão",
     items: [
-      { label: "Dashboard", href: "/finance", icon: LayoutDashboard },
-      { label: "Lançamentos", href: "/finance/postings", icon: PlusCircle },
-      { label: "DRE (P&L)", href: "/finance/dre", icon: FileText },
-      { label: "Reunião mensal", href: "/reuniao", icon: Users },
-      { label: "Marketplaces", href: "/finance/marketplace", icon: Globe },
-      { label: "Extrato LisaLog", href: "/finance/lisalog", icon: List },
+      { label: "Dashboard", href: "/finance", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
+      { label: "Lançamentos", href: "/finance/postings", icon: PlusCircle, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
+      { label: "DRE (P&L)", href: "/finance/dre", icon: FileText, permission: PERMISSIONS.PAGE_FINANCE_DRE },
+      { label: "Reunião mensal", href: "/reuniao", icon: Users, permission: PERMISSIONS.PAGE_FINANCE_MEETING },
+      { label: "Marketplaces", href: "/finance/marketplace", icon: Globe, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
+      { label: "Extrato LisaLog", href: "/finance/lisalog", icon: List, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
     ],
   },
   {
     category: "Sistema",
     items: [
-      { label: "Suporte", href: "/help", icon: HelpCircle },
-      { label: "Configuração", href: "/settings", icon: Settings },
+      { label: "Suporte", href: "/help", icon: HelpCircle, permission: PERMISSIONS.PAGE_SYSTEM_SUPPORT },
+      { label: "Configuração", href: "/settings", icon: Settings, permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS },
     ],
   },
 ];
@@ -134,8 +146,25 @@ const navGroups = IS_BETA
 export function MobileSidebar() {
   const pathname = usePathname();
   const { isMobileOpen, setMobileOpen } = useSidebar();
+  const { hasPermission } = useRBAC();
   const { open: openCommandPalette } = useCommandPalette();
   const { currentUser, logout, companies, activeCompany, activeCompanySlug, handleCompanySwitch } = useUserContext();
+  const { theme, setTheme } = useTheme();
+
+  // Filter items based on RBAC permissions
+  const permittedGroups = navGroups.map(group => {
+    // Check permission for each item
+    const allowedItems = group.items.filter(item => hasPermission(item.permission as any));
+    
+    // If no items in this group are allowed, hide the whole group
+    if (allowedItems.length === 0) return null;
+    
+    // Return the group but only with the allowed items
+    return {
+      ...group,
+      items: allowedItems
+    };
+  }).filter(Boolean) as typeof navGroups;
 
   const isActive = (href: string) => {
     if (href === "/home") return pathname === "/" || pathname === "/home";
@@ -157,6 +186,8 @@ export function MobileSidebar() {
 
     return pathname.startsWith(href);
   };
+
+  const onClose = () => setMobileOpen(false);
 
   return (
     <Sheet open={isMobileOpen} onOpenChange={setMobileOpen}>
@@ -241,7 +272,7 @@ export function MobileSidebar() {
         {/* Navigation */}
         <div className="mt-2 flex-1 overflow-y-auto px-4 pb-4">
           <nav className="space-y-6">
-            {navGroups.map((group, index) => (
+            {permittedGroups.map((group, index) => (
               <div key={index} className="space-y-1.5">
                 {index > 0 && (
                   <div className="mx-2 my-3 h-px bg-slate-100/60" />
@@ -309,35 +340,75 @@ export function MobileSidebar() {
             </PopoverTrigger>
 
             <PopoverContent
-              side="top"
-              align="start"
-              className="w-56 rounded-xl border-slate-100 bg-white p-1.5 mb-2"
+              side="right"
+              align="end"
+              sideOffset={12}
+              className="w-64 rounded-xl border-slate-100 dark:border-white/[0.04] bg-white dark:bg-[#000000] p-1.5 shadow-xl"
             >
+              <div className="px-3 py-3 border-b border-slate-100 dark:border-white/[0.04] mb-1.5 flex flex-col gap-1">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm font-semibold text-slate-900 dark:text-[#ededed] truncate max-w-[130px]">{currentUser?.name}</div>
+                  <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/50">
+                    <ShieldCheck className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+                    <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest">{currentUser?.role === 'admin' ? 'Admin' : currentUser?.role || 'User'}</span>
+                  </div>
+                </div>
+                <div className="text-[11px] text-slate-400 dark:text-white/40 font-mono truncate">{currentUser?.email}</div>
+              </div>
+              
               <Link
                 href="/settings?tab=profile"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]"
+                onClick={onClose}
               >
+                <User className="h-4 w-4" />
                 Perfil
               </Link>
 
-              <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">
-                <span>Modo escuro</span>
-                <Switch className="scale-75 origin-right" />
+              <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed] cursor-pointer">
+                <div className="flex items-center gap-3">
+                  <Globe className="h-4 w-4" />
+                  <span>Idioma e Moeda</span>
+                </div>
+                <span className="text-[10px] font-mono text-slate-400 uppercase">{currentUser?.language?.split('-')[0] || 'PT'} • {currentUser?.currency || 'BRL'}</span>
               </div>
 
-              <div className="my-1.5 h-px bg-slate-100 mx-1" />
+              <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]">
+                <div className="flex items-center gap-3">
+                  {theme === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                  <span>Modo escuro</span>
+                </div>
+                <Switch 
+                  className="scale-75 origin-right" 
+                  checked={theme === "dark"} 
+                  onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")} 
+                />
+              </div>
+
+              <Link
+                href="/suporte"
+                className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]"
+                onClick={onClose}
+              >
+                <LifeBuoy className="h-4 w-4" />
+                Suporte / Reportar Problema
+              </Link>
+
+              <div className="my-1.5 h-px bg-slate-100 dark:bg-white/[0.04] mx-1" />
 
               <Button
                 variant="ghost"
-                className="flex h-9 w-full justify-start gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-500 hover:bg-rose-50 hover:text-rose-600"
-                onClick={() => {
-                  setMobileOpen(false);
-                  logout();
-                }}
+                className="flex h-9 w-full justify-start gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30"
+                onClick={logout}
               >
+                <LogOut className="h-4 w-4" />
                 Sair
               </Button>
+
+              <div className="mt-2 flex items-center justify-center gap-1.5 px-3 py-1.5">
+                  <Lock className="h-3 w-3 text-emerald-500" />
+                  <span className="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-semibold">Conexão Segura E2EE</span>
+              </div>
             </PopoverContent>
           </Popover>
         </div>

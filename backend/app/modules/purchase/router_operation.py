@@ -453,3 +453,95 @@ async def delete_note(
     await db.delete(note)
     await db.commit()
     return {"ok": True}
+
+@router.get("/forecast/payments")
+async def get_forecast_payments(
+    year: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session)
+):
+    """
+    Returns an array of 12 elements with the total payments (in BRL) scheduled for each month of the given year.
+    Also returns weekly_payments as a 12x4 matrix.
+    Calculates P1, P2 and Nacionalização based on the operations data.
+    Also returns a detailed breakdown per operation with monthly and weekly payments.
+    """
+    company_id = request.state.company["id"]
+    stmt = select(ImportOperation).where(ImportOperation.company_id == company_id).options(
+        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items)
+    )
+    result = await db.execute(stmt)
+    ops = result.scalars().all()
+    
+    def get_week_idx(day: int) -> int:
+        if day <= 7: return 0
+        if day <= 14: return 1
+        if day <= 21: return 2
+        return 3
+    
+    monthly_payments = [0.0] * 12
+    weekly_payments = [[0.0] * 4 for _ in range(12)]
+    operations_breakdown = []
+    
+    for op in ops:
+        dolar = op.exchange_rate or 1.0
+        pct_p1 = op.financeiro_pct_primeiro if op.financeiro_pct_primeiro is not None else 100.0
+        pct_p2 = op.financeiro_pct_segundo if op.financeiro_pct_segundo is not None else 0.0
+        
+        pi = 0.0
+        mold = 0.0
+        real_total = 0.0
+        
+        for container in op.containers:
+            for item in container.items:
+                pi += (item.fob_30_percent or 0.0)
+                mold += (item.fob_70_percent or 0.0)
+                real_total += (item.real_total_import_cost or 0.0)
+                
+        p1_usd = pi * (pct_p1 / 100.0)
+        p2_usd = pi * (pct_p2 / 100.0) + mold
+        
+        p1_brl = p1_usd * dolar
+        p2_brl = p2_usd * dolar
+        
+        total_pagos_brl = (pi + mold) * dolar
+        nac_brl = real_total - total_pagos_brl
+        
+        op_monthly_payments = [0.0] * 12
+        op_weekly_payments = [[0.0] * 4 for _ in range(12)]
+        
+        if op.date_primeiro_pagamento and op.date_primeiro_pagamento.year == year:
+            m = op.date_primeiro_pagamento.month - 1
+            w = get_week_idx(op.date_primeiro_pagamento.day)
+            monthly_payments[m] += p1_brl
+            op_monthly_payments[m] += p1_brl
+            weekly_payments[m][w] += p1_brl
+            op_weekly_payments[m][w] += p1_brl
+            
+        if op.date_segundo_pagamento and op.date_segundo_pagamento.year == year:
+            m = op.date_segundo_pagamento.month - 1
+            w = get_week_idx(op.date_segundo_pagamento.day)
+            monthly_payments[m] += p2_brl
+            op_monthly_payments[m] += p2_brl
+            weekly_payments[m][w] += p2_brl
+            op_weekly_payments[m][w] += p2_brl
+            
+        if op.date_nacionalizacao and op.date_nacionalizacao.year == year:
+            m = op.date_nacionalizacao.month - 1
+            w = get_week_idx(op.date_nacionalizacao.day)
+            monthly_payments[m] += nac_brl
+            op_monthly_payments[m] += nac_brl
+            weekly_payments[m][w] += nac_brl
+            op_weekly_payments[m][w] += nac_brl
+            
+        operations_breakdown.append({
+            "operation_name": op.name,
+            "monthly_payments": op_monthly_payments,
+            "weekly_payments": op_weekly_payments
+        })
+            
+    return {
+        "monthly_payments": monthly_payments,
+        "weekly_payments": weekly_payments,
+        "operations_breakdown": operations_breakdown
+    }

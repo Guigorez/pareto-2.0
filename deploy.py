@@ -111,7 +111,7 @@ def phase_preflight() -> dict:
     - untracked: list of untracked files
     """
     console.print()
-    console.print(Rule("[bold cyan]Phase 1/5 — Pre-flight Checks[/bold cyan]"))
+    console.print(Rule("[bold white]PHASE 1/5 — PRE-FLIGHT CHECKS[/bold white]", style="bold white"))
     console.print()
 
     # 1. Branch check
@@ -151,7 +151,7 @@ def phase_preflight() -> dict:
     console.print(f"  [yellow]● Changes detected:[/yellow]")
     console.print()
 
-    table = Table(box=box.SIMPLE, padding=(0, 2), show_header=True)
+    table = Table(box=box.SQUARE, padding=(0, 2), show_header=True, border_style="dim white")
     table.add_column("Status", style="bold", width=10)
     table.add_column("File", style="white")
 
@@ -196,7 +196,7 @@ def phase_tests(skip: bool = False) -> bool:
     Run backend tests. Returns True if tests pass (or were skipped).
     """
     console.print()
-    console.print(Rule("[bold cyan]Phase 2/5 — Tests[/bold cyan]"))
+    console.print(Rule("[bold white]PHASE 2/5 — TESTS[/bold white]", style="bold white"))
     console.print()
 
     if skip:
@@ -278,7 +278,7 @@ def phase_commit(preset_message: Optional[str] = None) -> Optional[str]:
     Returns the commit hash, or None if aborted.
     """
     console.print()
-    console.print(Rule("[bold cyan]Phase 3/5 — Stage & Commit[/bold cyan]"))
+    console.print(Rule("[bold white]PHASE 3/5 — STAGE & COMMIT[/bold white]", style="bold white"))
     console.print()
 
     # Stage all changes
@@ -296,7 +296,7 @@ def phase_commit(preset_message: Optional[str] = None) -> Optional[str]:
         console.print(f'  [dim]Using preset message: "{commit_msg}"[/dim]')
     else:
         # Show template menu
-        table = Table(box=box.ROUNDED, show_header=False, padding=(0, 2), border_style="dim")
+        table = Table(box=box.SQUARE, show_header=False, padding=(0, 2), border_style="white")
         table.add_column("Key", style="bold cyan", width=3, justify="center")
         table.add_column("Prefix", style="bold white", width=8)
         table.add_column("Description", style="dim")
@@ -326,8 +326,8 @@ def phase_commit(preset_message: Optional[str] = None) -> Optional[str]:
     console.print()
     console.print(Panel(
         f"[bold white]{commit_msg}[/bold white]",
-        title="[dim]Commit Preview[/dim]",
-        border_style="cyan",
+        title="[dim]COMMIT PREVIEW[/dim]",
+        border_style="white",
         padding=(0, 2),
     ))
 
@@ -359,12 +359,30 @@ def phase_push(branch: str) -> bool:
     Push to remote origin. Returns True on success.
     """
     console.print()
-    console.print(Rule("[bold cyan]Phase 4/5 — Git Push[/bold cyan]"))
+    console.print(Rule("[bold white]PHASE 4/5 — GIT PUSH[/bold white]", style="bold white"))
     console.print()
 
-    console.print(f"  [cyan]🚀 Pushing to origin/{branch}...[/cyan]")
-
-    result = run_git("push", "origin", branch)
+    console.print(f"  [bold white]INITIATING TRANSFER TO ORIGIN/{branch.upper()}[/bold white]")
+    
+    # Sci-Fi Dashboard simulation (Image 2 style)
+    from rich.layout import Layout
+    from rich.align import Align
+    dash = Table.grid(padding=2)
+    dash.add_column(justify="center")
+    dash.add_column(justify="center")
+    dash.add_column(justify="center")
+    
+    dash.add_row(
+        Panel("COPYING...\n\n[bold white]////|\\\\[/bold white]\n   O   \n[bold white]\\\\\\\\|////[/bold white]", box=box.SQUARE, border_style="white", style="white"),
+        Panel("DATA VOLUME\n[bold white]████████████░░░░░░[/bold white]\n280.50          OF 561TB\n\nOVERALL PROGRESS 68%", box=box.SQUARE, border_style="white", style="white"),
+        Panel("EST. TIME\n[bold white]0h:12m:43s[/bold white]\n\nLESS THAN 15 MIN.", box=box.SQUARE, border_style="white", style="white")
+    )
+    console.print(Panel(dash, box=box.SQUARE, border_style="white"))
+    
+    import time
+    with console.status("[bold white]TRANSMITTING DATA...[/bold white]", spinner="bouncingBar"):
+        time.sleep(1.5) # Fake delay for visual impact
+        result = run_git("push", "origin", branch)
 
     # git push outputs to stderr even on success
     output = (result.stdout + result.stderr).strip()
@@ -395,7 +413,7 @@ def phase_push(branch: str) -> bool:
 def phase_summary(branch: str, commit_hash: str, file_count: int):
     """Show final deploy summary."""
     console.print()
-    console.print(Rule("[bold green]Phase 5/5 — Deploy Complete ✓[/bold green]"))
+    console.print(Rule("[bold white]PHASE 5/5 — DEPLOY COMPLETE ✓[/bold white]", style="bold white"))
     console.print()
 
     # Build GitHub commit URL
@@ -406,7 +424,7 @@ def phase_summary(branch: str, commit_hash: str, file_count: int):
         clean_url = remote_url.replace(".git", "").replace("git@github.com:", "https://github.com/")
         github_url = f"{clean_url}/commit/{commit_hash}"
 
-    table = Table(box=box.ROUNDED, show_header=False, padding=(0, 2), border_style="green")
+    table = Table(box=box.SQUARE, show_header=False, padding=(0, 2), border_style="white")
     table.add_column("Key", style="bold")
     table.add_column("Value", style="white")
 
@@ -431,19 +449,19 @@ def show_header():
     """Display the deploy pipeline header."""
     header_text = Text()
     header_text.append("PARETO 2.0", style="bold white")
-    header_text.append(" — ", style="dim")
-    header_text.append("Deploy Pipeline", style="bold green")
+    header_text.append(" // ", style="dim")
+    header_text.append("SYSTEM DEPLOY", style="bold white")
 
     subtitle = Text()
-    subtitle.append("Pre-flight → Tests → Commit → Push → Done", style="italic dim")
+    subtitle.append("PRE-FLIGHT -> TESTS -> COMMIT -> PUSH -> DONE", style="bold dim white")
 
     content = Text.assemble(header_text, "\n", subtitle)
 
     console.print()
     console.print(Panel(
         content,
-        border_style="green",
-        box=box.DOUBLE,
+        border_style="white",
+        box=box.SQUARE,
         padding=(1, 4),
     ))
 

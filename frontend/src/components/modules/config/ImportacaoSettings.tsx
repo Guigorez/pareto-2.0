@@ -53,8 +53,8 @@ function SettingsRow({ field, value, onChange, onSave, isPending }: {
         <div className="space-y-1">
             <div className="flex items-center justify-between gap-3">
                 <div className="flex-1">
-                    <Label htmlFor={field.key} className="text-sm font-semibold text-slate-700">{field.label}</Label>
-                    <p className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                    <Label htmlFor={field.key} className="text-sm font-semibold text-slate-800 dark:text-[#ededed]">{field.label}</Label>
+                    <p className="text-[10px] text-slate-400 dark:text-white/40 flex items-center gap-1 mt-0.5">
                         <Info className="h-3 w-3 flex-shrink-0" />
                         {field.description}
                     </p>
@@ -72,7 +72,7 @@ function SettingsRow({ field, value, onChange, onSave, isPending }: {
                     <Button
                         size="sm"
                         variant="ghost"
-                        className="h-8 w-8 p-0 text-slate-400 hover:text-primary"
+                        className="h-8 w-8 p-0 text-slate-400 dark:text-white/40 hover:text-primary"
                         onClick={() => onSave(field.key)}
                         disabled={isPending}
                         title={`Salvar ${field.label}`}
@@ -82,7 +82,7 @@ function SettingsRow({ field, value, onChange, onSave, isPending }: {
                 </div>
             </div>
             {value && (
-                <p className="text-right text-[11px] text-slate-400 font-mono pr-10">{displayValue}</p>
+                <p className="text-right text-[11px] text-slate-400 dark:text-white/40 font-mono pr-10">{displayValue}</p>
             )}
         </div>
     )
@@ -113,7 +113,7 @@ export function ImportacaoSettings() {
     }
 
     if (isLoading) {
-        return <div className="flex items-center justify-center p-12"><Loader2 className="h-8 w-8 animate-spin text-slate-400" /></div>
+        return <div className="flex items-center justify-center p-12"><Loader2 className="h-8 w-8 animate-spin text-slate-400 dark:text-white/40" /></div>
     }
 
     return (
@@ -121,7 +121,7 @@ export function ImportacaoSettings() {
             {/* Container Capacity */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
+                    <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <Box className="h-5 w-5 text-primary" />
                         Capacidade dos Containers (m³)
                     </CardTitle>
@@ -149,7 +149,7 @@ export function ImportacaoSettings() {
             {/* Sales Tax Rates */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-slate-900 font-bold">
+                    <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <Save className="h-5 w-5 text-primary" />
                         Impostos e Taxas de Venda
                     </CardTitle>

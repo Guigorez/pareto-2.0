@@ -42,7 +42,7 @@ export function SecondaryHeader() {
     // Shared layout wrapper for the secondary header to ensure Vercel-style integration
     const HeaderContainer = ({ children, className }: { children: React.ReactNode, className?: string }) => (
         <div className={cn(
-            "fixed top-14 right-0 z-20 h-11 border-b border-slate-100 bg-white/80 backdrop-blur-md px-6 transition-all duration-300 left-4 flex items-center justify-between",
+            "fixed top-14 right-0 z-20 h-11 border-b border-slate-100 dark:border-white/[0.04] bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md px-6 transition-all duration-300 left-4 flex items-center justify-between",
             isCollapsed ? "md:left-20" : "md:left-[228px]",
             className
         )}>
@@ -54,13 +54,13 @@ export function SecondaryHeader() {
         <button
             onClick={onClick}
             className={cn(
-                "relative h-11 px-3 text-sm font-medium transition-colors hover:text-slate-900 whitespace-nowrap",
-                active ? "text-slate-900" : "text-slate-500"
+                "relative h-11 px-3 text-sm font-medium transition-colors hover:text-slate-900 dark:hover:text-[#ededed] whitespace-nowrap",
+                active ? "text-slate-900 dark:text-[#ededed]" : "text-slate-500 dark:text-white/50"
             )}
         >
             {label}
             {active && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-900 animate-in fade-in slide-in-from-bottom-1 duration-200" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-900 dark:bg-[#ededed] animate-in fade-in slide-in-from-bottom-1 duration-200" />
             )}
         </button>
     );
@@ -143,10 +143,52 @@ export function SecondaryHeader() {
         )
     }
 
+    // Forecast simulator tabs
+    const isForecast = pathname.startsWith('/sales/forecast');
+    if (isForecast) {
+        // Helper specifically for Forecast's dark theme tabs
+        const ForecastTabButton = ({ active, label, onClick }: { active: boolean, label: string, onClick: () => void }) => (
+            <button
+                onClick={onClick}
+                className={cn(
+                    "relative h-11 px-1 text-sm transition-colors whitespace-nowrap bg-transparent outline-none",
+                    active ? "text-slate-900 dark:text-white font-medium" : "text-slate-500 dark:text-white/40 font-normal hover:text-slate-900 dark:hover:text-white/60"
+                )}
+            >
+                {label}
+                {active && (
+                    <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-slate-900 dark:bg-white animate-in fade-in slide-in-from-bottom-1 duration-200" />
+                )}
+            </button>
+        );
+
+        return (
+            <HeaderContainer className="bg-white/80 dark:bg-[#000000]/80 border-slate-200/60 dark:border-white/[0.08] text-slate-900 dark:text-white">
+                <div className="flex items-center h-full gap-8 overflow-x-auto no-scrollbar">
+                    <ForecastTabButton
+                        label="Fluxo de Caixa"
+                        active={searchParams.get('tab') === 'cashflow' || !searchParams.get('tab')}
+                        onClick={() => handleTabChange('cashflow')}
+                    />
+                    <ForecastTabButton
+                        label="DRE Mensal"
+                        active={searchParams.get('tab') === 'dre'}
+                        onClick={() => handleTabChange('dre')}
+                    />
+                    <ForecastTabButton
+                        label="Detalhamento S&OP"
+                        active={searchParams.get('tab') === 'details'}
+                        onClick={() => handleTabChange('details')}
+                    />
+                </div>
+            </HeaderContainer>
+        )
+    }
+
     if (isSales || isHome) {
         return (
             <div className={cn(
-                "fixed top-14 right-0 z-20 h-px border-b border-slate-100 bg-white/80 backdrop-blur-md transition-all duration-300 left-4",
+                "fixed top-14 right-0 z-20 h-px border-b border-slate-100 dark:border-white/[0.04] bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md transition-all duration-300 left-4",
                 isCollapsed ? "md:left-20" : "md:left-[228px]"
             )} />
         )

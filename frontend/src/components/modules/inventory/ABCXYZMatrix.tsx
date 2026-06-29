@@ -29,10 +29,10 @@ export function ABCXYZMatrix({ data, onFilterChange, activeFilters }: ABCXYZMatr
         }
         if (abc === 'B') {
             if (xyz === 'X') return "bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/20 dark:border-blue-800"
-            return "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 dark:bg-slate-800/50 dark:border-slate-700"
+            return "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 dark:bg-white/[0.08] dark:border-white/[0.04]"
         }
         if (abc === 'C' && xyz === 'Z') return "bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100 dark:bg-rose-900/20 dark:border-rose-800"
-        return "bg-slate-50 border-slate-100 text-slate-500 hover:bg-slate-100/70 dark:bg-slate-900/40 dark:border-slate-800"
+        return "bg-slate-50 border-slate-100 text-slate-500 hover:bg-slate-100/70 dark:bg-white/[0.04] dark:border-white/[0.08]"
     }
 
     const formatCurrency = (val: number) => {

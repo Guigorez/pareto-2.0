@@ -70,9 +70,6 @@ class ShopeeProcessor(MarketplaceProcessor):
                 return pd.to_numeric(self.df[col_name], errors='coerce').fillna(0.0)
             return pd.Series([0.0] * len(self.df), index=self.df.index)
 
-        def get_series_abs(col_name):
-            return get_series(col_name).abs()
-
         taxa_envio_comprador = get_series('Taxa de envio pagas pelo comprador')
         desc_frete = get_series('Desconto de Frete Aproximado')
         val_frete_estimado = get_series('Valor estimado do frete')
@@ -83,19 +80,7 @@ class ShopeeProcessor(MarketplaceProcessor):
         taxa_comissao_liq = get_series('Taxa de comissão líquida')
         taxa_servico_liq = get_series('Taxa de serviço líquida')
 
-        if (taxa_comissao_liq == 0).all() and (taxa_servico_liq == 0).all():
-            taxa_transacao = get_series_abs('Taxa de transação')
-            taxa_comissao = get_series_abs('Taxa de comissão') + get_series_abs('Taxa de comissão bruta')
-            taxa_servico = get_series_abs('Taxa de serviço') + get_series_abs('Taxa de serviço bruta')
-            
-            ts_bruta = get_series_abs('Taxa de serviço bruta')
-            if ts_bruta.sum() == 0:
-                 taxa_servico += get_series_abs('Taxa de serviço líquida')
-            
-            self.df['comissoes'] = (taxa_transacao + taxa_comissao + taxa_servico) - get_series_abs('Reembolso Shopee')
-        else:
-            self.df['comissoes'] = (taxa_comissao_liq + taxa_servico_liq).abs()
-
+        self.df['comissoes'] = (taxa_comissao_liq + taxa_servico_liq).abs()
         self.df['comissoes'] = self.df['comissoes'].fillna(0.0)
 
         if 'Total global' in self.df.columns:

@@ -203,7 +203,7 @@ export function ConfigSettings() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center p-12">
-        <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-slate-400 dark:text-white/40" />
       </div>
     )
   }
@@ -226,7 +226,7 @@ export function ConfigSettings() {
           <div className="flex items-center justify-between">
             <CardTitle>Configurações Globais</CardTitle>
             <div className="flex items-center gap-2">
-              <Label htmlFor="auto-calc" className="text-xs text-slate-500 font-normal">Cálculo Automático</Label>
+              <Label htmlFor="auto-calc" className="text-xs text-slate-500 dark:text-white/50 font-normal">Cálculo Automático</Label>
               <Switch 
                 id="auto-calc"
                 checked={isAutoCalculate} 
@@ -262,14 +262,14 @@ export function ConfigSettings() {
             return (
               <div key={item.key} className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor={item.key} className={isAutoControlled ? "text-slate-400" : ""}>{item.label}</Label>
+                  <Label htmlFor={item.key} className={isAutoControlled ? "text-slate-400 dark:text-white/40" : ""}>{item.label}</Label>
                   <div className="flex items-center gap-2">
                     <Input
                       id={item.key}
                       type="number"
                       step="0.01"
                       placeholder="10.0"
-                      className="w-32 h-8 text-right bg-slate-50"
+                      className="w-32 h-8 text-right bg-slate-50 dark:bg-[#0a0a0a]"
                       value={localConfigs[item.key] || ''}
                       onChange={(e) => handleChange(item.key, e.target.value)}
                       disabled={isAutoControlled}
@@ -285,7 +285,7 @@ export function ConfigSettings() {
                     </Button>
                   </div>
                 </div>
-                <p className="text-[10px] text-slate-500 flex items-center gap-1">
+                <p className="text-[10px] text-slate-500 dark:text-white/50 flex items-center gap-1">
                   <Info className="h-3 w-3" />
                   {isAutoControlled ? 'Valor gerenciado automaticamente.' : getConfigDescription(item.key)}
                 </p>
@@ -311,7 +311,7 @@ export function ConfigSettings() {
             const isExpanded = expandedAdvancedMarketplaces[mkt] ?? false
 
             return (
-              <div key={mkt} className="space-y-3 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
+              <div key={mkt} className="space-y-3 rounded-lg border border-slate-100 dark:border-white/[0.04] bg-slate-50 dark:bg-[#0a0a0a]/50 p-3">
                 <div className="mb-1 flex items-center justify-between">
                   <Label className="font-bold text-slate-700">{mkt}</Label>
                   <Button
@@ -327,7 +327,7 @@ export function ConfigSettings() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <Label className="text-xs text-slate-500">
+                    <Label className="text-xs text-slate-500 dark:text-white/50">
                       {hasAdvancedRules ? 'Comissão base (%)' : 'Comissão (%)'}
                     </Label>
                     <Input
@@ -340,7 +340,7 @@ export function ConfigSettings() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs text-slate-500">Frete (%)</Label>
+                    <Label className="text-xs text-slate-500 dark:text-white/50">Frete (%)</Label>
                     <Input
                       type="number"
                       step="0.01"
@@ -354,7 +354,7 @@ export function ConfigSettings() {
 
                 {hasAdvancedRules && (
                   <>
-                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                    <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white">
                     <div
                         role="button"
                         tabIndex={0}
@@ -365,11 +365,11 @@ export function ConfigSettings() {
                             toggleAdvancedMarketplace(mkt)
                           }
                         }}
-                        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-slate-50 cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-slate-400"
+                        className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-slate-400"
                       >
                         <div>
                           <p className="text-sm font-semibold text-slate-700">Comissões (+)</p>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-slate-500 dark:text-white/50">
                             Regras por faixa com percentual, valor fixo e subsídio Pix.
                           </p>
                         </div>
@@ -387,29 +387,29 @@ export function ConfigSettings() {
                             <Plus className="mr-1 h-3 w-3" />
                             Adicionar
                           </Button>
-                          <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", isExpanded && "rotate-180")} />
+                          <ChevronDown className={cn("h-4 w-4 text-slate-400 dark:text-white/40 transition-transform", isExpanded && "rotate-180")} />
                         </div>
                       </div>
 
                       {isExpanded && (
-                        <div className="space-y-3 border-t border-slate-100 bg-slate-50/70 p-3">
+                        <div className="space-y-3 border-t border-slate-100 dark:border-white/[0.04] bg-slate-50 dark:bg-[#0a0a0a]/70 p-3">
                           {rules.length === 0 && (
-                            <div className="rounded-md border border-dashed border-slate-200 bg-white px-3 py-4 text-sm text-slate-500">
+                            <div className="rounded-md border border-dashed border-slate-200 dark:border-white/[0.08] bg-white px-3 py-4 text-sm text-slate-500 dark:text-white/50">
                               Nenhuma regra cadastrada. Use "Adicionar" para montar a tabela real da Shopee.
                             </div>
                           )}
 
                           {rules.map((rule, index) => (
-                            <div key={rule.id} className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
+                            <div key={rule.id} className="space-y-3 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white p-3">
                               <div className="flex items-center justify-between">
-                                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                                <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">
                                   Regra {index + 1}
                                 </p>
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  className="h-7 w-7 p-0 text-slate-500 hover:text-rose-600"
+                                  className="h-7 w-7 p-0 text-slate-500 dark:text-white/50 hover:text-rose-600"
                                   onClick={() => removeMarketplaceRule(mkt, rule.id)}
                                 >
                                   <Trash2 className="h-4 w-4" />
@@ -418,7 +418,7 @@ export function ConfigSettings() {
 
                               <div className="grid gap-3 md:grid-cols-2">
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500">Valor mínimo (R$)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">Valor mínimo (R$)</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -428,7 +428,7 @@ export function ConfigSettings() {
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500">Valor máximo (R$)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">Valor máximo (R$)</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -441,7 +441,7 @@ export function ConfigSettings() {
 
                               <div className="grid gap-3 md:grid-cols-3">
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500">Comissão (%)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">Comissão (%)</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -451,7 +451,7 @@ export function ConfigSettings() {
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500">Valor fixo (R$)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">Valor fixo (R$)</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -461,7 +461,7 @@ export function ConfigSettings() {
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500">Subsídio Pix (%)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">Subsídio Pix (%)</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -477,7 +477,7 @@ export function ConfigSettings() {
                       )}
                     </div>
 
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-slate-500 dark:text-white/50">
                       A comissão base continua como fallback. Se o preço cair em alguma faixa avançada, a regra da faixa passa a valer.
                     </p>
                   </>

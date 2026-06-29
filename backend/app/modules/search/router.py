@@ -1,14 +1,24 @@
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_, select
+from sqlalchemy import or_, and_, select, func, text, desc
 from sqlalchemy.ext.asyncio import AsyncSession
+from typing import List
 
 from app.core.dependencies import get_tenant_db as get_async_session
 
 # Models
 from app.modules.purchase.models import ImportOperation, PurchaseOrder
 from app.modules.tasks.models import Task
+from app.modules.inventory.models import ProductProfile
+from app.modules.sales.models import Sale
 
 router = APIRouter()
+
+def get_similarity_clause(column, term: str):
+    # Uses unaccent and pg_trgm similarity
+    return or_(
+        func.unaccent(column).ilike(func.unaccent(f"%{term}%")),
+        func.similarity(func.unaccent(column), func.unaccent(term)) > 0.25
+    )
 
 @router.get("")
 async def global_search(
@@ -16,22 +26,22 @@ async def global_search(
     db: AsyncSession = Depends(get_async_session)
 ):
     results = []
+    terms = q.strip().split()
     
-    search_term = f"%{q}%"
-
     # 1. Search Operations
-    op_stmt = select(ImportOperation).where(
-        or_(
-            ImportOperation.name.ilike(search_term),
-            ImportOperation.description.ilike(search_term),
-            ImportOperation.status.ilike(search_term)
+    op_stmt = select(ImportOperation)
+    for term in terms:
+        op_stmt = op_stmt.where(
+            or_(
+                get_similarity_clause(ImportOperation.name, term),
+                get_similarity_clause(ImportOperation.description, term),
+                get_similarity_clause(ImportOperation.status, term)
+            )
         )
-    ).limit(5)
+    op_stmt = op_stmt.limit(5)
     
     op_result = await db.execute(op_stmt)
-    operations = op_result.scalars().all()
-    
-    for op in operations:
+    for op in op_result.scalars().all():
         results.append({
             "id": f"op_{op.id}",
             "type": "operation",
@@ -41,18 +51,18 @@ async def global_search(
         })
 
     # 2. Search Containers (Purchase Orders)
-    po_stmt = select(PurchaseOrder).where(
-        or_(
-            PurchaseOrder.name.ilike(search_term),
-            PurchaseOrder.supplier.ilike(search_term)
+    po_stmt = select(PurchaseOrder)
+    for term in terms:
+        po_stmt = po_stmt.where(
+            or_(
+                get_similarity_clause(PurchaseOrder.name, term),
+                get_similarity_clause(PurchaseOrder.supplier, term)
+            )
         )
-    ).limit(5)
+    po_stmt = po_stmt.limit(5)
     
     po_result = await db.execute(po_stmt)
-    containers = po_result.scalars().all()
-    
-    for container in containers:
-        # Default route; if it belongs to an operation, point there
+    for container in po_result.scalars().all():
         url = f"/purchases/planning?operationId={container.operation_id}&tab=containers" if container.operation_id else "/purchases"
         results.append({
             "id": f"po_{container.id}",
@@ -63,23 +73,66 @@ async def global_search(
         })
 
     # 3. Search Tasks
-    task_stmt = select(Task).where(
-        or_(
-            Task.title.ilike(search_term),
-            Task.project.ilike(search_term)
+    task_stmt = select(Task)
+    for term in terms:
+        task_stmt = task_stmt.where(
+            or_(
+                get_similarity_clause(Task.title, term),
+                get_similarity_clause(Task.project, term)
+            )
         )
-    ).limit(5)
+    task_stmt = task_stmt.limit(5)
     
     task_result = await db.execute(task_stmt)
-    tasks = task_result.scalars().all()
-    
-    for task in tasks:
+    for task in task_result.scalars().all():
         results.append({
             "id": f"task_{task.id}",
             "type": "task",
             "title": task.title,
             "subtitle": f"Projeto: {task.project or 'N/A'}",
             "url": "/tasks"
+        })
+
+    # 4. Search Products
+    prod_stmt = select(ProductProfile)
+    for term in terms:
+        prod_stmt = prod_stmt.where(
+            or_(
+                get_similarity_clause(ProductProfile.display_name, term),
+                get_similarity_clause(ProductProfile.product_sku, term)
+            )
+        )
+    prod_stmt = prod_stmt.limit(5)
+    
+    prod_result = await db.execute(prod_stmt)
+    for p in prod_result.scalars().all():
+        results.append({
+            "id": f"prod_{p.id}",
+            "type": "product",
+            "title": p.display_name or p.product_sku,
+            "subtitle": f"SKU: {p.product_sku}",
+            "url": "/sales/products"
+        })
+
+    # 5. Search Sales
+    sale_stmt = select(Sale)
+    for term in terms:
+        sale_stmt = sale_stmt.where(
+            or_(
+                get_similarity_clause(Sale.marketplace_order_id, term),
+                get_similarity_clause(Sale.channel, term)
+            )
+        )
+    sale_stmt = sale_stmt.limit(5)
+    
+    sale_result = await db.execute(sale_stmt)
+    for s in sale_result.scalars().all():
+        results.append({
+            "id": f"sale_{s.id}",
+            "type": "sale",
+            "title": f"Pedido {s.marketplace_order_id or s.erp_order_id}",
+            "subtitle": f"Canal: {s.channel} - Total: R$ {s.total_value:.2f}" if s.total_value else f"Canal: {s.channel}",
+            "url": "/sales"
         })
 
     return {"results": results}

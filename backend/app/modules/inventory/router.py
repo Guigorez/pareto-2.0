@@ -8,7 +8,7 @@ from sqlmodel import Session, func, select
 
 from app.core.dependencies import get_tenant_db_sync
 from app.modules.inventory.hidden_filter import get_hidden_skus
-from app.modules.inventory.models import Inventory, ProductProfile
+from app.modules.inventory.models import Inventory, ProductProfile, InventoryItemHistory
 from app.modules.inventory.product_profile_service import (
     BulkVisibilityPayload,
     ProductProfileService,
@@ -61,6 +61,34 @@ def get_product_profile(
         return None
     return profile
 
+
+@router.get("/product-profiles/{sku}/history")
+def get_inventory_history(
+    request: Request,
+    sku: str,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    company_id = request.state.company["id"]
+    
+    # 1. Fetch material_id for the sku
+    inv_item = session.exec(
+        select(Inventory).where(Inventory.company_id == company_id, Inventory.sku == sku)
+    ).first()
+    
+    if not inv_item:
+        return []
+        
+    # 2. Fetch history ordered by date
+    history = session.exec(
+        select(InventoryItemHistory)
+        .where(
+            InventoryItemHistory.company_id == company_id,
+            InventoryItemHistory.material_id == inv_item.material_id
+        )
+        .order_by(InventoryItemHistory.snapshot_date.desc())
+    ).all()
+    
+    return [h.model_dump() for h in history]
 
 @router.put("/product-profiles/{product_sku}", response_model=ProductProfileResponse)
 def upsert_product_profile(

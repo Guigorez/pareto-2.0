@@ -81,7 +81,7 @@ export default function ProductPanelPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-900">
+      <div className="flex min-h-screen items-center justify-center bg-white text-slate-900">
         <div className="animate-pulse font-mono tracking-widest text-slate-500 uppercase">Carregando Painel...</div>
       </div>
     );
@@ -90,7 +90,7 @@ export default function ProductPanelPage() {
   const displayName = selectedProduct?.product_name || "Selecione o Produto";
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 animate-in fade-in duration-700 font-sans selection:bg-blue-100 p-4 xl:p-8">
+    <div className="min-h-screen bg-white text-slate-900 animate-in fade-in duration-700 font-sans selection:bg-blue-100 p-4 xl:p-8">
       {/* ─── Top Navigation ─── */}
       <div className="sticky top-0 z-50 mb-6 border border-slate-200 bg-white/90 backdrop-blur-md rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 px-6 py-4 shadow-sm">
         {/* Product Dropdown */}

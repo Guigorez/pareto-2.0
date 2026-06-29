@@ -29,6 +29,7 @@ RENOMEAR = {
     "cidade do pedido": "Cidade",
     "ship-city": "Cidade",
     "descrição": "Produto",
+    "descrio": "Produto",
     "description": "Produto",
     "postal do pedido": "CEP",
     "ship-postal-code": "CEP",
@@ -49,16 +50,35 @@ class AmazonProcessor(MarketplaceProcessor):
     def _read_bytes(self, file_bytes: bytes, filename: str) -> Optional[pd.DataFrame]:
         """Leitura customizada Amazon: detecta linha de header nos metadados e limpa quotes."""
         try:
-            text = file_bytes.decode("utf-8", errors="ignore")
-            lines = text.splitlines()
-
-            header_idx = -1
             required_groups = [
                 ["data/hora", "date/time", "date-time"],
                 ["id do pedido", "order id", "order-id"],
                 ["tipo", "transaction-type", "tipo-de-transacao"],
                 ["vendas do produto", "product-sales"],
             ]
+
+            if filename.lower().endswith(('.xlsx', '.xls')):
+                df_raw = pd.read_excel(io.BytesIO(file_bytes), header=None)
+                header_idx = -1
+                for i in range(min(30, len(df_raw))):
+                    row_text = " ".join([str(val).lower() for val in df_raw.iloc[i] if pd.notna(val)])
+                    matches = sum(1 for group in required_groups if any(token in row_text for token in group))
+                    valid_cols = sum(1 for val in df_raw.iloc[i] if pd.notna(val) and str(val).strip() != "")
+                    if matches >= 3 and valid_cols >= 8:
+                        header_idx = i
+                        break
+                
+                if header_idx != -1:
+                    df = pd.read_excel(io.BytesIO(file_bytes), header=header_idx)
+                    df.columns = [str(c).replace('"', '').strip() for c in df.columns]
+                    return df
+                return None
+
+            # Fallback for CSV
+            text = file_bytes.decode("utf-8", errors="ignore")
+            lines = text.splitlines()
+
+            header_idx = -1
             for i, line in enumerate(lines[:30]):
                 low = line.lower()
                 matches = sum(1 for group in required_groups if any(token in low for token in group))
@@ -158,9 +178,12 @@ class AmazonProcessor(MarketplaceProcessor):
 
     def _calculate_metrics(self) -> None:
         cols_valor = [
-            'taxas de outras transações', 'other-transaction-fees', 'créditos de remessa', 'shipping-credits',
-            'tarifas de venda', 'selling-fees', 'vendas do produto', 'product-sales',
-            'descontos promocionais', 'promotional-discounts', 'outro', 'other'
+            'taxas de outras transações', 'taxas de outras transaes', 'other-transaction-fees',
+            'créditos de remessa', 'crditos de remessa', 'shipping-credits',
+            'tarifas de venda', 'selling-fees',
+            'vendas do produto', 'product-sales',
+            'descontos promocionais', 'promotional-discounts',
+            'outro', 'other'
         ]
         for col in cols_valor:
             self._clean_numeric_col(col)
@@ -173,8 +196,8 @@ class AmazonProcessor(MarketplaceProcessor):
             return res
 
         self.df["frete"] = _get_sum([
-            "taxas de outras transações", "other-transaction-fees",
-            "créditos de remessa", "shipping-credits"
+            "taxas de outras transações", "taxas de outras transaes", "other-transaction-fees",
+            "créditos de remessa", "crditos de remessa", "shipping-credits"
         ])
         
         self.df["comissoes"] = _get_sum(["tarifas de venda", "selling-fees"])
@@ -186,6 +209,10 @@ class AmazonProcessor(MarketplaceProcessor):
         
         self.df["custo_operacional"] = self.df["comissoes"] + self.df["frete"]
         self.df["lucro_liquido"] = self.df["faturamento"] + self.df["custo_operacional"] + _get_sum(['outro', 'other'])
+
+        # Adaptação para o banco de dados: transformar as taxas (negativas) em custos (positivos)
+        self.df["frete"] = -self.df["frete"]
+        self.df["comissoes"] = -self.df["comissoes"]
 
         if "Status" in self.df.columns:
             self.df["contagem_pedidos"] = (self.df["Status"] == "Pedido").astype(int)

@@ -27,6 +27,8 @@ export default function SalesPage() {
     const [dateFilter, setDateFilter] = useState<'hoje' | 'ontem' | 'mes' | 'data'>('hoje')
     const [customRange, setCustomRange] = useState<DateRange | undefined>(undefined)
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
+    const [viewLocation, setViewLocation] = useState<'cidades' | 'estados'>('cidades')
+    const [viewChannel, setViewChannel] = useState<'faturamento' | 'pedidos'>('faturamento')
 
     // Determine the date range based on the local filter
     const { startDate, endDate } = useMemo(() => {
@@ -127,9 +129,9 @@ export default function SalesPage() {
             <tr><th colspan="4" style="background:#0f172a;color:#ffffff;font-size:15px;text-align:left;padding:12px 10px;border:1px solid #0f172a;">Resumo Geral</th></tr>
             <tr>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Faturamento</strong></td>
-                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(data.kpis.total_revenue)}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrencyWithCents(data.kpis.total_revenue)}</td>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Ticket Médio</strong></td>
-                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(avgTicketCalc)}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrencyWithCents(avgTicketCalc)}</td>
             </tr>
             <tr>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Pedidos</strong></td>
@@ -144,7 +146,7 @@ export default function SalesPage() {
         const productsRows = topByRevenue.map(p => {
             return `<tr>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;">${p.product_sku || 'S/N'} - ${p.product_name}</td>
-                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrency(p.total_revenue)}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrencyWithCents(p.total_revenue)}</td>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;">${p.orders_count}</td>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;">${(p.margin_percent || 0).toFixed(2)}%</td>
             </tr>`
@@ -184,17 +186,38 @@ export default function SalesPage() {
         window.URL.revokeObjectURL(url)
     }
 
+    const state_performance = useMemo(() => {
+        if (!data?.city_performance) return []
+        const states: Record<string, number> = {}
+        data.city_performance.forEach((c: any) => {
+            const parts = (c.city_name || '').split(',')
+            const st = parts.length > 1 ? parts[parts.length - 1].trim() : 'OUTROS'
+            states[st] = (states[st] || 0) + c.revenue
+        })
+        return Object.entries(states)
+            .map(([state_name, revenue]) => ({ state_name, revenue }))
+            .sort((a, b) => b.revenue - a.revenue)
+    }, [data?.city_performance])
+
+    const sortedChannels = useMemo(() => {
+        if (!data?.channel_performance) return []
+        if (viewChannel === 'pedidos') {
+            return [...data.channel_performance].sort((a: any, b: any) => b.volume - a.volume)
+        }
+        return data.channel_performance
+    }, [data?.channel_performance, viewChannel])
+
     if (isLoading) {
         return (
-            <div className="flex h-[80vh] items-center justify-center bg-white rounded-xl border border-slate-200">
-                <Loader2 className="h-8 w-8 text-slate-800 animate-spin" />
+            <div className="flex h-[80vh] items-center justify-center bg-white dark:bg-[#0a0a0a] rounded-xl border border-slate-200 dark:border-white/[0.08]">
+                <Loader2 className="h-8 w-8 text-slate-800 dark:text-white/90 animate-spin" />
             </div>
         )
     }
 
     if (error || !data) {
         return (
-            <div className="flex h-[80vh] items-center justify-center bg-white p-4 rounded-xl border border-slate-200">
+            <div className="flex h-[80vh] items-center justify-center bg-white dark:bg-[#0a0a0a] p-4 rounded-xl border border-slate-200 dark:border-white/[0.08]">
                 <Alert variant="destructive" className="max-w-md bg-red-50 border-red-200 text-red-700">
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>Erro ao carregar dados</AlertTitle>
@@ -222,10 +245,10 @@ export default function SalesPage() {
     const CustomTooltip = ({ active, payload, label }: any) => {
         if (active && payload && payload.length) {
             return (
-                <div className="bg-white border border-slate-200 rounded-lg p-3 shadow-lg">
-                    <p className="text-slate-500 text-[10px] font-mono mb-1">{label}</p>
-                    <p className="text-slate-900 font-mono text-sm font-bold tabular-nums">
-                        R$ {formatCurrency(payload[0].value).replace('R$', '').trim()}
+                <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/[0.08] rounded-lg p-3 shadow-lg">
+                    <p className="text-slate-500 dark:text-white/50 text-[10px] font-mono mb-1">{label}</p>
+                    <p className="text-slate-900 dark:text-[#ededed] font-mono text-sm font-bold tabular-nums">
+                        {formatCurrencyWithCents(payload[0].value)}
                     </p>
                 </div>
             )
@@ -239,98 +262,170 @@ export default function SalesPage() {
     const avgTicket = kpis?.average_ticket || (kpis?.total_orders > 0 ? kpis.total_revenue / kpis.total_orders : 0)
 
     return (
-        <div id="dashboard-content" className="text-slate-900 animate-in fade-in duration-700 space-y-6 md:p-2 bg-white rounded-xl min-w-0 w-full mx-auto">
+        <div className="min-h-[calc(100vh-64px)] bg-white dark:bg-[#000000] relative overflow-hidden -mx-2 sm:-mx-4 md:-mx-4 -mt-4 sm:-mt-6 md:-mt-6 p-2 sm:p-4 md:p-6 transition-colors">
+            {/* Efeito de luz ambiente espelhado do Sandbox */}
+            <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-white/[0.03] rounded-full blur-[120px] pointer-events-none z-0" />
+            
+            <div id="dashboard-content" className="relative z-10 text-slate-900 dark:text-[#ededed] animate-in fade-in duration-700 space-y-6 md:p-2 bg-transparent rounded-xl min-w-0 w-full mx-auto">
             
 
             {/* 2. Core KPIs (Swipeable on mobile, 5 Columns on desktop) */}
-            <div className="flex overflow-x-auto snap-x snap-mandatory md:grid md:grid-cols-5 divide-x divide-slate-200 border border-slate-200 rounded-xl bg-white shadow-sm custom-scrollbar min-w-0 w-full">
-                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
-                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Faturamento</p>
+            <div className="flex overflow-x-auto snap-x snap-mandatory md:grid md:grid-cols-5 divide-x divide-slate-200 dark:divide-white/[0.08] border border-slate-200 dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#0a0a0a] shadow-sm custom-scrollbar min-w-0 w-full">
+                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
+                    <div className="flex items-center justify-between mb-0.5 md:mb-2">
+                        <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase leading-none">Faturamento</p>
+                        {kpis?.coverage_pct > 0 && (
+                            <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[8px] px-1.5 py-0.5 rounded font-mono">
+                                {kpis.coverage_pct.toFixed(0)}% Consolidado
+                            </span>
+                        )}
+                    </div>
                     <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-emerald-600 leading-tight">
-                        {formatCurrency(kpis?.total_revenue || 0)}
+                        {formatCurrencyWithCents(kpis?.total_revenue || 0)}
                     </p>
                 </div>
-                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
-                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Ticket Médio</p>
-                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-slate-900 leading-tight">
-                        {formatCurrency(avgTicket)}
+                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
+                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Ticket Médio</p>
+                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-slate-900 dark:text-[#ededed] leading-tight">
+                        {formatCurrencyWithCents(avgTicket)}
                     </p>
                 </div>
-                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
-                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Pedidos</p>
-                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-slate-900 leading-tight">
-                        {formatNumber(kpis?.total_orders || 0)} <span className="text-slate-400 text-[9px] md:text-base font-normal">UN</span>
+                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
+                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Pedidos</p>
+                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-slate-900 dark:text-[#ededed] leading-tight">
+                        {formatNumber(kpis?.total_orders || 0)} <span className="text-slate-400 dark:text-white/40 text-[9px] md:text-base font-normal">UN</span>
                     </p>
                 </div>
-                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
-                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Margem Líquida</p>
+                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
+                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Margem Líquida</p>
                     <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-amber-600 leading-tight">
                         {kpis?.gross_margin_percent?.toFixed(2) || '0.00'}%
                     </p>
                 </div>
-                <div className="snap-start min-w-[75px] md:min-w-0 p-1.5 md:p-6 bg-white shrink-0">
-                    <p className="text-slate-500 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">ACOS / TACOS</p>
+                <div className="snap-start min-w-[75px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
+                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">ACOS / TACOS</p>
                     <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-blue-600 leading-tight">
-                        {adsDashboard?.acos?.toFixed(1) || '0.0'} <span className="text-slate-300 text-[9px] md:text-xl font-light">/</span> {adsDashboard?.tacos?.toFixed(1) || '0.0'}
+                        {adsDashboard?.acos?.toFixed(1) || '0.0'} <span className="text-slate-300 dark:text-white/30 text-[9px] md:text-xl font-light">/</span> {adsDashboard?.tacos?.toFixed(1) || '0.0'}
                     </p>
                 </div>
             </div>
 
             {/* 3. Middle Section: Chart + (Channels & Cities) */}
-            <div className="grid grid-cols-5 lg:grid-cols-3 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden min-w-0 w-full">
+            <div className="grid grid-cols-5 lg:grid-cols-3 border border-slate-200 dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#0a0a0a] shadow-sm overflow-hidden min-w-0 w-full">
                 
                 {/* Chart (2/3 width) */}
-                <div className="col-span-3 lg:col-span-2 p-1.5 md:p-6 border-r border-slate-200 bg-slate-50/50 min-w-0 w-full">
+                <div className="col-span-3 lg:col-span-2 p-1.5 md:p-6 border-r border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#050505]/50 min-w-0 w-full">
                     <div className="flex items-center justify-between mb-2 md:mb-4">
-                        <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 uppercase tracking-widest">Tendência de Receita</h3>
+                        <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest">Tendência de Receita</h3>
                     </div>
-                    <div className="h-[120px] md:h-[150px] w-full">
+                    <div 
+                        className="h-[120px] md:h-[150px] w-full"
+                        style={{
+                            '--chart-line': '#059669',
+                            '--chart-axis': 'rgba(15,23,42,0.6)',
+                            '--chart-grid': 'rgba(15,23,42,0.06)',
+                            '--chart-dot-bg': '#ffffff'
+                        } as React.CSSProperties}
+                        // We use a small hack for dark mode CSS variables without adding tailwind plugins
+                    >
+                        <style>{`
+                            .dark .chart-wrapper {
+                                --chart-line: #34d399 !important;
+                                --chart-axis: rgba(255,255,255,0.5) !important;
+                                --chart-grid: rgba(255,255,255,0.08) !important;
+                                --chart-dot-bg: #0a0a0a !important;
+                            }
+                        `}</style>
+                        <div className="chart-wrapper w-full h-full">
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={revenueSeries} margin={{ top: 0, left: 0, right: 0, bottom: 0 }}>
                                 <defs>
                                     <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#0f172a" stopOpacity={0.05}/>
-                                        <stop offset="95%" stopColor="#0f172a" stopOpacity={0}/>
+                                        <stop offset="5%" stopColor="var(--chart-line)" stopOpacity={0.15}/>
+                                        <stop offset="95%" stopColor="var(--chart-line)" stopOpacity={0}/>
                                     </linearGradient>
                                 </defs>
-                                <CartesianGrid vertical={false} stroke="rgba(15,23,42,0.06)" />
-                                <XAxis dataKey="formattedDate" axisLine={false} tickLine={false} tick={{ fill: 'rgba(15,23,42,0.6)', fontSize: 10, fontFamily: 'monospace' }} dy={8} />
-                                <YAxis axisLine={false} tickLine={false} tick={{ fill: 'rgba(15,23,42,0.6)', fontSize: 10, fontFamily: 'monospace' }} tickFormatter={(v) => `${v >= 1000 ? (v/1000).toFixed(0) + 'k' : v}`} dx={-10} />
-                                <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'rgba(15,23,42,0.08)' }} />
-                                <Area type="monotone" dataKey="value" stroke="#0f172a" strokeWidth={1.5} fillOpacity={1} fill="url(#colorRev)" activeDot={{ r: 3, fill: '#fff', stroke: '#0f172a', strokeWidth: 2 }} />
+                                <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+                                <XAxis dataKey="formattedDate" axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-axis)', fontSize: 10, fontFamily: 'monospace' }} dy={8} />
+                                <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-axis)', fontSize: 10, fontFamily: 'monospace' }} tickFormatter={(v) => `${v >= 1000 ? (v/1000).toFixed(0) + 'k' : v}`} dx={-10} />
+                                <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'var(--chart-grid)' }} />
+                                <Area type="monotone" dataKey="value" stroke="var(--chart-line)" strokeWidth={1.5} fillOpacity={1} fill="url(#colorRev)" activeDot={{ r: 3, fill: 'var(--chart-dot-bg)', stroke: 'var(--chart-line)', strokeWidth: 2 }} />
                             </AreaChart>
                         </ResponsiveContainer>
+                        </div>
                     </div>
                 </div>
 
                 {/* Meta Info (1/3 width): Split into two stacked blocks */}
-                <div className="col-span-2 lg:col-span-1 flex flex-col bg-white min-w-0">
-                    <div className="p-1.5 md:p-6 border-b border-slate-200 flex-1 flex flex-col justify-center min-w-0">
-                        <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-1 md:mb-4 truncate">Canais Principais</h3>
+                <div className="col-span-2 lg:col-span-1 flex flex-col bg-white dark:bg-[#0a0a0a] min-w-0">
+                    <div className="p-1.5 md:p-6 border-b border-slate-200 dark:border-white/[0.08] flex-1 flex flex-col justify-center min-w-0">
+                        <div className="flex items-center justify-between mb-1 md:mb-4">
+                            <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest truncate">Canais Principais</h3>
+                            <div className="flex bg-slate-100 dark:bg-white/[0.04] p-0.5 rounded-md shrink-0">
+                                <button 
+                                    onClick={() => setViewChannel('faturamento')}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'faturamento' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                >
+                                    Fatur.
+                                </button>
+                                <button 
+                                    onClick={() => setViewChannel('pedidos')}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'pedidos' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                >
+                                    Pedidos
+                                </button>
+                            </div>
+                        </div>
                         <div className="space-y-1 md:space-y-3">
-                            {(channel_performance || []).slice(0, 3).map((c: any) => {
-                                const share = ((c.revenue / (kpis?.total_revenue || 1)) * 100).toFixed(1)
+                            {sortedChannels.slice(0, 3).map((c: any) => {
+                                const share = viewChannel === 'faturamento' 
+                                    ? ((c.revenue / (kpis?.total_revenue || 1)) * 100).toFixed(1)
+                                    : ((c.volume / (kpis?.total_orders || 1)) * 100).toFixed(1)
                                 return (
                                     <div key={c.channel_name} className="flex items-center justify-between gap-1 md:gap-0">
-                                        <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 uppercase truncate flex-1 min-w-0">{c.channel_name}</span>
+                                        <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 dark:text-white/90 uppercase truncate flex-1 min-w-0">{c.channel_name}</span>
                                         <div className="flex items-center gap-1 md:gap-3 justify-end shrink-0">
-                                            <div className="w-8 md:w-16 h-1 bg-slate-100 rounded-full overflow-hidden shrink-0">
+                                            <div className="w-8 md:w-16 h-1 bg-slate-100 dark:bg-white/[0.04] rounded-full overflow-hidden shrink-0">
                                                 <div className="h-full bg-slate-800" style={{ width: `${share}%` }} />
                                             </div>
-                                            <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 tabular-nums w-5 md:w-8 text-right shrink-0">{share}%</span>
+                                            <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 dark:text-white/50 tabular-nums w-5 md:w-8 text-right shrink-0">{share}%</span>
                                         </div>
                                     </div>
                                 )
                             })}
                         </div>
                     </div>
-                    <div className="p-1.5 md:p-6 flex-1 flex flex-col justify-center min-w-0">
-                        <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-1 md:mb-4 truncate">Top Cidades</h3>
+                    <div className="p-1.5 md:p-6 flex-1 flex flex-col justify-center min-w-0 relative">
+                        <div className="flex items-center justify-between mb-1 md:mb-4">
+                            <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest truncate">
+                                Top {viewLocation === 'cidades' ? 'Cidades' : 'Estados'}
+                            </h3>
+                            <div className="flex bg-slate-100 dark:bg-white/[0.04] p-0.5 rounded-md shrink-0">
+                                <button 
+                                    onClick={() => setViewLocation('cidades')}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewLocation === 'cidades' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                >
+                                    Cidades
+                                </button>
+                                <button 
+                                    onClick={() => setViewLocation('estados')}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewLocation === 'estados' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                >
+                                    Estados
+                                </button>
+                            </div>
+                        </div>
                         <div className="space-y-1 md:space-y-3">
-                            {(city_performance || []).slice(0, 3).map((city) => (
+                            {viewLocation === 'cidades' && (city_performance || []).slice(0, 3).map((city) => (
                                 <div key={city.city_name} className="flex items-center justify-between gap-1 md:gap-0">
-                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{city.city_name}</span>
-                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 tabular-nums shrink-0">R$ {(city.revenue / 1000).toFixed(1)}k</span>
+                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 dark:text-white/90 uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{city.city_name}</span>
+                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 dark:text-white/50 tabular-nums shrink-0">{formatCurrencyWithCents(city.revenue)}</span>
+                                </div>
+                            ))}
+                            {viewLocation === 'estados' && state_performance.slice(0, 3).map((state) => (
+                                <div key={state.state_name} className="flex items-center justify-between gap-1 md:gap-0">
+                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 dark:text-white/90 uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{state.state_name}</span>
+                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 dark:text-white/50 tabular-nums shrink-0">{formatCurrencyWithCents(state.revenue)}</span>
                                 </div>
                             ))}
                         </div>
@@ -339,19 +434,19 @@ export default function SalesPage() {
             </div>
 
             {/* 4. The Wide Table (Bottom) */}
-            <div className="border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden min-w-0 w-full">
-                <div className="px-2 py-1.5 md:px-6 md:py-4 border-b border-slate-200 flex flex-row items-center justify-between gap-2 md:gap-4 bg-white">
-                    <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 uppercase tracking-widest whitespace-nowrap">Top Produtos</h3>
+            <div className="border border-slate-200 dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#0a0a0a] shadow-sm overflow-hidden min-w-0 w-full">
+                <div className="px-2 py-1.5 md:px-6 md:py-4 border-b border-slate-200 dark:border-white/[0.08] flex flex-row items-center justify-between gap-2 md:gap-4 bg-white dark:bg-[#0a0a0a]">
+                    <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest whitespace-nowrap">Top Produtos</h3>
                     
                     <div className="flex-none">
-                        <div className="flex flex-row bg-slate-100 border border-slate-200 rounded-md p-0.5 items-center gap-0">
+                        <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center gap-0">
                             {(['hoje', 'ontem', 'mes'] as const).map((f) => (
                                 <button
                                     key={f}
                                     onClick={() => setDateFilter(f)}
                                     className={cn(
                                         "px-1.5 py-1 md:px-4 md:py-1.5 rounded text-[7px] md:text-[10px] font-mono uppercase tracking-wider transition-all whitespace-nowrap",
-                                        dateFilter === f ? "bg-white text-slate-900 shadow-sm font-semibold" : "text-slate-500 hover:text-slate-800"
+                                        dateFilter === f ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm font-semibold" : "text-slate-500 dark:text-white/50 hover:text-slate-800 dark:text-white/90"
                                     )}
                                 >
                                     {f}
@@ -363,14 +458,14 @@ export default function SalesPage() {
                                     <button
                                         className={cn(
                                             "px-1.5 py-1 md:px-4 md:py-1.5 rounded text-[7px] md:text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1 md:gap-1.5 whitespace-nowrap",
-                                            dateFilter === 'data' ? "bg-white text-slate-900 shadow-sm font-semibold" : "text-slate-500 hover:text-slate-800"
+                                            dateFilter === 'data' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm font-semibold" : "text-slate-500 dark:text-white/50 hover:text-slate-800 dark:text-white/90"
                                         )}
                                     >
                                         <CalendarIcon className="w-2.5 h-2.5 md:w-3 md:h-3 opacity-60" />
                                         <span>{customRangeLabel}</span>
                                     </button>
                                 </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0 rounded-xl shadow-xl border-slate-200" align="end">
+                                <PopoverContent className="w-auto p-0 rounded-xl shadow-xl border-slate-200 dark:border-white/[0.08]" align="end">
                                     <Calendar
                                         initialFocus
                                         mode="range"
@@ -384,6 +479,9 @@ export default function SalesPage() {
                                         }}
                                         numberOfMonths={2}
                                         locale={ptBR}
+                                        captionLayout="dropdown"
+                                        startMonth={new Date(2020, 0)}
+                                        endMonth={new Date(2030, 11)}
                                     />
                                 </PopoverContent>
                             </Popover>
@@ -394,7 +492,7 @@ export default function SalesPage() {
                 <div className="w-full overflow-x-auto">
                     <table className="w-full text-left border-collapse font-sans">
                         <thead>
-                            <tr className="border-b border-slate-200 text-[8px] md:text-[10px] text-slate-500 bg-slate-50 uppercase font-mono tracking-tighter md:tracking-widest">
+                            <tr className="border-b border-slate-200 dark:border-white/[0.08] text-[8px] md:text-[10px] text-slate-500 dark:text-white/50 bg-slate-50 dark:bg-[#050505] uppercase font-mono tracking-tighter md:tracking-widest">
                                 <th className="hidden md:table-cell px-6 py-3 font-normal w-10">#</th>
                                 <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal">Produto</th>
                                 <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Faturam.</th>
@@ -411,17 +509,17 @@ export default function SalesPage() {
                                     <Fragment key={i}>
                                         <tr 
                                             onClick={() => setExpandedSku(isExpanded ? null : p.product_sku)}
-                                            className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors cursor-pointer"
+                                            className="border-b border-slate-100 dark:border-white/[0.04] hover:bg-slate-50 dark:bg-[#050505]/50 transition-colors cursor-pointer"
                                         >
-                                            <td className="hidden md:table-cell px-6 py-3.5 text-[10px] font-mono text-slate-400">{String(i+1).padStart(2,'0')}</td>
+                                            <td className="hidden md:table-cell px-6 py-3.5 text-[10px] font-mono text-slate-400 dark:text-white/40">{String(i+1).padStart(2,'0')}</td>
                                             <td className="px-0.5 md:px-4 py-2 md:py-3.5">
-                                                <p className="text-[9px] md:text-sm font-bold text-slate-800 line-clamp-2 md:line-clamp-1 max-w-[90px] min-w-[70px] md:min-w-0 md:max-w-[400px] md:truncate leading-tight">{p.product_name}</p>
-                                                <p className="text-[7px] md:text-[10px] font-mono text-slate-400 mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
+                                                <p className="text-[9px] md:text-sm font-bold text-slate-800 dark:text-white/90 line-clamp-2 md:line-clamp-1 max-w-[90px] min-w-[70px] md:min-w-0 md:max-w-[400px] md:truncate leading-tight">{p.product_name}</p>
+                                                <p className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
                                             </td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono font-bold text-slate-900 tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 tabular-nums">{formatNumber(p.orders_count)}</td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono font-bold text-slate-900 dark:text-[#ededed] tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums">{formatNumber(p.orders_count)}</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
                                             <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono tabular-nums">
                                                 <span className={(p.margin_percent || 0) >= 15 ? 'text-emerald-600 font-medium' : 'text-amber-600 font-medium'}>{(p.margin_percent || 0).toFixed(1)}%</span>
                                             </td>
@@ -441,6 +539,7 @@ export default function SalesPage() {
                     </table>
                 </div>
             </div>
+        </div>
         </div>
     )
 }

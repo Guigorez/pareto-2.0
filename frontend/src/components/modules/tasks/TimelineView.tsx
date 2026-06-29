@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Task, MOCK_TASKS } from './types'
+import { Task } from './types'
+import { LEGACY_MOCK_TASKS as MOCK_TASKS } from './mockData'
 
 export function TimelineView({ onTaskClick }: { onTaskClick?: (task: Task) => void }) {
     // Hardcoded static view to match the reference image exactly for now

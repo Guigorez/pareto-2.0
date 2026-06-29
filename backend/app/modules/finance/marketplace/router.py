@@ -30,6 +30,8 @@ MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB
 
 
 def _validate_marketplace(marketplace: str) -> str:
+    if marketplace == "auto":
+        return marketplace
     if marketplace not in MARKETPLACE_CHOICES:
         raise HTTPException(
             status_code=400,

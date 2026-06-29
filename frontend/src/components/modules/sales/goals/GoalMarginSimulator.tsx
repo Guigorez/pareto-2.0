@@ -22,7 +22,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { resolveMarketplaceCommission } from "@/lib/marketplace-rules"
-import { calcMarketplacePrices } from "./LunetaTable"
+import { calcMarketplacePrices, marketplaces } from "./goal-utils"
 
 interface GoalMarginSimulatorProps {
     isOpen: boolean

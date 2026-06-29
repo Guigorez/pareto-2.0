@@ -1,6 +1,6 @@
-from typing import AsyncGenerator, Generator
+from typing import AsyncGenerator, Generator, Any
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import Session
 
@@ -63,3 +63,32 @@ def get_erp_connection(request: Request) -> dict:
         "password": company.get("erp_password"),
         "driver": company.get("erp_driver", "ODBC Driver 17 for SQL Server")
     }
+
+def get_current_user(request: Request) -> dict:
+    user = getattr(request.state, "user", None)
+    if not user:
+        raise HTTPException(status_code=401, detail="Não autenticado.")
+    return user
+
+class RequirePermission:
+    """
+    Dependency to enforce RBAC permissions on routes.
+    Usage: @router.get("/data", dependencies=[Depends(RequirePermission("Financeiro / Fluxo de Caixa", "can_view"))])
+    """
+    def __init__(self, resource: str, action: str = "can_view"):
+        self.resource = resource
+        self.action = action
+
+    def __call__(self, user: dict = Depends(get_current_user)):
+        if user.get("is_superuser"):
+            return user
+            
+        permissions = user.get("permissions", [])
+        for perm in permissions:
+            if perm.get("resource") == self.resource and perm.get(self.action):
+                return user
+                
+        raise HTTPException(
+            status_code=403,
+            detail=f"Permissão negada. Acesso '{self.action}' no recurso '{self.resource}' é necessário."
+        )

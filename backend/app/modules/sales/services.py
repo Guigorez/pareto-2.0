@@ -106,6 +106,8 @@ class SalesAnalyticsService:
                     average_ticket=0.0,
                     average_cost=0.0,
                     gross_margin_percent=0.0,
+                    consolidated_revenue=0.0,
+                    coverage_pct=0.0,
                 ),
                 top_products=[],
                 channel_performance=[],
@@ -151,12 +153,17 @@ class SalesAnalyticsService:
         else:
             gross_margin = 0.0
 
+        consolidated_revenue = sum(sale.total_value for sale in sales_data if getattr(sale, "consolidated_at", None) is not None)
+        coverage_pct = (consolidated_revenue / total_revenue * 100) if total_revenue > 0 else 0.0
+
         kpis = DashboardKPIs(
             total_revenue=round(total_revenue, 2),
             total_orders=total_orders,
             average_ticket=round(average_ticket, 2),
             average_cost=round(average_cost, 2),
             gross_margin_percent=round(gross_margin, 2),
+            consolidated_revenue=round(consolidated_revenue, 2),
+            coverage_pct=round(coverage_pct, 2),
         )
 
         # 3. Top Produtos
