@@ -89,6 +89,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     permissions = cached_user["permissions"]
                 else:
                     # Vai até o Banco de Dados (Cloud) se não tiver no cache ou se expirou
+                    permissions = []
                     async with SessionLocal() as db:
                         from sqlalchemy import text
                         stmt = text("SELECT id, name, role_id FROM \"user\" WHERE email = :email")
@@ -140,7 +141,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         "permissions": permissions
                     })
 
-                is_superuser = (role_id == 1) or (email == "dev@pareto.io")
+                is_superuser = (role_id == 1) or (email in ["dev@pareto.io", "guilherme.andrade@animoshop.com.br"])
 
                 request.state.user = {
                     "id": real_user_id,
