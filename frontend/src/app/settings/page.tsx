@@ -11,32 +11,34 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { Settings } from 'lucide-react'
+import { useTranslation } from '@/hooks/use-translation'
 
 export default function SettingsPage() {
+  const { t } = useTranslation()
   const searchParams = useSearchParams()
   const activeTab = searchParams.get('tab') || 'profile'
 
-  const SETTINGS_SECTIONS = [
+    const SETTINGS_SECTIONS = [
     {
-      title: "CONFIGURAÇÕES PESSOAIS",
+      title: t("settingsPage.sections.personal"),
       items: [
-        { id: 'profile', label: 'Meu Perfil' }
+        { id: 'profile', label: t("settingsPage.items.profile") }
       ]
     },
     {
-      title: "CONFIGURAÇÕES DA EMPRESA",
+      title: t("settingsPage.sections.company"),
       items: [
-        { id: 'general', label: 'Informações Gerais' },
-        { id: 'financial', label: 'Dados Financeiros' },
-        { id: 'importacao', label: 'Importações' },
-        { id: 'modules', label: 'Gestão de Módulos' }
+        { id: 'general', label: t("settingsPage.items.general") },
+        { id: 'financial', label: t("settingsPage.items.financial") },
+        { id: 'importacao', label: t("settingsPage.items.importacao") },
+        { id: 'modules', label: t("settingsPage.items.modules") }
       ]
     },
     {
-      title: "SISTEMA E DADOS",
+      title: t("settingsPage.sections.system"),
       items: [
-        { id: 'data-models', label: 'Modelos de Dados' },
-        { id: 'users-teams', label: 'Usuários e Equipes' }
+        { id: 'data-models', label: t("settingsPage.items.dataModels") },
+        { id: 'users-teams', label: t("settingsPage.items.usersTeams") }
       ]
     }
   ]

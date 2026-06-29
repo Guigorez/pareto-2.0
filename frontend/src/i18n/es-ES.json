@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "profile": {
+      "title": "Perfil",
+      "description": "Administre su información personal.",
+      "fullName": "Nombre Completo",
+      "nickname": "Apodo (@)",
+      "nicknamePlaceholder": "tu_nombre",
+      "email": "Correo Electrónico",
+      "saveProfile": "Guardar Perfil"
+    },
+    "regional": {
+      "title": "Preferencias Regionales",
+      "description": "Idioma, moneda y zona horaria de su cuenta.",
+      "systemLanguage": "Idioma del Sistema",
+      "selectLanguage": "Seleccione el idioma",
+      "portuguese": "Portugués (Brasil)",
+      "english": "Inglés (EE. UU.)",
+      "spanish": "Español (España)",
+      "defaultCurrency": "Moneda Predeterminada",
+      "selectCurrency": "Seleccione la moneda",
+      "brl": "Real Brasileño (BRL - R$)",
+      "usd": "Dólar Estadounidense (USD - $)",
+      "eur": "Euro (EUR - €)",
+      "timezone": "Zona Horaria",
+      "selectTimezone": "Seleccione la zona horaria",
+      "savePreferences": "Guardar Preferencias"
+    },
+    "security": {
+      "title": "Seguridad",
+      "description": "Cambie su contraseña de acceso.",
+      "currentPassword": "Contraseña Actual",
+      "newPassword": "Nueva Contraseña",
+      "confirmPassword": "Confirmar Nueva Contraseña",
+      "changePassword": "Cambiar Contraseña",
+      "placeholder": "••••••••"
+    }
+  },
+  "sidebar": {
+    "search": "Buscar...",
+    "languageAndCurrency": "Idioma y Moneda",
+    "darkMode": "Modo oscuro",
+    "support": "Soporte / Informar Problema",
+    "logout": "Cerrar sesión",
+    "secureConnection": "Conexión Segura E2EE",
+    "profile": "Perfil",
+    "admin": "Administrador",
+    "user": "Usuario"
+  },
+  "settingsPage": {
+    "sections": {
+      "personal": "CONFIGURACIONES PERSONALES",
+      "company": "CONFIGURACIONES DE LA EMPRESA",
+      "system": "SISTEMA Y DATOS"
+    },
+    "items": {
+      "profile": "Mi Perfil",
+      "general": "Información General",
+      "financial": "Datos Financieros",
+      "importacao": "Importaciones",
+      "modules": "Gestión de Módulos",
+      "dataModels": "Modelos de Datos",
+      "usersTeams": "Usuarios y Equipos"
+    }
+  }
+}

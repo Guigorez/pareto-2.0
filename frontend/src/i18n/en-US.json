@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "profile": {
+      "title": "Profile",
+      "description": "Manage your personal information.",
+      "fullName": "Full Name",
+      "nickname": "Nickname (@)",
+      "nicknamePlaceholder": "your_name",
+      "email": "Email",
+      "saveProfile": "Save Profile"
+    },
+    "regional": {
+      "title": "Regional Preferences",
+      "description": "Language, currency, and timezone for your account.",
+      "systemLanguage": "System Language",
+      "selectLanguage": "Select language",
+      "portuguese": "Portuguese (Brazil)",
+      "english": "English (US)",
+      "spanish": "Spanish (Spain)",
+      "defaultCurrency": "Default Currency",
+      "selectCurrency": "Select currency",
+      "brl": "Brazilian Real (BRL - R$)",
+      "usd": "US Dollar (USD - $)",
+      "eur": "Euro (EUR - €)",
+      "timezone": "Timezone",
+      "selectTimezone": "Select timezone",
+      "savePreferences": "Save Preferences"
+    },
+    "security": {
+      "title": "Security",
+      "description": "Change your access password.",
+      "currentPassword": "Current Password",
+      "newPassword": "New Password",
+      "confirmPassword": "Confirm New Password",
+      "changePassword": "Change Password",
+      "placeholder": "••••••••"
+    }
+  },
+  "sidebar": {
+    "search": "Search...",
+    "languageAndCurrency": "Language and Currency",
+    "darkMode": "Dark Mode",
+    "support": "Support / Report Issue",
+    "logout": "Log Out",
+    "secureConnection": "Secure Connection E2EE",
+    "profile": "Profile",
+    "admin": "Admin",
+    "user": "User"
+  },
+  "settingsPage": {
+    "sections": {
+      "personal": "PERSONAL SETTINGS",
+      "company": "COMPANY SETTINGS",
+      "system": "SYSTEM AND DATA"
+    },
+    "items": {
+      "profile": "My Profile",
+      "general": "General Information",
+      "financial": "Financial Data",
+      "importacao": "Imports",
+      "modules": "Module Management",
+      "dataModels": "Data Models",
+      "usersTeams": "Users and Teams"
+    }
+  }
+}
