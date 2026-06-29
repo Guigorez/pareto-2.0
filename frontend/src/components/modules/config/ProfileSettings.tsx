@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { User, Lock, Camera, Save, Loader2, Globe } from 'lucide-react'
 import { useUserContext } from '@/context/UserContext'
+import { useTranslation } from '@/hooks/use-translation'
 import { toast } from 'sonner'
 
 export function ProfileSettings() {
+    const { t } = useTranslation()
     const { currentUser, updateProfile } = useUserContext()
     const [name, setName] = useState(currentUser?.name || '')
     const [nickname, setNickname] = useState(currentUser?.nickname || '')
@@ -162,7 +164,7 @@ export function ProfileSettings() {
                         {/* Name + Nickname + Email */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
-                                <Label htmlFor="profile_name" className="text-slate-700 font-semibold">Nome Completo</Label>
+                                <Label htmlFor="profile_name" className="text-slate-700 font-semibold">{t("settings.profile.fullName")}</Label>
                                 <Input
                                     id="profile_name"
                                     value={name}
@@ -171,7 +173,7 @@ export function ProfileSettings() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="profile_nickname" className="text-slate-700 font-semibold">Nickname (@)</Label>
+                                <Label htmlFor="profile_nickname" className="text-slate-700 font-semibold">{t("settings.profile.nickname")}</Label>
                                 <div className="relative">
                                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40 text-sm">@</span>
                                     <Input
@@ -179,12 +181,12 @@ export function ProfileSettings() {
                                         value={nickname}
                                         onChange={(e) => setNickname(e.target.value)}
                                         className="bg-slate-50 dark:bg-[#0a0a0a]/50 pl-7"
-                                        placeholder="seu_nome"
+                                        placeholder={t("settings.profile.nicknamePlaceholder") as string}
                                     />
                                 </div>
                             </div>
                             <div className="space-y-2 md:col-span-2">
-                                <Label htmlFor="profile_email" className="text-slate-700 font-semibold">Email</Label>
+                                <Label htmlFor="profile_email" className="text-slate-700 font-semibold">{t("settings.profile.email")}</Label>
                                 <Input
                                     id="profile_email"
                                     type="email"
@@ -198,7 +200,7 @@ export function ProfileSettings() {
                         <div className="flex justify-end pt-4 border-t">
                             <Button type="submit" disabled={saving} className="gap-2 px-8">
                                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                                Salvar Perfil
+                                {t("settings.profile.saveProfile") as string}
                             </Button>
                         </div>
                     </form>
@@ -210,45 +212,43 @@ export function ProfileSettings() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <Globe className="h-5 w-5 text-primary" />
-                        Preferências Regionais
+                        {t("settings.regional.title")}
                     </CardTitle>
-                    <CardDescription>
-                        Idioma, moeda e fuso horário da sua conta.
-                    </CardDescription>
+                    <CardDescription>{t("settings.regional.description")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div className="space-y-2">
-                            <Label className="text-slate-700 font-semibold">Idioma do Sistema</Label>
+                            <Label className="text-slate-700 font-semibold">{t("settings.regional.systemLanguage")}</Label>
                             <Select value={language} onValueChange={setLanguage}>
                                 <SelectTrigger className="bg-slate-50 border-slate-200">
-                                    <SelectValue placeholder="Selecione o idioma" />
+                                    <SelectValue placeholder={t("settings.regional.selectLanguage") as string} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="pt-BR">Português (Brasil)</SelectItem>
-                                    <SelectItem value="en-US">English (US)</SelectItem>
-                                    <SelectItem value="es-ES">Español (España)</SelectItem>
+                                    <SelectItem value="pt-BR">{t("settings.regional.portuguese")}</SelectItem>
+                                    <SelectItem value="en-US">{t("settings.regional.english")}</SelectItem>
+                                    <SelectItem value="es-ES">{t("settings.regional.spanish")}</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
                         <div className="space-y-2">
-                            <Label className="text-slate-700 font-semibold">Moeda Padrão</Label>
+                            <Label className="text-slate-700 font-semibold">{t("settings.regional.defaultCurrency")}</Label>
                             <Select value={currency} onValueChange={setCurrency}>
                                 <SelectTrigger className="bg-slate-50 border-slate-200">
-                                    <SelectValue placeholder="Selecione a moeda" />
+                                    <SelectValue placeholder={t("settings.regional.selectCurrency") as string} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="BRL">Real Brasileiro (BRL - R$)</SelectItem>
-                                    <SelectItem value="USD">Dólar Americano (USD - $)</SelectItem>
-                                    <SelectItem value="EUR">Euro (EUR - €)</SelectItem>
+                                    <SelectItem value="BRL">{t("settings.regional.brl")}</SelectItem>
+                                    <SelectItem value="USD">{t("settings.regional.usd")}</SelectItem>
+                                    <SelectItem value="EUR">{t("settings.regional.eur")}</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
                         <div className="space-y-2">
-                            <Label className="text-slate-700 font-semibold">Fuso Horário</Label>
+                            <Label className="text-slate-700 font-semibold">{t("settings.regional.timezone")}</Label>
                             <Select value={timezone} onValueChange={setTimezone}>
                                 <SelectTrigger className="bg-slate-50 border-slate-200">
-                                    <SelectValue placeholder="Selecione o fuso" />
+                                    <SelectValue placeholder={t("settings.regional.selectTimezone") as string} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="America/Sao_Paulo">Brasília (GMT-3)</SelectItem>
@@ -262,7 +262,7 @@ export function ProfileSettings() {
                     <div className="flex justify-end pt-4 border-t">
                         <Button type="button" onClick={handleSaveProfile} disabled={saving} className="gap-2 px-8">
                             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                            Salvar Preferências
+                            {t("settings.regional.savePreferences") as string}
                         </Button>
                     </div>
                 </CardContent>
@@ -273,45 +273,43 @@ export function ProfileSettings() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed] font-bold">
                         <Lock className="h-5 w-5 text-primary" />
-                        Segurança
+                        {t("settings.security.title")}
                     </CardTitle>
-                    <CardDescription>
-                        Altere sua senha de acesso.
-                    </CardDescription>
+                    <CardDescription>{t("settings.security.description")}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={handleChangePassword} className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div className="space-y-2">
-                                <Label htmlFor="old_pw" className="text-slate-700 font-semibold">Senha Atual</Label>
+                                <Label htmlFor="old_pw" className="text-slate-700 font-semibold">{t("settings.security.currentPassword")}</Label>
                                 <Input
                                     id="old_pw"
                                     type="password"
                                     value={oldPassword}
                                     onChange={(e) => setOldPassword(e.target.value)}
-                                    placeholder="••••••••"
+                                    placeholder={t("settings.security.placeholder") as string}
                                     className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="new_pw" className="text-slate-700 font-semibold">Nova Senha</Label>
+                                <Label htmlFor="new_pw" className="text-slate-700 font-semibold">{t("settings.security.newPassword")}</Label>
                                 <Input
                                     id="new_pw"
                                     type="password"
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.target.value)}
-                                    placeholder="••••••••"
+                                    placeholder={t("settings.security.placeholder") as string}
                                     className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="confirm_pw" className="text-slate-700 font-semibold">Confirmar Nova Senha</Label>
+                                <Label htmlFor="confirm_pw" className="text-slate-700 font-semibold">{t("settings.security.confirmPassword")}</Label>
                                 <Input
                                     id="confirm_pw"
                                     type="password"
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
-                                    placeholder="••••••••"
+                                    placeholder={t("settings.security.placeholder") as string}
                                     className="bg-slate-50 dark:bg-[#0a0a0a]/50"
                                 />
                             </div>
@@ -319,7 +317,7 @@ export function ProfileSettings() {
                         <div className="flex justify-end pt-4 border-t">
                             <Button type="submit" variant="outline" disabled={changingPw} className="gap-2">
                                 {changingPw ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-                                Alterar Senha
+                                {t("settings.security.changePassword") as string}
                             </Button>
                         </div>
                     </form>

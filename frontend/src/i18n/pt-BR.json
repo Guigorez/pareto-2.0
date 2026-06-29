@@ -1,0 +1,66 @@
+{
+  "settings": {
+    "profile": {
+      "title": "Perfil",
+      "description": "Gerencie suas informações pessoais.",
+      "fullName": "Nome Completo",
+      "nickname": "Nickname (@)",
+      "nicknamePlaceholder": "seu_nome",
+      "email": "Email",
+      "saveProfile": "Salvar Perfil"
+    },
+    "regional": {
+      "title": "Preferências Regionais",
+      "description": "Idioma, moeda e fuso horário da sua conta.",
+      "systemLanguage": "Idioma do Sistema",
+      "selectLanguage": "Selecione o idioma",
+      "portuguese": "Português (Brasil)",
+      "english": "English (US)",
+      "spanish": "Español (España)",
+      "defaultCurrency": "Moeda Padrão",
+      "selectCurrency": "Selecione a moeda",
+      "brl": "Real Brasileiro (BRL - R$)",
+      "usd": "Dólar Americano (USD - $)",
+      "eur": "Euro (EUR - €)",
+      "timezone": "Fuso Horário",
+      "selectTimezone": "Selecione o fuso",
+      "savePreferences": "Salvar Preferências"
+    },
+    "security": {
+      "title": "Segurança",
+      "description": "Altere sua senha de acesso.",
+      "currentPassword": "Senha Atual",
+      "newPassword": "Nova Senha",
+      "confirmPassword": "Confirmar Nova Senha",
+      "changePassword": "Alterar Senha",
+      "placeholder": "••••••••"
+    }
+  },
+  "sidebar": {
+    "search": "Pesquisar...",
+    "languageAndCurrency": "Idioma e Moeda",
+    "darkMode": "Modo escuro",
+    "support": "Suporte / Reportar Problema",
+    "logout": "Sair",
+    "secureConnection": "Conexão Segura E2EE",
+    "profile": "Perfil",
+    "admin": "Admin",
+    "user": "Usuário"
+  },
+  "settingsPage": {
+    "sections": {
+      "personal": "CONFIGURAÇÕES PESSOAIS",
+      "company": "CONFIGURAÇÕES DA EMPRESA",
+      "system": "SISTEMA E DADOS"
+    },
+    "items": {
+      "profile": "Meu Perfil",
+      "general": "Informações Gerais",
+      "financial": "Dados Financeiros",
+      "importacao": "Importações",
+      "modules": "Gestão de Módulos",
+      "dataModels": "Modelos de Dados",
+      "usersTeams": "Usuários e Equipes"
+    }
+  }
+}

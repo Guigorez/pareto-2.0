@@ -53,6 +53,7 @@ import { useSidebar } from "@/providers/SidebarProvider";
 import { useUserContext } from "@/context/UserContext";
 import { useRBAC } from "@/hooks/useRBAC";
 import { useCommandPalette } from "@/providers/CommandPaletteProvider";
+import { useTranslation } from "@/hooks/use-translation";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 // @ts-ignore
@@ -146,6 +147,7 @@ const navGroups = IS_BETA
   : baseNavGroups;
 
 export function Sidebar() {
+  const { t } = useTranslation();
   const pathname = usePathname();
   const router = useRouter();
   const { isCollapsed, toggleSidebar } = useSidebar();
@@ -319,7 +321,7 @@ export function Sidebar() {
               <Search className={cn("h-3.5 w-3.5 text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:text-white/60", isCollapsed && "h-[13px] w-[13px]")} />
               {!isCollapsed && (
                 <span className="truncate text-sm font-medium text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:text-white/60">
-                  Pesquisar...
+                  {t("sidebar.search") as string}
                 </span>
               )}
             </div>
@@ -397,7 +399,7 @@ export function Sidebar() {
                     <div className="text-sm font-semibold text-slate-900 dark:text-[#ededed] truncate max-w-[130px]">{currentUser?.name}</div>
                     <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/50">
                       <ShieldCheck className="h-3 w-3 text-blue-600 dark:text-blue-400" />
-                      <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest">{currentUser?.role === 'admin' ? 'Admin' : currentUser?.role || 'User'}</span>
+                      <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest">{currentUser?.role === 'admin' ? t("sidebar.admin") : currentUser?.role || t("sidebar.user")}</span>
                     </div>
                   </div>
                   <div className="text-[11px] text-slate-400 dark:text-white/40 font-mono truncate">{currentUser?.email}</div>
@@ -408,13 +410,13 @@ export function Sidebar() {
                   className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]"
                 >
                   <User className="h-4 w-4" />
-                  Perfil
+                  {t("sidebar.profile") as string}
                 </Link>
 
                 <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed] cursor-pointer">
                   <div className="flex items-center gap-3">
                     <Globe className="h-4 w-4" />
-                    <span>Idioma e Moeda</span>
+                    <span>{t("sidebar.languageAndCurrency")}</span>
                   </div>
                   <span className="text-[10px] font-mono text-slate-400 uppercase">{currentUser?.language?.split('-')[0] || 'PT'} • {currentUser?.currency || 'BRL'}</span>
                 </div>
@@ -422,7 +424,7 @@ export function Sidebar() {
                 <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]">
                   <div className="flex items-center gap-3">
                     {theme === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-                    <span>Modo escuro</span>
+                    <span>{t("sidebar.darkMode")}</span>
                   </div>
                   <Switch 
                     className="scale-75 origin-right" 
@@ -436,7 +438,7 @@ export function Sidebar() {
                   className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]"
                 >
                   <LifeBuoy className="h-4 w-4" />
-                  Suporte / Reportar Problema
+                  {t("sidebar.support") as string}
                 </Link>
 
                 <div className="my-1.5 h-px bg-slate-100 dark:bg-white/[0.04] mx-1" />
@@ -447,12 +449,12 @@ export function Sidebar() {
                   onClick={logout}
                 >
                   <LogOut className="h-4 w-4" />
-                  Sair
+                  {t("sidebar.logout") as string}
                 </Button>
 
                 <div className="mt-2 flex items-center justify-center gap-1.5 px-3 py-1.5">
                     <Lock className="h-3 w-3 text-emerald-500" />
-                    <span className="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-semibold">Conexão Segura E2EE</span>
+                    <span className="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-semibold">{t("sidebar.secureConnection") as string}</span>
                 </div>
               </PopoverContent>
             </Popover>
