@@ -210,11 +210,13 @@ class MarketplaceService:
         if ("order-id" in all_text or "id do pedido" in all_text) and ("sku" in all_text or "asin" in all_text) and "status do pedido" not in all_text:
             return "amazon"
             
-        # Mercado Livre: "número da venda" ou "numero da venda"
-        if "número da venda" in all_text or "numero da venda" in all_text:
+        # Mercado Livre: "número da venda" ou "numero da venda" ou "n.º de venda"
+        if "número da venda" in all_text or "numero da venda" in all_text or "n.º de venda" in all_text or "n.o de venda" in all_text:
             return "mercado_livre"
             
-        # Magalu: "pedido", "loja", "total cliente"
+        # Magalu: "pedido", "loja", "total cliente" ou "pago pelo magalu"
+        if "pago pelo magalu" in all_text:
+            return "magalu"
         if "pedido" in all_text and "loja" in all_text and "total cliente" in all_text:
             return "magalu"
             
@@ -222,13 +224,15 @@ class MarketplaceService:
         if "pedido" in all_text and "valor do repasse" in all_text:
             return "olist"
             
-        # MadeiraMadeira: "código", "nome", "valor aprovado"
+        # MadeiraMadeira: "código", "nome", "valor aprovado" ou "pedido site mm"
+        if "madeiramadeira" in all_text or "pedido site mm" in all_text:
+            return "madeira_madeira"
         if ("código" in all_text or "codigo" in all_text) and "valor aprovado" in all_text:
             return "madeira_madeira"
             
         # Fallbacks genéricos
         if "order-id" in all_text: return "amazon"
-        if "número da venda" in all_text or "numero da venda" in all_text: return "mercado_livre"
+        if "número da venda" in all_text or "numero da venda" in all_text or "n.º de venda" in all_text or "n.o de venda" in all_text: return "mercado_livre"
         if "id do pedido" in all_text: return "shopee"
         if "pedido" in all_text and "loja" in all_text: return "magalu"
 

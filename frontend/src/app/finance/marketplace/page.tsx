@@ -490,6 +490,41 @@ export default function MarketplacePage() {
                       </div>
                   )}
 
+                  {lastResult?.segregation?.find(s => s.empresa_tag === "Novoon na AnimoShop") && (
+                      <div className="mb-6 space-y-3 bg-purple-50 dark:bg-purple-900/10 p-3 rounded-lg border border-purple-100 dark:border-purple-500/20">
+                         <div className="flex justify-between items-center mb-1">
+                            <p className="text-xs font-medium text-purple-700 dark:text-purple-400">Novoon na AnimoShop</p>
+                            <span className="text-[10px] font-mono text-purple-600 dark:text-purple-300 bg-purple-100 dark:bg-purple-500/20 px-1.5 py-0.5 rounded">
+                               {lastResult.segregation.find(s => s.empresa_tag === "Novoon na AnimoShop")?.total_records || 0} itens
+                            </span>
+                         </div>
+                         <div className="flex justify-between items-center text-[11px]">
+                            <span className="text-purple-600/70 dark:text-purple-300/70">Faturamento</span>
+                            <span className="font-mono text-purple-700 dark:text-purple-400 font-medium">
+                               {fmt(lastResult.segregation.find(s => s.empresa_tag === "Novoon na AnimoShop")?.total_faturamento || 0)}
+                            </span>
+                         </div>
+                         <div className="flex justify-between items-center text-[11px]">
+                            <span className="text-purple-600/70 dark:text-purple-300/70">Frete</span>
+                            <span className="font-mono text-purple-700 dark:text-purple-400 font-medium">
+                               {fmt(lastResult.segregation.find(s => s.empresa_tag === "Novoon na AnimoShop")?.total_frete || 0)}
+                            </span>
+                         </div>
+                         <div className="flex justify-between items-center text-[11px]">
+                            <span className="text-purple-600/70 dark:text-purple-300/70">Comissões</span>
+                            <span className="font-mono text-purple-700 dark:text-purple-400 font-medium">
+                               -{fmt(lastResult.segregation.find(s => s.empresa_tag === "Novoon na AnimoShop")?.total_comissoes || 0)}
+                            </span>
+                         </div>
+                         <div className="pt-2 mt-2 border-t border-purple-200/50 dark:border-purple-500/20 flex justify-between items-center text-[11px]">
+                            <span className="text-purple-700 dark:text-purple-400 font-medium">Lucro</span>
+                            <span className="font-mono text-emerald-600 dark:text-[#4ade80] font-medium">
+                               {fmt(lastResult.segregation.find(s => s.empresa_tag === "Novoon na AnimoShop")?.total_lucro_liquido || 0)}
+                            </span>
+                         </div>
+                      </div>
+                  )}
+
                   {productStats.length > 0 && (
                       <div className="mb-6 flex-1 min-h-0 flex flex-col space-y-3 bg-slate-50 dark:bg-white/[0.02] p-3 rounded-lg border border-slate-100 dark:border-white/[0.05]">
                          <p className="text-xs font-medium text-slate-700 dark:text-white/80 shrink-0">Taxas por Produto (Top 10)</p>
