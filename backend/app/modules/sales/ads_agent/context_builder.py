@@ -99,10 +99,55 @@ def build_daily_ads_context(db: Session, target_date: date, company_id: int) -> 
         
         # Daily metrics
         acos = (spent / revenue * 100) if revenue > 0 else 0
+        impressions = today_spend.impressions or 0 if today_spend else 0
+        clicks = today_spend.clicks or 0 if today_spend else 0
+        
+        # Calculate daily item total sales revenue to calculate TACOS
+        # (We need the total sales for this SKU across all channels today or just this channel)
+        # We can approximate TACOS if we know total orders today and some average ticket.
+        
+        max_margin_percent = 0.0
+        product_price = 0.0
+        if sku:
+            from app.modules.sales.models import SmartGoal, GoalProduct
+            from app.modules.sales.period_utils import get_period_number
+            goal = GoalsService.get_goal_by_period(db, target_date.year, target_date.month, company_id)
+            if goal:
+                goal_prod = db.query(GoalProduct).filter(
+                    GoalProduct.goal_id == goal.id,
+                    func.trim(GoalProduct.product_code) == sku
+                ).first()
+                if goal_prod and goal_prod.weekly_config:
+                    current_period = get_period_number(target_date)
+                    try:
+                        weekly_cfg = json.loads(goal_prod.weekly_config)
+                        for cfg in weekly_cfg:
+                            if cfg.get("period") == current_period:
+                                max_margin_percent = float(cfg.get("target_margin", 0.0))
+                                product_price = float(cfg.get("price", 0.0))
+                                break
+                    except Exception:
+                        pass
+                        
+        # Handle missing revenue if we have orders
+        revenue_calc = revenue if revenue > 0 else (orders * product_price)
+        acos = (spent / revenue_calc * 100) if revenue_calc > 0 else (0.0 if spent == 0 else 999.0) # 999% indicates infinite/total loss
+        
+        # Calculate TACOS using total_orders and product_price
+        # If total_orders_today is 0 but we have ads orders, use ads orders as a fallback
+        effective_total_orders = max(total_orders_today, orders)
+        total_revenue_for_sku = effective_total_orders * product_price
+        tacos = (spent / total_revenue_for_sku * 100) if total_revenue_for_sku > 0 else (0.0 if spent == 0 else 999.0)
+        
+        # Format metrics specifically for LLM
+        acos_str = f"{acos:.1f}%" if acos != 999.0 else ">100%"
+        tacos_str = f"{tacos:.1f}%" if tacos != 999.0 else ">100%"
+        ctr_val = (clicks / impressions * 100) if impressions > 0 else 0.0
         
         linha = (
             f"MKT: {mkt} | Produto: {display_name}\n"
-            f"  - HOJE: Gastou R$ {spent:.2f}, Receita Ads R$ {revenue:.2f}, Pedidos Ads: {orders}, Pedidos Totais: {total_orders_today} | ACOS: {acos:.1f}%\n"
+            f"  - HOJE: Gastou R$ {spent:.2f}, Receita Ads R$ {revenue_calc:.2f}, Pedidos Ads: {orders}, Pedidos Totais (Efetivos): {effective_total_orders}\n"
+            f"  - MÉTRICAS: Impressões: {impressions}, Cliques: {clicks}, ACOS: {acos_str}, TACOS (Produto): {tacos_str}, Margem Alvo Máxima (Luneta): {max_margin_percent:.1f}%\n"
         )
         context_lines.append(linha)
 

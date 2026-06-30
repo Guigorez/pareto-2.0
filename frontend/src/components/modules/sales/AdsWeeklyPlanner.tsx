@@ -682,7 +682,7 @@ export function AdsWeeklyPlanner() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {filteredGrid.length > 0 && !isDeleting && !isEditingMode && (
+          {!isDeleting && !isEditingMode && (
               <>
                   <input type="file" accept=".csv" className="hidden" id="shopee-csv-upload" onChange={async (e) => {
                       const file = e.target.files?.[0]
@@ -706,7 +706,9 @@ export function AdsWeeklyPlanner() {
                   }} />
                   <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => document.getElementById('shopee-csv-upload')?.click()}>Importar CSV Shopee</button>
                   <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={handleExportExcel}>Exportar Excel</button>
-                  <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => setIsDeleting(true)}>Excluir</button>
+                  {filteredGrid.length > 0 && (
+                      <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => setIsDeleting(true)}>Excluir</button>
+                  )}
               </>
           )}
           {isDeleting && (
@@ -944,7 +946,7 @@ export function AdsWeeklyPlanner() {
               <div className="col-span-1 text-right">Ads</div>
               <div className="col-span-1 text-right">Total</div>
               <div className="col-span-2 text-right">ACOS semana</div>
-              <div className="col-span-2 text-right">TACOS semana</div>
+              <div className="col-span-2 text-right pr-14">TACOS semana</div>
           </div>
 
           <div className="divide-y divide-slate-100 border-x border-slate-200">
@@ -997,7 +999,7 @@ export function AdsWeeklyPlanner() {
                   <div className="col-span-2 text-right text-xs font-mono tabular-nums font-black text-[#0070f3]">
                       {formatOptionalPct(weeklyTotals.acos)}
                   </div>
-                  <div className="col-span-2 text-right text-xs font-mono tabular-nums font-black text-[#4ade80]">
+                  <div className="col-span-2 text-right text-xs font-mono tabular-nums font-black text-[#4ade80] pr-14">
                       {formatOptionalPct(weeklyTotals.tacos)}
                   </div>
               </div>

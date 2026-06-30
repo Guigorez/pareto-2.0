@@ -1,16 +1,27 @@
+import sys
 import asyncio
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy import text
+sys.path.append('.')
+from sqlalchemy import select
+from app.db.database import SessionLocal
+from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
+from app.modules.inventory.models import ProductProfile
 
-async def main():
-    engine = create_async_engine('postgresql+asyncpg://neondb_owner:npg_Wqn8dxvUE1YS@ep-proud-truth-adtjagbl-pooler.c-2.us-east-1.aws.neon.tech/neondb?ssl=require')
-    async with engine.connect() as conn:
-        try:
-            count = await conn.execute(text('SELECT COUNT(*) FROM inventory_item_history'))
-            print('Count:', count.scalar())
-            rows = await conn.execute(text('SELECT * FROM inventory_item_history LIMIT 3'))
-            print('Rows:', rows.fetchall())
-        except Exception as e:
-            print("Error:", e)
+def main():
+    with SessionLocal() as db:
+        print("=== ProductProfile ===")
+        profiles = db.query(ProductProfile).filter(ProductProfile.shopee_product_id.isnot(None)).all()
+        for p in profiles:
+            print(f"Company: {p.company_id} | SKU: {p.product_sku} | Shopee ID: {p.shopee_product_id}")
+            
+        print("\n=== AdsProductGroup ===")
+        groups = db.query(AdsProductGroup).filter(AdsProductGroup.shopee_product_id.isnot(None)).all()
+        for g in groups:
+            print(f"Company: {g.company_id} | Group ID: {g.id} | Name: {g.name} | Shopee ID: {g.shopee_product_id}")
+            
+        print("\n=== AdsProductGroupItem ===")
+        items = db.query(AdsProductGroupItem).all()
+        for i in items:
+            print(f"Company: {i.company_id} | Group ID: {i.group_id} | SKU: {i.product_sku} | Primary: {i.is_primary}")
 
-asyncio.run(main())
+if __name__ == "__main__":
+    main()

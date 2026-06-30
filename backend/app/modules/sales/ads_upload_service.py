@@ -29,7 +29,20 @@ class AdsUploadService:
 
     @staticmethod
     def _build_reader(text: str):
-        sample = text[:8192]
+        # Pre-clean text to fix Shopee's broken exports where whole lines are wrapped in quotes
+        cleaned_lines = []
+        for line in text.splitlines():
+            line = line.strip()
+            if line.startswith('"') and line.endswith('"') and len(line) > 2:
+                # Shopee sometimes wraps the whole row in quotes and doubles inner quotes
+                inner = line[1:-1]
+                # Only unescape if it looks like a valid CSV row inside
+                if '""' in inner or ',' in inner or ';' in inner:
+                    line = inner.replace('""', '"')
+            cleaned_lines.append(line)
+        cleaned_text = '\n'.join(cleaned_lines)
+
+        sample = cleaned_text[:8192]
         candidate_delimiters = [",", ";", "|", "\t"]
         sample_lines = [line for line in sample.splitlines() if line.strip()][:20]
         delimiter_scores = {
@@ -38,7 +51,7 @@ class AdsUploadService:
         }
         best_delimiter = max(delimiter_scores, key=delimiter_scores.get, default=",")
         delimiter = best_delimiter if delimiter_scores.get(best_delimiter, 0) > 0 else ","
-        return csv.reader(io.StringIO(text), delimiter=delimiter)
+        return csv.reader(io.StringIO(cleaned_text), delimiter=delimiter)
 
     @staticmethod
     async def process_shopee_csv(
@@ -101,25 +114,53 @@ class AdsUploadService:
                 pass
 
         from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
+        from app.modules.inventory.models import ProductProfile
         
-        # Load all product groups with shopee_product_id
+        # 1. New mapping via ProductProfile
+        profiles = session.query(ProductProfile).filter(
+            ProductProfile.company_id == company_id,
+            ProductProfile.shopee_product_id.isnot(None)
+        ).all()
+        
+        shopee_to_sku = {}
+        for p in profiles:
+            if p.shopee_product_id and p.shopee_product_id.strip():
+                shopee_to_sku[p.shopee_product_id.strip()] = p.product_sku
+
+        # Find any AdsProductGroup this SKU belongs to
+        skus = list(shopee_to_sku.values())
+        sku_to_group = {}
+        if skus:
+            # Prefer primary group, but any group will do
+            items = session.query(AdsProductGroupItem).filter(
+                AdsProductGroupItem.company_id == company_id,
+                AdsProductGroupItem.product_sku.in_(skus)
+            ).all()
+            for item in items:
+                if item.product_sku not in sku_to_group or item.is_primary:
+                    sku_to_group[item.product_sku] = item.group_id
+
+        # 2. Legacy mapping via AdsProductGroup
         groups = session.query(AdsProductGroup).filter(
             AdsProductGroup.company_id == company_id,
             AdsProductGroup.shopee_product_id.isnot(None)
         ).all()
         
-        shopee_to_group = {}
+        shopee_to_group_legacy = {}
         for g in groups:
-            shopee_to_group[g.shopee_product_id.strip()] = g.id
+            if g.shopee_product_id and g.shopee_product_id.strip():
+                shopee_to_group_legacy[g.shopee_product_id.strip()] = g.id
+        print("DEBUG shopee_to_group_legacy:", shopee_to_group_legacy)
 
-        # Load primary SKUs for these groups
-        group_ids = list(shopee_to_group.values())
-        primary_items = session.query(AdsProductGroupItem).filter(
-            AdsProductGroupItem.group_id.in_(group_ids),
-            AdsProductGroupItem.is_primary == True
-        ).all()
-        
-        group_to_primary_sku = {item.group_id: item.product_sku for item in primary_items}
+        legacy_group_ids = list(shopee_to_group_legacy.values())
+        legacy_group_to_sku = {}
+        if legacy_group_ids:
+            group_items = session.query(AdsProductGroupItem).filter(
+                AdsProductGroupItem.group_id.in_(legacy_group_ids)
+            ).all()
+            for item in group_items:
+                if item.group_id not in legacy_group_to_sku or item.is_primary:
+                    legacy_group_to_sku[item.group_id] = item.product_sku
 
         ad_spends = []
         unmapped_products = []
@@ -130,16 +171,44 @@ class AdsUploadService:
             if not shopee_id or shopee_id == "-":
                 continue
                 
+            status_val = data.get("Status", "").strip().lower()
+            if status_val and status_val != "em andamento":
+                continue
+                
             despesas_str = data.get("Despesas", "0").replace(",", ".")
             impressoes_str = data.get("Impressões", "0")
             cliques_str = data.get("Cliques", "0")
             itens_vendidos_str = data.get("Itens Vendidos Diretos", "0")
             add_to_cart_str = data.get("Add to Cart", "0")
             
-            def safe_float(v):
-                return 0.0 if not v or v == "-" else float(v)
+            def safe_float(val: Any) -> float:
+                if not val or val == "-": return 0.0
+                s = str(val).strip().replace("R$", "").replace("%", "").strip()
+                if "." in s and "," in s:
+                    if s.rfind(",") > s.rfind("."):
+                        # comma is decimal: 1.234,56
+                        s = s.replace(".", "").replace(",", ".")
+                    else:
+                        # dot is decimal: 1,234.56
+                        s = s.replace(",", "")
+                elif "," in s:
+                    parts = s.split(",")
+                    if len(parts[-1]) == 3 and len(parts) > 1:
+                        s = s.replace(",", "")
+                    else:
+                        s = s.replace(",", ".")
+                elif "." in s:
+                    parts = s.split(".")
+                    if len(parts[-1]) == 3 and len(parts) > 1:
+                        s = s.replace(".", "")
+                
+                try:
+                    return float(s)
+                except ValueError:
+                    return 0.0
+
             def safe_int(v):
-                return 0 if not v or v == "-" else int(v)
+                return int(safe_float(v))
 
             try:
                 despesas = safe_float(despesas_str)
@@ -155,18 +224,60 @@ class AdsUploadService:
             if despesas == 0 and receita == 0 and conversoes == 0 and impressoes == 0:
                 continue
 
-            group_id = shopee_to_group.get(shopee_id)
-            if not group_id:
+            product_sku = None
+            group_id = None
+            
+            # Try new mapping (ProductProfile -> AdsProductGroupItem)
+            if shopee_id in shopee_to_sku:
+                product_sku = shopee_to_sku[shopee_id]
+                group_id = sku_to_group.get(product_sku)
+                
+                # Se o SKU estiver cadastrado no sistema (ProductProfile), mas NÃO estiver na mesa de ads
+                # (ou seja, não tem grupo), vamos criar automaticamente o grupo e o vínculo!
+                if not group_id:
+                    from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
+                    
+                    group_name = data.get("Nome do Anúncio") or data.get("Nome do Produto") or f"Shopee ID {shopee_id}"
+                    if len(group_name) > 100: group_name = group_name[:97] + "..."
+                    
+                    new_group = AdsProductGroup(
+                        company_id=company_id,
+                        code=f"SHP-{shopee_id}",
+                        name=group_name,
+                        channel="SHOPEE",
+                        marketplace="SHOPEE",
+                        shopee_product_id=shopee_id,
+                        status="active"
+                    )
+                    session.add(new_group)
+                    session.flush() # Pega o ID sem commitar a transação inteira ainda
+                    
+                    new_item = AdsProductGroupItem(
+                        company_id=company_id,
+                        group_id=new_group.id,
+                        product_sku=product_sku,
+                        is_primary=True,
+                        allocation_weight=1.0
+                    )
+                    session.add(new_item)
+                    session.flush()
+                    
+                    group_id = new_group.id
+                    sku_to_group[product_sku] = group_id # Cacheia para não criar duplo se houver outra linha pro mesmo SKU
+            
+            # Fallback to legacy mapping (AdsProductGroup -> AdsProductGroupItem)
+            if not product_sku or not group_id:
+                group_id = shopee_to_group_legacy.get(shopee_id)
+                print(f"DEBUG fallback shopee_id: '{shopee_id}' -> group_id: {group_id}")
+                if group_id:
+                    product_sku = legacy_group_to_sku.get(group_id)
+                    print(f"DEBUG fallback group_id: {group_id} -> product_sku: {product_sku}")
+
+            if not product_sku:
                 unmapped_products.append({
                     "shopee_id": shopee_id,
                     "name": data.get("Nome do Anúncio") or data.get("Nome do Produto") or "Desconhecido"
                 })
-                continue
-            
-            product_sku = group_to_primary_sku.get(group_id)
-            if not product_sku:
-                # Se não tem SKU primário definido, usa o primeiro que achar, ou pula?
-                # Pula por enquanto, o ideal é ter o SKU primário
                 continue
 
             ad_spends.append(

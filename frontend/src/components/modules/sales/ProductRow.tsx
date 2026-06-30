@@ -125,11 +125,11 @@ export const ProductRow = React.memo(function ProductRow({
                                       {formatOptionalPct(group.weekly_acos)}
                                   </div>
                               </div>
-                              <div className="col-span-2 flex justify-end items-center gap-2">
+                              <div className="col-span-2 flex justify-end items-center relative pr-14">
                                   <div className="text-right text-xs font-mono tabular-nums font-bold text-[#4ade80]">
                                       {formatOptionalPct(group.weekly_tacos)}
                                   </div>
-                                  <div className="ml-2 flex gap-1">
+                                  <div className="absolute right-0 flex gap-1">
                                       <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-slate-100 transition-opacity" onClick={(e) => { e.stopPropagation(); onEditPlan(group.marketplaces[0]); }}><Pencil className="h-3 w-3 text-slate-400" /></Button>
                                       <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-rose-50 transition-opacity" onClick={(e) => { e.stopPropagation(); void onDeleteProduct(group); }}><Trash2 className="h-3 w-3 text-[#f43f5e]" /></Button>
                                   </div>
@@ -260,7 +260,7 @@ export const ProductRow = React.memo(function ProductRow({
                                               <div className="grid grid-cols-7 gap-2 items-start">
                                                   {m.days.map((day: any, i: number) => {
     return (
-        <div key={day.date} className={cn("p-2 border rounded-lg space-y-2 flex flex-col", day.spent > (day.budget ?? 0) ? 'border-rose-200 bg-rose-50/40 text-rose-900' : 'border-slate-200 bg-slate-50/50 text-slate-800')}>
+        <div key={day.date} className={cn("p-2 border rounded-lg space-y-2 flex flex-col", (day.spent > (day.budget ?? 0) || day.orders_with_ads > day.total_orders) ? 'border-rose-300 bg-rose-50 text-rose-900 shadow-sm' : 'border-slate-200 bg-slate-50/50 text-slate-800')}>
             <div className="text-center text-[10px] font-bold uppercase text-slate-500 border-b border-slate-100/80 pb-1 flex justify-between px-1">
                 <span>{DAYS_SHORT[i]}</span>
                 <span className="text-slate-400">{formatDateLabel(day.date)}</span>
@@ -269,7 +269,7 @@ export const ProductRow = React.memo(function ProductRow({
             <div className="flex flex-col gap-1.5 mt-2 mb-2">
                 <div className="flex justify-between items-center text-xs font-mono">
                     <span className="text-[9px] text-slate-500 uppercase font-bold">Investimento:</span>
-                    <span className="font-bold text-slate-900">{formatCurrency(day.spent)}</span>
+                    <span className={cn("font-bold", day.spent > (day.budget ?? 0) ? "text-rose-600" : "text-slate-900")}>{formatCurrency(day.spent)}</span>
                 </div>
                 {m.ads_category === 'CAMPANHA' ? (
                   <div className="flex justify-between items-center text-xs font-mono">
@@ -279,7 +279,7 @@ export const ProductRow = React.memo(function ProductRow({
                 ) : (
                   <div className="flex justify-between items-center text-xs font-mono">
                       <span className="text-[9px] text-slate-500 uppercase font-bold">Ads (Peds):</span>
-                      <span className="font-bold text-slate-900">{day.orders_with_ads}</span>
+                      <span className={cn("font-bold", day.orders_with_ads > day.total_orders ? "text-rose-600" : "text-slate-900")}>{day.orders_with_ads}</span>
                   </div>
                 )}
                 <div className="mt-1 w-full flex">

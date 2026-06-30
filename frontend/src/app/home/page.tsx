@@ -107,7 +107,7 @@ export default function Home() {
     // Processed Data
     const urgentTasks = tasks.filter(t => t.status === 'todo' || t.status === 'in_progress').slice(0, 3)
     const stockAlerts = inventoryData?.filter(i => i.quantity <= 0) || []
-    const chartData = salesData?.kpi_series.total_revenue || [
+    const chartData = salesData?.kpi_series?.total_revenue || [
         { date: '2026-06-20', value: 1200 },
         { date: '2026-06-21', value: 1800 },
         { date: '2026-06-22', value: 1500 },
@@ -149,12 +149,12 @@ export default function Home() {
                                     <div>
                                         <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Faturamento MTD</p>
                                         <p className="text-3xl font-medium font-mono text-emerald-600 mt-1 tabular-nums">
-                                            {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(salesData?.kpis.total_revenue || 0)}
+                                            {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(salesData?.kpis?.total_revenue || 0)}
                                         </p>
                                     </div>
                                     <div className="text-right">
                                         <p className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Vendas (Sessão)</p>
-                                        <p className="text-xl font-medium font-mono text-slate-900 mt-1 tabular-nums">{hubData?.team.sales_today || 0}</p>
+                                        <p className="text-xl font-medium font-mono text-slate-900 mt-1 tabular-nums">{hubData?.team?.sales_today || 0}</p>
                                     </div>
                                 </div>
                                 <div className="h-[150px] w-full">
