@@ -386,114 +386,159 @@ export function AdsWeeklyPlanner() {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Planejamento Semanal');
 
-    // Add Title
-    worksheet.mergeCells('A1:H1');
+    // Title
+    worksheet.mergeCells('A1:C1');
     worksheet.getCell('A1').value = 'ADS - Planejamento semanal';
     worksheet.getCell('A1').font = { size: 16, bold: true };
     
-    worksheet.mergeCells('A2:H2');
+    worksheet.mergeCells('A2:C2');
     worksheet.getCell('A2').value = `Semana: ${weekLabel}`;
     worksheet.getCell('A2').font = { size: 10, color: { argb: 'FF475569' } };
 
-    // Totals Table
-    worksheet.addRow([]);
-    worksheet.mergeCells('A4:H4');
-    worksheet.getCell('A4').value = 'Resumo da semana';
-    worksheet.getCell('A4').font = { color: { argb: 'FFFFFFFF' }, bold: true };
-    worksheet.getCell('A4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-    
-    const usage = weeklyTotals.budget > 0 ? (weeklyTotals.spent / weeklyTotals.budget) * 100 : 0;
-    const totalsRow = worksheet.addRow([
-      'Orcamento total', weeklyTotals.budget,
-      'Gasto total', weeklyTotals.spent,
-      'Uso medio', (usage / 100),
-      'ADS / Total / ACOS / TACOS', `${weeklyTotals.ordersWithAds} / ${weeklyTotals.totalOrders} | ${getAcosDisplay(weeklyTotals.acos, weeklyTotals.spent, weeklyTotals.ordersWithAds)} | ${getAcosDisplay(weeklyTotals.tacos, weeklyTotals.spent, weeklyTotals.totalOrders)}`
-    ]);
-    
-    totalsRow.font = { size: 10 };
-    [1,3,5,7].forEach(col => { totalsRow.getCell(col).font = { bold: true }; });
-    totalsRow.getCell(2).numFmt = '"R$" #,##0.00';
-    totalsRow.getCell(4).numFmt = '"R$" #,##0.00';
-    totalsRow.getCell(6).numFmt = '0.00%';
+    const metricsPerProduct = ['Orçamento', 'Gasto', 'Vendas ADS', 'ACOS', 'TACOS', 'Status'];
 
-    // Add a border to the totals block
-    ['A4','B4','C4','D4','E4','F4','G4','H4'].forEach(cell => {
-      worksheet.getCell(cell).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+    // Super Header (Row 4) - Produtos
+    const superHeaderRow = worksheet.getRow(4);
+    superHeaderRow.getCell(1).value = 'Dia';
+    superHeaderRow.getCell(1).alignment = { horizontal: 'center' };
+    superHeaderRow.getCell(1).font = { color: { argb: 'FFFFFFFF' }, bold: true };
+    superHeaderRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+
+    let currentColumnIndex = 2;
+    activeData.forEach((row, prodIdx) => {
+        const startCol = currentColumnIndex;
+        const endCol = currentColumnIndex + metricsPerProduct.length - 1;
+        worksheet.mergeCells(4, startCol, 4, endCol);
+        
+        const cell = superHeaderRow.getCell(startCol);
+        const title = row.product_name || row.group_code || row.product_sku;
+        
+        cell.value = `${title} (${formatMarketplaceLabel(row.marketplace ?? row.channel)})`;
+        cell.alignment = { horizontal: 'center' };
+        
+        const bgColor = prodIdx % 2 === 0 ? 'FF0F172A' : 'FF334155'; // slate-900 / slate-700
+        cell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
+        
+        currentColumnIndex = endCol + 1;
     });
-    [1,2,3,4,5,6,7,8].forEach(col => {
-      totalsRow.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+    // Sub Headers (Row 5)
+    const subHeaderRow = worksheet.getRow(5);
+    const allHeaders = ['Data'];
+    activeData.forEach(() => {
+        allHeaders.push(...metricsPerProduct);
     });
+    
+    subHeaderRow.values = allHeaders;
+    subHeaderRow.font = { bold: true, size: 10 };
+    subHeaderRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
 
-    let currentRow = 6;
+    for (let i = 2; i <= allHeaders.length; i++) {
+        const prodIdx = Math.floor((i - 2) / 6);
+        const bgColor = prodIdx % 2 === 0 ? 'FFE2E8F0' : 'FFCBD5E1'; // slate-200 / slate-300
+        subHeaderRow.getCell(i).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
+    }
 
-    activeData.forEach(row => {
-      worksheet.addRow([]);
-      currentRow++;
+    for (let i = 1; i <= allHeaders.length; i++) {
+        superHeaderRow.getCell(i).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+        subHeaderRow.getCell(i).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+    }
 
-      const title = `${row.product_name || row.product_sku} - ${formatMarketplaceLabel(row.marketplace ?? row.channel)}`;
-      const skuLabel = row.member_skus.length > 1 ? row.member_skus.join(' / ') : row.product_sku;
-
-      worksheet.mergeCells(`A${currentRow}:H${currentRow}`);
-      worksheet.getCell(`A${currentRow}`).value = title;
-      worksheet.getCell(`A${currentRow}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
-      worksheet.getCell(`A${currentRow}`).font = { bold: true, size: 12 };
-      worksheet.getCell(`A${currentRow}`).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
-      currentRow++;
-
-      const usage = row.weekly_budget > 0 ? (row.weekly_spent / row.weekly_budget) : 0;
-      const r1 = worksheet.addRow(['SKUs', skuLabel, 'Orcamento semana', row.weekly_budget, 'Gasto semana', row.weekly_spent, 'Uso', usage]);
-      r1.font = { size: 10 };
-      [1,3,5,7].forEach(col => { r1.getCell(col).font = { bold: true }; });
-      r1.getCell(4).numFmt = '"R$" #,##0.00';
-      r1.getCell(6).numFmt = '"R$" #,##0.00';
-      r1.getCell(8).numFmt = '0.00%';
-      [1,2,3,4,5,6,7,8].forEach(col => { r1.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} }; });
-      currentRow++;
-
-      const r2 = worksheet.addRow(['ADS semana', row.total_orders_with_ads, 'Total pedidos', row.total_orders, 'ACOS semana', getAcosDisplay(row.weekly_acos, row.weekly_spent, row.total_orders_with_ads), 'TACOS semana', getAcosDisplay(row.weekly_tacos, row.weekly_spent, row.total_orders)]);
-      r2.font = { size: 10 };
-      [1,3,5,7].forEach(col => { r2.getCell(col).font = { bold: true }; });
-      [1,2,3,4,5,6,7,8].forEach(col => { r2.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} }; });
-      currentRow++;
-
-      const headers = worksheet.addRow(['Dia', 'Orcamento', 'Gasto', 'ADS', 'Total', 'ACOS', 'TACOS', 'Status']);
-      headers.font = { bold: true, size: 10 };
-      headers.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
-      [1,2,3,4,5,6,7,8].forEach(col => { headers.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} }; });
-      currentRow++;
-
-      row.days.forEach((day, idx) => {
-        const isForaDaMeta = (day.acos != null && day.acos > 7) || (day.tacos != null && day.tacos > 5) || (day.spent > 0 && day.orders_with_ads === 0);
-        const statusLabel = isForaDaMeta ? 'Fora da Meta' : 'Dentro da Meta';
+    // Days (Rows 6 to 12)
+    const refRow = activeData[0];
+    
+    DAYS_SHORT.forEach((dayLabel, dayIdx) => {
+        const dayDate = refRow?.days[dayIdx]?.date || '';
+        const rowData: any[] = [`${dayLabel} ${dayDate ? formatDateLabel(dayDate) : ''}`];
         
-        const dr = worksheet.addRow([
-          `${DAYS_SHORT[idx]} ${formatDateLabel(day.date)}`,
-          day.budget,
-          day.spent,
-          day.orders_with_ads,
-          day.total_orders,
-          getAcosDisplay(day.acos, day.spent, day.orders_with_ads),
-          getAcosDisplay(day.tacos, day.spent, day.total_orders),
-          statusLabel
-        ]);
+        activeData.forEach(row => {
+            const day = row.days[dayIdx];
+            if (day) {
+                const isForaDaMeta = (day.acos != null && day.acos > 7) || (day.tacos != null && day.tacos > 5) || (day.spent > 0 && day.orders_with_ads === 0);
+                rowData.push(
+                    day.budget,
+                    day.spent,
+                    day.orders_with_ads,
+                    getAcosDisplay(day.acos, day.spent, day.orders_with_ads),
+                    getAcosDisplay(day.tacos, day.spent, day.total_orders),
+                    isForaDaMeta ? 'Fora' : 'Dentro'
+                );
+            } else {
+                rowData.push(0, 0, 0, '-', '-', '-');
+            }
+        });
+
+        const dataRow = worksheet.addRow(rowData);
+        dataRow.font = { size: 10 };
+        dataRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
         
-        dr.font = { size: 10 };
-        dr.getCell(2).numFmt = '"R$" #,##0.00';
-        dr.getCell(3).numFmt = '"R$" #,##0.00';
-        
-        if (isForaDaMeta) {
-            dr.getCell(8).font = { bold: true, color: { argb: 'FFEF4444' } };
-        } else {
-            dr.getCell(8).font = { bold: true, color: { argb: 'FF10B981' } };
+        let colIdx = 2;
+        activeData.forEach((row, prodIdx) => {
+            const bgColor = prodIdx % 2 === 0 ? 'FFFFFFFF' : 'FFF1F5F9'; // white / slate-100
+            
+            for(let c = 0; c < 6; c++){
+               dataRow.getCell(colIdx + c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
+            }
+            
+            dataRow.getCell(colIdx).numFmt = '"R$" #,##0.00';
+            dataRow.getCell(colIdx + 1).numFmt = '"R$" #,##0.00';
+            
+            const day = row.days[dayIdx];
+            if (day) {
+                const isForaDaMeta = (day.acos != null && day.acos > 7) || (day.tacos != null && day.tacos > 5) || (day.spent > 0 && day.orders_with_ads === 0);
+                if (isForaDaMeta) {
+                    dataRow.getCell(colIdx + 5).font = { bold: true, color: { argb: 'FFEF4444' } };
+                } else {
+                    dataRow.getCell(colIdx + 5).font = { bold: true, color: { argb: 'FF10B981' } };
+                }
+            }
+            colIdx += 6;
+        });
+
+        for (let i = 1; i <= allHeaders.length; i++) {
+            dataRow.getCell(i).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
         }
-
-        [1,2,3,4,5,6,7,8].forEach(col => { dr.getCell(col).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} }; });
-        currentRow++;
-      });
     });
 
-    worksheet.columns.forEach((column: Partial<ExcelJS.Column>) => {
-      if (column) column.width = 18;
+    // Resumo da Semana (Row 13)
+    const summaryRowData: any[] = ['Resumo Semanal'];
+    activeData.forEach(row => {
+        const usage = row.weekly_budget > 0 ? (row.weekly_spent / row.weekly_budget) : 0;
+        summaryRowData.push(
+            row.weekly_budget,
+            row.weekly_spent,
+            row.total_orders_with_ads,
+            getAcosDisplay(row.weekly_acos, row.weekly_spent, row.total_orders_with_ads),
+            getAcosDisplay(row.weekly_tacos, row.weekly_spent, row.total_orders),
+            `Uso: ${(usage * 100).toFixed(1)}%`
+        );
+    });
+    
+    const summaryRow = worksheet.addRow(summaryRowData);
+    summaryRow.font = { size: 10, bold: true };
+    summaryRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    
+    let sumColIdx = 2;
+    activeData.forEach((_, prodIdx) => {
+        const bgColor = prodIdx % 2 === 0 ? 'FFE2E8F0' : 'FFCBD5E1'; // darker for summary
+        
+        for(let c = 0; c < 6; c++){
+           summaryRow.getCell(sumColIdx + c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
+        }
+        
+        summaryRow.getCell(sumColIdx).numFmt = '"R$" #,##0.00';
+        summaryRow.getCell(sumColIdx + 1).numFmt = '"R$" #,##0.00';
+        sumColIdx += 6;
+    });
+
+    for (let i = 1; i <= allHeaders.length; i++) {
+        summaryRow.getCell(i).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+    }
+
+    worksheet.columns.forEach((column) => {
+        if (!column) return;
+        column.width = 15;
     });
 
     const buffer = await workbook.xlsx.writeBuffer();
