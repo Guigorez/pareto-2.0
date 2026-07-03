@@ -334,6 +334,14 @@ class PurchaseOrderResponse(PurchaseOrderBase):
         from_attributes = True
 
 # --- Operation Note ---
+class DeleteDocumentResponse(BaseModel):
+    status: str
+    message: str
+
+class SyncToSOPRequest(BaseModel):
+    operation_ids: List[int]
+    mode: str = "overwrite"
+
 class OperationNoteCreate(BaseModel):
     content: str
     mentions: str = "[]"

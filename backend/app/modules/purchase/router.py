@@ -244,3 +244,23 @@ async def delete_catalog_item(request: Request, item_id: int, db: AsyncSession =
         raise HTTPException(status_code=404, detail="Item do catálogo não encontrado")
     return None
 
+from app.modules.purchase.sync_service import sync_operations_to_sop
+from app.modules.purchase.schemas import SyncToSOPRequest
+
+@router.post("/sync-to-sop")
+async def sync_to_sop(
+    request: Request,
+    payload: SyncToSOPRequest,
+    db: AsyncSession = Depends(get_async_session)
+):
+    company = getattr(request.state, "company", None)
+    if not company:
+        raise HTTPException(status_code=401, detail="Empresa não identificada")
+    
+    result = await sync_operations_to_sop(
+        session=db,
+        company_id=company["id"],
+        operation_ids=payload.operation_ids,
+        mode=payload.mode
+    )
+    return result

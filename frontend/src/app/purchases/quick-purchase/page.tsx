@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
-import { Calculator, Package, Plus, Trash2, DollarSign, Save, Settings2, ChevronRight } from "lucide-react"
+import { Calculator, Package, Plus, Trash2, DollarSign, Save, Settings2, ChevronRight, ChevronDown } from "lucide-react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useDebounce } from "@/hooks/use-debounce"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -398,7 +399,27 @@ function QuickPurchaseInput({ value, onChange, placeholder = "0", ...props }: Qu
 
 export default function QuickPurchasePage() {
     const purchaseConfigs = usePurchaseConfigs()
-    const containerCapacity = purchaseConfigs.cbm_40hc || 67.5
+    
+    const containerOptions = [
+        { id: 'cbm_20dry', label: '20 DRY', defaultCbm: 25.0 },
+        { id: 'cbm_40std', label: '40 STD', defaultCbm: 67.5 },
+        { id: 'cbm_40hc', label: '40 HC', defaultCbm: 68.0 },
+        { id: 'cbm_40nor', label: '40 NOR', defaultCbm: 67.5 },
+        { id: 'cbm_20reefer', label: '20 REEFER', defaultCbm: 28.3 },
+        { id: 'cbm_40reefer', label: '40 REEFER', defaultCbm: 59.3 },
+    ]
+    const [selectedContainerId, setSelectedContainerId] = useState('cbm_40hc')
+    const selectedOption = containerOptions.find(o => o.id === selectedContainerId) || containerOptions[2]
+    const containerCapacity = (purchaseConfigs as Record<string, any>)[selectedContainerId] as number || selectedOption.defaultCbm
+
+    const [collapsedItems, setCollapsedItems] = useState<Record<number, boolean>>({})
+
+    const toggleCollapse = (id: number) => {
+        setCollapsedItems(prev => ({
+            ...prev,
+            [id]: !prev[id]
+        }))
+    }
 
     // Operation State
     // Operation State
@@ -610,6 +631,8 @@ export default function QuickPurchasePage() {
     }, [debouncedPremissas, mounted, isDirty])
 
     const { mutate: simulate, data: simData, isPending } = usePurchaseSimulation()
+    const numContainers = Math.ceil((simData?.total_cbm || 0) / containerCapacity) || 1
+    const totalCapacity = containerCapacity * numContainers
 
     useEffect(() => {
         if (!mounted) return
@@ -790,6 +813,21 @@ export default function QuickPurchasePage() {
                             Simulação rápida de custos de importação e margens de produto para um contêiner de {containerCapacity} m³.
                         </p>
                     </div>
+                    <div className="flex items-center gap-3">
+                        <Label className="text-sm font-bold text-slate-700 whitespace-nowrap">Tipo de Container:</Label>
+                        <Select value={selectedContainerId} onValueChange={setSelectedContainerId}>
+                            <SelectTrigger className="w-[180px] bg-white h-10 border-slate-200 focus:ring-blue-500">
+                                <SelectValue placeholder="Selecione..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {containerOptions.map(opt => (
+                                    <SelectItem key={opt.id} value={opt.id}>
+                                        {opt.label} ({(purchaseConfigs as Record<string, any>)[opt.id] || opt.defaultCbm} m³)
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </div>
 
                 {/* --- MAIN CONTENT: SIMULATION --- */}
@@ -803,198 +841,254 @@ export default function QuickPurchasePage() {
                                     <Label className="text-xs uppercase tracking-wider font-bold text-slate-500 flex items-center gap-2">
                                         <Package className="w-4 h-4" /> Produtos
                                     </Label>
-                                    <Button size="sm" variant="outline" onClick={handleAddItem} className="h-8 text-xs font-bold bg-white">
-                                        <Plus className="w-3 h-3 mr-1" /> Adicionar
-                                    </Button>
+                                    <div className="flex items-center gap-2">
+                                        {items.length > 0 && (
+                                            <Button 
+                                                size="sm" 
+                                                type="button"
+                                                variant="ghost" 
+                                                onClick={() => {
+                                                    const allCollapsed = items.every(i => collapsedItems[i.id!])
+                                                    const newState: Record<number, boolean> = {}
+                                                    items.forEach(i => {
+                                                        newState[i.id!] = !allCollapsed
+                                                    })
+                                                    setCollapsedItems(newState)
+                                                }}
+                                                className="h-8 text-[11px] font-semibold text-slate-500 hover:text-slate-700"
+                                            >
+                                                {items.every(i => collapsedItems[i.id!]) ? "Expandir Todos" : "Recolher Todos"}
+                                            </Button>
+                                        )}
+                                        <Button size="sm" variant="outline" onClick={handleAddItem} className="h-8 text-xs font-bold bg-white">
+                                            <Plus className="w-3 h-3 mr-1" /> Adicionar
+                                        </Button>
+                                    </div>
                                 </div>
 
                                 <div className="space-y-4">
                                     {items.map((item) => (
-                                        <div key={item.id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative group">
-                                            <button 
-                                                onClick={() => handleRemoveItem(item.id!)}
-                                                className="absolute -top-2 -right-2 bg-rose-100 text-rose-600 p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-sm"
+                                        <div key={item.id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative group transition-all duration-200">
+                                            {/* Header de controle de colapso */}
+                                            <div 
+                                                onClick={() => setCollapsedItems(prev => ({ ...prev, [item.id!]: !prev[item.id!] }))}
+                                                className="flex items-center justify-between cursor-pointer select-none pb-1"
                                             >
-                                                <Trash2 className="w-3 h-3" />
-                                            </button>
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <div className="text-slate-400 hover:text-slate-600 transition-colors">
+                                                        {collapsedItems[item.id!] ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                                                    </div>
+                                                    <span className="font-bold text-xs text-slate-800 truncate max-w-[150px] sm:max-w-[200px]">
+                                                        {item.product_name || "Novo Produto"}
+                                                    </span>
+                                                    {item.supplier && (
+                                                        <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium truncate max-w-[80px]">
+                                                            {item.supplier}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    {collapsedItems[item.id!] && (
+                                                        <div className="text-[10px] text-slate-500 font-medium bg-slate-50 border border-slate-100 rounded px-2 py-0.5">
+                                                            <span>{item.quantity || 0} un</span>
+                                                            <span className="mx-1">•</span>
+                                                            <span>{((item.quantity || 0) / (item.carton_quantity || 1) * (item.carton_cbm || 0)).toFixed(2)} m³ ({Math.ceil(((item.quantity || 0) / (item.carton_quantity || 1) * (item.carton_cbm || 0)) / containerCapacity)} cont)</span>
+                                                        </div>
+                                                    )}
+                                                    <button 
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            handleRemoveItem(item.id!)
+                                                        }}
+                                                        className="text-rose-500 hover:bg-rose-50 p-1.5 rounded transition-colors"
+                                                        title="Remover produto"
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </div>
+                                            </div>
                                             
-                                            <div className="space-y-3">
-                                                <div className="grid grid-cols-2 gap-3">
-                                                    <div className="col-span-2">
-                                                        <Label className="text-[10px]">Nome do Produto</Label>
-                                                        <ProductSearchDropdown 
-                                                            value={item.product_name || ''} 
-                                                            onChange={val => handleUpdateItem(item.id!, 'product_name', val)}
-                                                            onSelectProduct={prod => handleSelectProduct(item.id!, prod)}
-                                                            catalog={catalog}
-                                                            placeholder="Nome do produto..."
-                                                        />
-                                                    </div>
-
-                                                    <div>
-                                                        <Label className="text-[10px]">Fabricante</Label>
-                                                        <Input 
-                                                            value={item.supplier || ''} 
-                                                            onChange={e => handleUpdateItem(item.id!, 'supplier', e.target.value)}
-                                                            placeholder="Ex: Midea"
-                                                            className="h-8 text-xs font-semibold"
-                                                        />
-                                                    </div>
-                                                    <div>
-                                                        <Label className="text-[10px]">Descrição</Label>
-                                                        <Input 
-                                                            value={item.description || ''} 
-                                                            onChange={e => handleUpdateItem(item.id!, 'description', e.target.value)}
-                                                            placeholder="Descrição do produto..."
-                                                            className="h-8 text-xs font-semibold"
-                                                        />
-                                                    </div>
-
-                                                    <div>
-                                                        <Label className="text-[10px]">NCM</Label>
-                                                        <NcmSearchDropdown 
-                                                            value={item.ncm_code || ''} 
-                                                            onChange={val => handleUpdateItem(item.id!, 'ncm_code', val)}
-                                                            onSelectNcm={ncm => handleSelectNcm(item.id!, ncm)}
-                                                            ncms={ncms}
-                                                            placeholder="Ex: 8516.79.90"
-                                                        />
-                                                    </div>
-                                                    <div>
-                                                        <Label className="text-[10px]">FOB Unit (USD)</Label>
-                                                        <QuickPurchaseInput 
-                                                            step="0.01"
-                                                            value={item.unit_fob || 0} 
-                                                            onChange={val => handleUpdateItem(item.id!, 'unit_fob', val)}
-                                                            className="h-8 text-xs font-semibold"
-                                                        />
-                                                    </div>
-                                                    <div>
-                                                        <Label className="text-[10px]">Qtd por Caixa (CTN)</Label>
-                                                        <QuickPurchaseInput 
-                                                            value={item.carton_quantity || 0} 
-                                                            onChange={val => handleUpdateItem(item.id!, 'carton_quantity', val)}
-                                                            className="h-8 text-xs font-semibold"
-                                                        />
-                                                    </div>
-                                                    <div>
-                                                        <Label className="text-[10px] text-blue-600 font-bold">Preço de Venda (R$)</Label>
-                                                        <QuickPurchaseInput 
-                                                            step="0.10"
-                                                            value={item.sale_price || 0} 
-                                                            onChange={val => handleUpdateItem(item.id!, 'sale_price', val)}
-                                                            className="h-8 text-xs border-blue-200 focus-visible:ring-blue-500 font-bold text-blue-600 bg-blue-50/20"
-                                                        />
-                                                    </div>
-                                                    <div className="col-span-2">
-                                                        <div className="flex items-center justify-between">
-                                                            <Label className="text-[10px]">CTN - Dimensões (C x L x A em cm)</Label>
-                                                            {item.carton_cbm ? (
-                                                                <span className="text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                                                                    CBM: {item.carton_cbm.toFixed(3)} m³
-                                                                </span>
-                                                            ) : null}
-                                                        </div>
-                                                        <div className="grid grid-cols-3 gap-2 mt-1">
-                                                            <QuickPurchaseInput 
-                                                                value={item.carton_length || 0} 
-                                                                onChange={val => handleUpdateItem(item.id!, 'carton_length', val)}
-                                                                placeholder="Compr."
-                                                                className="h-8 text-xs text-center font-semibold"
-                                                            />
-                                                            <QuickPurchaseInput 
-                                                                value={item.carton_width || 0} 
-                                                                onChange={val => handleUpdateItem(item.id!, 'carton_width', val)}
-                                                                placeholder="Larg."
-                                                                className="h-8 text-xs text-center font-semibold"
-                                                            />
-                                                            <QuickPurchaseInput 
-                                                                value={item.carton_height || 0} 
-                                                                onChange={val => handleUpdateItem(item.id!, 'carton_height', val)}
-                                                                placeholder="Alt."
-                                                                className="h-8 text-xs text-center font-semibold"
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                    <div className="col-span-2">
-                                                        <Label className="text-[10px]">CTN - Peso Líq. / Bruto (KG)</Label>
-                                                        <div className="grid grid-cols-2 gap-2 mt-1">
-                                                            <QuickPurchaseInput 
-                                                                step="0.1"
-                                                                value={item.carton_net_weight || 0} 
-                                                                onChange={val => handleUpdateItem(item.id!, 'carton_net_weight', val)}
-                                                                placeholder="Peso Líquido (N)"
-                                                                className="h-8 text-xs text-center font-semibold"
-                                                            />
-                                                            <QuickPurchaseInput 
-                                                                step="0.1"
-                                                                value={item.carton_gross_weight || 0} 
-                                                                onChange={val => handleUpdateItem(item.id!, 'carton_gross_weight', val)}
-                                                                placeholder="Peso Bruto (G)"
-                                                                className="h-8 text-xs text-center font-semibold"
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                    <div className="col-span-2 space-y-1 mt-1">
-                                                        <Label className="text-[10px] uppercase font-bold text-slate-400">Modo de Quantidade</Label>
-                                                        <div className="grid grid-cols-2 gap-2">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleUpdateItem(item.id!, 'is_auto_quantity', true)}
-                                                                className={cn(
-                                                                    "h-7 text-[10px] uppercase font-bold tracking-wider rounded-lg border transition-all cursor-pointer",
-                                                                    item.is_auto_quantity !== false
-                                                                        ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                                                                        : "bg-white text-slate-500 border-slate-200 hover:text-slate-800"
-                                                                )}
-                                                            >
-                                                                Cheio Automático
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleUpdateItem(item.id!, 'is_auto_quantity', false)}
-                                                                className={cn(
-                                                                    "h-7 text-[10px] uppercase font-bold tracking-wider rounded-lg border transition-all cursor-pointer",
-                                                                    item.is_auto_quantity === false
-                                                                        ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                                                                        : "bg-white text-slate-500 border-slate-200 hover:text-slate-800"
-                                                                )}
-                                                            >
-                                                                Definir Manual
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                    {item.is_auto_quantity === false && (
+                                            {!collapsedItems[item.id!] && (
+                                                <div className="space-y-3 mt-3 border-t border-slate-100 pt-3">
+                                                    <div className="grid grid-cols-2 gap-3">
                                                         <div className="col-span-2">
-                                                            <Label className="text-[10px] font-bold text-slate-700">Quantidade (Unidades)</Label>
-                                                            <QuickPurchaseInput 
-                                                                value={item.quantity || 0} 
-                                                                onChange={val => handleUpdateItem(item.id!, 'quantity', val)}
-                                                                placeholder="Ex: 5000"
+                                                            <Label className="text-[10px]">Nome do Produto</Label>
+                                                            <ProductSearchDropdown 
+                                                                value={item.product_name || ''} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'product_name', val)}
+                                                                onSelectProduct={prod => handleSelectProduct(item.id!, prod)}
+                                                                catalog={catalog}
+                                                                placeholder="Nome do produto..."
+                                                            />
+                                                        </div>
+
+                                                        <div>
+                                                            <Label className="text-[10px]">Fabricante</Label>
+                                                            <Input 
+                                                                value={item.supplier || ''} 
+                                                                onChange={e => handleUpdateItem(item.id!, 'supplier', e.target.value)}
+                                                                placeholder="Ex: Midea"
                                                                 className="h-8 text-xs font-semibold"
                                                             />
                                                         </div>
-                                                    )}
-                                                    <div className="col-span-2 flex items-center justify-between text-xs text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-200 mt-2 font-medium">
-                                                        <span>{item.is_auto_quantity !== false ? 'Calculado' : 'Definido'}: <strong className="text-slate-800 font-bold">{item.quantity || 0}</strong> un</span>
-                                                        <span>•</span>
-                                                        <span>Volume Total: <strong className="text-slate-800 font-bold">{((item.quantity || 0) / (item.carton_quantity || 1) * (item.carton_cbm || 0)).toFixed(2)} m³</strong></span>
-                                                        <span>•</span>
-                                                        <span>Cartons: <strong className="text-slate-800 font-bold">{Math.ceil((item.quantity || 0) / (item.carton_quantity || 1))}</strong> ctn</span>
-                                                    </div>
-                                                    <div className="col-span-2 flex gap-2">
-                                                        <Button
-                                                            type="button"
-                                                            onClick={() => handleSaveToCatalog(item)}
-                                                            variant="outline"
-                                                            className="w-full text-[11px] uppercase tracking-wider font-bold bg-white text-slate-700 hover:text-slate-900 border-slate-200 hover:border-slate-300 h-8 flex items-center justify-center gap-1.5 transition-all shadow-sm rounded-lg"
-                                                        >
-                                                            <Save className="w-3.5 h-3.5 text-slate-500" />
-                                                            Salvar no Catálogo
-                                                        </Button>
+                                                        <div>
+                                                            <Label className="text-[10px]">Descrição</Label>
+                                                            <Input 
+                                                                value={item.description || ''} 
+                                                                onChange={e => handleUpdateItem(item.id!, 'description', e.target.value)}
+                                                                placeholder="Descrição do produto..."
+                                                                className="h-8 text-xs font-semibold"
+                                                            />
+                                                        </div>
+
+                                                        <div>
+                                                            <Label className="text-[10px]">NCM</Label>
+                                                            <NcmSearchDropdown 
+                                                                value={item.ncm_code || ''} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'ncm_code', val)}
+                                                                onSelectNcm={ncm => handleSelectNcm(item.id!, ncm)}
+                                                                ncms={ncms}
+                                                                placeholder="Ex: 8516.79.90"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <Label className="text-[10px]">FOB Unit (USD)</Label>
+                                                            <QuickPurchaseInput 
+                                                                step="0.01"
+                                                                value={item.unit_fob || 0} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'unit_fob', val)}
+                                                                className="h-8 text-xs font-semibold"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <Label className="text-[10px]">Qtd por Caixa (CTN)</Label>
+                                                            <QuickPurchaseInput 
+                                                                value={item.carton_quantity || 0} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'carton_quantity', val)}
+                                                                className="h-8 text-xs font-semibold"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <Label className="text-[10px] text-blue-600 font-bold">Preço de Venda (R$)</Label>
+                                                            <QuickPurchaseInput 
+                                                                step="0.10"
+                                                                value={item.sale_price || 0} 
+                                                                onChange={val => handleUpdateItem(item.id!, 'sale_price', val)}
+                                                                className="h-8 text-xs border-blue-200 focus-visible:ring-blue-500 font-bold text-blue-600 bg-blue-50/20"
+                                                            />
+                                                        </div>
+                                                        <div className="col-span-2">
+                                                            <div className="flex items-center justify-between">
+                                                                <Label className="text-[10px]">CTN - Dimensões (C x L x A em cm)</Label>
+                                                                {item.carton_cbm ? (
+                                                                    <span className="text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                                                                        CBM: {item.carton_cbm.toFixed(3)} m³
+                                                                    </span>
+                                                                ) : null}
+                                                            </div>
+                                                            <div className="grid grid-cols-3 gap-2 mt-1">
+                                                                <QuickPurchaseInput 
+                                                                    value={item.carton_length || 0} 
+                                                                    onChange={val => handleUpdateItem(item.id!, 'carton_length', val)}
+                                                                    placeholder="Compr."
+                                                                    className="h-8 text-xs text-center font-semibold"
+                                                                />
+                                                                <QuickPurchaseInput 
+                                                                    value={item.carton_width || 0} 
+                                                                    onChange={val => handleUpdateItem(item.id!, 'carton_width', val)}
+                                                                    placeholder="Larg."
+                                                                    className="h-8 text-xs text-center font-semibold"
+                                                                />
+                                                                <QuickPurchaseInput 
+                                                                    value={item.carton_height || 0} 
+                                                                    onChange={val => handleUpdateItem(item.id!, 'carton_height', val)}
+                                                                    placeholder="Alt."
+                                                                    className="h-8 text-xs text-center font-semibold"
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                        <div className="col-span-2">
+                                                            <Label className="text-[10px]">CTN - Peso Líq. / Bruto (KG)</Label>
+                                                            <div className="grid grid-cols-2 gap-2 mt-1">
+                                                                <QuickPurchaseInput 
+                                                                    step="0.1"
+                                                                    value={item.carton_net_weight || 0} 
+                                                                    onChange={val => handleUpdateItem(item.id!, 'carton_net_weight', val)}
+                                                                    placeholder="Peso Líquido (N)"
+                                                                    className="h-8 text-xs text-center font-semibold"
+                                                                />
+                                                                <QuickPurchaseInput 
+                                                                    step="0.1"
+                                                                    value={item.carton_gross_weight || 0} 
+                                                                    onChange={val => handleUpdateItem(item.id!, 'carton_gross_weight', val)}
+                                                                    placeholder="Peso Bruto (G)"
+                                                                    className="h-8 text-xs text-center font-semibold"
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                        <div className="col-span-2 space-y-1 mt-1">
+                                                            <Label className="text-[10px] uppercase font-bold text-slate-400">Modo de Quantidade</Label>
+                                                            <div className="grid grid-cols-2 gap-2">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleUpdateItem(item.id!, 'is_auto_quantity', true)}
+                                                                    className={cn(
+                                                                        "h-7 text-[10px] uppercase font-bold tracking-wider rounded-lg border transition-all cursor-pointer",
+                                                                        item.is_auto_quantity !== false
+                                                                            ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                                                                            : "bg-white text-slate-500 border-slate-200 hover:text-slate-800"
+                                                                    )}
+                                                                >
+                                                                    Cheio Automático
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleUpdateItem(item.id!, 'is_auto_quantity', false)}
+                                                                    className={cn(
+                                                                        "h-7 text-[10px] uppercase font-bold tracking-wider rounded-lg border transition-all cursor-pointer",
+                                                                        item.is_auto_quantity === false
+                                                                            ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                                                                            : "bg-white text-slate-500 border-slate-200 hover:text-slate-800"
+                                                                    )}
+                                                                >
+                                                                    Definir Manual
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                        {item.is_auto_quantity === false && (
+                                                            <div className="col-span-2">
+                                                                <Label className="text-[10px] font-bold text-slate-700">Quantidade (Unidades)</Label>
+                                                                <QuickPurchaseInput 
+                                                                    value={item.quantity || 0} 
+                                                                    onChange={val => handleUpdateItem(item.id!, 'quantity', val)}
+                                                                    placeholder="Ex: 5000"
+                                                                    className="h-8 text-xs font-semibold"
+                                                                />
+                                                            </div>
+                                                        )}
+                                                        <div className="col-span-2 flex items-center justify-between text-xs text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-200 mt-2 font-medium">
+                                                            <span>{item.is_auto_quantity !== false ? 'Calculado' : 'Definido'}: <strong className="text-slate-800 font-bold">{item.quantity || 0}</strong> un</span>
+                                                            <span>•</span>
+                                                            <span>Cartons: <strong className="text-slate-800 font-bold">{Math.ceil((item.quantity || 0) / (item.carton_quantity || 1))}</strong> ctn</span>
+                                                            <span>•</span>
+                                                            <span>Volume Total: <strong className="text-slate-800 font-bold">{((item.quantity || 0) / (item.carton_quantity || 1) * (item.carton_cbm || 0)).toFixed(2)} m³</strong> <span className="text-[10px] text-slate-400 ml-1 font-normal">({Math.ceil(((item.quantity || 0) / (item.carton_quantity || 1) * (item.carton_cbm || 0)) / containerCapacity)} cont)</span></span>
+                                                        </div>
+                                                        <div className="col-span-2 flex gap-2">
+                                                            <Button
+                                                                type="button"
+                                                                onClick={() => handleSaveToCatalog(item)}
+                                                                variant="outline"
+                                                                className="w-full text-[11px] uppercase tracking-wider font-bold bg-white text-slate-700 hover:text-slate-900 border-slate-200 hover:border-slate-300 h-8 flex items-center justify-center gap-1.5 transition-all shadow-sm rounded-lg"
+                                                            >
+                                                                <Save className="w-3.5 h-3.5 text-slate-500" />
+                                                                Salvar no Catálogo
+                                                            </Button>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                            </div>
+                                            )}
                                         </div>
                                     ))}
                                     {items.length === 0 && (
@@ -1286,7 +1380,7 @@ export default function QuickPurchasePage() {
                                         </h3>
                                         <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-3">
                                             <span>
-                                                Volume Ocupado: <strong className="text-slate-800">{simData?.total_cbm?.toFixed(2) || 0} m³</strong>
+                                                Volume Ocupado: <strong className="text-slate-800">{simData?.total_cbm?.toFixed(2) || 0} m³</strong> <span className="text-xs text-slate-400 font-normal ml-1">({Math.ceil((simData?.total_cbm || 0) / containerCapacity)} cont)</span>
                                             </span>
                                             <span>•</span>
                                             <span>
@@ -1295,16 +1389,21 @@ export default function QuickPurchasePage() {
                                         </p>
                                         <div className="mt-3 w-[250px] md:w-[350px]">
                                             <div className="flex justify-between text-[9px] font-bold text-slate-500 mb-1">
-                                                <span>OCUPAÇÃO DO CONTAINER (40 HC - {containerCapacity} m³)</span>
-                                                <span>{((simData?.total_cbm || 0) / containerCapacity * 100).toFixed(1)}%</span>
+                                                <span>
+                                                    {numContainers > 1
+                                                        ? `OCUPAÇÃO DOS CONTAINERS (${numContainers}x ${selectedOption.label} - ${totalCapacity.toFixed(1)} m³)`
+                                                        : `OCUPAÇÃO DO CONTAINER (${selectedOption.label} - ${containerCapacity} m³)`
+                                                    }
+                                                </span>
+                                                <span>{((simData?.total_cbm || 0) / totalCapacity * 100).toFixed(1)}%</span>
                                             </div>
                                             <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
                                                 <div 
                                                     className={cn(
                                                         "h-full transition-all duration-500 ease-out",
-                                                        (simData?.total_cbm || 0) > containerCapacity ? "bg-rose-500" : "bg-blue-600"
+                                                        "bg-blue-600"
                                                     )}
-                                                    style={{ width: `${Math.min(((simData?.total_cbm || 0) / containerCapacity) * 100, 100)}%` }}
+                                                    style={{ width: `${((simData?.total_cbm || 0) / totalCapacity * 100)}%` }}
                                                 />
                                             </div>
                                         </div>

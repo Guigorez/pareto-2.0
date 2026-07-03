@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { PostingList } from "@/components/modules/finance/PostingList";
 import { PostingDetailModal } from "@/components/modules/finance/PostingDetailModal";
 import { usePostings } from "@/hooks/use-finance";
@@ -8,10 +8,14 @@ import { FinancialPosting, PostingType, PostingStatus } from "@/types/finance";
 import { useSearchParams } from "next/navigation";
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { startOfMonth, endOfMonth, format } from "date-fns";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { startOfMonth, endOfMonth, format, addMonths, subMonths } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { 
     Tag, 
     ChevronDown, 
+    ChevronLeft,
+    ChevronRight,
     Plus, 
     Edit2, 
     Trash2 
@@ -49,31 +53,40 @@ export default function FinancePostingsPage() {
 
     const searchParams = useSearchParams();
 
-    // Filters state reactive to search params
-    const defaultStartDate = format(startOfMonth(new Date()), "yyyy-MM-dd");
-    const defaultEndDate = format(endOfMonth(new Date()), "yyyy-MM-dd");
+    const [selectedMonth, setSelectedMonth] = useState(startOfMonth(new Date()));
 
-    // Inbox fetches all data from the past up to the end of the current month
-    const inboxFilters = {
+    const monthStart = format(startOfMonth(selectedMonth), "yyyy-MM-dd");
+    const monthEnd = format(endOfMonth(selectedMonth), "yyyy-MM-dd");
+
+    const monthFilters = {
         limit: 1000,
-        end_date: defaultEndDate, // Avoid showing future recurrence beyond this month
+        start_date: monthStart,
+        end_date: monthEnd,
     };
 
-    // History fetches specifically paid items within the selected range
-    const historyFilters = {
-        limit: 1000,
-        status: "paid" as PostingStatus,
-        start_date: searchParams.get("start_date") || "2025-01-01",
-        end_date: searchParams.get("end_date") || defaultEndDate,
-    };
+    const { data: allData } = usePostings({ limit: 10000 });
 
-    const { data: inboxData, isLoading: isLoadingInbox, error: errorInbox } = usePostings(inboxFilters);
-    const { data: historyData, isLoading: isLoadingHistory, error: errorHistory } = usePostings(historyFilters);
+    const availableMonths = useMemo(() => {
+        const months = new Set<string>();
+        if (allData) {
+            allData.forEach((p) => {
+                // p.due_date is formatted as yyyy-MM-dd
+                months.add(startOfMonth(new Date(p.due_date + "T00:00:00")).getTime().toString());
+            });
+        }
+        months.add(startOfMonth(selectedMonth).getTime().toString());
+        return Array.from(months)
+            .sort((a, b) => parseInt(a) - parseInt(b))
+            .map((ts) => new Date(parseInt(ts)));
+    }, [allData, selectedMonth]);
 
-    // Filter purely for pending and overdue on the inbox tab
-    const pendingPayables = inboxData?.filter(p => p.status !== "paid" && p.type === "payable") || [];
-    const pendingReceivables = inboxData?.filter(p => p.status !== "paid" && p.type === "receivable") || [];
-    const historyPostings = historyData || [];
+    const { data: monthData, isLoading, error } = usePostings(monthFilters);
+
+    const monthlyPayables = monthData?.filter(p => p.type === "payable") || [];
+    const monthlyReceivables = monthData?.filter(p => p.type === "receivable") || [];
+
+    const pendingPayablesCount = monthlyPayables.filter(p => p.status !== "paid").length;
+    const pendingReceivablesCount = monthlyReceivables.filter(p => p.status !== "paid").length;
 
     const isCreateOpenFromUrl = searchParams.get("create") === "true";
 
@@ -102,28 +115,44 @@ export default function FinancePostingsPage() {
             <div className="relative z-10">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <div className="flex items-center justify-between mb-4">
-                    <TabsList variant="line" className="flex justify-start gap-6 border-b border-gray-200/60 pb-px w-auto h-auto">
-                        <TabsTrigger value="inbox" className="px-1 pb-3 text-[14px] data-[state=active]:text-slate-900">
-                            A Pagar
-                            {pendingPayables.length > 0 && (
-                                <span className="ml-2 py-0.5 px-2 bg-slate-100 text-slate-700 rounded-full text-[11px] font-mono font-semibold">
-                                    {pendingPayables.length}
-                                </span>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger value="receivables" className="px-1 pb-3 text-[14px] data-[state=active]:text-green-600">
-                            A Receber
-                            {pendingReceivables.length > 0 && (
-                                <span className="ml-2 py-0.5 px-2 bg-green-100 text-green-700 rounded-full text-[11px] font-mono font-semibold">
-                                    {pendingReceivables.length}
-                                </span>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger value="history" className="px-1 pb-3 text-[14px]">
-                            Histórico
-                        </TabsTrigger>
-                    </TabsList>
-                    
+                    <div className="flex items-center gap-4">
+                        <TabsList variant="line" className="flex justify-start gap-6 border-b border-gray-200/60 pb-px w-auto h-auto">
+                            <TabsTrigger value="inbox" className="px-1 pb-3 text-[14px] data-[state=active]:text-slate-900">
+                                A Pagar
+                                {pendingPayablesCount > 0 && (
+                                    <span className="ml-2 py-0.5 px-2 bg-slate-100 text-slate-700 rounded-full text-[11px] font-mono font-semibold">
+                                        {pendingPayablesCount}
+                                    </span>
+                                )}
+                            </TabsTrigger>
+                            <TabsTrigger value="receivables" className="px-1 pb-3 text-[14px] data-[state=active]:text-green-600">
+                                A Receber
+                                {pendingReceivablesCount > 0 && (
+                                    <span className="ml-2 py-0.5 px-2 bg-green-100 text-green-700 rounded-full text-[11px] font-mono font-semibold">
+                                        {pendingReceivablesCount}
+                                    </span>
+                                )}
+                            </TabsTrigger>
+                        </TabsList>
+                        
+                        <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-md p-0.5">
+                            <Select 
+                                value={selectedMonth.getTime().toString()} 
+                                onValueChange={(val) => setSelectedMonth(new Date(parseInt(val)))}
+                            >
+                                <SelectTrigger className="h-7 border-0 bg-transparent shadow-none hover:bg-gray-100 focus:ring-0 w-[140px] justify-center capitalize font-medium text-gray-700">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-[300px]">
+                                    {availableMonths.map((date) => (
+                                        <SelectItem key={date.getTime().toString()} value={date.getTime().toString()} className="capitalize">
+                                            {format(date, "MMMM yyyy", { locale: ptBR })}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
                     <div className="flex items-center gap-3">
                         <div ref={categoryDropdownRef} className="relative">
                             <Button
@@ -197,52 +226,32 @@ export default function FinancePostingsPage() {
                 </div>
 
                 <TabsContent value="inbox" className="mt-0">
-                    {isLoadingInbox ? (
+                    {isLoading ? (
                         <div className="py-10 text-center text-muted-foreground">Carregando pendências...</div>
-                    ) : errorInbox ? (
+                    ) : error ? (
                         <div className="py-10 text-center text-red-500">Erro ao carregar lançamentos.</div>
                     ) : (
                         <PostingList
-                            postings={pendingPayables}
+                            postings={monthlyPayables}
                             onSelectPosting={handleSelectPosting}
                             onEditPosting={handleEditPosting}
-                            isLoading={isLoadingInbox}
+                            isLoading={isLoading}
                         />
                     )}
                 </TabsContent>
 
                 <TabsContent value="receivables" className="mt-0">
-                    {isLoadingInbox ? (
+                    {isLoading ? (
                         <div className="py-10 text-center text-muted-foreground">Carregando recebimentos...</div>
-                    ) : errorInbox ? (
+                    ) : error ? (
                         <div className="py-10 text-center text-red-500">Erro ao carregar lançamentos.</div>
                     ) : (
                         <PostingList
-                            postings={pendingReceivables}
+                            postings={monthlyReceivables}
                             onSelectPosting={handleSelectPosting}
                             onEditPosting={handleEditPosting}
-                            isLoading={isLoadingInbox}
+                            isLoading={isLoading}
                         />
-                    )}
-                </TabsContent>
-
-                <TabsContent value="history" className="mt-0">
-                    {isLoadingHistory ? (
-                        <div className="py-10 text-center text-muted-foreground">Carregando histórico...</div>
-                    ) : errorHistory ? (
-                        <div className="py-10 text-center text-red-500">Erro ao carregar lançamentos.</div>
-                    ) : (
-                        <div className="space-y-4">
-                            <div className="text-xs text-muted-foreground mb-4">
-                                Exibindo lançamentos pagos entre {format(new Date(historyFilters.start_date), "dd/MM/yyyy")} e {format(new Date(historyFilters.end_date), "dd/MM/yyyy")}.
-                            </div>
-                            <PostingList
-                                postings={historyPostings}
-                                onSelectPosting={handleSelectPosting}
-                                onEditPosting={handleEditPosting}
-                                isLoading={isLoadingHistory}
-                            />
-                        </div>
                     )}
                 </TabsContent>
             </Tabs>

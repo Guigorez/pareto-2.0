@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Save, Loader2, Info, ChevronDown, Plus, Trash2, RefreshCw } from 'lucide-react'
+import { Save, Loader2, Info, ChevronDown, Plus, Trash2, RefreshCw, Smartphone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useAppConfigs, useUpdateConfig, useUpdateConfigsBatch } from '@/hooks/use-app-config'
@@ -485,6 +486,53 @@ export function ConfigSettings() {
               </div>
             )
           })}
+        </CardContent>
+      </Card>
+
+      <Card className="md:col-span-2">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Smartphone className="h-5 w-5 text-emerald-500" />
+                Template de WhatsApp (Lançamentos)
+              </CardTitle>
+              <CardDescription className="mt-1.5">
+                Personalize o modelo da mensagem copiada no resumo do lançamento financeiro.
+              </CardDescription>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => handleSave('whatsapp_posting_template')}
+              disabled={updateConfig.isPending}
+            >
+              <Save className="h-4 w-4 mr-2" />
+              Salvar Modelo
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <Textarea
+              className="font-mono text-sm min-h-[160px] bg-slate-50 dark:bg-[#0a0a0a]"
+              placeholder={`*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nCategoria: {{category}}\nCódigo/Pix: {{barcode}}\n\n~{{observation}}~`}
+              value={localConfigs['whatsapp_posting_template'] ?? '*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nCategoria: {{category}}\nCódigo/Pix: {{barcode}}\n\n~{{observation}}~'}
+              onChange={(e) => handleChange('whatsapp_posting_template', e.target.value)}
+            />
+            <div className="bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-lg p-4">
+              <p className="text-xs font-semibold text-blue-900 dark:text-blue-300 mb-3">Dicionário de Variáveis:</p>
+              <ul className="text-xs text-blue-800 dark:text-blue-200 space-y-2 list-none mb-3 grid grid-cols-1 md:grid-cols-2 gap-x-4">
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{title}}"}</code> - Título do lançamento</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{amount}}"}</code> - Valor formatado (R$ 5.000,00)</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{due_date}}"}</code> - Data de vencimento</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{beneficiary}}"}</code> - Nome do favorecido</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{category}}"}</code> - Categoria selecionada</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{barcode}}"}</code> - Código de barras ou PIX</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{observation}}"}</code> - Observações adicionais</li>
+              </ul>
+              <p className="text-[11px] text-blue-600/80 dark:text-blue-400/80 mt-3 border-t border-blue-200/50 dark:border-blue-800/50 pt-3">Dica: Se a variável estiver vazia no lançamento, ela aparecerá em branco ou como um hífen na mensagem.</p>
+            </div>
+          </div>
         </CardContent>
       </Card>
     </div>

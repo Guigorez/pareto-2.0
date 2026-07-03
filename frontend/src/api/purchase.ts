@@ -597,3 +597,13 @@ export async function updateProductInCatalog(itemId: number, item: Partial<Purch
 export async function deleteProductFromCatalog(itemId: number, headers?: Record<string, string>): Promise<void> {
     await api.delete(`/purchase/products/catalog/${itemId}`, { headers });
 }
+
+export interface SyncToSOPResponse {
+    synced: Array<{material_id: number; sku: string; qty: number; year: number; month: number}>;
+    skipped: Array<{sku: string; reason: string}>;
+}
+
+export async function syncOperationsToSOP(operationIds: number[], mode: 'overwrite' | 'add', headers?: Record<string, string>): Promise<SyncToSOPResponse> {
+    const response = await api.post<SyncToSOPResponse>('/purchase/sync-to-sop', { operation_ids: operationIds, mode }, { headers });
+    return response.data;
+}

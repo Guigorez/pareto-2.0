@@ -489,6 +489,11 @@ def save_sop_targets(
 class ExportPurchaseRequest(BaseModel):
     year: int
 
+from app.modules.purchase.models import ImportOperation, PurchaseOrder, PurchaseItem
+from app.modules.inventory.models import Inventory
+from collections import defaultdict
+import calendar
+
 @router.post("/export-purchase")
 def export_planned_purchases(
     request: Request,
@@ -496,8 +501,8 @@ def export_planned_purchases(
     session: Session = Depends(get_tenant_db_sync)
 ):
     """
-    Simula a exportação das compras planejadas para o módulo de Compras.
-    Mantido para compatibilidade com a funcionalidade existente.
+    Exporta as compras planejadas para o módulo de Compras, criando 
+    ImportOperations, PurchaseOrders e PurchaseItems agrupados por mês.
     """
     company_id = request.state.company["id"]
     
@@ -514,7 +519,75 @@ def export_planned_purchases(
     if not targets:
         return {"status": "error", "message": "Nenhuma compra planejada encontrada para o ano selecionado."}
         
+    # Agrupar por mês
+    grouped_targets = defaultdict(list)
+    for t in targets:
+        grouped_targets[t.month].append(t)
+        
+    operations_created = 0
+    items_created = 0
+    
+    for month, month_targets in grouped_targets.items():
+        # Cria operação para este mês
+        month_name = calendar.month_name[month] or str(month)
+        op_name = f"S&OP Import - {month_name}/{payload.year}"
+        
+        # Último dia do mês para date_entregue
+        last_day = calendar.monthrange(payload.year, month)[1]
+        date_entregue = f"{payload.year}-{month:02d}-{last_day:02d}T00:00:00.000Z"
+        
+        op = ImportOperation(
+            company_id=company_id,
+            name=op_name,
+            status="negociacao",
+            date_entregue=date_entregue
+        )
+        session.add(op)
+        session.flush() # Para pegar o op.id
+        
+        # Cria um container genérico (PurchaseOrder)
+        order = PurchaseOrder(
+            company_id=company_id,
+            operation_id=op.id,
+            name="Container Principal",
+            status="Em elaboração"
+        )
+        session.add(order)
+        session.flush()
+        
+        # Adiciona os itens
+        for t in month_targets:
+            # Buscar info no inventário
+            inv = session.exec(
+                select(Inventory).where(
+                    Inventory.company_id == company_id,
+                    Inventory.material_id == t.material_id
+                )
+            ).first()
+            
+            p_name = inv.product_name if inv else f"Material {t.material_id}"
+            p_sku = inv.sku.strip() if inv and inv.sku else ""
+            
+            item = PurchaseItem(
+                company_id=company_id,
+                order_id=order.id,
+                product_name=p_name,
+                product_sku=p_sku,
+                ncm_code="N/A",  # Preenchimento padrão necessário
+                quantity=t.planned_purchase_qty,
+                quantity_per_carton=1,
+                unit_exw=0,
+                unit_fob=0
+            )
+            session.add(item)
+            items_created += 1
+            
+        operations_created += 1
+        
+    session.commit()
+        
     return {
         "status": "ok", 
-        "message": f"Exportado {len(targets)} itens planejados. Integração com Compras pendente (fase futura)."
+        "message": f"Sucesso! {operations_created} operações e {items_created} itens criados no módulo de Compras."
     }
+

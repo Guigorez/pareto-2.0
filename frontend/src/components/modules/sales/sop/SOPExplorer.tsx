@@ -256,10 +256,20 @@ export default function SOPExplorer() {
 
   const handleExport = async () => {
     if (!activeSheet) return;
+    
+    if (!window.confirm(`Deseja gerar as Operações de Importação para as compras planejadas do ano ${activeSheet.start_year}?`)) {
+      return;
+    }
+    
     setIsExporting(true);
     try {
       const { data } = await api.post("/sales/sop/export-purchase", { year: activeSheet.start_year });
-      toast.success(data.message);
+      toast.success(
+        <div className="flex flex-col gap-1">
+          <span className="font-bold">{data.message}</span>
+          <a href="/purchases" className="text-xs underline text-emerald-100 hover:text-white">Ir para Compras</a>
+        </div>
+      );
     } catch (error) {
       toast.error("Erro ao exportar compras");
     } finally {

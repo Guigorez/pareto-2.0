@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ImportOperation } from '@/api/purchase'
 import { CreateOperationDialog } from "./CreateOperationDialog"
 import { EditOperationDialog } from "./EditOperationDialog"
+import { SyncSOPDialog } from "./SyncSOPDialog"
 
 const STATUS_CONFIG: Record<string, { label: string; dot: string }> = {
     negociacao: { label: 'NEGOCIAÇÃO', dot: 'bg-amber-400' },
@@ -28,6 +29,7 @@ export function PurchasesExplorer({
     const [expandedId, setExpandedId] = useState<number | null>(null)
     const [search, setSearch] = useState('')
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+    const [isSyncModalOpen, setIsSyncModalOpen] = useState(false)
     const [editingOperation, setEditingOperation] = useState<ImportOperation | null>(null)
     const [deletedIds, setDeletedIds] = useState<Set<number>>(new Set())
 
@@ -103,6 +105,12 @@ export function PurchasesExplorer({
                             /
                         </kbd>
                     </div>
+                    <button
+                        onClick={() => setIsSyncModalOpen(true)}
+                        className="h-9 px-4 text-[11px] font-bold uppercase tracking-widest text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:border-emerald-400 hover:text-emerald-900 transition-all shadow-sm flex items-center gap-2 whitespace-nowrap"
+                    >
+                        Sincronizar S&OP
+                    </button>
                     <button 
                         onClick={() => setIsCreateModalOpen(true)}
                         className="h-9 px-4 text-[11px] font-bold uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-lg hover:border-slate-400 hover:text-slate-900 transition-all shadow-sm flex items-center gap-2 whitespace-nowrap"
@@ -383,6 +391,13 @@ export function PurchasesExplorer({
                     setDeletedIds(prev => new Set([...prev, id]))
                 }}
             />
+
+            <SyncSOPDialog
+                open={isSyncModalOpen}
+                onOpenChange={setIsSyncModalOpen}
+                operations={operations}
+            />
         </div>
     )
 }
+

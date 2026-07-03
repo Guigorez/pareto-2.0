@@ -36,6 +36,7 @@ import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories } from "@/hooks/use-finance";
+import { useAppConfig } from "@/hooks/use-app-config";
 import { toast } from "sonner";
 import { useState, useEffect } from "react";
 import { cn, downloadFile } from "@/lib/utils";
@@ -97,6 +98,13 @@ function monthValueToDate(value?: string | null): string | null {
     return `${value}-01`;
 }
 
+function parseFormattedAmount(value?: string | null): number {
+    if (!value) return 0;
+    const cleanValue = value.toString().replace(/\./g, "").replace(",", ".");
+    const parsed = parseFloat(cleanValue);
+    return isNaN(parsed) ? 0 : parsed;
+}
+
 function numberToFormString(value: number | undefined | null): string {
     if (value == null || value === 0) return "";
     const fixed = Number(value).toFixed(2);
@@ -126,6 +134,7 @@ export function CreatePostingSheet({
 
     const { data: categories = [], isLoading: isLoadingCategories } = useCategories();
     const { data: dreSubcategories = [] } = useDRESubcategories();
+    const whatsappTemplateConfig = useAppConfig('whatsapp_posting_template');
 
     const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -262,14 +271,9 @@ export function CreatePostingSheet({
 
     const onSubmit = async (data: CreatePostingForm) => {
         try {
-            const cleanAmount = data.amount.replace(/\./g, "").replace(",", ".");
-            const amountFloat = parseFloat(cleanAmount);
-
-            const cleanFines = data.fines ? data.fines.replace(/\./g, "").replace(",", ".") : "0";
-            const finesFloat = parseFloat(cleanFines) || 0;
-
-            const cleanInterest = data.interest ? data.interest.replace(/\./g, "").replace(",", ".") : "0";
-            const interestFloat = parseFloat(cleanInterest) || 0;
+            const amountFloat = parseFormattedAmount(data.amount);
+            const finesFloat = parseFormattedAmount(data.fines);
+            const interestFloat = parseFormattedAmount(data.interest);
 
             if (isNaN(amountFloat)) {
                 toast.error("Valor inválido");
@@ -434,12 +438,21 @@ export function CreatePostingSheet({
         const amountFormatted = new Intl.NumberFormat("pt-BR", {
             style: "currency",
             currency: "BRL",
-        }).format(values.amount ? parseFloat(values.amount.toString()) : 0);
+        }).format(parseFormattedAmount(values.amount));
         
         const dateFormatted = values.due_date ? format(new Date(values.due_date + "T00:00:00"), "dd/MM/yyyy") : "-";
         const categoryName = categories.find(c => c.id === values.category_id)?.name || "-";
         
-        const message = `*${values.title || "Novo Lançamento"}*\n\nValor de *${amountFormatted}*\nVencimento em *${dateFormatted}*\n\nFavorecido: ${values.beneficiary || "-"}\nCategoria: ${categoryName}${values.barcode ? `\n\nCódigo/Pix: ${values.barcode}` : ""}${values.observation ? `\n\n~${values.observation}~` : ""}`;
+        const tpl = whatsappTemplateConfig?.value || "*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nCategoria: {{category}}\nCódigo/Pix: {{barcode}}\n\n~{{observation}}~";
+        
+        const message = tpl
+            .replace(/\{\{title\}\}/g, values.title || "Novo Lançamento")
+            .replace(/\{\{amount\}\}/g, amountFormatted)
+            .replace(/\{\{due_date\}\}/g, dateFormatted)
+            .replace(/\{\{beneficiary\}\}/g, values.beneficiary || "-")
+            .replace(/\{\{category\}\}/g, categoryName)
+            .replace(/\{\{barcode\}\}/g, values.barcode || "-")
+            .replace(/\{\{observation\}\}/g, values.observation || "-");
         
         navigator.clipboard.writeText(message);
         toast.success("Mensagem copiada para o WhatsApp!");
@@ -949,8 +962,8 @@ export function CreatePostingSheet({
                                     
                                     {/* Payment specific if exists */}
                                     {values.barcode && <ReviewRow label="Código / PIX" value={<span className="font-mono text-[10px] break-all">{values.barcode}</span>} />}
-                                    {(values.fines && parseFloat(values.fines) > 0) && <ReviewRow label="Multa" value={`R$ ${values.fines}`} />}
-                                    {(values.interest && parseFloat(values.interest) > 0) && <ReviewRow label="Juros" value={`R$ ${values.interest}`} />}
+                                    {(values.fines && parseFormattedAmount(values.fines) > 0) && <ReviewRow label="Multa" value={`R$ ${values.fines}`} />}
+                                    {(values.interest && parseFormattedAmount(values.interest) > 0) && <ReviewRow label="Juros" value={`R$ ${values.interest}`} />}
                                     
                                     {/* Recurrence / Notes if exists */}
                                     {values.is_recurrent && <ReviewRow label="Recorrência" value={`${values.recurrence_count}x ${values.recurrence_period === 'monthly' ? 'Mensal' : 'Semanal'}`} />}
@@ -997,7 +1010,7 @@ export function CreatePostingSheet({
 
                             <div className="mb-10">
                                 <span className="text-6xl font-bold tracking-tight text-gray-900 dark:text-white">
-                                    {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(values.amount ? parseFloat(values.amount.toString()) : 0)}
+                                    {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(parseFormattedAmount(values.amount))}
                                 </span>
                             </div>
 
@@ -1010,7 +1023,7 @@ export function CreatePostingSheet({
                                     <div className="overflow-hidden">
                                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Mensagem do WhatsApp</p>
                                         <p className="text-sm font-medium text-gray-600 dark:text-gray-400 truncate">
-                                            {values.title} - {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(values.amount ? parseFloat(values.amount.toString()) : 0)}
+                                            {values.title} - {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(parseFormattedAmount(values.amount))}
                                         </p>
                                     </div>
                                 </div>
