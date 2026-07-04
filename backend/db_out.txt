@@ -1,6 +1,0 @@
-Companies:
-[(1, 'AnimoShop Dev'), (2, 'Novoon')]
-User_Companies:
-[('BOznstauQxla6H7RiudEd9ui6DfpE7hI', 1), ('BOznstauQxla6H7RiudEd9ui6DfpE7hI', 2), ('I1hTkCl48uk6X6pzyeAZ49IY9BBF3XWA', 1), ('I1hTkCl48uk6X6pzyeAZ49IY9BBF3XWA', 2), ('L4yk7PRP8tdnQOitECQxVB0i0MZZT2mo', 1), ('L4yk7PRP8tdnQOitECQxVB0i0MZZT2mo', 2), ('YyU3Ho6pdWgWzEyjtsJQdw6dfxEwqWpE', 1), ('YyU3Ho6pdWgWzEyjtsJQdw6dfxEwqWpE', 2), ('p8ufDuAjPNMKPNygyrVsBVhT4ZxkZtDX', 1), ('p8ufDuAjPNMKPNygyrVsBVhT4ZxkZtDX', 2), ('qBPA7LmT4wVfR6F9DkqmoU8hmyvDfi0J', 1), ('qBPA7LmT4wVfR6F9DkqmoU8hmyvDfi0J', 2), ('rsNTBl4RitBaV1s2SzUzU2XfdelRVJRi', 1), ('rsNTBl4RitBaV1s2SzUzU2XfdelRVJRi', 2)]
-Users:
-[('I1hTkCl48uk6X6pzyeAZ49IY9BBF3XWA', 'guilherme@animoshop.com.br'), ('p8ufDuAjPNMKPNygyrVsBVhT4ZxkZtDX', 'admin@animoshop.com.br'), ('BOznstauQxla6H7RiudEd9ui6DfpE7hI', 'gerente@animoshop.com.br'), ('L4yk7PRP8tdnQOitECQxVB0i0MZZT2mo', 'supervisor@animoshop.com.br'), ('rsNTBl4RitBaV1s2SzUzU2XfdelRVJRi', 'user@animoshop.com.br'), ('YyU3Ho6pdWgWzEyjtsJQdw6dfxEwqWpE', 'financeiro@animoshop.com.br'), ('qBPA7LmT4wVfR6F9DkqmoU8hmyvDfi0J', 'test2@animoshop.com.br'), ('tvuFxgLniZ2Kyd1zw0wqYCLFq1QYFxWG', 'test@animoshop.com.br'), ('Vg0sQo8b1IxRu1gjc5PTKbfEiUCDP8qA', 'admin_test@animoshop.com.br')]

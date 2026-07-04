@@ -10,6 +10,7 @@ import {
 } from "@/hooks/use-marketplace";
 import type { MarketplaceKey, MarketplaceUploadResponse, MarketplaceSalesRecord } from "@/types/marketplace";
 import { MARKETPLACE_LABELS } from "@/types/marketplace";
+import { SmartMonthPicker } from "@/components/ui/smart-calendar";
 
 const MARKETPLACES: MarketplaceKey[] = ["shopee", "amazon", "mercado_livre", "magalu", "olist", "madeira_madeira"];
 const MONTHS = [
@@ -125,24 +126,13 @@ export default function MarketplacePage() {
             <div className="flex items-center justify-between mb-2">
                <h3 className="text-slate-900 dark:text-[#ededed] font-medium text-sm">Visão Geral de Lucratividade</h3>
                
-               <div className="flex items-center gap-2 bg-white dark:bg-[#000] border border-slate-200 dark:border-white/[0.04] rounded-lg p-0.5 shadow-sm dark:shadow-none">
-                  <select 
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                    className="bg-transparent text-slate-600 dark:text-white/50 hover:text-slate-900 dark:hover:text-[#ededed] text-xs font-medium rounded-md px-3 py-1.5 focus:outline-none cursor-pointer transition-colors appearance-none"
-                  >
-                     {MONTHS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
-                  </select>
-                  <div className="w-px h-3 bg-slate-200 dark:bg-white/10" />
-                  <select 
-                    value={selectedYear}
-                    onChange={(e) => setSelectedYear(Number(e.target.value))}
-                    className="bg-transparent text-slate-600 dark:text-white/50 hover:text-slate-900 dark:hover:text-[#ededed] text-xs font-medium rounded-md px-3 py-1.5 focus:outline-none cursor-pointer transition-colors appearance-none"
-                  >
-                     <option value={2023}>2023</option>
-                     <option value={2024}>2024</option>
-                  </select>
-               </div>
+               <SmartMonthPicker
+                  value={new Date(selectedYear, parseInt(selectedMonth) - 1, 1)}
+                  onChange={(d) => {
+                     setSelectedYear(d.getFullYear());
+                     setSelectedMonth((d.getMonth() + 1).toString());
+                  }}
+               />
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

@@ -70,3 +70,10 @@ export const formatCurrencyWithCents = (value: number) =>
 
 export const formatNumber = (value: number) =>
   new Intl.NumberFormat('pt-BR').format(value)
+
+export const formatPercent = (value: number) =>
+  new Intl.NumberFormat('pt-BR', {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1
+  }).format(value / 100) // Assuming the input is a percentage like 15.5 meaning 15.5%

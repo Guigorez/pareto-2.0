@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar"
 import { ptBR } from "date-fns/locale"
 import { DateRange } from "react-day-picker"
+import { SmartDatePicker } from "@/components/ui/smart-calendar"
 import { ProductChannelBreakdown } from "@/components/modules/sales/ProductChannelBreakdown"
 import { Fragment } from "react"
 import {
@@ -439,53 +440,17 @@ export default function SalesPage() {
                     <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest whitespace-nowrap">Top Produtos</h3>
                     
                     <div className="flex-none">
-                        <div className="flex flex-row bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-md p-0.5 items-center gap-0">
-                            {(['hoje', 'ontem', 'mes'] as const).map((f) => (
-                                <button
-                                    key={f}
-                                    onClick={() => setDateFilter(f)}
-                                    className={cn(
-                                        "px-1.5 py-1 md:px-4 md:py-1.5 rounded text-[7px] md:text-[10px] font-mono uppercase tracking-wider transition-all whitespace-nowrap",
-                                        dateFilter === f ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm font-semibold" : "text-slate-500 dark:text-white/50 hover:text-slate-800 dark:text-white/90"
-                                    )}
-                                >
-                                    {f}
-                                </button>
-                            ))}
-                            
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <button
-                                        className={cn(
-                                            "px-1.5 py-1 md:px-4 md:py-1.5 rounded text-[7px] md:text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1 md:gap-1.5 whitespace-nowrap",
-                                            dateFilter === 'data' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm font-semibold" : "text-slate-500 dark:text-white/50 hover:text-slate-800 dark:text-white/90"
-                                        )}
-                                    >
-                                        <CalendarIcon className="w-2.5 h-2.5 md:w-3 md:h-3 opacity-60" />
-                                        <span>{customRangeLabel}</span>
-                                    </button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0 rounded-xl shadow-xl border-slate-200 dark:border-white/[0.08]" align="end">
-                                    <Calendar
-                                        initialFocus
-                                        mode="range"
-                                        defaultMonth={customRange?.from || new Date()}
-                                        selected={customRange}
-                                        onSelect={(range) => {
-                                            setCustomRange(range)
-                                            if (range?.from) {
-                                                setDateFilter('data')
-                                            }
-                                        }}
-                                        numberOfMonths={2}
-                                        locale={ptBR}
-                                        captionLayout="dropdown"
-                                        startMonth={new Date(2020, 0)}
-                                        endMonth={new Date(2030, 11)}
-                                    />
-                                </PopoverContent>
-                            </Popover>
-                        </div>
+                        <SmartDatePicker 
+                            onChange={(range, preset) => {
+                                if (preset === 'Hoje') setDateFilter('hoje');
+                                else if (preset === 'Ontem') setDateFilter('ontem');
+                                else if (preset === 'Mês atual') setDateFilter('mes');
+                                else {
+                                    setDateFilter('data');
+                                    setCustomRange(range);
+                                }
+                            }} 
+                        />
                     </div>
                 </div>
                 

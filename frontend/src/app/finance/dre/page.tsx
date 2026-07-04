@@ -8,6 +8,7 @@ import { DRETable } from "./DRETable";
 import { useDRE, useDREComparative } from "@/hooks/use-dre";
 import { DREComparativeResponse, DREResponse } from "@/types/finance";
 import { cn } from "@/lib/utils";
+import { SmartMonthPicker } from "@/components/ui/smart-calendar";
 
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const CURRENT_YEAR = new Date().getFullYear();
@@ -98,68 +99,38 @@ export default function DREPage() {
                     {mode === "single" ? (
                         <>
                             {!startDateParam && (
-                                <div className="flex items-center gap-2 border border-slate-200 dark:border-white/10 px-2 py-1 rounded-lg bg-white dark:bg-white/5 shadow-sm dark:shadow-none">
-                                    <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-white/50" />
-                                    <select
-                                        value={month}
-                                        onChange={(e) => setMonth(Number(e.target.value))}
-                                        className="bg-transparent text-xs font-medium text-slate-700 dark:text-white/70 outline-none hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                                    >
-                                        {MONTHS.map((m, i) => (
-                                            <option key={i + 1} value={i + 1} className="bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-white">{m}</option>
-                                        ))}
-                                    </select>
-                                    <select
-                                        value={year}
-                                        onChange={(e) => setYear(Number(e.target.value))}
-                                        className="bg-transparent text-xs font-medium text-slate-700 dark:text-white/70 outline-none hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                                    >
-                                        {yearOptions.map((y) => (
-                                            <option key={y} value={y} className="bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-white">{y}</option>
-                                        ))}
-                                    </select>
-                                </div>
+                                <SmartMonthPicker 
+                                    value={new Date(year, month - 1, 1)}
+                                    onChange={(d) => {
+                                        setYear(d.getFullYear());
+                                        setMonth(d.getMonth() + 1);
+                                    }}
+                                />
                             )}
                         </>
                     ) : (
-                        <div className="flex items-center gap-2 border border-slate-200 dark:border-white/10 px-2 py-1 rounded-lg bg-white dark:bg-white/5 shadow-sm dark:shadow-none">
-                            <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-white/50" />
-                            <select
-                                value={monthStart}
-                                onChange={(e) => {
-                                    const v = Number(e.target.value);
-                                    setMonthStart(v);
-                                    if (v > monthEnd) setMonthEnd(v);
+                        <div className="flex items-center gap-2">
+                            <SmartMonthPicker
+                                value={new Date(year, monthStart - 1, 1)}
+                                onChange={(d) => {
+                                    const y = d.getFullYear();
+                                    const m = d.getMonth() + 1;
+                                    setYear(y);
+                                    setMonthStart(m);
+                                    if (m > monthEnd) setMonthEnd(m);
                                 }}
-                                className="bg-transparent text-xs font-medium text-slate-700 dark:text-white/70 outline-none hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                            >
-                                {MONTHS.map((m, i) => (
-                                    <option key={i + 1} value={i + 1} className="bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-white">{m}</option>
-                                ))}
-                            </select>
+                            />
                             <span className="text-slate-400 dark:text-white/30 text-xs">-</span>
-                            <select
-                                value={monthEnd}
-                                onChange={(e) => {
-                                    const v = Number(e.target.value);
-                                    setMonthEnd(v);
-                                    if (v < monthStart) setMonthStart(v);
+                            <SmartMonthPicker
+                                value={new Date(year, monthEnd - 1, 1)}
+                                onChange={(d) => {
+                                    const y = d.getFullYear();
+                                    const m = d.getMonth() + 1;
+                                    setYear(y);
+                                    setMonthEnd(m);
+                                    if (m < monthStart) setMonthStart(m);
                                 }}
-                                className="bg-transparent text-xs font-medium text-slate-700 dark:text-white/70 outline-none hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                            >
-                                {MONTHS.map((m, i) => (
-                                    <option key={i + 1} value={i + 1} className="bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-white">{m}</option>
-                                ))}
-                            </select>
-                            <select
-                                value={year}
-                                onChange={(e) => setYear(Number(e.target.value))}
-                                className="bg-transparent text-xs font-medium text-slate-700 dark:text-white/70 outline-none hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer ml-2"
-                            >
-                                {yearOptions.map((y) => (
-                                    <option key={y} value={y} className="bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-white">{y}</option>
-                                ))}
-                            </select>
+                            />
                         </div>
                     )}
                 </div>

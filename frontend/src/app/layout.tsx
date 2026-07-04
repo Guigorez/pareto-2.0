@@ -7,8 +7,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { UserProvider } from "@/context/UserContext";
 import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
-import { CommandPalette } from "@/components/CommandPalette";
-import { AssistantChatbox } from "@/components/AssistantChatbox";
+
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
 import { cn } from "@/lib/utils";
 import Script from "next/script";
@@ -85,9 +84,8 @@ export default function RootLayout({
                     <MainLayoutWrapper>
                       {children}
                     </MainLayoutWrapper>
-                    <CommandPalette />
+
                   </CommandPaletteProvider>
-                  <AssistantChatbox />
                   <Toaster />
                 </UserProvider>
               </SidebarProvider>

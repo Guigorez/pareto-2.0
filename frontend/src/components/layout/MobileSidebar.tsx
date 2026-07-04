@@ -56,7 +56,23 @@ import {
   LogOut,
   Lock,
   Sun,
-  Moon
+  Moon,
+  ShoppingBag,
+  Telescope,
+  Rocket,
+  Network,
+  Truck,
+  PieChart,
+  ScrollText,
+  Store,
+  TrendingUp,
+  LineChart,
+  Calculator,
+  Compass,
+  Ship,
+  ArrowRightLeft,
+  Presentation,
+  Warehouse
 } from "lucide-react";
 
 const baseNavGroups = [
@@ -70,36 +86,37 @@ const baseNavGroups = [
   {
     category: "Vendas",
     items: [
-      { label: "Vendas", href: "/sales", icon: BarChart2, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
-      { label: "Painel de Produto", href: "/sales/product-panel", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_SALES_PRODUCT_PANEL },
-      { label: "Luneta", href: "/sales/goals", icon: Target, permission: PERMISSIONS.PAGE_SALES_GOALS },
-      { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
-      { label: "Estoque", href: "/sales/inventory", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
-      { label: "S&OP Mestre", href: "/sales/sop", icon: Target, permission: PERMISSIONS.PAGE_SALES_SOP },
+      { label: "Vendas", href: "/sales", icon: TrendingUp, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
+      { label: "Painel de Produto", href: "/sales/product-panel", icon: LineChart, permission: PERMISSIONS.PAGE_SALES_PRODUCT_PANEL },
+      { label: "Luneta", href: "/sales/goals", icon: Telescope, permission: PERMISSIONS.PAGE_SALES_GOALS },
+      { label: "Viabilidade de Margem", href: "/sales/quick-goal", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
+      { label: "Inventário", href: "/sales/inventory", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
+      { label: "Planejamento", href: "/sales/sop", icon: Compass, permission: PERMISSIONS.PAGE_SALES_SOP },
     ],
   },
   {
     category: "Marketing",
     items: [
-      { label: "Anúncios (ADS)", href: "/sales/ads", icon: Megaphone, permission: PERMISSIONS.PAGE_MARKETING_ADS },
+      { label: "Dashboard", href: "/marketing", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD },
+      { label: "Central de Ads", href: "/marketing/ads", icon: Megaphone, permission: PERMISSIONS.PAGE_MARKETING_ADS },
     ],
   },
   {
     category: "Compras",
     items: [
-      { label: "Importação", href: "/purchases", icon: ShoppingCart, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
-      { label: "Pesquisa Rápida", href: "/purchases/quick-purchase", icon: Zap, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
+      { label: "Importação", href: "/purchases", icon: Ship, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
+      { label: "Pesquisa de importação", href: "/purchases/quick-purchase", icon: Search, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
     ],
   },
   {
     category: "Financeiro & Gestão",
     items: [
-      { label: "Dashboard", href: "/finance", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
-      { label: "Lançamentos", href: "/finance/postings", icon: PlusCircle, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
-      { label: "DRE (P&L)", href: "/finance/dre", icon: FileText, permission: PERMISSIONS.PAGE_FINANCE_DRE },
-      { label: "Reunião mensal", href: "/reuniao", icon: Users, permission: PERMISSIONS.PAGE_FINANCE_MEETING },
-      { label: "Marketplaces", href: "/finance/marketplace", icon: Globe, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
-      { label: "Extrato LisaLog", href: "/finance/lisalog", icon: List, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
+      { label: "Finanças", href: "/finance", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
+      { label: "Lançamentos", href: "/finance/postings", icon: ArrowRightLeft, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
+      { label: "Reunião Mensal", href: "/finance/dre", icon: TrendingUp, permission: PERMISSIONS.PAGE_FINANCE_DRE },
+      { label: "Dashboard DRE", href: "/reuniao", icon: Presentation, permission: PERMISSIONS.PAGE_FINANCE_MEETING },
+      { label: "Marketplaces", href: "/finance/marketplace", icon: Store, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
+      { label: "Logística", href: "/finance/lisalog", icon: Warehouse, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
     ],
   },
   {
@@ -128,7 +145,8 @@ const BETA_ALLOWED_ROUTES = [
   "/tasks",
   "/settings",
   "/help",
-  "/sales/ads",
+  "/marketing",
+  "/marketing/ads",
   "/sales/products",
   "/purchases",
   "/purchases/quick-purchase",
@@ -172,8 +190,13 @@ export function MobileSidebar() {
     if (href === "/home") return pathname === "/" || pathname === "/home";
     
     if (href === "/sales") {
-      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/ads", "/sales/inventory", "/sales/sop", "/sales/product-panel"];
+      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/inventory", "/sales/sop", "/sales/product-panel"];
       return pathname === "/sales" || (pathname.startsWith("/sales") && !salesSiblings.some(s => pathname.startsWith(s)));
+    }
+    
+    if (href === "/marketing") {
+      const marketingSiblings = ["/marketing/ads"];
+      return pathname === "/marketing" || (pathname.startsWith("/marketing") && !marketingSiblings.some(s => pathname.startsWith(s)));
     }
     
     if (href === "/purchases") {
@@ -293,7 +316,7 @@ export function MobileSidebar() {
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
-                          "group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-all duration-200 border",
+                          "group flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-all duration-200 border",
                           active
                             ? "bg-slate-100 text-slate-900 border-slate-200/50"
                             : "text-slate-500 hover:text-slate-900 hover:bg-slate-50/50 border-transparent"

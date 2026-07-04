@@ -544,6 +544,8 @@ export function useDeleteAdsGroup() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['ads-groups'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-daily-grid'] })
         },
     })
 }

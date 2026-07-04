@@ -16,11 +16,14 @@ const breadcrumbConfig = [
     { match: (pathname: string) => pathname.startsWith("/tasks"), section: "Tarefas", page: "Workspace" },
     { match: (pathname: string) => pathname.startsWith("/settings"), section: "Configuracoes", page: "Gestao do sistema" },
     { match: (pathname: string) => pathname.startsWith("/purchases"), section: "Compras", page: "Importacao" },
+    { match: (pathname: string) => pathname.startsWith("/marketing"), section: "Marketing", page: "Ads" },
 ]
 
 const titleOverrides: Record<string, string> = {
     "/sales": "Painel comercial",
-    "/sales/ads": "ADS",
+    "/sales/products": "PRODUTOS",
+    "/marketing": "DASHBOARD",
+    "/marketing/ads": "ADS",
     "/sales/competition": "Competicao",
     "/sales/forecast": "Previsao de demanda",
     "/sales/goals": "Metas",
@@ -62,7 +65,7 @@ export function Header() {
     return (
         <header
             className={cn(
-                "fixed top-0 right-0 z-30 flex h-14 items-center justify-between bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md px-6 transition-all duration-300 left-4",
+                "fixed top-0 right-0 z-30 flex h-14 items-center justify-between border-b border-slate-100 dark:border-white/[0.04] bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md px-6 transition-all duration-300 left-4 md:hidden",
                 isCollapsed ? "md:left-20" : "md:left-[228px]"
             )}
         >

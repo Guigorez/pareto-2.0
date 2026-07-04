@@ -12,6 +12,8 @@ import type {
   LisaLogUnitRatesResponse,
 } from "@/types/lisalog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SmartSingleDatePicker, SmartMonthPicker } from "@/components/ui/smart-calendar";
+import { format } from "date-fns";
 
 const CLASS_LABEL: Record<LisaClass, string> = {
   fixed: "Lisa Fixo",
@@ -234,24 +236,21 @@ export default function LisaLogPage() {
 
           <div className="flex items-center gap-2">
             <label className="text-sm text-slate-600">Vencimento lancamento</label>
-            <input
-              type="date"
-              value={dueDate}
-              onChange={(e) => {
-                const next = e.target.value;
+            <SmartSingleDatePicker 
+              value={dueDate ? new Date(dueDate + "T00:00:00") : undefined}
+              onChange={(d) => {
+                if (!d) return;
+                const next = format(d, "yyyy-MM-dd");
                 setDueDate(next);
                 setCompetenceDate(defaultCompetenceFromDue(next));
               }}
-              className="h-10 rounded-lg border border-slate-300 px-3 text-sm"
             />
           </div>
           <div className="flex items-center gap-2">
             <label className="text-sm text-slate-600">Competencia DRE</label>
-            <input
-              type="month"
-              value={competenceDate}
-              onChange={(e) => setCompetenceDate(e.target.value)}
-              className="h-10 rounded-lg border border-slate-300 px-3 text-sm"
+            <SmartMonthPicker
+              value={competenceDate ? new Date(competenceDate + "-01T00:00:00") : undefined}
+              onChange={(d) => setCompetenceDate(format(d, "yyyy-MM"))}
             />
           </div>
 

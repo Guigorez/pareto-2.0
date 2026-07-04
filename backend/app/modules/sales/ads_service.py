@@ -712,17 +712,34 @@ class AdsService:
             clean_sku = record.product_sku.strip()
             effective_group_id = record.ads_group_id or sku_to_group_id.get(clean_sku)
             row_marketplace = AdsService._normalize_marketplace(record.marketplace) or AdsService._normalize_marketplace(record.channel) or "GLOBAL"
-            row_key = f"sku:{clean_sku}:{row_marketplace}"
+            ads_cat = getattr(record, 'ads_category', 'DIARIO')
+            
+            # For CAMPANHA, the group represents the entire campaign, not a single listing.
+            # We want each product to appear separately, so we group by SKU.
+            if effective_group_id and ads_cat != "CAMPANHA":
+                row_key = f"group:{effective_group_id}:{row_marketplace}"
+            else:
+                row_key = f"sku:{clean_sku}:{row_marketplace}"
+                
             if row_key not in grouped:
                 row_context = group_context.get(effective_group_id) if effective_group_id else None
-                member_skus = [clean_sku]
+                
+                if row_context and ads_cat != "CAMPANHA":
+                    # ensure we are working with list of strings
+                    ctx_skus = row_context.get("member_skus")
+                    member_skus = list(ctx_skus) if isinstance(ctx_skus, list) else [clean_sku]
+                    primary_sku = row_context.get("primary_sku") or clean_sku
+                else:
+                    member_skus = [clean_sku]
+                    primary_sku = clean_sku
+                    
                 grouped[row_key] = {
                     "ads_group_id": effective_group_id,
                     "group_code": row_context.get("code") if row_context else None,
-                    "product_sku": clean_sku,
+                    "product_sku": primary_sku,
                     "product_name": str((row_context.get("name") if row_context else "") or ""),
                     "marketplace": row_marketplace,
-                    "ads_category": getattr(record, 'ads_category', 'DIARIO'),
+                    "ads_category": ads_cat,
                     "member_skus": member_skus,
                     "records": [],
                 }
@@ -892,12 +909,19 @@ class AdsService:
 
             weekly_acos = (total_spent / total_ads_revenue * 100) if total_ads_revenue > 0 else None
             weekly_tacos = (total_spent / total_revenue * 100) if total_revenue > 0 else None
+            
+            ads_category = row.get("ads_category", "DIARIO")
+            if ads_category == "CAMPANHA":
+                final_product_name = str(name_map.get(primary_sku) or primary_sku)
+            else:
+                final_product_name = str(row["product_name"] or name_map.get(primary_sku) or primary_sku)
+
             results.append(AdSpendWeeklyGrid(
                 ads_group_id=row["ads_group_id"],
                 group_code=row["group_code"],
                 member_skus=member_skus,
                 product_sku=primary_sku,
-                product_name=str(row["product_name"] or name_map.get(primary_sku) or primary_sku),
+                product_name=final_product_name,
                 channel=row_marketplace,
                 marketplace=row_marketplace,
                 ads_category=row.get("ads_category", "DIARIO"),

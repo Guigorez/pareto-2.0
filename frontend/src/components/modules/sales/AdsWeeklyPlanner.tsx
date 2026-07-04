@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { useProductProfileCatalog } from '@/hooks/use-product-profile'
 import { DailyInputCell } from '@/components/modules/sales/DailyInputCell'
 import { ProductRow } from '@/components/modules/sales/ProductRow'
@@ -33,6 +34,8 @@ export function AdsWeeklyPlanner() {
   const [budgetTypeOpen, setBudgetTypeOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const budgetTypeRef = useRef<HTMLDivElement>(null)
+
+  const [alertState, setAlertState] = useState<{ open: boolean; title: string; message: string; onConfirm: () => void | Promise<void> }>({ open: false, title: '', message: '', onConfirm: () => {} })
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -110,7 +113,7 @@ export function AdsWeeklyPlanner() {
         return
       }
       const catalogItem = catalogMap.get(row.product_sku)
-      const productName = catalogItem ? catalogItem.erp_name : (row.product_name || row.product_sku)
+      const productName = row.product_name || (catalogItem ? catalogItem.erp_name : row.product_sku)
       map.set(key, { id: key, product_name: productName, product_sku: row.product_sku, member_skus: [...(row.member_skus ?? [])], weekly_budget: row.weekly_budget, weekly_spent: row.weekly_spent, total_orders_with_ads: row.total_orders_with_ads, total_orders: row.total_orders, marketplaces: [row], _adsRevenue: adsRevenue, _totalRevenue: totalRevenue })
     })
     
@@ -199,33 +202,45 @@ export function AdsWeeklyPlanner() {
   }), [])
 
   const handleDeleteGroup = async (groupId: number, name: string) => {
-    if (!confirm(`Deseja excluir a campanha "${name}"? Todos os produtos e metas de planejamento desta campanha serão removidos.`)) return
-    try {
-      await deleteGroupMutation.mutateAsync(groupId)
-      toast.success('Campanha excluída com sucesso!')
-      if (activeTab === String(groupId)) {
-        setActiveTab('DIARIO')
+    setAlertState({
+      open: true,
+      title: 'Excluir Campanha',
+      message: `Deseja excluir a campanha "${name}"? Todos os produtos e metas de planejamento desta campanha serão removidos.`,
+      onConfirm: async () => {
+        try {
+          await deleteGroupMutation.mutateAsync(groupId)
+          toast.success('Campanha excluída com sucesso!')
+          if (activeTab === String(groupId)) {
+            setActiveTab('DIARIO')
+          }
+        } catch (e) {
+          toast.error('Erro ao excluir campanha')
+        }
       }
-    } catch (e) {
-      toast.error('Erro ao excluir campanha')
-    }
+    })
   }
 
   const handleProductGroupDelete = useCallback(async (group: GroupedProductRow) => {
-    if (!confirm(`Deseja excluir todo o planejamento da semana de todos os marketplaces para "${group.product_name || group.product_sku}"?`)) return
-    try {
-      for (const m of group.marketplaces) {
-        await deleteWeeklyMutation.mutateAsync({
-          ads_group_id: m.ads_group_id ?? null,
-          product_sku: m.product_sku.trim(),
-          channel: m.marketplace ?? m.channel,
-          week_start_date: weekStartStr
-        })
+    setAlertState({
+      open: true,
+      title: 'Remover Produto',
+      message: `Deseja excluir todo o planejamento da semana de todos os marketplaces para "${group.product_name || group.product_sku}"?`,
+      onConfirm: async () => {
+        try {
+          for (const m of group.marketplaces) {
+            await deleteWeeklyMutation.mutateAsync({
+              ads_group_id: m.ads_group_id ?? null,
+              product_sku: m.product_sku.trim(),
+              channel: m.marketplace ?? m.channel,
+              week_start_date: weekStartStr
+            })
+          }
+          toast.success('Planejamento do produto removido em todos os marketplaces')
+        } catch {
+          toast.error('Erro ao excluir planejamento do produto')
+        }
       }
-      toast.success('Planejamento do produto removido em todos os marketplaces')
-    } catch {
-      toast.error('Erro ao excluir planejamento do produto')
-    }
+    })
   }, [deleteWeeklyMutation, weekStartStr])
 
   const saveDailyField = useCallback(async (
@@ -370,8 +385,35 @@ export function AdsWeeklyPlanner() {
   }
 
   const handleEditPlan = useCallback((row: AdSpendWeeklyGrid) => { setNewPlan({ product_sku: row.product_sku, ads_group_id: row.ads_group_id ?? null, channel: row.marketplace ?? row.channel, marketplace: row.marketplace ?? row.channel, week_start_date: weekStartStr, weekly_budget: row.weekly_budget, orders_with_ads: 0, total_orders: 0 }); setIsAdding(true); setIsEditing(true) }, [weekStartStr])
-  const handleSingleDelete = useCallback(async (row: AdSpendWeeklyGrid) => { if (!confirm(`Deseja excluir todo o planejamento da semana para ${(row.product_name || row.group_code || row.product_sku)} - ${formatMarketplaceLabel(row.marketplace ?? row.channel)}?`)) return; await deleteWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, week_start_date: weekStartStr }); toast.success('Planejamento removido') }, [deleteWeeklyMutation, weekStartStr])
-  const handleBatchDelete = async () => { if (selectedForDelete.size === 0) return toast.error('Selecione pelo menos um marketplace para excluir'); if (!confirm(`Deseja excluir o planejamento de ${selectedForDelete.size} marketplace(s)?`)) return; for (const rowId of selectedForDelete) { const row = filteredGrid.find((item) => getRowId(item) === rowId); if (!row) continue; await deleteWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, week_start_date: weekStartStr }) } toast.success(`${selectedForDelete.size} planejamento(s) removido(s)`); setSelectedForDelete(new Set()); setIsDeleting(false) }
+  const handleSingleDelete = useCallback(async (row: AdSpendWeeklyGrid) => { 
+    setAlertState({
+      open: true,
+      title: 'Remover Planejamento',
+      message: `Deseja excluir todo o planejamento da semana para ${(row.product_name || row.group_code || row.product_sku)} - ${formatMarketplaceLabel(row.marketplace ?? row.channel)}?`,
+      onConfirm: async () => {
+        await deleteWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, week_start_date: weekStartStr }); 
+        toast.success('Planejamento removido')
+      }
+    })
+  }, [deleteWeeklyMutation, weekStartStr])
+  const handleBatchDelete = async () => { 
+    if (selectedForDelete.size === 0) return toast.error('Selecione pelo menos um marketplace para excluir'); 
+    setAlertState({
+      open: true,
+      title: 'Exclusão em Lote',
+      message: `Deseja excluir o planejamento de ${selectedForDelete.size} marketplace(s)?`,
+      onConfirm: async () => {
+        for (const rowId of selectedForDelete) { 
+          const row = filteredGrid.find((item) => getRowId(item) === rowId); 
+          if (!row) continue; 
+          await deleteWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, week_start_date: weekStartStr }) 
+        } 
+        toast.success(`${selectedForDelete.size} planejamento(s) removido(s)`); 
+        setSelectedForDelete(new Set()); 
+        setIsDeleting(false) 
+      }
+    })
+  }
   const handleBatchSaveBudgets = async () => { const changed = Object.keys(localWeeklyBudgets); if (changed.length === 0) { setIsEditingMode(false); return } for (const rowId of changed) { const row = filteredGrid.find((item) => getRowId(item) === rowId); if (!row) continue; await upsertWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, marketplace: row.marketplace ?? row.channel, week_start_date: weekStartStr, weekly_budget: localWeeklyBudgets[rowId], orders_with_ads: 0, total_orders: 0 }) } toast.success('Orcamentos atualizados'); setLocalWeeklyBudgets({}); setIsEditingMode(false) }
   const handleExportExcel = async () => {
     const activeData = filteredGrid.filter(row => {
@@ -1197,6 +1239,24 @@ export function AdsWeeklyPlanner() {
           <p className="mt-1 max-w-sm text-sm">Adicione um novo planejamento para que os produtos apareçam na mesa principal da semana.</p>
         </div>
       )}
+
+      <AlertDialog open={alertState.open} onOpenChange={(open) => setAlertState(prev => ({ ...prev, open }))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{alertState.title}</AlertDialogTitle>
+            <AlertDialogDescription>{alertState.message}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              alertState.onConfirm()
+              setAlertState(prev => ({ ...prev, open: false }))
+            }}>
+              Confirmar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   </div>
 }

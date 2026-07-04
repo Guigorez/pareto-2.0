@@ -19,6 +19,17 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
     const close = useCallback(() => setIsOpen(false), [])
     const toggle = useCallback(() => setIsOpen((prev) => !prev), [])
 
+    React.useEffect(() => {
+        const down = (e: KeyboardEvent) => {
+            if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                toggle()
+            }
+        }
+        document.addEventListener("keydown", down)
+        return () => document.removeEventListener("keydown", down)
+    }, [toggle])
+
     return (
         <CommandPaletteContext.Provider value={{ isOpen, open, close, toggle, setOpen: setIsOpen }}>
             {children}

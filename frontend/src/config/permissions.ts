@@ -9,6 +9,7 @@ export const PERMISSIONS = {
   PAGE_SALES_INVENTORY: 'Vendas / Estoque',
   PAGE_SALES_SOP: 'Vendas / S&OP Mestre',
 
+  PAGE_MARKETING_DASHBOARD: 'Marketing / Dashboard',
   PAGE_MARKETING_ADS: 'Marketing / Anúncios (ADS)',
 
   PAGE_PURCHASES_IMPORT: 'Compras / Importação',

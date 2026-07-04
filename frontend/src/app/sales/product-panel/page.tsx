@@ -7,25 +7,17 @@ import { useInventory } from "@/hooks/use-inventory";
 import { Button } from "@/components/ui/button";
 import { TerminalProductPanel } from "@/components/modules/sales/product-panel/TerminalProductPanel";
 import { subDays, startOfToday, endOfToday } from "date-fns";
-
-type Period = "hoje" | "7d" | "30d" | "90d";
-
-function getDatesFromPeriod(period: Period) {
-  const end = endOfToday();
-  let start = startOfToday();
-  
-  if (period === "7d") start = subDays(start, 7);
-  if (period === "30d") start = subDays(start, 30);
-  if (period === "90d") start = subDays(start, 90);
-  
-  return { startDate: start, endDate: end };
-}
+import { SmartDatePicker } from "@/components/ui/smart-calendar";
+import { DateRange } from "react-day-picker";
 
 export default function ProductPanelPage() {
   const router = useRouter();
   const { data: inventoryItems, isLoading } = useInventory(500);
   const [selectedSku, setSelectedSku] = useState<string>("ALL");
-  const [period, setPeriod] = useState<Period>("30d");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => ({
+    from: subDays(startOfToday(), 30),
+    to: endOfToday()
+  }));
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -63,7 +55,8 @@ export default function ProductPanelPage() {
     return products[0];
   }, [products, selectedSku]);
 
-  const { startDate, endDate } = useMemo(() => getDatesFromPeriod(period), [period]);
+  const startDate = dateRange?.from || startOfToday();
+  const endDate = dateRange?.to || endOfToday();
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -157,21 +150,13 @@ export default function ProductPanelPage() {
             )}
           </div>
 
-          {/* Period Selector */}
-          <div className="flex items-center h-10 rounded-xl bg-slate-100 border border-slate-200 p-1 gap-1 shrink-0">
-            {(["hoje", "7d", "30d", "90d"] as const).map((p) => (
-              <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`h-8 px-5 rounded-lg text-[11px] font-semibold uppercase tracking-wide transition-all duration-200 ${
-                  period === p
-                    ? "bg-white text-slate-900 shadow-sm border border-slate-200/50"
-                    : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
+          {/* Date Picker */}
+          <div className="flex-none flex items-center shrink-0">
+            <SmartDatePicker 
+              value={dateRange} 
+              onChange={(range) => setDateRange(range)} 
+              defaultPreset="Último mês" 
+            />
           </div>
       </div>
 

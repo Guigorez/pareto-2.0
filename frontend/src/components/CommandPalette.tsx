@@ -29,13 +29,7 @@ import {
     CommandShortcut,
 } from "@/components/ui/command"
 
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription
-} from "@/components/ui/dialog"
+
 
 import axios from "axios"
 import { useCommandPalette } from "@/providers/CommandPaletteProvider"
@@ -83,6 +77,7 @@ export function CommandPalette() {
     const [results, setResults] = React.useState<SearchResult[]>([])
     const [loading, setLoading] = React.useState(false)
     const [recentPages, setRecentPages] = React.useState<string[]>([])
+    const paletteRef = React.useRef<HTMLDivElement>(null)
 
     const router = useRouter()
 
@@ -96,16 +91,38 @@ export function CommandPalette() {
         }
     }, [])
 
+    // Clear query when closing
     React.useEffect(() => {
-        const down = (e: KeyboardEvent) => {
-            if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        if (!isOpen) {
+            setQuery("")
+            setResults([])
+        }
+    }, [isOpen])
+
+    // ESC to close
+    React.useEffect(() => {
+        if (!isOpen) return
+        const handleEsc = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
                 e.preventDefault()
-                toggle()
+                setOpen(false)
             }
         }
-        document.addEventListener("keydown", down)
-        return () => document.removeEventListener("keydown", down)
-    }, [toggle])
+        document.addEventListener("keydown", handleEsc)
+        return () => document.removeEventListener("keydown", handleEsc)
+    }, [isOpen, setOpen])
+
+    // Click outside to close
+    React.useEffect(() => {
+        if (!isOpen) return
+        const handleClickOutside = (e: MouseEvent) => {
+            if (paletteRef.current && !paletteRef.current.contains(e.target as Node)) {
+                setOpen(false)
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside)
+        return () => document.removeEventListener("mousedown", handleClickOutside)
+    }, [isOpen, setOpen])
 
     React.useEffect(() => {
         if (!query || query.length < 2) {
@@ -172,27 +189,28 @@ export function CommandPalette() {
     }
 
     return (
-        <Dialog open={isOpen} onOpenChange={setOpen}>
-            <DialogHeader className="sr-only">
-                <DialogTitle>Busca Universal</DialogTitle>
-                <DialogDescription>Pesquise por operações, contêineres e tarefas</DialogDescription>
-            </DialogHeader>
-            <DialogContent
-                className="overflow-hidden p-0 max-w-2xl bg-white/98 dark:bg-slate-900 shadow-2xl border-slate-200 dark:border-slate-800 sm:rounded-xl ring-1 ring-black/5"
-                showCloseButton={false}
-            >
+        <div ref={paletteRef} className="flex flex-col h-full overflow-hidden">
                 <Command
                     shouldFilter={false}
                     className="[&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.1em] [&_[cmdk-group-heading]]:text-slate-400 [&_[cmdk-group-heading]]:mb-2"
                 >
-                    <CommandInput
-                        placeholder="Pesquise páginas, estoques, importações ou tarefas..."
-                        value={query}
-                        onValueChange={setQuery}
-                        className="h-14 text-base placeholder:text-slate-400 font-medium text-slate-800 dark:text-slate-100 border-none"
-                    />
+                    <div className="relative border-b border-slate-100 dark:border-white/[0.04]">
+                        <CommandInput
+                            placeholder="Pesquisar..."
+                            value={query}
+                            onValueChange={setQuery}
+                            autoFocus
+                            className="h-12 text-sm placeholder:text-slate-400 font-medium text-slate-800 dark:text-slate-100 border-none pr-12"
+                        />
+                        <button
+                            onClick={() => setOpen(false)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 flex h-5 items-center justify-center rounded border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-white/[0.04] px-1.5 text-[9px] font-mono font-bold text-slate-400 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors"
+                        >
+                            ESC
+                        </button>
+                    </div>
 
-                    <CommandList className="max-h-[450px] overflow-y-auto p-2">
+                    <CommandList className="flex-1 overflow-y-auto p-2">
                         {query.length > 0 && results.length === 0 && filteredPages.length === 0 && (
                             <CommandEmpty className="py-10 text-center">
                                 {loading ? (
@@ -476,25 +494,17 @@ export function CommandPalette() {
                         )}
                     </CommandList>
 
-                    <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-                        <div className="flex items-center gap-4">
-                            <div className="flex items-center gap-1.5">
-                                <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-slate-800 border rounded shadow-sm text-slate-500">↵</kbd>
-                                <span className="text-[10px] uppercase font-bold tracking-tight text-slate-400">Selecionar</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                                <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-slate-800 border rounded shadow-sm text-slate-500">↑↓</kbd>
-                                <span className="text-[10px] uppercase font-bold tracking-tight text-slate-400">Navegar</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                                <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-slate-800 border rounded shadow-sm text-slate-500">ESC</kbd>
-                                <span className="text-[10px] uppercase font-bold tracking-tight text-slate-400">Fechar</span>
+                    <div className="flex items-center justify-between px-3 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                        <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-1">
+                                <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-white dark:bg-slate-800 border rounded shadow-sm text-slate-500">↵</kbd>
+                                <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-white dark:bg-slate-800 border rounded shadow-sm text-slate-500">↑↓</kbd>
+                                <kbd className="px-1 py-0.5 text-[9px] font-mono font-bold bg-white dark:bg-slate-800 border rounded shadow-sm text-slate-500">ESC</kbd>
                             </div>
                         </div>
-                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Pareto Intelligence</span>
+                        <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Pareto</span>
                     </div>
                 </Command>
-            </DialogContent>
-        </Dialog>
+        </div>
     )
 }

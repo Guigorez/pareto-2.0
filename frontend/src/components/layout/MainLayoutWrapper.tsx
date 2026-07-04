@@ -45,8 +45,9 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     const isPurchases = pathname.startsWith('/purchases');
     const isSales = pathname === '/sales';
     const isForecast = pathname.startsWith('/sales/forecast');
+    const isAds = pathname === '/sales/ads' || pathname === '/marketing/ads';
     
-    const hasSecondaryHeader = isPurchases || isSales || isForecast;
+    const hasSecondaryHeader = isPurchases || isSales || isForecast || isAds;
 
     return (
         <div className="flex min-h-screen bg-background w-full max-w-[100vw] overflow-x-hidden">
@@ -65,7 +66,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
             <div className={cn(
                 "flex-1 flex flex-col transition-all duration-300 min-h-screen min-w-0",
                 isCollapsed ? "md:ml-20" : "md:ml-[228px]",
-                hasSecondaryHeader ? "pt-[72px] md:pt-[104px]" : "pt-14"
+                hasSecondaryHeader ? "pt-[100px] md:pt-[44px]" : "pt-14 md:pt-0"
             )}>
                 <Header />
 

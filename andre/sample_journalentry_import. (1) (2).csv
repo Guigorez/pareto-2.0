@@ -1,9 +1,0 @@
-*JournalNo,*JournalDate,*AccountName,*Debits,*Credits,Description,Name,Currency,Location,Class
-1,1/3/2025,BOFA - 4425,160,,Zelle payment to LMPC INVESTMENT LLC Conf# o2jo87psu ,LMPC INVESTMENT LLC,,,
-1,1/3/2025,Services Income,,160,Zelle payment to LMPC INVESTMENT LLC Conf# o2jo87psu ,LMPC INVESTMENT LLC,,,
-2,1/24/2025,BOFA - 4425,1200,,BKOFAMERICA MOBILE 01/24 3741693943 DEPOSIT *MOBILE FL ,,,,
-2,1/24/2025,Services Income,,1200,BKOFAMERICA MOBILE 01/24 3741693943 DEPOSIT *MOBILE FL ,,,,
-,,,,,,,,,
-All data is for sample purposes only,,,,,,,,,
-* denotes a mandatory column,,,,,,,,,
-"Multi-Currency (available for Essentials, Plus, Advanced), Location and Class (available for Plus and Advanced), is only available if turned on in Accounting Setting -> Advanced ",,,,,,,,,

@@ -94,6 +94,10 @@ class AdsUploadService:
         if not header_row:
             raise HTTPException(status_code=400, detail="Cabeçalho da tabela não encontrado no CSV.")
         
+        # Detect CSV type: Campaign has "Nome do Produto" but NOT "Nome do Anúncio"
+        normalized_header = {AdsUploadService._normalize_label(col) for col in header_row if col.strip()}
+        is_campaign = "nome do produto" in normalized_header and "nome do anuncio" not in normalized_header
+        
         # Read the actual data rows
         for row in reader:
             if not row:
@@ -131,7 +135,6 @@ class AdsUploadService:
         skus = list(shopee_to_sku.values())
         sku_to_group = {}
         if skus:
-            # Prefer primary group, but any group will do
             items = session.query(AdsProductGroupItem).filter(
                 AdsProductGroupItem.company_id == company_id,
                 AdsProductGroupItem.product_sku.in_(skus)
@@ -150,7 +153,6 @@ class AdsUploadService:
         for g in groups:
             if g.shopee_product_id and g.shopee_product_id.strip():
                 shopee_to_group_legacy[g.shopee_product_id.strip()] = g.id
-        print("DEBUG shopee_to_group_legacy:", shopee_to_group_legacy)
 
         legacy_group_ids = list(shopee_to_group_legacy.values())
         legacy_group_to_sku = {}
@@ -162,6 +164,47 @@ class AdsUploadService:
                 if item.group_id not in legacy_group_to_sku or item.is_primary:
                     legacy_group_to_sku[item.group_id] = item.product_sku
 
+        # 3. Campaign mode: create/reuse a single group for ALL products in the campaign
+        campaign_group_id = None
+        campaign_group_items_cache = set()  # SKUs already added to the campaign group
+        if is_campaign:
+            # Extract campaign name from the totals row (ID = "-")
+            campaign_name = "Campanha Shopee"
+            for data in rows_data:
+                row_id = data.get("ID do produto", "").strip()
+                if row_id == "-" or not row_id:
+                    candidate = data.get("Nome do Produto", "").strip()
+                    if candidate:
+                        campaign_name = candidate
+                    break
+            
+            # Find or create the campaign group by name
+            campaign_code = f"CAMP-{campaign_name[:30].strip()}"
+            existing_group = session.query(AdsProductGroup).filter(
+                AdsProductGroup.company_id == company_id,
+                AdsProductGroup.code == campaign_code,
+                AdsProductGroup.channel == "SHOPEE"
+            ).first()
+            
+            if existing_group:
+                campaign_group_id = existing_group.id
+                existing_items = session.query(AdsProductGroupItem).filter(
+                    AdsProductGroupItem.group_id == campaign_group_id
+                ).all()
+                campaign_group_items_cache = {item.product_sku.strip() for item in existing_items}
+            else:
+                new_campaign_group = AdsProductGroup(
+                    company_id=company_id,
+                    code=campaign_code,
+                    name=campaign_name,
+                    channel="SHOPEE",
+                    marketplace="SHOPEE",
+                    status="active"
+                )
+                session.add(new_campaign_group)
+                session.flush()
+                campaign_group_id = new_campaign_group.id
+
         ad_spends = []
         unmapped_products = []
         inserted_count = 0
@@ -170,10 +213,12 @@ class AdsUploadService:
             shopee_id = data.get("ID do produto", "").strip()
             if not shopee_id or shopee_id == "-":
                 continue
-                
-            status_val = data.get("Status", "").strip().lower()
-            if status_val and status_val != "em andamento":
-                continue
+            
+            # Campaign CSVs don't have a Status column, so skip this check for campaigns
+            if not is_campaign:
+                status_val = data.get("Status", "").strip().lower()
+                if status_val and status_val != "em andamento":
+                    continue
                 
             despesas_str = data.get("Despesas", "0").replace(",", ".")
             impressoes_str = data.get("Impressões", "0")
@@ -186,10 +231,8 @@ class AdsUploadService:
                 s = str(val).strip().replace("R$", "").replace("%", "").strip()
                 if "." in s and "," in s:
                     if s.rfind(",") > s.rfind("."):
-                        # comma is decimal: 1.234,56
                         s = s.replace(".", "").replace(",", ".")
                     else:
-                        # dot is decimal: 1,234.56
                         s = s.replace(",", "")
                 elif "," in s:
                     parts = s.split(",")
@@ -212,11 +255,11 @@ class AdsUploadService:
 
             try:
                 despesas = safe_float(despesas_str)
-                receita = 0.0  # Not extracted anymore
+                receita = 0.0
                 impressoes = safe_int(impressoes_str)
                 cliques = safe_int(cliques_str)
                 itens_vendidos = safe_int(itens_vendidos_str)
-                conversoes = itens_vendidos  # Map items sold to orders directly
+                conversoes = itens_vendidos
                 add_to_cart = safe_int(add_to_cart_str)
             except ValueError:
                 continue
@@ -230,48 +273,63 @@ class AdsUploadService:
             # Try new mapping (ProductProfile -> AdsProductGroupItem)
             if shopee_id in shopee_to_sku:
                 product_sku = shopee_to_sku[shopee_id]
-                group_id = sku_to_group.get(product_sku)
                 
-                # Se o SKU estiver cadastrado no sistema (ProductProfile), mas NÃO estiver na mesa de ads
-                # (ou seja, não tem grupo), vamos criar automaticamente o grupo e o vínculo!
-                if not group_id:
-                    from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
-                    
-                    group_name = data.get("Nome do Anúncio") or data.get("Nome do Produto") or f"Shopee ID {shopee_id}"
-                    if len(group_name) > 100: group_name = group_name[:97] + "..."
-                    
-                    new_group = AdsProductGroup(
-                        company_id=company_id,
-                        code=f"SHP-{shopee_id}",
-                        name=group_name,
-                        channel="SHOPEE",
-                        marketplace="SHOPEE",
-                        shopee_product_id=shopee_id,
-                        status="active"
-                    )
-                    session.add(new_group)
-                    session.flush() # Pega o ID sem commitar a transação inteira ainda
-                    
-                    new_item = AdsProductGroupItem(
-                        company_id=company_id,
-                        group_id=new_group.id,
-                        product_sku=product_sku,
-                        is_primary=True,
-                        allocation_weight=1.0
-                    )
-                    session.add(new_item)
-                    session.flush()
-                    
-                    group_id = new_group.id
-                    sku_to_group[product_sku] = group_id # Cacheia para não criar duplo se houver outra linha pro mesmo SKU
+                if is_campaign:
+                    # Campaign: all products belong to the single campaign group
+                    group_id = campaign_group_id
+                    # Add SKU to campaign group if not already there
+                    if product_sku not in campaign_group_items_cache:
+                        new_item = AdsProductGroupItem(
+                            company_id=company_id,
+                            group_id=campaign_group_id,
+                            product_sku=product_sku,
+                            is_primary=False,
+                            allocation_weight=1.0
+                        )
+                        session.add(new_item)
+                        session.flush()
+                        campaign_group_items_cache.add(product_sku)
+                else:
+                    # Individual: find or create a group per product
+                    group_id = sku_to_group.get(product_sku)
+                    if not group_id:
+                        group_name = data.get("Nome do Anúncio") or data.get("Nome do Produto") or f"Shopee ID {shopee_id}"
+                        if len(group_name) > 100: group_name = group_name[:97] + "..."
+                        
+                        new_group = AdsProductGroup(
+                            company_id=company_id,
+                            code=f"SHP-{shopee_id}",
+                            name=group_name,
+                            channel="SHOPEE",
+                            marketplace="SHOPEE",
+                            shopee_product_id=shopee_id,
+                            status="active"
+                        )
+                        session.add(new_group)
+                        session.flush()
+                        
+                        new_item = AdsProductGroupItem(
+                            company_id=company_id,
+                            group_id=new_group.id,
+                            product_sku=product_sku,
+                            is_primary=True,
+                            allocation_weight=1.0
+                        )
+                        session.add(new_item)
+                        session.flush()
+                        
+                        group_id = new_group.id
+                        sku_to_group[product_sku] = group_id
             
             # Fallback to legacy mapping (AdsProductGroup -> AdsProductGroupItem)
             if not product_sku or not group_id:
-                group_id = shopee_to_group_legacy.get(shopee_id)
-                print(f"DEBUG fallback shopee_id: '{shopee_id}' -> group_id: {group_id}")
-                if group_id:
-                    product_sku = legacy_group_to_sku.get(group_id)
-                    print(f"DEBUG fallback group_id: {group_id} -> product_sku: {product_sku}")
+                group_id_legacy = shopee_to_group_legacy.get(shopee_id)
+                if group_id_legacy:
+                    product_sku = product_sku or legacy_group_to_sku.get(group_id_legacy)
+                    if is_campaign:
+                        group_id = campaign_group_id
+                    else:
+                        group_id = group_id_legacy
 
             if not product_sku:
                 unmapped_products.append({
@@ -280,6 +338,7 @@ class AdsUploadService:
                 })
                 continue
 
+            row_category = "CAMPANHA" if is_campaign else "DIARIO"
             ad_spends.append(
                 AdSpendCreate(
                     ads_group_id=group_id,
@@ -295,7 +354,7 @@ class AdsUploadService:
                     clicks=cliques,
                     add_to_cart=add_to_cart,
                     marketplace="SHOPEE",
-                    ads_category="DIARIO"
+                    ads_category=row_category
                 )
             )
             inserted_count += 1

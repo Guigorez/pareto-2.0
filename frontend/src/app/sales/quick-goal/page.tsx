@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
-import { Calendar } from "@/components/ui/calendar"
+import { SmartDatePicker } from "@/components/ui/smart-calendar"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
@@ -146,17 +146,12 @@ export default function QuickSimulatorPage() {
     const [suggestionMode, setSuggestionMode] = useState<'compare' | 'suggest'>('suggest')
     const [open, setOpen] = useState(false)
     const ref = useRef<HTMLDivElement>(null)
-    const calendarRef = useRef<HTMLDivElement>(null)
-    const [calendarOpen, setCalendarOpen] = useState(false)
 
     // Close dropdowns on click outside
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
             if (ref.current && !ref.current.contains(event.target as Node)) {
                 setOpen(false)
-            }
-            if (calendarRef.current && !calendarRef.current.contains(event.target as Node)) {
-                setCalendarOpen(false)
             }
         }
         document.addEventListener("mousedown", handleClickOutside)
@@ -396,44 +391,12 @@ export default function QuickSimulatorPage() {
                                         Histórico de Vendas
                                     </h4>
 
-                                    <div className="relative" ref={calendarRef}>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-7 px-2 text-[9px] font-bold bg-white dark:bg-[#0a0a0a] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-white/60 hover:text-blue-600"
-                                            onClick={() => setCalendarOpen(!calendarOpen)}
-                                        >
-                                            <CalendarIcon className="mr-1 h-3 w-3" />
-                                            {date?.from ? (
-                                                date.to ? (
-                                                    <>
-                                                        {format(date.from, "dd/MM", { locale: ptBR })} - {format(date.to, "dd/MM", { locale: ptBR })}
-                                                    </>
-                                                ) : (
-                                                    format(date.from, "dd/MM", { locale: ptBR })
-                                                )
-                                            ) : (
-                                                "Filtrar"
-                                            )}
-                                        </Button>
-
-                                        {calendarOpen && (
-                                            <div className="absolute right-0 top-full z-[100] mt-1 w-auto p-0 rounded-md border bg-popover shadow-md animate-in fade-in-0 zoom-in-95">
-                                                <Calendar
-                                                    initialFocus
-                                                    mode="range"
-                                                    defaultMonth={date?.from}
-                                                    selected={date}
-                                                    onSelect={(val) => {
-                                                        setDate(val)
-                                                        // We don't necessarily close on select for range calendars
-                                                        // but usually people close it manually or click outside
-                                                    }}
-                                                    numberOfMonths={1}
-                                                    locale={ptBR}
-                                                />
-                                            </div>
-                                        )}
+                                    <div className="relative">
+                                        <SmartDatePicker 
+                                            value={date} 
+                                            onChange={setDate} 
+                                            defaultPreset="Última semana"
+                                        />
                                     </div>
                                 </div>
 

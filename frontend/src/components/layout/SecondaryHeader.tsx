@@ -38,11 +38,12 @@ export function SecondaryHeader() {
     const isPurchasesPlanning = pathname.startsWith('/purchases/planning')
     const isSales = pathname === '/sales'
     const isHome = pathname === '/home'
+    const isAds = pathname === '/sales/ads' || pathname === '/marketing/ads'
 
     // Shared layout wrapper for the secondary header to ensure Vercel-style integration
     const HeaderContainer = ({ children, className }: { children: React.ReactNode, className?: string }) => (
         <div className={cn(
-            "fixed top-14 right-0 z-20 h-11 border-b border-slate-100 dark:border-white/[0.04] bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md px-6 transition-all duration-300 left-4 flex items-center justify-between",
+            "fixed top-14 md:top-0 right-0 z-20 h-11 border-b border-slate-100 dark:border-white/[0.04] bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md px-6 transition-all duration-300 left-4 flex items-center justify-between",
             isCollapsed ? "md:left-20" : "md:left-[228px]",
             className
         )}>
@@ -143,6 +144,26 @@ export function SecondaryHeader() {
         )
     }
 
+    // Ads tabs
+    if (isAds) {
+        return (
+            <HeaderContainer>
+                <div className="flex items-center h-full gap-2">
+                    <TabButton
+                        label="Planejamento Diário"
+                        active={searchParams.get('tab') === 'planejamento' || !searchParams.get('tab')}
+                        onClick={() => handleTabChange('planejamento')}
+                    />
+                    <TabButton
+                        label="Guilhermina AI"
+                        active={searchParams.get('tab') === 'guilhermina'}
+                        onClick={() => handleTabChange('guilhermina')}
+                    />
+                </div>
+            </HeaderContainer>
+        )
+    }
+
     // Forecast simulator tabs
     const isForecast = pathname.startsWith('/sales/forecast');
     if (isForecast) {
@@ -188,7 +209,7 @@ export function SecondaryHeader() {
     if (isSales || isHome) {
         return (
             <div className={cn(
-                "fixed top-14 right-0 z-20 h-px border-b border-slate-100 dark:border-white/[0.04] bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md transition-all duration-300 left-4",
+                "fixed top-14 md:top-0 right-0 z-20 h-px border-b border-slate-100 dark:border-white/[0.04] bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md transition-all duration-300 left-4",
                 isCollapsed ? "md:left-20" : "md:left-[228px]"
             )} />
         )

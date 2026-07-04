@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SmartMonthPicker } from "@/components/ui/smart-calendar";
 import { startOfMonth, endOfMonth, format, addMonths, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { 
@@ -135,23 +136,10 @@ export default function FinancePostingsPage() {
                             </TabsTrigger>
                         </TabsList>
                         
-                        <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-md p-0.5">
-                            <Select 
-                                value={selectedMonth.getTime().toString()} 
-                                onValueChange={(val) => setSelectedMonth(new Date(parseInt(val)))}
-                            >
-                                <SelectTrigger className="h-7 border-0 bg-transparent shadow-none hover:bg-gray-100 focus:ring-0 w-[140px] justify-center capitalize font-medium text-gray-700">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent className="max-h-[300px]">
-                                    {availableMonths.map((date) => (
-                                        <SelectItem key={date.getTime().toString()} value={date.getTime().toString()} className="capitalize">
-                                            {format(date, "MMMM yyyy", { locale: ptBR })}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                        <SmartMonthPicker
+                            value={selectedMonth}
+                            onChange={(d) => setSelectedMonth(d)}
+                        />
                     </div>
                     <div className="flex items-center gap-3">
                         <div ref={categoryDropdownRef} className="relative">

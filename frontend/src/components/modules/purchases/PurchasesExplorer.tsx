@@ -8,6 +8,8 @@ import { EditOperationDialog } from "./EditOperationDialog"
 import { SyncSOPDialog } from "./SyncSOPDialog"
 
 const STATUS_CONFIG: Record<string, { label: string; dot: string }> = {
+    planning: { label: 'PLANNING', dot: 'bg-slate-300' },
+    pending: { label: 'PENDENTE', dot: 'bg-slate-300' },
     negociacao: { label: 'NEGOCIAÇÃO', dot: 'bg-amber-400' },
     fabricacao: { label: 'FABRICAÇÃO', dot: 'bg-orange-400' },
     estufagem: { label: 'ESTUFAGEM', dot: 'bg-orange-500' },
@@ -66,12 +68,42 @@ export function PurchasesExplorer({
         statusCounts[statusKey] = (statusCounts[statusKey] || 0) + 1
     })
 
-    // Timeline placeholder
-    const timelineEvents = [
-        { date: '10/05', event: 'Lote 46 — Liberação Aduana', urgent: true },
-        { date: '15/05', event: 'Lote 45 — Chegada Santos', urgent: false },
-        { date: '20/05', event: 'Lote 47 — Deadline Negociação', urgent: false },
+    // Derive real milestones from operation date fields
+    const STATUS_DATE_LABELS: { key: keyof ImportOperation; label: string }[] = [
+        { key: 'date_negociacao', label: 'Deadline Negociação' },
+        { key: 'date_fabricacao', label: 'Início Fabricação' },
+        { key: 'date_estufagem', label: 'Estufagem' },
+        { key: 'date_embarcado', label: 'Embarque' },
+        { key: 'date_transporte', label: 'Transporte' },
+        { key: 'date_aduana', label: 'Liberação Aduana' },
+        { key: 'date_entregue', label: 'Entrega' },
     ]
+
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+
+    const timelineEvents = activeOperations
+        .flatMap(op =>
+            STATUS_DATE_LABELS
+                .map(({ key, label }) => {
+                    const raw = op[key] as string | null | undefined
+                    if (!raw) return null
+                    const d = new Date(raw)
+                    d.setHours(0, 0, 0, 0)
+                    const diffDays = Math.ceil((d.getTime() - today.getTime()) / 86400000)
+                    return {
+                        date: d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+                        event: `${op.name} — ${label}`,
+                        urgent: diffDays >= 0 && diffDays <= 7,
+                        isPast: diffDays < 0,
+                        rawDate: d,
+                    }
+                })
+                .filter(Boolean)
+        )
+        .filter(ev => ev && !ev.isPast)
+        .sort((a, b) => a!.rawDate.getTime() - b!.rawDate.getTime())
+        .slice(0, 5) as { date: string; event: string; urgent: boolean; isPast: boolean; rawDate: Date }[]
 
     if (isLoading) {
         return (
@@ -82,16 +114,8 @@ export function PurchasesExplorer({
     }
 
     return (
-        <div className="w-full bg-white pt-11">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/30">
-                <div className="flex items-center gap-4">
-                    <h2 className="text-[14px] font-bold tracking-tight text-slate-900">
-                        Operações de Importação
-                    </h2>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-50 text-slate-400 border border-slate-100">
-                        {filtered.length} REGISTROS
-                    </span>
-                </div>
+        <div className="w-full bg-white border-l border-slate-100">
+            <div className="flex items-center justify-end px-4 py-3 border-b border-slate-100 bg-white">
                 <div className="flex items-center gap-4">
                     <div className="relative group">
                         <input
@@ -126,7 +150,7 @@ export function PurchasesExplorer({
             {/* Main Body */}
             <div className="grid grid-cols-12">
                 {/* Sidebar (now on Left) */}
-                <div className="col-span-12 lg:col-span-2 hidden lg:block bg-slate-50/30 border-r border-slate-100">
+                <div className="col-span-12 lg:col-span-2 hidden lg:block bg-white border-r border-slate-100">
                     <div className="p-6 border-b border-slate-100">
                         <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] mb-5 text-slate-400">Distribuição por Fase</h3>
                         <div className="space-y-4">
@@ -186,20 +210,26 @@ export function PurchasesExplorer({
 
                     <div className="p-6">
                         <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] mb-5 text-slate-400">Próximos Marcos</h3>
-                        <div className="space-y-5">
-                            {timelineEvents.map((ev, i) => (
-                                <div key={i} className="flex items-start gap-4">
-                                    <div className="flex flex-col items-center mt-1">
-                                        <div className={`w-2 h-2 rounded-full ring-4 ${ev.urgent ? 'bg-rose-500 ring-rose-50' : 'bg-slate-300 ring-slate-50'}`} />
-                                        {i < timelineEvents.length - 1 && <div className="w-px h-8 bg-slate-100 mt-1" />}
+                        {timelineEvents.length === 0 ? (
+                            <div className="text-[11px] text-slate-300 font-mono">
+                                Nenhuma data futura cadastrada nas operações.
+                            </div>
+                        ) : (
+                            <div className="space-y-5">
+                                {timelineEvents.map((ev, i) => (
+                                    <div key={i} className="flex items-start gap-4">
+                                        <div className="flex flex-col items-center mt-1">
+                                            <div className={`w-2 h-2 rounded-full ring-4 ${ev.urgent ? 'bg-rose-500 ring-rose-50' : 'bg-slate-300 ring-slate-50'}`} />
+                                            {i < timelineEvents.length - 1 && <div className="w-px h-8 bg-slate-100 mt-1" />}
+                                        </div>
+                                        <div>
+                                            <div className={`text-[11px] font-mono font-bold ${ev.urgent ? 'text-rose-600' : 'text-slate-400'}`}>{ev.date}</div>
+                                            <div className="text-[12px] font-medium text-slate-700 mt-0.5 leading-snug">{ev.event}</div>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <div className={`text-[11px] font-mono font-bold ${ev.urgent ? 'text-rose-600' : 'text-slate-400'}`}>{ev.date}</div>
-                                        <div className="text-[12px] font-medium text-slate-700 mt-0.5 leading-snug">{ev.event}</div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
 

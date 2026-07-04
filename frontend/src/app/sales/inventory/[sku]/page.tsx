@@ -21,6 +21,8 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useInventoryHistory, useProductProfile, useUpsertProductProfile } from '@/hooks/use-product-profile'
+import { SmartDatePicker } from '@/components/ui/smart-calendar'
+import { DateRange } from 'react-day-picker'
 
 // --- Mock Data (In a real app, fetch based on SKU) ---
 const getProductData = (sku: string) => ({
@@ -67,6 +69,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
 
     const { data: historyData, isLoading: isLoadingHistory } = useInventoryHistory(sku)
     const [kardexList, setKardexList] = useState<any[]>([])
+    const [kardexDate, setKardexDate] = useState<DateRange | undefined>()
 
     // Transforma os snapshots diários em linhas de Kardex (com agrupamento mensal de saídas)
     React.useEffect(() => {
@@ -548,9 +551,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                 <FileText className="w-4 h-4" /> Kardex (Extrato de Movimentação)
                             </h3>
                             <div className="flex gap-2 items-center">
-                                <input 
-                                    type="date" 
-                                    className="bg-slate-50 dark:bg-black border border-slate-200 dark:border-white/10 rounded px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none transition-colors" 
+                                <SmartDatePicker 
+                                    value={kardexDate} 
+                                    onChange={setKardexDate} 
                                 />
                                 <button 
                                     onClick={() => setModalStep(1)}

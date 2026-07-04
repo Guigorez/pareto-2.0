@@ -46,13 +46,32 @@ import {
   LogOut,
   Lock,
   Sun,
-  Moon
+  Moon,
+  X,
+  ShoppingBag,
+  Telescope,
+  Rocket,
+  Network,
+  Truck,
+  PieChart,
+  ScrollText,
+  Store,
+  TrendingUp,
+  LineChart,
+  Calculator,
+  Compass,
+  Ship,
+  ArrowRightLeft,
+  Presentation,
+  Warehouse
 } from "lucide-react";
 import { NotificationMenu } from "./NotificationMenu";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useUserContext } from "@/context/UserContext";
-import { useRBAC } from "@/hooks/useRBAC";
+
 import { useCommandPalette } from "@/providers/CommandPaletteProvider";
+import { CommandPalette } from "@/components/CommandPalette";
+import { useRBAC } from "@/hooks/useRBAC";
 import { useTranslation } from "@/hooks/use-translation";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
@@ -72,36 +91,37 @@ const baseNavGroups = [
   {
     category: "Vendas",
     items: [
-      { label: "Vendas", href: "/sales", icon: BarChart2, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
-      { label: "Painel de Produto", href: "/sales/product-panel", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_SALES_PRODUCT_PANEL },
-      { label: "Luneta", href: "/sales/goals", icon: Target, permission: PERMISSIONS.PAGE_SALES_GOALS },
-      { label: "Meta Rápida", href: "/sales/quick-goal", icon: Zap, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
-      { label: "Estoque", href: "/sales/inventory", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
-      { label: "S&OP Mestre", href: "/sales/sop", icon: Target, permission: PERMISSIONS.PAGE_SALES_SOP },
+      { label: "Vendas", href: "/sales", icon: TrendingUp, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
+      { label: "Painel de Produto", href: "/sales/product-panel", icon: LineChart, permission: PERMISSIONS.PAGE_SALES_PRODUCT_PANEL },
+      { label: "Luneta", href: "/sales/goals", icon: Telescope, permission: PERMISSIONS.PAGE_SALES_GOALS },
+      { label: "Viabilidade de Margem", href: "/sales/quick-goal", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
+      { label: "Inventário", href: "/sales/inventory", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
+      { label: "Planejamento", href: "/sales/sop", icon: Compass, permission: PERMISSIONS.PAGE_SALES_SOP },
     ],
   },
   {
     category: "Marketing",
     items: [
-      { label: "Anúncios (ADS)", href: "/sales/ads", icon: Megaphone, permission: PERMISSIONS.PAGE_MARKETING_ADS },
+      { label: "Dashboard", href: "/marketing", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD },
+      { label: "Central de Ads", href: "/marketing/ads", icon: Megaphone, permission: PERMISSIONS.PAGE_MARKETING_ADS },
     ],
   },
   {
     category: "Compras",
     items: [
-      { label: "Importação", href: "/purchases", icon: ShoppingCart, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
-      { label: "Pesquisa Rápida", href: "/purchases/quick-purchase", icon: Zap, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
+      { label: "Importação", href: "/purchases", icon: Ship, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
+      { label: "Pesquisa de importação", href: "/purchases/quick-purchase", icon: Search, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
     ],
   },
   {
     category: "Financeiro & Gestão",
     items: [
-      { label: "Dashboard", href: "/finance", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
-      { label: "Lançamentos", href: "/finance/postings", icon: PlusCircle, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
-      { label: "DRE (P&L)", href: "/finance/dre", icon: FileText, permission: PERMISSIONS.PAGE_FINANCE_DRE },
-      { label: "Reunião mensal", href: "/reuniao", icon: Users, permission: PERMISSIONS.PAGE_FINANCE_MEETING },
-      { label: "Marketplaces", href: "/finance/marketplace", icon: Globe, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
-      { label: "Extrato LisaLog", href: "/finance/lisalog", icon: List, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
+      { label: "Finanças", href: "/finance", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
+      { label: "Lançamentos", href: "/finance/postings", icon: ArrowRightLeft, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
+      { label: "Reunião Mensal", href: "/finance/dre", icon: TrendingUp, permission: PERMISSIONS.PAGE_FINANCE_DRE },
+      { label: "Dashboard DRE", href: "/reuniao", icon: Presentation, permission: PERMISSIONS.PAGE_FINANCE_MEETING },
+      { label: "Marketplaces", href: "/finance/marketplace", icon: Store, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
+      { label: "Logística", href: "/finance/lisalog", icon: Warehouse, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
     ],
   },
   {
@@ -130,7 +150,8 @@ const BETA_ALLOWED_ROUTES = [
   "/tasks",
   "/settings",
   "/help",
-  "/sales/ads",
+  "/marketing",
+  "/marketing/ads",
   "/sales/products",
   "/purchases",
   "/purchases/quick-purchase",
@@ -153,7 +174,7 @@ export function Sidebar() {
   const { isCollapsed, toggleSidebar } = useSidebar();
   const { currentUser, logout, companies, activeCompany, activeCompanySlug, handleCompanySwitch } = useUserContext();
   const { hasPermission } = useRBAC();
-  const { open: openCommandPalette } = useCommandPalette();
+  const { isOpen, setOpen, open: openCommandPalette } = useCommandPalette();
   const { theme, setTheme } = useTheme();
 
   // Filter items based on RBAC permissions
@@ -181,8 +202,13 @@ export function Sidebar() {
     if (href === "/home") return pathname === "/" || pathname === "/home";
     
     if (href === "/sales") {
-      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/ads", "/sales/inventory", "/sales/sop", "/sales/product-panel"];
+      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/inventory", "/sales/sop", "/sales/product-panel"];
       return pathname === "/sales" || (pathname.startsWith("/sales") && !salesSiblings.some(s => pathname.startsWith(s)));
+    }
+    
+    if (href === "/marketing") {
+      const marketingSiblings = ["/marketing/ads"];
+      return pathname === "/marketing" || (pathname.startsWith("/marketing") && !marketingSiblings.some(s => pathname.startsWith(s)));
     }
     
     if (href === "/purchases") {
@@ -247,49 +273,39 @@ export function Sidebar() {
                 <Select value={activeCompanySlug} onValueChange={handleCompanySwitch}>
                   <SelectTrigger
                     hideChevron
-                    className="h-10 w-full rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#000000] px-3 text-left transition-all hover:bg-slate-50 dark:bg-[#0a0a0a] focus:ring-0"
+                    className="h-9 w-full rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#000000] px-3 text-left transition-all hover:bg-slate-50 dark:bg-[#0a0a0a] focus:ring-0"
                   >
-                    <div className="flex items-center justify-between w-full">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="truncate text-sm font-semibold text-slate-900 dark:text-[#ededed] tracking-tight">
-                          {activeCompany ? activeCompany.trading_name || activeCompany.name : "Pareto"}
-                        </span>
-                        <Badge variant="secondary" className="h-4 px-1 text-[9px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-white/[0.04] text-slate-500 dark:text-white/50 border-none">
-                          {activeCompany?.slug === "pareto" ? "Admin" : activeCompany?.slug || "Pro"}
-                        </Badge>
-                      </div>
-                      <ChevronDown className="h-3.5 w-3.5 text-slate-400 dark:text-white/40 shrink-0 ml-1" />
-                    </div>
+                    <span className="truncate text-sm font-semibold text-slate-900 dark:text-[#ededed] tracking-tight py-1">
+                      {activeCompany ? activeCompany.trading_name || activeCompany.name : "Pareto"}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-slate-400 dark:text-white/40 shrink-0" />
                   </SelectTrigger>
 
-            <SelectContent
-              position="popper"
-              sideOffset={8}
-              className="w-[15rem] rounded-xl border-slate-100 dark:border-white/[0.04] bg-white dark:bg-[#000000] p-1.5 shadow-vercel"
-            >
-              <div className="px-2 py-1.5 text-[10px] font-bold text-slate-400 dark:text-white/40 uppercase tracking-widest">
-                Suas Organizações
-              </div>
-              {companies?.map((company) => (
-                <SelectItem
-                  key={company.id}
-                  value={company.slug}
-                  className="rounded-lg py-2 focus:bg-slate-50 dark:bg-[#0a0a0a] cursor-pointer"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-slate-900 dark:text-[#ededed]">
-                        {company.trading_name || company.name}
-                      </div>
-                      <div className="truncate text-[10px] text-slate-400 dark:text-white/40 font-mono tracking-tight uppercase">
-                        {company.slug}
-                      </div>
+                  <SelectContent
+                    position="popper"
+                    sideOffset={8}
+                    className="w-[15rem] rounded-xl border-slate-100 dark:border-white/[0.04] bg-white dark:bg-[#000000] p-1.5 shadow-vercel"
+                  >
+                    <div className="px-2 py-1.5 text-[10px] font-bold text-slate-400 dark:text-white/40 uppercase tracking-widest">
+                      Suas Organizações
                     </div>
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+                    {companies?.map((company) => (
+                      <SelectItem
+                        key={company.id}
+                        value={company.slug}
+                        className="rounded-lg py-2 focus:bg-slate-50 dark:bg-[#0a0a0a] cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-medium text-slate-900 dark:text-[#ededed]">
+                              {company.trading_name || company.name}
+                            </div>
+                          </div>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <TooltipProvider delayDuration={0}>
                 <Tooltip>
@@ -309,29 +325,41 @@ export function Sidebar() {
             </div>
           )}
 
-          {/* Search Trigger (Below Switcher) */}
-          <button
-            onClick={openCommandPalette}
-            className={cn(
-              "group flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#000000] px-2.5 text-left transition-all hover:bg-slate-50 dark:bg-[#0a0a0a]",
-              isCollapsed && "w-9 justify-center px-0 border-none bg-transparent hover:bg-slate-50 dark:bg-[#0a0a0a]"
-            )}
-          >
-            <div className={cn("flex items-center gap-2 min-w-0", isCollapsed && "gap-0")}>
-              <Search className={cn("h-3.5 w-3.5 text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:text-white/60", isCollapsed && "h-[13px] w-[13px]")} />
-              {!isCollapsed && (
-                <span className="truncate text-sm font-medium text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:text-white/60">
-                  {t("sidebar.search") as string}
-                </span>
+          {/* Search Trigger (Below Switcher) — with floating dropdown */}
+          <div className="relative">
+            <button
+              onClick={openCommandPalette}
+              className={cn(
+                "group flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#000000] px-2.5 text-left transition-all hover:bg-slate-50 dark:bg-[#0a0a0a]",
+                isCollapsed && "w-9 justify-center px-0 border-none bg-transparent hover:bg-slate-50 dark:bg-[#0a0a0a]"
               )}
-            </div>
-            {!isCollapsed && (
-              <div className="flex items-center gap-1 rounded bg-slate-50 dark:bg-[#0a0a0a] px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-400 dark:text-white/40 border border-slate-100 dark:border-white/[0.04]">
-                <span className="text-[10px]">⌘</span>
-                <span>K</span>
+            >
+              <div className={cn("flex items-center gap-2 min-w-0", isCollapsed && "gap-0")}>
+                <Search className={cn("h-3.5 w-3.5 text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:text-white/60", isCollapsed && "h-[13px] w-[13px]")} />
+                {!isCollapsed && (
+                  <span className="truncate text-sm font-medium text-slate-400 dark:text-white/40 group-hover:text-slate-600 dark:text-white/60">
+                    {t("sidebar.search") as string}
+                  </span>
+                )}
+              </div>
+              {!isCollapsed && (
+                <div className="flex items-center gap-1 rounded bg-slate-50 dark:bg-[#0a0a0a] px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-400 dark:text-white/40 border border-slate-100 dark:border-white/[0.04]">
+                  <span className="text-[10px]">⌘</span>
+                  <span>K</span>
+                </div>
+              )}
+            </button>
+
+            {/* Floating search dropdown */}
+            {isOpen && (
+              <div 
+                className="absolute left-0 top-0 w-[380px] z-50 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#000000] shadow-2xl overflow-hidden" 
+                style={{ maxHeight: 'calc(100vh - 40px)' }}
+              >
+                <CommandPalette />
               </div>
             )}
-          </button>
+          </div>
         </div>
 
         {/* Navigation */}
@@ -490,8 +518,8 @@ function NavItem({
           <Link
             href={item.href}
             className={cn(
-              "group flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all duration-200 border",
-              isCollapsed && "h-9 w-9 justify-center p-0",
+              "group flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-all duration-200 border",
+              isCollapsed && "w-9 justify-center px-0",
               isActive
                 ? "bg-slate-100 dark:bg-white/[0.04] text-slate-900 dark:text-[#ededed] border-slate-200 dark:border-white/[0.08]"
                 : "text-slate-500 dark:text-white/50 hover:text-slate-900 dark:text-[#ededed] hover:bg-slate-50 dark:bg-[#0a0a0a]/50 border-transparent"
