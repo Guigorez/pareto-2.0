@@ -282,10 +282,10 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                 weeklyPrices
             }
             localStorage.setItem(`salesGoals_${period}`, JSON.stringify(payload))
-            router.push(`/sales/goals/${period}/overview`)
+            router.push(`/vendas/luneta/${period}/overview`)
         } catch (error) {
             console.error("Failed to save weekly draft", error)
-            router.push(`/sales/goals/${period}/overview`)
+            router.push(`/vendas/luneta/${period}/overview`)
         } finally {
             setIsSaving(false)
         }
@@ -308,7 +308,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                 <Card className="border-red-200 bg-red-50 max-w-md">
                     <CardContent className="p-6 text-center space-y-3">
                         <p className="text-red-600 font-medium">Erro ao carregar dados</p>
-                        <Button variant="outline" size="sm" onClick={() => router.push("/sales/goals")}>
+                        <Button variant="outline" size="sm" onClick={() => router.push("/vendas/luneta")}>
                             Voltar para Lista
                         </Button>
                     </CardContent>
@@ -328,7 +328,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Button onClick={() => router.push(`/sales/goals/${period}`)}>
+                        <Button onClick={() => router.push(`/vendas/luneta/${period}`)}>
                             Voltar para Meta Mensal
                         </Button>
                     </CardContent>
@@ -359,7 +359,7 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                     <Badge className="h-7 px-3 text-xs bg-emerald-500/10 text-emerald-700 border border-emerald-200">
                         Semana atual: {currentWeekNumber}
                     </Badge>
-                    <Button variant="outline" size="sm" onClick={() => router.push(`/sales/goals/${selectedMonth}`)}>
+                    <Button variant="outline" size="sm" onClick={() => router.push(`/vendas/luneta/${selectedMonth}`)}>
                         Ajustar meta mensal
                     </Button>
                 </div>

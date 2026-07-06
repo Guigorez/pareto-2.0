@@ -6,6 +6,7 @@ import { GoalMarginSimulator } from "./GoalMarginSimulator"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { resolveMarketplaceCommission, estimateMarketplaceTargetPrice, type MarketplaceConfig } from "@/lib/marketplace-rules"
 import { marketplaces, type GlobalConfigsShape, calcMarketplacePrices } from "./goal-utils"
+import { ParetoDelete } from "@/components/ui/pareto-delete"
 
 export interface LunetaProduct {
     materialId: string
@@ -124,6 +125,8 @@ interface ProductCompactRowProps {
 }
 
 function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemove, onVolumeChange, totalRealVol }: ProductCompactRowProps) {
+    const [deleteOpen, setDeleteOpen] = useState(false)
+    
     return (
         <div 
             className={`flex flex-col md:flex-row md:items-center justify-between p-4 md:p-5 cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.02] transition-colors group/row ${isExpanded ? 'bg-slate-50 dark:bg-white/[0.02]' : ''}`}
@@ -166,13 +169,24 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                     </div>
                 </div>
                 
-                <button 
-                    onClick={(e) => { e.stopPropagation(); onRemove(productIndex); }}
-                    className="p-1.5 md:p-2 -mr-2 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 dark:text-white/10 dark:hover:text-[#f43f5e] dark:hover:bg-[#f43f5e]/10 transition-colors md:opacity-0 md:group-hover/row:opacity-100"
-                    title="Excluir Produto"
-                >
-                    <Trash2 className="w-4 h-4" />
-                </button>
+                <div onClick={(e) => e.stopPropagation()}>
+                    <ParetoDelete
+                        severity="medium"
+                        open={deleteOpen}
+                        onOpenChange={setDeleteOpen}
+                        onConfirm={() => onRemove(productIndex)}
+                        itemName="este produto da meta"
+                        title="Remover Produto?"
+                        trigger={
+                            <button 
+                                className="p-1.5 md:p-2 -mr-2 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 dark:text-white/10 dark:hover:text-[#f43f5e] dark:hover:bg-[#f43f5e]/10 transition-colors md:opacity-0 md:group-hover/row:opacity-100"
+                                title="Excluir Produto"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                            </button>
+                        }
+                    />
+                </div>
             </div>
         </div>
     )

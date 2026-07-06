@@ -34,11 +34,11 @@ export function SecondaryHeader() {
 
     if (!mounted) return null
 
-    const isPurchases = pathname === '/purchases' || pathname === '/purchases/taxes' || pathname === '/purchases/catalog'
-    const isPurchasesPlanning = pathname.startsWith('/purchases/planning')
-    const isSales = pathname === '/sales'
+    const isPurchases = pathname === '/compras' || pathname === '/compras/impostos' || pathname === '/compras/catalogo'
+    const isPurchasesPlanning = pathname.startsWith('/compras/planejamento')
+    const isSales = pathname === '/vendas'
     const isHome = pathname === '/home'
-    const isAds = pathname === '/sales/ads' || pathname === '/marketing/ads'
+    const isAds = pathname === '/vendas/ads' || pathname === '/marketing/ads'
 
     // Shared layout wrapper for the secondary header to ensure Vercel-style integration
     const HeaderContainer = ({ children, className }: { children: React.ReactNode, className?: string }) => (
@@ -124,9 +124,9 @@ export function SecondaryHeader() {
     // Purchases list view
     if (isPurchases) {
         const PURCHASES_TABS = [
-            { id: 'operacoes', label: 'Operações', href: '/purchases' },
-            { id: 'taxes', label: 'Impostos', href: '/purchases/taxes' },
-            { id: 'catalog', label: 'Catálogo', href: '/purchases/catalog' },
+            { id: 'operacoes', label: 'Operações', href: '/compras' },
+            { id: 'taxes', label: 'Impostos', href: '/compras/impostos' },
+            { id: 'catalog', label: 'Catálogo', href: '/compras/catalogo' },
         ];
         return (
             <HeaderContainer>
@@ -165,7 +165,7 @@ export function SecondaryHeader() {
     }
 
     // Forecast simulator tabs
-    const isForecast = pathname.startsWith('/sales/forecast');
+    const isForecast = pathname.startsWith('/vendas/previsao');
     if (isForecast) {
         // Helper specifically for Forecast's dark theme tabs
         const ForecastTabButton = ({ active, label, onClick }: { active: boolean, label: string, onClick: () => void }) => (

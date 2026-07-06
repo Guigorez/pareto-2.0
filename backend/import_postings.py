@@ -41,7 +41,7 @@ def parse_amount(amount_str):
         return Decimal("0.0")
 
 def import_csv(file_path):
-    company_id = 1
+    company_id = 2
     print(f"Opening CSV {file_path}...", flush=True)
     with open(file_path, newline='', encoding='utf-8-sig') as csvfile:
         reader = csv.DictReader(csvfile)

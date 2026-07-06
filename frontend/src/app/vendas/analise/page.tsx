@@ -29,7 +29,7 @@ export default function SalesAnalyticsPage() {
                             <Calendar className="h-4 w-4" />
                             Análise Atual
                         </Button>
-                        <Link href="/sales">
+                        <Link href="/vendas">
                             <Button variant="ghost" className="gap-2">
                                 <ArrowLeft className="h-4 w-4" />
                                 Voltar para Operação

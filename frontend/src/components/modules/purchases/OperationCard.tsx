@@ -83,7 +83,7 @@ export function OperationCard({ operation, onDelete, onEdit }: OperationCardProp
                     </DropdownMenu>
                 </div>
             </CardHeader>
-            <CardContent onClick={() => router.push(`/purchases/operations/${operation.id}`)}>
+            <CardContent onClick={() => router.push(`/compras/operacoes/${operation.id}`)}>
                 <div className="space-y-4">
                     <div className="flex items-center justify-between text-sm">
                         <span className="text-gray-500 flex items-center gap-2">

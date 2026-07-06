@@ -78,7 +78,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
             onOpenChange(false);
 
             // Redirect to the new operation's overview page
-            router.push(`/purchases/planning?operationId=${newOp.id}`);
+            router.push(`/compras/planejamento?operationId=${newOp.id}`);
 
             // Reset form
             setName('');

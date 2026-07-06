@@ -19,7 +19,7 @@ export default function ImportTaxesPage() {
             {/* Minimal Header */}
             <header className="flex flex-col mb-8 max-w-[1600px] mx-auto">
                 <div
-                    onClick={() => router.push('/purchases')}
+                    onClick={() => router.push('/compras')}
                     className="flex items-center gap-2 text-slate-400 text-[11px] font-bold uppercase tracking-widest mb-3 cursor-pointer hover:text-slate-900 transition-colors w-fit"
                 >
                     <ChevronLeft size={14} />

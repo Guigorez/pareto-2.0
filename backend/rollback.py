@@ -1,6 +1,6 @@
 import os
-from sqlalchemy import create_engine
-from sqlmodel import Session, select, delete
+from sqlalchemy import create_engine, delete
+from sqlmodel import Session, select
 from app.modules.finance.models import FinancialPosting, FinancialCategory
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
@@ -20,18 +20,15 @@ with Session(engine) as s:
     postings = s.exec(stmt_postings).all()
     print(f"Found {len(postings)} postings created in the last 30 minutes for company 1.")
     
-    # Check categories
-    stmt_cats = select(FinancialCategory).where(
-        FinancialCategory.company_id == 1,
-        FinancialCategory.created_at >= time_threshold
-    )
-    cats = s.exec(stmt_cats).all()
-    print(f"Found {len(cats)} categories created in the last 30 minutes for company 1.")
-
     if len(postings) > 0:
-        for p in postings:
-            s.delete(p)
-        for c in cats:
-            s.delete(c)
+        s.execute(delete(FinancialPosting).where(
+            FinancialPosting.company_id == 1,
+            FinancialPosting.created_at >= time_threshold
+        ))
+        
+        s.execute(delete(FinancialCategory).where(
+            FinancialCategory.company_id == 1,
+            FinancialCategory.created_at >= time_threshold
+        ))
         s.commit()
-        print("Deleted them.")
+        print("Deleted them via bulk delete.")

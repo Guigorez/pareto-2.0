@@ -6,13 +6,13 @@ import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 
 const tabs = [
-    { name: 'Visao Geral', href: '/sales' },
-    { name: 'Metas', href: '/sales/goals' },
-    { name: 'Margem Real', href: '/sales/margin' },
-    { name: 'Perfil do Comprador', href: '/sales/buyer' },
-    { name: 'Reembolsos', href: '/sales/refunds' },
-    { name: 'Estoque', href: '/sales/inventory' },
-    { name: 'Concorrencia', href: '/sales/competition' },
+    { name: 'Visao Geral', href: '/vendas' },
+    { name: 'Metas', href: '/vendas/luneta' },
+    { name: 'Margem Real', href: '/vendas/margem' },
+    { name: 'Perfil do Comprador', href: '/vendas/comprador' },
+    { name: 'Reembolsos', href: '/vendas/reembolsos' },
+    { name: 'Estoque', href: '/vendas/inventario' },
+    { name: 'Concorrencia', href: '/vendas/concorrencia' },
 ]
 
 export function SalesNav() {
@@ -22,8 +22,8 @@ export function SalesNav() {
         <div className="border-b border-gray-200">
             <nav className="-mb-px flex space-x-8" aria-label="Tabs">
                 {tabs.map((tab) => {
-                    const isActive = tab.href === '/sales'
-                        ? pathname === '/sales'
+                    const isActive = tab.href === '/vendas'
+                        ? pathname === '/vendas'
                         : pathname.startsWith(tab.href)
 
                     return (

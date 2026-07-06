@@ -143,7 +143,7 @@ export function OperationGridCard({ operation, onEdit, onDelete }: { operation: 
     return (
         <Card
             className="group relative overflow-hidden border border-slate-200 bg-white hover:border-blue-300 hover:shadow-lg transition-all duration-300 cursor-pointer"
-            onClick={() => router.push(`/purchases/planning?operationId=${operation.id}`)}
+            onClick={() => router.push(`/compras/planejamento?operationId=${operation.id}`)}
         >
             <div className="flex flex-col sm:flex-row h-full">
                 {/* LEFT: Phase Icon/Image */}
@@ -257,7 +257,7 @@ export function OperationGridCard({ operation, onEdit, onDelete }: { operation: 
                         className="w-full bg-[#171717] hover:bg-black text-white transition-all shadow-sm hover:shadow-md h-10 text-xs font-bold uppercase tracking-wider"
                         onClick={(e) => {
                             e.stopPropagation();
-                            router.push(`/purchases/planning?operationId=${operation.id}`);
+                            router.push(`/compras/planejamento?operationId=${operation.id}`);
                         }}
                     >
                         Ver Detalhes

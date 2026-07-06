@@ -45,22 +45,22 @@ type SearchResult = {
 
 const STATIC_PAGES = [
     { id: 'nav_home', title: 'Dashboard (Home)', subtitle: 'Página inicial e visão geral', url: '/home', icon: LayoutDashboard, color: 'text-slate-500', synonyms: ['inicio', 'dashboard', 'painel'] },
-    { id: 'nav_sales', title: 'Vendas', subtitle: 'Análise e acompanhamento de vendas', url: '/sales', icon: BarChart2, color: 'text-purple-500', synonyms: ['vendas', 'sales', 'pedidos', 'receita'] },
-    { id: 'nav_inventory', title: 'Estoque', subtitle: 'Inventário e Produtos', url: '/sales/products', icon: Package, color: 'text-purple-500', synonyms: ['estoque', 'inventory', 'produtos', 'stock', 'itens'] },
-    { id: 'nav_finance', title: 'Financeiro', subtitle: 'DRE, Lançamentos e Fluxo de Caixa', url: '/finance', icon: FileText, color: 'text-emerald-500', synonyms: ['financeiro', 'finance', 'dre', 'fluxo de caixa', 'dinheiro'] },
-    { id: 'nav_purchases', title: 'Exportação e Compras', subtitle: 'Gerenciador principal de importações', url: '/purchases', icon: ShoppingCart, color: 'text-blue-500', synonyms: ['compras', 'purchases', 'importação', 'exportação'] },
-    { id: 'nav_tasks', title: 'Tarefas', subtitle: 'Quadro de tarefas e projetos', url: '/tasks', icon: ListTodo, color: 'text-amber-500', synonyms: ['tarefas', 'tasks', 'projetos', 'to do'] },
-    { id: 'nav_settings', title: 'Configurações', subtitle: 'Preferências e contas do Pareto', url: '/settings', icon: Settings, color: 'text-slate-500', synonyms: ['configurações', 'settings', 'ajustes'] },
+    { id: 'nav_sales', title: 'Vendas', subtitle: 'Análise e acompanhamento de vendas', url: '/vendas', icon: BarChart2, color: 'text-purple-500', synonyms: ['vendas', 'sales', 'pedidos', 'receita'] },
+    { id: 'nav_inventory', title: 'Estoque', subtitle: 'Inventário e Produtos', url: '/vendas/produtos', icon: Package, color: 'text-purple-500', synonyms: ['estoque', 'inventory', 'produtos', 'stock', 'itens'] },
+    { id: 'nav_finance', title: 'Financeiro', subtitle: 'DRE, Lançamentos e Fluxo de Caixa', url: '/financeiro', icon: FileText, color: 'text-emerald-500', synonyms: ['financeiro', 'finance', 'dre', 'fluxo de caixa', 'dinheiro'] },
+    { id: 'nav_purchases', title: 'Exportação e Compras', subtitle: 'Gerenciador principal de importações', url: '/compras', icon: ShoppingCart, color: 'text-blue-500', synonyms: ['compras', 'purchases', 'importação', 'exportação'] },
+    { id: 'nav_tasks', title: 'Tarefas', subtitle: 'Quadro de tarefas e projetos', url: '/tarefas', icon: ListTodo, color: 'text-amber-500', synonyms: ['tarefas', 'tasks', 'projetos', 'to do'] },
+    { id: 'nav_settings', title: 'Configurações', subtitle: 'Preferências e contas do Pareto', url: '/configuracoes', icon: Settings, color: 'text-slate-500', synonyms: ['configurações', 'settings', 'ajustes'] },
     
     // Abas Compras
-    { id: 'tab_purchases_ops', title: 'Operações (Aba)', subtitle: 'Exportação e Compras', url: '/purchases', icon: Container, color: 'text-blue-400', synonyms: ['operações', 'ops'] },
-    { id: 'tab_purchases_taxes', title: 'Impostos (Aba)', subtitle: 'Exportação e Compras', url: '/purchases?tab=taxes', icon: FileText, color: 'text-blue-400', synonyms: ['impostos', 'taxes', 'tributos'] },
-    { id: 'tab_purchases_catalog', title: 'Catálogo (Aba)', subtitle: 'Exportação e Compras', url: '/purchases?tab=catalog', icon: Package, color: 'text-blue-400', synonyms: ['catálogo', 'catalog', 'fornecedores'] },
+    { id: 'tab_purchases_ops', title: 'Operações (Aba)', subtitle: 'Exportação e Compras', url: '/compras', icon: Container, color: 'text-blue-400', synonyms: ['operações', 'ops'] },
+    { id: 'tab_purchases_taxes', title: 'Impostos (Aba)', subtitle: 'Exportação e Compras', url: '/compras?tab=taxes', icon: FileText, color: 'text-blue-400', synonyms: ['impostos', 'taxes', 'tributos'] },
+    { id: 'tab_purchases_catalog', title: 'Catálogo (Aba)', subtitle: 'Exportação e Compras', url: '/compras?tab=catalog', icon: Package, color: 'text-blue-400', synonyms: ['catálogo', 'catalog', 'fornecedores'] },
     
     // Abas Configurações
-    { id: 'tab_settings_general', title: 'Informações Gerais (Aba)', subtitle: 'Configurações', url: '/settings?tab=general', icon: Settings, color: 'text-slate-400', synonyms: ['geral'] },
-    { id: 'tab_settings_profile', title: 'Meu Perfil (Aba)', subtitle: 'Configurações', url: '/settings?tab=profile', icon: Settings, color: 'text-slate-400', synonyms: ['perfil', 'profile', 'conta'] },
-    { id: 'tab_settings_team', title: 'Equipe (Aba)', subtitle: 'Configurações', url: '/settings?tab=team', icon: Settings, color: 'text-slate-400', synonyms: ['equipe', 'team', 'usuários', 'membros'] },
+    { id: 'tab_settings_general', title: 'Informações Gerais (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=general', icon: Settings, color: 'text-slate-400', synonyms: ['geral'] },
+    { id: 'tab_settings_profile', title: 'Meu Perfil (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=profile', icon: Settings, color: 'text-slate-400', synonyms: ['perfil', 'profile', 'conta'] },
+    { id: 'tab_settings_team', title: 'Equipe (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=team', icon: Settings, color: 'text-slate-400', synonyms: ['equipe', 'team', 'usuários', 'membros'] },
 ]
 
 const QUICK_ACTIONS = [

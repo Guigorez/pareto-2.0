@@ -379,7 +379,7 @@ export function PurchasesExplorer({
                                                         </div>
                                                     </div>
                                                     <Link
-                                                        href={`/purchases/planning?operationId=${op.id}`}
+                                                        href={`/compras/planejamento?operationId=${op.id}`}
                                                         className="mt-4 w-full h-8 text-[11px] font-semibold rounded-md border transition-colors flex items-center justify-center"
                                                         style={{ borderColor: '#cbd5e1', color: '#64748b', background: 'transparent' }}
                                                         onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#94a3b8'; e.currentTarget.style.color = '#0f172a' }}

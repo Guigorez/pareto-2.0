@@ -317,7 +317,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
             {/* Header da Página */}
             <div className="flex items-center gap-4 mb-8">
                 <Link 
-                    href="/sales/inventory"
+                    href="/vendas/inventario"
                     className="w-10 h-10 rounded-full border border-slate-200 dark:border-white/10 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/5 transition-colors shrink-0"
                 >
                     <ArrowLeft className="w-5 h-5 text-slate-600 dark:text-white" />

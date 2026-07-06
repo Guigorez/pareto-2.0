@@ -90,12 +90,12 @@ const ContainerLoadPlanning = () => {
                 </div>
 
                 <div className="flex items-center gap-3 mt-4 md:mt-0">
-                    <Link href="/purchases/new">
+                    <Link href="/compras/novo">
                         <button className="p-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 transition text-slate-500 mr-2">
                             <Plus size={20} />
                         </button>
                     </Link>
-                    <Link href="/purchases/taxes">
+                    <Link href="/compras/impostos">
                         <button className="p-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 transition text-slate-500 mr-2 flex items-center gap-2 px-3">
                             <Scale size={18} />
                             <span className="text-xs font-bold text-slate-600 hidden md:inline">Taxas</span>

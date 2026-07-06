@@ -155,7 +155,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                 monthlyGoals,
             }
             localStorage.setItem(`salesGoals_${selectedMonth}`, JSON.stringify(payload))
-            router.push(`/sales/goals/${selectedMonth}/weekly`)
+            router.push(`/vendas/luneta/${selectedMonth}/weekly`)
         } catch (error) {
             console.error("Failed to save draft goal", error)
             alert("Erro ao salvar a meta mensal. Por favor, tente novamente.")
@@ -182,7 +182,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                     <CardContent className="p-6 text-center space-y-3">
                         <p className="text-red-600 font-medium">Erro ao carregar dados</p>
                         <p className="text-sm text-red-500">Verifique a conexão com o backend.</p>
-                        <Button variant="outline" size="sm" onClick={() => router.push("/sales/goals")}>
+                        <Button variant="outline" size="sm" onClick={() => router.push("/vendas/luneta")}>
                             Voltar para Lista
                         </Button>
                     </CardContent>
@@ -208,7 +208,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                 <div className="flex items-center gap-3">
                     <Select value={selectedMonth} onValueChange={(val) => {
                         setSelectedMonth(val)
-                        router.push(`/sales/goals/${val}`)
+                        router.push(`/vendas/luneta/${val}`)
                     }}>
                         <SelectTrigger className="h-8 w-40 bg-white">
                             <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
@@ -220,7 +220,7 @@ export default function GoalsPage({ params }: GoalsPageProps) {
                             ))}
                         </SelectContent>
                     </Select>
-                    <Button variant="outline" size="sm" onClick={() => router.push("/sales/goals")}>
+                    <Button variant="outline" size="sm" onClick={() => router.push("/vendas/luneta")}>
                         Voltar para Lista
                     </Button>
                 </div>

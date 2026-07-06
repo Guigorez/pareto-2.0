@@ -90,7 +90,7 @@ export function OperationsTable({ operations, onDelete, onEdit }: OperationsTabl
                                                 size="icon"
                                                 className="h-8 w-8 text-primary"
                                                 title="Ver Detalhes"
-                                                onClick={() => router.push(`/purchases/operations/${op.id}`)}
+                                                onClick={() => router.push(`/compras/operacoes/${op.id}`)}
                                             >
                                                 <Eye className="w-4 h-4" />
                                             </Button>

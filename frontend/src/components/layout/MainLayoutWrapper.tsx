@@ -39,13 +39,13 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
     }
 
     // Páginas que precisam de largura total (ALARGAAAA)
-    const isFullWidth = pathname === '/finance/dre' || pathname.startsWith('/finance/postings') || pathname === '/sales' || pathname.startsWith('/sales/') || pathname.startsWith('/settings');
+    const isFullWidth = pathname === '/financeiro/dre' || pathname.startsWith('/financeiro/lancamentos') || pathname === '/vendas' || pathname.startsWith('/vendas/') || pathname.startsWith('/configuracoes');
 
     // Páginas que tem SecondaryHeader 
-    const isPurchases = pathname.startsWith('/purchases');
-    const isSales = pathname === '/sales';
-    const isForecast = pathname.startsWith('/sales/forecast');
-    const isAds = pathname === '/sales/ads' || pathname === '/marketing/ads';
+    const isPurchases = pathname.startsWith('/compras');
+    const isSales = pathname === '/vendas';
+    const isForecast = pathname.startsWith('/vendas/previsao');
+    const isAds = pathname === '/vendas/ads' || pathname === '/marketing/ads';
     
     const hasSecondaryHeader = isPurchases || isSales || isForecast || isAds;
 

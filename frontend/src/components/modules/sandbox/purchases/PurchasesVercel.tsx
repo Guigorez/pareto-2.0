@@ -368,7 +368,7 @@ export function PurchasesVercel({
                                                             </div>
                                                             <div className="mt-4 space-y-2">
                                                                 <Link
-                                                                    href={`/purchases/planning?operationId=${op.id}`}
+                                                                    href={`/compras/planejamento?operationId=${op.id}`}
                                                                     className="w-full h-8 text-[12px] rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 transition-colors text-white/70 hover:text-white flex items-center justify-center"
                                                                 >
                                                                     Abrir Detalhes

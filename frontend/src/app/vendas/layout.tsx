@@ -11,8 +11,8 @@ export default function SalesLayout({
     children: React.ReactNode
 }) {
     const pathname = usePathname()
-    const isWidePage = pathname.startsWith('/sales')
-    const isFluidPage = pathname === '/sales/product-panel'
+    const isWidePage = pathname.startsWith('/vendas')
+    const isFluidPage = pathname === '/vendas/painel-produto'
 
     return (
         <div

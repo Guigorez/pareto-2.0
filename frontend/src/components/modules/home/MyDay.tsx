@@ -103,7 +103,7 @@ export function MyDay({ data }: { data?: MyDayData }) {
                     {data.recent_mentions.length > 0 ? (
                         <div className="space-y-3 mt-2">
                             {data.recent_mentions.slice(0, 2).map((mention: any, idx) => (
-                                <Link key={idx} href={`/purchases/operations/${mention.operation_id}?tab=notas`}>
+                                <Link key={idx} href={`/compras/operacoes/${mention.operation_id}?tab=notas`}>
                                     <div className="p-2 -mx-2 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-lg cursor-pointer transition-colors">
                                         <div className="flex items-baseline gap-2 mb-1">
                                             <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{mention.author}</span>

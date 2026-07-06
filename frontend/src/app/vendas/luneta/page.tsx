@@ -9,10 +9,7 @@ import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow
 } from "@/components/ui/table"
-import {
-    AlertDialog, AlertDialogCancel, AlertDialogContent,
-    AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ParetoDelete } from "@/components/ui/pareto-delete"
 import {
     Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog"
@@ -543,23 +540,15 @@ export default function GoalsPage() {
                 onAdd={handleAddProduct}
             />
 
-            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-                <AlertDialogContent className="bg-white dark:bg-[#0a0a0a] border-slate-200 dark:border-white/[0.08]">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle className="text-slate-900 dark:text-[#ededed]">Excluir Meta</AlertDialogTitle>
-                        <AlertDialogDescription className="text-slate-500 dark:text-white/50">
-                            Tem certeza que deseja excluir toda a meta deste mês?
-                            Esta ação não pode ser desfeita.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel className="dark:bg-transparent dark:text-white dark:hover:bg-white/[0.04] dark:border-white/10">Cancelar</AlertDialogCancel>
-                        <button className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors text-sm font-medium" onClick={handleDelete}>
-                            Excluir
-                        </button>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ParetoDelete
+                open={deleteDialogOpen}
+                onOpenChange={setDeleteDialogOpen}
+                onConfirm={handleDelete}
+                severity="medium"
+                title="Excluir Meta"
+                itemName="toda a meta deste mês"
+                description="Tem certeza que deseja excluir toda a meta deste mês? Esta ação não pode ser desfeita."
+            />
         </div>
         </div>
     )

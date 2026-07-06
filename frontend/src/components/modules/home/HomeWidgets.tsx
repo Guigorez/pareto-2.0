@@ -102,7 +102,7 @@ export function ExecutiveSummary({
             </Link>
 
             {/* Inventory Alerts Card */}
-            <Link href="/sales/inventory">
+            <Link href="/vendas/inventario">
                 <Card className="bg-white dark:bg-slate-900 border-l-4 border-l-rose-500 shadow-sm hover:shadow-md transition-shadow cursor-pointer h-full">
                     <CardContent className="p-4">
                         <div className="flex justify-between items-start mb-2">

@@ -85,18 +85,18 @@ const baseNavGroups = [
     category: "",
     items: [
       { label: "Home", href: "/home", icon: Home, permission: PERMISSIONS.PAGE_HOME },
-      { label: "Tarefas", href: "/tasks", icon: CheckSquare, permission: PERMISSIONS.PAGE_TASKS },
+      { label: "Tarefas", href: "/tarefas", icon: CheckSquare, permission: PERMISSIONS.PAGE_TASKS },
     ],
   },
   {
     category: "Vendas",
     items: [
-      { label: "Vendas", href: "/sales", icon: TrendingUp, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
-      { label: "Painel de Produto", href: "/sales/product-panel", icon: LineChart, permission: PERMISSIONS.PAGE_SALES_PRODUCT_PANEL },
-      { label: "Luneta", href: "/sales/goals", icon: Telescope, permission: PERMISSIONS.PAGE_SALES_GOALS },
-      { label: "Viabilidade de Margem", href: "/sales/quick-goal", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
-      { label: "Inventário", href: "/sales/inventory", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
-      { label: "Planejamento", href: "/sales/sop", icon: Compass, permission: PERMISSIONS.PAGE_SALES_SOP },
+      { label: "Vendas", href: "/vendas", icon: TrendingUp, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
+      { label: "Painel de Produto", href: "/vendas/painel-produto", icon: LineChart, permission: PERMISSIONS.PAGE_SALES_PRODUCT_PANEL },
+      { label: "Luneta", href: "/vendas/luneta", icon: Telescope, permission: PERMISSIONS.PAGE_SALES_GOALS },
+      { label: "Viabilidade de Margem", href: "/vendas/viabilidade-margem", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
+      { label: "Inventário", href: "/vendas/inventario", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
+      { label: "Planejamento", href: "/vendas/planejamento", icon: Compass, permission: PERMISSIONS.PAGE_SALES_SOP },
     ],
   },
   {
@@ -109,26 +109,26 @@ const baseNavGroups = [
   {
     category: "Compras",
     items: [
-      { label: "Importação", href: "/purchases", icon: Ship, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
-      { label: "Pesquisa de importação", href: "/purchases/quick-purchase", icon: Search, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
+      { label: "Importação", href: "/compras", icon: Ship, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
+      { label: "Pesquisa de importação", href: "/compras/pesquisa-importacao", icon: Search, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
     ],
   },
   {
     category: "Financeiro & Gestão",
     items: [
-      { label: "Finanças", href: "/finance", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
-      { label: "Lançamentos", href: "/finance/postings", icon: ArrowRightLeft, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
-      { label: "Reunião Mensal", href: "/finance/dre", icon: TrendingUp, permission: PERMISSIONS.PAGE_FINANCE_DRE },
+      { label: "Finanças", href: "/financeiro", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
+      { label: "Lançamentos", href: "/financeiro/lancamentos", icon: ArrowRightLeft, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
+      { label: "Reunião Mensal", href: "/financeiro/dre", icon: TrendingUp, permission: PERMISSIONS.PAGE_FINANCE_DRE },
       { label: "Dashboard DRE", href: "/reuniao", icon: Presentation, permission: PERMISSIONS.PAGE_FINANCE_MEETING },
-      { label: "Marketplaces", href: "/finance/marketplace", icon: Store, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
-      { label: "Logística", href: "/finance/lisalog", icon: Warehouse, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
+      { label: "Marketplaces", href: "/financeiro/marketplaces", icon: Store, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
+      { label: "Logística", href: "/financeiro/logistica", icon: Warehouse, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
     ],
   },
   {
     category: "Sistema",
     items: [
-      { label: "Suporte", href: "/help", icon: HelpCircle, permission: PERMISSIONS.PAGE_SYSTEM_SUPPORT },
-      { label: "Configuração", href: "/settings", icon: Settings, permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS },
+      { label: "Suporte", href: "/suporte", icon: HelpCircle, permission: PERMISSIONS.PAGE_SYSTEM_SUPPORT },
+      { label: "Configuração", href: "/configuracoes", icon: Settings, permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS },
     ],
   },
 ];
@@ -136,26 +136,26 @@ const baseNavGroups = [
 const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
 const BETA_ALLOWED_ROUTES = [
   "/home",
-  "/sales",
-  "/sales/product-panel",
-  "/sales/goals",
-  "/sales/quick-goal",
-  "/sales/inventory",
-  "/finance",
-  "/finance/dre",
-  "/finance/postings",
-  "/finance/marketplace",
-  "/finance/lisalog",
+  "/vendas",
+  "/vendas/painel-produto",
+  "/vendas/luneta",
+  "/vendas/viabilidade-margem",
+  "/vendas/inventario",
+  "/financeiro",
+  "/financeiro/dre",
+  "/financeiro/lancamentos",
+  "/financeiro/marketplaces",
+  "/financeiro/logistica",
   "/reuniao",
-  "/tasks",
-  "/settings",
-  "/help",
+  "/tarefas",
+  "/configuracoes",
+  "/suporte",
   "/marketing",
   "/marketing/ads",
-  "/sales/products",
-  "/purchases",
-  "/purchases/quick-purchase",
-  "/sales/sop"
+  "/vendas/produtos",
+  "/compras",
+  "/compras/pesquisa-importacao",
+  "/vendas/planejamento"
 ];
 
 const navGroups = IS_BETA
@@ -201,9 +201,9 @@ export function Sidebar() {
   const isActive = (href: string) => {
     if (href === "/home") return pathname === "/" || pathname === "/home";
     
-    if (href === "/sales") {
-      const salesSiblings = ["/sales/goals", "/sales/quick-goal", "/sales/products", "/sales/inventory", "/sales/sop", "/sales/product-panel"];
-      return pathname === "/sales" || (pathname.startsWith("/sales") && !salesSiblings.some(s => pathname.startsWith(s)));
+    if (href === "/vendas") {
+      const salesSiblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/produtos", "/vendas/inventario", "/vendas/planejamento", "/vendas/painel-produto"];
+      return pathname === "/vendas" || (pathname.startsWith("/vendas") && !salesSiblings.some(s => pathname.startsWith(s)));
     }
     
     if (href === "/marketing") {
@@ -211,14 +211,14 @@ export function Sidebar() {
       return pathname === "/marketing" || (pathname.startsWith("/marketing") && !marketingSiblings.some(s => pathname.startsWith(s)));
     }
     
-    if (href === "/purchases") {
-      const purchasesSiblings = ["/purchases/quick-purchase"];
-      return pathname === "/purchases" || (pathname.startsWith("/purchases") && !purchasesSiblings.some(s => pathname.startsWith(s)));
+    if (href === "/compras") {
+      const purchasesSiblings = ["/compras/pesquisa-importacao"];
+      return pathname === "/compras" || (pathname.startsWith("/compras") && !purchasesSiblings.some(s => pathname.startsWith(s)));
     }
     
-    if (href === "/finance") {
-      const financeSiblings = ["/finance/dre", "/finance/postings", "/finance/marketplace", "/finance/lisalog"];
-      return pathname === "/finance" || (pathname.startsWith("/finance") && !financeSiblings.some(s => pathname.startsWith(s)));
+    if (href === "/financeiro") {
+      const financeSiblings = ["/financeiro/dre", "/financeiro/lancamentos", "/financeiro/marketplaces", "/financeiro/logistica"];
+      return pathname === "/financeiro" || (pathname.startsWith("/financeiro") && !financeSiblings.some(s => pathname.startsWith(s)));
     }
 
     return pathname.startsWith(href);

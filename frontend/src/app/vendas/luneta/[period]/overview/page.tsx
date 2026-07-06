@@ -160,7 +160,7 @@ export default function OverviewPage({ params }: OverviewPageProps) {
 
             await saveGoal(period, productsPayload, "active")
             localStorage.removeItem(`salesGoals_${period}`)
-            router.push("/sales/goals")
+            router.push("/vendas/luneta")
         } catch (error) {
             console.error("Failed to save goal", error)
             alert("Erro ao salvar meta. Tente novamente.")
@@ -192,7 +192,7 @@ export default function OverviewPage({ params }: OverviewPageProps) {
                     </p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" disabled={isSaving} onClick={() => router.push(`/sales/goals/${period}/weekly`)}>
+                    <Button variant="outline" disabled={isSaving} onClick={() => router.push(`/vendas/luneta/${period}/weekly`)}>
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Voltar e Editar
                     </Button>

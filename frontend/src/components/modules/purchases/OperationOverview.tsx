@@ -247,7 +247,7 @@ export function OperationOverview({ operationId }: Props) {
         return (
             <div className="text-center py-20">
                 <p className="text-slate-500">Operação não encontrada.</p>
-                <Button variant="ghost" onClick={() => router.push('/purchases')} className="mt-4">
+                <Button variant="ghost" onClick={() => router.push('/compras')} className="mt-4">
                     Voltar para Importações
                 </Button>
             </div>

@@ -267,7 +267,7 @@ export default function SOPExplorer() {
       toast.success(
         <div className="flex flex-col gap-1">
           <span className="font-bold">{data.message}</span>
-          <a href="/purchases" className="text-xs underline text-emerald-100 hover:text-white">Ir para Compras</a>
+          <a href="/compras" className="text-xs underline text-emerald-100 hover:text-white">Ir para Compras</a>
         </div>
       );
     } catch (error) {
