@@ -1,16 +1,15 @@
 "use client"
 
 import { AdsWeeklyPlanner } from "@/components/modules/sales/AdsWeeklyPlanner"
-import { useAdsDashboard } from "@/hooks/use-ads"
+import { useAdsDashboard, useAdsByProduct } from "@/hooks/use-ads"
 import { Megaphone, TrendingUp, DollarSign, Target, Calendar } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatCurrency, formatPercent, getMarginColorClass } from "@/lib/utils"
 
 export default function AdsPage() {
-    const { data } = useAdsDashboard()
-    const dashboard = data?.dashboard
-    const byProduct = data?.by_product
+    const { data: dashboard } = useAdsDashboard()
+    const { data: byProduct } = useAdsByProduct()
 
     const kpis = dashboard ? [
         {
@@ -23,7 +22,7 @@ export default function AdsPage() {
         },
         {
             label: "Receita via Ads",
-            value: formatCurrency(dashboard.total_revenue),
+            value: formatCurrency(dashboard.total_spent * dashboard.roas),
             icon: TrendingUp,
             color: "text-emerald-600 dark:text-emerald-400",
             bgColor: "bg-emerald-50/50 dark:bg-emerald-950/20",
@@ -176,14 +175,14 @@ export default function AdsPage() {
                                             </span>
                                         </TableCell>
                                         <TableCell className="text-center text-sm text-muted-foreground">
-                                            {formatPct(item.acos)}
+                                            {formatPercent(item.acos)}
                                         </TableCell>
                                         <TableCell className="text-center">
                                             <span className={cn(
                                                 "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold",
                                                 getMarginColorClass(item.margin_percent)
                                             )}>
-                                                {formatPct(item.margin_percent)}
+                                                {formatPercent(item.margin_percent)}
                                             </span>
                                         </TableCell>
                                     </TableRow>
