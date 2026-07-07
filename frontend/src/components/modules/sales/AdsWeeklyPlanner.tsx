@@ -436,7 +436,7 @@ export function AdsWeeklyPlanner() {
     const refRow = activeData[0];
     const headers = ['Produto', 'Canal', 'Gasto', 'Vendas ADS', 'Vendas Total', 'ACOS', 'TACOS'];
     const weeklyStartCol = 9;
-    const weeklyHeaders = ['Produto', 'Canal', 'Gasto Total', 'Vendas ADS', 'ACOS Médio', 'TACOS Médio'];
+    const weeklyHeaders = ['Produto', 'Canal', 'Gasto Total', 'Vendas ADS', 'Vendas Totais', 'ACOS Médio', 'TACOS Médio'];
 
     // === ABA "Dados" (hidden data source) ===
     const wsDados = workbook.addWorksheet('Dados');
@@ -449,7 +449,7 @@ export function AdsWeeklyPlanner() {
     });
 
     dayOptions.forEach((dayStr, i) => {
-      const startCol = 3 + (i * 6);
+      const startCol = 3 + (i * 7);
       wsDados.getRow(1).getCell(startCol).value = dayStr;
     });
 
@@ -461,7 +461,7 @@ export function AdsWeeklyPlanner() {
 
       DAYS_SHORT.forEach((_ds, dayIdx) => {
         const day = row.days[dayIdx];
-        const startCol = 3 + (dayIdx * 6);
+        const startCol = 3 + (dayIdx * 7);
         if (day) {
           const isFora = (day.acos != null && day.acos > 7) || (day.tacos != null && day.tacos > 5) || (day.spent > 0 && day.orders_with_ads === 0);
           dr.getCell(startCol).value = day.spent;
@@ -471,13 +471,18 @@ export function AdsWeeklyPlanner() {
           dr.getCell(startCol + 3).value = getAcosDisplay(day.acos, day.spent, day.orders_with_ads);
           dr.getCell(startCol + 4).value = getAcosDisplay(day.tacos, day.spent, day.total_orders);
           
+          const adsRev = (day.acos && day.acos > 0) ? (day.spent / (day.acos / 100)) : 0;
+          const totRev = (day.tacos && day.tacos > 0) ? (day.spent / (day.tacos / 100)) : 0;
+          dr.getCell(startCol + 5).value = adsRev;
+          dr.getCell(startCol + 6).value = totRev;
         } else {
           dr.getCell(startCol).value = 0;
           dr.getCell(startCol + 1).value = 0;
           dr.getCell(startCol + 2).value = 0;
           dr.getCell(startCol + 3).value = '--';
           dr.getCell(startCol + 4).value = '--';
-          
+          dr.getCell(startCol + 5).value = 0;
+          dr.getCell(startCol + 6).value = 0;
         }
       });
     });
@@ -526,9 +531,15 @@ export function AdsWeeklyPlanner() {
       c.alignment = { horizontal: 'center' };
     });
 
+    wsConsulta.getColumn(50).hidden = true;
+    wsConsulta.getColumn(51).hidden = true;
+
     const numRows = activeData.length;
     let wTotalSpent = 0;
     let wTotalSalesAds = 0;
+    let wTotalOrders = 0;
+    let wTotalAdsRevenue = 0;
+    let wTotalRevenue = 0;
 
     activeData.forEach((row, pIdx) => {
       const rowNum = cr + 1 + pIdx;
@@ -539,7 +550,7 @@ export function AdsWeeklyPlanner() {
       dr.getCell(1).value = title;
       dr.getCell(2).value = row.marketplace || row.channel || '-';
 
-      const matchFormula = `MATCH($B$1, Dados!$C$1:$AZ$1, 0)`;
+      const matchFormula = `MATCH($B$1, Dados!$C$1:$BZ$1, 0)`;
       dr.getCell(3).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 0)` };
       dr.getCell(3).numFmt = '"R$" #,##0.00';
       
@@ -547,6 +558,9 @@ export function AdsWeeklyPlanner() {
       dr.getCell(5).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 2)` };
       dr.getCell(6).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 3)` };
       dr.getCell(7).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 4)` };
+      
+      dr.getCell(50).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 5)` };
+      dr.getCell(51).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 6)` };
       
 
       const bg = pIdx % 2 === 0 ? 'FFF8FAFC' : 'FFF1F5F9';
@@ -556,33 +570,41 @@ export function AdsWeeklyPlanner() {
         }
       }
 
-      // RIGHT SIDE: Static Weekly Summary
+      // RIGHT SIDE: Static Weekly Summary — use backend-provided ACOS/TACOS
       const totalSpent = row.days.reduce((s, d) => s + (d?.spent || 0), 0);
       const totalSales = row.days.reduce((s, d) => s + (d?.orders_with_ads || 0), 0);
       const totalOrders = row.days.reduce((s, d) => s + (d?.total_orders || 0), 0);
-      const wAvgAcos = totalSales > 0 ? (totalSpent / totalSales) : 0;
-      const wAvgTacos = totalOrders > 0 ? (totalSpent / totalOrders) : 0;
+      const wAvgAcos = row.weekly_acos;
+      const wAvgTacos = row.weekly_tacos;
+
+      // Reverse-engineer revenue from backend ACOS/TACOS for the global total row
+      const rowAdsRevenue = (wAvgAcos && wAvgAcos > 0) ? (totalSpent / (wAvgAcos / 100)) : 0;
+      const rowTotalRevenue = (wAvgTacos && wAvgTacos > 0) ? (totalSpent / (wAvgTacos / 100)) : 0;
 
       wTotalSpent += totalSpent;
       wTotalSalesAds += totalSales;
+      wTotalOrders += totalOrders;
+      wTotalAdsRevenue += rowAdsRevenue;
+      wTotalRevenue += rowTotalRevenue;
 
       dr.getCell(weeklyStartCol).value = title;
       dr.getCell(weeklyStartCol + 1).value = row.marketplace || row.channel || '-';
       dr.getCell(weeklyStartCol + 2).value = totalSpent;
       dr.getCell(weeklyStartCol + 2).numFmt = '"R$" #,##0.00';
       dr.getCell(weeklyStartCol + 3).value = totalSales;
-      dr.getCell(weeklyStartCol + 4).value = `${wAvgAcos.toFixed(2)}%`;
-      dr.getCell(weeklyStartCol + 5).value = `${wAvgTacos.toFixed(2)}%`;
+      dr.getCell(weeklyStartCol + 4).value = totalOrders;
+      dr.getCell(weeklyStartCol + 5).value = wAvgAcos != null ? `${wAvgAcos.toFixed(1)}%` : '--';
+      dr.getCell(weeklyStartCol + 6).value = wAvgTacos != null ? `${wAvgTacos.toFixed(1)}%` : '--';
 
-      if (wAvgAcos < 5) dr.getCell(weeklyStartCol + 4).fill = greenBg;
-      else if (wAvgAcos < 7) dr.getCell(weeklyStartCol + 4).fill = yellowBg;
-      else if (totalSales > 0) dr.getCell(weeklyStartCol + 4).fill = redBg;
+      if (wAvgAcos != null && wAvgAcos < 5) dr.getCell(weeklyStartCol + 5).fill = greenBg;
+      else if (wAvgAcos != null && wAvgAcos < 7) dr.getCell(weeklyStartCol + 5).fill = yellowBg;
+      else if (wAvgAcos != null && totalSales > 0) dr.getCell(weeklyStartCol + 5).fill = redBg;
 
-      if (wAvgTacos < 3) dr.getCell(weeklyStartCol + 5).fill = greenBg;
-      else if (wAvgTacos < 5) dr.getCell(weeklyStartCol + 5).fill = yellowBg;
-      else if (totalOrders > 0) dr.getCell(weeklyStartCol + 5).fill = redBg;
+      if (wAvgTacos != null && wAvgTacos < 3) dr.getCell(weeklyStartCol + 6).fill = greenBg;
+      else if (wAvgTacos != null && wAvgTacos < 5) dr.getCell(weeklyStartCol + 6).fill = yellowBg;
+      else if (wAvgTacos != null) dr.getCell(weeklyStartCol + 6).fill = redBg;
 
-      for (let c = weeklyStartCol; c <= weeklyStartCol + 5; c++) {
+      for (let c = weeklyStartCol; c <= weeklyStartCol + 6; c++) {
         if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJS.FillPattern).fgColor === undefined) {
           dr.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
         }
@@ -600,8 +622,10 @@ export function AdsWeeklyPlanner() {
     sumRow.getCell(3).numFmt = '"R$" #,##0.00';
     sumRow.getCell(4).value = { formula: `SUM(D4:D${sumRowNum - 1})` };
     sumRow.getCell(5).value = { formula: `SUM(E4:E${sumRowNum - 1})` };
-    sumRow.getCell(6).value = '--';
-    sumRow.getCell(7).value = '--';
+    sumRow.getCell(6).value = { formula: `IF(SUM(AX4:AX${sumRowNum - 1})>0, SUM(C4:C${sumRowNum - 1})/SUM(AX4:AX${sumRowNum - 1}), "--")` };
+    sumRow.getCell(6).numFmt = '0.0%';
+    sumRow.getCell(7).value = { formula: `IF(SUM(AY4:AY${sumRowNum - 1})>0, SUM(C4:C${sumRowNum - 1})/SUM(AY4:AY${sumRowNum - 1}), "--")` };
+    sumRow.getCell(7).numFmt = '0.0%';
 
     for (let c = 1; c <= 7; c++) {
       sumRow.getCell(c).fill = summaryBg;
@@ -614,10 +638,12 @@ export function AdsWeeklyPlanner() {
     sumRow.getCell(weeklyStartCol + 2).value = wTotalSpent;
     sumRow.getCell(weeklyStartCol + 2).numFmt = '"R$" #,##0.00';
     sumRow.getCell(weeklyStartCol + 3).value = wTotalSalesAds;
-    const gAvgAcos = wTotalSalesAds > 0 ? (wTotalSpent / wTotalSalesAds) : 0;
-    sumRow.getCell(weeklyStartCol + 4).value = `${gAvgAcos.toFixed(2)}%`;
-    sumRow.getCell(weeklyStartCol + 5).value = '--';
-    for (let c = weeklyStartCol; c <= weeklyStartCol + 5; c++) {
+    sumRow.getCell(weeklyStartCol + 4).value = wTotalOrders;
+    const gAvgAcos = wTotalAdsRevenue > 0 ? (wTotalSpent / wTotalAdsRevenue * 100) : 0;
+    const gAvgTacos = wTotalRevenue > 0 ? (wTotalSpent / wTotalRevenue * 100) : 0;
+    sumRow.getCell(weeklyStartCol + 5).value = wTotalAdsRevenue > 0 ? `${gAvgAcos.toFixed(1)}%` : '--';
+    sumRow.getCell(weeklyStartCol + 6).value = wTotalRevenue > 0 ? `${gAvgTacos.toFixed(1)}%` : '--';
+    for (let c = weeklyStartCol; c <= weeklyStartCol + 6; c++) {
       sumRow.getCell(c).fill = summaryBg;
       sumRow.getCell(c).font = { ...sumRow.getCell(c).font, bold: true };
     }
@@ -645,7 +671,7 @@ export function AdsWeeklyPlanner() {
       let wCol = 2;
       chunk.forEach((row, pIdx) => {
         const startCol = wCol;
-        const endCol = wCol + 3;
+        const endCol = wCol + 4;
         wsConsulta.mergeCells(wCr, startCol, wCr, endCol);
         const title = row.product_name || row.group_code || row.product_sku;
         const cell = superRow.getCell(startCol);
@@ -663,13 +689,15 @@ export function AdsWeeklyPlanner() {
       chunk.forEach(() => {
         subRow.getCell(sc).value = 'Gasto';
         subRow.getCell(sc).font = { bold: true, size: 9 };
-        subRow.getCell(sc + 1).value = 'Vendas';
+        subRow.getCell(sc + 1).value = 'Vendas por Ads';
         subRow.getCell(sc + 1).font = { bold: true, size: 9 };
-        subRow.getCell(sc + 2).value = 'ACOS';
+        subRow.getCell(sc + 2).value = 'Vendas Totais';
         subRow.getCell(sc + 2).font = { bold: true, size: 9 };
-        subRow.getCell(sc + 3).value = 'TACOS';
+        subRow.getCell(sc + 3).value = 'ACOS';
         subRow.getCell(sc + 3).font = { bold: true, size: 9 };
-        sc += 4;
+        subRow.getCell(sc + 4).value = 'TACOS';
+        subRow.getCell(sc + 4).font = { bold: true, size: 9 };
+        sc += 5;
       });
       wCr++;
 
@@ -685,23 +713,24 @@ export function AdsWeeklyPlanner() {
             dataRow.getCell(dc).value = wDay.spent;
             dataRow.getCell(dc).numFmt = '"R$" #,##0.00';
             dataRow.getCell(dc + 1).value = wDay.orders_with_ads;
-            dataRow.getCell(dc + 2).value = getAcosDisplay(wDay.acos, wDay.spent, wDay.orders_with_ads);
+            dataRow.getCell(dc + 2).value = wDay.total_orders;
+            dataRow.getCell(dc + 3).value = getAcosDisplay(wDay.acos, wDay.spent, wDay.orders_with_ads);
             if (wDay.acos != null) {
-              if (wDay.acos < 5) dataRow.getCell(dc + 2).fill = greenBg;
-              else if (wDay.acos < 7) dataRow.getCell(dc + 2).fill = yellowBg;
-              else dataRow.getCell(dc + 2).fill = redBg;
-            }
-            if (wDay.spent > 0 && wDay.orders_with_ads === 0) dataRow.getCell(dc + 2).fill = redBg;
-            
-            dataRow.getCell(dc + 3).value = getAcosDisplay(wDay.tacos, wDay.spent, wDay.total_orders);
-            if (wDay.tacos != null) {
-              if (wDay.tacos < 3) dataRow.getCell(dc + 3).fill = greenBg;
-              else if (wDay.tacos < 5) dataRow.getCell(dc + 3).fill = yellowBg;
+              if (wDay.acos < 5) dataRow.getCell(dc + 3).fill = greenBg;
+              else if (wDay.acos < 7) dataRow.getCell(dc + 3).fill = yellowBg;
               else dataRow.getCell(dc + 3).fill = redBg;
             }
-            if (wDay.spent > 0 && (wDay.total_orders || 0) === 0) dataRow.getCell(dc + 3).fill = redBg;
+            if (wDay.spent > 0 && wDay.orders_with_ads === 0) dataRow.getCell(dc + 3).fill = redBg;
+            
+            dataRow.getCell(dc + 4).value = getAcosDisplay(wDay.tacos, wDay.spent, wDay.total_orders);
+            if (wDay.tacos != null) {
+              if (wDay.tacos < 3) dataRow.getCell(dc + 4).fill = greenBg;
+              else if (wDay.tacos < 5) dataRow.getCell(dc + 4).fill = yellowBg;
+              else dataRow.getCell(dc + 4).fill = redBg;
+            }
+            if (wDay.spent > 0 && (wDay.total_orders || 0) === 0) dataRow.getCell(dc + 4).fill = redBg;
           }
-          dc += 4;
+          dc += 5;
         });
         wCr++;
       });
