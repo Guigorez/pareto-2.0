@@ -206,7 +206,7 @@ export function GuilherminaInsights() {
                 const mm = String(selectedDate.getMonth() + 1).padStart(2, '0')
                 const dd = String(selectedDate.getDate()).padStart(2, '0')
                 const targetDate = `${yyyy}-${mm}-${dd}`
-                await api.post('/sales/ads_agent/dispatch', null, { params: { target_date: targetDate } })
+                await api.post('/sales/ads_agent/dispatch', { target_date: targetDate })
                 toast.success('Relatório enviado para o Telegram!', { id: toastId })
               } catch (err) {
                 const axiosError = err as { response?: { data?: { detail?: string } } }

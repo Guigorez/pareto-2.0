@@ -57,6 +57,11 @@ async def dispatch_guilhermina_report(db: Session, target_date: date, company_id
     Executa a análise da Guilhermina e envia o resultado via Telegram.
     Retorna True se enviou com sucesso, False caso contrário.
     """
+    svc = TelegramService()
+    # Fail fast if tokens are not configured to avoid waiting 45s for LLM analysis
+    if not svc.bot_token or not svc.chat_id:
+        return False
+
     raw = await run_daily_analysis(db, target_date, company_id)
     report = _parse_report(raw)
 
