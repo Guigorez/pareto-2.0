@@ -40,17 +40,29 @@ from app.modules.sales.ads_agent.agent_service import run_daily_analysis
 router = APIRouter()
 router.include_router(sop_router)
 
+from pydantic import BaseModel
+
+class AdsAgentRequest(BaseModel):
+    date: Optional[str] = None
+    target_date: Optional[str] = None
+
 @router.post("/ads_agent/run")
 async def trigger_ads_agent(
     request: Request,
-    target_date: Optional[date] = Query(None, description="Data da análise (YYYY-MM-DD)"),
+    payload: AdsAgentRequest,
     session: Session = Depends(get_tenant_db_sync)
 ):
     """
     Aciona manualmente a análise da Guilhermina Megatron para um dia específico.
     Se a data não for fornecida, analisa o dia de ontem.
     """
-    if not target_date:
+    raw_date = payload.date or payload.target_date
+    if raw_date:
+        try:
+            target_date = datetime.strptime(raw_date.split("T")[0], "%Y-%m-%d").date()
+        except Exception:
+            target_date = date.today() - timedelta(days=1)
+    else:
         target_date = date.today() - timedelta(days=1)
     
     try:
@@ -63,13 +75,19 @@ async def trigger_ads_agent(
 @router.post("/ads_agent/dispatch")
 async def trigger_ads_agent_dispatch(
     request: Request,
-    target_date: Optional[date] = Query(None, description="Data da análise (YYYY-MM-DD)"),
+    payload: AdsAgentRequest,
     session: Session = Depends(get_tenant_db_sync)
 ):
     """
     Aciona manualmente a análise da Guilhermina e envia para o Telegram.
     """
-    if not target_date:
+    raw_date = payload.date or payload.target_date
+    if raw_date:
+        try:
+            target_date = datetime.strptime(raw_date.split("T")[0], "%Y-%m-%d").date()
+        except Exception:
+            target_date = date.today() - timedelta(days=1)
+    else:
         target_date = date.today() - timedelta(days=1)
     
     try:

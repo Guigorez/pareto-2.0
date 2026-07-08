@@ -382,7 +382,7 @@ export function MobileSidebar() {
               </div>
               
               <Link
-                href="/settings?tab=profile"
+                href="/configuracoes?tab=perfil"
                 className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-white/60 transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] hover:text-slate-900 dark:text-[#ededed]"
                 onClick={onClose}
               >

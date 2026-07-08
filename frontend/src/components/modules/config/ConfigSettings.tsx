@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from '@/hooks/use-translation';
 
 import { useState, useEffect } from 'react'
 import { Save, Loader2, Info, ChevronDown, Plus, Trash2, RefreshCw, Smartphone } from 'lucide-react'
@@ -31,6 +32,7 @@ function createEmptyCommissionRule(): MarketplaceCommissionRule {
 }
 
 export function ConfigSettings() {
+  const { t } = useTranslation()
   const { data: configs, isLoading } = useAppConfigs()
 
   const updateConfig = useUpdateConfig()
@@ -66,9 +68,9 @@ export function ConfigSettings() {
         value: localConfigs[key] || "0",
         description: getConfigDescription(key)
       })
-      toast.success(`Configuração ${key} atualizada com sucesso`)
+      toast.success(t('settingsModules.config.successUpdate', { key }) as string)
     } catch {
-      toast.error(`Erro ao atualizar ${key}`)
+      toast.error(t('settingsModules.config.errorUpdate', { key }) as string)
     }
   }
 
@@ -107,9 +109,9 @@ export function ConfigSettings() {
 
     try {
       await updateConfigsBatch.mutateAsync(batch)
-      toast.success(`Taxas do ${marketplace} atualizadas`)
+      toast.success(t('settingsModules.config.successMkt', { marketplace }) as string)
     } catch {
-      toast.error(`Erro ao atualizar ${marketplace}`)
+      toast.error(t('settingsModules.config.errorMkt', { marketplace }) as string)
     }
   }
 
@@ -132,10 +134,10 @@ export function ConfigSettings() {
     try {
       setIsRecalculating(true)
       await api.post('/config/recalculate-taxes')
-      toast.success('Taxas globais recalculadas com sucesso!')
+      toast.success(t('settingsModules.config.recalcSuccess') as string)
       queryClient.invalidateQueries({ queryKey: ['app-configs'] })
     } catch (error) {
-      toast.error('Erro ao recalcular taxas')
+      toast.error(t('settingsModules.config.recalcError') as string)
     } finally {
       setIsRecalculating(false)
     }
@@ -225,9 +227,9 @@ export function ConfigSettings() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle>Configurações Globais</CardTitle>
+            <CardTitle>{t('settingsModules.config.globalConfigs')}</CardTitle>
             <div className="flex items-center gap-2">
-              <Label htmlFor="auto-calc" className="text-xs text-slate-500 dark:text-white/50 font-normal">Cálculo Automático</Label>
+              <Label htmlFor="auto-calc" className="text-xs text-slate-500 dark:text-white/50 font-normal">{t('settingsModules.config.autoCalc')}</Label>
               <Switch 
                 id="auto-calc"
                 checked={isAutoCalculate} 
@@ -236,15 +238,15 @@ export function ConfigSettings() {
             </div>
           </div>
           <CardDescription>
-            Taxas padrão usadas quando um marketplace específico não tiver regras.
+            {t('settingsModules.config.globalConfigsDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isAutoCalculate && (
             <div className="flex items-center justify-between p-3 rounded-lg bg-indigo-50/50 border border-indigo-100">
               <div className="space-y-0.5">
-                <p className="text-sm font-medium text-indigo-900">Média Ponderada Ativa</p>
-                <p className="text-xs text-indigo-600">Comissão e Frete são atualizados automaticamente baseados no histórico de vendas.</p>
+                <p className="text-sm font-medium text-indigo-900">{t('settingsModules.config.weightedAvgActive')}</p>
+                <p className="text-xs text-indigo-600">{t('settingsModules.config.autoUpdateDesc')}</p>
               </div>
               <Button 
                 size="sm" 
@@ -254,7 +256,7 @@ export function ConfigSettings() {
                 disabled={isRecalculating}
               >
                 {isRecalculating ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <RefreshCw className="h-3 w-3 mr-2" />}
-                Recalcular Agora
+                {t('settingsModules.config.recalculateNow')}
               </Button>
             </div>
           )}
@@ -288,7 +290,7 @@ export function ConfigSettings() {
                 </div>
                 <p className="text-[10px] text-slate-500 dark:text-white/50 flex items-center gap-1">
                   <Info className="h-3 w-3" />
-                  {isAutoControlled ? 'Valor gerenciado automaticamente.' : getConfigDescription(item.key)}
+                  {isAutoControlled ? t('settingsModules.config.autoManaged') : getConfigDescription(item.key)}
                 </p>
               </div>
             )
@@ -298,9 +300,9 @@ export function ConfigSettings() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Taxas por Marketplace</CardTitle>
+          <CardTitle>{t('settingsModules.config.marketplaceRates')}</CardTitle>
           <CardDescription>
-            Sobrescreve a taxa global de Comissão e Frete para cálculos de margem exatos.
+            {t('settingsModules.config.marketplaceRatesDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -322,14 +324,14 @@ export function ConfigSettings() {
                     onClick={() => handleSaveMarketplace(mkt)}
                     disabled={updateConfigsBatch.isPending}
                   >
-                    <Save className="mr-1 h-3 w-3" /> Salvar {mkt}
+                    <Save className="mr-1 h-3 w-3" /> {t('settingsModules.config.saveMarketplace', { mkt })}
                   </Button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <Label className="text-xs text-slate-500 dark:text-white/50">
-                      {hasAdvancedRules ? 'Comissão base (%)' : 'Comissão (%)'}
+                      {hasAdvancedRules ? t('settingsModules.config.baseCommission') : t('settingsModules.config.commission')}
                     </Label>
                     <Input
                       type="number"
@@ -341,7 +343,7 @@ export function ConfigSettings() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs text-slate-500 dark:text-white/50">Frete (%)</Label>
+                    <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.freight')}</Label>
                     <Input
                       type="number"
                       step="0.01"
@@ -369,7 +371,7 @@ export function ConfigSettings() {
                         className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-slate-50 dark:bg-[#0a0a0a] cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-slate-400"
                       >
                         <div>
-                          <p className="text-sm font-semibold text-slate-700">Comissões (+)</p>
+                          <p className="text-sm font-semibold text-slate-700">{t('settingsModules.config.commissionsPlus')}</p>
                           <p className="text-[11px] text-slate-500 dark:text-white/50">
                             Regras por faixa com percentual, valor fixo e subsídio Pix.
                           </p>
@@ -396,7 +398,7 @@ export function ConfigSettings() {
                         <div className="space-y-3 border-t border-slate-100 dark:border-white/[0.04] bg-slate-50 dark:bg-[#0a0a0a]/70 p-3">
                           {rules.length === 0 && (
                             <div className="rounded-md border border-dashed border-slate-200 dark:border-white/[0.08] bg-white px-3 py-4 text-sm text-slate-500 dark:text-white/50">
-                              Nenhuma regra cadastrada. Use "Adicionar" para montar a tabela real da Shopee.
+                              {t('settingsModules.config.noRules')}
                             </div>
                           )}
 
@@ -404,7 +406,7 @@ export function ConfigSettings() {
                             <div key={rule.id} className="space-y-3 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white p-3">
                               <div className="flex items-center justify-between">
                                 <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">
-                                  Regra {index + 1}
+                                  {t('settingsModules.config.rule', { index: index + 1 })}
                                 </p>
                                 <Button
                                   type="button"
@@ -419,7 +421,7 @@ export function ConfigSettings() {
 
                               <div className="grid gap-3 md:grid-cols-2">
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">Valor mínimo (R$)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.minPrice')}</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -429,7 +431,7 @@ export function ConfigSettings() {
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">Valor máximo (R$)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.maxPrice')}</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -442,7 +444,7 @@ export function ConfigSettings() {
 
                               <div className="grid gap-3 md:grid-cols-3">
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">Comissão (%)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.commission')}</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -452,7 +454,7 @@ export function ConfigSettings() {
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">Valor fixo (R$)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.fixedValue')}</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -462,7 +464,7 @@ export function ConfigSettings() {
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs text-slate-500 dark:text-white/50">Subsídio Pix (%)</Label>
+                                  <Label className="text-xs text-slate-500 dark:text-white/50">{t('settingsModules.config.pixSubsidy')}</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
@@ -479,7 +481,7 @@ export function ConfigSettings() {
                     </div>
 
                     <p className="text-[11px] text-slate-500 dark:text-white/50">
-                      A comissão base continua como fallback. Se o preço cair em alguma faixa avançada, a regra da faixa passa a valer.
+                      {t('settingsModules.config.fallbackDesc')}
                     </p>
                   </>
                 )}
@@ -498,7 +500,7 @@ export function ConfigSettings() {
                 Template de WhatsApp (Lançamentos)
               </CardTitle>
               <CardDescription className="mt-1.5">
-                Personalize o modelo da mensagem copiada no resumo do lançamento financeiro.
+                {t('settingsModules.config.whatsappDesc')}
               </CardDescription>
             </div>
             <Button
@@ -520,17 +522,17 @@ export function ConfigSettings() {
               onChange={(e) => handleChange('whatsapp_posting_template', e.target.value)}
             />
             <div className="bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-lg p-4">
-              <p className="text-xs font-semibold text-blue-900 dark:text-blue-300 mb-3">Dicionário de Variáveis:</p>
+              <p className="text-xs font-semibold text-blue-900 dark:text-blue-300 mb-3">{t('settingsModules.config.dictionary')}</p>
               <ul className="text-xs text-blue-800 dark:text-blue-200 space-y-2 list-none mb-3 grid grid-cols-1 md:grid-cols-2 gap-x-4">
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{title}}"}</code> - Título do lançamento</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{amount}}"}</code> - Valor formatado (R$ 5.000,00)</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{due_date}}"}</code> - Data de vencimento</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{beneficiary}}"}</code> - Nome do favorecido</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{category}}"}</code> - Categoria selecionada</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{barcode}}"}</code> - Código de barras ou PIX</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{observation}}"}</code> - Observações adicionais</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{title}}"}</code> - {t('settingsModules.config.dictTitle')}</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{amount}}"}</code> - {t('settingsModules.config.dictAmount')}</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{due_date}}"}</code> - {t('settingsModules.config.dictDueDate')}</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{beneficiary}}"}</code> - {t('settingsModules.config.dictBeneficiary')}</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{category}}"}</code> - {t('settingsModules.config.dictCategory')}</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{barcode}}"}</code> - {t('settingsModules.config.dictBarcode')}</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{observation}}"}</code> - {t('settingsModules.config.dictObservation')}</li>
               </ul>
-              <p className="text-[11px] text-blue-600/80 dark:text-blue-400/80 mt-3 border-t border-blue-200/50 dark:border-blue-800/50 pt-3">Dica: Se a variável estiver vazia no lançamento, ela aparecerá em branco ou como um hífen na mensagem.</p>
+              <p className="text-[11px] text-blue-600/80 dark:text-blue-400/80 mt-3 border-t border-blue-200/50 dark:border-blue-800/50 pt-3">{t('settingsModules.config.dictTip')}</p>
             </div>
           </div>
         </CardContent>

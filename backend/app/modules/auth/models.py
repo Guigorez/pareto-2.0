@@ -42,3 +42,15 @@ class TeamMember(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True, index=True)
     team_id: int = Field(foreign_key="teams.id", nullable=False)
     user_id: str = Field(nullable=False) # String because user IDs are UUIDs from Better Auth
+
+
+class TeamCompany(SQLModel, table=True):
+    """
+    Mapping table linking Teams to Companies.
+    Stored in the 'public' schema.
+    """
+    __tablename__ = "team_companies"
+
+    team_id: int = Field(primary_key=True, foreign_key="teams.id")
+    company_id: int = Field(primary_key=True, foreign_key="companies.id")
+    role: str = Field(default="user")

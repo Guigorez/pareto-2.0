@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from '@/hooks/use-translation';
 
 import { useState, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,6 +11,7 @@ import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
 import { toast } from 'sonner'
 
 export function ModuleSettings() {
+    const { t } = useTranslation()
     const { data: configs, isLoading } = useAppConfigs()
     const updateConfig = useUpdateConfig()
     const [localConfigs, setLocalConfigs] = useState<Record<string, string>>({})
@@ -35,9 +37,9 @@ export function ModuleSettings() {
                 value: localConfigs['sales_min_markup'] || "30",
                 description: 'Markup mínimo desejado para vendas (%)'
             })
-            toast.success('Configurações de Vendas salvas')
+            toast.success(t('settingsModules.module.successSales') as string)
         } catch (error) {
-            toast.error('Erro ao salvar configurações de vendas')
+            toast.error(t('settingsModules.module.errorSales') as string)
         }
     }
 
@@ -51,9 +53,9 @@ export function ModuleSettings() {
                     description: key === 'procurement_leadtime' ? 'Lead time médio de importação (dias)' : 'Estoque de segurança (%)'
                 })
             }
-            toast.success('Configurações de Suprimentos salvas')
+            toast.success(t('settingsModules.module.successProcurement') as string)
         } catch (error) {
-            toast.error('Erro ao salvar configurações de suprimentos')
+            toast.error(t('settingsModules.module.errorProcurement') as string)
         }
     }
 
@@ -80,7 +82,7 @@ export function ModuleSettings() {
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <Label htmlFor="sales_min_markup" className="text-slate-700 font-semibold">Markup Mínimo Desejado (%)</Label>
+                            <Label htmlFor="sales_min_markup" className="text-slate-700 font-semibold">{t('settingsModules.module.minMarkup')}</Label>
                             <Input
                                 id="sales_min_markup"
                                 type="number"
@@ -90,7 +92,7 @@ export function ModuleSettings() {
                             />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="goalType" className="text-slate-700 font-semibold">Cálculo de Meta Padrão</Label>
+                            <Label htmlFor="goalType" className="text-slate-700 font-semibold">{t('settingsModules.module.defaultGoal')}</Label>
                             <Input id="goalType" value="Sazonalidade + Crescimento" disabled className="bg-slate-200 dark:bg-white/[0.04]" />
                         </div>
                     </div>
@@ -116,7 +118,7 @@ export function ModuleSettings() {
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <Label htmlFor="procurement_leadtime" className="text-slate-700 font-semibold">Lead Time Médio (Dias)</Label>
+                            <Label htmlFor="procurement_leadtime" className="text-slate-700 font-semibold">{t('settingsModules.module.leadTime')}</Label>
                             <Input
                                 id="procurement_leadtime"
                                 type="number"
@@ -126,7 +128,7 @@ export function ModuleSettings() {
                             />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="procurement_safety_stock" className="text-slate-700 font-semibold">Estoque de Segurança (%)</Label>
+                            <Label htmlFor="procurement_safety_stock" className="text-slate-700 font-semibold">{t('settingsModules.module.safetyStock')}</Label>
                             <Input
                                 id="procurement_safety_stock"
                                 type="number"
@@ -159,8 +161,8 @@ export function ModuleSettings() {
                     <div className="p-4 border border-dashed rounded-lg bg-slate-50 dark:bg-[#0a0a0a] flex items-center gap-3 border-slate-100 dark:border-white/[0.08]">
                         <Package className="h-8 w-8 text-slate-400 dark:text-white/40" />
                         <div>
-                            <p className="text-sm font-semibold text-slate-700">Integração Financeira Ativa</p>
-                            <p className="text-xs text-slate-500 dark:text-white/50 mt-1">As taxas de impostos e marketing são puxadas automaticamente da aba 'Financeiro' para garantir consistência entre o DRE e as simulações individuais de produto.</p>
+                            <p className="text-sm font-semibold text-slate-700">{t('settingsModules.module.financialIntegration')}</p>
+                            <p className="text-xs text-slate-500 dark:text-white/50 mt-1">{t('settingsModules.module.financialIntegrationDesc')}</p>
                         </div>
                     </div>
                 </CardContent>

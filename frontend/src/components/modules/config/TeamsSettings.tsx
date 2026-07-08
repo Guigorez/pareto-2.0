@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from '@/hooks/use-translation';
 
 import { useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
@@ -13,6 +14,7 @@ import { useTeams, useCreateTeam, useDeleteTeam, Team } from '@/hooks/use-teams'
 import { toast } from 'sonner'
 
 export function TeamsSettings() {
+    const { t } = useTranslation()
   const [searchQuery, setSearchQuery] = useState('')
   const { data: teams, isLoading } = useTeams()
   const createTeam = useCreateTeam()
@@ -62,15 +64,15 @@ export function TeamsSettings() {
       {/* Header Actions */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Gestão de Equipes</h2>
-          <p className="text-sm text-slate-500 mt-1">Organize seu ambiente corporativo em equipes para facilitar colaboração.</p>
+          <h2 className="text-xl font-semibold text-slate-900 tracking-tight">{t('settingsModules.teams.teamManagement')}</h2>
+          <p className="text-sm text-slate-500 mt-1">{t('settingsModules.teams.teamManagementDesc')}</p>
         </div>
         
         <div className="flex items-center gap-3">
           <div className="relative">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <Input
-              placeholder="Buscar equipes..."
+              placeholder={t('settingsModules.teams.searchTeams') as string}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9 w-[260px] h-9 bg-white border-slate-200"
@@ -95,14 +97,14 @@ export function TeamsSettings() {
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Nova Equipe</DialogTitle>
+                    <DialogTitle>{t('settingsModules.teams.newTeam')}</DialogTitle>
                     <DialogDescription>
                         Crie uma nova organização de membros para o sistema.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
                     <div className="space-y-2">
-                        <Label>Nome da Equipe</Label>
+                        <Label>{t('settingsModules.teams.teamName')}</Label>
                         <Input 
                             placeholder="Ex: Time de Vendas B2B" 
                             value={newTeamName} 
@@ -110,7 +112,7 @@ export function TeamsSettings() {
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label>Descrição (Opcional)</Label>
+                        <Label>{t('settingsModules.teams.descOptional')}</Label>
                         <Input 
                             placeholder="Responsável por grandes parcerias..." 
                             value={newTeamDesc} 
@@ -119,7 +121,7 @@ export function TeamsSettings() {
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>Cancelar</Button>
+                    <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>{t('settingsModules.teams.cancel')}</Button>
                     <Button onClick={handleCreateTeam} disabled={createTeam.isPending}>
                         {createTeam.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                         Salvar
@@ -158,21 +160,21 @@ export function TeamsSettings() {
               </div>
               
               <p className="text-[13px] text-slate-500 leading-relaxed mb-6 min-h-[40px]">
-                {team.description || "Sem descrição."}
+                {team.description || "{t('settingsModules.teams.noDesc')}"}
               </p>
 
               <div className="grid grid-cols-2 gap-6 mb-6">
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">Gerenciado por</span>
+                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">{t('settingsModules.teams.managedBy')}</span>
                   <div className="flex items-center gap-2">
                     <div className="h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white bg-slate-100 text-slate-700">
                       --
                     </div>
-                    <span className="text-sm text-slate-700 font-medium truncate">A definir</span>
+                    <span className="text-sm text-slate-700 font-medium truncate">{t('settingsModules.teams.toBeDefined')}</span>
                   </div>
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">Status</span>
+                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">{t('settingsModules.teams.status')}</span>
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/50">
                     Ativo
                   </span>
@@ -181,7 +183,7 @@ export function TeamsSettings() {
 
               <div className="grid grid-cols-2 gap-6 border-t border-slate-100 pt-4">
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">Membros</span>
+                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">{t('settingsModules.teams.members')}</span>
                   <div className="flex items-center">
                       <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600 h-7">
                         <Users className="h-4 w-4 text-slate-400" />
@@ -190,7 +192,7 @@ export function TeamsSettings() {
                   </div>
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">Data de Criação</span>
+                  <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase block mb-2">{t('settingsModules.teams.creationDate')}</span>
                   <div className="flex items-center gap-1.5 text-sm font-medium text-slate-600 h-7">
                     Recente
                   </div>
@@ -203,7 +205,7 @@ export function TeamsSettings() {
 
       {filteredTeams.length === 0 && (
         <div className="py-20 text-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50">
-          <p className="text-slate-500 font-medium">Nenhuma equipe encontrada para a sua busca.</p>
+          <p className="text-slate-500 font-medium">{t('settingsModules.teams.noTeamsFound')}</p>
         </div>
       )}
     </div>

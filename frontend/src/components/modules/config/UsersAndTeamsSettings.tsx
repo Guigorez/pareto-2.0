@@ -1,11 +1,13 @@
 'use client'
 
+import { useTranslation } from '@/hooks/use-translation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MembersSettings } from './MembersSettings'
 import { RolesSettings } from './RolesSettings'
 import { TeamsSettings } from './TeamsSettings'
 
 export function UsersAndTeamsSettings() {
+    const { t } = useTranslation()
     return (
         <Tabs defaultValue="teams" className="w-full">
             <div className="flex justify-start mb-8">

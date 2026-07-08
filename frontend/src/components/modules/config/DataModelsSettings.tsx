@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from '@/hooks/use-translation';
 
 import { useState, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,6 +16,7 @@ import ExplorerCanvas from '@/components/modules/config/VisualExplorer/ExplorerC
 type SubTab = 'connection' | 'explorer'
 
 export function DataModelsSettings() {
+    const { t } = useTranslation()
     const [subTab, setSubTab] = useState<SubTab>('connection')
 
     return (
@@ -79,9 +81,9 @@ function ConnectionTab() {
         setTesting(true)
         try {
             await api.get('/config/erp-meta')
-            toast.success('Conexão com AtonERP (SQL Server) estabelecida com sucesso!')
+            toast.success(t('settingsModules.dataModels.successConn') as string)
         } catch {
-            toast.error('Falha ao conectar com o ERP. Verifique as credenciais.')
+            toast.error(t('settingsModules.dataModels.errorConn') as string)
         } finally {
             setTesting(false)
         }
@@ -94,9 +96,9 @@ function ConnectionTab() {
             for (const key of keys) {
                 await updateConfig.mutateAsync({ key, value: localConfigs[key] || "", description: '' })
             }
-            toast.success('Configurações de conexão salvas')
+            toast.success(t('settingsModules.dataModels.successSave') as string)
         } catch {
-            toast.error('Erro ao salvar')
+            toast.error(t('settingsModules.dataModels.errorSave') as string)
         }
     }
 
@@ -114,11 +116,11 @@ function ConnectionTab() {
                                 <Database className="h-5 w-5 text-primary" />
                                 Banco de Dados Externo (SQL Server)
                             </CardTitle>
-                            <CardDescription>Configure a conexão com a fonte de dados externa. As credenciais são gerenciadas pelo backend.</CardDescription>
+                            <CardDescription>{t('settingsModules.dataModels.externalDbDesc')}</CardDescription>
                         </div>
                         <Button variant="outline" size="sm" onClick={handleTestConnection} disabled={testing} className="gap-2">
                             {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                            {testing ? 'Testando...' : 'Testar Conexão'}
+                            {testing ? t('settingsModules.dataModels.testing') : t('settingsModules.dataModels.testConnection')}
                         </Button>
                     </div>
                 </CardHeader>
@@ -126,24 +128,24 @@ function ConnectionTab() {
                     <form onSubmit={handleSave} className="grid gap-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
-                                <Label htmlFor="erp_server" className="text-slate-700 font-semibold">Servidor / Host</Label>
+                                <Label htmlFor="erp_server" className="text-slate-700 font-semibold">{t('settingsModules.dataModels.serverHost')}</Label>
                                 <div className="relative">
                                     <Server className="absolute left-3 top-3 h-4 w-4 text-slate-400 dark:text-white/40" />
                                     <Input id="erp_server" className="pl-9 bg-slate-50 dark:bg-[#0a0a0a]/50" placeholder="ex: 192.168.0.10" value={localConfigs['erp_server'] || ''} onChange={(e) => handleChange('erp_server', e.target.value)} />
                                 </div>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="erp_database" className="text-slate-700 font-semibold">Nome do Banco</Label>
+                                <Label htmlFor="erp_database" className="text-slate-700 font-semibold">{t('settingsModules.dataModels.dbName')}</Label>
                                 <Input id="erp_database" placeholder="ex: AmbarAnimoShop" value={localConfigs['erp_database'] || ''} onChange={(e) => handleChange('erp_database', e.target.value)} className="bg-slate-50 dark:bg-[#0a0a0a]/50" />
                             </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
-                                <Label htmlFor="erp_user" className="text-slate-700 font-semibold">Usuário (SQL Auth)</Label>
+                                <Label htmlFor="erp_user" className="text-slate-700 font-semibold">{t('settingsModules.dataModels.sqlUser')}</Label>
                                 <Input id="erp_user" placeholder="sa" value={localConfigs['erp_user'] || ''} onChange={(e) => handleChange('erp_user', e.target.value)} className="bg-slate-50 dark:bg-[#0a0a0a]/50" />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="erp_password" className="text-slate-700 font-semibold">Senha</Label>
+                                <Label htmlFor="erp_password" className="text-slate-700 font-semibold">{t('settingsModules.dataModels.password')}</Label>
                                 <div className="relative">
                                     <Key className="absolute left-3 top-3 h-4 w-4 text-slate-400 dark:text-white/40" />
                                     <Input id="erp_password" type="password" className="pl-9 bg-slate-50 dark:bg-[#0a0a0a]/50" placeholder="********" value={localConfigs['erp_password'] || ''} onChange={(e) => handleChange('erp_password', e.target.value)} />

@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from '@/hooks/use-translation';
 
 import { useState, useEffect } from 'react'
 import { Save, Loader2, Info, Box } from 'lucide-react'
@@ -75,7 +76,7 @@ function SettingsRow({ field, value, onChange, onSave, isPending }: {
                         className="h-8 w-8 p-0 text-slate-400 dark:text-white/40 hover:text-primary"
                         onClick={() => onSave(field.key)}
                         disabled={isPending}
-                        title={`Salvar ${field.label}`}
+                        title={t('settingsModules.importacao.save', { label: field.label }) as string}
                     >
                         {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                     </Button>
@@ -89,6 +90,7 @@ function SettingsRow({ field, value, onChange, onSave, isPending }: {
 }
 
 export function ImportacaoSettings() {
+  const { t } = useTranslation()
     const { data: configs, isLoading } = useAppConfigs()
     const updateConfig = useUpdateConfig()
     const [local, setLocal] = useState<Record<string, string>>({})
@@ -106,9 +108,9 @@ export function ImportacaoSettings() {
     const handleSave = async (key: string) => {
         try {
             await updateConfig.mutateAsync({ key, value: local[key] || '0', description: '' })
-            toast.success('Configuração salva')
+            toast.success(t('settingsModules.importacao.success') as string)
         } catch {
-            toast.error('Erro ao salvar')
+            toast.error(t('settingsModules.importacao.error') as string)
         }
     }
 
@@ -154,7 +156,7 @@ export function ImportacaoSettings() {
                         Impostos e Taxas de Venda
                     </CardTitle>
                     <CardDescription>
-                        Alíquotas usadas automaticamente no cálculo de custos de venda (MC, MC NETO). Altere e salve para que as novas alíquotas sejam aplicadas no próximo recálculo de pedido.
+                        {t('settingsModules.importacao.taxesDesc')}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

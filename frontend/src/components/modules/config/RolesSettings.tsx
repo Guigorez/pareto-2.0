@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useTranslation } from '@/hooks/use-translation'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,6 +31,7 @@ const GROUPED_CONTEXTS = ROUTE_CONTEXTS.reduce((acc, ctx) => {
 }, {} as Record<string, any[]>)
 
 export function RolesSettings() {
+    const { t } = useTranslation()
     const { data: roles, isLoading } = useRoles()
     const createRole = useCreateRole()
     const deleteRole = useDeleteRole()
@@ -164,7 +166,7 @@ export function RolesSettings() {
                     <CardContent className="pt-6">
                         <div className="flex items-end gap-4">
                             <div className="flex-1 space-y-2">
-                                <Label className="text-sm font-semibold">Nome da Função</Label>
+                                <Label className="text-sm font-semibold">{t('settingsModules.roles.roleName')}</Label>
                                 <Input value={newRoleName} onChange={(e) => setNewRoleName(e.target.value)} placeholder="Ex: Gerente de Vendas" className="bg-white" autoFocus />
                             </div>
                             <div className="flex-1 space-y-2">

@@ -16,29 +16,29 @@ import { useTranslation } from '@/hooks/use-translation'
 export default function SettingsPage() {
   const { t } = useTranslation()
   const searchParams = useSearchParams()
-  const activeTab = searchParams.get('tab') || 'profile'
+  const activeTab = searchParams.get('tab') || 'perfil'
 
     const SETTINGS_SECTIONS = [
     {
       title: t("settingsPage.sections.personal"),
       items: [
-        { id: 'profile', label: t("settingsPage.items.profile") }
+        { id: 'perfil', label: t("settingsPage.items.profile") }
       ]
     },
     {
       title: t("settingsPage.sections.company"),
       items: [
-        { id: 'general', label: t("settingsPage.items.general") },
-        { id: 'financial', label: t("settingsPage.items.financial") },
+        { id: 'geral', label: t("settingsPage.items.general") },
+        { id: 'financeiro', label: t("settingsPage.items.financial") },
         { id: 'importacao', label: t("settingsPage.items.importacao") },
-        { id: 'modules', label: t("settingsPage.items.modules") }
+        { id: 'modulos', label: t("settingsPage.items.modules") }
       ]
     },
     {
       title: t("settingsPage.sections.system"),
       items: [
-        { id: 'data-models', label: t("settingsPage.items.dataModels") },
-        { id: 'users-teams', label: t("settingsPage.items.usersTeams") }
+        { id: 'modelos-de-dados', label: t("settingsPage.items.dataModels") },
+        { id: 'usuarios-equipes', label: t("settingsPage.items.usersTeams") }
       ]
     }
   ]
@@ -53,13 +53,13 @@ export default function SettingsPage() {
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'profile': return <ProfileSettings />
-      case 'general': return <GeneralSettings />
-      case 'financial': return <ConfigSettings />
+      case 'perfil': return <ProfileSettings />
+      case 'geral': return <GeneralSettings />
+      case 'financeiro': return <ConfigSettings />
       case 'importacao': return <ImportacaoSettings />
-      case 'data-models': return <DataModelsSettings />
-      case 'modules': return <ModuleSettings />
-      case 'users-teams': return <UsersAndTeamsSettings />
+      case 'modelos-de-dados': return <DataModelsSettings />
+      case 'modulos': return <ModuleSettings />
+      case 'usuarios-equipes': return <UsersAndTeamsSettings />
       default: return <ProfileSettings />
     }
   }
@@ -80,7 +80,7 @@ export default function SettingsPage() {
                   return (
                     <Link
                       key={item.id}
-                      href={`/settings?tab=${item.id}`}
+                      href={`/configuracoes?tab=${item.id}`}
                       className={cn(
                         "block px-3 py-2 rounded-[8px] text-[13px] font-medium transition-all duration-200",
                     isActive 

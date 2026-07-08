@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Building2, Save, Loader2, Plus, X, ImageIcon, Upload } from 'lucide-react'
 import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
+import { useTranslation } from '@/hooks/use-translation'
 import { toast } from 'sonner'
 
 interface ExpandableItem {
@@ -20,6 +21,7 @@ function ExpandableField({ title, configPrefix, configs, onSave }: {
     configs: Record<string, string>
     onSave: (items: ExpandableItem[]) => Promise<void>
 }) {
+    const { t } = useTranslation()
     const [items, setItems] = useState<ExpandableItem[]>([])
     const [saving, setSaving] = useState(false)
 
@@ -36,7 +38,7 @@ function ExpandableField({ title, configPrefix, configs, onSave }: {
             }
         }
         if (loaded.length === 0) {
-            loaded.push({ label: 'Principal', value: '' })
+            loaded.push({ label: t('settingsModules.general.main') as string, value: '' })
         }
         setItems(loaded)
     }, [configs, configPrefix])
@@ -58,9 +60,9 @@ function ExpandableField({ title, configPrefix, configs, onSave }: {
         setSaving(true)
         try {
             await onSave(items)
-            toast.success(`${title} salvos com sucesso`)
+            toast.success(t('settingsModules.general.successSave', { title }) as string)
         } catch {
-            toast.error(`Erro ao salvar ${title}`)
+            toast.error(t('settingsModules.general.errorSave', { title }) as string)
         } finally {
             setSaving(false)
         }
@@ -79,7 +81,7 @@ function ExpandableField({ title, configPrefix, configs, onSave }: {
                 {items.map((item, idx) => (
                     <div key={idx} className="flex items-center gap-2">
                         <Input
-                            placeholder="Rótulo (ex: Principal)"
+                            placeholder={t('settingsModules.general.labelPlaceholder') as string}
                             value={item.label}
                             onChange={(e) => updateItem(idx, 'label', e.target.value)}
                             className="w-36 bg-slate-50 dark:bg-[#0a0a0a]/50 text-xs h-9"
@@ -110,6 +112,7 @@ function ExpandableField({ title, configPrefix, configs, onSave }: {
 
 export function GeneralSettings() {
     const { data: configs, isLoading } = useAppConfigs()
+    const { t } = useTranslation()
     const updateConfig = useUpdateConfig()
     const [localConfigs, setLocalConfigs] = useState<Record<string, string>>({})
     const [logoPreview, setLogoPreview] = useState<string | null>(null)
@@ -137,7 +140,7 @@ export function GeneralSettings() {
             for (const key of keysToSave) {
                 await updateConfig.mutateAsync({ key, value: localConfigs[key] || "", description: '' })
             }
-            toast.success('Informações da empresa atualizadas')
+            toast.success(t('settingsModules.general.successUpdate') as string)
         } catch {
             toast.error('Erro ao atualizar')
         }
@@ -170,7 +173,7 @@ export function GeneralSettings() {
             setLogoPreview(base64)
             try {
                 await updateConfig.mutateAsync({ key: 'company_logo_base64', value: base64, description: 'Logo da Empresa' })
-                toast.success('Logo atualizada com sucesso')
+                toast.success('Logo atualizada')
             } catch {
                 toast.error('Erro ao salvar logo')
             }
@@ -191,7 +194,7 @@ export function GeneralSettings() {
                         <Building2 className="h-5 w-5 text-primary" />
                         Informações da Empresa
                     </CardTitle>
-                    <CardDescription>Dados oficiais que aparecerão em relatórios e documentos.</CardDescription>
+                    <CardDescription>{t('settingsModules.general.companyInfoDesc')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={handleSaveCompanyInfo} className="space-y-6">
@@ -208,11 +211,11 @@ export function GeneralSettings() {
                                 )}
                             </div>
                             <div>
-                                <p className="text-sm font-semibold text-slate-800 dark:text-[#ededed]">Logo da Empresa</p>
-                                <p className="text-xs text-slate-500 dark:text-white/50 mt-0.5">JPG ou PNG. Máximo 2MB.</p>
+                                <p className="text-sm font-semibold text-slate-800 dark:text-[#ededed]">{t('settingsModules.general.companyLogo')}</p>
+                                <p className="text-xs text-slate-500 dark:text-white/50 mt-0.5">{t('settingsModules.general.logoHelp')}</p>
                                 <Button type="button" variant="outline" size="sm" className="mt-2 gap-1.5 text-xs h-7" onClick={() => fileInputRef.current?.click()}>
                                     <Upload className="h-3 w-3" />
-                                    {logoPreview ? 'Alterar Logo' : 'Enviar Logo'}
+                                    {logoPreview ? t('settingsModules.general.changeLogo') : t('settingsModules.general.uploadLogo')}
                                 </Button>
                                 <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" className="hidden" onChange={handleLogoUpload} />
                             </div>
@@ -221,11 +224,11 @@ export function GeneralSettings() {
                         {/* Company Names */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
-                                <Label htmlFor="company_name" className="text-slate-700 font-semibold">Razão Social</Label>
+                                <Label htmlFor="company_name" className="text-slate-700 font-semibold">{t('settingsModules.general.companyName')}</Label>
                                 <Input id="company_name" placeholder="Ex: Animo Shop LTDA" value={localConfigs['company_name'] || ''} onChange={(e) => handleChange('company_name', e.target.value)} className="bg-slate-50 dark:bg-[#0a0a0a]/50" />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="company_trading_name" className="text-slate-700 font-semibold">Nome Fantasia</Label>
+                                <Label htmlFor="company_trading_name" className="text-slate-700 font-semibold">{t('settingsModules.general.tradingName')}</Label>
                                 <Input id="company_trading_name" placeholder="Ex: Animo Shop" value={localConfigs['company_trading_name'] || ''} onChange={(e) => handleChange('company_trading_name', e.target.value)} className="bg-slate-50 dark:bg-[#0a0a0a]/50" />
                             </div>
                         </div>
@@ -244,7 +247,7 @@ export function GeneralSettings() {
             <Card>
                 <CardContent className="pt-6">
                     <ExpandableField
-                        title="CNPJ"
+                        title={t('settingsModules.general.cnpj') as string}
                         configPrefix="cnpj"
                         configs={localConfigs}
                         onSave={(items) => handleExpandableSave('cnpj', items)}
@@ -256,7 +259,7 @@ export function GeneralSettings() {
             <Card>
                 <CardContent className="pt-6">
                     <ExpandableField
-                        title="Email de Contato"
+                        title={t('settingsModules.general.contactEmail') as string}
                         configPrefix="email_contato"
                         configs={localConfigs}
                         onSave={(items) => handleExpandableSave('email_contato', items)}

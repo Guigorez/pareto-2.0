@@ -1,4 +1,5 @@
 'use client'
+import { useTranslation } from '@/hooks/use-translation'
 
 import { useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -14,6 +15,7 @@ import { useRoles } from '@/hooks/use-roles'
 import { toast } from 'sonner'
 
 export function MembersSettings() {
+    const { t } = useTranslation()
     const { data: members, isLoading: loadingMembers } = useMembers()
     const { data: roles, isLoading: loadingRoles } = useRoles()
     const assignRole = useAssignRole()
@@ -173,7 +175,7 @@ export function MembersSettings() {
                                 {filteredMembers.length === 0 ? (
                                     <TableRow>
                                         <TableCell colSpan={4} className="py-8 text-center text-sm text-slate-500 dark:text-white/50">
-                                            {members?.length === 0 ? 'Nenhum membro cadastrado' : 'Nenhum resultado encontrado'}
+                                            {members?.length === 0 ? t('settingsModules.usersTeams.noMembers') : t('settingsModules.usersTeams.noResults')}
                                         </TableCell>
                                     </TableRow>
                                 ) : (

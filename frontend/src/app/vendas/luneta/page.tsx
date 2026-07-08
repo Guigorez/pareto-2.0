@@ -183,6 +183,7 @@ export default function GoalsPage() {
         return [...new Set(opts)].sort()
     }, [cycles])
 
+    const [calculationMode, setCalculationMode] = useState<'margin' | 'price'>('margin')
     const initializationRef = useRef<string | null>(null)
 
     useEffect(() => {
@@ -192,7 +193,6 @@ export default function GoalsPage() {
         const initKey = `${selectedPeriod}-${goalId}`
 
         if (initializationRef.current === initKey) return
-
         if (savedGoal?.products && savedGoal.products.length > 0) {
             interface SavedGoalProduct {
                 material_id?: string | number
@@ -203,6 +203,7 @@ export default function GoalsPage() {
                 weekly_config?: Array<{
                     price: number
                     target_margin?: number
+                    min_margin?: number
                 }>
             }
             const loaded: LunetaProduct[] = savedGoal.products.map((p: SavedGoalProduct) => {
@@ -223,7 +224,7 @@ export default function GoalsPage() {
                     cost,
                     taxCredit,
                     targetVolume: p.target_volume,
-                    weeklyPrices: periods.length > 0
+                    weeklyTargetMargins: periods.length > 0
                         ? periods.map((_, i) => {
                             const w = weeklyConfig[i]
                             if (w?.target_margin !== undefined && w?.target_margin !== null) {
@@ -236,17 +237,13 @@ export default function GoalsPage() {
                             }
                             return 20
                         })
-                        : weeklyConfig.map((w) => {
-                            if (w?.target_margin !== undefined && w?.target_margin !== null) {
-                                return w.target_margin
-                            }
-                            if (w && w.price > 0 && cost > 0 && !financialConfigs.isLoading) {
-                                const margins = calcMarketplaceMargins(w.price, cost, taxCredit, financialConfigs, marketplaceConfigs || {})
-                                const siteMargin = margins.find(m => m.id === 'mgl')?.marginPct ?? 20
-                                return Number(siteMargin.toFixed(1))
-                            }
-                            return 20
-                        })
+                        : weeklyConfig.map((w) => w?.target_margin ?? 20),
+                    weeklyMinMargins: periods.length > 0
+                        ? periods.map((_, i) => weeklyConfig[i]?.min_margin || 0)
+                        : weeklyConfig.map((w) => w?.min_margin || 0),
+                    weeklyTargetPrices: periods.length > 0
+                        ? periods.map((_, i) => weeklyConfig[i]?.price || 0)
+                        : weeklyConfig.map((w) => w?.price || 0)
                 }
             })
             setProducts(loaded)
@@ -275,12 +272,34 @@ export default function GoalsPage() {
         setHasChanges(true)
     }
 
-    const handlePriceChange = (pIdx: number, wIdx: number, value: number) => {
+    const handleMarginChange = (pIdx: number, wIdx: number, value: number) => {
         setProducts(prev => {
             const next = [...prev]
-            const prices = [...next[pIdx].weeklyPrices]
+            const margins = [...next[pIdx].weeklyTargetMargins]
+            margins[wIdx] = value
+            next[pIdx] = { ...next[pIdx], weeklyTargetMargins: margins }
+            return next
+        })
+        setHasChanges(true)
+    }
+
+    const handleMinMarginChange = (pIdx: number, wIdx: number, value: number) => {
+        setProducts(prev => {
+            const next = [...prev]
+            const minMargins = [...next[pIdx].weeklyMinMargins]
+            minMargins[wIdx] = value
+            next[pIdx] = { ...next[pIdx], weeklyMinMargins: minMargins }
+            return next
+        })
+        setHasChanges(true)
+    }
+
+    const handleTargetPriceChange = (pIdx: number, wIdx: number, value: number) => {
+        setProducts(prev => {
+            const next = [...prev]
+            const prices = [...next[pIdx].weeklyTargetPrices]
             prices[wIdx] = Math.max(0, value)
-            next[pIdx] = { ...next[pIdx], weeklyPrices: prices }
+            next[pIdx] = { ...next[pIdx], weeklyTargetPrices: prices }
             return next
         })
         setHasChanges(true)
@@ -312,7 +331,9 @@ export default function GoalsPage() {
             cost: item.cost || item.cost_price || 0,
             taxCredit: taxCreditMap[(item.sku || "").trim()] || 0,
             targetVolume,
-            weeklyPrices: periods.map(() => 20) // default target margin is 20%
+            weeklyTargetMargins: periods.map(() => 20), // default target margin is 20%
+            weeklyMinMargins: periods.map(() => 0),
+            weeklyTargetPrices: periods.map(() => 0)
         }])
         setHasChanges(true)
         setAddDialogOpen(false)
@@ -329,15 +350,30 @@ export default function GoalsPage() {
                     product_name: p.name,
                     target_volume: p.targetVolume,
                     weekly_config: periods.map((period, i) => {
-                        const targetMargin = p.weeklyPrices[i] || 0
-                        const calculatedPrices = calcMarketplacePrices(targetMargin, p.cost, p.taxCredit, financialConfigs, marketplaceConfigs || {})
-                        const sitePrice = calculatedPrices.find(cp => cp.id === 'mgl')?.price || 0
+                        const targetMargin = p.weeklyTargetMargins[i] || 0
+                        const minMargin = p.weeklyMinMargins[i] || 0
+                        
+                        let savedPrice = p.weeklyTargetPrices[i] || 0
+                        let savedMargin = targetMargin
+
+                        if (calculationMode === 'margin') {
+                            const calculatedPrices = calcMarketplacePrices(targetMargin, p.cost, p.taxCredit, financialConfigs, marketplaceConfigs || {})
+                            const sitePrice = calculatedPrices.find(cp => cp.id === 'mgl')?.price || 0
+                            savedPrice = Number(sitePrice.toFixed(2))
+                        } else {
+                            if (savedPrice > 0 && p.cost > 0) {
+                                const margins = calcMarketplaceMargins(savedPrice, p.cost, p.taxCredit, financialConfigs, marketplaceConfigs || {})
+                                const siteMargin = margins.find(cp => cp.id === 'mgl')?.marginPct || 0
+                                savedMargin = Number(siteMargin.toFixed(2))
+                            }
+                        }
                         
                         return {
                             period: period.number,
                             volume: vols[i],
-                            price: Number(sitePrice.toFixed(2)),
-                            target_margin: targetMargin
+                            price: savedPrice,
+                            target_margin: savedMargin,
+                            min_margin: minMargin
                         }
                     })
                 }
@@ -518,14 +554,18 @@ export default function GoalsPage() {
                     )}
 
                     {hasGoal && (
-                        <LunetaTable
+                        <LunetaTable 
                             products={products}
                             periods={periods}
                             currentPeriodNumber={currentPeriodNumber}
                             onVolumeChange={handleVolumeChange}
-                            onPriceChange={handlePriceChange}
+                            onMarginChange={handleMarginChange}
+                            onMinMarginChange={handleMinMarginChange}
+                            onTargetPriceChange={handleTargetPriceChange}
                             onRemoveProduct={handleRemoveProduct}
-                            performanceData={performanceData}
+                            performanceData={performanceData as any}
+                            calculationMode={calculationMode}
+                            onCalculationModeChange={setCalculationMode}
                         />
                     )}
                 </>

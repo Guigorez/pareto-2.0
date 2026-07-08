@@ -16,7 +16,9 @@ export interface LunetaProduct {
     cost: number
     taxCredit: number
     targetVolume: number
-    weeklyPrices: number[]
+    weeklyTargetMargins: number[]
+    weeklyMinMargins: number[]
+    weeklyTargetPrices: number[]
     channels?: Array<{
         name: string
         config: {
@@ -61,9 +63,13 @@ interface LunetaTableProps {
     periods: LunetaPeriod[]
     currentPeriodNumber: number
     onVolumeChange: (productIndex: number, value: number) => void
-    onPriceChange: (productIndex: number, periodIndex: number, value: number) => void
+    onMarginChange: (productIndex: number, periodIndex: number, value: number) => void
+    onMinMarginChange: (productIndex: number, periodIndex: number, value: number) => void
+    onTargetPriceChange: (productIndex: number, periodIndex: number, value: number) => void
     onRemoveProduct: (productIndex: number) => void
     performanceData?: { products: ProductPerformance[] } | null
+    calculationMode: 'margin' | 'price'
+    onCalculationModeChange: (mode: 'margin' | 'price') => void
 }
 
 
@@ -194,8 +200,8 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
 
 export function LunetaTable({
     products, periods, currentPeriodNumber,
-    onVolumeChange, onPriceChange, onRemoveProduct,
-    performanceData
+    onVolumeChange, onMarginChange, onMinMarginChange, onTargetPriceChange, onRemoveProduct,
+    performanceData, calculationMode, onCalculationModeChange
 }: LunetaTableProps) {
     const [expandedRows, setExpandedRows] = useState<string[]>([])
     const [simulatingPeriod, setSimulatingPeriod] = useState<{
@@ -221,6 +227,24 @@ export function LunetaTable({
     if (products.length === 0) return null
 
     return (
+        <div className="space-y-4">
+            <div className="flex justify-end">
+                <div className="bg-slate-100 dark:bg-white/[0.04] p-1 rounded-lg inline-flex items-center">
+                    <button
+                        onClick={() => onCalculationModeChange('margin')}
+                        className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${calculationMode === 'margin' ? 'bg-white dark:bg-[#1a1a1a] text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-white/50 hover:text-slate-700 dark:hover:text-white/80'}`}
+                    >
+                        Modo: Margem (%)
+                    </button>
+                    <button
+                        onClick={() => onCalculationModeChange('price')}
+                        className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${calculationMode === 'price' ? 'bg-white dark:bg-[#1a1a1a] text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-white/50 hover:text-slate-700 dark:hover:text-white/80'}`}
+                    >
+                        Modo: Preço (R$)
+                    </button>
+                </div>
+            </div>
+
         <div className="border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0a0a0a] rounded-2xl overflow-hidden shadow-sm">
             <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
                 {products.map((product, pi) => {
@@ -250,8 +274,19 @@ export function LunetaTable({
                                                     <th className="px-6 py-3 font-bold">Período</th>
                                                     <th className="px-6 py-3 font-bold w-32 text-center">Realizado</th>
                                                     <th className="px-6 py-3 font-bold text-center w-24">Vol. Alvo</th>
-                                                    <th className="px-6 py-3 font-bold w-40 text-center">Margem Alvo (MC%)</th>
-                                                    <th className="px-6 py-3 font-bold">Preço por Marketplace (R$)</th>
+                                                    {calculationMode === 'margin' ? (
+                                                        <>
+                                                            <th className="px-6 py-3 font-bold w-32 text-center">Margem Alvo</th>
+                                                            <th className="px-6 py-3 font-bold w-32 text-center">Margem Mín.</th>
+                                                            <th className="px-6 py-3 font-bold">Preço por Marketplace (R$)</th>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <th className="px-6 py-3 font-bold w-32 text-center">Preço Venda</th>
+                                                            <th className="px-6 py-3 font-bold w-32 text-center">Margem Mín.</th>
+                                                            <th className="px-6 py-3 font-bold">Margem Resultante (%)</th>
+                                                        </>
+                                                    )}
                                                     <th className="px-6 py-3 font-bold w-20 text-center">Ações</th>
                                                 </tr>
                                             </thead>
@@ -259,8 +294,18 @@ export function LunetaTable({
                                                 {periods.map((period, wi) => {
                                                     const isCurrent = period.number === currentPeriodNumber
                                                     const planVol = volumes[wi]
-                                                    const targetMargin = product.weeklyPrices[wi] || 0
-                                                    const calculatedPrices = calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                    const targetMargin = product.weeklyTargetMargins?.[wi] || 0
+                                                    const targetMinMargin = product.weeklyMinMargins?.[wi] || 0
+                                                    const targetPrice = product.weeklyTargetPrices?.[wi] || 0
+                                                    
+                                                    const calculatedPrices = calculationMode === 'margin' 
+                                                        ? calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                        : []
+                                                        
+                                                    const calculatedMargins = calculationMode === 'price'
+                                                        ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                        : []
+
                                                     const pPerf = perf?.periods.find(p => p.period === period.number)
 
                                                     return (
@@ -282,29 +327,69 @@ export function LunetaTable({
                                                             <td className="px-6 py-3 text-center font-medium text-sm text-slate-500 dark:text-[#ededed]">
                                                                 {planVol} un
                                                             </td>
-                                                            <td className="px-6 py-2">
-                                                                <div className="relative flex items-center">
+                                                            
+                                                            {calculationMode === 'margin' ? (
+                                                                <td className="px-4 py-2">
+                                                                    <div className="relative flex items-center max-w-[100px] mx-auto">
+                                                                        <input 
+                                                                            type="number"
+                                                                            value={targetMargin || ''}
+                                                                            onChange={(e) => onMarginChange(pi, wi, Number(e.target.value))}
+                                                                            className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right`}
+                                                                        />
+                                                                        <span className="absolute right-2 text-[11px] font-bold text-slate-400 dark:text-white/40 pointer-events-none">%</span>
+                                                                    </div>
+                                                                </td>
+                                                            ) : (
+                                                                <td className="px-4 py-2">
+                                                                    <div className="relative flex items-center max-w-[110px] mx-auto">
+                                                                        <span className="absolute left-2 text-[11px] font-bold text-slate-400 dark:text-white/40 pointer-events-none">R$</span>
+                                                                        <input 
+                                                                            type="number"
+                                                                            value={targetPrice || ''}
+                                                                            onChange={(e) => onTargetPriceChange(pi, wi, Number(e.target.value))}
+                                                                            className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pl-7 pr-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right`}
+                                                                        />
+                                                                    </div>
+                                                                </td>
+                                                            )}
+                                                            
+                                                            <td className="px-4 py-2">
+                                                                <div className="relative flex items-center max-w-[100px] mx-auto">
                                                                     <input 
                                                                         type="number"
-                                                                        value={targetMargin || ''}
-                                                                        onChange={(e) => onPriceChange(pi, wi, Number(e.target.value))}
-                                                                        className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right`}
+                                                                        value={targetMinMargin || ''}
+                                                                        onChange={(e) => onMinMarginChange(pi, wi, Number(e.target.value))}
+                                                                        className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right text-amber-600 dark:text-amber-500`}
                                                                     />
-                                                                    <span className="absolute right-2 text-[11px] font-bold text-slate-400 dark:text-white/40 pointer-events-none">%</span>
+                                                                    <span className="absolute right-2 text-[11px] font-bold text-amber-500/50 pointer-events-none">%</span>
                                                                 </div>
                                                             </td>
+
                                                             <td className="px-6 py-2">
-                                                                {/* Pílulas de Preços Calculados por Marketplace */}
-                                                                <div className="flex items-center gap-1.5">
-                                                                    {calculatedPrices.map(m => (
-                                                                        <div key={m.id} className="flex items-center gap-1.5 bg-white dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.04] shadow-sm px-2 py-1 rounded text-[10px]">
-                                                                            <span className={`font-medium ${m.color}`}>{m.name}</span>
-                                                                            <span className="font-mono font-bold text-slate-900 dark:text-white/80">
-                                                                                {fmt.format(m.price)}
-                                                                            </span>
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
+                                                                {calculationMode === 'margin' ? (
+                                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                                        {calculatedPrices.map(m => (
+                                                                            <div key={m.id} className="flex items-center gap-1.5 bg-white dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.04] shadow-sm px-2 py-1 rounded text-[10px]">
+                                                                                <span className={`font-medium ${m.color}`}>{m.name}</span>
+                                                                                <span className="font-mono font-bold text-slate-900 dark:text-white/80">
+                                                                                    {fmt.format(m.price)}
+                                                                                </span>
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                                        {calculatedMargins.map(m => (
+                                                                            <div key={m.id} className="flex items-center gap-1.5 bg-white dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.04] shadow-sm px-2 py-1 rounded text-[10px]">
+                                                                                <span className={`font-medium ${m.color}`}>{m.name}</span>
+                                                                                <span className={`font-mono font-bold ${m.marginPct < targetMinMargin ? 'text-red-500' : 'text-slate-900 dark:text-white/80'}`}>
+                                                                                    {m.marginPct.toFixed(1)}%
+                                                                                </span>
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
                                                             </td>
                                                             <td className="px-6 py-2 text-center">
                                                                 <button
@@ -350,11 +435,12 @@ export function LunetaTable({
                     cost={simulatingPeriod.cost}
                     taxCredit={simulatingPeriod.taxCredit}
                     onSave={(newMargin) => {
-                        onPriceChange(simulatingPeriod.productIndex, simulatingPeriod.periodIndex, newMargin)
+                        onMarginChange(simulatingPeriod.productIndex, simulatingPeriod.periodIndex, newMargin)
                         setSimulatingPeriod(null)
                     }}
                 />
             )}
+        </div>
         </div>
     )
 }

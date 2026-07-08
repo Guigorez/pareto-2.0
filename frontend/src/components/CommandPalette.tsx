@@ -58,9 +58,9 @@ const STATIC_PAGES = [
     { id: 'tab_purchases_catalog', title: 'Catálogo (Aba)', subtitle: 'Exportação e Compras', url: '/compras?tab=catalog', icon: Package, color: 'text-blue-400', synonyms: ['catálogo', 'catalog', 'fornecedores'] },
     
     // Abas Configurações
-    { id: 'tab_settings_general', title: 'Informações Gerais (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=general', icon: Settings, color: 'text-slate-400', synonyms: ['geral'] },
-    { id: 'tab_settings_profile', title: 'Meu Perfil (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=profile', icon: Settings, color: 'text-slate-400', synonyms: ['perfil', 'profile', 'conta'] },
-    { id: 'tab_settings_team', title: 'Equipe (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=team', icon: Settings, color: 'text-slate-400', synonyms: ['equipe', 'team', 'usuários', 'membros'] },
+    { id: 'tab_settings_general', title: 'Informações Gerais (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=geral', icon: Settings, color: 'text-slate-400', synonyms: ['geral'] },
+    { id: 'tab_settings_profile', title: 'Meu Perfil (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=perfil', icon: Settings, color: 'text-slate-400', synonyms: ['perfil', 'perfil', 'conta'] },
+    { id: 'tab_settings_team', title: 'Equipe (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=usuarios-equipes', icon: Settings, color: 'text-slate-400', synonyms: ['equipe', 'team', 'usuários', 'membros'] },
 ]
 
 const QUICK_ACTIONS = [
