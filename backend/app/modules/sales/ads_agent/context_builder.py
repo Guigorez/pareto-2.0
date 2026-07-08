@@ -42,13 +42,20 @@ def build_daily_ads_context(db: Session, target_date: date, company_id: int) -> 
         ctr_val = (today.clicks / today.impressions * 100) if today.impressions else 0.0
         ctr_hoje = f"{ctr_val:.2f}%" if ctr_val > 0 else "0.00%"
         acos_hoje = f"{today.acos:.1f}%" if today.acos is not None else "-"
+        tacos_hoje = f"{today.tacos:.1f}%" if today.tacos is not None else "-"
+        
+        # Margem Diária = Meta - TACOS do Dia
+        if p.weekly_target_margin is not None and today.tacos is not None:
+            margem_hoje = f"{(p.weekly_target_margin - today.tacos):.1f}%"
+        else:
+            margem_hoje = "-"
         
         display_name = p.product_name or p.product_sku
         mkt = p.marketplace
         
         context_lines.append(f"Produto: {display_name} ({mkt})")
-        context_lines.append(f"  [HOJE]: Gastou R$ {today.spent:.2f}, Pedidos Efetivos: {today.total_orders}, Pedidos Ads: {today.orders_with_ads}, ACOS Dia: {acos_hoje}, CTR Dia: {ctr_hoje}")
-        context_lines.append(f"  [SEMANA]: Gastou R$ {p.weekly_spent:.2f}, Pedidos Totais: {p.total_orders}, ACOS Semanal: {acos_sem}, TACOS Semanal: {tacos_sem}, Margem Real: {margem}")
+        context_lines.append(f"  [HOJE]: Gastou R$ {today.spent:.2f}, Pedidos: {today.total_orders}, ACOS Dia: {acos_hoje}, TACOS Dia: {tacos_hoje}, CTR Dia: {ctr_hoje}, Margem Dia: {margem_hoje}")
+        context_lines.append(f"  [SEMANA]: Gastou R$ {p.weekly_spent:.2f}, Pedidos: {p.total_orders}, ACOS Sem: {acos_sem}, TACOS Sem: {tacos_sem}, Margem Sem: {margem}")
         context_lines.append(f"  [ALERTA]: Teve {dias_fora_meta} dias 'Fora da Meta' (ACOS > 5% ou TACOS > 3%) nos ultimos 7 dias.\n")
 
     context_lines.append("\nINSTRUCAO FINAL: Com base nos dados diarios, historico semanal (importante para tendencia) e limites da conta, crie o relatorio no formato JSON estrito.")

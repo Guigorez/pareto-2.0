@@ -35,10 +35,10 @@ Use a seguinte estrutura de chaves:
       "leitura": "Interpretação sagaz da performance, com tom humano, crítico e focado no diagnóstico do gargalo ou sucesso.",
       "acao_sugerida": "Comando tático de execução para o analista júnior aplicar.",
       "metricas": {
-        "acos": "Valor numérico do ACOS reportado no contexto",
-        "tacos": "Valor numérico do TACOS reportado no contexto",
-        "ctr": "Valor numérico do CTR reportado no contexto",
-        "margem": "Valor numérico da Margem Real reportada"
+        "acos": "Valor numérico do ACOS Dia reportado no contexto [HOJE]",
+        "tacos": "Valor numérico do TACOS Dia reportado no contexto [HOJE]",
+        "ctr": "Valor numérico do CTR Dia reportado no contexto [HOJE]",
+        "margem": "Valor numérico da Margem Dia reportada no contexto [HOJE]"
       }
     }
   ]
