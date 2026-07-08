@@ -10,6 +10,10 @@ import { User, Lock, Camera, Save, Loader2, Globe } from 'lucide-react'
 import { useUserContext } from '@/context/UserContext'
 import { useTranslation } from '@/hooks/use-translation'
 import { toast } from 'sonner'
+import Cropper from 'react-easy-crop'
+import { getCroppedImg } from '@/lib/cropImage'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Slider } from '@/components/ui/slider'
 
 export function ProfileSettings() {
     const { t } = useTranslation()
@@ -23,6 +27,13 @@ export function ProfileSettings() {
     const [saving, setSaving] = useState(false)
     const [avatarPreview, setAvatarPreview] = useState<string | null>(currentUser?.avatar || null)
     const avatarInputRef = useRef<HTMLInputElement>(null)
+
+    // Image Crop States
+    const [cropModalOpen, setCropModalOpen] = useState(false)
+    const [imageToCrop, setImageToCrop] = useState<string | null>(null)
+    const [crop, setCrop] = useState({ x: 0, y: 0 })
+    const [zoom, setZoom] = useState(1)
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null)
 
     // Sync state when currentUser changes (e.g. after loading from localStorage)
     useEffect(() => {
@@ -39,8 +50,8 @@ export function ProfileSettings() {
     const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (!file) return
-        if (file.size > 2 * 1024 * 1024) {
-            toast.error('Imagem muito grande. Máximo 2MB.')
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error('Imagem muito grande. Máximo 5MB.')
             return
         }
         if (!file.type.startsWith('image/') || file.type === 'image/gif') {
@@ -50,14 +61,38 @@ export function ProfileSettings() {
         const reader = new FileReader()
         reader.onload = () => {
             const base64 = reader.result as string
-            setAvatarPreview(base64)
-            // Auto-save avatar for better UX
-            if (currentUser && (updateProfile as any)) {
-                (updateProfile as any)(currentUser.id, { avatar: base64 })
+            setImageToCrop(base64)
+            setCropModalOpen(true)
+            setCrop({ x: 0, y: 0 })
+            setZoom(1)
+            // Clear the input so selecting the same file again works
+            if (avatarInputRef.current) {
+                avatarInputRef.current.value = ''
             }
-            toast.success('Foto atualizada')
         }
         reader.readAsDataURL(file)
+    }
+
+    const onCropComplete = (croppedArea: any, croppedAreaPixels: any) => {
+        setCroppedAreaPixels(croppedAreaPixels)
+    }
+
+    const saveCroppedImage = async () => {
+        if (!imageToCrop || !croppedAreaPixels) return
+        try {
+            const croppedImageBase64 = await getCroppedImg(imageToCrop, croppedAreaPixels)
+            setAvatarPreview(croppedImageBase64)
+            setCropModalOpen(false)
+            setImageToCrop(null)
+
+            if (currentUser && (updateProfile as any)) {
+                (updateProfile as any)(currentUser.id, { avatar: croppedImageBase64 })
+            }
+            toast.success('Foto atualizada')
+        } catch (e) {
+            console.error(e)
+            toast.error('Erro ao processar imagem.')
+        }
     }
 
     const handleSaveProfile = async (e: React.FormEvent) => {
@@ -157,7 +192,7 @@ export function ProfileSettings() {
                                     <span className="text-[10px] font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded uppercase">{currentUser.role}</span>
                                 </div>
                                 <p className="text-xs text-slate-500 dark:text-white/50 mt-0.5">@{currentUser.nickname}</p>
-                                <p className="text-xs text-slate-400 dark:text-white/40 mt-1">JPG ou PNG. Máximo 2MB.</p>
+                                <p className="text-xs text-slate-400 dark:text-white/40 mt-1">JPG ou PNG. Máximo 5MB.</p>
                             </div>
                         </div>
 
@@ -323,6 +358,43 @@ export function ProfileSettings() {
                     </form>
                 </CardContent>
             </Card>
+
+            <Dialog open={cropModalOpen} onOpenChange={setCropModalOpen}>
+                <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle>Ajustar Foto de Perfil</DialogTitle>
+                    </DialogHeader>
+                    <div className="relative h-64 w-full rounded-md overflow-hidden bg-slate-900">
+                        {imageToCrop && (
+                            <Cropper
+                                image={imageToCrop}
+                                crop={crop}
+                                zoom={zoom}
+                                aspect={1}
+                                cropShape="round"
+                                showGrid={false}
+                                onCropChange={setCrop}
+                                onCropComplete={onCropComplete}
+                                onZoomChange={setZoom}
+                            />
+                        )}
+                    </div>
+                    <div className="px-2 pt-2">
+                        <Label className="text-xs mb-2 block text-slate-500">Zoom</Label>
+                        <Slider
+                            value={[zoom]}
+                            min={1}
+                            max={3}
+                            step={0.1}
+                            onValueChange={(value) => setZoom(value[0])}
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setCropModalOpen(false)}>Cancelar</Button>
+                        <Button onClick={saveCroppedImage}>Salvar Foto</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

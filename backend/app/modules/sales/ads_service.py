@@ -839,10 +839,11 @@ class AdsService:
         from app.modules.sales.period_utils import get_period_number
         import json
         
-        goal = GoalsService.get_goal_by_period(session, week_start.year, week_start.month, company_id)
+        week_end = week_start + timedelta(days=6)
+        goal = GoalsService.get_goal_by_period(session, week_end.year, week_end.month, company_id)
         if not goal:
-            prev_month = week_start.month - 1 if week_start.month > 1 else 12
-            prev_year = week_start.year if week_start.month > 1 else week_start.year - 1
+            prev_month = week_end.month - 1 if week_end.month > 1 else 12
+            prev_year = week_end.year if week_end.month > 1 else week_end.year - 1
             goal = GoalsService.get_goal_by_period(session, prev_year, prev_month, company_id)
         
         goal_products = {}
@@ -854,7 +855,7 @@ class AdsService:
                     "weekly_config": p.weekly_config
                 }
         
-        current_period = get_period_number(week_start)
+        current_period = get_period_number(week_end)
 
         results = []
         for row in grouped.values():

@@ -277,27 +277,27 @@ export const ProductRow = React.memo(function ProductRow({
                     <span className="text-[9px] text-slate-500 uppercase font-bold">Investimento:</span>
                     <span className={cn("font-bold", day.spent > (day.budget ?? 0) ? "text-rose-600" : "text-slate-900")}>{formatCurrency(day.spent)}</span>
                 </div>
-                {m.ads_category === 'CAMPANHA' ? (
-                  <div className="flex justify-between items-center text-xs font-mono">
-                      <span className="text-[9px] text-slate-500 uppercase font-bold">Vendas (R$):</span>
-                      <span className="font-bold text-[#0070f3]">{formatCurrency(day.revenue)}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between items-center text-xs font-mono">
-                      <span className="text-[9px] text-slate-500 uppercase font-bold">Ads (Peds):</span>
-                      <span className={cn("font-bold", day.orders_with_ads > day.total_orders ? "text-rose-600" : "text-slate-900")}>{day.orders_with_ads}</span>
-                  </div>
-                )}
+                <div className="flex justify-between items-center text-xs font-mono">
+                    <span className="text-[9px] text-slate-500 uppercase font-bold">TOT (Peds):</span>
+                    <span className="font-bold text-slate-900">{day.total_orders}</span>
+                </div>
                 <div className="mt-1 w-full flex">
                     <DailyMetricsPopover row={m} day={day} saveDailyField={onSaveDailyField} />
                 </div>
             </div>
 
             <div className="pt-2 mt-auto border-t border-slate-100 space-y-1">
-                <div className="flex justify-between items-center">
-                    <span className="text-[8px] font-bold text-slate-500 uppercase">TOT (Peds)</span>
-                    <span className="text-[10px] font-bold text-slate-900">{day.total_orders}</span>
-                </div>
+                {m.ads_category === 'CAMPANHA' ? (
+                    <div className="flex justify-between items-center">
+                        <span className="text-[8px] font-bold text-slate-500 uppercase">Vendas (R$)</span>
+                        <span className="text-[10px] font-bold text-[#0070f3]">{formatCurrency(day.revenue)}</span>
+                    </div>
+                ) : (
+                    <div className="flex justify-between items-center">
+                        <span className="text-[8px] font-bold text-slate-500 uppercase">Ads (Peds)</span>
+                        <span className={cn("text-[10px] font-bold", day.orders_with_ads > day.total_orders ? "text-rose-600" : "text-slate-900")}>{day.orders_with_ads}</span>
+                    </div>
+                )}
                 <div className="flex justify-between items-center">
                     <span className="text-[8px] font-bold text-slate-500 uppercase">Margem</span>
                     <span className={cn("text-[10px] font-bold", m.weekly_target_margin !== undefined && m.weekly_target_margin !== null && day.tacos !== undefined && day.tacos !== null && (m.weekly_target_margin - day.tacos) < 0 ? "text-rose-600" : "text-emerald-600")}>

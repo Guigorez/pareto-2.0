@@ -224,7 +224,14 @@ class AdsUploadService:
             impressoes_str = data.get("Impressões", "0")
             cliques_str = data.get("Cliques", "0")
             itens_vendidos_str = data.get("Itens Vendidos Diretos", "0")
-            add_to_cart_str = data.get("Add to Cart", "0")
+            
+            # Shopee CSV exported in Portuguese uses "Adições ao carrinho" or similar
+            # Since the name can vary, we search for keys containing "carrinho" or "cart"
+            add_to_cart_str = "0"
+            for k, v in data.items():
+                if "carrinho" in k.lower() or "cart" in k.lower():
+                    add_to_cart_str = str(v)
+                    break
             
             def safe_float(val: Any) -> float:
                 if not val or val == "-": return 0.0
