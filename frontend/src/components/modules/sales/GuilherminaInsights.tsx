@@ -313,7 +313,7 @@ export function GuilherminaInsights() {
                   <div className="flex justify-between items-start mb-4 gap-4">
                      <h4 className="text-slate-900 text-[14px] font-semibold leading-snug">{item.produto}</h4>
                      <div className={cn("w-6 h-6 rounded-full flex items-center justify-center shrink-0 border", pStatus.iconBg)}>
-                        {React.cloneElement(pStatus.icon as React.ReactElement, { className: cn("w-3.5 h-3.5", pStatus.iconColor) })}
+                        {React.cloneElement(pStatus.icon as React.ReactElement<any>, { className: cn("w-3.5 h-3.5", pStatus.iconColor) })}
                      </div>
                   </div>
 

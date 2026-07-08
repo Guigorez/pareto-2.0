@@ -60,6 +60,7 @@ export function DataModelsSettings() {
 }
 
 function ConnectionTab() {
+    const { t } = useTranslation()
     const { data: configs, isLoading } = useAppConfigs()
     const updateConfig = useUpdateConfig()
     const [localConfigs, setLocalConfigs] = useState<Record<string, string>>({})

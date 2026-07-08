@@ -44,6 +44,7 @@ function SettingsRow({ field, value, onChange, onSave, isPending }: {
     onSave: (key: string) => void
     isPending: boolean
 }) {
+    const { t } = useTranslation()
     const displayValue = field.unit === '%' && value
         ? (parseFloat(value) * 100).toFixed(2) + '%'
         : value
