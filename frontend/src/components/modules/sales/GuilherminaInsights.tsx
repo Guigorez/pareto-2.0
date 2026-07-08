@@ -25,6 +25,7 @@ import { toast } from 'sonner'
 
 interface ProductInsight {
   produto: string
+  status?: 'Critico' | 'Atencao' | 'Positivo' | 'Neutro'
   leitura: string
   acao_sugerida: string
   metricas?: {
@@ -295,49 +296,61 @@ export function GuilherminaInsights() {
           </div>
 
           {/* Produtos Grid */}
-          {report.analise_individual.map((item, idx) => (
-            <div key={idx} className="col-span-1 bg-white border border-slate-200 rounded-2xl p-6 hover:-translate-y-1 transition-transform flex flex-col justify-between h-full shadow-sm">
-              <div>
-                <div className="flex justify-between items-start mb-4 gap-4">
-                   <h4 className="text-slate-900 text-[14px] font-semibold leading-snug">{item.produto}</h4>
-                   <div className="bg-emerald-50 w-6 h-6 rounded-full flex items-center justify-center shrink-0 border border-emerald-100">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                   </div>
-                </div>
+          {report.analise_individual.map((item, idx) => {
+            const pStatus = item.status && STATUS_CONFIG[item.status] ? STATUS_CONFIG[item.status] : STATUS_CONFIG.Neutro;
+            
+            const ACTION_STYLE = {
+              Critico: { bg: "bg-rose-50/50 border-rose-100/50", label: "text-rose-700/60", text: "text-rose-800" },
+              Atencao: { bg: "bg-amber-50/50 border-amber-100/50", label: "text-amber-700/60", text: "text-amber-800" },
+              Positivo: { bg: "bg-emerald-50/50 border-emerald-100/50", label: "text-emerald-700/60", text: "text-emerald-800" },
+              Neutro: { bg: "bg-slate-50/50 border-slate-100/50", label: "text-slate-700/60", text: "text-slate-800" }
+            };
+            const actStyle = item.status ? ACTION_STYLE[item.status] : ACTION_STYLE.Neutro;
 
-                {/* Badges de Metricas Compactas Inline */}
-                <div className="flex flex-wrap gap-2 mb-6">
-                  <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
-                    <span className="text-slate-400 mr-1.5">ACOS</span>
-                    {item.metricas?.acos ?? '-'}
-                  </span>
-                  <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
-                    <span className="text-slate-400 mr-1.5">TACOS</span>
-                    {item.metricas?.tacos ?? '-'}
-                  </span>
-                  <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
-                    <span className="text-slate-400 mr-1.5">CTR</span>
-                    {item.metricas?.ctr ?? '-'}
-                  </span>
-                  <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
-                    <span className="text-slate-400 mr-1.5">MRG</span>
-                    {item.metricas?.margem ?? '-'}
-                  </span>
-                </div>
-                
-                <div className="space-y-4">
-                   <div>
-                     <span className="text-slate-400 text-[9px] font-bold uppercase tracking-wider block mb-1.5">Leitura do Dia</span>
-                     <p className="text-slate-600 text-[13px] leading-relaxed line-clamp-3">{item.leitura}</p>
-                   </div>
-                   <div className="bg-emerald-50/50 border border-emerald-100/50 p-3 rounded-xl">
-                     <span className="text-emerald-700/60 text-[9px] font-bold uppercase tracking-wider block mb-1.5">Ação Sugerida</span>
-                     <p className="text-emerald-800 text-[13px] leading-relaxed font-medium line-clamp-3">{item.acao_sugerida}</p>
-                   </div>
+            return (
+              <div key={idx} className="col-span-1 bg-white border border-slate-200 rounded-2xl p-6 hover:-translate-y-1 transition-transform flex flex-col justify-between h-full shadow-sm">
+                <div>
+                  <div className="flex justify-between items-start mb-4 gap-4">
+                     <h4 className="text-slate-900 text-[14px] font-semibold leading-snug">{item.produto}</h4>
+                     <div className={cn("w-6 h-6 rounded-full flex items-center justify-center shrink-0 border", pStatus.iconBg)}>
+                        {React.cloneElement(pStatus.icon as React.ReactElement, { className: cn("w-3.5 h-3.5", pStatus.iconColor) })}
+                     </div>
+                  </div>
+
+                  {/* Badges de Metricas Compactas Inline */}
+                  <div className="flex flex-wrap gap-2 mb-6">
+                    <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
+                      <span className="text-slate-400 mr-1.5">ACOS</span>
+                      {item.metricas?.acos ?? '-'}
+                    </span>
+                    <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
+                      <span className="text-slate-400 mr-1.5">TACOS</span>
+                      {item.metricas?.tacos ?? '-'}
+                    </span>
+                    <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
+                      <span className="text-slate-400 mr-1.5">CTR</span>
+                      {item.metricas?.ctr ?? '-'}
+                    </span>
+                    <span className="bg-slate-50 border border-slate-200 px-2.5 py-1 text-[10px] text-slate-700 rounded-md font-mono font-medium">
+                      <span className="text-slate-400 mr-1.5">MRG</span>
+                      {item.metricas?.margem ?? '-'}
+                    </span>
+                  </div>
+                  
+                  <div className="space-y-4">
+                     <div>
+                       <span className="text-slate-400 text-[9px] font-bold uppercase tracking-wider block mb-1.5">Leitura do Dia</span>
+                       <p className="text-slate-600 text-[13px] leading-relaxed line-clamp-3">{item.leitura}</p>
+                     </div>
+                     <div className={cn("border p-3 rounded-xl", actStyle.bg)}>
+                       <span className={cn("text-[9px] font-bold uppercase tracking-wider block mb-1.5", actStyle.label)}>Ação Sugerida</span>
+                       <p className={cn("text-[13px] leading-relaxed font-medium line-clamp-3", actStyle.text)}>{item.acao_sugerida}</p>
+                     </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
         </div>
       )}

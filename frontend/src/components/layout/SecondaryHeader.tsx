@@ -96,27 +96,29 @@ export function SecondaryHeader() {
                     ))}
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <Button
-                        size="sm"
-                        variant="default"
-                        disabled={isSaving}
-                        onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
-                        className="h-8 bg-slate-900 text-white hover:bg-slate-800 rounded-md px-4 text-[11px] font-bold uppercase tracking-widest transition-all"
-                    >
-                        {isSaving ? (
-                            <>
-                                <Loader2 className="w-3 h-3 animate-spin mr-2" />
-                                Salvando...
-                            </>
-                        ) : (
-                            <>
-                                <Save className="w-3 h-3 mr-2" />
-                                Salvar
-                            </>
-                        )}
-                    </Button>
-                </div>
+                {planningTab !== 'overview' && planningTab !== 'arquivos' && planningTab !== 'notas' && (
+                    <div className="flex items-center gap-2">
+                        <Button
+                            size="sm"
+                            variant="default"
+                            disabled={isSaving}
+                            onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
+                            className="h-8 bg-slate-900 text-white hover:bg-slate-800 rounded-md px-4 text-[11px] font-bold uppercase tracking-widest transition-all"
+                        >
+                            {isSaving ? (
+                                <>
+                                    <Loader2 className="w-3 h-3 animate-spin mr-2" />
+                                    Salvando...
+                                </>
+                            ) : (
+                                <>
+                                    <Save className="w-3 h-3 mr-2" />
+                                    Salvar
+                                </>
+                            )}
+                        </Button>
+                    </div>
+                )}
             </HeaderContainer>
         )
     }

@@ -835,6 +835,27 @@ class AdsService:
                     if sku and name and sku not in name_map:
                         name_map[sku] = name
 
+        from app.modules.sales.goals_service import GoalsService
+        from app.modules.sales.period_utils import get_period_number
+        import json
+        
+        goal = GoalsService.get_goal_by_period(session, week_start.year, week_start.month, company_id)
+        if not goal:
+            prev_month = week_start.month - 1 if week_start.month > 1 else 12
+            prev_year = week_start.year if week_start.month > 1 else week_start.year - 1
+            goal = GoalsService.get_goal_by_period(session, prev_year, prev_month, company_id)
+        
+        goal_products = {}
+        if goal and goal.id:
+            products = GoalsService.get_goal_products(session, goal.id)
+            for p in products:
+                sku = str(p.product_code).strip()
+                goal_products[sku] = {
+                    "weekly_config": p.weekly_config
+                }
+        
+        current_period = get_period_number(week_start)
+
         results = []
         for row in grouped.values():
             day_records = row["records"]
@@ -910,6 +931,25 @@ class AdsService:
             weekly_acos = (total_spent / total_ads_revenue * 100) if total_ads_revenue > 0 else None
             weekly_tacos = (total_spent / total_revenue * 100) if total_revenue > 0 else None
             
+            margins = []
+            for m_sku in member_skus:
+                gp = goal_products.get(m_sku)
+                if gp and gp.get("weekly_config"):
+                    try:
+                        weekly_cfg = json.loads(gp["weekly_config"])
+                        for cfg in weekly_cfg:
+                            if cfg.get("period") == current_period:
+                                margins.append(float(cfg.get("target_margin", 0.0)))
+                                break
+                    except Exception:
+                        pass
+                        
+            weekly_target_margin = (sum(margins) / len(margins)) if margins else None
+            
+            weekly_real_margin = None
+            if weekly_target_margin is not None and weekly_tacos is not None:
+                weekly_real_margin = weekly_target_margin - weekly_tacos
+
             ads_category = row.get("ads_category", "DIARIO")
             if ads_category == "CAMPANHA":
                 final_product_name = str(name_map.get(primary_sku) or primary_sku)
@@ -934,6 +974,8 @@ class AdsService:
                 weekly_items_sold=total_items_sold,
                 weekly_acos=round(weekly_acos, 1) if weekly_acos is not None else None,
                 weekly_tacos=round(weekly_tacos, 1) if weekly_tacos is not None else None,
+                weekly_target_margin=round(weekly_target_margin, 1) if weekly_target_margin is not None else None,
+                weekly_real_margin=round(weekly_real_margin, 1) if weekly_real_margin is not None else None,
                 total_orders_with_ads=total_orders_with_ads,
                 total_orders=total_orders,
                 days=days_list

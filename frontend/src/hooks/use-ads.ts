@@ -77,6 +77,8 @@ export interface AdSpendWeeklyGrid {
     weekly_items_sold: number
     weekly_acos?: number
     weekly_tacos?: number
+    weekly_target_margin?: number
+    weekly_real_margin?: number
     total_orders_with_ads: number
     total_orders: number
     days: AdSpendDailyGrid[]

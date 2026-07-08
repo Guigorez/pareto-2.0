@@ -376,8 +376,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                     <DialogTitle>Adicionar Produto ao Contêiner</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleInitialSubmit} className="grid gap-6 py-4">
-                    {/* Linha 1: Nome, SKU e Foto */}
-                    <div className="grid grid-cols-3 gap-4">
+                    {/* Linha 1: Nome e Foto */}
+                    <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2 relative">
                             <Label htmlFor="name" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Produto (Busca ou Novo)</Label>
                             <div className="relative">
@@ -423,16 +423,6 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                     </>
                                 )}
                             </div>
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="sku" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">SKU</Label>
-                            <Input
-                                id="sku"
-                                value={formData.product_sku}
-                                onChange={(e) => setFormData({ ...formData, product_sku: e.target.value })}
-                                placeholder="SKU do produto"
-                                className="font-mono text-sm uppercase"
-                            />
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="photo" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Foto (URL)</Label>
@@ -522,21 +512,33 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
 
                         {/* Single mode: voltage selector */}
                         {formData.voltage_mode === "single" && (
-                            <div className="grid grid-cols-3 gap-2 mt-2">
-                                {["127V", "220V", "BIVOLT"].map(v => (
-                                    <button
-                                        key={v}
-                                        type="button"
-                                        onClick={() => setFormData({ ...formData, voltage: v })}
-                                        className={`px-3 py-1.5 text-xs font-bold uppercase border rounded transition-all ${
-                                            formData.voltage === v
-                                                ? "bg-amber-50 text-amber-700 border-amber-300"
-                                                : "bg-white text-slate-400 border-slate-200 hover:border-slate-300"
-                                        }`}
-                                    >
-                                        {v}
-                                    </button>
-                                ))}
+                            <div className="grid grid-cols-[2fr_1fr] gap-4 mt-2">
+                                <div className="grid grid-cols-3 gap-2">
+                                    {["127V", "220V", "BIVOLT"].map(v => (
+                                        <button
+                                            key={v}
+                                            type="button"
+                                            onClick={() => setFormData({ ...formData, voltage: v })}
+                                            className={`px-3 py-[9px] text-xs font-bold uppercase border rounded transition-all ${
+                                                formData.voltage === v
+                                                    ? "bg-amber-50 text-amber-700 border-amber-300"
+                                                    : "bg-white text-slate-400 border-slate-200 hover:border-slate-300"
+                                            }`}
+                                        >
+                                            {v}
+                                        </button>
+                                    ))}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Label htmlFor="sku_single" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">SKU</Label>
+                                    <Input
+                                        id="sku_single"
+                                        value={formData.product_sku}
+                                        onChange={(e) => setFormData({ ...formData, product_sku: e.target.value })}
+                                        placeholder="SKU"
+                                        className="font-mono text-sm uppercase h-[38px]"
+                                    />
+                                </div>
                             </div>
                         )}
                     </div>

@@ -359,6 +359,8 @@ class AdSpendWeeklyGrid(BaseModel):
     weekly_add_to_cart: int = 0
     weekly_acos: Optional[float] = None
     weekly_tacos: Optional[float] = None
+    weekly_target_margin: Optional[float] = None
+    weekly_real_margin: Optional[float] = None
     total_orders_with_ads: int = 0
     total_orders: int = 0
     days: List[AdSpendDailyGrid]

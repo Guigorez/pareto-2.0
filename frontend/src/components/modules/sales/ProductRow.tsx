@@ -220,7 +220,7 @@ export const ProductRow = React.memo(function ProductRow({
                                           <div key={mktId} className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-200">
                                               {/* MARKETPLACE METRICS */}
                                               <div className="flex items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100">
-                                                  <div className="grid grid-cols-6 gap-6 flex-1">
+                                                  <div className="grid grid-cols-7 gap-6 flex-1">
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Orçamento</div>
                                                           <div className="text-sm font-mono tabular-nums font-bold text-slate-900">{formatCurrency(m.weekly_budget)}</div>
@@ -236,6 +236,12 @@ export const ProductRow = React.memo(function ProductRow({
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Total (Peds)</div>
                                                           <div className="text-sm font-mono tabular-nums font-bold text-slate-900">{m.total_orders || 0}</div>
+                                                      </div>
+                                                      <div>
+                                                          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Margem</div>
+                                                          <div className={cn("text-sm font-mono tabular-nums font-bold", m.weekly_real_margin && m.weekly_real_margin < 0 ? "text-rose-600" : "text-emerald-600")}>
+                                                              {m.weekly_real_margin !== undefined && m.weekly_real_margin !== null ? formatPct(m.weekly_real_margin) : '--'}
+                                                          </div>
                                                       </div>
                                                       <div>
                                                           <div className="text-[9px] font-bold uppercase tracking-widest text-slate-400">ACOS</div>
@@ -291,6 +297,12 @@ export const ProductRow = React.memo(function ProductRow({
                 <div className="flex justify-between items-center">
                     <span className="text-[8px] font-bold text-slate-500 uppercase">TOT (Peds)</span>
                     <span className="text-[10px] font-bold text-slate-900">{day.total_orders}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                    <span className="text-[8px] font-bold text-slate-500 uppercase">Margem</span>
+                    <span className={cn("text-[10px] font-bold", m.weekly_target_margin !== undefined && m.weekly_target_margin !== null && day.tacos !== undefined && day.tacos !== null && (m.weekly_target_margin - day.tacos) < 0 ? "text-rose-600" : "text-emerald-600")}>
+                        {m.weekly_target_margin !== undefined && m.weekly_target_margin !== null && day.tacos !== undefined && day.tacos !== null ? formatPct(m.weekly_target_margin - day.tacos) : '--'}
+                    </span>
                 </div>
                 <div className="flex justify-between items-center">
                     <span className="text-[8px] font-bold text-slate-500 uppercase">ACOS</span>
