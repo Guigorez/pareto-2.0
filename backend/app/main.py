@@ -148,6 +148,7 @@ from app.modules.purchase.repurchase_router import router as repurchase_router
 from app.modules.purchase.router import router as purchase_router
 from app.modules.purchase.router_operation import router as operation_router
 from app.modules.purchase.router_simulation import router as simulation_router
+from app.modules.purchase.router_factory import router as factory_router
 from app.modules.reports.router import router as reports_router
 from app.modules.sales.ads_router import router as ads_router
 from app.modules.sales.router import router as sales_router
@@ -168,6 +169,7 @@ app.include_router(lisalog_router, prefix=f"{settings.API_V1_STR}/finance/lisalo
 app.include_router(purchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchases"])
 app.include_router(simulation_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchase Simulation"])
 app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/operations", tags=["Purchase Operations"])
+app.include_router(factory_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchase Factories"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
 from app.modules.auth.router_companies import router as auth_companies_router
 from app.modules.auth.router_members import router as members_router

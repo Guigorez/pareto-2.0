@@ -35,6 +35,8 @@ interface GoalMarginSimulatorProps {
     cost: number
     taxCredit: number
     onSave: (newMargin: number) => void
+    initialMarketplaceId?: string
+    lockMarketplace?: boolean
 }
 
 
@@ -50,10 +52,12 @@ export function GoalMarginSimulator({
     currentMargin,
     cost,
     taxCredit,
-    onSave
+    onSave,
+    initialMarketplaceId = 'mgl',
+    lockMarketplace = false
 }: GoalMarginSimulatorProps) {
     const [targetMargin, setTargetMargin] = useState(currentMargin)
-    const [selectedMarketplaceId, setSelectedMarketplaceId] = useState('mgl')
+    const [selectedMarketplaceId, setSelectedMarketplaceId] = useState(initialMarketplaceId)
     
     const configs = useFinancialConfigs()
     const { marketplaceConfigs } = useMarketplaceConfigs()
@@ -179,35 +183,37 @@ export function GoalMarginSimulator({
                         </div>
 
                         {/* Marketplace prices selector */}
-                        <div className="space-y-3 mt-auto">
-                            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                <Store className="w-3 h-3" />
-                                Preços Recomendados
-                            </h4>
-                            <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-                                {calculatedPrices.map((m) => {
-                                    const mktInfo = marketplaces.find(mp => mp.id === m.id)
-                                    const isSelected = selectedMarketplaceId === m.id
-                                    return (
-                                        <button
-                                            key={m.id}
-                                            onClick={() => setSelectedMarketplaceId(m.id)}
-                                            className={cn(
-                                                "w-full flex justify-between items-center p-3 border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors text-[11px] text-left outline-none",
-                                                isSelected && mktInfo?.bgSelected
-                                            )}
-                                        >
-                                            <span className={cn("font-bold uppercase tracking-tight", mktInfo?.color)}>
-                                                {mktInfo?.displayName || m.name}
-                                            </span>
-                                            <span className="font-mono font-bold text-slate-900">
-                                                {fmt.format(m.price)}
-                                            </span>
-                                        </button>
-                                    )
-                                })}
+                        {!lockMarketplace && (
+                            <div className="space-y-3 mt-auto">
+                                <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                    <Store className="w-3 h-3" />
+                                    Preços Recomendados
+                                </h4>
+                                <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+                                    {calculatedPrices.map((m) => {
+                                        const mktInfo = marketplaces.find(mp => mp.id === m.id)
+                                        const isSelected = selectedMarketplaceId === m.id
+                                        return (
+                                            <button
+                                                key={m.id}
+                                                onClick={() => setSelectedMarketplaceId(m.id)}
+                                                className={cn(
+                                                    "w-full flex justify-between items-center p-3 border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors text-[11px] text-left outline-none",
+                                                    isSelected && mktInfo?.bgSelected
+                                                )}
+                                            >
+                                                <span className={cn("font-bold uppercase tracking-tight", mktInfo?.color)}>
+                                                    {mktInfo?.displayName || m.name}
+                                                </span>
+                                                <span className="font-mono font-bold text-slate-900">
+                                                    {fmt.format(m.price)}
+                                                </span>
+                                            </button>
+                                        )
+                                    })}
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
 
                     {/* --- COLUNA DIREITA (SIMULADOR & DRE) --- */}

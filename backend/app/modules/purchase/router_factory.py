@@ -1,0 +1,74 @@
+from typing import List
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+
+from app.core.dependencies import get_tenant_db as get_async_session
+from app.modules.purchase.models import SupplierFactory
+from app.modules.purchase.schemas import SupplierFactoryCreate, SupplierFactoryUpdate, SupplierFactoryResponse
+from datetime import datetime
+
+router = APIRouter()
+
+@router.get("/factories", response_model=List[SupplierFactoryResponse])
+async def list_factories(
+    skip: int = 0, 
+    limit: int = 100,
+    search: str = Query(None, description="Search by name"),
+    db: AsyncSession = Depends(get_async_session)
+):
+    query = select(SupplierFactory)
+    if search:
+        query = query.where(SupplierFactory.name.ilike(f"%{search}%"))
+    query = query.offset(skip).limit(limit)
+    result = await db.execute(query)
+    return result.scalars().all()
+
+@router.post("/factories", response_model=SupplierFactoryResponse, status_code=status.HTTP_201_CREATED)
+async def create_factory(factory_in: SupplierFactoryCreate, db: AsyncSession = Depends(get_async_session)):
+    db_factory = SupplierFactory(**factory_in.model_dump())
+    db.add(db_factory)
+    await db.commit()
+    await db.refresh(db_factory)
+    return db_factory
+
+@router.get("/factories/{factory_id}", response_model=SupplierFactoryResponse)
+async def get_factory(factory_id: int, db: AsyncSession = Depends(get_async_session)):
+    result = await db.execute(select(SupplierFactory).where(SupplierFactory.id == factory_id))
+    factory = result.scalars().first()
+    if not factory:
+        raise HTTPException(status_code=404, detail="Factory not found")
+    return factory
+
+@router.put("/factories/{factory_id}", response_model=SupplierFactoryResponse)
+async def update_factory(
+    factory_id: int, 
+    factory_in: SupplierFactoryUpdate, 
+    db: AsyncSession = Depends(get_async_session)
+):
+    result = await db.execute(select(SupplierFactory).where(SupplierFactory.id == factory_id))
+    db_factory = result.scalars().first()
+    if not db_factory:
+        raise HTTPException(status_code=404, detail="Factory not found")
+    
+    update_data = factory_in.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(db_factory, key, value)
+        
+    db_factory.updated_at = datetime.utcnow()
+    
+    db.add(db_factory)
+    await db.commit()
+    await db.refresh(db_factory)
+    return db_factory
+
+@router.delete("/factories/{factory_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_factory(factory_id: int, db: AsyncSession = Depends(get_async_session)):
+    result = await db.execute(select(SupplierFactory).where(SupplierFactory.id == factory_id))
+    factory = result.scalars().first()
+    if not factory:
+        raise HTTPException(status_code=404, detail="Factory not found")
+    
+    await db.delete(factory)
+    await db.commit()
+    return None

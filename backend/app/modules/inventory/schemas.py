@@ -18,6 +18,7 @@ class InventoryItem(BaseModel):
     cost_price: float
     sales_period: int = 0
     sales_revenue: float = 0.0
+    transit_qty: float = 0.0
     trend: List[float] = []
 
     model_config = ConfigDict(from_attributes=True)

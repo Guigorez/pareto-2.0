@@ -128,6 +128,9 @@ class PurchaseItemBase(BaseModel):
     # Voltage
     voltage_mode: str = "single"  # "single" or "dual"
     voltage: Optional[str] = None  # "127V", "220V", "BIVOLT" (for single mode)
+    sku_127v: Optional[str] = None
+    sku_220v: Optional[str] = None
+    sku_bivolt: Optional[str] = None
 
     # Market Inputs
     sale_price: float = 0.0
@@ -162,8 +165,11 @@ class PurchaseItemUpdate(BaseModel):
     product_name: Optional[str] = None
     product_sku: Optional[str] = None
     photo_url: Optional[str] = None
-    voltage_mode: Optional[str] = None
+    voltage_mode: str = "single"
     voltage: Optional[str] = None
+    sku_127v: Optional[str] = None
+    sku_220v: Optional[str] = None
+    sku_bivolt: Optional[str] = None
     ncm_code: Optional[str] = None
     supplier: Optional[str] = None
     exporter: Optional[str] = None
@@ -478,3 +484,60 @@ class SimulationResponse(BaseModel):
     total_freight: float = 0.0
     total_insurance: float = 0.0
     total_taxes: float = 0.0
+
+# --- Supplier / Factory ---
+class SupplierFactoryBase(BaseModel):
+    # Geral
+    name: str
+    signatory_company: Optional[str] = None
+    authorized_signatory: Optional[str] = None
+    authorized_signatory_2: Optional[str] = None
+    
+    # Despachante
+    shipper_name: Optional[str] = None
+    shipper_address: Optional[str] = None
+    shipper_contact: Optional[str] = None
+    shipper_email: Optional[str] = None
+    
+    # Fábrica (Manufacturer)
+    factory_name: Optional[str] = None
+    factory_email: Optional[str] = None
+    factory_address: Optional[str] = None
+    
+    # Bancário
+    beneficiary_name: Optional[str] = None
+    beneficiary_address: Optional[str] = None
+    beneficiary_account_number: Optional[str] = None
+    swift_code: Optional[str] = None
+    beneficiary_bank: Optional[str] = None
+    beneficiary_bank_address: Optional[str] = None
+
+    # Mold Fields
+    mold_signatory_company: Optional[str] = None
+    mold_authorized_signatory: Optional[str] = None
+    mold_authorized_signatory_2: Optional[str] = None
+    mold_seller_name: Optional[str] = None
+    mold_seller_address: Optional[str] = None
+    mold_seller_phone: Optional[str] = None
+    mold_beneficiary_name: Optional[str] = None
+    mold_beneficiary_account: Optional[str] = None
+    mold_beneficiary_address: Optional[str] = None
+    mold_swift_code: Optional[str] = None
+    mold_beneficiary_bank: Optional[str] = None
+    mold_beneficiary_bank_address: Optional[str] = None
+    mold_bank_code: Optional[str] = None
+    mold_branch_code: Optional[str] = None
+
+class SupplierFactoryCreate(SupplierFactoryBase):
+    pass
+
+class SupplierFactoryUpdate(SupplierFactoryBase):
+    name: Optional[str] = None
+
+class SupplierFactoryResponse(SupplierFactoryBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True

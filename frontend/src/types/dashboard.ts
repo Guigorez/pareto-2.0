@@ -1,6 +1,7 @@
 export interface DashboardKPIs {
     total_revenue: number
     total_orders: number
+    total_items: number
     average_ticket: number
     average_cost: number
     gross_margin_percent: number

@@ -273,6 +273,9 @@ class PurchaseItemBase(SQLModel):
     # Voltage Variant System
     voltage_mode: str = Field(default="single", description="single or dual")
     voltage: Optional[str] = Field(default=None, description="127V, 220V, BIVOLT (for single mode)")
+    sku_127v: Optional[str] = Field(default=None, description="SKU 127V")
+    sku_220v: Optional[str] = Field(default=None, description="SKU 220V")
+    sku_bivolt: Optional[str] = Field(default=None, description="SKU BIVOLT")
 
 class PurchaseItem(PurchaseItemBase, table=True):
     __tablename__ = "purchase_item"
@@ -370,3 +373,54 @@ class OperationNote(SQLModel, table=True):
     content: str = Field(sa_type=Text, description="Note body text")
     mentions: str = Field(default="[]", sa_type=Text, description="JSON array of mentioned user IDs")
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
+# --- Supplier / Factory ---
+class SupplierFactoryBase(SQLModel):
+    # Geral
+    name: str = Field(description="Name (Alias/General)")
+    signatory_company: Optional[str] = Field(default=None, description="Signatory Company")
+    authorized_signatory: Optional[str] = Field(default=None, description="Name of Authorized Signatory")
+    authorized_signatory_2: Optional[str] = Field(default=None, description="Name of Authorized Signatory 2")
+    
+    # Despachante
+    shipper_name: Optional[str] = Field(default=None, description="Shipper")
+    shipper_address: Optional[str] = Field(default=None, description="ADD (Shipper Address)")
+    shipper_contact: Optional[str] = Field(default=None, description="Contact")
+    shipper_email: Optional[str] = Field(default=None, description="Mail")
+    
+    # Fábrica (Manufacturer)
+    factory_name: Optional[str] = Field(default=None, description="Name (Manufacturer)")
+    factory_email: Optional[str] = Field(default=None, description="Email (Manufacturer)")
+    factory_address: Optional[str] = Field(default=None, description="Address (Manufacturer)")
+    
+    # Bancário
+    beneficiary_name: Optional[str] = Field(default=None, description="Beneficiary Name")
+    beneficiary_address: Optional[str] = Field(default=None, description="Beneficiary Address")
+    beneficiary_account_number: Optional[str] = Field(default=None, description="Beneficiary Account Number")
+    swift_code: Optional[str] = Field(default=None, description="Swift Code")
+    beneficiary_bank: Optional[str] = Field(default=None, description="Beneficiary Bank")
+    beneficiary_bank_address: Optional[str] = Field(default=None, description="Beneficiary Bank Address")
+
+    # MOLD DATA
+    mold_signatory_company: Optional[str] = Field(default=None, description="Mold Signatory Company")
+    mold_authorized_signatory: Optional[str] = Field(default=None, description="Mold Name of Authorized Signatory")
+    mold_authorized_signatory_2: Optional[str] = Field(default=None, description="Mold Name of Authorized Signatory 2")
+    
+    mold_seller_name: Optional[str] = Field(default=None, description="Mold Seller")
+    mold_seller_address: Optional[str] = Field(default=None, description="Mold Seller Address")
+    mold_seller_phone: Optional[str] = Field(default=None, description="Mold Seller Tel/Mobile")
+    
+    mold_beneficiary_name: Optional[str] = Field(default=None, description="Mold Beneficiary Name")
+    mold_beneficiary_account: Optional[str] = Field(default=None, description="Mold Beneficiary Account No.")
+    mold_beneficiary_address: Optional[str] = Field(default=None, description="Mold Beneficiary Address")
+    mold_swift_code: Optional[str] = Field(default=None, description="Mold Swift Code")
+    mold_beneficiary_bank: Optional[str] = Field(default=None, description="Mold Beneficiary Bank")
+    mold_beneficiary_bank_address: Optional[str] = Field(default=None, description="Mold Beneficiary Bank's Address")
+    mold_bank_code: Optional[str] = Field(default=None, description="Mold Bank Code")
+    mold_branch_code: Optional[str] = Field(default=None, description="Mold Branch Code")
+
+class SupplierFactory(SupplierFactoryBase, table=True):
+    __tablename__ = "purchase_supplier_factory"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)

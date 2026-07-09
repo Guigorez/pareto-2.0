@@ -10,6 +10,7 @@ import {
     updateProductInCatalog, 
     deleteProductFromCatalog 
 } from "@/api/purchase"
+import { getFactories, SupplierFactory } from "@/api/factory"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -24,6 +25,7 @@ import { toast } from "sonner"
 export function CatalogExplorer() {
     const [catalog, setCatalog] = useState<PurchaseItem[]>([])
     const [ncms, setNcms] = useState<NcmTax[]>([])
+    const [factories, setFactories] = useState<SupplierFactory[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [search, setSearch] = useState("")
     
@@ -39,12 +41,14 @@ export function CatalogExplorer() {
     const loadData = async () => {
         setIsLoading(true)
         try {
-            const [catalogData, ncmsData] = await Promise.all([
+            const [catalogData, ncmsData, factoriesData] = await Promise.all([
                 fetchProductCatalog(),
-                fetchNcms()
+                fetchNcms(),
+                getFactories("")
             ])
             setCatalog(catalogData || [])
             setNcms(ncmsData || [])
+            setFactories(factoriesData || [])
         } catch (e) {
             console.error("Failed to load catalog data", e)
             toast.error("Erro ao carregar dados do catálogo.")
@@ -91,6 +95,9 @@ export function CatalogExplorer() {
             sale_price: 0,
             voltage_mode: "single",
             voltage: "BIVOLT",
+            sku_127v: "",
+            sku_220v: "",
+            sku_bivolt: "",
             variants: []
         })
         setIsSheetOpen(true)
@@ -133,6 +140,9 @@ export function CatalogExplorer() {
                 carton_gross_weight: editingProduct.carton_gross_weight,
                 voltage_mode: editingProduct.voltage_mode,
                 voltage: editingProduct.voltage,
+                sku_127v: editingProduct.sku_127v,
+                sku_220v: editingProduct.sku_220v,
+                sku_bivolt: editingProduct.sku_bivolt,
             }
 
             if (editingProduct.id) {
@@ -384,12 +394,16 @@ export function CatalogExplorer() {
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-1.5">
                                             <Label className="text-xs font-semibold text-slate-700">Fabricante / Fornecedor</Label>
-                                            <Input 
-                                                value={editingProduct.supplier || ""} 
+                                            <select
+                                                value={editingProduct.supplier || ""}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, supplier: e.target.value })}
-                                                placeholder="Ex: Midea"
-                                                className="bg-white"
-                                            />
+                                                className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-950"
+                                            >
+                                                <option value="">Selecione a Fábrica...</option>
+                                                {factories.map(f => (
+                                                    <option key={f.id} value={f.name}>{f.name}</option>
+                                                ))}
+                                            </select>
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-xs font-semibold text-slate-700">NCM *</Label>
@@ -514,37 +528,38 @@ export function CatalogExplorer() {
                                     </div>
                                 </div>
 
-                                {/* Voltagem */}
+                                {/* Voltagens e SKUs */}
                                 <div className="space-y-4 bg-slate-50/50 p-4 rounded-xl border border-slate-200/60">
-                                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Especificação de Voltagem</h3>
+                                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Especificação de Voltagem e SKUs</h3>
                                     
-                                    <div className="grid grid-cols-2 gap-4">
+                                    <div className="grid grid-cols-3 gap-4">
                                         <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">Modo de Voltagem</Label>
-                                            <select
-                                                value={editingProduct.voltage_mode || "single"}
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, voltage_mode: e.target.value, voltage: e.target.value === "single" ? "BIVOLT" : undefined })}
-                                                className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-950"
-                                            >
-                                                <option value="single">Voltagem Única / Bivolt</option>
-                                                <option value="dual">Multi-Voltagem (Variantes)</option>
-                                            </select>
+                                            <Label className="text-xs font-semibold text-slate-700">SKU 127V</Label>
+                                            <Input 
+                                                value={editingProduct.sku_127v || ""} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, sku_127v: e.target.value })}
+                                                placeholder="Ex: SKU-127"
+                                                className="bg-white"
+                                            />
                                         </div>
-
-                                        {editingProduct.voltage_mode === "single" && (
-                                            <div className="space-y-1.5">
-                                                <Label className="text-xs font-semibold text-slate-700">Voltagem Padrão</Label>
-                                                <select
-                                                    value={editingProduct.voltage || "BIVOLT"}
-                                                    onChange={(e) => setEditingProduct({ ...editingProduct, voltage: e.target.value })}
-                                                    className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-950"
-                                                >
-                                                    <option value="BIVOLT">BIVOLT</option>
-                                                    <option value="127V">127V</option>
-                                                    <option value="220V">220V</option>
-                                                </select>
-                                            </div>
-                                        )}
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs font-semibold text-slate-700">SKU 220V</Label>
+                                            <Input 
+                                                value={editingProduct.sku_220v || ""} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, sku_220v: e.target.value })}
+                                                placeholder="Ex: SKU-220"
+                                                className="bg-white"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs font-semibold text-slate-700">SKU Bivolt</Label>
+                                            <Input 
+                                                value={editingProduct.sku_bivolt || ""} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, sku_bivolt: e.target.value })}
+                                                placeholder="Ex: SKU-BIVOLT"
+                                                className="bg-white"
+                                            />
+                                        </div>
                                     </div>
                                 </div>
                             </div>

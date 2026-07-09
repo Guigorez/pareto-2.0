@@ -54,7 +54,8 @@ export default function InventoryPage() {
                 cost: catItem.cost_price || 0,
                 group: catItem.product_group_name || 'Individual',
                 isHidden: catItem.is_hidden,
-                imageUrl: catItem.image_url
+                imageUrl: catItem.image_url,
+                transitQty: invItem?.transit_qty || 0
             }
         })
     }, [inventoryItems, catalogItems])
@@ -178,7 +179,7 @@ export default function InventoryPage() {
                                 const coverage = p.dailySales > 0 ? p.stock / p.dailySales : 999;
                                 const isRisk = coverage < p.leadTime || p.stock === 0;
                                 const isOverstock = coverage > 180;
-                                const isExpanded = selectedProduct?.id === p.id;
+                                const isExpanded = selectedProduct?.sku === p.sku;
 
                                 return (
                                     <React.Fragment key={p.sku}>

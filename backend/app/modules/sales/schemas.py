@@ -50,6 +50,7 @@ class SaleAnalyticsItem(BaseModel):
 class DashboardKPIs(BaseModel):
     total_revenue: float
     total_orders: int
+    total_items: int = 0
     average_ticket: float
     average_cost: float
     gross_margin_percent: float

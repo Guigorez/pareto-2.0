@@ -244,6 +244,9 @@ export interface PurchaseItem {
     // Voltage
     voltage_mode: string; // "single" | "dual"
     voltage?: string; // "127V", "220V", "BIVOLT"
+    sku_127v?: string;
+    sku_220v?: string;
+    sku_bivolt?: string;
     is_auto_quantity?: boolean;
     variants: PurchaseItemVariant[];
 }
@@ -348,6 +351,9 @@ export interface PurchaseItemCreate {
     // Voltage
     voltage_mode?: string;
     voltage?: string;
+    sku_127v?: string;
+    sku_220v?: string;
+    sku_bivolt?: string;
     variants?: PurchaseItemVariantCreate[];
 }
 

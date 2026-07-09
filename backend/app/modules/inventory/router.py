@@ -21,6 +21,7 @@ from app.modules.inventory.schemas import (
     ProductProfileResponse,
     ProductProfileUpsert,
 )
+from app.modules.purchase.models import PurchaseItem, PurchaseOrder, ImportOperation
 from app.modules.sales.ads_group_service import AdsGroupService
 from app.modules.sales.schemas import (
     AdsProductGroupCreate,
@@ -409,6 +410,11 @@ def get_inventory(
     trend_map_by_id = {}
     trend_map_by_name = {}
     
+    # Maps for exact string SKU
+    sales_map_by_sku = {}
+    revenue_map_by_sku = {}
+    trend_map_by_sku = {}
+    
     for row in raw_sales_rows:
         try:
             # row is tuple: (issue_date, items_json)
@@ -446,6 +452,15 @@ def get_inventory(
                         trend_map_by_id[code_int][sale_date] = trend_map_by_id[code_int].get(sale_date, 0) + qty
                     except:
                         pass
+                    
+                    # Always match by exact string SKU as well
+                    sku_str = str(code).strip()
+                    sales_map_by_sku[sku_str] = sales_map_by_sku.get(sku_str, 0) + qty
+                    revenue_map_by_sku[sku_str] = revenue_map_by_sku.get(sku_str, 0.0) + revenue
+                    
+                    if sku_str not in trend_map_by_sku:
+                        trend_map_by_sku[sku_str] = {}
+                    trend_map_by_sku[sku_str][sale_date] = trend_map_by_sku[sku_str].get(sale_date, 0) + qty
 
                 # 2. Match by Name - Fallback
                 name = (item.get("name") or "").strip().upper()
@@ -462,7 +477,25 @@ def get_inventory(
     # Prepare date range for trend (last 30 days)
     date_range = [start_date + timedelta(days=x) for x in range((end_date - start_date).days + 1)]
 
-    # Map to Schema
+    # Fetch Transit quantities
+    transit_map_by_sku = {}
+    transit_rows = session.exec(
+        select(PurchaseItem.product_sku, func.sum(PurchaseItem.quantity))
+        .join(PurchaseOrder, PurchaseOrder.id == PurchaseItem.order_id)
+        .join(ImportOperation, ImportOperation.id == PurchaseOrder.operation_id)
+        .where(
+            PurchaseItem.company_id == company_id,
+            PurchaseItem.product_sku != None,
+            PurchaseOrder.status != "entregue",
+            ImportOperation.status != "archived"
+        )
+        .group_by(PurchaseItem.product_sku)
+    ).all()
+    
+    for row in transit_rows:
+        if row[0]:
+            transit_map_by_sku[str(row[0]).strip()] = float(row[1])
+
     inventory_items = []
     for item in results:
         # Skip hidden products
@@ -473,7 +506,7 @@ def get_inventory(
         profile = profiles_by_sku.get(item_sku)
         effective_cost_price = profile.cost_price if profile and profile.cost_price is not None else item.cost_price
 
-        # Strategy: Try ID first, then Name
+        # Strategy: Try ID first, then exact SKU, then Name
         sales_qty = 0
         sales_rev = 0.0
         product_trend_map = {}
@@ -482,6 +515,10 @@ def get_inventory(
             sales_qty = sales_map_by_id[item.material_id]
             sales_rev = revenue_map_by_id.get(item.material_id, 0.0)
             product_trend_map = trend_map_by_id.get(item.material_id, {})
+        elif item_sku in sales_map_by_sku:
+            sales_qty = sales_map_by_sku[item_sku]
+            sales_rev = revenue_map_by_sku.get(item_sku, 0.0)
+            product_trend_map = trend_map_by_sku.get(item_sku, {})
         else:
             # Fallback to Name
             product_name_key = (item.product_name or "").strip().upper()
@@ -497,14 +534,15 @@ def get_inventory(
         inventory_items.append(InventoryItem(
             material_id=item.material_id,
             product_name=item.product_name,
-            sku=item.sku,
+            sku=(item.sku or "").strip(),
             barcode=item.barcode,
             quantity=item.quantity,
             reserved=item.reserved,
             cost_price=effective_cost_price,
-            sales_period=sales_qty,  # Real sales volume in last 30d
-            sales_revenue=sales_rev, # Real sales revenue in last 30d
-            trend=trend_list         # Real daily sales trend
+            sales_period=sales_qty,
+            sales_revenue=sales_rev,
+            transit_qty=transit_map_by_sku.get(item_sku, 0.0),
+            trend=trend_list
         ))
         
     return inventory_items

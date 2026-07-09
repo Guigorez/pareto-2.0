@@ -15,6 +15,7 @@ export interface QuickViewProduct {
     cost: number;
     group: string;
     imageUrl?: string | null;
+    transitQty?: number;
 }
 
 interface ProductQuickViewProps {
@@ -27,8 +28,8 @@ export function ProductQuickView({ product }: ProductQuickViewProps) {
     const coverage = product.dailySales > 0 ? Math.round(product.stock / product.dailySales) : 999
     
     // Mock Pipeline data
-    const openPOs = Math.floor(product.sales30d * 1.5)
-    const agingRisk = Math.floor((product.id % 5) * 5)
+    const openPOs = product.transitQty || 0
+    const agingRisk = 0 // Math.floor((product.id % 5) * 5)
     
     return (
         <div className="bg-slate-50 dark:bg-[#0a0a0a] border-b border-slate-200 dark:border-white/5 animate-in slide-in-from-top-2 duration-200 relative overflow-hidden w-full group transition-colors">

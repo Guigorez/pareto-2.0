@@ -103,6 +103,7 @@ class SalesAnalyticsService:
                 kpis=DashboardKPIs(
                     total_revenue=0.0,
                     total_orders=0,
+                    total_items=0,
                     average_ticket=0.0,
                     average_cost=0.0,
                     gross_margin_percent=0.0,
@@ -145,6 +146,7 @@ class SalesAnalyticsService:
                 total_cost += sale_cost
 
         total_orders = len(sales_data)
+        total_items = sum(getattr(sale, "items_count", 0) for sale in sales_data)
         average_ticket = total_revenue / total_orders if total_orders > 0 else 0
         average_cost = total_cost / total_orders if total_orders > 0 else 0
 
@@ -159,6 +161,7 @@ class SalesAnalyticsService:
         kpis = DashboardKPIs(
             total_revenue=round(total_revenue, 2),
             total_orders=total_orders,
+            total_items=total_items,
             average_ticket=round(average_ticket, 2),
             average_cost=round(average_cost, 2),
             gross_margin_percent=round(gross_margin, 2),

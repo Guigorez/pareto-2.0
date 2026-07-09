@@ -203,7 +203,7 @@ export default function GoalsPage() {
                 weekly_config?: Array<{
                     price: number
                     target_margin?: number
-                    min_margin?: number
+                    spend_margin?: number
                 }>
             }
             const loaded: LunetaProduct[] = savedGoal.products.map((p: SavedGoalProduct) => {
@@ -238,9 +238,9 @@ export default function GoalsPage() {
                             return 20
                         })
                         : weeklyConfig.map((w) => w?.target_margin ?? 20),
-                    weeklyMinMargins: periods.length > 0
-                        ? periods.map((_, i) => weeklyConfig[i]?.min_margin || 0)
-                        : weeklyConfig.map((w) => w?.min_margin || 0),
+                    weeklySpendMargins: periods.length > 0
+                        ? periods.map((_, i) => weeklyConfig[i]?.spend_margin || 0)
+                        : weeklyConfig.map((w) => w?.spend_margin || 0),
                     weeklyTargetPrices: periods.length > 0
                         ? periods.map((_, i) => weeklyConfig[i]?.price || 0)
                         : weeklyConfig.map((w) => w?.price || 0)
@@ -275,7 +275,7 @@ export default function GoalsPage() {
     const handleMarginChange = (pIdx: number, wIdx: number, value: number) => {
         setProducts(prev => {
             const next = [...prev]
-            const margins = [...next[pIdx].weeklyTargetMargins]
+            const margins = [...(next[pIdx].weeklyTargetMargins || [])]
             margins[wIdx] = value
             next[pIdx] = { ...next[pIdx], weeklyTargetMargins: margins }
             return next
@@ -283,12 +283,12 @@ export default function GoalsPage() {
         setHasChanges(true)
     }
 
-    const handleMinMarginChange = (pIdx: number, wIdx: number, value: number) => {
+    const handleSpendMarginChange = (pIdx: number, wIdx: number, value: number) => {
         setProducts(prev => {
             const next = [...prev]
-            const minMargins = [...next[pIdx].weeklyMinMargins]
-            minMargins[wIdx] = value
-            next[pIdx] = { ...next[pIdx], weeklyMinMargins: minMargins }
+            const spendMargins = [...(next[pIdx].weeklySpendMargins || [])]
+            spendMargins[wIdx] = value
+            next[pIdx] = { ...next[pIdx], weeklySpendMargins: spendMargins }
             return next
         })
         setHasChanges(true)
@@ -297,7 +297,7 @@ export default function GoalsPage() {
     const handleTargetPriceChange = (pIdx: number, wIdx: number, value: number) => {
         setProducts(prev => {
             const next = [...prev]
-            const prices = [...next[pIdx].weeklyTargetPrices]
+            const prices = [...(next[pIdx].weeklyTargetPrices || [])]
             prices[wIdx] = Math.max(0, value)
             next[pIdx] = { ...next[pIdx], weeklyTargetPrices: prices }
             return next
@@ -332,7 +332,7 @@ export default function GoalsPage() {
             taxCredit: taxCreditMap[(item.sku || "").trim()] || 0,
             targetVolume,
             weeklyTargetMargins: periods.map(() => 20), // default target margin is 20%
-            weeklyMinMargins: periods.map(() => 0),
+            weeklySpendMargins: periods.map(() => 0),
             weeklyTargetPrices: periods.map(() => 0)
         }])
         setHasChanges(true)
@@ -351,7 +351,7 @@ export default function GoalsPage() {
                     target_volume: p.targetVolume,
                     weekly_config: periods.map((period, i) => {
                         const targetMargin = p.weeklyTargetMargins[i] || 0
-                        const minMargin = p.weeklyMinMargins[i] || 0
+                        const spendMargin = p.weeklySpendMargins[i] || 0
                         
                         let savedPrice = p.weeklyTargetPrices[i] || 0
                         let savedMargin = targetMargin
@@ -373,7 +373,7 @@ export default function GoalsPage() {
                             volume: vols[i],
                             price: savedPrice,
                             target_margin: savedMargin,
-                            min_margin: minMargin
+                            spend_margin: spendMargin
                         }
                     })
                 }
@@ -560,7 +560,7 @@ export default function GoalsPage() {
                             currentPeriodNumber={currentPeriodNumber}
                             onVolumeChange={handleVolumeChange}
                             onMarginChange={handleMarginChange}
-                            onMinMarginChange={handleMinMarginChange}
+                            onSpendMarginChange={handleSpendMarginChange}
                             onTargetPriceChange={handleTargetPriceChange}
                             onRemoveProduct={handleRemoveProduct}
                             performanceData={performanceData as any}

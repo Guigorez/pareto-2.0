@@ -135,20 +135,20 @@ export default function SalesPage() {
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrencyWithCents(avgTicketCalc)}</td>
             </tr>
             <tr>
-                <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Pedidos</strong></td>
-                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${data.kpis.total_orders}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Itens Vendidos</strong></td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${data.kpis.total_items}</td>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Margem Líquida</strong></td>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;">${data.kpis.gross_margin_percent?.toFixed(2) || '0.00'}%</td>
             </tr>
         </table>`
 
-        const topByRevenue = [...data.top_products].sort((a: any, b: any) => b.total_revenue - a.total_revenue).slice(0, 10)
+        const topByRevenue = [...data.top_products].sort((a: any, b: any) => b.total_revenue - a.total_revenue)
         
         const productsRows = topByRevenue.map(p => {
             return `<tr>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;">${p.product_sku || 'S/N'} - ${p.product_name}</td>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;">${formatCurrencyWithCents(p.total_revenue)}</td>
-                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${p.orders_count}</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${p.items_sold || p.orders_count} (${p.orders_count} ped.)</td>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;">${(p.margin_percent || 0).toFixed(2)}%</td>
             </tr>`
         }).join('')
@@ -158,7 +158,7 @@ export default function SalesPage() {
             <tr>
                 <th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Produto / SKU</th>
                 <th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Faturamento</th>
-                <th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Volume</th>
+                <th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Itens</th>
                 <th style="background:#e2e8f0;border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Margem</th>
             </tr>
             ${productsRows}
@@ -231,7 +231,7 @@ export default function SalesPage() {
     }
 
     const { kpis, top_products, channel_performance, kpi_series, city_performance } = data;
-    const topByRevenue = [...(top_products || [])].sort((a: any, b: any) => b.total_revenue - a.total_revenue).slice(0, 10)
+    const topByRevenue = [...(top_products || [])].sort((a: any, b: any) => b.total_revenue - a.total_revenue)
 
     const revenueSeries = (kpi_series?.total_revenue || []).map((point: any) => {
         const d = new Date(point.date)
@@ -292,9 +292,9 @@ export default function SalesPage() {
                     </p>
                 </div>
                 <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
-                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Pedidos</p>
+                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Itens Vendidos</p>
                     <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-slate-900 dark:text-[#ededed] leading-tight">
-                        {formatNumber(kpis?.total_orders || 0)} <span className="text-slate-400 dark:text-white/40 text-[9px] md:text-base font-normal">UN</span>
+                        {formatNumber(kpis?.total_items || 0)} <span className="text-slate-400 dark:text-white/40 text-[9px] md:text-base font-normal">UN</span>
                     </p>
                 </div>
                 <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
@@ -461,7 +461,7 @@ export default function SalesPage() {
                                 <th className="hidden md:table-cell px-6 py-3 font-normal w-10">#</th>
                                 <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal">Produto</th>
                                 <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Faturam.</th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Vol.</th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Itens</th>
                                 <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Acos</th>
                                 <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Tacos</th>
                                 <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Margem</th>
@@ -482,7 +482,10 @@ export default function SalesPage() {
                                                 <p className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
                                             </td>
                                             <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono font-bold text-slate-900 dark:text-[#ededed] tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums">{formatNumber(p.orders_count)}</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right">
+                                                <p className="text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums leading-tight">{formatNumber(p.items_sold || p.orders_count)}</p>
+                                                <p className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 tabular-nums mt-0.5">{formatNumber(p.orders_count)} ped.</p>
+                                            </td>
                                             <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
                                             <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
                                             <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono tabular-nums">

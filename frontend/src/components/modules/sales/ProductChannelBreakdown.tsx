@@ -113,9 +113,10 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
                     R$ {formatCurrencyRaw(channel.total_revenue)}
                 </td>
 
-                {/* Faturamento Column (Actually Volume) */}
-                <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums align-middle">
-                    {channel.orders_count}
+                {/* Itens Column */}
+                <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right align-middle">
+                    <p className="text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums leading-tight">{channel.items_sold}</p>
+                    <p className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 tabular-nums mt-0.5">{channel.orders_count} ped.</p>
                 </td>
 
                 {/* Acos Column */}
@@ -208,11 +209,11 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
                         {/* Background Image */}
                         {imageUrl ? (
                             <>
-                                <div className="absolute inset-0 z-0 opacity-10 dark:opacity-20">
+                                <div className="absolute inset-0 z-0 opacity-100 dark:opacity-20 [mask-image:linear-gradient(to_bottom,white_0%,white_40%,transparent_80%)] dark:[mask-image:none]">
                                     <img 
                                         src={imageUrl} 
                                         alt={productName || 'Produto'} 
-                                        className="w-full h-full object-cover"
+                                        className="w-full h-full object-cover mix-blend-multiply dark:mix-blend-normal"
                                     />
                                 </div>
                             </>
