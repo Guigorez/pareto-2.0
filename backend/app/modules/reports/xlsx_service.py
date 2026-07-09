@@ -734,13 +734,26 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
     wb.remove(wb.active)
 
     # =====================================================================
-    # Precompute global totals
+    # Precompute global totals & Aggregate Containers
     # =====================================================================
-    all_items_global = [item for c in containers for item in c.get("items", [])]
+    all_items_global = []
+    for c in containers:
+        all_items_global.extend(c.get("items", []))
+        
     global_qty = sum(i.get("quantity", 0) for i in all_items_global)
-    global_amount = sum(i.get("total_fob", 0) for i in all_items_global)
+    global_amount = sum(
+        i.get("total_exw", 0) if i.get("total_exw", 0) > 0 else (i.get("quantity", 0) * i.get("unit_exw", 0)) 
+        for i in all_items_global
+    )
 
-    total_sheets = len([c for c in containers if c.get("items")])
+    if all_items_global and containers:
+        merged_container = dict(containers[0])
+        merged_container["items"] = all_items_global
+        containers = [merged_container]
+    else:
+        containers = []
+
+    total_sheets = len(containers)
 
     # =====================================================================
     # Style constants
@@ -821,11 +834,18 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         # SECTION 1: SHIPPER (rows 2-8 left) + PAGES & DETAILS (rows 2-8 right)
         # =================================================================
         ws.merge_cells("B2:G8")
+        factory_data = operation.get("factory_data") or {}
+
+        s_name = factory_data.get("shipper_name") or supplier_name or "—"
+        s_add = factory_data.get("shipper_address") or "—"
+        s_contact = factory_data.get("shipper_contact") or "—"
+        s_mail = factory_data.get("shipper_email") or "—"
+
         shipper_text = (
-            f"Shipper: {supplier_name}\n"
-            f"ADD: No. 169 Weiyi Road, Andong, Industrial Park, Qianwan New District, Ningbo, Zhejiang Province\n"
-            f"Contact: +86-13819624981\n"
-            f"Mail: manager@ramllykitchen.com"
+            f"Shipper: {s_name}\n"
+            f"ADD: {s_add}\n"
+            f"Contact: {s_contact}\n"
+            f"Mail: {s_mail}"
         )
         _set_cell(ws, 2, 2, shipper_text, font_bold, align_left_top)
 
@@ -919,12 +939,22 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         # =================================================================
         # SECTION 3: SHIPPING DETAILS (rows 16-19)
         # =================================================================
-        container_fob = sum(i.get("total_fob", 0) for i in items)
-        deposit_89 = container_fob * 0.89
-        deposit_11 = container_fob * 0.11
-        deposit_89_str = format_br_currency(deposit_89)
-        deposit_11_str = format_br_currency(deposit_11)
-        payment_text = f"Swift Transfer\n89% DEPOSIT (USD {deposit_89_str}), 11% (USD {deposit_11_str}) BEFORE DELIVERY"
+        pct_primeiro = float(operation.get("financeiro_pct_primeiro") or 0)
+        pct_segundo = float(operation.get("financeiro_pct_segundo") or 0)
+        
+        if pct_primeiro == 0 and pct_segundo == 0:
+            pct_primeiro = 100.0
+
+        val_primeiro = global_amount * (pct_primeiro / 100.0)
+        val_segundo = global_amount * (pct_segundo / 100.0)
+
+        val_primeiro_str = format_br_currency(val_primeiro)
+        val_segundo_str = format_br_currency(val_segundo)
+        
+        if pct_segundo > 0:
+            payment_text = f"Swift Transfer\n{pct_primeiro:g}% DEPOSIT (USD {val_primeiro_str}), {pct_segundo:g}% (USD {val_segundo_str}) BEFORE DELIVERY"
+        else:
+            payment_text = f"Swift Transfer\n{pct_primeiro:g}% DEPOSIT (USD {val_primeiro_str})"
 
         # Row 16 labels
         ws.merge_cells("B16:E16")
@@ -1009,57 +1039,93 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         page_qty = 0
         page_amount = 0.0
 
+        aggregated_rows = {}
         for item in items:
-            qty = item.get("quantity", 0)
-            unit_price = item.get("unit_fob", 0)
-            amount = item.get("total_fob", 0)
+            variants = item.get("variants", [])
+            unit_exw = item.get("unit_exw", 0)
+            
+            if variants and len(variants) > 0:
+                for v in variants:
+                    v_qty = v.get("quantity", 0)
+                    if v_qty <= 0: continue
+                    key = (item.get("product_code") or "—", item.get("product_name", ""), v.get("voltage", ""), unit_exw)
+                    if key not in aggregated_rows:
+                        aggregated_rows[key] = {
+                            "qty": 0,
+                            "unit_price": unit_exw,
+                            "amount": 0.0,
+                            "voltage": v.get("voltage", ""),
+                            "desc_base": item.get("product_name", ""),
+                            "product_code": item.get("product_code") or "—"
+                        }
+                    aggregated_rows[key]["qty"] += v_qty
+                    aggregated_rows[key]["amount"] += (v_qty * unit_exw)
+            else:
+                qty = item.get("quantity", 0)
+                amount = item.get("total_exw", 0) if item.get("total_exw", 0) > 0 else (qty * unit_exw)
+                key = (item.get("product_code") or "—", item.get("product_name", ""), item.get("voltage", ""), unit_exw)
+                if key not in aggregated_rows:
+                    aggregated_rows[key] = {
+                        "qty": 0,
+                        "unit_price": unit_exw,
+                        "amount": 0.0,
+                        "voltage": item.get("voltage", ""),
+                        "desc_base": item.get("product_name", ""),
+                        "product_code": item.get("product_code") or "—"
+                    }
+                aggregated_rows[key]["qty"] += qty
+                aggregated_rows[key]["amount"] += amount
 
-            product_code = item.get("exporter") or item.get("supplier") or "—"
-            voltage = item.get("voltage") or ""
-            desc = item.get("product_name", "")
-            if voltage:
-                desc = f"{desc}\n{voltage}"
+        for row_data in aggregated_rows.values():
+                qty = row_data["qty"]
+                unit_price = row_data["unit_price"]
+                amount = row_data["amount"]
+                product_code = row_data["product_code"]
+                voltage = row_data["voltage"]
+                desc = row_data["desc_base"]
+                if voltage:
+                    desc = f"{desc}\n{voltage}"
 
-            page_qty += qty
-            page_amount += amount
+                page_qty += qty
+                page_amount += amount
 
-            ws.row_dimensions[data_row].height = 50
+                ws.row_dimensions[data_row].height = 50
 
-            # Code B:C
-            ws.merge_cells(f"B{data_row}:C{data_row}")
-            _set_cell(ws, data_row, 2, product_code, font_normal, align_center)
-            ws.cell(row=data_row, column=3).border = Border(right=Side(style="thin"))
+                # Code B:C
+                ws.merge_cells(f"B{data_row}:C{data_row}")
+                _set_cell(ws, data_row, 2, product_code, font_normal, align_center)
+                ws.cell(row=data_row, column=3).border = Border(right=Side(style="thin"))
 
-            # Photo D:E
-            ws.merge_cells(f"D{data_row}:E{data_row}")
-            _set_cell(ws, data_row, 4, "—", font_normal, align_center)
-            ws.cell(row=data_row, column=5).border = Border(right=Side(style="thin"))
+                # Photo D:E
+                ws.merge_cells(f"D{data_row}:E{data_row}")
+                _set_cell(ws, data_row, 4, "—", font_normal, align_center)
+                ws.cell(row=data_row, column=5).border = Border(right=Side(style="thin"))
 
-            # Desc F:I
-            ws.merge_cells(f"F{data_row}:I{data_row}")
-            _set_cell(ws, data_row, 6, desc, font_normal, align_center_wrap)
-            ws.cell(row=data_row, column=9).border = Border(right=Side(style="thin"))
+                # Desc F:I
+                ws.merge_cells(f"F{data_row}:I{data_row}")
+                _set_cell(ws, data_row, 6, desc, font_normal, align_center_wrap)
+                ws.cell(row=data_row, column=9).border = Border(right=Side(style="thin"))
 
-            # Qty J:K
-            ws.merge_cells(f"J{data_row}:K{data_row}")
-            _set_cell(ws, data_row, 10, qty, font_normal, align_center)
-            ws.cell(row=data_row, column=11).border = Border(right=Side(style="thin"))
+                # Qty J:K
+                ws.merge_cells(f"J{data_row}:K{data_row}")
+                _set_cell(ws, data_row, 10, qty, font_normal, align_center)
+                ws.cell(row=data_row, column=11).border = Border(right=Side(style="thin"))
 
-            # Unit Type L:M
-            ws.merge_cells(f"L{data_row}:M{data_row}")
-            _set_cell(ws, data_row, 12, "pcs", font_normal, align_center)
-            ws.cell(row=data_row, column=13).border = Border(right=Side(style="thin"))
+                # Unit Type L:M
+                ws.merge_cells(f"L{data_row}:M{data_row}")
+                _set_cell(ws, data_row, 12, "pcs", font_normal, align_center)
+                ws.cell(row=data_row, column=13).border = Border(right=Side(style="thin"))
 
-            # Price N:O
-            ws.merge_cells(f"N{data_row}:O{data_row}")
-            _set_cell(ws, data_row, 14, unit_price, font_normal, align_center, usd_fmt)
-            ws.cell(row=data_row, column=15).border = Border(right=Side(style="thin"))
+                # Price N:O
+                ws.merge_cells(f"N{data_row}:O{data_row}")
+                _set_cell(ws, data_row, 14, unit_price, font_normal, align_center, usd_fmt)
+                ws.cell(row=data_row, column=15).border = Border(right=Side(style="thin"))
 
-            # Amount P:Q
-            ws.merge_cells(f"P{data_row}:Q{data_row}")
-            _set_cell(ws, data_row, 16, amount, font_normal, align_center, usd_fmt)
+                # Amount P:Q
+                ws.merge_cells(f"P{data_row}:Q{data_row}")
+                _set_cell(ws, data_row, 16, amount, font_normal, align_center, usd_fmt)
 
-            data_row += 1
+                data_row += 1
 
         # =================================================================
         # SECTION 6: TOTALS
@@ -1105,11 +1171,14 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         mfg_detail_start = mfg_row + 1
         mfg_detail_end = mfg_detail_start + 2
         ws.merge_cells(f"B{mfg_detail_start}:I{mfg_detail_end}")
+        f_name = factory_data.get("factory_name") or s_name
+        f_email = factory_data.get("factory_email") or s_mail
+        f_add = factory_data.get("factory_address") or s_add
+        
         mfg_text = (
-            "Name: NINGBO RUNCHEN INTELLIGENT TECHNOLOGY CO., LTD\n"
-            "Email: manager@ramllykitchen.com\n"
-            "Adress: No. 518, Huan Qu Nan Road Andong Town Industrial\n"
-            "Park, Hangzhou Bay New District, Zhejiang Province China"
+            f"Name: {f_name}\n"
+            f"Email: {f_email}\n"
+            f"Adress: {f_add}"
         )
         _set_cell(ws, mfg_detail_start, 2, mfg_text, font_bold, align_left_top)
 
@@ -1137,15 +1206,22 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         _set_cell(ws, bank_hdr_row, 16, "USD", font_bold, align_left)
 
         # Individual merged rows for Bank details (B68:I75 individually merged)
+        bank_name = factory_data.get("beneficiary_name") or "—"
+        bank_address = factory_data.get("beneficiary_address") or "—"
+        bank_account = factory_data.get("beneficiary_account_number") or "—"
+        bank_swift = factory_data.get("swift_code") or "—"
+        bank_ben_bank = factory_data.get("beneficiary_bank") or "—"
+        bank_ben_address = factory_data.get("beneficiary_bank_address") or "—"
+
         bank_details = [
-            "Beneficiary Name：Ningbo Chendian Electrical Appliance Technology Co.,Ltd.",
-            "Beneficiary Address：No. 169 Weiyi Road, Andong, Industrial Park, Qianwan",
-            "New District, Ningbo, Zhejiang Province",
-            "Beneficiary Account Number： 86041110000627007000001 ",
-            "Swift Code：BKNBCN2N",
-            "Beneficiary Bank：BANK OF NINGBO",
-            "Beneficiary Bank Address：NO. 345 NINGDONG ROAD, YINZHOU DISTRICT,",
-            " P.R.CHINA, 315042"
+            f"Beneficiary Name：{bank_name}",
+            f"Beneficiary Address：{bank_address}",
+            f"Beneficiary Account Number： {bank_account}",
+            f"Swift Code：{bank_swift}",
+            f"Beneficiary Bank：{bank_ben_bank}",
+            f"Beneficiary Bank Address：{bank_ben_address}",
+            "",
+            ""
         ]
         bank_start = bank_hdr_row + 1
         bank_end = bank_start + 7  # 8 rows

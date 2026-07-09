@@ -93,6 +93,8 @@ class PurchaseItemVariantResponse(PurchaseItemVariantCreate):
 class PurchaseItemBase(BaseModel):
     # Basic Info
     product_name: str
+    product_code: Optional[str] = None
+    product_sku: Optional[str] = None
     photo_url: Optional[str] = None
     ncm_code: str
     description: Optional[str] = None
@@ -163,6 +165,7 @@ class PurchaseItemUpdate(BaseModel):
     order_id: Optional[int] = None  # Allow moving items between containers
     variants: Optional[List[PurchaseItemVariantCreate]] = None
     product_name: Optional[str] = None
+    product_code: Optional[str] = None
     product_sku: Optional[str] = None
     photo_url: Optional[str] = None
     voltage_mode: str = "single"

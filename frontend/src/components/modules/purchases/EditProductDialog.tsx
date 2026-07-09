@@ -116,6 +116,15 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
             await updateItem(item.order_id, item.id, {
                 ...formData,
                 order_id: targetContainerId,
+                unit_fob: parseFloat(formData.unit_fob as any) || 0,
+                unit_exw: parseFloat(formData.unit_fob as any) || 0,
+                sale_price: parseFloat(formData.sale_price as any) || 0,
+                carton_length: parseFloat(formData.carton_length as any) || 0,
+                carton_width: parseFloat(formData.carton_width as any) || 0,
+                carton_height: parseFloat(formData.carton_height as any) || 0,
+                carton_net_weight: parseFloat(formData.carton_net_weight as any) || 0,
+                carton_gross_weight: parseFloat(formData.carton_gross_weight as any) || 0,
+                quantity_per_carton: parseInt(formData.quantity_per_carton as any) || 1,
             });
             toast.success("Produto atualizado com sucesso!");
             onOpenChange(false);
@@ -165,18 +174,27 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                     <DialogTitle>Editar Produto: {item.product_name}</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleInitialSubmit} className="grid gap-6 py-4">
-                    {/* Linha 1: Nome e Foto */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="grid gap-2">
+                    {/* Linha 1: Nome, Código e Foto */}
+                    <div className="grid grid-cols-5 gap-4">
+                        <div className="grid gap-2 col-span-2">
                             <Label htmlFor="name">Produto</Label>
                             <Input
                                 id="name"
-                                value={formData.product_name}
+                                value={formData.product_name || ""}
                                 onChange={(e) => setFormData({ ...formData, product_name: e.target.value })}
                                 required
                             />
                         </div>
-                        <div className="grid gap-2">
+                        <div className="grid gap-2 col-span-1">
+                            <Label htmlFor="code">Código</Label>
+                            <Input
+                                id="code"
+                                value={formData.product_code || ""}
+                                onChange={(e) => setFormData({ ...formData, product_code: e.target.value })}
+                                placeholder="Cód."
+                            />
+                        </div>
+                        <div className="grid gap-2 col-span-2">
                             <Label htmlFor="photo">Foto (URL)</Label>
                             <Input
                                 id="photo"

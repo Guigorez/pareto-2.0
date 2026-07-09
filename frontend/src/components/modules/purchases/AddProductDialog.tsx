@@ -54,6 +54,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
     const [ncms, setNcms] = useState<NcmTax[]>([]);
     const [productCatalog, setProductCatalog] = useState<PurchaseItem[]>([]);
     const [showCatalog, setShowCatalog] = useState(false);
+    const [selectedCatalogItem, setSelectedCatalogItem] = useState<PurchaseItem | null>(null);
 
     const [showOverflow, setShowOverflow] = useState(false);
     const [overflowLoading, setOverflowLoading] = useState(false);
@@ -61,6 +62,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
 
     const [formData, setFormData] = useState<Partial<PurchaseItemCreate>>({
         product_name: "",
+        product_code: "",
         product_sku: "",
         photo_url: "",
         ncm_code: "",
@@ -107,10 +109,25 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
     }, [open]);
 
     const handleSelectProduct = (item: PurchaseItem) => {
+        setSelectedCatalogItem(item);
+
+        let initialVoltage = "127V";
+        let initialSku = item.sku_127v || item.product_sku || "";
+        if (!initialSku && item.sku_220v) {
+            initialVoltage = "220V";
+            initialSku = item.sku_220v;
+        } else if (!initialSku && item.sku_bivolt) {
+            initialVoltage = "BIVOLT";
+            initialSku = item.sku_bivolt;
+        }
+
         setFormData({
             ...formData,
             product_name: item.product_name,
-            product_sku: item.product_sku || "",
+            product_code: item.product_code || "",
+            product_sku: initialSku,
+            voltage: initialVoltage,
+            voltage_mode: "single",
             photo_url: item.photo_url || "",
             ncm_code: item.ncm_code,
             description: item.description || "",
@@ -122,9 +139,13 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
             carton_net_weight: item.carton_net_weight || 0,
             carton_gross_weight: item.carton_gross_weight || 0,
         });
+
+        setVariant127(prev => ({ ...prev, sku: item.sku_127v || "" }));
+        setVariant220(prev => ({ ...prev, sku: item.sku_220v || "" }));
+
         setShowCatalog(false);
         toast.info(`Produto "${item.product_name}" selecionado`, {
-            description: "Informações técnicas preenchidas automaticamente."
+            description: "Informações técnicas e voltagem preenchidas."
         });
     };
 
@@ -266,7 +287,15 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
             ...formData,
             quantity: isDual ? (variants![0].quantity + variants![1].quantity) : quantity,
             order_id: targetContainerId,
-            unit_exw: formData.unit_fob,
+            unit_fob: parseFloat(formData.unit_fob as any) || 0,
+            unit_exw: parseFloat(formData.unit_fob as any) || 0,
+            sale_price: parseFloat(formData.sale_price as any) || 0,
+            carton_length: parseFloat(formData.carton_length as any) || 0,
+            carton_width: parseFloat(formData.carton_width as any) || 0,
+            carton_height: parseFloat(formData.carton_height as any) || 0,
+            carton_net_weight: parseFloat(formData.carton_net_weight as any) || 0,
+            carton_gross_weight: parseFloat(formData.carton_gross_weight as any) || 0,
+            quantity_per_carton: parseInt(formData.quantity_per_carton as any) || 1,
             voltage_mode: formData.voltage_mode || "single",
             voltage: formData.voltage_mode === "single" ? formData.voltage : undefined,
             variants,
@@ -279,6 +308,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
         setDistributionPlan([]);
         setFormData({
             product_name: "",
+            product_code: "",
+            product_sku: "",
             photo_url: "",
             ncm_code: "",
             description: "",
@@ -376,9 +407,9 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                     <DialogTitle>Adicionar Produto ao Contêiner</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleInitialSubmit} className="grid gap-6 py-4">
-                    {/* Linha 1: Nome e Foto */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="grid gap-2 relative">
+                    {/* Linha 1: Nome, Código e Foto */}
+                    <div className="grid grid-cols-5 gap-4">
+                        <div className="grid gap-2 relative col-span-2">
                             <Label htmlFor="name" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Produto (Busca ou Novo)</Label>
                             <div className="relative">
                                 <Input
@@ -424,11 +455,20 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                 )}
                             </div>
                         </div>
-                        <div className="grid gap-2">
+                        <div className="grid gap-2 col-span-1">
+                            <Label htmlFor="code" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Código</Label>
+                            <Input
+                                id="code"
+                                value={formData.product_code || ""}
+                                onChange={(e) => setFormData({ ...formData, product_code: e.target.value })}
+                                placeholder="Cód."
+                            />
+                        </div>
+                        <div className="grid gap-2 col-span-2">
                             <Label htmlFor="photo" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Foto (URL)</Label>
                             <Input
                                 id="photo"
-                                value={formData.photo_url}
+                                value={formData.photo_url || ""}
                                 onChange={(e) => setFormData({ ...formData, photo_url: e.target.value })}
                                 placeholder="https://..."
                             />
@@ -464,7 +504,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                             <Label htmlFor="supplier" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Fabricante (Exporter)</Label>
                             <Input
                                 id="supplier"
-                                value={formData.supplier}
+                                value={formData.supplier || ""}
                                 onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
                                 placeholder="Nome do fornecedor"
                             />
@@ -476,7 +516,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                         <Label htmlFor="description" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Descrição</Label>
                         <Input
                             id="description"
-                            value={formData.description}
+                            value={formData.description || ""}
                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                             placeholder="Descrição detalhada"
                         />
@@ -518,7 +558,15 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                         <button
                                             key={v}
                                             type="button"
-                                            onClick={() => setFormData({ ...formData, voltage: v })}
+                                            onClick={() => {
+                                                let newSku = formData.product_sku;
+                                                if (selectedCatalogItem) {
+                                                    if (v === "127V") newSku = selectedCatalogItem.sku_127v || selectedCatalogItem.product_sku || "";
+                                                    if (v === "220V") newSku = selectedCatalogItem.sku_220v || selectedCatalogItem.product_sku || "";
+                                                    if (v === "BIVOLT") newSku = selectedCatalogItem.sku_bivolt || selectedCatalogItem.product_sku || "";
+                                                }
+                                                setFormData({ ...formData, voltage: v, product_sku: newSku });
+                                            }}
                                             className={`px-3 py-[9px] text-xs font-bold uppercase border rounded transition-all ${
                                                 formData.voltage === v
                                                     ? "bg-amber-50 text-amber-700 border-amber-300"
@@ -533,7 +581,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                     <Label htmlFor="sku_single" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">SKU</Label>
                                     <Input
                                         id="sku_single"
-                                        value={formData.product_sku}
+                                        value={formData.product_sku || ""}
                                         onChange={(e) => setFormData({ ...formData, product_sku: e.target.value })}
                                         placeholder="SKU"
                                         className="font-mono text-sm uppercase h-[38px]"

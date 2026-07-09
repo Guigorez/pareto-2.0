@@ -122,6 +122,7 @@ export interface PurchaseItem {
     company_id: number;
     order_id: number;
     product_name: string;
+    product_code?: string;
     product_sku?: string;
     photo_url?: string;
     ncm_code: string;
@@ -129,6 +130,13 @@ export interface PurchaseItem {
     supplier?: string;
     exporter?: string;
     products_value_brl: number;
+
+    // SKU variants
+    voltage_mode?: string;
+    voltage?: string;
+    sku_127v?: string;
+    sku_220v?: string;
+    sku_bivolt?: string;
 
     // Quantities & Prices
     quantity: number;
@@ -313,6 +321,7 @@ export interface PurchaseOrderCreate {
 export interface PurchaseItemCreate {
     order_id: number;
     product_name: string;
+    product_code?: string;
     product_sku?: string;
     photo_url?: string;
     ncm_code: string;

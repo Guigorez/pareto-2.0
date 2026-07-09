@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.database import get_async_session
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
@@ -47,23 +48,49 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
     # Fetch items per container
     containers = []
     for c in containers_orm:
-        it_stmt = select(PurchaseItem).where(PurchaseItem.order_id == c.id)
+        it_stmt = select(PurchaseItem).where(PurchaseItem.order_id == c.id).options(selectinload(PurchaseItem.variants))
         it_result = await db.execute(it_stmt)
         items_orm = it_result.scalars().all()
 
         container_dict = c.model_dump() if hasattr(c, "model_dump") else dict(c.__dict__)
         container_dict.pop("_sa_instance_state", None)
-        container_dict["items"] = [
-            {k: v for k, v in (
+        
+        items_list = []
+        for item in items_orm:
+            item_dict = {k: v for k, v in (
                 item.model_dump().items() if hasattr(item, "model_dump")
                 else item.__dict__.items()
             ) if k != "_sa_instance_state"}
-            for item in items_orm
-        ]
+            
+            # Serialize variants
+            item_dict["variants"] = [
+                {k: v for k, v in (
+                    variant.model_dump().items() if hasattr(variant, "model_dump")
+                    else variant.__dict__.items()
+                ) if k != "_sa_instance_state"}
+                for variant in getattr(item, "variants", [])
+            ]
+            items_list.append(item_dict)
+            
+        container_dict["items"] = items_list
         containers.append(container_dict)
 
     op_dict = operation.model_dump() if hasattr(operation, "model_dump") else dict(operation.__dict__)
     op_dict.pop("_sa_instance_state", None)
+
+    supplier_name = None
+    if containers_orm and containers_orm[0].supplier:
+        supplier_name = containers_orm[0].supplier
+
+    if supplier_name:
+        from app.modules.purchase.models import SupplierFactory
+        sup_stmt = select(SupplierFactory).where(SupplierFactory.name == supplier_name)
+        sup_result = await db.execute(sup_stmt)
+        supplier_orm = sup_result.scalars().first()
+        if supplier_orm:
+            supplier_dict = supplier_orm.model_dump() if hasattr(supplier_orm, "model_dump") else dict(supplier_orm.__dict__)
+            supplier_dict.pop("_sa_instance_state", None)
+            op_dict["factory_data"] = supplier_dict
 
     return op_dict, containers
 

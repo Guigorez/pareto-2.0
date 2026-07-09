@@ -145,6 +145,7 @@ class PurchaseItemBase(SQLModel):
     # Basic Info
     company_id: int = Field(default=1, index=True)
     product_name: str = Field(description="PRODUCT")
+    product_code: Optional[str] = Field(default=None, index=True, description="PRODUCT CODE")
     product_sku: Optional[str] = Field(default=None, index=True, description="SKU")
     photo_url: Optional[str] = Field(default=None, description="PHOTO")
     ncm_code: str = Field(description="NCM")

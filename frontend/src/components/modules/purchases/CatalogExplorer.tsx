@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import api from "@/services/api"
+import { useState, useEffect, useRef } from "react"
 import { 
     PurchaseItem, 
     NcmTax, 
@@ -11,6 +12,7 @@ import {
     deleteProductFromCatalog 
 } from "@/api/purchase"
 import { getFactories, SupplierFactory } from "@/api/factory"
+import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -22,7 +24,68 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+function AutocompleteInput({ value, onChange, options, placeholder }: { value: string, onChange: (v: string) => void, options: { sku: string, name: string }[], placeholder?: string }) {
+    const [isOpen, setIsOpen] = useState(false)
+    const [filteredOptions, setFilteredOptions] = useState<{ sku: string, name: string }[]>([])
+    const containerRef = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        setFilteredOptions(options.filter(opt => 
+            opt.sku.toLowerCase().includes((value || "").toLowerCase()) || 
+            opt.name.toLowerCase().includes((value || "").toLowerCase())
+        ))
+    }, [value, options])
+
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+                setIsOpen(false)
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside)
+        return () => document.removeEventListener("mousedown", handleClickOutside)
+    }, [])
+
+    return (
+        <div ref={containerRef} className="relative w-full">
+            <Input 
+                value={value} 
+                onChange={e => {
+                    onChange(e.target.value)
+                    setIsOpen(true)
+                }}
+                onFocus={() => setIsOpen(true)}
+                placeholder={placeholder}
+                className="bg-white"
+            />
+            {isOpen && filteredOptions.length > 0 && (
+                <div className="absolute z-50 min-w-[120%] w-max max-w-[320px] mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-60 overflow-auto py-1">
+                    {filteredOptions.map((option, index) => (
+                        <div 
+                            key={`${option.sku}-${index}`} 
+                            className="px-3 py-2 cursor-pointer hover:bg-slate-100 transition-colors flex flex-col gap-0.5 border-b border-slate-100 last:border-0"
+                            onClick={() => {
+                                onChange(option.sku)
+                                setIsOpen(false)
+                            }}
+                        >
+                            <span className="text-sm font-semibold text-slate-800">{option.sku}</span>
+                            <span className="text-[11px] leading-tight text-slate-500 break-words whitespace-normal">{option.name}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}
+
 export function CatalogExplorer() {
+    const { data: globalCatalog } = useProductProfileCatalog("", false)
+    const systemSkus = globalCatalog?.map(item => ({ 
+        sku: item.product_sku, 
+        name: item.display_name || item.erp_name || "Produto sem nome"
+    })).filter(x => x.sku) || []
+
     const [catalog, setCatalog] = useState<PurchaseItem[]>([])
     const [ncms, setNcms] = useState<NcmTax[]>([])
     const [factories, setFactories] = useState<SupplierFactory[]>([])
@@ -122,8 +185,9 @@ export function CatalogExplorer() {
         setIsSaving(true)
         try {
             // Only send editable fields — strip calculated/read-only fields
-            const payload: Partial<PurchaseItem> = {
+            const payload: any = {
                 product_name: editingProduct.product_name,
+                product_code: editingProduct.product_code,
                 ncm_code: editingProduct.ncm_code,
                 supplier: editingProduct.supplier,
                 description: editingProduct.description,
@@ -381,14 +445,25 @@ export function CatalogExplorer() {
                                 <div className="space-y-4 bg-slate-50/50 p-4 rounded-xl border border-slate-200/60">
                                     <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Informações Básicas</h3>
                                     
-                                    <div className="space-y-1.5">
-                                        <Label className="text-xs font-semibold text-slate-700">Nome do Produto *</Label>
-                                        <Input 
-                                            value={editingProduct.product_name || ""} 
-                                            onChange={(e) => setEditingProduct({ ...editingProduct, product_name: e.target.value })}
-                                            placeholder="Ex: Liquidificador Turbo 1000W"
-                                            className="bg-white"
-                                        />
+                                    <div className="grid grid-cols-3 gap-4">
+                                        <div className="col-span-2 space-y-1.5">
+                                            <Label className="text-xs font-semibold text-slate-700">Nome do Produto *</Label>
+                                            <Input 
+                                                value={editingProduct.product_name || ""} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, product_name: e.target.value })}
+                                                placeholder="Ex: Liquidificador Turbo 1000W"
+                                                className="bg-white"
+                                            />
+                                        </div>
+                                        <div className="col-span-1 space-y-1.5">
+                                            <Label className="text-xs font-semibold text-slate-700">Cód. Produto</Label>
+                                            <Input 
+                                                value={editingProduct.product_code || ""} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, product_code: e.target.value })}
+                                                placeholder="Ex: 5012"
+                                                className="bg-white"
+                                            />
+                                        </div>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-4">
@@ -530,34 +605,34 @@ export function CatalogExplorer() {
 
                                 {/* Voltagens e SKUs */}
                                 <div className="space-y-4 bg-slate-50/50 p-4 rounded-xl border border-slate-200/60">
-                                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Especificação de Voltagem e SKUs</h3>
+                                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Especificação de Voltagem e SKUs (Total: {systemSkus.length})</h3>
                                     
                                     <div className="grid grid-cols-3 gap-4">
                                         <div className="space-y-1.5">
                                             <Label className="text-xs font-semibold text-slate-700">SKU 127V</Label>
-                                            <Input 
+                                            <AutocompleteInput 
                                                 value={editingProduct.sku_127v || ""} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, sku_127v: e.target.value })}
+                                                onChange={(val) => setEditingProduct({ ...editingProduct, sku_127v: val })}
+                                                options={systemSkus}
                                                 placeholder="Ex: SKU-127"
-                                                className="bg-white"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-xs font-semibold text-slate-700">SKU 220V</Label>
-                                            <Input 
+                                            <AutocompleteInput 
                                                 value={editingProduct.sku_220v || ""} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, sku_220v: e.target.value })}
+                                                onChange={(val) => setEditingProduct({ ...editingProduct, sku_220v: val })}
+                                                options={systemSkus}
                                                 placeholder="Ex: SKU-220"
-                                                className="bg-white"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-xs font-semibold text-slate-700">SKU Bivolt</Label>
-                                            <Input 
+                                            <AutocompleteInput 
                                                 value={editingProduct.sku_bivolt || ""} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, sku_bivolt: e.target.value })}
+                                                onChange={(val) => setEditingProduct({ ...editingProduct, sku_bivolt: val })}
+                                                options={systemSkus}
                                                 placeholder="Ex: SKU-BIVOLT"
-                                                className="bg-white"
                                             />
                                         </div>
                                     </div>
