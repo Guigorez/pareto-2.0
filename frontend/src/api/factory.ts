@@ -23,22 +23,6 @@ export interface SupplierFactory {
     beneficiary_bank?: string;
     beneficiary_bank_address?: string;
 
-    // Mold Fields
-    mold_signatory_company?: string;
-    mold_authorized_signatory?: string;
-    mold_authorized_signatory_2?: string;
-    mold_seller_name?: string;
-    mold_seller_address?: string;
-    mold_seller_phone?: string;
-    mold_beneficiary_name?: string;
-    mold_beneficiary_account?: string;
-    mold_beneficiary_address?: string;
-    mold_swift_code?: string;
-    mold_beneficiary_bank?: string;
-    mold_beneficiary_bank_address?: string;
-    mold_bank_code?: string;
-    mold_branch_code?: string;
-
     created_at: string;
     updated_at: string;
 }
@@ -69,4 +53,55 @@ export const updateFactory = async (id: number, data: SupplierFactoryUpdate): Pr
 
 export const deleteFactory = async (id: number): Promise<void> => {
     await api.delete(`/purchase/factories/${id}`);
+};
+
+// --- Mold Factory ---
+
+export interface MoldFactory {
+    id: number;
+    name: string;
+    signatory_company?: string;
+    authorized_signatory?: string;
+    authorized_signatory_2?: string;
+    
+    seller_name?: string;
+    seller_address?: string;
+    seller_phone?: string;
+    
+    beneficiary_name?: string;
+    beneficiary_account?: string;
+    beneficiary_address?: string;
+    swift_code?: string;
+    beneficiary_bank?: string;
+    beneficiary_bank_address?: string;
+    bank_code?: string;
+    branch_code?: string;
+}
+
+export type MoldFactoryCreate = Omit<MoldFactory, 'id'>;
+export type MoldFactoryUpdate = Partial<MoldFactoryCreate>;
+
+export const getMoldFactories = async (search?: string): Promise<MoldFactory[]> => {
+    const params = search ? { search } : {};
+    const response = await api.get(`/purchase/mold-factories`, { params });
+    return response.data;
+};
+
+export const getMoldFactory = async (id: number): Promise<MoldFactory> => {
+    const response = await api.get(`/purchase/mold-factories/${id}`);
+    return response.data;
+};
+
+export const createMoldFactory = async (data: MoldFactoryCreate): Promise<MoldFactory> => {
+    const response = await api.post(`/purchase/mold-factories`, data);
+    return response.data;
+};
+
+export const updateMoldFactory = async (id: number, data: MoldFactoryUpdate): Promise<MoldFactory> => {
+    const response = await api.put(`/purchase/mold-factories/${id}`, data);
+    return response.data;
+};
+
+export const deleteMoldFactory = async (id: number): Promise<void> => {
+    await api.delete(`/purchase/mold-factories/${id}`);
 };

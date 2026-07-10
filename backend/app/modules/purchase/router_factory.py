@@ -4,8 +4,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.dependencies import get_tenant_db as get_async_session
-from app.modules.purchase.models import SupplierFactory
-from app.modules.purchase.schemas import SupplierFactoryCreate, SupplierFactoryUpdate, SupplierFactoryResponse
+from app.modules.purchase.models import SupplierFactory, MoldFactory
+from app.modules.purchase.schemas import (
+    SupplierFactoryCreate, SupplierFactoryUpdate, SupplierFactoryResponse,
+    MoldFactoryCreate, MoldFactoryUpdate, MoldFactoryResponse
+)
 from datetime import datetime
 
 router = APIRouter()
@@ -72,3 +75,66 @@ async def delete_factory(factory_id: int, db: AsyncSession = Depends(get_async_s
     await db.delete(factory)
     await db.commit()
     return None
+
+# --- Mold Factory Routes ---
+@router.get("/mold-factories", response_model=List[MoldFactoryResponse])
+async def list_mold_factories(
+    skip: int = 0, 
+    limit: int = 100,
+    search: str = Query(None, description="Search by name"),
+    db: AsyncSession = Depends(get_async_session)
+):
+    query = select(MoldFactory)
+    if search:
+        query = query.where(MoldFactory.name.ilike(f"%{search}%"))
+    query = query.offset(skip).limit(limit)
+    result = await db.execute(query)
+    return result.scalars().all()
+
+@router.post("/mold-factories", response_model=MoldFactoryResponse, status_code=status.HTTP_201_CREATED)
+async def create_mold_factory(factory_in: MoldFactoryCreate, db: AsyncSession = Depends(get_async_session)):
+    db_factory = MoldFactory(**factory_in.model_dump())
+    db.add(db_factory)
+    await db.commit()
+    await db.refresh(db_factory)
+    return db_factory
+
+@router.get("/mold-factories/{factory_id}", response_model=MoldFactoryResponse)
+async def get_mold_factory(factory_id: int, db: AsyncSession = Depends(get_async_session)):
+    result = await db.execute(select(MoldFactory).where(MoldFactory.id == factory_id))
+    factory = result.scalars().first()
+    if not factory:
+        raise HTTPException(status_code=404, detail="Mold Factory not found")
+    return factory
+
+@router.put("/mold-factories/{factory_id}", response_model=MoldFactoryResponse)
+async def update_mold_factory(
+    factory_id: int, 
+    factory_in: MoldFactoryUpdate, 
+    db: AsyncSession = Depends(get_async_session)
+):
+    result = await db.execute(select(MoldFactory).where(MoldFactory.id == factory_id))
+    db_factory = result.scalars().first()
+    if not db_factory:
+        raise HTTPException(status_code=404, detail="Mold Factory not found")
+    
+    update_data = factory_in.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(db_factory, key, value)
+        
+    db.add(db_factory)
+    await db.commit()
+    await db.refresh(db_factory)
+    return db_factory
+
+@router.delete("/mold-factories/{factory_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_mold_factory(factory_id: int, db: AsyncSession = Depends(get_async_session)):
+    result = await db.execute(select(MoldFactory).where(MoldFactory.id == factory_id))
+    factory = result.scalars().first()
+    if not factory:
+        raise HTTPException(status_code=404, detail="Mold Factory not found")
+    
+    await db.delete(factory)
+    await db.commit()
+    return None
+

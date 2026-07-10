@@ -39,20 +39,6 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
             swift_code: "",
             beneficiary_bank: "",
             beneficiary_bank_address: "",
-            mold_signatory_company: "",
-            mold_authorized_signatory: "",
-            mold_authorized_signatory_2: "",
-            mold_seller_name: "",
-            mold_seller_address: "",
-            mold_seller_phone: "",
-            mold_beneficiary_name: "",
-            mold_beneficiary_account: "",
-            mold_beneficiary_address: "",
-            mold_swift_code: "",
-            mold_beneficiary_bank: "",
-            mold_beneficiary_bank_address: "",
-            mold_bank_code: "",
-            mold_branch_code: "",
         }
     })
 
@@ -77,20 +63,6 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                     swift_code: factory.swift_code || "",
                     beneficiary_bank: factory.beneficiary_bank || "",
                     beneficiary_bank_address: factory.beneficiary_bank_address || "",
-                    mold_signatory_company: factory.mold_signatory_company || "",
-                    mold_authorized_signatory: factory.mold_authorized_signatory || "",
-                    mold_authorized_signatory_2: factory.mold_authorized_signatory_2 || "",
-                    mold_seller_name: factory.mold_seller_name || "",
-                    mold_seller_address: factory.mold_seller_address || "",
-                    mold_seller_phone: factory.mold_seller_phone || "",
-                    mold_beneficiary_name: factory.mold_beneficiary_name || "",
-                    mold_beneficiary_account: factory.mold_beneficiary_account || "",
-                    mold_beneficiary_address: factory.mold_beneficiary_address || "",
-                    mold_swift_code: factory.mold_swift_code || "",
-                    mold_beneficiary_bank: factory.mold_beneficiary_bank || "",
-                    mold_beneficiary_bank_address: factory.mold_beneficiary_bank_address || "",
-                    mold_bank_code: factory.mold_bank_code || "",
-                    mold_branch_code: factory.mold_branch_code || "",
                 })
             } else {
                 form.reset({
@@ -111,20 +83,6 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                     swift_code: "",
                     beneficiary_bank: "",
                     beneficiary_bank_address: "",
-                    mold_signatory_company: "",
-                    mold_authorized_signatory: "",
-                    mold_authorized_signatory_2: "",
-                    mold_seller_name: "",
-                    mold_seller_address: "",
-                    mold_seller_phone: "",
-                    mold_beneficiary_name: "",
-                    mold_beneficiary_account: "",
-                    mold_beneficiary_address: "",
-                    mold_swift_code: "",
-                    mold_beneficiary_bank: "",
-                    mold_beneficiary_bank_address: "",
-                    mold_bank_code: "",
-                    mold_branch_code: "",
                 })
             }
         }
@@ -301,111 +259,7 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                                         <FormControl><Input placeholder="No. 169 Weiyi Road..." {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
-                                )} />
-                            </div>
-
-                            <SectionTitle title="MOLD - Bloco Geral" />
-                            <div className="grid grid-cols-2 gap-4">
-                                <FormField control={form.control} name="mold_signatory_company" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Signatory Company</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Ningbo Chendian..." {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_authorized_signatory" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Name of Authorized Signatory</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Jiliang Fan" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_authorized_signatory_2" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Name of Authorized Signatory 2</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Tao" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                            </div>
-
-                            <SectionTitle title="MOLD - Bloco do Vendedor" />
-                            <div className="grid grid-cols-2 gap-4">
-                                <FormField control={form.control} name="mold_seller_name" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Seller</FormLabel>
-                                        <FormControl><Input placeholder="Ex: Ningbo Chendian..." {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_seller_phone" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Tel/Mobile</FormLabel>
-                                        <FormControl><Input placeholder="Ex: +86-138..." {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_seller_address" render={({ field }) => (
-                                    <FormItem className="col-span-2">
-                                        <FormLabel>Address</FormLabel>
-                                        <FormControl><Input placeholder="No. 169 Weiyi Road..." {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                            </div>
-
-                            <SectionTitle title="MOLD - Bloco Bancário" />
-                            <div className="grid grid-cols-2 gap-4">
-                                <FormField control={form.control} name="mold_beneficiary_name" render={({ field }) => (
-                                    <FormItem className="col-span-2">
-                                        <FormLabel>Beneficiary Name</FormLabel>
-                                        <FormControl><Input placeholder="Ningbo Chendian..." {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_beneficiary_account" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Beneficiary Account No.</FormLabel>
-                                        <FormControl><Input placeholder="86041..." {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_swift_code" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Swift Code</FormLabel>
-                                        <FormControl><Input placeholder="BKNBCN2N" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_bank_code" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Bank Code</FormLabel>
-                                        <FormControl><Input placeholder="Ex: 12345" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_branch_code" render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Branch Code</FormLabel>
-                                        <FormControl><Input placeholder="Ex: 001" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_beneficiary_bank" render={({ field }) => (
-                                    <FormItem className="col-span-2">
-                                        <FormLabel>Beneficiary Bank</FormLabel>
-                                        <FormControl><Input placeholder="BANK OF NINGBO" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_beneficiary_bank_address" render={({ field }) => (
-                                    <FormItem className="col-span-2">
-                                        <FormLabel>Bank's Address</FormLabel>
-                                        <FormControl><Input placeholder="NO. 345 NINGDONG ROAD..." {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )} />
-                                <FormField control={form.control} name="mold_beneficiary_address" render={({ field }) => (
+                                <FormField control={form.control} name="beneficiary_address" render={({ field }) => (
                                     <FormItem className="col-span-2">
                                         <FormLabel>Beneficiary Address</FormLabel>
                                         <FormControl><Input placeholder="No. 169 Weiyi Road..." {...field} /></FormControl>

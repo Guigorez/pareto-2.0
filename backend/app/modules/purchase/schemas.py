@@ -515,22 +515,6 @@ class SupplierFactoryBase(BaseModel):
     beneficiary_bank: Optional[str] = None
     beneficiary_bank_address: Optional[str] = None
 
-    # Mold Fields
-    mold_signatory_company: Optional[str] = None
-    mold_authorized_signatory: Optional[str] = None
-    mold_authorized_signatory_2: Optional[str] = None
-    mold_seller_name: Optional[str] = None
-    mold_seller_address: Optional[str] = None
-    mold_seller_phone: Optional[str] = None
-    mold_beneficiary_name: Optional[str] = None
-    mold_beneficiary_account: Optional[str] = None
-    mold_beneficiary_address: Optional[str] = None
-    mold_swift_code: Optional[str] = None
-    mold_beneficiary_bank: Optional[str] = None
-    mold_beneficiary_bank_address: Optional[str] = None
-    mold_bank_code: Optional[str] = None
-    mold_branch_code: Optional[str] = None
-
 class SupplierFactoryCreate(SupplierFactoryBase):
     pass
 
@@ -541,6 +525,41 @@ class SupplierFactoryResponse(SupplierFactoryBase):
     id: int
     created_at: datetime
     updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+# --- Mold Factory ---
+class MoldFactoryBase(BaseModel):
+    # Geral
+    name: str
+    signatory_company: Optional[str] = None
+    authorized_signatory: Optional[str] = None
+    authorized_signatory_2: Optional[str] = None
+    
+    # Seller
+    seller_name: Optional[str] = None
+    seller_address: Optional[str] = None
+    seller_phone: Optional[str] = None
+    
+    # Bancário
+    beneficiary_name: Optional[str] = None
+    beneficiary_account: Optional[str] = None
+    beneficiary_address: Optional[str] = None
+    swift_code: Optional[str] = None
+    beneficiary_bank: Optional[str] = None
+    beneficiary_bank_address: Optional[str] = None
+    bank_code: Optional[str] = None
+    branch_code: Optional[str] = None
+
+class MoldFactoryCreate(MoldFactoryBase):
+    pass
+
+class MoldFactoryUpdate(MoldFactoryBase):
+    name: Optional[str] = None
+
+class MoldFactoryResponse(MoldFactoryBase):
+    id: int
 
     class Config:
         from_attributes = True

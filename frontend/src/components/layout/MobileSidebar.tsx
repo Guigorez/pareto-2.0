@@ -72,7 +72,8 @@ import {
   Ship,
   ArrowRightLeft,
   Presentation,
-  Warehouse
+  Warehouse,
+  Factory
 } from "lucide-react";
 
 const baseNavGroups = [
@@ -106,6 +107,7 @@ const baseNavGroups = [
     items: [
       { label: "Importação", href: "/compras", icon: Ship, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
       { label: "Pesquisa de importação", href: "/compras/pesquisa-importacao", icon: Search, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
+      { label: "Fábricas e Fornecedores", href: "/compras/fabricas", icon: Factory, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
     ],
   },
   {
@@ -150,6 +152,7 @@ const BETA_ALLOWED_ROUTES = [
   "/vendas/produtos",
   "/compras",
   "/compras/pesquisa-importacao",
+  "/compras/fabricas",
   "/vendas/planejamento"
 ];
 

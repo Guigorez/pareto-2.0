@@ -401,24 +401,32 @@ class SupplierFactoryBase(SQLModel):
     swift_code: Optional[str] = Field(default=None, description="Swift Code")
     beneficiary_bank: Optional[str] = Field(default=None, description="Beneficiary Bank")
     beneficiary_bank_address: Optional[str] = Field(default=None, description="Beneficiary Bank Address")
+# --- Mold Factory ---
+class MoldFactoryBase(SQLModel):
+    # Geral
+    name: str = Field(description="Name (Alias/General)")
+    signatory_company: Optional[str] = Field(default=None, description="Mold Signatory Company")
+    authorized_signatory: Optional[str] = Field(default=None, description="Mold Name of Authorized Signatory")
+    authorized_signatory_2: Optional[str] = Field(default=None, description="Mold Name of Authorized Signatory 2")
+    
+    # Seller
+    seller_name: Optional[str] = Field(default=None, description="Mold Seller")
+    seller_address: Optional[str] = Field(default=None, description="Mold Seller Address")
+    seller_phone: Optional[str] = Field(default=None, description="Mold Seller Tel/Mobile")
+    
+    # Bancário
+    beneficiary_name: Optional[str] = Field(default=None, description="Mold Beneficiary Name")
+    beneficiary_account: Optional[str] = Field(default=None, description="Mold Beneficiary Account No.")
+    beneficiary_address: Optional[str] = Field(default=None, description="Mold Beneficiary Address")
+    swift_code: Optional[str] = Field(default=None, description="Mold Swift Code")
+    beneficiary_bank: Optional[str] = Field(default=None, description="Mold Beneficiary Bank")
+    beneficiary_bank_address: Optional[str] = Field(default=None, description="Mold Beneficiary Bank's Address")
+    bank_code: Optional[str] = Field(default=None, description="Mold Bank Code")
+    branch_code: Optional[str] = Field(default=None, description="Mold Branch Code")
 
-    # MOLD DATA
-    mold_signatory_company: Optional[str] = Field(default=None, description="Mold Signatory Company")
-    mold_authorized_signatory: Optional[str] = Field(default=None, description="Mold Name of Authorized Signatory")
-    mold_authorized_signatory_2: Optional[str] = Field(default=None, description="Mold Name of Authorized Signatory 2")
-    
-    mold_seller_name: Optional[str] = Field(default=None, description="Mold Seller")
-    mold_seller_address: Optional[str] = Field(default=None, description="Mold Seller Address")
-    mold_seller_phone: Optional[str] = Field(default=None, description="Mold Seller Tel/Mobile")
-    
-    mold_beneficiary_name: Optional[str] = Field(default=None, description="Mold Beneficiary Name")
-    mold_beneficiary_account: Optional[str] = Field(default=None, description="Mold Beneficiary Account No.")
-    mold_beneficiary_address: Optional[str] = Field(default=None, description="Mold Beneficiary Address")
-    mold_swift_code: Optional[str] = Field(default=None, description="Mold Swift Code")
-    mold_beneficiary_bank: Optional[str] = Field(default=None, description="Mold Beneficiary Bank")
-    mold_beneficiary_bank_address: Optional[str] = Field(default=None, description="Mold Beneficiary Bank's Address")
-    mold_bank_code: Optional[str] = Field(default=None, description="Mold Bank Code")
-    mold_branch_code: Optional[str] = Field(default=None, description="Mold Branch Code")
+class MoldFactory(MoldFactoryBase, table=True):
+    __tablename__ = "mold_factory"
+    id: Optional[int] = Field(default=None, primary_key=True)
 
 class SupplierFactory(SupplierFactoryBase, table=True):
     __tablename__ = "purchase_supplier_factory"

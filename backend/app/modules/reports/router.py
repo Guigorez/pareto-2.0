@@ -84,7 +84,7 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
 
     if supplier_name:
         from app.modules.purchase.models import SupplierFactory
-        sup_stmt = select(SupplierFactory).where(SupplierFactory.name == supplier_name)
+        sup_stmt = select(SupplierFactory).where(SupplierFactory.name.ilike(f"%{supplier_name.strip()}%"))
         sup_result = await db.execute(sup_stmt)
         supplier_orm = sup_result.scalars().first()
         if supplier_orm:

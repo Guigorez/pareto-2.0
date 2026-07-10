@@ -129,7 +129,6 @@ export function SecondaryHeader() {
             { id: 'operacoes', label: 'Operações', href: '/compras' },
             { id: 'taxes', label: 'Impostos', href: '/compras/impostos' },
             { id: 'catalog', label: 'Catálogo', href: '/compras/catalogo' },
-            { id: 'factories', label: 'Fábricas', href: '/compras/fabricas' },
         ];
         return (
             <HeaderContainer>
