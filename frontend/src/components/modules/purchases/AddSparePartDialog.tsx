@@ -19,7 +19,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { PurchaseItemCreate, createItem, PurchaseOrder } from "@/api/purchase";
+import { PurchaseItemCreate, createItem, PurchaseOrder, PurchaseItem } from "@/api/purchase";
 import {
     Select,
     SelectContent,
@@ -28,10 +28,11 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Package, Plus, Trash2, Zap } from "lucide-react";
+import { Package, Plus, Trash2, Zap, Wrench } from "lucide-react";
 
 interface AddSparePartDialogProps {
     container: PurchaseOrder;
+    productItem: PurchaseItem;
     allContainers?: PurchaseOrder[];
     onSuccess: () => void;
 }
@@ -46,9 +47,10 @@ interface DistributionSlot {
 interface SparePartRow {
     name: string;
     quantity: number;
+    price?: number;
 }
 
-export function AddSparePartDialog({ container, allContainers = [], onSuccess }: AddSparePartDialogProps) {
+export function AddSparePartDialog({ container, productItem, allContainers = [], onSuccess }: AddSparePartDialogProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [showOverflow, setShowOverflow] = useState(false);
@@ -57,10 +59,10 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
 
     const targetContainer = container.id === -1 && allContainers.length > 0 ? allContainers[0] : container;
 
-    const [spareParts, setSpareParts] = useState<SparePartRow[]>([{ name: "", quantity: 1 }]);
+    const [spareParts, setSpareParts] = useState<SparePartRow[]>([{ name: "", quantity: 1, price: 0 }]);
     
     const [formData, setFormData] = useState<Partial<PurchaseItemCreate>>({
-        product_code: "",
+        product_code: productItem.product_code || "",
         voltage: undefined,
         quantity_per_carton: 1,
         carton_length: 0,
@@ -82,7 +84,7 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
         return cbm;
     };
 
-    const addPart = () => setSpareParts([...spareParts, { name: "", quantity: 1 }]);
+    const addPart = () => setSpareParts([...spareParts, { name: "", quantity: 1, price: 0 }]);
     const removePart = (index: number) => {
         if (spareParts.length > 1) {
             setSpareParts(spareParts.filter((_, i) => i !== index));
@@ -157,6 +159,10 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
             toast.error("Adicione ao menos uma peça com quantidade válida.");
             return;
         }
+
+        // Compute average unit exw from parts price
+        const totalExw = spareParts.reduce((acc, part) => acc + ((Number(part.quantity) || 0) * (Number(part.price) || 0)), 0);
+        const avgUnitExw = totalQty > 0 ? totalExw / totalQty : 0;
         
         const descText = spareParts.map(p => `${p.name.trim()}: ${p.quantity}pcs`).join("\n");
         const jsonParts = JSON.stringify(spareParts);
@@ -177,6 +183,7 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
             product_name: "Spare parts",
             description: descText,
             quantity: totalQty,
+            unit_exw: avgUnitExw,
             is_spare_part: true,
             spare_parts_json: jsonParts,
         });
@@ -202,6 +209,9 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
             setOverflowLoading(true);
             
             const totalQty = spareParts.reduce((acc, part) => acc + (Number(part.quantity) || 0), 0);
+            const totalExw = spareParts.reduce((acc, part) => acc + ((Number(part.quantity) || 0) * (Number(part.price) || 0)), 0);
+            const avgUnitExw = totalQty > 0 ? totalExw / totalQty : 0;
+
             const descText = spareParts.map(p => `${p.name.trim()}: ${p.quantity}pcs`).join("\n");
             const jsonParts = JSON.stringify(spareParts);
             
@@ -226,6 +236,7 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
                     product_name: "Spare parts",
                     description: descText,
                     quantity: qtyToSave,
+                    unit_exw: avgUnitExw,
                     is_spare_part: true,
                     spare_parts_json: jsonParts,
                 };
@@ -250,15 +261,16 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
         <>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
-                    <Button variant="outline" className="gap-2 bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-300">
-                        <Plus className="w-4 h-4" /> Peças de Reposição
-                    </Button>
+                    <div className="h-6 px-2 rounded bg-white border border-slate-200 flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-emerald-600 hover:border-emerald-300 transition-colors cursor-pointer">
+                        <Wrench className="w-3 h-3" />
+                        <span>Peças</span>
+                    </div>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-xl">
-                            <Plus className="w-5 h-5 text-emerald-500" />
-                            Adicionar Peças de Reposição
+                            <Wrench className="w-5 h-5 text-emerald-500" />
+                            Peças de Reposição - {productItem.product_name}
                         </DialogTitle>
                     </DialogHeader>
 
@@ -309,7 +321,7 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
                                             required
                                         />
                                     </div>
-                                    <div className="w-32 space-y-1">
+                                    <div className="w-24 space-y-1">
                                         <Label className="text-xs">Qtd (pcs)</Label>
                                         <Input
                                             type="number"
@@ -317,6 +329,15 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
                                             onChange={(e) => updatePart(index, "quantity", parseInt(e.target.value) || 0)}
                                             min="1"
                                             required
+                                        />
+                                    </div>
+                                    <div className="w-24 space-y-1">
+                                        <Label className="text-xs">Preço (US$)</Label>
+                                        <Input
+                                            type="number"
+                                            step="0.01"
+                                            value={part.price || ""}
+                                            onChange={(e) => updatePart(index, "price", parseFloat(e.target.value) || 0)}
                                         />
                                     </div>
                                     <Button
@@ -368,7 +389,7 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-2 gap-4 max-w-sm">
                             <div className="space-y-2">
                                 <Label>Peso Liq/Cx (kg)</Label>
                                 <Input
@@ -383,15 +404,6 @@ export function AddSparePartDialog({ container, allContainers = [], onSuccess }:
                                     type="number"
                                     value={formData.carton_gross_weight || ""}
                                     onChange={(e) => setFormData({ ...formData, carton_gross_weight: Number(e.target.value) })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Preço Unit EXW</Label>
-                                <Input
-                                    type="number"
-                                    value={formData.unit_exw || ""}
-                                    onChange={(e) => setFormData({ ...formData, unit_exw: Number(e.target.value) })}
-                                    step="0.01"
                                 />
                             </div>
                         </div>

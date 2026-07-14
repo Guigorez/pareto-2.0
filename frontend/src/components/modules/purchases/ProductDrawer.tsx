@@ -225,11 +225,6 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                 </div>
                                 {container && container.id === -1 && (
                                     <div className="flex gap-2">
-                                        <AddSparePartDialog
-                                            container={container}
-                                            allContainers={allContainers}
-                                            onSuccess={handleAddSuccess}
-                                        />
                                         <AddProductDialog
                                             container={container}
                                             allContainers={allContainers}
@@ -514,6 +509,12 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                     {/* Hover Actions (Edit / Delete) */}
                                                     {container?.id === -1 && (
                                                         <div className="flex gap-1 pt-1 opacity-0 group-hover/row:opacity-100 transition-opacity">
+                                                            <AddSparePartDialog
+                                                                container={container}
+                                                                productItem={item}
+                                                                allContainers={allContainers}
+                                                                onSuccess={handleAddSuccess}
+                                                            />
                                                             <div
                                                                 onClick={(e) => { e.stopPropagation(); handleEdit(item); }}
                                                                 className="h-7 px-2 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors shadow-sm cursor-pointer"
@@ -570,9 +571,14 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                                 </div>
                                                             </button>
                                                         ))}
-                                                        {/* Edit/Delete actions at group level for dual items */}
                                                         {container?.id === -1 && (
                                                             <div className="flex gap-1 pt-1 pl-1">
+                                                                <AddSparePartDialog
+                                                                    container={container}
+                                                                    productItem={item}
+                                                                    allContainers={allContainers}
+                                                                    onSuccess={handleAddSuccess}
+                                                                />
                                                                 <div
                                                                     onClick={() => handleEdit(item)}
                                                                     className="h-6 px-2 rounded bg-white border border-slate-200 flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors cursor-pointer"

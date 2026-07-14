@@ -269,7 +269,10 @@ export function PurchasesExplorer({
                                                 borderBottom: '1px solid #e2e8f0',
                                                 background: isExpanded ? '#f8fafc' : 'transparent',
                                             }}
-                                            onClick={() => setExpandedId(isExpanded ? null : op.id)}
+                                            onClick={() => {
+                                                if (window.getSelection()?.toString().trim().length) return;
+                                                setExpandedId(isExpanded ? null : op.id);
+                                            }}
                                             onMouseEnter={(e) => { if (!isExpanded) e.currentTarget.style.background = '#f8fafc' }}
                                             onMouseLeave={(e) => { if (!isExpanded) e.currentTarget.style.background = 'transparent' }}
                                         >
