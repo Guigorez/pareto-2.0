@@ -1,6 +1,9 @@
 import io
+import urllib.request
 from datetime import datetime
 from openpyxl import Workbook
+from openpyxl.drawing.image import Image as OpenpyxlImage
+from PIL import Image as PILImage
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 
 # Colors matching the Pareto design system
@@ -233,12 +236,11 @@ def generate_commercial_invoice_xlsx(operation: dict, containers: list[dict]) ->
         ws.merge_cells("B6:G6")
         _set_cell(ws, 6, 2, "", font_bold, align_left)
         ws.merge_cells("J6:K6")
-        _set_cell(ws, 6, 10, operation.get("name", "—"), font_bold, align_left)
+        invoice_no = operation.get("invoice_number") or operation.get("name", "—")
+        _set_cell(ws, 6, 10, invoice_no, font_bold, align_left)
         ws.merge_cells("L6:M6")
-        created = operation.get("created_at")
-        if isinstance(created, str):
-            created = created[:10]
-        _set_cell(ws, 6, 12, str(created)[:10] if created else "—", font_bold, align_right)
+        now_dt = datetime.datetime.now()
+        _set_cell(ws, 6, 12, now_dt, font_bold, align_right, number_format="DD-MM-YYYY")
         ws.merge_cells("N6:Q6")
         _set_cell(ws, 6, 14, "—", font_bold, align_left)
 
@@ -803,17 +805,41 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         return cell
 
     # =====================================================================
-    # Generate one sheet per container
+    # Aggregate ALL items from ALL containers into a single PI sheet
+    # ("Visão Geral" approach — avoids duplicate products across containers)
     # =====================================================================
-    sheet_idx = 0
+    all_items = []
+    merged_container = {}
     for container in containers:
-        items = container.get("items", [])
-        if not items:
-            continue
-        sheet_idx += 1
+        c_items = container.get("items", [])
+        if c_items:
+            all_items.extend(c_items)
+            # Keep the first container that has factory_data
+            if not merged_container.get("factory_data") and container.get("factory_data"):
+                merged_container["factory_data"] = container["factory_data"]
+            if not merged_container.get("supplier") and container.get("supplier"):
+                merged_container["supplier"] = container["supplier"]
 
-        sheet_name = f"PI" if sheet_idx == 1 else f"PI ({sheet_idx})"
-        ws = wb.create_sheet(title=sheet_name)
+    if not all_items:
+        ws = wb.create_sheet("PI")
+        ws["B2"] = "Nenhum contêiner com itens encontrado."
+        output = io.BytesIO()
+        wb.save(output)
+        return output.getvalue()
+
+    # Build a single virtual container with all items merged
+    container = merged_container
+    container["items"] = all_items
+    items = all_items
+    containers_for_loop = [container]  # single iteration
+
+    sheet_idx = 1
+    total_sheets = 1
+
+    for container in containers_for_loop:
+        items = container.get("items", [])
+
+        ws = wb.create_sheet(title="PI")
 
         # Column widths (matching reference layout/symmetry)
         col_widths = {
@@ -828,13 +854,18 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         # Row 1 spacer
         ws.row_dimensions[1].height = 2
 
-        supplier_name = container.get("supplier") or items[0].get("supplier", "") or items[0].get("exporter", "") or "Ningbo Chendian Electrical Appliance Technology Co.,Ltd."
+        supplier_name = container.get("supplier") or ""
+        if not supplier_name:
+            for _it in items:
+                supplier_name = _it.get("supplier") or _it.get("exporter") or ""
+                if supplier_name:
+                    break
 
         # =================================================================
         # SECTION 1: SHIPPER (rows 2-8 left) + PAGES & DETAILS (rows 2-8 right)
         # =================================================================
         ws.merge_cells("B2:G8")
-        factory_data = operation.get("factory_data") or {}
+        factory_data = container.get("factory_data") or {}
 
         s_name = factory_data.get("shipper_name") or supplier_name or "—"
         s_add = factory_data.get("shipper_address") or "—"
@@ -861,34 +892,16 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         _set_cell(ws, 5, 14, "Issue Date", font_normal, align_left)
 
         ws.merge_cells("J6:M6")
-        _set_cell(ws, 6, 10, operation.get("name", "—"), font_bold, align_left)
+        invoice_no = operation.get("invoice_number") or operation.get("name", "—")
+        _set_cell(ws, 6, 10, invoice_no, font_bold, align_left)
         
         # Calculate Issue Date + Due Date (Issue + 90 days)
-        created = operation.get("created_at")
-        issue_date_val = ""
-        due_date_val = ""
-        if created:
-            try:
-                if isinstance(created, str):
-                    issue_dt = datetime.datetime.fromisoformat(created.replace("Z", "+00:00"))
-                elif isinstance(created, (datetime.datetime, datetime.date)):
-                    issue_dt = created
-                else:
-                    issue_dt = datetime.datetime.now()
-                
-                issue_date_val = issue_dt.strftime("%m-%d-%y")
-                due_dt = issue_dt + datetime.timedelta(days=90)
-                due_date_val = due_dt.strftime("%m-%d-%y")
-            except Exception:
-                issue_date_val = str(created)[:10]
-                due_date_val = "—"
-        else:
-            now_dt = datetime.datetime.now()
-            issue_date_val = now_dt.strftime("%m-%d-%y")
-            due_date_val = (now_dt + datetime.timedelta(days=90)).strftime("%m-%d-%y")
+        now_dt = datetime.datetime.now()
+        issue_date_val = now_dt
+        due_date_val = now_dt + datetime.timedelta(days=90)
 
         ws.merge_cells("N6:Q6")
-        _set_cell(ws, 6, 14, issue_date_val, font_bold, align_left)
+        _set_cell(ws, 6, 14, issue_date_val, font_bold, align_left, number_format="DD-MM-YYYY")
 
         ws.merge_cells("J7:M7")
         _set_cell(ws, 7, 10, "Buyer Reference", font_normal, align_left)
@@ -898,7 +911,7 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         ws.merge_cells("J8:M8")
         _set_cell(ws, 8, 10, container.get("name", "—"), font_bold, align_left)
         ws.merge_cells("N8:Q8")
-        _set_cell(ws, 8, 14, due_date_val, font_bold, align_left)
+        _set_cell(ws, 8, 14, due_date_val, font_bold, align_left, number_format="DD-MM-YYYY")
 
         # Add internal thin dividers and lines for Invoice section
         for c in range(10, 18):
@@ -986,7 +999,8 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
 
         # Row 19 values
         ws.merge_cells("B19:E19")
-        _set_cell(ws, 19, 2, "Ningbo", font_bold, align_left)
+        port_of_loading = factory_data.get("port_of_loading") or ""
+        _set_cell(ws, 19, 2, port_of_loading, font_bold, align_left)
         ws.merge_cells("F19:I19")
         _set_cell(ws, 19, 6, "Navegantes", font_bold, align_left)
         ws.merge_cells("N19:Q19")
@@ -1043,36 +1057,44 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         for item in items:
             variants = item.get("variants", [])
             unit_exw = item.get("unit_exw", 0)
+            item_code = item.get("product_code") or ""
+            photo_url = item.get("photo_url") or ""
             
             if variants and len(variants) > 0:
                 for v in variants:
                     v_qty = v.get("quantity", 0)
                     if v_qty <= 0: continue
-                    key = (item.get("product_code") or "—", item.get("product_name", ""), v.get("voltage", ""), unit_exw)
+                    key = (item.get("product_name", ""), v.get("voltage", ""), unit_exw)
                     if key not in aggregated_rows:
                         aggregated_rows[key] = {
                             "qty": 0,
                             "unit_price": unit_exw,
                             "amount": 0.0,
                             "voltage": v.get("voltage", ""),
-                            "desc_base": item.get("product_name", ""),
-                            "product_code": item.get("product_code") or "—"
+                            "desc_base": item.get("product_name", "") + (f"\n{item.get('description', '')}" if item.get("is_spare_part") and item.get("description") else ""),
+                            "product_code": item_code or "—",
+                            "photo_url": photo_url
                         }
+                    elif item_code and aggregated_rows[key]["product_code"] == "—":
+                        aggregated_rows[key]["product_code"] = item_code
                     aggregated_rows[key]["qty"] += v_qty
                     aggregated_rows[key]["amount"] += (v_qty * unit_exw)
             else:
                 qty = item.get("quantity", 0)
                 amount = item.get("total_exw", 0) if item.get("total_exw", 0) > 0 else (qty * unit_exw)
-                key = (item.get("product_code") or "—", item.get("product_name", ""), item.get("voltage", ""), unit_exw)
+                key = (item.get("product_name", ""), item.get("voltage", ""), unit_exw)
                 if key not in aggregated_rows:
                     aggregated_rows[key] = {
                         "qty": 0,
                         "unit_price": unit_exw,
                         "amount": 0.0,
                         "voltage": item.get("voltage", ""),
-                        "desc_base": item.get("product_name", ""),
-                        "product_code": item.get("product_code") or "—"
+                        "desc_base": item.get("product_name", "") + (f"\n{item.get('description', '')}" if item.get("is_spare_part") and item.get("description") else ""),
+                        "product_code": item_code or "—",
+                        "photo_url": photo_url
                     }
+                elif item_code and aggregated_rows[key]["product_code"] == "—":
+                    aggregated_rows[key]["product_code"] = item_code
                 aggregated_rows[key]["qty"] += qty
                 aggregated_rows[key]["amount"] += amount
 
@@ -1082,6 +1104,7 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
                 amount = row_data["amount"]
                 product_code = row_data["product_code"]
                 voltage = row_data["voltage"]
+                photo_url = row_data.get("photo_url", "")
                 desc = row_data["desc_base"]
                 if voltage:
                     desc = f"{desc}\n{voltage}"
@@ -1098,7 +1121,43 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
 
                 # Photo D:E
                 ws.merge_cells(f"D{data_row}:E{data_row}")
-                _set_cell(ws, data_row, 4, "—", font_normal, align_center)
+                
+                if photo_url:
+                    try:
+                        req = urllib.request.Request(photo_url, headers={'User-Agent': 'Mozilla/5.0'})
+                        with urllib.request.urlopen(req, timeout=5) as response:
+                            img_data = response.read()
+                            
+                        pil_img = PILImage.open(io.BytesIO(img_data))
+                        pil_img.thumbnail((58, 58), PILImage.Resampling.LANCZOS)
+                        
+                        canvas = PILImage.new("RGB", (114, 62), (255, 255, 255))
+                        
+                        offset_x = (114 - pil_img.width) // 2
+                        offset_y = (62 - pil_img.height) // 2
+                        
+                        if pil_img.mode in ('RGBA', 'LA') or (pil_img.mode == 'P' and 'transparency' in pil_img.info):
+                            pil_img = pil_img.convert("RGBA")
+                            canvas.paste(pil_img, (offset_x, offset_y), pil_img)
+                        else:
+                            canvas.paste(pil_img, (offset_x, offset_y))
+                            
+                        canvas_bytes = io.BytesIO()
+                        canvas.save(canvas_bytes, format="PNG")
+                        canvas_bytes.seek(0)
+                        
+                        img = OpenpyxlImage(canvas_bytes)
+                        img.width = 114
+                        img.height = 62
+                        
+                        # add image to top left corner of D{data_row}
+                        ws.add_image(img, f"D{data_row}")
+                        _set_cell(ws, data_row, 4, "", font_normal, align_center)
+                    except Exception:
+                        _set_cell(ws, data_row, 4, "Img Err", font_normal, align_center)
+                else:
+                    _set_cell(ws, data_row, 4, "—", font_normal, align_center)
+                    
                 ws.cell(row=data_row, column=5).border = Border(right=Side(style="thin"))
 
                 # Desc F:I
@@ -1205,7 +1264,7 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         ws.merge_cells(f"P{bank_hdr_row}:Q{bank_hdr_row}")
         _set_cell(ws, bank_hdr_row, 16, "USD", font_bold, align_left)
 
-        # Individual merged rows for Bank details (B68:I75 individually merged)
+        # Single merged block for Bank details (same approach as Shipper)
         bank_name = factory_data.get("beneficiary_name") or "—"
         bank_address = factory_data.get("beneficiary_address") or "—"
         bank_account = factory_data.get("beneficiary_account_number") or "—"
@@ -1213,22 +1272,18 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
         bank_ben_bank = factory_data.get("beneficiary_bank") or "—"
         bank_ben_address = factory_data.get("beneficiary_bank_address") or "—"
 
-        bank_details = [
-            f"Beneficiary Name：{bank_name}",
-            f"Beneficiary Address：{bank_address}",
-            f"Beneficiary Account Number： {bank_account}",
-            f"Swift Code：{bank_swift}",
-            f"Beneficiary Bank：{bank_ben_bank}",
-            f"Beneficiary Bank Address：{bank_ben_address}",
-            "",
-            ""
-        ]
+        bank_text = (
+            f"Beneficiary Name：{bank_name}\n"
+            f"Beneficiary Address：{bank_address}\n"
+            f"Beneficiary Account Number： {bank_account}\n"
+            f"Swift Code：{bank_swift}\n"
+            f"Beneficiary Bank：{bank_ben_bank}\n"
+            f"Beneficiary Bank Address：{bank_ben_address}"
+        )
         bank_start = bank_hdr_row + 1
         bank_end = bank_start + 7  # 8 rows
-        for offset, detail_line in enumerate(bank_details):
-            r = bank_start + offset
-            ws.merge_cells(f"B{r}:I{r}")
-            _set_cell(ws, r, 2, detail_line, font_bold, align_left)
+        ws.merge_cells(f"B{bank_start}:I{bank_end}")
+        _set_cell(ws, bank_start, 2, bank_text, font_bold, align_left_top)
 
         # Signatory company and name J68:Q72
         _set_cell(ws, bank_start, 10, "Signatory Company", font_normal, align_left)
@@ -1244,9 +1299,11 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
 
         sig_value_row = sig_label_row + 1
         ws.merge_cells(f"J{sig_value_row}:M{sig_value_row}")
-        _set_cell(ws, sig_value_row, 10, "Jiliang", font_bold, align_left)
+        signatory_1 = factory_data.get("authorized_signatory") or ""
+        _set_cell(ws, sig_value_row, 10, signatory_1, font_bold, align_left)
         ws.merge_cells(f"N{sig_value_row}:Q{sig_value_row}")
-        _set_cell(ws, sig_value_row, 14, "Fan", font_bold, align_left)
+        signatory_2 = factory_data.get("authorized_signatory_2") or ""
+        _set_cell(ws, sig_value_row, 14, signatory_2, font_bold, align_left)
 
         sig_sig_row = sig_value_row + 1
         ws.merge_cells(f"J{sig_sig_row}:Q{sig_sig_row}")
@@ -1342,10 +1399,6 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
             _border_outer(ws, 21, data_row - 1, 2, 17) # Product data rows B21 to data_row-1
         _border_outer(ws, total_row, cons_row, 2, 17)   # Totals rows
         _border_outer(ws, mfg_row, bank_end, 2, 17)     # Manufacturer & bank bottom block
-
-    if not wb.sheetnames:
-        ws = wb.create_sheet("PI")
-        ws["B2"] = "Nenhum contêiner com itens encontrado."
 
     output = io.BytesIO()
     wb.save(output)

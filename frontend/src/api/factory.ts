@@ -11,6 +11,7 @@ export interface SupplierFactory {
     shipper_address?: string;
     shipper_contact?: string;
     shipper_email?: string;
+    port_of_loading?: string;
     
     factory_name?: string;
     factory_email?: string;
@@ -67,6 +68,7 @@ export interface MoldFactory {
     seller_name?: string;
     seller_address?: string;
     seller_phone?: string;
+    port_of_loading?: string;
     
     beneficiary_name?: string;
     beneficiary_account?: string;

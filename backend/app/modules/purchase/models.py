@@ -43,6 +43,8 @@ class ImportOperationBase(SQLModel):
     name: str = Field(description="Name of the operation, e.g. Operação Verão 2024")
     company_id: int = Field(default=1, index=True)
     description: Optional[str] = None
+    invoice_number: Optional[str] = Field(default=None, description="Invoice Number")
+    incoterms: str = Field(default="FOB", description="Incoterms 2020")
     container_type: Optional[str] = Field(default="40_hc", description="Type of container: 20_dry, 40_hc, lcl, etc.")
     status: str = Field(default="planning", description="planning, active, completed, archived")
     calculation_mode: str = Field(default="premissas", description="premissas or preco_definitivo")
@@ -152,7 +154,12 @@ class PurchaseItemBase(SQLModel):
     description: Optional[str] = Field(default=None, description="DESCRIPTION")
     supplier: Optional[str] = Field(default=None, description="EXPORTER") # Moved from Order level to Item level per user req
     exporter: Optional[str] = Field(default=None, description="EXPORTER (Alternative Name)")
+    mold_supplier: Optional[str] = Field(default=None, description="MOLD SUPPLIER")
     products_value_brl: float = Field(default=0.0, description="PRODUCTS VALUE (BRL)")
+    
+    # Spare Parts Logic
+    is_spare_part: bool = Field(default=False, description="Is this a spare part bundle?")
+    spare_parts_json: Optional[str] = Field(default=None, description="JSON string array of spare parts")
     
     # Quantities & Unit Prices
     quantity: int = Field(description="QTT")
@@ -388,6 +395,7 @@ class SupplierFactoryBase(SQLModel):
     shipper_address: Optional[str] = Field(default=None, description="ADD (Shipper Address)")
     shipper_contact: Optional[str] = Field(default=None, description="Contact")
     shipper_email: Optional[str] = Field(default=None, description="Mail")
+    port_of_loading: Optional[str] = Field(default=None, description="Port of Loading")
     
     # Fábrica (Manufacturer)
     factory_name: Optional[str] = Field(default=None, description="Name (Manufacturer)")
@@ -401,6 +409,7 @@ class SupplierFactoryBase(SQLModel):
     swift_code: Optional[str] = Field(default=None, description="Swift Code")
     beneficiary_bank: Optional[str] = Field(default=None, description="Beneficiary Bank")
     beneficiary_bank_address: Optional[str] = Field(default=None, description="Beneficiary Bank Address")
+
 # --- Mold Factory ---
 class MoldFactoryBase(SQLModel):
     # Geral
@@ -413,6 +422,7 @@ class MoldFactoryBase(SQLModel):
     seller_name: Optional[str] = Field(default=None, description="Mold Seller")
     seller_address: Optional[str] = Field(default=None, description="Mold Seller Address")
     seller_phone: Optional[str] = Field(default=None, description="Mold Seller Tel/Mobile")
+    port_of_loading: Optional[str] = Field(default=None, description="Port of Loading")
     
     # Bancário
     beneficiary_name: Optional[str] = Field(default=None, description="Mold Beneficiary Name")

@@ -12,8 +12,8 @@ export interface InventoryItem {
     abc?: 'A' | 'B' | 'C'
     dailySales?: number
     leadTime?: number
-    coverage?: number
     trend?: number[]
+    transit_qty?: number
 }
 
 export interface GlobalKPI {

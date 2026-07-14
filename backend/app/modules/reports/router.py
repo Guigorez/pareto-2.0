@@ -78,19 +78,42 @@ async def _load_operation_data(operation_id: int, db: AsyncSession) -> tuple[dic
     op_dict = operation.model_dump() if hasattr(operation, "model_dump") else dict(operation.__dict__)
     op_dict.pop("_sa_instance_state", None)
 
-    supplier_name = None
-    if containers_orm and containers_orm[0].supplier:
-        supplier_name = containers_orm[0].supplier
+    for container_dict in containers:
+        supplier_name = None
+        mold_supplier = None
+        if container_dict.get("supplier"):
+            supplier_name = container_dict.get("supplier")
+        
+        if container_dict.get("items"):
+            for item in container_dict["items"]:
+                if not supplier_name:
+                    if item.get("supplier"):
+                        supplier_name = item.get("supplier")
+                    elif item.get("exporter"):
+                        supplier_name = item.get("exporter")
+                
+                if not mold_supplier and item.get("mold_supplier"):
+                    mold_supplier = item.get("mold_supplier")
+                    
+        if supplier_name:
+            from app.modules.purchase.models import SupplierFactory
+            sup_stmt = select(SupplierFactory).where(SupplierFactory.name.ilike(f"%{supplier_name.strip()}%"))
+            sup_result = await db.execute(sup_stmt)
+            supplier_orm = sup_result.scalars().first()
+            if supplier_orm:
+                supplier_dict = supplier_orm.model_dump() if hasattr(supplier_orm, "model_dump") else dict(supplier_orm.__dict__)
+                supplier_dict.pop("_sa_instance_state", None)
+                container_dict["factory_data"] = supplier_dict
 
-    if supplier_name:
-        from app.modules.purchase.models import SupplierFactory
-        sup_stmt = select(SupplierFactory).where(SupplierFactory.name.ilike(f"%{supplier_name.strip()}%"))
-        sup_result = await db.execute(sup_stmt)
-        supplier_orm = sup_result.scalars().first()
-        if supplier_orm:
-            supplier_dict = supplier_orm.model_dump() if hasattr(supplier_orm, "model_dump") else dict(supplier_orm.__dict__)
-            supplier_dict.pop("_sa_instance_state", None)
-            op_dict["factory_data"] = supplier_dict
+        if mold_supplier:
+            from app.modules.purchase.models import MoldFactory
+            mold_stmt = select(MoldFactory).where(MoldFactory.name.ilike(f"%{mold_supplier.strip()}%"))
+            mold_result = await db.execute(mold_stmt)
+            mold_orm = mold_result.scalars().first()
+            if mold_orm:
+                mold_dict = mold_orm.model_dump() if hasattr(mold_orm, "model_dump") else dict(mold_orm.__dict__)
+                mold_dict.pop("_sa_instance_state", None)
+                container_dict["mold_factory_data"] = mold_dict
 
     return op_dict, containers
 

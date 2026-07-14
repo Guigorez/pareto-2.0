@@ -30,6 +30,7 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
             shipper_address: "",
             shipper_contact: "",
             shipper_email: "",
+            port_of_loading: "",
             factory_name: "",
             factory_email: "",
             factory_address: "",
@@ -54,6 +55,7 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                     shipper_address: factory.shipper_address || "",
                     shipper_contact: factory.shipper_contact || "",
                     shipper_email: factory.shipper_email || "",
+                    port_of_loading: factory.port_of_loading || "",
                     factory_name: factory.factory_name || "",
                     factory_email: factory.factory_email || "",
                     factory_address: factory.factory_address || "",
@@ -74,6 +76,7 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                     shipper_address: "",
                     shipper_contact: "",
                     shipper_email: "",
+                    port_of_loading: "",
                     factory_name: "",
                     factory_email: "",
                     factory_address: "",
@@ -182,6 +185,13 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                                         <FormMessage />
                                     </FormItem>
                                 )} />
+                                <FormField control={form.control} name="port_of_loading" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Port of Loading</FormLabel>
+                                        <FormControl><Input placeholder="Ex: Ningbo" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )} />
                                 <FormField control={form.control} name="shipper_address" render={({ field }) => (
                                     <FormItem className="col-span-2">
                                         <FormLabel>ADD (Endereço)</FormLabel>
@@ -253,12 +263,6 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                                         <FormMessage />
                                     </FormItem>
                                 )} />
-                                <FormField control={form.control} name="beneficiary_address" render={({ field }) => (
-                                    <FormItem className="col-span-2">
-                                        <FormLabel>Beneficiary Address</FormLabel>
-                                        <FormControl><Input placeholder="No. 169 Weiyi Road..." {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
                                 <FormField control={form.control} name="beneficiary_address" render={({ field }) => (
                                     <FormItem className="col-span-2">
                                         <FormLabel>Beneficiary Address</FormLabel>

@@ -16,7 +16,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { PurchaseItem, updateItem, fetchNcms, NcmTax, PurchaseOrder, createOrder } from "@/api/purchase";
+import { PurchaseItem, updateItem, PurchaseItemUpdate, fetchNcms, NcmTax, PurchaseItemVariantCreate, PurchaseOrder, createOrder } from "@/api/purchase";
+import { getMoldFactories, MoldFactory } from "@/api/factory";
 import { toast } from "sonner";
 import { OperationInput } from "./OperationDetail";
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
@@ -44,6 +45,7 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
     
     const [loading, setLoading] = useState(false);
     const [ncms, setNcms] = useState<NcmTax[]>([]);
+    const [moldFactories, setMoldFactories] = useState<MoldFactory[]>([]);
 
     const [showOverflow, setShowOverflow] = useState(false);
     const [overflowLoading, setOverflowLoading] = useState(false);
@@ -51,16 +53,23 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
     const [formData, setFormData] = useState<Partial<PurchaseItem>>({});
 
     useEffect(() => {
-        if (open && item) {
-            setFormData({ ...item });
+        if (open) {
+            if (item) {
+                setFormData({ ...item });
+            }
+            
+            // Load NCMs & Mold Factories
             fetchNcms()
                 .then(setNcms)
-                .catch(err => {
+                .catch((err) => {
                     console.error("Failed to fetch NCMs", err);
-                    toast.error("Erro ao carregar lista de NCMs.", {
-                        description: "Verifique a comunicação com o banco ou tente mais tarde."
-                    });
             });
+
+            getMoldFactories()
+                .then(setMoldFactories)
+                .catch((err) => {
+                    console.error("Failed to fetch mold factories", err);
+                });
         }
     }, [open, item]);
 
@@ -236,6 +245,25 @@ export function EditProductDialog({ item, container, open, onOpenChange, onSucce
                                 value={formData.supplier || ""}
                                 onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
                             />
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="mold_supplier" className="text-sm font-semibold text-slate-700">Fabricante do Molde (Opcional)</Label>
+                            <Select
+                                value={formData.mold_supplier || "none"}
+                                onValueChange={(v) => setFormData({ ...formData, mold_supplier: v === "none" ? undefined : v })}
+                            >
+                                <SelectTrigger id="mold_supplier" className="w-full text-left">
+                                    <SelectValue placeholder="Selecione..." />
+                                </SelectTrigger>
+                                <SelectContent usePortal={false}>
+                                    <SelectItem value="none">Nenhum</SelectItem>
+                                    {moldFactories.map(f => (
+                                        <SelectItem key={f.id} value={f.name}>{f.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
 

@@ -13,6 +13,7 @@ import {
 import { Package, Weight, Box, Edit2, Trash2, Container, ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { AddProductDialog } from './AddProductDialog';
+import { AddSparePartDialog } from './AddSparePartDialog';
 import { EditProductDialog } from './EditProductDialog';
 
 import {
@@ -66,26 +67,45 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
     const confirmDelete = async () => {
         if (!container || !itemToDelete) return;
 
-        const deletingOrderId = container.id;
-        const deletingItemId = itemToDelete.id;
-        const wasViewingDeleted = viewingItem?.id === deletingItemId;
+        const isGeneral = container.id === -1;
+        let itemsToRemove: PurchaseItem[] = [];
+        if (isGeneral) {
+            // Find all items with this product_name across all containers
+            itemsToRemove = allItems.filter(i => i.product_name === itemToDelete.product_name);
+        } else {
+            itemsToRemove = [itemToDelete];
+        }
 
-        // Optimistic: hide item from list, close dialog instantly
-        setDeletedIds(prev => new Set(prev).add(deletingItemId));
+        const wasViewingDeleted = viewingItem?.product_name === itemToDelete.product_name;
+
+        // Optimistic: hide items from list, close dialog instantly
+        setDeletedIds(prev => {
+            const next = new Set(prev);
+            itemsToRemove.forEach(it => next.add(it.id));
+            return next;
+        });
         if (wasViewingDeleted) setViewingItem(null);
         setIsDeleteDialogOpen(false);
         setItemToDelete(null);
         toast.success('Produto removido!');
 
-        // Fire backend delete + refetch in background (non-blocking)
-        deleteItem(deletingOrderId, deletingItemId, keepInCatalog)
+        // Fire backend deletes in parallel + refetch in background (non-blocking)
+        Promise.all(itemsToRemove.map(it => deleteItem(it.order_id, it.id, keepInCatalog)))
             .then(() => {
-                setDeletedIds(prev => { const next = new Set(prev); next.delete(deletingItemId); return next; });
+                setDeletedIds(prev => { 
+                    const next = new Set(prev); 
+                    itemsToRemove.forEach(it => next.delete(it.id)); 
+                    return next; 
+                });
                 onDataChanged(true);
             })
             .catch((error) => {
                 console.error(error);
-                setDeletedIds(prev => { const next = new Set(prev); next.delete(deletingItemId); return next; });
+                setDeletedIds(prev => { 
+                    const next = new Set(prev); 
+                    itemsToRemove.forEach(it => next.delete(it.id)); 
+                    return next; 
+                });
                 toast.error('Erro ao excluir produto. Recarregando dados...');
                 onDataChanged(true);
             });
@@ -203,12 +223,19 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                         }
                                     </SheetDescription>
                                 </div>
-                                {container && container.id !== -1 && (
-                                    <AddProductDialog
-                                        container={container}
-                                        allContainers={allContainers}
-                                        onSuccess={handleAddSuccess}
-                                    />
+                                {container && container.id === -1 && (
+                                    <div className="flex gap-2">
+                                        <AddSparePartDialog
+                                            container={container}
+                                            allContainers={allContainers}
+                                            onSuccess={handleAddSuccess}
+                                        />
+                                        <AddProductDialog
+                                            container={container}
+                                            allContainers={allContainers}
+                                            onSuccess={handleAddSuccess}
+                                        />
+                                    </div>
                                 )}
                             </div>
                         )}
@@ -238,7 +265,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                     </h3>
                                     <p className="text-xs font-mono text-slate-400 mt-0.5">NCM {viewingItem.ncm_code}</p>
                                 </div>
-                                {container?.id !== -1 && (
+                                {container?.id === -1 && (
                                     <div className="flex items-center gap-1.5 shrink-0 ml-4">
                                         <button
                                             onClick={() => handleEdit(viewingItem)}
@@ -430,7 +457,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                     <div className="text-center py-12 text-slate-400">
                                         <Package className="w-10 h-10 mx-auto mb-3 opacity-30" />
                                         <p className="text-sm font-medium mb-4">Nenhum produto neste contêiner</p>
-                                        {container?.id !== -1 && (
+                                        {container?.id === -1 && (
                                             <AddProductDialog
                                                 container={container}
                                                 allContainers={allContainers}
@@ -484,18 +511,18 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                         </p>
                                                     </div>
 
-                                                    {/* Actions */}
-                                                    {!hasVariants && container?.id !== -1 && (
-                                                        <div className="flex gap-1 shrink-0 opacity-0 group-hover/row:opacity-100 transition-opacity">
+                                                    {/* Hover Actions (Edit / Delete) */}
+                                                    {container?.id === -1 && (
+                                                        <div className="flex gap-1 pt-1 opacity-0 group-hover/row:opacity-100 transition-opacity">
                                                             <div
                                                                 onClick={(e) => { e.stopPropagation(); handleEdit(item); }}
-                                                                className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors"
+                                                                className="h-7 px-2 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:border-blue-300 transition-colors shadow-sm cursor-pointer"
                                                             >
                                                                 <Edit2 className="w-3 h-3" />
                                                             </div>
                                                             <div
                                                                 onClick={(e) => { e.stopPropagation(); handleDeleteClick(item); }}
-                                                                className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-red-500 hover:border-red-300 transition-colors"
+                                                                className="h-7 px-2 rounded bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-red-500 hover:border-red-300 transition-colors shadow-sm cursor-pointer"
                                                             >
                                                                 <Trash2 className="w-3 h-3" />
                                                             </div>
@@ -544,7 +571,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                             </button>
                                                         ))}
                                                         {/* Edit/Delete actions at group level for dual items */}
-                                                        {container?.id !== -1 && (
+                                                        {container?.id === -1 && (
                                                             <div className="flex gap-1 pt-1 pl-1">
                                                                 <div
                                                                     onClick={() => handleEdit(item)}

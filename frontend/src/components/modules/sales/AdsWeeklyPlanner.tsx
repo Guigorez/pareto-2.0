@@ -654,7 +654,7 @@ export function AdsWeeklyPlanner() {
     wsConsulta.getRow(wCr).getCell(1).font = { bold: true, size: 14 };
     wCr += 2;
 
-    const maxProductsPerTable = 5;
+    const maxProductsPerTable = 3;
     const chunks: typeof activeData[] = [];
     for (let i = 0; i < activeData.length; i += maxProductsPerTable) {
       chunks.push(activeData.slice(i, i + maxProductsPerTable));
@@ -675,7 +675,7 @@ export function AdsWeeklyPlanner() {
         wsConsulta.mergeCells(wCr, startCol, wCr, endCol);
         const title = row.product_name || row.group_code || row.product_sku;
         const cell = superRow.getCell(startCol);
-        cell.value = title.substring(0, 20);
+        cell.value = title;
         cell.alignment = { horizontal: 'center' };
         cell.font = whiteBold;
         cell.fill = pIdx % 2 === 0 ? darkBg : accentBg;

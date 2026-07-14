@@ -38,6 +38,8 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
 
     const [editingDateStep, setEditingDateStep] = useState<string | null>(null);
     const [tempDate, setTempDate] = useState<string>('');
+    const [tempInvoice, setTempInvoice] = useState<string>('');
+    const [tempIncoterms, setTempIncoterms] = useState<string>('FOB');
     const [isSavingDate, setIsSavingDate] = useState(false);
 
     const handleDateSubmit = async (stepId: string) => {
@@ -50,6 +52,13 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
             const payload: any = {
                 [dateField]: tempDate ? new Date(tempDate).toISOString() : null,
             };
+
+            if (stepId === 'fabricacao') {
+                payload.invoice_number = tempInvoice;
+            }
+            if (stepId === 'negociacao') {
+                payload.incoterms = tempIncoterms;
+            }
 
             // Auto-advance status if this step is ahead of current status
             if (stepIndex > statusIndex) {
@@ -106,6 +115,8 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
                                     if (open) {
                                         const dt = phaseDate ? new Date(phaseDate) : new Date();
                                         setTempDate(dt.toISOString().split('T')[0]);
+                                        if (step.id === 'fabricacao') setTempInvoice(operation.invoice_number || '');
+                                        if (step.id === 'negociacao') setTempIncoterms(operation.incoterms || 'FOB');
                                         setEditingDateStep(step.id);
                                     } else {
                                         setEditingDateStep(null);
@@ -159,13 +170,52 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
                                             </div>
                                         </div>
 
-                                        <div className="space-y-2">
-                                            <input
-                                                type="date"
-                                                value={tempDate}
-                                                onChange={(e) => setTempDate(e.target.value)}
-                                                className="w-full text-sm border-slate-200 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-shadow"
-                                            />
+                                        <div className="space-y-4">
+                                            <div className="space-y-2">
+                                                <label className="text-xs font-semibold text-slate-600 block">Data da Etapa</label>
+                                                <input
+                                                    type="date"
+                                                    value={tempDate}
+                                                    onChange={(e) => setTempDate(e.target.value)}
+                                                    className="w-full text-sm border-slate-200 border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-shadow"
+                                                />
+                                            </div>
+                                            
+                                            {step.id === 'fabricacao' && (
+                                                <div className="space-y-2">
+                                                    <label className="text-xs font-semibold text-slate-600 block">Invoice Number</label>
+                                                    <input
+                                                        type="text"
+                                                        value={tempInvoice}
+                                                        placeholder="Ex: INV-2024-001"
+                                                        onChange={(e) => setTempInvoice(e.target.value)}
+                                                        className="w-full text-sm border-slate-200 border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-shadow"
+                                                    />
+                                                </div>
+                                            )}
+                                            
+                                            {step.id === 'negociacao' && (
+                                                <div className="space-y-2">
+                                                    <label className="text-xs font-semibold text-slate-600 block">Incoterms® 2020</label>
+                                                    <select
+                                                        value={tempIncoterms}
+                                                        onChange={(e) => setTempIncoterms(e.target.value)}
+                                                        className="w-full text-sm border-slate-200 border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-shadow bg-white"
+                                                    >
+                                                        <option value="EXW">EXW - Ex Works</option>
+                                                        <option value="FCA">FCA - Free Carrier</option>
+                                                        <option value="FAS">FAS - Free Alongside Ship</option>
+                                                        <option value="FOB">FOB - Free on Board</option>
+                                                        <option value="CFR">CFR - Cost & Freight</option>
+                                                        <option value="CIF">CIF - Cost, Insurance & Freight</option>
+                                                        <option value="CPT">CPT - Carriage Paid To</option>
+                                                        <option value="CIP">CIP - Carriage & Insurance Paid To</option>
+                                                        <option value="DPU">DPU - Delivered at Place Unloaded</option>
+                                                        <option value="DAP">DAP - Delivered at Place</option>
+                                                        <option value="DDP">DDP - Delivered Duty Paid</option>
+                                                    </select>
+                                                </div>
+                                            )}
                                         </div>
 
                                         <div className="flex justify-end gap-2 pt-2">

@@ -29,6 +29,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
             seller_name: "",
             seller_address: "",
             seller_phone: "",
+            port_of_loading: "",
             beneficiary_name: "",
             beneficiary_account: "",
             beneficiary_address: "",
@@ -51,6 +52,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                     seller_name: mold.seller_name || "",
                     seller_address: mold.seller_address || "",
                     seller_phone: mold.seller_phone || "",
+                    port_of_loading: mold.port_of_loading || "",
                     beneficiary_name: mold.beneficiary_name || "",
                     beneficiary_account: mold.beneficiary_account || "",
                     beneficiary_address: mold.beneficiary_address || "",
@@ -69,6 +71,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                     seller_name: "",
                     seller_address: "",
                     seller_phone: "",
+                    port_of_loading: "",
                     beneficiary_name: "",
                     beneficiary_account: "",
                     beneficiary_address: "",
@@ -173,6 +176,13 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                                     <FormItem className="col-span-2">
                                         <FormLabel>Address</FormLabel>
                                         <FormControl><Input placeholder="No. 169 Weiyi Road..." {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )} />
+                                <FormField control={form.control} name="port_of_loading" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Port of Loading</FormLabel>
+                                        <FormControl><Input placeholder="Ex: Ningbo" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                 )} />

@@ -745,22 +745,35 @@ class MarketplaceService:
             freight_rate = freight_rate / 100.0
 
 
+        import re
+        def normalize_order_id(oid: str) -> str:
+            if not oid:
+                return ""
+            oid = str(oid).strip()
+            if oid.endswith('.0'):
+                oid = oid[:-2]
+            # Remove all non-alphanumeric characters to avoid format mismatches
+            return re.sub(r'[^A-Za-z0-9]', '', oid).upper()
+
         # Index sales by marketplace_order_id for exact match
         sales_by_order: Dict[str, Sale] = {}
         for s in sales:
             if s.marketplace_order_id:
-                oid = s.marketplace_order_id.strip()
+                oid = normalize_order_id(s.marketplace_order_id)
+                # Keep Magalu specific logic if needed, though removing 'LU' could be done here.
+                # However, removing non-alphanumeric already takes care of the '-'.
                 if marketplace == "magalu":
-                    oid = oid.replace("LU-", "")
-                sales_by_order[oid] = s
+                    oid = oid.replace("LU", "")
+                if oid:
+                    sales_by_order[oid] = s
 
         # Group records by order_id
         records_by_orderid: Dict[str, List[MarketplaceSalesRecord]] = {}
         unmatched_early: List[MarketplaceSalesRecord] = []
         for r in records:
-            oid = (r.order_id or "").strip()
+            oid = normalize_order_id(r.order_id)
             if marketplace == "magalu":
-                oid = oid.replace("LU-", "")
+                oid = oid.replace("LU", "")
             if oid:
                 records_by_orderid.setdefault(oid, []).append(r)
             else:

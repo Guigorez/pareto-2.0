@@ -40,6 +40,8 @@ export interface ImportOperation {
     id: number;
     name: string;
     description?: string;
+    invoice_number?: string;
+    incoterms?: string;
     container_type?: string;
     status: string;
     calculation_mode: string;
@@ -129,14 +131,13 @@ export interface PurchaseItem {
     description?: string;
     supplier?: string;
     exporter?: string;
+    mold_supplier?: string;
     products_value_brl: number;
 
-    // SKU variants
-    voltage_mode?: string;
-    voltage?: string;
-    sku_127v?: string;
-    sku_220v?: string;
-    sku_bivolt?: string;
+    // Spare parts logic
+    is_spare_part?: boolean;
+    spare_parts_json?: string;
+
 
     // Quantities & Prices
     quantity: number;
@@ -327,6 +328,12 @@ export interface PurchaseItemCreate {
     ncm_code: string;
     description?: string;
     supplier?: string;
+    exporter?: string;
+    mold_supplier?: string;
+    
+    is_spare_part?: boolean;
+    spare_parts_json?: string;
+
     quantity: number;
     unit_exw: number;
     unit_fob: number;
@@ -365,6 +372,8 @@ export interface PurchaseItemCreate {
     sku_bivolt?: string;
     variants?: PurchaseItemVariantCreate[];
 }
+
+export type PurchaseItemUpdate = Partial<PurchaseItemCreate>;
 
 
 // --- Orders ---

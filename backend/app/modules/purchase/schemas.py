@@ -100,6 +100,7 @@ class PurchaseItemBase(BaseModel):
     description: Optional[str] = None
     supplier: Optional[str] = None
     exporter: Optional[str] = None
+    mold_supplier: Optional[str] = None
 
     # Quantities & Unit Prices
     quantity: int
@@ -156,6 +157,9 @@ class PurchaseItemBase(BaseModel):
     ipi_acre_cost: float = 0.0
     pis_cofins_acre_cost: float = 0.0
     difal_cost: float = 0.0
+    
+    is_spare_part: bool = False
+    spare_parts_json: Optional[str] = None
 
 class PurchaseItemCreate(PurchaseItemBase):
     order_id: Optional[int] = None
@@ -177,7 +181,10 @@ class PurchaseItemUpdate(BaseModel):
     supplier: Optional[str] = None
     exporter: Optional[str] = None
     description: Optional[str] = None
+    mold_supplier: Optional[str] = None
     quantity: Optional[int] = None
+    is_spare_part: Optional[bool] = None
+    spare_parts_json: Optional[str] = None
     unit_fob: Optional[float] = None
     unit_exw: Optional[float] = None
     quantity_per_carton: Optional[int] = None
@@ -371,6 +378,8 @@ class OperationNoteResponse(BaseModel):
 class ImportOperationBase(BaseModel):
     name: str
     description: Optional[str] = None
+    invoice_number: Optional[str] = None
+    incoterms: str = "FOB"
     status: str = "planning"
     container_type: Optional[str] = "40_hc"
     
@@ -501,6 +510,7 @@ class SupplierFactoryBase(BaseModel):
     shipper_address: Optional[str] = None
     shipper_contact: Optional[str] = None
     shipper_email: Optional[str] = None
+    port_of_loading: Optional[str] = None
     
     # Fábrica (Manufacturer)
     factory_name: Optional[str] = None
@@ -541,6 +551,7 @@ class MoldFactoryBase(BaseModel):
     seller_name: Optional[str] = None
     seller_address: Optional[str] = None
     seller_phone: Optional[str] = None
+    port_of_loading: Optional[str] = None
     
     # Bancário
     beneficiary_name: Optional[str] = None

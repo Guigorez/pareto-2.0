@@ -20,6 +20,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PurchaseItemCreate, PurchaseItemVariantCreate, createItem, fetchNcms, NcmTax, PurchaseOrder, createOrder, PurchaseItem, fetchProductCatalog } from "@/api/purchase";
+import { getMoldFactories, MoldFactory } from "@/api/factory";
 import {
     Select,
     SelectContent,
@@ -52,6 +53,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [ncms, setNcms] = useState<NcmTax[]>([]);
+    const [moldFactories, setMoldFactories] = useState<MoldFactory[]>([]);
     const [productCatalog, setProductCatalog] = useState<PurchaseItem[]>([]);
     const [showCatalog, setShowCatalog] = useState(false);
     const [selectedCatalogItem, setSelectedCatalogItem] = useState<PurchaseItem | null>(null);
@@ -59,6 +61,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
     const [showOverflow, setShowOverflow] = useState(false);
     const [overflowLoading, setOverflowLoading] = useState(false);
     const [distributionPlan, setDistributionPlan] = useState<DistributionSlot[]>([]);
+
+    const targetContainer = container.id === -1 && allContainers.length > 0 ? allContainers[0] : container;
 
     const [formData, setFormData] = useState<Partial<PurchaseItemCreate>>({
         product_name: "",
@@ -92,11 +96,16 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
 
     useEffect(() => {
         if (open) {
-            // Load NCMs
+            // Load NCMs & Mold Factories
             fetchNcms()
                 .then(setNcms)
-                .catch(err => {
+                .catch((err) => {
                     console.error("Failed to fetch NCMs", err);
+                });
+            getMoldFactories()
+                .then(setMoldFactories)
+                .catch((err) => {
+                    console.error("Failed to fetch mold factories", err);
                 });
 
             // Load Product Catalog
@@ -154,7 +163,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
     );
 
     const getMaxCapacity = () => {
-        const type = container.operation?.container_type;
+        const type = targetContainer.operation?.container_type;
         const is20ft = type === "20' GP" || type === "20_dry";
         return is20ft ? purchaseConfigs.cbm_20dry : purchaseConfigs.cbm_40hc;
     };
@@ -178,15 +187,15 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
         if (cbmPerUnit <= 0 || remainingQty <= 0) return [];
 
         // 1. First, try to fill the current container
-        const currentCbm = container.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
+        const currentCbm = targetContainer.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
         const currentFree = Math.max(0, maxCapacity - currentCbm);
         const unitsThatFitHere = Math.floor(currentFree / cbmPerUnit);
         const unitsForCurrent = Math.min(remainingQty, unitsThatFitHere);
 
         if (unitsForCurrent > 0) {
             plan.push({
-                containerId: container.id,
-                containerName: container.name,
+                containerId: targetContainer.id,
+                containerName: targetContainer.name,
                 quantity: unitsForCurrent,
                 isNew: false,
             });
@@ -196,7 +205,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
         if (remainingQty <= 0) return plan;
 
         // 2. Try to fill other existing containers that have space
-        const otherContainers = allContainers.filter(c => c.id !== container.id);
+        const otherContainers = allContainers.filter(c => c.id !== targetContainer.id);
         for (const other of otherContainers) {
             if (remainingQty <= 0) break;
             const otherCbm = other.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
@@ -238,25 +247,30 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
         if (loading) return;
 
         const maxCapacity = getMaxCapacity();
-        const currentCbm = container.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
+        const currentCbm = targetContainer.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
 
         const l = formData.carton_length || 0;
         const w = formData.carton_width || 0;
         const h = formData.carton_height || 0;
-        const q = formData.quantity || 0;
         const qpc = formData.quantity_per_carton || 1;
-        const addedCbm = (l * w * h) / 1_000_000 * Math.ceil(q / qpc);
+        const cbmPerCarton = (l * w * h) / 1_000_000;
+        const cbmPerUnit = cbmPerCarton / qpc;
 
-        if (currentCbm + addedCbm > maxCapacity) {
-            const plan = buildDistributionPlan();
-            setDistributionPlan(plan);
+        const additionalCbm = (formData.quantity || 0) * cbmPerUnit;
+
+        if (currentCbm + additionalCbm > maxCapacity) {
+            setDistributionPlan(buildDistributionPlan());
             setShowOverflow(true);
             return;
         }
 
+        await processSubmit(targetContainer.id, formData.quantity || 0);
+    };
+
+    const processSubmit = async (targetContainerId: number, quantity: number) => {
         setLoading(true);
         try {
-            await executeSaveItem(orderId, formData.quantity || 0);
+            await executeSaveItem(targetContainerId, quantity);
             toast.success("Produto adicionado com sucesso!");
             resetForm();
             onSuccess();
@@ -508,6 +522,25 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
                                 onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
                                 placeholder="Nome do fornecedor"
                             />
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="mold_supplier" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Fabricante do Molde (Opcional)</Label>
+                            <Select
+                                value={formData.mold_supplier || "none"}
+                                onValueChange={(v) => setFormData({ ...formData, mold_supplier: v === "none" ? undefined : v })}
+                            >
+                                <SelectTrigger id="mold_supplier" className="w-full text-left">
+                                    <SelectValue placeholder="Selecione..." />
+                                </SelectTrigger>
+                                <SelectContent usePortal={false}>
+                                    <SelectItem value="none">Nenhum</SelectItem>
+                                    {moldFactories.map(f => (
+                                        <SelectItem key={f.id} value={f.name}>{f.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
 

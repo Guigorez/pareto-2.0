@@ -11,7 +11,7 @@ import {
     updateProductInCatalog, 
     deleteProductFromCatalog 
 } from "@/api/purchase"
-import { getFactories, SupplierFactory } from "@/api/factory"
+import { getFactories, SupplierFactory, getMoldFactories, MoldFactory } from "@/api/factory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -89,6 +89,7 @@ export function CatalogExplorer() {
     const [catalog, setCatalog] = useState<PurchaseItem[]>([])
     const [ncms, setNcms] = useState<NcmTax[]>([])
     const [factories, setFactories] = useState<SupplierFactory[]>([])
+    const [moldFactories, setMoldFactories] = useState<MoldFactory[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [search, setSearch] = useState("")
     
@@ -104,14 +105,16 @@ export function CatalogExplorer() {
     const loadData = async () => {
         setIsLoading(true)
         try {
-            const [catalogData, ncmsData, factoriesData] = await Promise.all([
+            const [catalogData, ncmsData, factoriesData, moldFactoriesData] = await Promise.all([
                 fetchProductCatalog(),
                 fetchNcms(),
-                getFactories("")
+                getFactories(""),
+                getMoldFactories("")
             ])
             setCatalog(catalogData || [])
             setNcms(ncmsData || [])
             setFactories(factoriesData || [])
+            setMoldFactories(moldFactoriesData || [])
         } catch (e) {
             console.error("Failed to load catalog data", e)
             toast.error("Erro ao carregar dados do catálogo.")
@@ -140,6 +143,21 @@ export function CatalogExplorer() {
     const avgSalePrice = catalog.length > 0 
         ? catalog.reduce((acc, item) => acc + (item.sale_price || 0), 0) / catalog.length 
         : 0
+
+    const handleSkuChange = (field: keyof PurchaseItem, val: string) => {
+        if (!editingProduct) return
+        const updates: Partial<PurchaseItem> = { [field]: val }
+        
+        // Auto-fill photo_url from inventory if empty
+        if (!editingProduct.photo_url && val) {
+            const profile = globalCatalog?.find(p => p.product_sku === val)
+            if (profile?.image_url) {
+                updates.photo_url = profile.image_url
+            }
+        }
+        
+        setEditingProduct({ ...editingProduct, ...updates })
+    }
 
     const handleOpenCreate = () => {
         setEditingProduct({
@@ -481,6 +499,19 @@ export function CatalogExplorer() {
                                             </select>
                                         </div>
                                         <div className="space-y-1.5">
+                                            <Label className="text-xs font-semibold text-slate-700">Fabricante do Molde (Opcional)</Label>
+                                            <select
+                                                value={editingProduct.mold_supplier || ""}
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, mold_supplier: e.target.value })}
+                                                className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-950"
+                                            >
+                                                <option value="">Selecione o Fornecedor de Molde...</option>
+                                                {moldFactories.map(f => (
+                                                    <option key={f.id} value={f.name}>{f.name}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div className="space-y-1.5">
                                             <Label className="text-xs font-semibold text-slate-700">NCM *</Label>
                                             <Input 
                                                 value={editingProduct.ncm_code || ""} 
@@ -612,7 +643,7 @@ export function CatalogExplorer() {
                                             <Label className="text-xs font-semibold text-slate-700">SKU 127V</Label>
                                             <AutocompleteInput 
                                                 value={editingProduct.sku_127v || ""} 
-                                                onChange={(val) => setEditingProduct({ ...editingProduct, sku_127v: val })}
+                                                onChange={(val) => handleSkuChange('sku_127v', val)}
                                                 options={systemSkus}
                                                 placeholder="Ex: SKU-127"
                                             />
@@ -621,7 +652,7 @@ export function CatalogExplorer() {
                                             <Label className="text-xs font-semibold text-slate-700">SKU 220V</Label>
                                             <AutocompleteInput 
                                                 value={editingProduct.sku_220v || ""} 
-                                                onChange={(val) => setEditingProduct({ ...editingProduct, sku_220v: val })}
+                                                onChange={(val) => handleSkuChange('sku_220v', val)}
                                                 options={systemSkus}
                                                 placeholder="Ex: SKU-220"
                                             />
@@ -630,7 +661,7 @@ export function CatalogExplorer() {
                                             <Label className="text-xs font-semibold text-slate-700">SKU Bivolt</Label>
                                             <AutocompleteInput 
                                                 value={editingProduct.sku_bivolt || ""} 
-                                                onChange={(val) => setEditingProduct({ ...editingProduct, sku_bivolt: val })}
+                                                onChange={(val) => handleSkuChange('sku_bivolt', val)}
                                                 options={systemSkus}
                                                 placeholder="Ex: SKU-BIVOLT"
                                             />

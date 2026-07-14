@@ -14,7 +14,8 @@ async def main():
     print("Connecting to DB...")
     conn = await asyncpg.connect(db_url)
     print("Altering table...")
-    await conn.execute("ALTER TABLE purchase_item ADD COLUMN IF NOT EXISTS product_code VARCHAR;")
+    await conn.execute("ALTER TABLE purchase_item ADD COLUMN IF NOT EXISTS is_spare_part BOOLEAN DEFAULT FALSE;")
+    await conn.execute("ALTER TABLE purchase_item ADD COLUMN IF NOT EXISTS spare_parts_json TEXT;")
     print("Success")
     await conn.close()
 
