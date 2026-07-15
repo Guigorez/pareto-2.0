@@ -212,6 +212,10 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                             "name": company_data.name,
                             "trading_name": company_data.trading_name,
                             "schema_name": getattr(company_data, "schema_name", "public") or "public",
+                            "erp_server": getattr(company_data, "erp_server", None),
+                            "erp_database": getattr(company_data, "erp_database", None),
+                            "erp_user": getattr(company_data, "erp_user", None),
+                            "erp_password": getattr(company_data, "erp_password", None),
                         }
                     else:
                         company_dict = None

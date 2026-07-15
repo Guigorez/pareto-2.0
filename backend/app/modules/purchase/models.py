@@ -443,3 +443,11 @@ class SupplierFactory(SupplierFactoryBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+# --- Reciclagem de Etiquetas (Generated Labels History) ---
+class GeneratedLabel(SQLModel, table=True):
+    __tablename__ = "purchase_generated_labels"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(default=1, index=True)
+    order_id: str = Field(index=True, description="Marketplace Order ID")
+    generated_date: datetime = Field(default_factory=datetime.utcnow, index=True, description="Date when the label was processed")

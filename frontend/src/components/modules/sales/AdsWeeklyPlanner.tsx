@@ -468,8 +468,8 @@ export function AdsWeeklyPlanner() {
           dr.getCell(startCol + 1).value = day.orders_with_ads;
           dr.getCell(startCol + 2).value = day.total_orders || 0;
           
-          dr.getCell(startCol + 3).value = getAcosDisplay(day.acos, day.spent, day.orders_with_ads);
-          dr.getCell(startCol + 4).value = getAcosDisplay(day.tacos, day.spent, day.total_orders);
+          dr.getCell(startCol + 3).value = day.acos != null ? day.acos / 100 : ((day.spent > 0 && day.orders_with_ads === 0) ? 0 : '--');
+          dr.getCell(startCol + 4).value = day.tacos != null ? day.tacos / 100 : ((day.spent > 0 && day.total_orders === 0) ? 0 : '--');
           
           const adsRev = (day.acos && day.acos > 0) ? (day.spent / (day.acos / 100)) : 0;
           const totRev = (day.tacos && day.tacos > 0) ? (day.spent / (day.tacos / 100)) : 0;
@@ -557,7 +557,9 @@ export function AdsWeeklyPlanner() {
       dr.getCell(4).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 1)` };
       dr.getCell(5).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 2)` };
       dr.getCell(6).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 3)` };
+      dr.getCell(6).numFmt = '0.0%';
       dr.getCell(7).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 4)` };
+      dr.getCell(7).numFmt = '0.0%';
       
       dr.getCell(50).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 5)` };
       dr.getCell(51).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 6)` };
@@ -568,6 +570,7 @@ export function AdsWeeklyPlanner() {
         if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJS.FillPattern).fgColor === undefined) {
           dr.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
         }
+        if (c >= 2) dr.getCell(c).alignment = { horizontal: 'center' };
       }
 
       // RIGHT SIDE: Static Weekly Summary — use backend-provided ACOS/TACOS
@@ -608,7 +611,26 @@ export function AdsWeeklyPlanner() {
         if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJS.FillPattern).fgColor === undefined) {
           dr.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
         }
+        if (c >= weeklyStartCol + 1) dr.getCell(c).alignment = { horizontal: 'center' };
       }
+    });
+
+    // Apply conditional formatting to Daily ACOS and TACOS
+    wsConsulta.addConditionalFormatting({
+      ref: `F4:F${cr + 1 + numRows - 1}`,
+      rules: [
+        { type: 'expression', formulae: ['AND(ISNUMBER(F4), F4>=0, F4<0.05)'], style: { fill: greenBg, font: { color: { argb: 'FF000000' } } }, priority: 1 },
+        { type: 'expression', formulae: ['AND(ISNUMBER(F4), F4>=0.05, F4<0.07)'], style: { fill: yellowBg, font: { color: { argb: 'FF000000' } } }, priority: 2 },
+        { type: 'expression', formulae: ['AND(ISNUMBER(F4), F4>=0.07)'], style: { fill: redBg, font: { color: { argb: 'FF000000' } } }, priority: 3 }
+      ]
+    });
+    wsConsulta.addConditionalFormatting({
+      ref: `G4:G${cr + 1 + numRows - 1}`,
+      rules: [
+        { type: 'expression', formulae: ['AND(ISNUMBER(G4), G4>=0, G4<0.03)'], style: { fill: greenBg, font: { color: { argb: 'FF000000' } } }, priority: 1 },
+        { type: 'expression', formulae: ['AND(ISNUMBER(G4), G4>=0.03, G4<0.05)'], style: { fill: yellowBg, font: { color: { argb: 'FF000000' } } }, priority: 2 },
+        { type: 'expression', formulae: ['AND(ISNUMBER(G4), G4>=0.05)'], style: { fill: redBg, font: { color: { argb: 'FF000000' } } }, priority: 3 }
+      ]
     });
 
 
@@ -630,6 +652,7 @@ export function AdsWeeklyPlanner() {
     for (let c = 1; c <= 7; c++) {
       sumRow.getCell(c).fill = summaryBg;
       sumRow.getCell(c).font = { ...sumRow.getCell(c).font, bold: true };
+      if (c >= 2) sumRow.getCell(c).alignment = { horizontal: 'center' };
     }
 
     // Weekly Total Row
@@ -646,6 +669,7 @@ export function AdsWeeklyPlanner() {
     for (let c = weeklyStartCol; c <= weeklyStartCol + 6; c++) {
       sumRow.getCell(c).fill = summaryBg;
       sumRow.getCell(c).font = { ...sumRow.getCell(c).font, bold: true };
+      if (c >= weeklyStartCol + 1) sumRow.getCell(c).alignment = { horizontal: 'center' };
     }
 
     // === DETALHAMENTO SEMANAL (Bottom tables) ===
@@ -697,6 +721,7 @@ export function AdsWeeklyPlanner() {
         subRow.getCell(sc + 3).font = { bold: true, size: 9 };
         subRow.getCell(sc + 4).value = 'TACOS';
         subRow.getCell(sc + 4).font = { bold: true, size: 9 };
+        for (let i = 0; i < 5; i++) subRow.getCell(sc + i).alignment = { horizontal: 'center' };
         sc += 5;
       });
       wCr++;
@@ -729,6 +754,8 @@ export function AdsWeeklyPlanner() {
               else dataRow.getCell(dc + 4).fill = redBg;
             }
             if (wDay.spent > 0 && (wDay.total_orders || 0) === 0) dataRow.getCell(dc + 4).fill = redBg;
+            
+            for (let i = 0; i < 5; i++) dataRow.getCell(dc + i).alignment = { horizontal: 'center' };
           }
           dc += 5;
         });
@@ -743,7 +770,14 @@ export function AdsWeeklyPlanner() {
     const buffer = await workbook.xlsx.writeBuffer();
     const link = document.createElement('a');
     link.href = window.URL.createObjectURL(new Blob([buffer]));
-    link.download = `planejamento_ads.xlsx`;
+    const dStart = new Date(`${weekStartStr}T00:00:00`);
+    const dEnd = new Date(dStart);
+    dEnd.setDate(dStart.getDate() + 6);
+    const startFmt = dStart.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }).replace('/', '-');
+    const endFmt = dEnd.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }).replace('/', '-');
+    const dataStr = `${startFmt} a ${endFmt}`;
+    const typeStr = activeTab === 'DIARIO' ? 'Individual' : 'Campanha';
+    link.download = `Ads ${dataStr} ${typeStr}.xlsx`;
     link.click();
   };
 

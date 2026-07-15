@@ -108,6 +108,7 @@ const baseNavGroups = [
       { label: "Importação", href: "/compras", icon: Ship, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
       { label: "Pesquisa de importação", href: "/compras/pesquisa-importacao", icon: Search, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
       { label: "Fábricas e Fornecedores", href: "/compras/fabricas", icon: Factory, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
+      { label: "Exportar Etiquetas", href: "/compras/etiquetas", icon: Package, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
     ],
   },
   {
@@ -153,6 +154,7 @@ const BETA_ALLOWED_ROUTES = [
   "/compras",
   "/compras/pesquisa-importacao",
   "/compras/fabricas",
+  "/compras/etiquetas",
   "/vendas/planejamento"
 ];
 

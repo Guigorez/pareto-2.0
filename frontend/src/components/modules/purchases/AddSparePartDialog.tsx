@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,13 +20,6 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PurchaseItemCreate, createItem, PurchaseOrder, PurchaseItem } from "@/api/purchase";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import { toast } from "sonner";
 import { Package, Plus, Trash2, Zap, Wrench } from "lucide-react";
 
@@ -59,11 +52,29 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
 
     const targetContainer = container.id === -1 && allContainers.length > 0 ? allContainers[0] : container;
 
-    const [spareParts, setSpareParts] = useState<SparePartRow[]>([{ name: "", quantity: 1, price: 0 }]);
+    // Determine available voltages from the product
+    const initialVoltages = useMemo(() => {
+        const mode = (productItem as any).voltage_mode;
+        const variants = (productItem as any).variants || [];
+        
+        let vols = mode === 'dual' && variants.length > 0
+            ? Array.from(new Set(variants.map((v: any) => v.voltage).filter(Boolean))) as string[]
+            : (productItem.voltage ? [productItem.voltage] : ['N/A']);
+            
+        if (vols.length === 0) vols = ['N/A'];
+        return vols;
+    }, [productItem]);
+
+    const [partsByVoltage, setPartsByVoltage] = useState<Record<string, SparePartRow[]>>(() => {
+        const init: Record<string, SparePartRow[]> = {};
+        initialVoltages.forEach(v => {
+            init[v] = [{ name: "", quantity: 1, price: 0 }];
+        });
+        return init;
+    });
     
     const [formData, setFormData] = useState<Partial<PurchaseItemCreate>>({
         product_code: productItem.product_code || "",
-        voltage: undefined,
         quantity_per_carton: 1,
         carton_length: 0,
         carton_width: 0,
@@ -75,6 +86,18 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
         sale_price: 0,
     });
 
+    // Reset when opened
+    const handleOpenChange = (newOpen: boolean) => {
+        if (newOpen) {
+            const init: Record<string, SparePartRow[]> = {};
+            initialVoltages.forEach(v => {
+                init[v] = [{ name: "", quantity: 1, price: 0 }];
+            });
+            setPartsByVoltage(init);
+        }
+        setOpen(newOpen);
+    };
+
     const calculateCbm = () => {
         const cbm = (
             (Number(formData.carton_length) / 100) *
@@ -84,16 +107,33 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
         return cbm;
     };
 
-    const addPart = () => setSpareParts([...spareParts, { name: "", quantity: 1, price: 0 }]);
-    const removePart = (index: number) => {
-        if (spareParts.length > 1) {
-            setSpareParts(spareParts.filter((_, i) => i !== index));
-        }
+    const addPart = (v: string) => {
+        setPartsByVoltage(prev => ({
+            ...prev,
+            [v]: [...(prev[v] || []), { name: "", quantity: 1, price: 0 }]
+        }));
     };
-    const updatePart = (index: number, field: keyof SparePartRow, value: any) => {
-        const newParts = [...spareParts];
-        newParts[index] = { ...newParts[index], [field]: value };
-        setSpareParts(newParts);
+
+    const removePart = (v: string, index: number) => {
+        setPartsByVoltage(prev => {
+            const list = prev[v] || [];
+            if (list.length <= 1) return prev;
+            return {
+                ...prev,
+                [v]: list.filter((_, i) => i !== index)
+            };
+        });
+    };
+
+    const updatePart = (v: string, index: number, field: keyof SparePartRow, value: any) => {
+        setPartsByVoltage(prev => {
+            const list = [...(prev[v] || [])];
+            list[index] = { ...list[index], [field]: value };
+            return {
+                ...prev,
+                [v]: list
+            };
+        });
     };
 
     const buildDistributionPlan = (totalCartons: number, totalCbm: number) => {
@@ -115,7 +155,7 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
                     const availableCbm = maxCapacity - currentCbm;
 
                     const cartonsThatFit = Math.floor(availableCbm / cbmPerCarton);
-                    const quantityToAssign = Math.min(remainingCartons, cartonsThatFit > 0 ? cartonsThatFit : remainingCartons); // Fallback if 0 CBM
+                    const quantityToAssign = Math.min(remainingCartons, cartonsThatFit > 0 ? cartonsThatFit : remainingCartons);
 
                     if (quantityToAssign > 0 || totalCbm === 0) {
                         const toAssign = totalCbm === 0 ? remainingCartons : quantityToAssign;
@@ -154,19 +194,13 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         
-        const totalQty = spareParts.reduce((acc, part) => acc + (Number(part.quantity) || 0), 0);
+        const allParts = Object.values(partsByVoltage).flat();
+        const totalQty = allParts.reduce((acc, part) => acc + (Number(part.quantity) || 0), 0);
         if (totalQty <= 0) {
             toast.error("Adicione ao menos uma peça com quantidade válida.");
             return;
         }
 
-        // Compute average unit exw from parts price
-        const totalExw = spareParts.reduce((acc, part) => acc + ((Number(part.quantity) || 0) * (Number(part.price) || 0)), 0);
-        const avgUnitExw = totalQty > 0 ? totalExw / totalQty : 0;
-        
-        const descText = spareParts.map(p => `${p.name.trim()}: ${p.quantity}pcs`).join("\n");
-        const jsonParts = JSON.stringify(spareParts);
-        
         const totalCartons = Math.ceil(totalQty / (Number(formData.quantity_per_carton) || 1));
         const totalCbm = totalCartons * calculateCbm();
         
@@ -178,21 +212,27 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
             return;
         }
         
-        await executeSave({
-            ...formData,
-            product_name: "Spare parts",
-            description: descText,
-            quantity: totalQty,
-            unit_exw: avgUnitExw,
-            is_spare_part: true,
-            spare_parts_json: jsonParts,
-        });
-    };
-
-    const executeSave = async (payload: any) => {
         try {
             setLoading(true);
-            await createItem(targetContainer.id, payload as PurchaseItemCreate);
+            for (const [v, parts] of Object.entries(partsByVoltage)) {
+                const vQty = parts.reduce((acc, part) => acc + (Number(part.quantity) || 0), 0);
+                if (vQty <= 0) continue;
+                
+                const vExw = parts.reduce((acc, part) => acc + ((Number(part.quantity) || 0) * (Number(part.price) || 0)), 0);
+                const vAvgExw = vQty > 0 ? vExw / vQty : 0;
+                const descText = parts.map(p => `${p.name.trim()}: ${p.quantity}pcs`).join("\n");
+                
+                await createItem(targetContainer.id, {
+                    ...formData,
+                    voltage: v === 'N/A' ? undefined : v,
+                    product_name: `Peças de Reposição`,
+                    description: descText,
+                    quantity: vQty,
+                    unit_exw: vAvgExw,
+                    is_spare_part: true,
+                    spare_parts_json: JSON.stringify(parts),
+                } as PurchaseItemCreate);
+            }
             toast.success("Peças adicionadas com sucesso!");
             setOpen(false);
             onSuccess();
@@ -208,41 +248,48 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
         try {
             setOverflowLoading(true);
             
-            const totalQty = spareParts.reduce((acc, part) => acc + (Number(part.quantity) || 0), 0);
-            const totalExw = spareParts.reduce((acc, part) => acc + ((Number(part.quantity) || 0) * (Number(part.price) || 0)), 0);
-            const avgUnitExw = totalQty > 0 ? totalExw / totalQty : 0;
+            let currentContainerIdx = 0;
+            let currentSlot = distributionPlan[currentContainerIdx];
+            let remainingSlotQty = currentSlot ? currentSlot.quantity * (Number(formData.quantity_per_carton) || 1) : 0;
 
-            const descText = spareParts.map(p => `${p.name.trim()}: ${p.quantity}pcs`).join("\n");
-            const jsonParts = JSON.stringify(spareParts);
-            
-            let remainingQty = totalQty;
-
-            for (const slot of distributionPlan) {
-                if (remainingQty <= 0) break;
+            for (const [v, parts] of Object.entries(partsByVoltage)) {
+                let vQty = parts.reduce((acc, part) => acc + (Number(part.quantity) || 0), 0);
+                if (vQty <= 0) continue;
                 
-                let targetId = slot.containerId;
-                if (slot.isNew) {
-                    toast.error("Criação automática de contêineres para peças ainda não implementada, avise o administrador.");
-                    setOverflowLoading(false);
-                    return;
+                const vExw = parts.reduce((acc, part) => acc + ((Number(part.quantity) || 0) * (Number(part.price) || 0)), 0);
+                const vAvgExw = vQty > 0 ? vExw / vQty : 0;
+                const descText = parts.map(p => `${p.name.trim()}: ${p.quantity}pcs`).join("\n");
+                const jsonParts = JSON.stringify(parts);
+
+                while (vQty > 0 && currentSlot) {
+                    if (currentSlot.isNew) {
+                        throw new Error("Criação automática de contêineres para peças ainda não implementada.");
+                    }
+
+                    const qtyToSave = Math.min(remainingSlotQty, vQty);
+                    
+                    if (qtyToSave > 0) {
+                        await createItem(currentSlot.containerId, {
+                            ...formData,
+                            voltage: v === 'N/A' ? undefined : v,
+                            product_name: `Peças de Reposição`,
+                            description: descText,
+                            quantity: qtyToSave,
+                            unit_exw: vAvgExw,
+                            is_spare_part: true,
+                            spare_parts_json: jsonParts,
+                        } as PurchaseItemCreate);
+                    }
+
+                    vQty -= qtyToSave;
+                    remainingSlotQty -= qtyToSave;
+
+                    if (remainingSlotQty <= 0) {
+                        currentContainerIdx++;
+                        currentSlot = distributionPlan[currentContainerIdx];
+                        remainingSlotQty = currentSlot ? currentSlot.quantity * (Number(formData.quantity_per_carton) || 1) : 0;
+                    }
                 }
-                
-                const qPerCtn = Number(formData.quantity_per_carton) || 1;
-                const slotQty = slot.quantity * qPerCtn;
-                const qtyToSave = Math.min(slotQty, remainingQty);
-
-                const payload = {
-                    ...formData,
-                    product_name: "Spare parts",
-                    description: descText,
-                    quantity: qtyToSave,
-                    unit_exw: avgUnitExw,
-                    is_spare_part: true,
-                    spare_parts_json: jsonParts,
-                };
-                
-                await createItem(targetId, payload as PurchaseItemCreate);
-                remainingQty -= qtyToSave;
             }
             
             toast.success("Peças distribuídas com sucesso!");
@@ -259,7 +306,7 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
 
     return (
         <>
-            <Dialog open={open} onOpenChange={setOpen}>
+            <Dialog open={open} onOpenChange={handleOpenChange}>
                 <DialogTrigger asChild>
                     <div className="h-6 px-2 rounded bg-white border border-slate-200 flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-emerald-600 hover:border-emerald-300 transition-colors cursor-pointer">
                         <Wrench className="w-3 h-3" />
@@ -277,23 +324,6 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
                     <form onSubmit={handleSubmit} className="space-y-6 mt-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <Label>Voltagem</Label>
-                                <Select
-                                    value={formData.voltage}
-                                    onValueChange={(val) => setFormData({ ...formData, voltage: val })}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Selecione" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="127V">127V</SelectItem>
-                                        <SelectItem value="220V">220V</SelectItem>
-                                        <SelectItem value="BIVOLT">BIVOLT</SelectItem>
-                                        <SelectItem value="N/A">N/A</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
                                 <Label>Product Code / SKU</Label>
                                 <Input
                                     value={formData.product_code || ""}
@@ -303,56 +333,58 @@ export function AddSparePartDialog({ container, productItem, allContainers = [],
                             </div>
                         </div>
 
-                        <div className="space-y-4 border p-4 rounded-lg bg-slate-50">
-                            <div className="flex items-center justify-between">
-                                <Label className="text-base font-semibold">Peças</Label>
-                                <Button type="button" variant="outline" size="sm" onClick={addPart}>
-                                    <Plus className="w-4 h-4 mr-2" /> Adicionar Peça
-                                </Button>
-                            </div>
-                            {spareParts.map((part, index) => (
-                                <div key={index} className="flex gap-2 items-center">
-                                    <div className="flex-1 space-y-1">
-                                        <Label className="text-xs">Nome da Peça</Label>
-                                        <Input
-                                            value={part.name}
-                                            onChange={(e) => updatePart(index, "name", e.target.value)}
-                                            placeholder="Ex: Motor"
-                                            required
-                                        />
-                                    </div>
-                                    <div className="w-24 space-y-1">
-                                        <Label className="text-xs">Qtd (pcs)</Label>
-                                        <Input
-                                            type="number"
-                                            value={part.quantity}
-                                            onChange={(e) => updatePart(index, "quantity", parseInt(e.target.value) || 0)}
-                                            min="1"
-                                            required
-                                        />
-                                    </div>
-                                    <div className="w-24 space-y-1">
-                                        <Label className="text-xs">Preço (US$)</Label>
-                                        <Input
-                                            type="number"
-                                            step="0.01"
-                                            value={part.price || ""}
-                                            onChange={(e) => updatePart(index, "price", parseFloat(e.target.value) || 0)}
-                                        />
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="mt-5 text-red-500 hover:text-red-700"
-                                        onClick={() => removePart(index)}
-                                        disabled={spareParts.length === 1}
-                                    >
-                                        <Trash2 className="w-4 h-4" />
+                        {initialVoltages.map(v => (
+                            <div key={v} className="space-y-4 border p-4 rounded-lg bg-slate-50">
+                                <div className="flex items-center justify-between">
+                                    <Label className="text-base font-semibold">
+                                        Peças {v !== 'N/A' && `- ${v}`}
+                                    </Label>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => addPart(v)}>
+                                        <Plus className="w-4 h-4 mr-2" /> Adicionar Peça {v !== 'N/A' && `(${v})`}
                                     </Button>
                                 </div>
-                            ))}
-                        </div>
+                                {(partsByVoltage[v] || []).map((part, index) => (
+                                    <div key={index} className="flex gap-2 items-center">
+                                        <div className="flex-1 space-y-1">
+                                            <Label className="text-xs">Nome da Peça</Label>
+                                            <Input
+                                                value={part.name}
+                                                onChange={(e) => updatePart(v, index, "name", e.target.value)}
+                                                placeholder="Ex: Motor"
+                                            />
+                                        </div>
+                                        <div className="w-24 space-y-1">
+                                            <Label className="text-xs">Qtd (pcs)</Label>
+                                            <Input
+                                                type="number"
+                                                value={part.quantity}
+                                                onChange={(e) => updatePart(v, index, "quantity", parseInt(e.target.value) || 0)}
+                                                min="1"
+                                            />
+                                        </div>
+                                        <div className="w-24 space-y-1">
+                                            <Label className="text-xs">Preço (US$)</Label>
+                                            <Input
+                                                type="number"
+                                                step="0.01"
+                                                value={part.price || ""}
+                                                onChange={(e) => updatePart(v, index, "price", parseFloat(e.target.value) || 0)}
+                                            />
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="mt-5 text-red-500 hover:text-red-700"
+                                            onClick={() => removePart(v, index)}
+                                            disabled={(partsByVoltage[v] || []).length <= 1}
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+                        ))}
 
                         <div className="grid grid-cols-4 gap-4">
                             <div className="space-y-2">

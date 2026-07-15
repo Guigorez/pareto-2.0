@@ -14,6 +14,7 @@ import { Package, Weight, Box, Edit2, Trash2, Container, ChevronLeft } from 'luc
 import { toast } from 'sonner';
 import { AddProductDialog } from './AddProductDialog';
 import { AddSparePartDialog } from './AddSparePartDialog';
+import { AddLooseSparePartDialog } from './AddLooseSparePartDialog';
 import { EditProductDialog } from './EditProductDialog';
 
 import {
@@ -225,6 +226,11 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                 </div>
                                 {container && container.id === -1 && (
                                     <div className="flex gap-2">
+                                        <AddLooseSparePartDialog
+                                            container={container}
+                                            allContainers={allContainers}
+                                            onSuccess={handleAddSuccess}
+                                        />
                                         <AddProductDialog
                                             container={container}
                                             allContainers={allContainers}
