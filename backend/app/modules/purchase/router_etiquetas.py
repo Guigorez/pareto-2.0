@@ -84,7 +84,7 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
         
         query = f"""
             SELECT 
-                LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))) as 'SEUPEDIDO',
+                COALESCE(NULLIF(LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))), ''), LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100))))) as 'SEUPEDIDO',
                 LTRIM(RTRIM(CAST(p.PEDIDO as VARCHAR))) as 'Número', 
                 ISNULL(e.ORIGEM_NOME, CAST(p.ORIGEM as VARCHAR)) as 'Origem', 
                 p.DATA as 'Data', 
@@ -95,9 +95,10 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
             LEFT JOIN GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
             LEFT JOIN ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
             WHERE LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))) IN ({format_strings})
+               OR LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100)))) IN ({format_strings})
         """
         
-        cursor.execute(query, tuple(all_order_ids))
+        cursor.execute(query, tuple(all_order_ids) + tuple(all_order_ids))
         rows = cursor.fetchall()
         conn.close()
     except Exception as e:
@@ -107,6 +108,9 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     enriched_records = []
     for row in rows:
         new_row = dict(row)
+        
+        if str(new_row.get('Mktp Envio', '')).strip().upper() == 'CANCELADO':
+            continue
             
         found_ids.add(new_row.get('SEUPEDIDO', ''))
         # Mantendo SEUPEDIDO no json (ignorando-o no export do Excel no front)

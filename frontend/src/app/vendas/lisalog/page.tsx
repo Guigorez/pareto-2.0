@@ -335,9 +335,9 @@ export default function EtiquetasPage() {
                            <thead className="bg-slate-50 dark:bg-[#050505] text-slate-500 dark:text-white/40 text-[10px] uppercase tracking-wider border-b border-slate-100 dark:border-transparent">
                               <tr>
                                  <th className="px-4 py-2 font-medium dark:font-normal rounded-l-md w-[10%] text-center">Número</th>
-                                 <th className="px-4 py-2 font-medium dark:font-normal w-[25%]">Origem</th>
-                                 <th className="px-4 py-2 font-medium dark:font-normal w-[15%]">Impresso</th>
-                                 <th className="px-4 py-2 font-medium dark:font-normal rounded-r-md w-[50%]">Nome Cliente</th>
+                                 <th className="px-4 py-2 font-medium dark:font-normal w-[15%] text-center">Origem</th>
+                                 <th className="px-4 py-2 font-medium dark:font-normal w-[15%] text-center">Impresso</th>
+                                 <th className="px-4 py-2 font-medium dark:font-normal rounded-r-md w-[60%]">Nome Cliente</th>
                               </tr>
                            </thead>
                            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
@@ -346,7 +346,7 @@ export default function EtiquetasPage() {
                                     <td className="px-4 py-3 text-slate-900 dark:text-[#ededed] font-medium text-xs truncate text-center" title={row.Número}>
                                         {row.Número}
                                     </td>
-                                    <td className="px-4 py-3 text-xs align-middle">
+                                    <td className="px-4 py-3 text-xs align-middle text-center">
                                         <span className={`px-2 py-0.5 rounded font-medium text-[10px] uppercase tracking-wider ${
                                             (row.Origem || '').toUpperCase().includes('MERCADO LIVRE') ? 'bg-[#FFF159] text-black' :
                                             (row.Origem || '').toUpperCase().includes('SHOPEE') ? 'bg-[#EE4D2D] text-white' :
@@ -355,7 +355,7 @@ export default function EtiquetasPage() {
                                             {row.Origem || "—"}
                                         </span>
                                     </td>
-                                    <td className="px-4 py-3 text-xs align-middle">
+                                    <td className="px-4 py-3 text-xs align-middle text-center">
                                         <span className={`px-2 py-0.5 rounded font-medium text-[10px] uppercase tracking-wider ${
                                             row['has_etiquetas_log'] === 1 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-400' : 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-400'
                                         }`}>
