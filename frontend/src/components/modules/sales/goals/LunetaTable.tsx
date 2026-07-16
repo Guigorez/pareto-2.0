@@ -288,7 +288,6 @@ export function LunetaTable({
                                                             <th className="px-6 py-3 font-bold">Margem Resultante (%)</th>
                                                         </>
                                                     )}
-                                                    <th className="px-6 py-3 font-bold w-20 text-center">Ações</th>
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
@@ -420,25 +419,6 @@ export function LunetaTable({
                                                                         ))}
                                                                     </div>
                                                                 )}
-                                                            </td>
-                                                            <td className="px-6 py-2 text-center">
-                                                                <button
-                                                                    onClick={() => setSimulatingPeriod({
-                                                                        productIndex: pi,
-                                                                        periodIndex: wi,
-                                                                        productName: product.name,
-                                                                        sku: product.sku,
-                                                                        weekNumber: period.number,
-                                                                        volumeGoal: planVol,
-                                                                        currentMargin: targetMargin,
-                                                                        cost: product.cost,
-                                                                        taxCredit: product.taxCredit || 0
-                                                                    })}
-                                                                    className="p-1.5 rounded text-slate-400 dark:text-white/40 hover:text-blue-600 dark:hover:text-[#ededed] hover:bg-blue-50 dark:hover:bg-white/[0.04] transition-colors"
-                                                                    title="Editar Margem / Ver Simulador"
-                                                                >
-                                                                    <Pencil className="w-3.5 h-3.5" />
-                                                                </button>
                                                             </td>
                                                         </tr>
                                                     )

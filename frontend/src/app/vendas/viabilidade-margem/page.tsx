@@ -24,8 +24,9 @@ export default function RevenueCalculatorPage() {
   const [ads, setAds] = useState<number>(500)
   const [otherCosts, setOtherCosts] = useState<number>(100)
   const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU'>('GERAL')
-  const [isMaintainMargin, setIsMaintainMargin] = useState(false)
   const [isCompareMode, setIsCompareMode] = useState(false)
+  const [inputType, setInputType] = useState<'price' | 'margin'>('price')
+  const [marginInput, setMarginInput] = useState<number>(20)
   
   const [comboboxOpen, setComboboxOpen] = useState(false)
   const [productName, setProductName] = useState("")
@@ -88,6 +89,27 @@ export default function RevenueCalculatorPage() {
 
   const logisticsPerUnit = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
   
+  // Sincroniza o preço caso o usuário esteja definindo a margem como input
+  useEffect(() => {
+    if (inputType === 'margin' && volume > 0) {
+      const targetMargin = marginInput / 100
+      
+      const totalCmv = cmv * volume
+      const logisticsCost = volume * logisticsPerUnit
+      const totalTaxCredit = taxCredit * volume
+      const otherCostsTotal = ads + otherCosts
+      const fixedCosts = totalCmv + logisticsCost - totalTaxCredit + otherCostsTotal
+      
+      const rateSum = commissionRate + freightRate + taxRate
+      const divisor = 1 - rateSum - targetMargin
+      
+      if (divisor > 0) {
+        const newGrossRev = fixedCosts / divisor
+        setPrice(newGrossRev / volume)
+      }
+    }
+  }, [inputType, marginInput, volume, cmv, logisticsPerUnit, taxCredit, ads, otherCosts, commissionRate, freightRate, taxRate])
+
   // Matemática do Simulador (Steady-state simplificado)
   const simulation = useMemo(() => {
     const grossRevenue = volume * price
@@ -143,34 +165,15 @@ export default function RevenueCalculatorPage() {
     return formatCurrency(val)
   }
   const handleMarketplaceChange = (newMkt: string) => {
-    if (isMaintainMargin && price > 0 && volume > 0) {
-      const { comm, fr } = getMarketplaceRates(newMkt)
-      const targetMargin = simulation.marginPct / 100
-      
-      const totalCmv = cmv * volume
-      const logisticsCost = volume * logisticsPerUnit
-      const totalTaxCredit = taxCredit * volume
-      const otherCostsTotal = ads + otherCosts
-      const fixedCosts = totalCmv + logisticsCost - totalTaxCredit + otherCostsTotal
-      
-      const rateSum = comm + fr + taxRate
-      const divisor = 1 - rateSum - targetMargin
-      
-      if (divisor > 0) {
-        const newGrossRev = fixedCosts / divisor
-        setPrice(newGrossRev / volume)
-      }
-    }
-    
     setMarketplace(newMkt as any)
   }
 
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-[#000000] relative overflow-hidden -mx-4 sm:-mx-6 md:-mx-8 -mt-4 sm:-mt-6 md:-mt-8 p-4 sm:p-6 md:p-8 font-sans text-slate-900 dark:text-[#ededed]">
-      {/* Vercel Ambient Glow */}
-      <div className="absolute top-0 right-1/4 w-[600px] h-[600px] bg-slate-200 dark:bg-white/5 rounded-full blur-[150px] pointer-events-none z-0" />
-      <div className="absolute top-1/4 left-0 w-[400px] h-[400px] bg-[#0070f3]/10 rounded-full blur-[120px] pointer-events-none z-0" />
+    <div className="min-h-[calc(100vh-64px)] bg-white dark:bg-[#000000] relative overflow-hidden -mx-4 sm:-mx-6 md:-mx-8 -mt-4 sm:-mt-6 md:-mt-8 p-4 sm:p-6 md:p-8 font-sans text-slate-900 dark:text-[#ededed]">
+      {/* Vercel Ambient Glow (Hidden in light mode for a clean white background) */}
+      <div className="absolute top-0 right-1/4 w-[600px] h-[600px] hidden dark:block dark:bg-white/5 rounded-full blur-[150px] pointer-events-none z-0" />
+      <div className="absolute top-1/4 left-0 w-[400px] h-[400px] hidden dark:block dark:bg-[#0070f3]/10 rounded-full blur-[120px] pointer-events-none z-0" />
 
       <div className="max-w-5xl mx-auto py-12 px-4 space-y-12 relative z-10 animate-in fade-in duration-700">
         
@@ -256,13 +259,30 @@ export default function RevenueCalculatorPage() {
               {/* Seção 2: Pricing e Volume */}
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label className="text-slate-500 dark:text-white/60">Preço de Venda</Label>
+                  <div className="flex justify-between items-center mb-2">
+                    <Label className="text-slate-500 dark:text-white/60">
+                      {inputType === 'price' ? 'Preço de Venda' : 'Margem Alvo (%)'}
+                    </Label>
+                    <button 
+                      onClick={() => setInputType(inputType === 'price' ? 'margin' : 'price')}
+                      className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 dark:text-white/30 hover:text-slate-500 dark:text-white/60 transition-colors flex items-center gap-1.5"
+                    >
+                      <div className={cn("w-1.5 h-1.5 rounded-full transition-colors", inputType === 'margin' ? "bg-[#0070f3]" : "bg-slate-300 dark:bg-white/20")} />
+                      {inputType === 'price' ? 'Definir por Margem' : 'Definir por Preço'}
+                    </button>
+                  </div>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40 text-sm">R$</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40 text-sm">
+                      {inputType === 'price' ? 'R$' : '%'}
+                    </span>
                     <Input 
                       type="number"
-                      value={price}
-                      onChange={(e) => setPrice(Number(e.target.value))}
+                      value={inputType === 'price' ? price : marginInput}
+                      onChange={(e) => {
+                        const val = Number(e.target.value)
+                        if (inputType === 'price') setPrice(val)
+                        else setMarginInput(val)
+                      }}
                       className="pl-8 bg-slate-100 dark:bg-[#050505] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 focus:border-slate-400 dark:focus:border-white/30 transition-colors font-mono text-slate-900 dark:text-[#ededed]" 
                     />
                   </div>
@@ -351,10 +371,10 @@ export default function RevenueCalculatorPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   
                   {/* Destaque Maior: Lucro Mensal */}
-                  <div className="sm:col-span-1 sm:row-span-2 bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl p-5 flex flex-col hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors relative overflow-hidden group">
+                  <div className="sm:col-span-1 sm:row-span-2 bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl p-4 flex flex-col hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors relative overflow-hidden group">
                     <div className="absolute bottom-0 right-0 w-32 h-32 bg-[#4ade80]/10 rounded-full blur-[40px] opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
                     
-                    <div className="mb-8 relative z-10">
+                    <div className="mb-4 relative z-10">
                       <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Lucro Total Estimado</p>
                       <p className={cn(
                         "font-mono text-[26px] font-bold tracking-tight mt-2 whitespace-nowrap",
@@ -380,26 +400,26 @@ export default function RevenueCalculatorPage() {
                     </div>
                   </div>
 
-                  <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl p-4 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
-                    <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-2">Comissão e Frete</p>
+                  <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl px-4 py-2 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
+                    <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Comissão e Frete</p>
                     <p className="font-mono text-xl font-medium text-[#f43f5e] tabular-nums">{formatCurrency(simulation.commissionCost + simulation.freightCost)}</p>
                     <p className="text-slate-400 dark:text-white/30 text-[9px] uppercase tracking-widest mt-1">Custo Total de Venda</p>
                   </div>
                   
-                  <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl p-4 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
-                    <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-2">Custo de Produto (CMV)</p>
+                  <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl px-4 py-2 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
+                    <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Custo de Produto (CMV)</p>
                     <p className="font-mono text-xl font-medium text-[#f43f5e] tabular-nums">{formatCurrency(simulation.totalCmv)}</p>
                     <p className="text-slate-400 dark:text-white/30 text-[9px] uppercase tracking-widest mt-1">Custo da Mercadoria</p>
                   </div>
                   
-                  <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl p-4 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
-                    <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-2">Outros Custos</p>
+                  <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl px-4 py-2 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
+                    <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Outros Custos</p>
                     <p className="font-mono text-xl font-medium text-[#f43f5e] tabular-nums">{formatCurrency(simulation.otherCostTotal + simulation.adsCost)}</p>
                     <p className="text-slate-400 dark:text-white/30 text-[9px] uppercase tracking-widest mt-1">ADS + Variados</p>
                   </div>
 
-                  <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl p-4 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
-                    <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-2">Logística e Impostos</p>
+                  <div className="bg-slate-100 dark:bg-[#050505] border border-slate-100 dark:border-white/5 rounded-xl px-4 py-2 hover:bg-slate-200/50 dark:hover:bg-white/[0.02] transition-colors">
+                    <p className="text-slate-500 dark:text-white/60 text-[11px] font-semibold mb-1">Logística e Impostos</p>
                     <p className="font-mono text-xl font-medium text-[#f43f5e] tabular-nums">{formatCurrency(simulation.logisticsCost + simulation.taxCost)}</p>
                     <p className="text-slate-400 dark:text-white/30 text-[9px] uppercase tracking-widest mt-1">Impostos: {formatCurrency(simulation.taxCost)}</p>
                   </div>
@@ -413,22 +433,7 @@ export default function RevenueCalculatorPage() {
                     <div className="flex items-center gap-3">
                       <button 
                         onClick={() => {
-                          setIsMaintainMargin(!isMaintainMargin)
-                          if (!isMaintainMargin) setIsCompareMode(false)
-                        }}
-                        className={cn(
-                          "text-[10px] uppercase tracking-wider font-semibold transition-colors flex items-center gap-1.5",
-                          isMaintainMargin ? "text-emerald-400" : "text-slate-400 dark:text-white/30 hover:text-slate-500 dark:text-white/60"
-                        )}
-                      >
-                        <div className={cn("w-1.5 h-1.5 rounded-full transition-colors", isMaintainMargin ? "bg-emerald-400" : "bg-slate-300 dark:bg-white/20")} />
-                        Manter Margem
-                      </button>
-                      <div className="w-px h-3 bg-white/10" />
-                      <button 
-                        onClick={() => {
                           setIsCompareMode(!isCompareMode)
-                          if (!isCompareMode) setIsMaintainMargin(false)
                         }}
                         className={cn(
                           "text-[10px] uppercase tracking-wider font-semibold transition-colors flex items-center gap-1.5",

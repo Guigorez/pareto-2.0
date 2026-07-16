@@ -5,6 +5,7 @@ import { useExportEtiquetas } from "@/hooks/use-etiquetas";
 import { useUserContext } from "@/context/UserContext";
 import { toast } from "sonner";
 import * as ExcelJS from "exceljs";
+import LisaLogPage from "./LisaLogPage";
 
 export default function EtiquetasPage() {
   const { activeCompany } = useUserContext();
@@ -13,6 +14,7 @@ export default function EtiquetasPage() {
   
   const [lastResult, setLastResult] = useState<{ totalUploaded: number; totalRecords: number; missingIds: string[]; duplicateIds: string[]; recycledIds: string[]; records: any[] } | null>(null);
   const [pillTab, setPillTab] = useState<"upload" | "divergence" | "gap">("upload");
+  const [mainTab, setMainTab] = useState<"validacao" | "logistica">("validacao");
   const [isDownloading, setIsDownloading] = useState(false);
 
   const { mutate: exportEtiquetas, isPending: isExporting } = useExportEtiquetas();
@@ -167,17 +169,33 @@ export default function EtiquetasPage() {
       {/* Abas Estáticas */}
       <div className="flex gap-6 border-b border-slate-200 dark:border-white/[0.08]">
         <button
-          className="pb-3 text-sm font-medium transition-colors border-b-2 border-slate-900 text-slate-900 dark:border-white dark:text-[#ededed]"
+          onClick={() => setMainTab("validacao")}
+          className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
+            mainTab === "validacao"
+              ? "border-slate-900 text-slate-900 dark:border-white dark:text-[#ededed]"
+              : "border-transparent text-slate-500 hover:text-slate-700 dark:text-white/40 dark:hover:text-[#ededed]"
+          }`}
         >
           Validação & Auditoria
+        </button>
+        <button
+          onClick={() => setMainTab("logistica")}
+          className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
+            mainTab === "logistica"
+              ? "border-slate-900 text-slate-900 dark:border-white dark:text-[#ededed]"
+              : "border-transparent text-slate-500 hover:text-slate-700 dark:text-white/40 dark:hover:text-[#ededed]"
+          }`}
+        >
+          Extrato LisaLog
         </button>
       </div>
 
       {/* Conteúdo */}
       <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
-        <div className="flex flex-col gap-6">
-          {/* Upload & Resultado Combinados */}
-          <div className="border border-slate-200 dark:border-white/[0.08] rounded-2xl bg-white dark:bg-[#0a0a0a] shadow-sm flex flex-col md:flex-row overflow-hidden">
+        {mainTab === "validacao" ? (
+          <div className="flex flex-col gap-6">
+            {/* Upload & Resultado Combinados */}
+            <div className="border border-slate-200 dark:border-white/[0.08] rounded-2xl bg-white dark:bg-[#0a0a0a] shadow-sm flex flex-col md:flex-row overflow-hidden">
              
              {/* Upload Area (Lateral) */}
              <div 
@@ -316,15 +334,16 @@ export default function EtiquetasPage() {
                         <table className="w-full text-sm text-left">
                            <thead className="bg-slate-50 dark:bg-[#050505] text-slate-500 dark:text-white/40 text-[10px] uppercase tracking-wider border-b border-slate-100 dark:border-transparent">
                               <tr>
-                                 <th className="px-4 py-2 font-medium dark:font-normal rounded-l-md w-1/3">Número</th>
-                                 <th className="px-4 py-2 font-medium dark:font-normal w-1/3">Origem</th>
-                                 <th className="px-4 py-2 font-medium dark:font-normal rounded-r-md w-1/3">Nome Cliente</th>
+                                 <th className="px-4 py-2 font-medium dark:font-normal rounded-l-md w-[10%] text-center">Número</th>
+                                 <th className="px-4 py-2 font-medium dark:font-normal w-[25%]">Origem</th>
+                                 <th className="px-4 py-2 font-medium dark:font-normal w-[15%]">Impresso</th>
+                                 <th className="px-4 py-2 font-medium dark:font-normal rounded-r-md w-[50%]">Nome Cliente</th>
                               </tr>
                            </thead>
                            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                               {lastResult.records.map((row, idx) => (
                                  <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-white/[0.02]">
-                                    <td className="px-4 py-3 text-slate-900 dark:text-[#ededed] font-medium text-xs truncate" title={row.Número}>
+                                    <td className="px-4 py-3 text-slate-900 dark:text-[#ededed] font-medium text-xs truncate text-center" title={row.Número}>
                                         {row.Número}
                                     </td>
                                     <td className="px-4 py-3 text-xs align-middle">
@@ -334,6 +353,13 @@ export default function EtiquetasPage() {
                                             'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-white/80'
                                         }`}>
                                             {row.Origem || "—"}
+                                        </span>
+                                    </td>
+                                    <td className="px-4 py-3 text-xs align-middle">
+                                        <span className={`px-2 py-0.5 rounded font-medium text-[10px] uppercase tracking-wider ${
+                                            row['has_etiquetas_log'] === 1 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-400' : 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-400'
+                                        }`}>
+                                            {row['has_etiquetas_log'] === 1 ? 'SIM' : 'NÃO'}
                                         </span>
                                     </td>
                                     <td className="px-4 py-3 text-slate-700 dark:text-white/90 text-xs max-w-[200px] truncate" title={row['Nome Cliente']}>
@@ -576,7 +602,12 @@ export default function EtiquetasPage() {
                </ul>
              </div>
           )}
-        </div>
+          </div>
+        ) : (
+          <div className="-mx-6 md:-mx-8 -mt-6">
+             <LisaLogPage />
+          </div>
+        )}
       </div>
     </div>
   );

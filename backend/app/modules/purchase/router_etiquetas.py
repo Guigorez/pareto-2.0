@@ -85,16 +85,12 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
         query = f"""
             SELECT 
                 LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))) as 'SEUPEDIDO',
-                p.PEDIDO as 'Número', 
+                LTRIM(RTRIM(CAST(p.PEDIDO as VARCHAR))) as 'Número', 
                 ISNULL(e.ORIGEM_NOME, CAST(p.ORIGEM as VARCHAR)) as 'Origem', 
                 p.DATA as 'Data', 
                 c.NOME as 'Nome Cliente',
                 p.POSICAO_API as 'Mktp Envio',
-                CASE WHEN EXISTS (
-                    SELECT 1 FROM PEDIDO_CLIENTE_LOG l WITH (NOLOCK)
-                    WHERE l.PEDIDO = p.PEDIDO
-                    AND l.OPERACAO LIKE '%Etiquetas%'
-                ) THEN 1 ELSE 0 END as 'has_etiquetas_log'
+                ISNULL(p.POSICAO_ETQ, 0) as 'has_etiquetas_log'
             FROM PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
             LEFT JOIN GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
             LEFT JOIN ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID

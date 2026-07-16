@@ -93,6 +93,7 @@ const baseNavGroups = [
       { label: "Viabilidade de Margem", href: "/vendas/viabilidade-margem", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
       { label: "Inventário", href: "/vendas/inventario", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
       { label: "Planejamento", href: "/vendas/planejamento", icon: Compass, permission: PERMISSIONS.PAGE_SALES_SOP },
+      { label: "Logística & Etiquetas", href: "/vendas/lisalog", icon: Package, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
     ],
   },
   {
@@ -108,7 +109,6 @@ const baseNavGroups = [
       { label: "Importação", href: "/compras", icon: Ship, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
       { label: "Pesquisa de importação", href: "/compras/pesquisa-importacao", icon: Search, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
       { label: "Fábricas e Fornecedores", href: "/compras/fabricas", icon: Factory, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
-      { label: "Exportar Etiquetas", href: "/compras/etiquetas", icon: Package, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
     ],
   },
   {
@@ -119,7 +119,6 @@ const baseNavGroups = [
       { label: "Reunião Mensal", href: "/financeiro/dre", icon: TrendingUp, permission: PERMISSIONS.PAGE_FINANCE_DRE },
       { label: "Dashboard DRE", href: "/reuniao", icon: Presentation, permission: PERMISSIONS.PAGE_FINANCE_MEETING },
       { label: "Marketplaces", href: "/financeiro/marketplaces", icon: Store, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
-      { label: "Logística", href: "/financeiro/logistica", icon: Warehouse, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
     ],
   },
   {
@@ -143,7 +142,7 @@ const BETA_ALLOWED_ROUTES = [
   "/financeiro/dre",
   "/financeiro/lancamentos",
   "/financeiro/marketplaces",
-  "/financeiro/logistica",
+  "/vendas/lisalog",
   "/reuniao",
   "/tarefas",
   "/configuracoes",
@@ -154,7 +153,6 @@ const BETA_ALLOWED_ROUTES = [
   "/compras",
   "/compras/pesquisa-importacao",
   "/compras/fabricas",
-  "/compras/etiquetas",
   "/vendas/planejamento"
 ];
 
@@ -195,7 +193,7 @@ export function MobileSidebar() {
     if (href === "/home") return pathname === "/" || pathname === "/home";
     
     if (href === "/vendas") {
-      const salesSiblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/produtos", "/vendas/inventario", "/vendas/planejamento", "/vendas/painel-produto"];
+      const salesSiblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/produtos", "/vendas/inventario", "/vendas/planejamento", "/vendas/painel-produto", "/vendas/lisalog"];
       return pathname === "/vendas" || (pathname.startsWith("/vendas") && !salesSiblings.some(s => pathname.startsWith(s)));
     }
     
@@ -210,7 +208,7 @@ export function MobileSidebar() {
     }
     
     if (href === "/financeiro") {
-      const financeSiblings = ["/financeiro/dre", "/financeiro/lancamentos", "/financeiro/marketplaces", "/financeiro/logistica"];
+      const financeSiblings = ["/financeiro/dre", "/financeiro/lancamentos", "/financeiro/marketplaces"];
       return pathname === "/financeiro" || (pathname.startsWith("/financeiro") && !financeSiblings.some(s => pathname.startsWith(s)));
     }
 
