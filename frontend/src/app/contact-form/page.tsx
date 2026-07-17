@@ -20,11 +20,7 @@ import {RadioList, RadioListItem} from '@astryxdesign/core/RadioList';
 import {TextArea} from '@astryxdesign/core/TextArea';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Banner} from '@astryxdesign/core/Banner';
-import {
-  RocketLaunchIcon,
-  AdjustmentsHorizontalIcon,
-  HandRaisedIcon,
-} from '@heroicons/react/24/outline';
+import { Rocket, SlidersHorizontal, Hand } from "lucide-react";
 
 const CAMPAIGN_GOALS = [
   'Brand Awareness',
@@ -57,17 +53,17 @@ const BUDGET_OPTIONS = [
 
 const WHY_US = [
   {
-    icon: RocketLaunchIcon,
+    icon: Rocket,
     title: 'We move fast for you',
     description: 'We cut through the noise and get straight to the work.',
   },
   {
-    icon: AdjustmentsHorizontalIcon,
+    icon: SlidersHorizontal,
     title: 'We build around you',
     description: "We tailor everything to what you're trying to achieve.",
   },
   {
-    icon: HandRaisedIcon,
+    icon: Hand,
     title: 'We show up for you',
     description: 'A dedicated team that knows your brand and wants to win.',
   },

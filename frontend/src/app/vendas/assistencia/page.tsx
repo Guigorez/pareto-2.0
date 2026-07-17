@@ -71,10 +71,7 @@ export default function AssistenciaPage() {
 
   return (
     <div className="flex h-screen flex-col bg-slate-50 dark:bg-slate-950">
-      <SecondaryHeader 
-        title="Assistência Técnica" 
-        description="Rastreamento de peças de reposição e RMA"
-      />
+      <SecondaryHeader />
       
       <div className="p-6">
         <div className="mb-6 flex items-center justify-between">

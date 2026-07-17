@@ -53,7 +53,7 @@ export default function EtiquetasPage() {
     if (!lastResult?.records?.length) return;
     setIsDownloading(true);
     try {
-      const recordsByBloco = lastResult.records.reduce((acc, r) => {
+      const recordsByBloco = lastResult.records.reduce((acc: Record<string, any[]>, r) => {
           const bloco = (r.Bloco || 'Sem NF').toUpperCase();
           if (!acc[bloco]) acc[bloco] = [];
           acc[bloco].push(r);

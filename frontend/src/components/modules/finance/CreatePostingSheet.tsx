@@ -574,7 +574,7 @@ export function CreatePostingSheet({
                                             render={({ field, fieldState }) => (
                                                 <TextInput
                                                     label="Vencimento"
-                                                    type="date"
+                                                    type={"date" as any}
                                                     value={field.value}
                                                     onChange={field.onChange}
                                                     status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
@@ -740,7 +740,7 @@ export function CreatePostingSheet({
                                                 render={({ field, fieldState }) => (
                                                     <TextInput
                                                         label="Competência (mês/ano)"
-                                                        type="month"
+                                                        type={"month" as any}
                                                         value={field.value || ''}
                                                         onChange={field.onChange}
                                                         status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
