@@ -2,7 +2,7 @@
 
 import { useSalesDashboard } from "@/hooks/use-sales"
 import { useAdsDashboard } from "@/hooks/use-ads"
-import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon } from "lucide-react"
+import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, Eye, EyeOff } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useState, useMemo } from "react"
 import { formatCurrency, formatCurrencyWithCents, formatNumber, cn } from "@/lib/utils"
@@ -29,7 +29,9 @@ export default function SalesPage() {
     const [customRange, setCustomRange] = useState<DateRange | undefined>(undefined)
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
     const [viewLocation, setViewLocation] = useState<'cidades' | 'estados'>('cidades')
-    const [viewChannel, setViewChannel] = useState<'faturamento' | 'pedidos'>('faturamento')
+    const [viewChannel, setViewChannel] = useState<'faturamento' | 'pedidos' | 'margem'>('faturamento')
+    const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>({ key: 'total_revenue', direction: 'desc' })
+    const [showMiddleSection, setShowMiddleSection] = useState(true)
 
     // Determine the date range based on the local filter
     const { startDate, endDate } = useMemo(() => {
@@ -205,7 +207,10 @@ export default function SalesPage() {
         if (viewChannel === 'pedidos') {
             return [...data.channel_performance].sort((a: any, b: any) => b.volume - a.volume)
         }
-        return data.channel_performance
+        if (viewChannel === 'margem') {
+            return [...data.channel_performance].sort((a: any, b: any) => (b.margin_percent || 0) - (a.margin_percent || 0))
+        }
+        return [...data.channel_performance].sort((a: any, b: any) => b.revenue - a.revenue)
     }, [data?.channel_performance, viewChannel])
 
     if (isLoading) {
@@ -231,7 +236,42 @@ export default function SalesPage() {
     }
 
     const { kpis, top_products, channel_performance, kpi_series, city_performance } = data;
-    const topByRevenue = [...(top_products || [])].sort((a: any, b: any) => b.total_revenue - a.total_revenue)
+    const topByRevenue = [...(top_products || [])].sort((a: any, b: any) => {
+        if (!sortConfig) return b.total_revenue - a.total_revenue;
+        
+        let aValue = a[sortConfig.key];
+        let bValue = b[sortConfig.key];
+        
+        if (sortConfig.key === 'items') {
+            aValue = a.items_sold || a.orders_count;
+            bValue = b.items_sold || b.orders_count;
+        }
+        
+        if (aValue < bValue) {
+            return sortConfig.direction === 'asc' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+            return sortConfig.direction === 'asc' ? 1 : -1;
+        }
+        return 0;
+    })
+    
+    const handleSort = (key: string) => {
+        let direction: 'asc' | 'desc' = 'asc';
+        if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+            direction = 'desc';
+        }
+        setSortConfig({ key, direction });
+    };
+
+    const getSortIcon = (key: string) => {
+        if (!sortConfig || sortConfig.key !== key) {
+            return <ArrowUpDown className="ml-1 h-3 w-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />;
+        }
+        return sortConfig.direction === 'asc' ? 
+            <ArrowUp className="ml-1 h-3 w-3 text-slate-800 dark:text-[#ededed]" /> : 
+            <ArrowDown className="ml-1 h-3 w-3 text-slate-800 dark:text-[#ededed]" />;
+    };
 
     const revenueSeries = (kpi_series?.total_revenue || []).map((point: any) => {
         const d = new Date(point.date)
@@ -311,7 +351,21 @@ export default function SalesPage() {
                 </div>
             </div>
 
+            <div className="flex justify-end px-1 md:px-2">
+                <button 
+                    onClick={() => setShowMiddleSection(!showMiddleSection)}
+                    className="flex items-center gap-1 text-[10px] uppercase font-mono text-slate-400 hover:text-slate-600 dark:hover:text-white/70 transition-colors"
+                >
+                    {showMiddleSection ? (
+                        <><EyeOff className="w-3 h-3" /> Ocultar Gráficos</>
+                    ) : (
+                        <><Eye className="w-3 h-3" /> Mostrar Gráficos</>
+                    )}
+                </button>
+            </div>
+
             {/* 3. Middle Section: Chart + (Channels & Cities) */}
+            {showMiddleSection && (
             <div className="grid grid-cols-5 lg:grid-cols-3 border border-slate-200 dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#0a0a0a] shadow-sm overflow-hidden min-w-0 w-full">
                 
                 {/* Chart (2/3 width) */}
@@ -375,13 +429,21 @@ export default function SalesPage() {
                                 >
                                     Pedidos
                                 </button>
+                                <button 
+                                    onClick={() => setViewChannel('margem')}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'margem' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                >
+                                    Margem
+                                </button>
                             </div>
                         </div>
                         <div className="space-y-1 md:space-y-3">
                             {sortedChannels.slice(0, 3).map((c: any) => {
                                 const share = viewChannel === 'faturamento' 
                                     ? ((c.revenue / (kpis?.total_revenue || 1)) * 100).toFixed(1)
-                                    : ((c.volume / (kpis?.total_orders || 1)) * 100).toFixed(1)
+                                    : viewChannel === 'pedidos'
+                                        ? ((c.volume / (kpis?.total_orders || 1)) * 100).toFixed(1)
+                                        : (c.margin_percent || 0).toFixed(1)
                                 return (
                                     <div key={c.channel_name} className="flex items-center justify-between gap-1 md:gap-0">
                                         <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 dark:text-white/90 uppercase truncate flex-1 min-w-0">{c.channel_name}</span>
@@ -433,6 +495,7 @@ export default function SalesPage() {
                     </div>
                 </div>
             </div>
+            )}
 
             {/* 4. The Wide Table (Bottom) */}
             <div className="border border-slate-200 dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#0a0a0a] shadow-sm overflow-hidden min-w-0 w-full">
@@ -459,12 +522,36 @@ export default function SalesPage() {
                         <thead>
                             <tr className="border-b border-slate-200 dark:border-white/[0.08] text-[8px] md:text-[10px] text-slate-500 dark:text-white/50 bg-slate-50 dark:bg-[#050505] uppercase font-mono tracking-tighter md:tracking-widest">
                                 <th className="hidden md:table-cell px-6 py-3 font-normal w-10">#</th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal">Produto</th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Faturam.</th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Itens</th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Acos</th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Tacos</th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal text-right">Margem</th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group" onClick={() => handleSort('product_name')}>
+                                    <div className="flex items-center">
+                                        Produto {getSortIcon('product_name')}
+                                    </div>
+                                </th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('total_revenue')}>
+                                    <div className="flex items-center justify-end">
+                                        Faturam. {getSortIcon('total_revenue')}
+                                    </div>
+                                </th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('items')}>
+                                    <div className="flex items-center justify-end">
+                                        Itens {getSortIcon('items')}
+                                    </div>
+                                </th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('acos')}>
+                                    <div className="flex items-center justify-end">
+                                        Acos {getSortIcon('acos')}
+                                    </div>
+                                </th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('tacos')}>
+                                    <div className="flex items-center justify-end">
+                                        Tacos {getSortIcon('tacos')}
+                                    </div>
+                                </th>
+                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('margin_percent')}>
+                                    <div className="flex items-center justify-end">
+                                        Margem {getSortIcon('margin_percent')}
+                                    </div>
+                                </th>
                             </tr>
                         </thead>
                         <tbody>

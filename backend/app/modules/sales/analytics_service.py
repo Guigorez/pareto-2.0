@@ -213,14 +213,14 @@ class AnalyticsService:
         company_id: int,
         top_n: int = 10,
         exclude_air_fryer: bool = False,
-    ) -> Tuple[List[ProductPerformance], float, float]:
+    ) -> Tuple[List[ProductPerformance], float, float, dict]:
 
         """
         Calcula os Top N produtos (Curva A/Pareto) baseando-se nos dados sincronizados (Sale.items).
         Agrega vendas por nome de produto e ordena por receita.
         Aplica deduções financeiras globais (impostos, taxas, marketing, fixos) para Margem Real.
         """
-        cache_key = f"top_products_{company_id}_{start_date}_{end_date}_{top_n}"
+        cache_key = f"top_products_v3_{company_id}_{start_date}_{end_date}_{top_n}_{exclude_air_fryer}"
 
         cached_data = AnalyticsService._get_cached(cache_key)
         if cached_data is not None:
@@ -318,9 +318,12 @@ class AnalyticsService:
         sale_items_map = AnalyticsService._get_sale_items_map(session, sale_ids, company_id)
 
         # 2. Aggregate Data
-        product_stats: Dict[str, Dict[str, Any]] = defaultdict(
-            lambda: {"name": "", "revenue": 0.0, "cost": 0.0, "quantity": 0, "orders": set(), "tax_credit": 0.0}
-        )
+        # Accumulators
+        product_stats = defaultdict(lambda: {
+            "name": "", "revenue": 0.0, "cost": 0.0, "quantity": 0, "orders": set(), "deductions": 0.0, "tax_credit": 0.0
+        })
+        
+        channel_totals = defaultdict(lambda: {"revenue": 0.0, "cost": 0.0, "deductions": 0.0, "tax_credit": 0.0, "ads_total": 0.0})
 
         for sale in sales:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
@@ -406,8 +409,6 @@ class AnalyticsService:
 
                 tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
                 
-                # Removed logistics_unit local variable to use dict get directly to ensure default is consistent
-
                 # Logistics cost: (fixed_per_order * proportional_revenue) + (fixed_per_item * quantity)
                 order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
                 item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
@@ -417,6 +418,8 @@ class AnalyticsService:
                                   item_freight + \
                                   (total * tax_rate) + \
                                   logistics_cost
+                
+                credit_unit = tax_credits.get(code, 0.0) if code else 0.0
 
                 stats = product_stats[key]
                 if not stats["name"]:
@@ -430,11 +433,16 @@ class AnalyticsService:
                 stats["cost"] = float(stats["cost"]) + total_cost
                 stats["deductions"] = float(stats.get("deductions", 0.0)) + item_deductions
                 
-                credit_unit = tax_credits.get(code, 0.0) if code else 0.0
                 stats["tax_credit"] = float(stats.get("tax_credit", 0.0)) + (credit_unit * qty)
                 
                 stats["quantity"] = int(stats["quantity"]) + int(qty)
                 stats["orders"].add(sale.id)
+
+                ch_name_clean = channel_name.replace(" ANIMO SHOP", "").strip()
+                channel_totals[ch_name_clean]["revenue"] += total
+                channel_totals[ch_name_clean]["cost"] += total_cost
+                channel_totals[ch_name_clean]["deductions"] += item_deductions
+                channel_totals[ch_name_clean]["tax_credit"] += (credit_unit * qty)
 
         # Pre-calculate active group members per channel to distribute ads fairly
         group_channel_active_members = defaultdict(lambda: defaultdict(int))
@@ -488,16 +496,6 @@ class AnalyticsService:
             # For product ranking, ACOS uses the same product-level revenue base available in the period.
             acos = (ads_total / revenue * 100) if revenue > 0 else 0.0
             
-            if margin_pct < 0 and revenue > 0:
-                print(f"[DEBUG MARGIN] SKU: {key} | Name: {name}")
-                print(f"  Revenue: {revenue:.2f}")
-                print(f"  Cost (CMV): {cost:.2f}")
-                print(f"  Deductions (TAX/COMM/FR/LOG): {deductions:.2f}")
-                print(f"  Ads Total: {ads_total:.2f}")
-                print(f"  Tax Credit: {tax_credit_total:.2f}")
-                print(f"  Real Profit: {real_profit:.2f}")
-                print(f"  Margin %: {margin_pct:.1f}%")
-
             results.append(
                 {
                     "product_sku": key,
@@ -517,33 +515,15 @@ class AnalyticsService:
         # Sort by Revenue Descending
         results.sort(key=lambda x: x["total_revenue"], reverse=True)
 
-        # 4. Global Totals (Calculated from items JSON)
-        total_revenue_accum = sum(p["total_revenue"] for p in results)
-        
-        # Calculate total cost of all products (CMV + Deductions + Ads)
-        # Global totals must include ALL ads spent in the period (even if no sales occurred)
-        global_ads_spent = sum(ads_lookup.values())
-        total_cost_accum = sum(
-            p["_cost"] + p["_deductions"]
-            for p in results
-        ) + global_ads_spent
+        for (mat_id, ch_name), spent in ads_lookup.items():
+            ch_name_clean = ch_name.replace(" ANIMO SHOP", "").strip()
+            channel_totals[ch_name_clean]["ads_total"] += spent
 
-        # 5. Return Top N and Totals
-        final_result = [
-            ProductPerformance(
-                **{
-                    **p,
-                    "margin_percent": p.get("margin_percent", 0.0),
-                    "acos": p.get("acos", 0.0),
-                    "tacos": p.get("tacos", 0.0),
-                }
-            )
-            for p in results[:top_n]
-        ]
-        
-        return_data = (final_result, float(total_revenue_accum), float(total_cost_accum))
-        AnalyticsService._set_cached(cache_key, return_data)
-        return return_data
+        total_revenue_overall = sum(r["total_revenue"] for r in results)
+        total_cost_overall = sum(r["_cost"] + r["_deductions"] for r in results) + sum(ads_lookup.values())
+
+        AnalyticsService._set_cached(cache_key, (results[:top_n], float(total_revenue_overall), float(total_cost_overall), dict(channel_totals)))
+        return [ProductPerformance(**p) for p in results[:top_n]], float(total_revenue_overall), float(total_cost_overall), dict(channel_totals)
 
 
     @staticmethod

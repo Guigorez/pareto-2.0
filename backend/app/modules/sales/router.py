@@ -217,7 +217,7 @@ def get_sales_dashboard(
         )
         
         # 3. Top Products and Totals (no limit filter)
-        top_products_data, total_rev_items, total_cost_items = AnalyticsService.get_top_products_v2(
+        top_products_data, total_rev_items, total_cost_items, channel_totals = AnalyticsService.get_top_products_v2(
             session=session,
             start_date=start_date,
             end_date=end_date,
@@ -236,6 +236,7 @@ def get_sales_dashboard(
             total_revenue_override=total_rev_items,
             total_cost_override=total_cost_items,
             inventory_costs=inv_costs,
+            channel_totals_override=channel_totals,
         )
         return result
     except Exception as e:
@@ -352,7 +353,7 @@ def get_analytics_top_products(
             end_date = end
 
     company_id = request.state.company["id"]
-    products, _, _ = AnalyticsService.get_top_products_v2(session, start_date, end_date, company_id, top_n)
+    products, _, _, _ = AnalyticsService.get_top_products_v2(session, start_date, end_date, company_id, top_n)
     return products
 
 

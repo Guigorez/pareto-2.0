@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "@astryxdesign/core/astryx.css";
 import QueryProvider from "@/providers/QueryProvider";
 import { SidebarProvider } from "@/providers/SidebarProvider";
 import { ThemeProvider } from "@/components/theme-provider";

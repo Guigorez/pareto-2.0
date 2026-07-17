@@ -53,6 +53,9 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover";
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Stack } from '@astryxdesign/core/Layout';
+import { Grid } from '@astryxdesign/core/Grid';
 
 interface CreatePostingSheetProps {
     open: boolean;
@@ -329,8 +332,8 @@ export function CreatePostingSheet({
         }
     };
 
-    const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>, onChange: (value: string) => void) => {
-        let value = e.target.value.replace(/\D/g, "");
+    const handleAmountChange = (val: string, onChange: (value: string) => void) => {
+        let value = val.replace(/\D/g, "");
         if (!value) return onChange("");
         value = (parseInt(value) / 100).toFixed(2) + "";
         value = value.replace(".", ",");
@@ -471,12 +474,10 @@ export function CreatePostingSheet({
                         <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">
                             {isEditMode 
                                 ? "Atualize os detalhes do lançamento financeiro abaixo." 
-                                : "Cadastre e revise os detalhes do lançamento antes de confirmar na sua base."}
+                                : ""}
                         </p>
                     </div>
                 </DialogHeader>
-
-                {!isEditMode && step < 3 && renderStepper()}
 
                 <div className="overflow-y-auto max-h-[70vh] no-scrollbar">
                     {(step === 1 || isEditMode) && (
@@ -527,58 +528,60 @@ export function CreatePostingSheet({
                                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Descrição</h3>
                                 </div>
                                 <div className="p-5 space-y-4">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                        <div>
-                                            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Título</label>
-                                            <input
-                                                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white focus:border-gray-900 dark:focus:border-gray-500 focus:ring-0 text-sm py-2.5 px-3"
-                                                placeholder="Ex: Conta de Luz"
-                                                {...form.register("title")}
-                                            />
-                                            {form.formState.errors.title && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.title.message}</p>}
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Favorecido / Remetente</label>
-                                            <input
-                                                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white focus:border-gray-900 dark:focus:border-gray-500 focus:ring-0 text-sm py-2.5 px-3"
-                                                placeholder="Nome do fornecedor ou cliente"
-                                                {...form.register("beneficiary")}
-                                            />
-                                            {form.formState.errors.beneficiary && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.beneficiary.message}</p>}
-                                        </div>
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                        <div>
-                                            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Valor</label>
-                                            <div className="relative">
-                                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                    <span className="text-gray-400 text-sm font-semibold">R$</span>
-                                                </div>
-                                                <Controller
-                                                    name="amount"
-                                                    control={form.control}
-                                                    render={({ field }) => (
-                                                        <input
-                                                            className="w-full rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white focus:border-gray-900 dark:focus:border-gray-500 focus:ring-0 text-sm py-2.5 pl-10 pr-3 font-semibold"
-                                                            placeholder="0,00"
-                                                            value={field.value}
-                                                            onChange={(e) => handleAmountChange(e, field.onChange)}
-                                                        />
-                                                    )}
+                                    <Grid columns={{ minWidth: 260 }} gap={5}>
+                                        <Controller
+                                            name="title"
+                                            control={form.control}
+                                            render={({ field, fieldState }) => (
+                                                <TextInput
+                                                    label="Título"
+                                                    placeholder="Ex: Conta de Luz"
+                                                    value={field.value}
+                                                    onChange={field.onChange}
+                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
                                                 />
-                                            </div>
-                                            {form.formState.errors.amount && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.amount.message}</p>}
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Vencimento</label>
-                                            <input
-                                                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white focus:border-gray-900 dark:focus:border-gray-500 focus:ring-0 text-sm py-2.5 px-3"
-                                                type="date"
-                                                {...form.register("due_date")}
-                                            />
-                                            {form.formState.errors.due_date && <p className="text-[10px] text-red-500 mt-1">{form.formState.errors.due_date.message}</p>}
-                                        </div>
-                                    </div>
+                                            )}
+                                        />
+                                        <Controller
+                                            name="beneficiary"
+                                            control={form.control}
+                                            render={({ field, fieldState }) => (
+                                                <TextInput
+                                                    label="Favorecido / Remetente"
+                                                    placeholder="Nome do fornecedor ou cliente"
+                                                    value={field.value}
+                                                    onChange={field.onChange}
+                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
+                                                />
+                                            )}
+                                        />
+                                        <Controller
+                                            name="amount"
+                                            control={form.control}
+                                            render={({ field, fieldState }) => (
+                                                <TextInput
+                                                    label="Valor"
+                                                    placeholder="0,00"
+                                                    value={field.value}
+                                                    onChange={(val) => handleAmountChange(val, field.onChange)}
+                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
+                                                />
+                                            )}
+                                        />
+                                        <Controller
+                                            name="due_date"
+                                            control={form.control}
+                                            render={({ field, fieldState }) => (
+                                                <TextInput
+                                                    label="Vencimento"
+                                                    type="date"
+                                                    value={field.value}
+                                                    onChange={field.onChange}
+                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
+                                                />
+                                            )}
+                                        />
+                                    </Grid>
                                 </div>
                             </div>
 
@@ -730,12 +733,21 @@ export function CreatePostingSheet({
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Competência (mês/ano)</label>
-                                        <input
-                                            className="w-full md:w-1/2 rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white focus:border-gray-900 dark:focus:border-gray-500 focus:ring-0 text-sm py-2.5 px-3"
-                                            type="month"
-                                            {...form.register("competence_date")}
-                                        />
+                                        <div className="w-full md:w-1/2">
+                                            <Controller
+                                                name="competence_date"
+                                                control={form.control}
+                                                render={({ field, fieldState }) => (
+                                                    <TextInput
+                                                        label="Competência (mês/ano)"
+                                                        type="month"
+                                                        value={field.value || ''}
+                                                        onChange={field.onChange}
+                                                        status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
+                                                    />
+                                                )}
+                                            />
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -747,15 +759,19 @@ export function CreatePostingSheet({
                                 </div>
                                 <div className="p-5 space-y-4">
                                     <div>
-                                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Código de Barras, PIX ou Conta</label>
-                                        <div className="relative">
-                                            <input
-                                                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white focus:border-gray-900 dark:focus:border-gray-500 focus:ring-0 text-sm py-2.5 px-3 pr-10 font-mono"
-                                                placeholder="Opcional"
-                                                {...form.register("barcode")}
-                                            />
-                                            <span className="absolute inset-y-0 right-3 flex items-center text-gray-300 pointer-events-none"><QrCode size={16} /></span>
-                                        </div>
+                                        <Controller
+                                            name="barcode"
+                                            control={form.control}
+                                            render={({ field, fieldState }) => (
+                                                <TextInput
+                                                    label="Código de Barras, PIX ou Conta"
+                                                    placeholder="Opcional"
+                                                    value={field.value || ''}
+                                                    onChange={field.onChange}
+                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
+                                                />
+                                            )}
+                                        />
                                     </div>
 
                                     {!showAdditionalFees ? (
@@ -767,48 +783,34 @@ export function CreatePostingSheet({
                                             <Plus size={14} /> Adicionar Multa e Juros
                                         </button>
                                     ) : (
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                            <div>
-                                                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Multa</label>
-                                                <div className="relative">
-                                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                        <span className="text-gray-400 text-sm">R$</span>
-                                                    </div>
-                                                    <Controller
-                                                        name="fines"
-                                                        control={form.control}
-                                                        render={({ field }) => (
-                                                            <input
-                                                                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white focus:border-gray-900 dark:focus:border-gray-500 focus:ring-0 text-sm py-2.5 pl-10 pr-3"
-                                                                placeholder="0,00"
-                                                                value={field.value}
-                                                                onChange={(e) => handleAmountChange(e, field.onChange)}
-                                                            />
-                                                        )}
+                                        <Grid columns={{ minWidth: 260 }} gap={5}>
+                                            <Controller
+                                                name="fines"
+                                                control={form.control}
+                                                render={({ field, fieldState }) => (
+                                                    <TextInput
+                                                        label="Multa"
+                                                        placeholder="0,00"
+                                                        value={field.value || ''}
+                                                        onChange={(val) => handleAmountChange(val, field.onChange)}
+                                                        status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
                                                     />
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Juros</label>
-                                                <div className="relative">
-                                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                        <span className="text-gray-400 text-sm">R$</span>
-                                                    </div>
-                                                    <Controller
-                                                        name="interest"
-                                                        control={form.control}
-                                                        render={({ field }) => (
-                                                            <input
-                                                                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white focus:border-gray-900 dark:focus:border-gray-500 focus:ring-0 text-sm py-2.5 pl-10 pr-3"
-                                                                placeholder="0,00"
-                                                                value={field.value}
-                                                                onChange={(e) => handleAmountChange(e, field.onChange)}
-                                                            />
-                                                        )}
+                                                )}
+                                            />
+                                            <Controller
+                                                name="interest"
+                                                control={form.control}
+                                                render={({ field, fieldState }) => (
+                                                    <TextInput
+                                                        label="Juros"
+                                                        placeholder="0,00"
+                                                        value={field.value || ''}
+                                                        onChange={(val) => handleAmountChange(val, field.onChange)}
+                                                        status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
                                                     />
-                                                </div>
-                                            </div>
-                                        </div>
+                                                )}
+                                            />
+                                        </Grid>
                                     )}
                                 </div>
                             </div>

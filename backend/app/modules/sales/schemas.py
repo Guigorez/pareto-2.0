@@ -105,6 +105,8 @@ class ChannelPerformance(BaseModel):
     share_percent: float
     acos: float = 0.0
     tacos: float = 0.0
+    margin_percent: float = 0.0
+    margin_amount: float = 0.0
 
 
 class ProductTrendItem(BaseModel):

@@ -90,10 +90,13 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
                 p.DATA as 'Data', 
                 c.NOME as 'Nome Cliente',
                 p.POSICAO_API as 'Mktp Envio',
-                ISNULL(p.POSICAO_ETQ, 0) as 'has_etiquetas_log'
+                ISNULL(p.POSICAO_ETQ, 0) as 'has_etiquetas_log',
+                nf.NF_DT_EMISSAO,
+                nf.LOGISTICA
             FROM PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
             LEFT JOIN GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
             LEFT JOIN ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
+            LEFT JOIN NOTA_FISCAL nf WITH (NOLOCK) ON p.NF_ID = nf.NF_ID
             WHERE LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))) IN ({format_strings})
                OR LTRIM(RTRIM(CAST(p.INTEGRACAO as NVARCHAR(100)))) IN ({format_strings})
         """
@@ -111,6 +114,21 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
         
         if str(new_row.get('Mktp Envio', '')).strip().upper() == 'CANCELADO':
             continue
+            
+        # Pular se logistica não estiver com checkmark positivo (201)
+        logistica_val = new_row.get('LOGISTICA')
+        if logistica_val != 201:
+            continue
+            
+        emissao = new_row.get('NF_DT_EMISSAO')
+        bloco = "Sem NF"
+        if pd.notnull(emissao):
+            if emissao.hour < 13:
+                bloco = "Manhã"
+            else:
+                bloco = "Tarde"
+        new_row.pop('NF_DT_EMISSAO', None)
+        new_row['Bloco'] = bloco
             
         found_ids.add(new_row.get('SEUPEDIDO', ''))
         # Mantendo SEUPEDIDO no json (ignorando-o no export do Excel no front)

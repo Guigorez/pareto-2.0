@@ -160,6 +160,7 @@ from app.modules.tasks.router import router as tasks_router
 
 from app.modules.cron.router import router as cron_router
 from app.modules.mercado_livre.router import router as mercado_livre_router
+from app.modules.rma.router import router as rma_router
 
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
 app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])
@@ -174,6 +175,7 @@ app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/ope
 app.include_router(factory_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchase Factories"])
 app.include_router(etiquetas_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchase Etiquetas"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
+app.include_router(rma_router, prefix=f"{settings.API_V1_STR}/rma", tags=["RMA / Assistência Técnica"])
 from app.modules.auth.router_companies import router as auth_companies_router
 from app.modules.auth.router_members import router as members_router
 from app.modules.auth.router_teams import router as teams_router

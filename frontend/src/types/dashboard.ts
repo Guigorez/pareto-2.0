@@ -96,6 +96,8 @@ export interface ChannelPerformance {
     share_percent: number
     acos: number
     tacos: number
+    margin_percent: number
+    margin_amount: number
 }
 
 export interface Sale {

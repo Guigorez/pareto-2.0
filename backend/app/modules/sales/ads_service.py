@@ -173,6 +173,8 @@ class AdsService:
                     existing.revenue = entry.revenue
                 if entry.items_sold is not None:
                     existing.items_sold = entry.items_sold
+                if entry.add_to_cart is not None:
+                    existing.add_to_cart = entry.add_to_cart
                 session.add(existing)
                 results.append(existing)
             else:
@@ -190,6 +192,7 @@ class AdsService:
                     clicks=entry.clicks if entry.clicks is not None else 0,
                     revenue=entry.revenue if entry.revenue is not None else 0.0,
                     items_sold=entry.items_sold if entry.items_sold is not None else 0,
+                    add_to_cart=entry.add_to_cart if entry.add_to_cart is not None else 0,
                     marketplace=marketplace,
                     ads_category=entry.ads_category
                 )
@@ -878,8 +881,9 @@ class AdsService:
             total_clicks = 0
             total_revenue_funnel = 0.0
             total_items_sold = 0
+            weekly_add_to_cart = 0
 
-            merged_days = defaultdict(lambda: {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0})
+            merged_days = defaultdict(lambda: {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0, "add_to_cart": 0})
             for r in day_records:
                 d_key = r.spend_date
                 merged_days[d_key]["budget"] += r.budget
@@ -890,10 +894,11 @@ class AdsService:
                 merged_days[d_key]["clicks"] += r.clicks
                 merged_days[d_key]["revenue"] += r.revenue
                 merged_days[d_key]["items_sold"] += r.items_sold
+                merged_days[d_key]["add_to_cart"] += (r.add_to_cart or 0)
 
             for i in range(7):
                 d = week_start + timedelta(days=i)
-                m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0})
+                m = merged_days.get(d, {"budget": 0.0, "spent": 0.0, "orders_with_ads": 0, "total_orders": 0, "impressions": 0, "clicks": 0, "revenue": 0.0, "items_sold": 0, "add_to_cart": 0})
                 real_total = sum(real_sales_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
                 day_revenue = sum(revenue_map[(sku_member, row_marketplace)][d] for sku_member in member_skus)
                 day_ads_revenue = AdsService._estimate_ads_revenue(
@@ -914,6 +919,7 @@ class AdsService:
                     clicks=m["clicks"],
                     revenue=m["revenue"],
                     items_sold=m["items_sold"],
+                    add_to_cart=m["add_to_cart"],
                     acos=round(day_acos, 1) if day_acos is not None else None,
                     tacos=round(day_tacos, 1) if day_tacos is not None else None,
                 )
@@ -928,6 +934,7 @@ class AdsService:
                 total_clicks += grid_day.clicks
                 total_revenue_funnel += grid_day.revenue
                 total_items_sold += grid_day.items_sold
+                weekly_add_to_cart += grid_day.add_to_cart
 
             weekly_acos = (total_spent / total_ads_revenue * 100) if total_ads_revenue > 0 else None
             weekly_tacos = (total_spent / total_revenue * 100) if total_revenue > 0 else None
@@ -973,6 +980,7 @@ class AdsService:
                 weekly_clicks=total_clicks,
                 weekly_revenue=round(total_revenue_funnel, 2),
                 weekly_items_sold=total_items_sold,
+                weekly_add_to_cart=weekly_add_to_cart,
                 weekly_acos=round(weekly_acos, 1) if weekly_acos is not None else None,
                 weekly_tacos=round(weekly_tacos, 1) if weekly_tacos is not None else None,
                 weekly_target_margin=round(weekly_target_margin, 1) if weekly_target_margin is not None else None,

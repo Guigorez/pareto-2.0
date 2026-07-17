@@ -229,9 +229,12 @@ class AdsUploadService:
             # Since the name can vary, we search for keys containing "carrinho" or "cart"
             add_to_cart_str = "0"
             for k, v in data.items():
-                if "carrinho" in k.lower() or "cart" in k.lower():
+                lk = k.lower()
+                if ("carrinho" in lk or "cart" in lk) and not any(x in lk for x in ["taxa", "custo", "rate", "cost"]):
                     add_to_cart_str = str(v)
-                    break
+                    # if we find the 'direct'/'direto' one, we prefer it and can break
+                    if "direto" in lk or "direct" in lk:
+                        break
             
             def safe_float(val: Any) -> float:
                 if not val or val == "-": return 0.0

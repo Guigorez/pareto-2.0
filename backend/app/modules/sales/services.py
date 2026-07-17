@@ -87,6 +87,7 @@ class SalesAnalyticsService:
         total_revenue_override: Optional[float] = None,
         total_cost_override: Optional[float] = None,
         inventory_costs: Optional[Dict[str, float]] = None,
+        channel_totals_override: Optional[Dict[str, dict]] = None,
     ) -> DashboardResponse:
         """
         Recebe lista de vendas (para KPIs e Gráficos) e lista de Top Produtos (já agregada).
@@ -119,31 +120,27 @@ class SalesAnalyticsService:
         # 2. Calcular KPIs Gerais
         total_revenue = total_revenue_override if total_revenue_override is not None else sum(sale.total_value for sale in sales_data)
         
+        from app.modules.sales.analytics_service import AnalyticsService
+        computed_costs = {}
+        for sale in sales_data:
+            sale_cost = getattr(sale, "total_cost", 0.0) or 0.0
+            if sale_cost <= 0:
+                items = AnalyticsService._parse_sale_items(sale)
+                for item in items:
+                    code = str(item.get("code") or "").strip()
+                    c = 0.0
+                    if inventory_costs and code in inventory_costs:
+                        c = inventory_costs[code]
+                    else:
+                        c = float(item.get("cost") or item.get("cost_price") or 0)
+                    q = float(item.get("quantity") or 0)
+                    sale_cost += (c * q)
+            computed_costs[id(sale)] = sale_cost
+
         if total_cost_override is not None:
             total_cost = total_cost_override
         else:
-            total_cost = 0.0
-            from app.modules.sales.analytics_service import AnalyticsService
-
-            for sale in sales_data:
-                # Safely get cost, ensuring it's a float
-                sale_cost = getattr(sale, "total_cost", 0.0) or 0.0
-                
-                if sale_cost <= 0:
-                    # Fallback from items JSON using the central helper
-                    items = AnalyticsService._parse_sale_items(sale)
-                    for item in items:
-                        code = str(item.get("code") or "").strip()
-                        c = 0.0
-                        if inventory_costs and code in inventory_costs:
-                            c = inventory_costs[code]
-                        else:
-                            # Checks both 'cost' (new sync) and 'cost_price' (legacy)
-                            c = float(item.get("cost") or item.get("cost_price") or 0)
-                        q = float(item.get("quantity") or 0)
-                        sale_cost += (c * q)
-                
-                total_cost += sale_cost
+            total_cost = sum(computed_costs[id(sale)] for sale in sales_data)
 
         total_orders = len(sales_data)
         total_items = sum(getattr(sale, "items_count", 0) for sale in sales_data)
@@ -196,10 +193,12 @@ class SalesAnalyticsService:
                     "revenue": 0.0, 
                     "volume": 0,
                     "ads_spend": 0.0,
-                    "ads_revenue": 0.0
+                    "ads_revenue": 0.0,
+                    "cost": 0.0
                 }
             channels_map[c_name]["revenue"] += sale.total_value
             channels_map[c_name]["volume"] += getattr(sale, "items_count", 1)
+            channels_map[c_name]["cost"] += computed_costs.get(id(sale), 0.0)
             
             # Efficiency metrics
             ads_cost = getattr(sale, "real_ads_cost", 0.0) or 0.0
@@ -245,6 +244,19 @@ class SalesAnalyticsService:
             c_volume = data["volume"]
             c_ads_spend = data["ads_spend"]
             c_ads_revenue = data["ads_revenue"]
+            c_cost = data["cost"]
+            
+            if channel_totals_override and c_name in channel_totals_override:
+                ct = channel_totals_override[c_name]
+                c_cost = ct["cost"]
+                c_deductions = ct["deductions"]
+                c_tax_credit = ct["tax_credit"]
+                c_ads_total = ct["ads_total"]
+                c_margin = c_revenue - c_cost - c_deductions - c_ads_total + c_tax_credit
+            else:
+                c_margin = c_revenue - c_cost
+                
+            c_margin_percent = (c_margin / c_revenue) * 100 if c_revenue > 0 else 0.0
             
             share = (c_revenue / total_revenue) * 100 if total_revenue > 0 else 0
             
@@ -260,6 +272,8 @@ class SalesAnalyticsService:
                     share_percent=round(share, 2),
                     acos=round(c_acos, 2),
                     tacos=round(c_tacos, 2),
+                    margin_percent=round(c_margin_percent, 2),
+                    margin_amount=round(c_margin, 2),
                 )
             )
 

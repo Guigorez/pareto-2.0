@@ -1,0 +1,20 @@
+from datetime import datetime
+from typing import Optional
+
+from sqlmodel import Field, SQLModel
+
+class RmaTicketBase(SQLModel):
+    company_id: int = Field(default=1, index=True)
+    product_sku: str = Field(index=True)
+    product_name: Optional[str] = None
+    quantity: int = Field(default=1)
+    status: str = Field(default="estoque", description="estoque, bancada, aguardando_envio, finalizado, sucata")
+    customer_info: Optional[str] = None
+    order_id: Optional[str] = None
+    notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+class RmaTicket(RmaTicketBase, table=True):
+    __tablename__ = "rma_ticket"
+    id: Optional[int] = Field(default=None, primary_key=True)

@@ -64,7 +64,8 @@ import {
   ArrowRightLeft,
   Presentation,
   Warehouse,
-  Factory
+  Factory,
+  Wrench
 } from "lucide-react";
 import { NotificationMenu } from "./NotificationMenu";
 import { useSidebar } from "@/providers/SidebarProvider";
@@ -99,6 +100,12 @@ const baseNavGroups = [
       { label: "Inventário", href: "/vendas/inventario", icon: Boxes, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
       { label: "Planejamento", href: "/vendas/planejamento", icon: Compass, permission: PERMISSIONS.PAGE_SALES_SOP },
       { label: "Logística & Etiquetas", href: "/vendas/lisalog", icon: Package, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
+    ],
+  },
+  {
+    category: "Pós-Venda",
+    items: [
+      { label: "Assistência Técnica", href: "/vendas/assistencia", icon: Wrench, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
     ],
   },
   {
