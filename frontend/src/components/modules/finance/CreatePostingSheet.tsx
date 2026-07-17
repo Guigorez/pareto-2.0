@@ -29,16 +29,17 @@ import {
     ExternalLink,
     FileDown,
     LayoutList,
-    Smartphone
+    Smartphone,
+    XCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories } from "@/hooks/use-finance";
+import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories, useCreateCategory } from "@/hooks/use-finance";
 import { useAppConfig } from "@/hooks/use-app-config";
 import { toast } from "sonner";
-import { useState, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { cn, downloadFile } from "@/lib/utils";
 import {
     Command,
@@ -53,9 +54,8 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover";
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { Stack } from '@astryxdesign/core/Layout';
-import { Grid } from '@astryxdesign/core/Grid';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+// removed unused astryx components
 
 interface CreatePostingSheetProps {
     open: boolean;
@@ -74,6 +74,11 @@ const createPostingSchema = z.object({
     fines: z.string().optional(),
     interest: z.string().optional(),
     beneficiary: z.string().min(1, "Favorecido é obrigatório"),
+    payment_method: z.string().optional().nullable(),
+    payment_pix_key: z.string().optional().nullable(),
+    payment_bank: z.string().optional().nullable(),
+    payment_agency: z.string().optional().nullable(),
+    payment_account: z.string().optional().nullable(),
     barcode: z.string().optional(),
     observation: z.string().optional(),
     is_recurrent: z.boolean(),
@@ -124,6 +129,16 @@ const LEGACY_INTEREST_CODES = new Set([
     "juros_pronampe",
 ]);
 
+const MAIN_CATEGORIES = [
+    "Assinaturas",
+    "Contabilidade",
+    "Logistica",
+    "Marketing",
+    "Pessoal",
+    "Tecnologia e Sistemas",
+    "Terceirizado"
+];
+
 export function CreatePostingSheet({
     open,
     onOpenChange,
@@ -136,10 +151,24 @@ export function CreatePostingSheet({
     const isPending = isCreating || isUpdating;
 
     const { data: categories = [], isLoading: isLoadingCategories } = useCategories();
+    const { mutate: createCategory } = useCreateCategory();
     const { data: dreSubcategories = [] } = useDRESubcategories();
-    const whatsappTemplateConfig = useAppConfig('whatsapp_posting_template');
+    const whatsappTemplateConfigTransferencia = useAppConfig('whatsapp_posting_template_transferencia');
+    const whatsappTemplateConfigPix = useAppConfig('whatsapp_posting_template_pix');
+    const whatsappTemplateConfigBoleto = useAppConfig('whatsapp_posting_template_boleto');
 
-    const [step, setStep] = useState<1 | 2 | 3>(1);
+    // Auto-create missing main categories
+    useEffect(() => {
+        if (isLoadingCategories || categories.length === 0) return;
+        const existingNames = categories.map(c => c.name.toLowerCase());
+        const missing = MAIN_CATEGORIES.filter(name => !existingNames.includes(name.toLowerCase()));
+        
+        if (missing.length > 0) {
+            missing.forEach(name => {
+                createCategory({ name, color: "#444444" });
+            });
+        }
+    }, [categories, isLoadingCategories, createCategory]);
 
     const [isUploading, setIsUploading] = useState(false);
     const [showAdditionalFees, setShowAdditionalFees] = useState(false);
@@ -149,7 +178,7 @@ export function CreatePostingSheet({
     const [openDRESubcategory, setOpenDRESubcategory] = useState(false);
     const [dreSubcategorySearch, setDRESubcategorySearch] = useState("");
     const [isOthersOpen, setIsOthersOpen] = useState(false);
-    const [notifyManager, setNotifyManager] = useState(false);
+
 
     const form = useForm<CreatePostingForm>({
         resolver: zodResolver(createPostingSchema),
@@ -164,6 +193,12 @@ export function CreatePostingSheet({
             fines: "",
             interest: "",
             beneficiary: "",
+            payment_method: "transferencia",
+            payment_pix_key: "",
+            payment_bank: "",
+            payment_agency: "",
+            payment_account: "",
+            barcode: "",
             observation: "",
             is_recurrent: false,
             recurrence_count: "1",
@@ -185,6 +220,12 @@ export function CreatePostingSheet({
             fines: "",
             interest: "",
             beneficiary: "",
+            payment_method: "transferencia",
+            payment_pix_key: "",
+            payment_bank: "",
+            payment_agency: "",
+            payment_account: "",
+            barcode: "",
             observation: "",
             is_recurrent: false,
             recurrence_count: "1",
@@ -195,7 +236,6 @@ export function CreatePostingSheet({
 
     useEffect(() => {
         if (open) {
-            setStep(1);
             if (editPosting) {
                 const hasFees = (editPosting.fines ?? 0) > 0 || (editPosting.interest ?? 0) > 0;
                 setShowAdditionalFees(hasFees);
@@ -211,6 +251,11 @@ export function CreatePostingSheet({
                     fines: numberToFormString(editPosting.fines),
                     interest: numberToFormString(editPosting.interest),
                     beneficiary: editPosting.beneficiary,
+                    payment_method: editPosting.payment_method ?? "transferencia",
+                    payment_pix_key: editPosting.payment_pix_key ?? "",
+                    payment_bank: editPosting.payment_bank ?? "",
+                    payment_agency: editPosting.payment_agency ?? "",
+                    payment_account: editPosting.payment_account ?? "",
                     barcode: editPosting.barcode ?? "",
                     observation: editPosting.observation ?? "",
                     is_recurrent: false,
@@ -265,13 +310,6 @@ export function CreatePostingSheet({
         form.setValue("attachments", newAttachments);
     };
 
-    const handleNextStep = async () => {
-        const isValid = await form.trigger();
-        if (isValid) {
-            setStep(2);
-        }
-    };
-
     const onSubmit = async (data: CreatePostingForm) => {
         try {
             const amountFloat = parseFormattedAmount(data.amount);
@@ -295,6 +333,11 @@ export function CreatePostingSheet({
                     fines: finesFloat,
                     interest: interestFloat,
                     beneficiary: data.beneficiary,
+                    payment_method: data.payment_method || null,
+                    payment_pix_key: data.payment_pix_key || null,
+                    payment_bank: data.payment_bank || null,
+                    payment_agency: data.payment_agency || null,
+                    payment_account: data.payment_account || null,
                     barcode: data.barcode || null,
                     observation: data.observation || null,
                     attachments: data.attachments || [],
@@ -314,6 +357,11 @@ export function CreatePostingSheet({
                     fines: finesFloat,
                     interest: interestFloat,
                     beneficiary: data.beneficiary,
+                    payment_method: data.payment_method || undefined,
+                    payment_pix_key: data.payment_pix_key || undefined,
+                    payment_bank: data.payment_bank || undefined,
+                    payment_agency: data.payment_agency || undefined,
+                    payment_account: data.payment_account || undefined,
                     barcode: data.barcode || undefined,
                     observation: data.observation || undefined,
                     recurrence: data.is_recurrent ? {
@@ -323,8 +371,8 @@ export function CreatePostingSheet({
                     attachments: data.attachments || []
                 };
                 await createPosting(payload);
-                setStep(3);
-                // toast is not strictly needed here since we show Step 3
+                toast.success("Lançamento criado com sucesso!");
+                onOpenChange(false);
             }
         } catch (error) {
             toast.error(isEditMode ? "Erro ao atualizar" : "Erro ao criar");
@@ -376,66 +424,7 @@ export function CreatePostingSheet({
         },
     ].filter(group => group.items.length > 0);
 
-    const renderStepper = () => (
-        <div className="flex items-center justify-between gap-2 px-12 py-8 bg-white dark:bg-[#0a0a0a] border-b border-gray-100 dark:border-gray-900">
-            {/* Step 1 */}
-            <div className="flex items-center gap-8 w-full max-w-4xl mx-auto">
-                <div className={cn(
-                    "flex items-center gap-3 px-4 py-2 rounded-full transition-all duration-300",
-                    step === 1 ? "bg-white dark:bg-[#111] border border-gray-200 dark:border-gray-800 shadow-sm" : "opacity-40"
-                )}>
-                    <div className={cn(
-                        "w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-colors",
-                        step >= 1 ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900" : "bg-gray-100 text-gray-400"
-                    )}>
-                        {step > 1 ? <Check size={12} strokeWidth={3} /> : "1"}
-                    </div>
-                    <span className={cn(
-                        "text-sm font-semibold transition-colors",
-                        step === 1 ? "text-gray-900 dark:text-white" : "text-gray-400"
-                    )}>Criar</span>
-                </div>
 
-                <div className="flex-1 h-px bg-gray-100 dark:bg-gray-800" />
-
-                {/* Step 2 */}
-                <div className={cn(
-                    "flex items-center gap-3 px-4 py-2 rounded-full transition-all duration-300",
-                    step === 2 ? "bg-white dark:bg-[#111] border border-gray-200 dark:border-gray-800 shadow-sm" : "opacity-40"
-                )}>
-                    <div className={cn(
-                        "w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-colors",
-                        step >= 2 ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900" : "bg-gray-100 text-gray-400"
-                    )}>
-                        {step > 2 ? <Check size={12} strokeWidth={3} /> : "2"}
-                    </div>
-                    <span className={cn(
-                        "text-sm font-semibold transition-colors",
-                        step === 2 ? "text-gray-900 dark:text-white" : "text-gray-400"
-                    )}>Revisão</span>
-                </div>
-
-                <div className="flex-1 h-px bg-gray-100 dark:bg-gray-800" />
-
-                {/* Step 3 */}
-                <div className={cn(
-                    "flex items-center gap-3 px-4 py-2 rounded-full transition-all duration-300",
-                    step === 3 ? "bg-white dark:bg-[#111] border border-gray-200 dark:border-gray-800 shadow-sm" : "opacity-40"
-                )}>
-                    <div className={cn(
-                        "w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-colors",
-                        step >= 3 ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900" : "bg-gray-100 text-gray-400"
-                    )}>
-                        3
-                    </div>
-                    <span className={cn(
-                        "text-sm font-semibold transition-colors",
-                        step === 3 ? "text-gray-900 dark:text-white" : "text-gray-400"
-                    )}>Conclusão</span>
-                </div>
-            </div>
-        </div>
-    );
 
     const handleCopyWhatsApp = () => {
         const amountFormatted = new Intl.NumberFormat("pt-BR", {
@@ -446,7 +435,12 @@ export function CreatePostingSheet({
         const dateFormatted = values.due_date ? format(new Date(values.due_date + "T00:00:00"), "dd/MM/yyyy") : "-";
         const categoryName = categories.find(c => c.id === values.category_id)?.name || "-";
         
-        const tpl = whatsappTemplateConfig?.value || "*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nCategoria: {{category}}\nCódigo/Pix: {{barcode}}\n\n~{{observation}}~";
+        const method = values.payment_method || "transferencia";
+        const tpl = method === "transferencia" 
+            ? whatsappTemplateConfigTransferencia?.value || "*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nBanco: {{bank}}\nAgência: {{agency}}\nConta: {{account}}\n\n~{{observation}}~"
+            : method === "pix"
+            ? whatsappTemplateConfigPix?.value || "*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nChave PIX: {{pix_key}}\n\n~{{observation}}~"
+            : whatsappTemplateConfigBoleto?.value || "*{{title}}*\nVencimento: *{{due_date}}*\n\n> {{observation}}\n\nValor: *{{amount}}*\n{{barcode}}";
         
         const message = tpl
             .replace(/\{\{title\}\}/g, values.title || "Novo Lançamento")
@@ -455,6 +449,10 @@ export function CreatePostingSheet({
             .replace(/\{\{beneficiary\}\}/g, values.beneficiary || "-")
             .replace(/\{\{category\}\}/g, categoryName)
             .replace(/\{\{barcode\}\}/g, values.barcode || "-")
+            .replace(/\{\{pix_key\}\}/g, values.payment_pix_key || "-")
+            .replace(/\{\{bank\}\}/g, values.payment_bank || "-")
+            .replace(/\{\{agency\}\}/g, values.payment_agency || "-")
+            .replace(/\{\{account\}\}/g, values.payment_account || "-")
             .replace(/\{\{observation\}\}/g, values.observation || "-");
         
         navigator.clipboard.writeText(message);
@@ -465,629 +463,370 @@ export function CreatePostingSheet({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-5xl bg-white dark:bg-[#0a0a0a] p-0 border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden focus:ring-0 gap-0">
-                <DialogHeader className="px-8 pt-8 pb-6 bg-white dark:bg-[#0a0a0a] relative">
-                    <div className="space-y-1.5 text-left">
-                        <DialogTitle className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-                            {isEditMode ? "Editar Lançamento" : (step === 3 ? "Lançamento Concluído" : "Novo Lançamento")}
-                        </DialogTitle>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">
-                            {isEditMode 
-                                ? "Atualize os detalhes do lançamento financeiro abaixo." 
-                                : ""}
-                        </p>
-                    </div>
-                </DialogHeader>
-
-                <div className="overflow-y-auto max-h-[70vh] no-scrollbar">
-                    {(step === 1 || isEditMode) && (
-                        <div className="p-6 space-y-5">
-
-                            {/* SECTION: Tipo de Lançamento */}
-                            <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
-                                <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800">
-                                    <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Tipo de Lançamento</h3>
-                                </div>
-                                <div className="p-5">
-                                    <Controller
-                                        name="type"
-                                        control={form.control}
-                                        render={({ field }) => (
-                                            <div className="flex bg-gray-100 dark:bg-[#111] rounded-lg p-1 w-full max-w-sm">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => field.onChange('payable')}
-                                                    className={cn(
-                                                        "flex-1 py-2 px-3 text-sm font-semibold rounded-md transition-all flex items-center justify-center gap-2",
-                                                        field.value === 'payable' ? "bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
-                                                    )}
-                                                >
-                                                    <ArrowUpRight size={16} className={field.value === 'payable' ? "text-slate-400" : ""} />
-                                                    A Pagar (Saída)
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => field.onChange('receivable')}
-                                                    className={cn(
-                                                        "flex-1 py-2 px-3 text-sm font-semibold rounded-md transition-all flex items-center justify-center gap-2",
-                                                        field.value === 'receivable' ? "bg-white dark:bg-gray-800 text-green-600 dark:text-green-500 shadow-sm" : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
-                                                    )}
-                                                >
-                                                    <ArrowDownRight size={16} className={field.value === 'receivable' ? "text-green-500" : ""} />
-                                                    A Receber (Entrada)
-                                                </button>
-                                            </div>
-                                        )}
-                                    />
-                                </div>
-                            </div>
+            <DialogContent className="sm:max-w-3xl bg-white dark:bg-[#222222] text-gray-700 dark:text-gray-200 p-6 md:p-8 border border-gray-200 dark:border-[#333] rounded-xl shadow-2xl overflow-y-auto max-h-[90vh] flex flex-col gap-6 focus:outline-none">
+                <div className="text-center">
+                    <DialogTitle className="font-headline-lg text-2xl text-black dark:text-white font-bold tracking-tight">
+                        {isEditMode ? "Editar Lançamento" : "Lançamento"}
+                    </DialogTitle>
+                </div>
+                
+                <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-3">
 
                             {/* SECTION: Descrição */}
-                            <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
-                                <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800">
-                                    <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Descrição</h3>
-                                </div>
-                                <div className="p-5 space-y-4">
-                                    <Grid columns={{ minWidth: 260 }} gap={5}>
-                                        <Controller
-                                            name="title"
-                                            control={form.control}
-                                            render={({ field, fieldState }) => (
-                                                <TextInput
-                                                    label="Título"
-                                                    placeholder="Ex: Conta de Luz"
-                                                    value={field.value}
-                                                    onChange={field.onChange}
-                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
-                                                />
-                                            )}
-                                        />
-                                        <Controller
-                                            name="beneficiary"
-                                            control={form.control}
-                                            render={({ field, fieldState }) => (
-                                                <TextInput
-                                                    label="Favorecido / Remetente"
-                                                    placeholder="Nome do fornecedor ou cliente"
-                                                    value={field.value}
-                                                    onChange={field.onChange}
-                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
-                                                />
-                                            )}
-                                        />
-                                        <Controller
-                                            name="amount"
-                                            control={form.control}
-                                            render={({ field, fieldState }) => (
-                                                <TextInput
-                                                    label="Valor"
-                                                    placeholder="0,00"
-                                                    value={field.value}
-                                                    onChange={(val) => handleAmountChange(val, field.onChange)}
-                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
-                                                />
-                                            )}
-                                        />
-                                        <Controller
-                                            name="due_date"
-                                            control={form.control}
-                                            render={({ field, fieldState }) => (
-                                                <TextInput
-                                                    label="Vencimento"
-                                                    type={"date" as any}
-                                                    value={field.value}
-                                                    onChange={field.onChange}
-                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
-                                                />
-                                            )}
-                                        />
-                                    </Grid>
-                                </div>
-                            </div>
-
-                            {/* SECTION: Classificação */}
-                            <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
-                                <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800">
-                                    <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Classificação</h3>
-                                </div>
-                                <div className="p-5 space-y-4">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                        <div>
-                                            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Categoria</label>
-                                            <Controller
-                                                name="category_id"
-                                                control={form.control}
-                                                render={({ field }) => (
-                                                    <Popover open={openCategory} onOpenChange={setOpenCategory}>
-                                                        <PopoverTrigger asChild>
-                                                            <Button
-                                                                variant="outline"
-                                                                role="combobox"
-                                                                className={cn(
-                                                                    "w-full justify-between rounded-lg border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white font-normal hover:bg-transparent h-[42px] px-3",
-                                                                    !selectedCategoryName && "text-muted-foreground"
-                                                                )}
-                                                                disabled={isLoadingCategories}
-                                                            >
-                                                                {selectedCategoryName || "Não categorizado"}
-                                                                {isLoadingCategories ? (
-                                                                    <Loader2 className="ml-2 h-4 w-4 shrink-0 opacity-50 animate-spin" />
-                                                                ) : (
-                                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                                )}
-                                                            </Button>
-                                                        </PopoverTrigger>
-                                                        <PopoverContent className="w-[300px] p-0" align="start">
-                                                            <Command>
-                                                                <CommandInput placeholder="Buscar categoria..." value={categorySearch} onValueChange={setCategorySearch} />
-                                                                <CommandList>
-                                                                    <CommandEmpty className="py-2 px-2">
-                                                                        <p className="text-sm text-center text-gray-500">Nenhuma categoria encontrada.</p>
-                                                                    </CommandEmpty>
-                                                                    <CommandGroup>
-                                                                        {categories.map((cat) => (
-                                                                            <CommandItem
-                                                                                key={cat.id}
-                                                                                value={cat.name}
-                                                                                onSelect={() => {
-                                                                                    field.onChange(cat.id);
-                                                                                    setOpenCategory(false);
-                                                                                    setCategorySearch("");
-                                                                                }}
-                                                                            >
-                                                                                <div className="flex items-center gap-2 flex-1">
-                                                                                    <Check className={cn("h-4 w-4", cat.id === field.value ? "opacity-100" : "opacity-0")} />
-                                                                                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
-                                                                                    <span className="truncate">{cat.name}</span>
-                                                                                </div>
-                                                                            </CommandItem>
-                                                                        ))}
-                                                                    </CommandGroup>
-                                                                </CommandList>
-                                                            </Command>
-                                                        </PopoverContent>
-                                                    </Popover>
-                                                )}
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Subcategoria DRE</label>
-                                            <Controller
-                                                name="dre_subcategory"
-                                                control={form.control}
-                                                render={({ field }) => (
-                                                    <Popover open={openDRESubcategory} onOpenChange={setOpenDRESubcategory}>
-                                                        <PopoverTrigger asChild>
-                                                            <Button
-                                                                variant="outline"
-                                                                role="combobox"
-                                                                className={cn(
-                                                                    "w-full justify-between rounded-lg border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white font-normal hover:bg-transparent h-[42px] px-3",
-                                                                    !selectedDRESubcategory && "text-muted-foreground"
-                                                                )}
-                                                            >
-                                                                {selectedDRESubcategory ? selectedDRESubcategory.label : "Não classificado"}
-                                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                            </Button>
-                                                        </PopoverTrigger>
-                                                        <PopoverContent className="w-[340px] p-0" align="start">
-                                                            <Command>
-                                                                <CommandInput
-                                                                    placeholder="Buscar subcategoria..."
-                                                                    value={dreSubcategorySearch}
-                                                                    onValueChange={setDRESubcategorySearch}
-                                                                />
-                                                                <CommandList>
-                                                                    <CommandEmpty className="py-2 px-2">
-                                                                        <p className="text-sm text-center text-gray-500">Nenhuma subcategoria encontrada.</p>
-                                                                    </CommandEmpty>
-                                                                    <CommandGroup heading="Geral">
-                                                                        <CommandItem
-                                                                            value="nao-classificado"
-                                                                            onSelect={() => {
-                                                                                field.onChange(null);
-                                                                                setOpenDRESubcategory(false);
-                                                                                setDRESubcategorySearch("");
-                                                                            }}
-                                                                        >
-                                                                            <Check className={cn("h-4 w-4", !field.value ? "opacity-100" : "opacity-0")} />
-                                                                            <span>Não classificado</span>
-                                                                        </CommandItem>
-                                                                    </CommandGroup>
-                                                                    {dreGroups.map((group) => (
-                                                                        <CommandGroup key={group.key} heading={group.label}>
-                                                                            {group.items.map((item) => (
-                                                                                <CommandItem
-                                                                                    key={item.code}
-                                                                                    value={`${item.label} ${item.code} ${group.label}`}
-                                                                                    onSelect={() => {
-                                                                                        field.onChange(item.code);
-                                                                                        setOpenDRESubcategory(false);
-                                                                                        setDRESubcategorySearch("");
-                                                                                    }}
-                                                                                >
-                                                                                    <Check className={cn("h-4 w-4", item.code === field.value ? "opacity-100" : "opacity-0")} />
-                                                                                    <div className="flex min-w-0 flex-col">
-                                                                                        <span className="truncate">{item.label}</span>
-                                                                                        <span className="text-[10px] text-gray-400">{group.label}</span>
-                                                                                    </div>
-                                                                                </CommandItem>
-                                                                            ))}
-                                                                        </CommandGroup>
-                                                                    ))}
-                                                                </CommandList>
-                                                            </Command>
-                                                        </PopoverContent>
-                                                    </Popover>
-                                                )}
-                                            />
-                                            {selectedDRESubcategory && (
-                                                <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
-                                                    {selectedDRESubcategory.block === "cogs" && "Vai entrar no bloco do produto do DRE."}
-                                                    {selectedDRESubcategory.block === "variable" && "Vai entrar no bloco de vendas do DRE."}
-                                                    {selectedDRESubcategory.block === "fixed" && "Vai entrar no bloco de estrutura do DRE."}
-                                                    {selectedDRESubcategory.block === "financial" && "Vai entrar no bloco financeiro do DRE."}
-                                                    {selectedDRESubcategory.block === "revenue_special" && "Usado para substituir imposto estimado por imposto real pago."}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div className="w-full md:w-1/2">
-                                            <Controller
-                                                name="competence_date"
-                                                control={form.control}
-                                                render={({ field, fieldState }) => (
-                                                    <TextInput
-                                                        label="Competência (mês/ano)"
-                                                        type={"month" as any}
-                                                        value={field.value || ''}
-                                                        onChange={field.onChange}
-                                                        status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
-                                                    />
-                                                )}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* SECTION: Dados de Pagamento */}
-                            <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a]">
-                                <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800">
-                                    <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Dados de Pagamento</h3>
-                                </div>
-                                <div className="p-5 space-y-4">
-                                    <div>
-                                        <Controller
-                                            name="barcode"
-                                            control={form.control}
-                                            render={({ field, fieldState }) => (
-                                                <TextInput
-                                                    label="Código de Barras, PIX ou Conta"
-                                                    placeholder="Opcional"
-                                                    value={field.value || ''}
-                                                    onChange={field.onChange}
-                                                    status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
-                                                />
-                                            )}
-                                        />
-                                    </div>
-
-                                    {!showAdditionalFees ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowAdditionalFees(true)}
-                                            className="text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors flex items-center gap-1.5"
-                                        >
-                                            <Plus size={14} /> Adicionar Multa e Juros
-                                        </button>
-                                    ) : (
-                                        <Grid columns={{ minWidth: 260 }} gap={5}>
-                                            <Controller
-                                                name="fines"
-                                                control={form.control}
-                                                render={({ field, fieldState }) => (
-                                                    <TextInput
-                                                        label="Multa"
-                                                        placeholder="0,00"
-                                                        value={field.value || ''}
-                                                        onChange={(val) => handleAmountChange(val, field.onChange)}
-                                                        status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
-                                                    />
-                                                )}
-                                            />
-                                            <Controller
-                                                name="interest"
-                                                control={form.control}
-                                                render={({ field, fieldState }) => (
-                                                    <TextInput
-                                                        label="Juros"
-                                                        placeholder="0,00"
-                                                        value={field.value || ''}
-                                                        onChange={(val) => handleAmountChange(val, field.onChange)}
-                                                        status={fieldState.error ? { type: 'error', message: fieldState.error.message } : undefined}
-                                                    />
-                                                )}
-                                            />
-                                        </Grid>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* SECTION: Outros */}
-                            <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a] overflow-hidden">
-                                <button 
-                                    type="button"
-                                    onClick={() => setIsOthersOpen(!isOthersOpen)}
-                                    className="w-full px-5 py-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-900/50 transition-colors text-left"
-                                >
-                                    <div className="flex items-center gap-2">
-                                        <Plus size={14} className={cn("text-gray-400 transition-transform duration-200", isOthersOpen && "rotate-45")} />
-                                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Outros</h3>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-[10px] text-gray-400 uppercase tracking-wider font-bold">
-                                            {isOthersOpen ? "Recolher" : "Expandir"}
-                                        </span>
-                                        {isOthersOpen ? (
-                                            <ChevronUp size={16} className="text-gray-400" />
-                                        ) : (
-                                            <ChevronDown size={16} className="text-gray-400" />
-                                        )}
-                                    </div>
-                                </button>
-                                
-                                <div className={cn(
-                                    "grid transition-all duration-300 ease-in-out",
-                                    isOthersOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                                )}>
-                                    <div className="overflow-hidden">
-                                        <div className="p-5 space-y-4">
-                                            <div>
-                                                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Observações</label>
-                                                <textarea
-                                                    className="w-full rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-[#111] dark:text-white focus:border-gray-900 dark:focus:border-gray-500 focus:ring-0 text-sm py-2.5 px-3 resize-none"
-                                                    placeholder="Detalhes adicionais sobre o lançamento..."
-                                                    rows={2}
-                                                    {...form.register("observation")}
-                                                />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div className="flex flex-col gap-1">
+                                    <label className="text-xs text-gray-600 dark:text-gray-300">Titulo</label>
+                                    <Controller
+                                        name="title"
+                                        control={form.control}
+                                        render={({ field, fieldState: { error } }) => (
+                                            <div className="relative flex flex-col">
+                                                <div className="relative">
+                                                    <input {...field}  type="text" placeholder="Ex: Conta de Luz" className={cn("bg-transparent border rounded-md px-3 py-1 text-sm text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-0 transition-colors w-full h-8 dark:[color-scheme:dark]", error ? "border-red-600 dark:border-red-500 pr-8 rounded-b-none" : "border-gray-300 dark:border-[#444] focus:border-gray-400 hover:border-gray-400")} />
+                                                    {error && <XCircle className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-[#c81e1e] dark:text-red-500" />}
+                                                </div>
+                                                {error && <div className="bg-[#fde8e8] dark:bg-red-900/20 text-[#c81e1e] dark:text-red-400 text-xs px-3 py-1 rounded-b-md">{error.message}</div>}
                                             </div>
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                                <div>
-                                                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Anexos</label>
-                                                    <div
-                                                        onClick={() => document.getElementById("file-upload")?.click()}
-                                                        className={cn(
-                                                            "border border-dashed border-gray-300 dark:border-gray-700 rounded-lg p-4 flex items-center justify-center text-center hover:border-gray-400 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-900/50 transition-all cursor-pointer group",
-                                                            isUploading && "opacity-50 pointer-events-none"
-                                                        )}
-                                                    >
-                                                        <input id="file-upload" type="file" className="hidden" accept="image/png,image/jpeg,application/pdf" onChange={handleFileUpload} />
-                                                        {isUploading ? (
-                                                            <Loader2 size={16} className="text-black dark:text-white animate-spin mr-2" />
-                                                        ) : (
-                                                            <CloudUpload size={16} className="text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300 mr-2" />
-                                                        )}
-                                                        <span className="text-xs text-gray-500 font-medium group-hover:text-gray-700 dark:group-hover:text-gray-200">
-                                                            {isUploading ? "Enviando..." : "Adicionar arquivo"}
-                                                        </span>
-                                                    </div>
-                                                    {attachments && attachments.length > 0 && (
-                                                        <div className="mt-2 space-y-1.5">
-                                                            {attachments.map((file, index) => (
-                                                                <div key={index} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-800">
-                                                                    <div className="flex items-center gap-2 overflow-hidden">
-                                                                        <FileText size={12} className="text-gray-400 shrink-0" />
-                                                                        <span className="text-[11px] text-gray-600 dark:text-gray-300 truncate">{file.name}</span>
-                                                                    </div>
-                                                                    <button type="button" onClick={() => removeAttachment(index)} className="p-1 text-gray-400 hover:text-red-500">
-                                                                        <Trash2 size={12} />
-                                                                    </button>
-                                                                </div>
-                                                            ))}
+                                        )}
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <label className="text-xs text-gray-600 dark:text-gray-300">Valor</label>
+                                    <Controller
+                                        name="amount"
+                                        control={form.control}
+                                        render={({ field, fieldState: { error } }) => (
+                                            <div className="relative flex flex-col">
+                                                <div className="relative">
+                                                    <input {...field} onChange={(e) => handleAmountChange(e.target.value, field.onChange)} type="tel" placeholder="R$ 1000,00" className={cn("bg-transparent border rounded-md px-3 py-1 text-sm text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-0 transition-colors w-full h-8 dark:[color-scheme:dark]", error ? "border-red-600 dark:border-red-500 pr-8 rounded-b-none" : "border-gray-300 dark:border-[#444] focus:border-gray-400 hover:border-gray-400")} />
+                                                    {error && <XCircle className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-[#c81e1e] dark:text-red-500" />}
+                                                </div>
+                                                {error && <div className="bg-[#fde8e8] dark:bg-red-900/20 text-[#c81e1e] dark:text-red-400 text-xs px-3 py-1 rounded-b-md">{error.message}</div>}
+                                            </div>
+                                        )}
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 md:col-span-1">
+                                    <div className="flex flex-col gap-1">
+                                        <label className="text-xs text-gray-600 dark:text-gray-300">Vencimento</label>
+                                        <Controller
+                                        name="due_date"
+                                        control={form.control}
+                                        render={({ field, fieldState: { error } }) => (
+                                            <div className="relative flex flex-col">
+                                                <div className="relative">
+                                                    <input {...field}  type="date" placeholder="" className={cn("bg-transparent border rounded-md px-3 py-1 text-sm text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-0 transition-colors w-full h-8 dark:[color-scheme:dark]", error ? "border-red-600 dark:border-red-500 pr-8 rounded-b-none" : "border-gray-300 dark:border-[#444] focus:border-gray-400 hover:border-gray-400")} />
+                                                    {error && <XCircle className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-[#c81e1e] dark:text-red-500" />}
+                                                </div>
+                                                {error && <div className="bg-[#fde8e8] dark:bg-red-900/20 text-[#c81e1e] dark:text-red-400 text-xs px-3 py-1 rounded-b-md">{error.message}</div>}
+                                            </div>
+                                        )}
+                                    />
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <label className="text-xs text-gray-600 dark:text-gray-300">Competência</label>
+                                        <Controller
+                                            name="competence_date"
+                                            control={form.control}
+                                            render={({ field }) => (
+                                                <input {...field} value={field.value || ""} type="month" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-3 py-1 text-sm text-gray-400 dark:text-gray-500 dark:text-gray-400 hover:border-gray-400 hover:text-black dark:text-white transition-colors focus:outline-none focus:ring-0 w-full h-8 dark:[color-scheme:dark]" />
+                                            )}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                    <div className="flex items-center justify-between h-8 mt-[18px]">
+                                        <label className="flex items-center gap-3 cursor-pointer group">
+                                            <Controller
+                                                name="is_recurrent"
+                                                control={form.control}
+                                                render={({ field }) => (
+                                                    <input 
+                                                        type="checkbox" 
+                                                        className="form-checkbox text-gray-400 dark:text-gray-500 dark:text-gray-400 bg-transparent border-gray-400 dark:border-[#555] rounded focus:ring-0 focus:ring-offset-0" 
+                                                        checked={field.value} 
+                                                        onChange={(e) => field.onChange(e.target.checked)} 
+                                                    />
+                                                )}
+                                            />
+                                            <span className="text-xs text-gray-600 dark:text-gray-300 group-hover:text-black dark:text-white transition-colors">Recorrência</span>
+                                        </label>
+
+                                        {form.watch("is_recurrent") && (
+                                            <div className="flex items-center gap-2">
+                                                <Controller
+                                                    name="recurrence_period"
+                                                    control={form.control}
+                                                    render={({ field }) => (
+                                                        <select 
+                                                            {...field} 
+                                                            className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-2 py-1 text-xs text-black dark:text-white focus:border-gray-400 focus:ring-0 transition-colors h-8 dark:[color-scheme:dark]"
+                                                        >
+                                                            <option value="weekly">Semanal</option>
+                                                            <option value="monthly">Mensal</option>
+                                                            <option value="yearly">Anual</option>
+                                                        </select>
+                                                    )}
+                                                />
+                                                <Controller
+                                                    name="recurrence_count"
+                                                    control={form.control}
+                                                    render={({ field }) => (
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-xs text-gray-400 dark:text-gray-500 dark:text-gray-400">Vezes:</span>
+                                                            <input 
+                                                                {...field} 
+                                                                type="number" 
+                                                                min="1"
+                                                                className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-2 py-1 text-xs text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors w-16 h-8 dark:[color-scheme:dark]" 
+                                                            />
                                                         </div>
                                                     )}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* SECTION: Categoria DRE */}
+                            <div className="flex flex-col gap-2">
+                                <label className="text-xs text-gray-600 dark:text-gray-300">Categoria do DRE</label>
+                                <div className="columns-2 sm:columns-3 gap-x-4">
+                                    <Controller
+                                        name="dre_subcategory"
+                                        control={form.control}
+                                        render={({ field }) => (
+                                            <>
+                                                {dreGroups.flatMap(g => g.items).sort((a, b) => a.label.localeCompare(b.label)).map((item) => (
+                                                    <div key={item.code} className="break-inside-avoid mb-2">
+                                                        <label className="flex items-center gap-2 cursor-pointer group">
+                                                            <input 
+                                                                type="radio" 
+                                                                name="dre_subcategory" 
+                                                                value={item.code} 
+                                                                checked={field.value === item.code}
+                                                                onChange={() => field.onChange(item.code)}
+                                                                className="form-radio h-3.5 w-3.5 text-gray-600 dark:text-gray-400 bg-transparent border-gray-400 dark:border-[#555] focus:ring-0 focus:ring-offset-0 dark:[color-scheme:dark]" 
+                                                            />
+                                                            <span className="text-xs text-gray-600 dark:text-gray-300 group-hover:text-black dark:text-white transition-colors">{item.label}</span>
+                                                        </label>
+                                                    </div>
+                                                ))}
+                                            </>
+                                        )}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* SECTION: Categorias / Tags (Popover) */}
+                            <div className="flex flex-col gap-2 relative">
+                                <label className="text-xs text-gray-600 dark:text-gray-300">Categoria</label>
+                                <div className="flex flex-wrap gap-2">
+                                    <Controller
+                                        name="category_id"
+                                        control={form.control}
+                                        render={({ field }) => {
+                                            const mainCategoryNamesLower = MAIN_CATEGORIES.map(n => n.toLowerCase());
+                                            const visibleCategories = categories
+                                                .filter(c => mainCategoryNamesLower.includes(c.name.toLowerCase()))
+                                                .sort((a, b) => a.name.localeCompare(b.name));
+                                            const isSelectedOthers = field.value && !visibleCategories.find(c => c.id === field.value);
+                                            
+                                            return (
+                                            <>
+                                                {visibleCategories.map(cat => (
+                                                    <label key={cat.id} className="cursor-pointer">
+                                                        <input 
+                                                            type="radio" 
+                                                            name="category_id" 
+                                                            value={cat.id} 
+                                                            checked={field.value === cat.id} 
+                                                            onChange={() => field.onChange(cat.id)}
+                                                            className="peer sr-only" 
+                                                        />
+                                                        <span className="inline-block text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-[#2a2a2a] peer-checked:bg-blue-100 peer-checked:text-blue-700 dark:peer-checked:bg-white dark:peer-checked:text-black transition-colors hover:bg-gray-200 dark:hover:bg-[#333] rounded-md px-2 py-1 text-[11px] font-medium">
+                                                            {cat.name}
+                                                        </span>
+                                                    </label>
+                                                ))}
+
+                                                <Popover open={openCategory} onOpenChange={setOpenCategory}>
+                                                    <PopoverTrigger asChild>
+                                                        <button 
+                                                            type="button" 
+                                                            className={cn(
+                                                                "inline-flex items-center gap-1 transition-colors hover:bg-gray-200 dark:hover:bg-[#333] rounded-md px-2 py-1 text-[11px] font-medium",
+                                                                isSelectedOthers ? "bg-blue-100 text-blue-700 dark:bg-white dark:text-black" : "text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-[#2a2a2a]"
+                                                            )}
+                                                        >
+                                                            {isSelectedOthers ? selectedCategoryName : "Outros"}
+                                                            <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
+                                                        </button>
+                                                    </PopoverTrigger>
+                                                    <PopoverContent className="w-[300px] p-0 bg-gray-50 dark:bg-[#2a2a2a] border-gray-300 dark:border-[#444] text-gray-600 dark:text-gray-300" align="start">
+                                                        <Command className="bg-gray-50 dark:bg-[#2a2a2a]">
+                                                            <CommandInput placeholder="Buscar categoria..." value={categorySearch} onValueChange={setCategorySearch} className="text-gray-700 dark:text-gray-200" />
+                                                            <CommandList>
+                                                                <CommandEmpty className="py-2 px-2 text-sm text-center text-gray-400 dark:text-gray-500">Nenhuma categoria encontrada.</CommandEmpty>
+                                                                <CommandGroup>
+                                                                    {categories.map((cat) => (
+                                                                        <CommandItem
+                                                                            key={cat.id}
+                                                                            value={cat.name}
+                                                                            className="hover:bg-[#333] hover:text-black dark:text-white data-[selected=true]:bg-[#333] data-[selected=true]:text-black dark:text-white text-gray-600 dark:text-gray-300"
+                                                                            onSelect={() => {
+                                                                                field.onChange(cat.id);
+                                                                                setOpenCategory(false);
+                                                                                setCategorySearch("");
+                                                                            }}
+                                                                        >
+                                                                            <div className="flex items-center gap-2 flex-1">
+                                                                                <Check className={cn("h-4 w-4", cat.id === field.value ? "opacity-100" : "opacity-0")} />
+                                                                                <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
+                                                                                <span className="truncate">{cat.name}</span>
+                                                                            </div>
+                                                                        </CommandItem>
+                                                                    ))}
+                                                                </CommandGroup>
+                                                            </CommandList>
+                                                        </Command>
+                                                    </PopoverContent>
+                                                </Popover>
+                                            </>
+                                            )
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                            {/* Dropdowns (Payment Methods & Bank details dummy) */}
+                            <div className="flex flex-col gap-6">
+                                <Controller
+                                    name="payment_method"
+                                    control={form.control}
+                                    render={({ field }) => (
+                                        <Tabs defaultValue="transferencia" value={field.value || "transferencia"} onValueChange={(value) => field.onChange(value)} className="w-full flex flex-col gap-3">
+                                            <div className="flex items-center gap-4 border-b border-gray-200 dark:border-[#333] w-full mb-0 pb-0">
+                                                <label className="text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap mb-0 mt-1">Forma de Pagamento:</label>
+                                                <TabsList variant="line" className="flex gap-2 justify-start bg-transparent p-0 h-auto rounded-none flex-1">
+                                                <TabsTrigger value="transferencia" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-black dark:data-[state=active]:text-white text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-transparent rounded-none border-b-2 border-transparent dark:data-[state=active]:border-b-white px-2 py-1.5 text-xs font-medium transition-all">
+                                                    Transferência
+                                                </TabsTrigger>
+                                                <TabsTrigger value="pix" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-black dark:data-[state=active]:text-white text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-transparent rounded-none border-b-2 border-transparent dark:data-[state=active]:border-b-white px-2 py-1.5 text-xs font-medium transition-all">
+                                                    PIX
+                                                </TabsTrigger>
+                                                <TabsTrigger value="boleto" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-black dark:data-[state=active]:text-white text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-transparent rounded-none border-b-2 border-transparent dark:data-[state=active]:border-b-white px-2 py-1.5 text-xs font-medium transition-all">
+                                                    Boleto
+                                                </TabsTrigger>
+                                            </TabsList>
+                                            </div>
+                                            
+                                            <TabsContent value="transferencia" className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-4 outline-none">
+                                                <div className="flex flex-col gap-2">
+                                                    <Controller
+                                                        name="beneficiary"
+                                                        control={form.control}
+                                                        render={({ field }) => (
+                                                            <input {...field} type="text" placeholder="Beneficiário" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
+                                                        )}
+                                                    />
                                                 </div>
-                                                {!isEditMode && (
-                                                    <div>
-                                                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Recorrência</label>
-                                                        <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
-                                                            <div className="flex items-center gap-2">
-                                                                <input type="checkbox" className="rounded border-gray-300 text-gray-900 focus:ring-gray-900" {...form.register("is_recurrent")} />
-                                                                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Lançamento Recorrente</span>
-                                                            </div>
-                                                            <div className="grid grid-cols-2 gap-3">
-                                                                <div>
-                                                                    <label className="block text-[10px] font-medium text-gray-400 mb-1">Período</label>
-                                                                    <select className="w-full rounded-lg text-xs border-gray-200 dark:border-gray-700 py-2 px-2.5 bg-white dark:bg-[#111] dark:text-white disabled:opacity-40" {...form.register("recurrence_period")} disabled={!form.watch("is_recurrent")}>
-                                                                        <option value="monthly">Mensal</option>
-                                                                        <option value="weekly">Semanal</option>
-                                                                    </select>
-                                                                </div>
-                                                                <div>
-                                                                    <label className="block text-[10px] font-medium text-gray-400 mb-1">Repetições</label>
-                                                                    <input className="w-full rounded-lg text-xs border-gray-200 dark:border-gray-700 py-2 px-2.5 bg-white dark:bg-[#111] dark:text-white disabled:opacity-40" min="1" placeholder="1x" type="number" {...form.register("recurrence_count")} disabled={!form.watch("is_recurrent")} />
-                                                                </div>
-                                                            </div>
-                                                        </div>
+                                                <div className="flex flex-col gap-2">
+                                                    <Controller
+                                                        name="payment_bank"
+                                                        control={form.control}
+                                                        render={({ field }) => (
+                                                            <input {...field} value={field.value || ""} type="text" placeholder="Banco" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
+                                                        )}
+                                                    />
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <div className="flex flex-col gap-2">
+                                                        <Controller
+                                                            name="payment_agency"
+                                                            control={form.control}
+                                                            render={({ field }) => (
+                                                                <input {...field} value={field.value || ""} type="text" placeholder="Agência" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8 w-full" />
+                                                            )}
+                                                        />
                                                     </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-                    )}
-
-                    {step === 2 && !isEditMode && (
-                        <div className="p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <div className="flex flex-col space-y-4">
-                                <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#0a0a0a] overflow-hidden">
-                                    <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/10">
-                                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Conferência do Lançamento</h3>
-                                    </div>
-                                    <div className="divide-y divide-gray-100 dark:divide-gray-900">
-                                    <ReviewRow label="Título" value={values.title || "-"} />
-                                    <ReviewRow label="Favorecido" value={values.beneficiary || "-"} />
-                                    <ReviewRow label="Valor" value={`R$ ${values.amount || '0,00'}`} isHighlight />
-                                    <ReviewRow 
-                                        label="Vencimento" 
-                                        value={
-                                            <div className="space-y-1">
-                                                <div>{values.due_date ? format(new Date(values.due_date + "T00:00:00"), "dd/MM/yyyy") : "-"}</div>
-                                                {values.competence_date && (
-                                                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 dark:text-gray-500">
-                                                        <Calendar className="h-3 w-3" />
-                                                        <span>Competência: {format(new Date(values.competence_date + "-01T00:00:00"), "MMM/yyyy", {locale: ptBR})}</span>
+                                                    <div className="flex flex-col gap-2">
+                                                        <Controller
+                                                            name="payment_account"
+                                                            control={form.control}
+                                                            render={({ field }) => (
+                                                                <input {...field} value={field.value || ""} type="text" placeholder="Conta" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8 w-full" />
+                                                            )}
+                                                        />
                                                     </div>
-                                                )}
-                                            </div>
-                                        } 
-                                    />
-                                    <ReviewRow 
-                                        label="Categoria" 
-                                        value={
-                                            <div className="space-y-1">
-                                                <div>{categories.find(c => c.id === values.category_id)?.name || "-"}</div>
-                                                {values.dre_subcategory && (
-                                                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400 dark:text-gray-500">
-                                                        <FileText className="h-3 w-3" />
-                                                        <span>DRE: {dreSubcategories.find(d => d.code === values.dre_subcategory)?.label || (values.dre_subcategory === "impostos_real" ? "Impostos" : values.dre_subcategory)}</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        } 
-                                    />
-                                    
-                                    {/* Payment specific if exists */}
-                                    {values.barcode && <ReviewRow label="Código / PIX" value={<span className="font-mono text-[10px] break-all">{values.barcode}</span>} />}
-                                    {(values.fines && parseFormattedAmount(values.fines) > 0) && <ReviewRow label="Multa" value={`R$ ${values.fines}`} />}
-                                    {(values.interest && parseFormattedAmount(values.interest) > 0) && <ReviewRow label="Juros" value={`R$ ${values.interest}`} />}
-                                    
-                                    {/* Recurrence / Notes if exists */}
-                                    {values.is_recurrent && <ReviewRow label="Recorrência" value={`${values.recurrence_count}x ${values.recurrence_period === 'monthly' ? 'Mensal' : 'Semanal'}`} />}
-                                    {values.observation && <ReviewRow label="Observações" value={values.observation} />}
-                                    {values.attachments.length > 0 && <ReviewRow label="Anexos" value={`${values.attachments.length} arquivo(s)`} last />}
-                                </div>
+                                                </div>
+                                            </TabsContent>
+
+                                            <TabsContent value="pix" className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-4 outline-none">
+                                                <div className="flex flex-col gap-2">
+                                                    <Controller
+                                                        name="beneficiary"
+                                                        control={form.control}
+                                                        render={({ field }) => (
+                                                            <input {...field} type="text" placeholder="Beneficiário" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
+                                                        )}
+                                                    />
+                                                </div>
+                                                <div className="flex flex-col gap-2">
+                                                    <Controller
+                                                        name="payment_pix_key"
+                                                        control={form.control}
+                                                        render={({ field }) => (
+                                                            <input {...field} value={field.value || ""} type="text" placeholder="Chave PIX" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
+                                                        )}
+                                                    />
+                                                </div>
+                                            </TabsContent>
+
+                                            <TabsContent value="boleto" className="mt-2 grid grid-cols-1 gap-4 outline-none">
+                                                <div className="flex flex-col gap-2">
+                                                    <Controller
+                                                        name="barcode"
+                                                        control={form.control}
+                                                        render={({ field }) => (
+                                                            <input {...field} value={field.value || ""} type="text" placeholder="Código de Barras" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
+                                                        )}
+                                                    />
+                                                </div>
+                                            </TabsContent>
+                                        </Tabs>
+                                    )}
+                                />
                             </div>
 
-                                {/* Notify Manager Checkbox (Mockup Feature) */}
-                                <label className="group flex items-center gap-3 cursor-pointer select-none pl-1">
-                                    <div className="relative flex items-center justify-center">
-                                        <input 
-                                            type="checkbox" 
-                                            checked={notifyManager}
-                                            onChange={(e) => setNotifyManager(e.target.checked)}
-                                            className="peer h-5 w-5 appearance-none rounded border-2 border-gray-200 dark:border-gray-800 transition-all checked:bg-emerald-500 checked:border-emerald-500 hover:border-gray-300 dark:hover:border-gray-700" 
-                                        />
-                                        <Check className="absolute h-3.5 w-3.5 text-white opacity-0 transition-opacity peer-checked:opacity-100" strokeWidth={4} />
-                                    </div>
-                                    <span className="text-sm font-medium text-gray-600 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-white transition-colors">
-                                        Notificar gestor financeiro via e-mail
-                                    </span>
-                                </label>
-                            </div>
-                        </div>
-                    )}
-
-                    {step === 3 && !isEditMode && (
-                        <div className="px-8 py-16 flex flex-col items-center justify-center text-center animate-in fade-in zoom-in-95 duration-500">
-                            <div className="w-24 h-24 bg-emerald-50 dark:bg-emerald-500/10 rounded-full flex items-center justify-center mb-8 shadow-sm">
-                                <CheckCircle2 size={48} className="text-emerald-500" />
-                            </div>
-                            
-                            <div className="space-y-2 mb-8">
-                                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-                                    Lançamento Criado para {values.beneficiary || values.title}
-                                </h2>
-                                <div className="flex items-center justify-center gap-2 text-sm text-gray-500 font-medium">
-                                    <span>Categoria: {categories.find(c => c.id === values.category_id)?.name || "-"}</span>
-                                    <span className="text-gray-300">•</span>
-                                    <span>DRE: {dreSubcategories.find(d => d.code === values.dre_subcategory)?.label || (values.dre_subcategory === "impostos_real" ? "Impostos" : values.dre_subcategory || "-")}</span>
-                                </div>
+                            {/* Textarea */}
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-sm text-gray-600 dark:text-gray-300">Observações</label>
+                                <textarea 
+                                    rows={4} 
+                                    placeholder="Detalhes adicionais sobre o lançamento" 
+                                    className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-3 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors resize-y"
+                                    {...form.register("observation")}
+                                ></textarea>
                             </div>
 
-                            <div className="mb-10">
-                                <span className="text-6xl font-bold tracking-tight text-gray-900 dark:text-white">
-                                    {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(parseFormattedAmount(values.amount))}
-                                </span>
-                            </div>
 
-                            {/* WhatsApp Copy Pill */}
-                            <div className="w-full max-w-lg bg-gray-50 dark:bg-gray-800/50 rounded-2xl p-4 border border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4 group transition-all hover:border-gray-200 dark:hover:border-gray-700">
-                                <div className="flex items-center gap-3 overflow-hidden text-left">
-                                    <div className="w-10 h-10 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center shrink-0">
-                                        <Smartphone size={18} className="text-gray-400 group-hover:text-emerald-500 transition-colors" />
-                                    </div>
-                                    <div className="overflow-hidden">
-                                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Mensagem do WhatsApp</p>
-                                        <p className="text-sm font-medium text-gray-600 dark:text-gray-400 truncate">
-                                            {values.title} - {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(parseFormattedAmount(values.amount))}
-                                        </p>
-                                    </div>
-                                </div>
+
+                            {/* Submit Button */}
+                            <div className="flex flex-col gap-3 mt-4">
                                 <Button 
-                                    size="sm" 
-                                    variant="outline" 
-                                    onClick={handleCopyWhatsApp}
-                                    className="rounded-xl border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-800 shadow-sm"
+                                    onClick={form.handleSubmit(onSubmit)} 
+                                    disabled={isPending} 
+                                    className="w-full bg-black text-white dark:bg-white dark:text-black font-medium rounded-md hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-white focus:ring-offset-2 dark:focus:ring-offset-[#222] py-1.5 text-sm"
                                 >
-                                    <Copy size={14} className="mr-2" />
-                                    Copiar
+                                    {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                    {isEditMode ? "Salvar Alterações" : "Enviar"}
                                 </Button>
                             </div>
-                        </div>
-                    )}
+                    </div>
                 </div>
 
-                <div className="p-6 bg-white dark:bg-[#0a0a0a] border-t border-gray-100 dark:border-gray-900 flex justify-between items-center shrink-0">
-                    <div>
-                        {step < 3 && (
-                            <Button variant="ghost" onClick={() => onOpenChange(false)} className="text-sm font-semibold text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors">
-                                Cancelar
-                            </Button>
-                        )}
-                    </div>
-                    <div className="flex gap-3">
-                        {isEditMode ? (
-                            <>
-                                <Button onClick={form.handleSubmit(onSubmit)} disabled={isPending} className="font-bold rounded-lg bg-[#1e2952] text-white hover:bg-[#1a2342] px-8 py-2 h-11 transition-all shadow-sm">
-                                    {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                                    Salvar Alterações
-                                </Button>
-                            </>
-                        ) : step === 1 ? (
-                            <>
-                                <Button onClick={handleNextStep} className="font-bold rounded-lg bg-[#1e2952] text-white hover:bg-[#1a2342] px-8 py-2 h-11 transition-all shadow-sm active:scale-[0.98]">
-                                    Próximo: Revisar <ArrowRight className="ml-2 h-4 w-4" />
-                                </Button>
-                            </>
-                        ) : step === 2 ? (
-                            <>
-                                <Button variant="outline" onClick={() => setStep(1)} className="font-semibold rounded-lg border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 px-6 py-2 h-11 transition-all hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                                    Voltar
-                                </Button>
-                                <Button onClick={form.handleSubmit(onSubmit)} disabled={isPending} className="font-bold rounded-lg bg-[#1e2952] text-white hover:bg-[#1a2342] px-8 py-2 h-11 transition-all shadow-sm active:scale-[0.98]">
-                                    {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-                                    Confirmar Lançamento
-                                </Button>
-                            </>
-                        ) : (
-                            <>
-                                <Button variant="outline" onClick={() => { setStep(1); resetForm(); }} className="font-semibold rounded-lg border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 px-6 h-11">
-                                    Criar Outro Lançamento
-                                </Button>
-                                <Button onClick={() => onOpenChange(false)} className="font-bold rounded-lg bg-[#1e2952] text-white hover:bg-[#1a2342] px-8 h-11 transition-all shadow-sm">
-                                    <LayoutList size={18} className="mr-2" />
-                                    Ver Todos os Lançamentos
-                                </Button>
-                            </>
-                        )}
-                    </div>
-                </div>
             </DialogContent>
         </Dialog>
     );
@@ -1099,9 +838,9 @@ function ReviewRow({ label, value, isHighlight, last }: { label: string; value: 
             "grid grid-cols-1 md:grid-cols-3 py-3 px-5 md:gap-x-12 items-center transition-all hover:bg-gray-50 dark:hover:bg-gray-800/40 group/row",
             !last && "border-b border-gray-100 dark:border-gray-900"
         )}>
-            <span className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5 md:mb-0 transition-colors uppercase tracking-wider">{label}</span>
+            <span className="text-xs font-medium text-gray-400 dark:text-gray-500 dark:text-gray-400 dark:text-gray-500 dark:text-gray-400 mb-0.5 md:mb-0 transition-colors uppercase tracking-wider">{label}</span>
             <div className={cn(
-                "md:col-span-2 text-sm font-semibold text-gray-900 dark:text-white",
+                "md:col-span-2 text-sm font-semibold text-gray-900 dark:text-black dark:text-white",
                 isHighlight && "text-sm font-bold text-[#1e2952] dark:text-blue-400"
             )}>
                 {value}

@@ -53,110 +53,98 @@ export default function EtiquetasPage() {
     if (!lastResult?.records?.length) return;
     setIsDownloading(true);
     try {
-      const recordsByBloco = lastResult.records.reduce((acc: Record<string, any[]>, r) => {
-          const bloco = (r.Bloco || 'Sem NF').toUpperCase();
-          if (!acc[bloco]) acc[bloco] = [];
-          acc[bloco].push(r);
-          return acc;
-      }, {});
-      
       const today = new Date();
       const formattedDate = `${today.getDate().toString().padStart(2, '0')}-${(today.getMonth() + 1).toString().padStart(2, '0')}-${today.getFullYear().toString().slice(-2)}`;
       
-      for (const [bloco, records] of Object.entries(recordsByBloco)) {
-          const originSet = new Set(records.map(r => (r.Origem || 'Desconhecida').trim().split(' ')[0]));
-          let originName = originSet.size === 1 ? Array.from(originSet)[0] : 'Múltiplas';
-          if (originName.toUpperCase() === 'MERCADO') originName = 'Mercado Livre';
-          
-          const fileName = `Etiqueta ${formattedDate} ${originName} ${bloco}.xlsx`;
-          
-          const workbook = new ExcelJS.Workbook();
-          const sheet = workbook.addWorksheet('Etiquetas');
-          
-          sheet.columns = [
-            { key: 'Número', width: 8, style: { alignment: { horizontal: 'center' } } },
-            { key: 'Origem', width: 20, style: { alignment: { horizontal: 'center' } } },
-            { key: 'Empresa', width: 20, style: { alignment: { horizontal: 'center' } } },
-            { key: 'Nome Cliente', width: 44.5 },
-            { key: 'Impresso', width: 12, style: { alignment: { horizontal: 'center' } } },
-          ];
-          
-          // Legenda (Linha 1)
-          const legendDate = `${today.getDate().toString().padStart(2, '0')}/${(today.getMonth() + 1).toString().padStart(2, '0')}/${today.getFullYear()}`;
-          sheet.addRow(['Legenda: Número em Vermelho = Pedidos Repetidos', '', '', legendDate]);
-          sheet.mergeCells('A1:C1');
-          sheet.getCell('A1').font = { color: { argb: 'FFFF0000' }, bold: true };
-          sheet.getCell('A1').alignment = { horizontal: 'left' };
-          sheet.getCell('D1').font = { bold: true };
-          sheet.getCell('D1').alignment = { horizontal: 'center' };
-          
-          // Cabeçalho (Linha 2)
-          const headerRow = sheet.addRow(['Número', 'Origem', 'Empresa', 'Nome Cliente', 'Impresso']);
-          headerRow.font = { bold: true };
-          headerRow.eachCell((cell) => {
-              cell.alignment = { horizontal: 'center' };
-              cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-          });
-          
-          records.forEach(r => {
-            const origemUpper = (r['Origem'] || '').toUpperCase();
-            const empresa = activeCompany?.name || '—';
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet('Etiquetas');
+      
+      sheet.columns = [
+        { key: 'Número', width: 8, style: { alignment: { horizontal: 'center' } } },
+        { key: 'Origem', width: 20, style: { alignment: { horizontal: 'center' } } },
+        { key: 'Empresa', width: 20, style: { alignment: { horizontal: 'center' } } },
+        { key: 'Nome Cliente', width: 44.5 },
+        { key: 'Impresso', width: 12, style: { alignment: { horizontal: 'center' } } },
+      ];
+      
+      // Legenda (Linha 1)
+      const legendDate = `${today.getDate().toString().padStart(2, '0')}/${(today.getMonth() + 1).toString().padStart(2, '0')}/${today.getFullYear()}`;
+      sheet.addRow(['Legenda: Número em Vermelho = Pedidos Repetidos', '', '', legendDate]);
+      sheet.mergeCells('A1:C1');
+      sheet.getCell('A1').font = { color: { argb: 'FFFF0000' }, bold: true };
+      sheet.getCell('A1').alignment = { horizontal: 'left' };
+      sheet.getCell('D1').font = { bold: true };
+      sheet.getCell('D1').alignment = { horizontal: 'center' };
+      
+      // Cabeçalho (Linha 2)
+      const headerRow = sheet.addRow(['Número', 'Origem', 'Empresa', 'Nome Cliente', 'Impresso']);
+      headerRow.font = { bold: true };
+      headerRow.eachCell((cell) => {
+          cell.alignment = { horizontal: 'center' };
+          cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      });
+      
+      lastResult.records.forEach(r => {
+        const origemUpper = (r['Origem'] || '').toUpperCase();
+        const empresa = activeCompany?.name || '—';
 
-            const row = sheet.addRow({
-               'Número': r['Número'],
-               'Origem': (r['Origem'] || '').trim(),
-               'Empresa': empresa,
-               'Nome Cliente': r['Nome Cliente'],
-               'Impresso': r['has_etiquetas_log'] === 1 ? 'SIM' : 'NÃO',
-            });
-            row.eachCell((cell) => {
-                cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-            });
-            
-            // Cor do Número (Repetidos)
-            if (lastResult.duplicateIds.includes(r['SEUPEDIDO']) || lastResult.recycledIds?.includes(r['SEUPEDIDO'])) {
-               row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } }; // Fundo Vermelho
-               row.getCell(1).font = { color: { argb: 'FFFFFFFF' }, bold: true }; // Texto Branco
-            }
+        const row = sheet.addRow({
+           'Número': r['Número'],
+           'Origem': (r['Origem'] || '').trim(),
+           'Empresa': empresa,
+           'Nome Cliente': r['Nome Cliente'],
+           'Impresso': r['has_etiquetas_log'] === 1 ? 'SIM' : 'NÃO',
+        });
+        row.eachCell((cell) => {
+            cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+        });
+        
+        // Cor do Número (Repetidos)
+        if (lastResult.duplicateIds.includes(r['SEUPEDIDO']) || lastResult.recycledIds?.includes(r['SEUPEDIDO'])) {
+           row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } }; // Fundo Vermelho
+           row.getCell(1).font = { color: { argb: 'FFFFFFFF' }, bold: true }; // Texto Branco
+        }
 
-            // Cor da Origem
-            const origemCell = row.getCell(2);
-            if (origemUpper.includes('MERCADO LIVRE') || origemUpper.includes('MELI')) {
-                origemCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF159' } };
-                origemCell.font = { color: { argb: 'FF000000' }, bold: true };
-            } else if (origemUpper.includes('SHOPEE')) {
-                origemCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEE4D2D' } };
-                origemCell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
-            }
+        // Cor da Origem
+        const origemCell = row.getCell(2);
+        if (origemUpper.includes('MERCADO LIVRE') || origemUpper.includes('MELI')) {
+            origemCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF159' } };
+            origemCell.font = { color: { argb: 'FF000000' }, bold: true };
+        } else if (origemUpper.includes('SHOPEE')) {
+            origemCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEE4D2D' } };
+            origemCell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
+        }
 
-            // Cor da Empresa
-            const empresaCell = row.getCell(3);
-            const empresaUpper = (empresa || '').toUpperCase();
-            if (empresaUpper.includes('NOVOON')) {
-                empresaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCDBA96' } }; // Bege/Dourado
-                empresaCell.font = { color: { argb: 'FF000000' }, bold: true };
-            } else if (empresaUpper.includes('ANIMO')) {
-                empresaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB4C6E7' } }; // Azul Claro
-                empresaCell.font = { color: { argb: 'FF000000' }, bold: true };
-            }
+        // Cor da Empresa
+        const empresaCell = row.getCell(3);
+        const empresaUpper = (empresa || '').toUpperCase();
+        if (empresaUpper.includes('NOVOON')) {
+            empresaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCDBA96' } }; // Bege/Dourado
+            empresaCell.font = { color: { argb: 'FF000000' }, bold: true };
+        } else if (empresaUpper.includes('ANIMO')) {
+            empresaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB4C6E7' } }; // Azul Claro
+            empresaCell.font = { color: { argb: 'FF000000' }, bold: true };
+        }
 
-            // Cor da Coluna Impresso
-            const impressoCell = row.getCell(5);
-            if (r['has_etiquetas_log'] === 1) {
-                impressoCell.font = { color: { argb: 'FF00B050' }, bold: true }; // Verde
-            } else {
-                impressoCell.font = { color: { argb: 'FFFF0000' }, bold: true }; // Vermelho
-            }
-          });
-          
-          const buffer = await workbook.xlsx.writeBuffer();
-          const link = document.createElement('a');
-          link.href = window.URL.createObjectURL(new Blob([buffer]));
-          link.download = fileName;
-          link.click();
-          
-          await new Promise(resolve => setTimeout(resolve, 300));
-      }
+        // Cor da Coluna Impresso
+        const impressoCell = row.getCell(5);
+        if (r['has_etiquetas_log'] === 1) {
+            impressoCell.font = { color: { argb: 'FF00B050' }, bold: true }; // Verde
+        } else {
+            impressoCell.font = { color: { argb: 'FFFF0000' }, bold: true }; // Vermelho
+        }
+      });
+      
+      const buffer = await workbook.xlsx.writeBuffer();
+      const link = document.createElement('a');
+      link.href = window.URL.createObjectURL(new Blob([buffer]));
+      
+      const originSet = new Set(lastResult.records.map(r => (r.Origem || 'Desconhecida').trim().split(' ')[0]));
+      let originName = originSet.size === 1 ? Array.from(originSet)[0] : 'Múltiplas';
+      if (originName.toUpperCase() === 'MERCADO') originName = 'Mercado Livre';
+      link.download = `Etiqueta ${formattedDate} ${originName}.xlsx`;
+      
+      link.click();
     } catch (e) {
       toast.error("Erro ao gerar Excel");
     } finally {

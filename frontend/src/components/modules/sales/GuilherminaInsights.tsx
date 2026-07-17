@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Zap,
   CalendarIcon,
+  Download,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { format } from 'date-fns'
@@ -29,10 +30,13 @@ interface ProductInsight {
   leitura: string
   comparacao_dia_anterior?: string
   acao_sugerida: string
+  acao_marketing?: string
   metricas?: {
     investimento?: string | number
     total_pedidos?: string | number
     ads_pedidos?: string | number
+    carrinho?: string | number
+    taxa_conversao_carrinho?: string | number
     acos?: string | number
     tacos?: string | number
     ctr?: string | number
@@ -140,9 +144,46 @@ export function GuilherminaInsights() {
 
       setReport(parsed)
     } catch (err) {
-      setError((err as Error).message || 'Falha na comunicação com a Guilhermina.')
+      console.error(err)
+      setError('Falha ao processar dados da Guilhermina. Tente novamente.')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const exportPDF = async () => {
+    const element = document.getElementById('guilhermina-report-container')
+    if (!element) {
+      toast.error('Nenhum relatório gerado para exportar.')
+      return
+    }
+
+    const toastId = toast.loading('Gerando PDF...')
+    
+    try {
+      const htmlToImage = await import('html-to-image')
+      const { jsPDF } = await import('jspdf/dist/jspdf.es.min.js' as any)
+      
+      const imgData = await htmlToImage.toPng(element, { 
+        quality: 1, 
+        pixelRatio: 2,
+        backgroundColor: '#ffffff'
+      })
+      
+      // Calculate aspect ratio to fit the PDF
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'px',
+        format: [element.offsetWidth * 2, element.offsetHeight * 2]
+      })
+      
+      pdf.addImage(imgData, 'PNG', 0, 0, element.offsetWidth * 2, element.offsetHeight * 2)
+      pdf.save(`Guilhermina_Analise_${format(selectedDate, 'dd-MM-yyyy')}.pdf`)
+      
+      toast.success('PDF baixado com sucesso!', { id: toastId })
+    } catch (err) {
+      console.error(err)
+      toast.error('Erro ao gerar PDF', { id: toastId })
     }
   }
 
@@ -240,6 +281,18 @@ export function GuilherminaInsights() {
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.19-.08-.05-.19-.02-.27 0l-3.21 2.02c-.55.35-1.05.52-1.52.51-.52-.01-1.52-.29-2.26-.54-.61-.21-1.09-.32-1.05-.67.02-.18.27-.37.75-.58 2.93-1.27 4.88-2.11 5.86-2.52 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.11.1.08.13.19.14.28-.01.07.01.21 0 .25z"/>
             </svg>
           </Button>
+
+          {/* Download PDF Button */}
+          {report && (
+            <Button
+              onClick={exportPDF}
+              variant="outline"
+              className="border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 px-3 py-2 rounded-lg shadow-sm transition-all flex-shrink-0"
+              title="Baixar em PDF"
+            >
+              <Download className="h-5 w-5" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -281,7 +334,7 @@ export function GuilherminaInsights() {
 
       {/* ── REPORT GRID (Bento Box B) ── */}
       {report && statusConfig && (
-        <div className="flex flex-col gap-4">
+        <div id="guilhermina-report-container" className="flex flex-col gap-4 bg-[#FAFAFA] p-2 -m-2 rounded-xl">
           
           {/* Banner Horizontal Status (col-span-full) */}
           <div className={cn(
@@ -332,10 +385,12 @@ export function GuilherminaInsights() {
                         <MetricPill label="Invest" value={item.metricas?.investimento ?? '-'} />
                         <MetricPill label="Total Peds" value={item.metricas?.total_pedidos ?? '-'} />
                         <MetricPill label="Ads (Peds)" value={item.metricas?.ads_pedidos ?? '-'} />
+                        <MetricPill label="Carrinho" value={item.metricas?.carrinho ?? '-'} />
                         <MetricPill label="Margem" value={item.metricas?.margem ? `${item.metricas.margem}%` : '-'} />
                         <MetricPill label="ACOS" value={item.metricas?.acos ? `${item.metricas.acos}%` : '-'} />
                         <MetricPill label="TACOS" value={item.metricas?.tacos ? `${item.metricas.tacos}%` : '-'} />
                         <MetricPill label="CTR" value={item.metricas?.ctr ? `${item.metricas.ctr}%` : '-'} />
+                        <MetricPill label="Conv. Cart" value={item.metricas?.taxa_conversao_carrinho ?? '-'} />
                     </div>
                   </div>
 
@@ -350,11 +405,25 @@ export function GuilherminaInsights() {
                     )}
                   </div>
 
-                  <div className="lg:w-1/3 relative border-l-2 border-slate-100 pl-4">
-                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-2">Ação Sugerida</div>
-                    <p className="text-sm text-slate-800 font-medium leading-relaxed">
-                        {item.acao_sugerida}
-                    </p>
+                  <div className="lg:w-1/3 relative border-l-2 border-slate-100 pl-4 space-y-6">
+                    <div>
+                      <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-2">Ação Sugerida</div>
+                      <p className="text-sm text-slate-800 font-medium leading-relaxed">
+                          {item.acao_sugerida}
+                      </p>
+                    </div>
+
+                    {item.acao_marketing && (
+                      <div className="bg-orange-50/50 border border-orange-100/50 p-4 rounded-xl">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Zap className="h-4 w-4 text-orange-500" />
+                          <div className="text-[10px] text-orange-700/80 font-bold uppercase tracking-wider">Ação de Marketing</div>
+                        </div>
+                        <p className="text-sm text-orange-900 font-medium leading-relaxed">
+                            {item.acao_marketing}
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                 </div>

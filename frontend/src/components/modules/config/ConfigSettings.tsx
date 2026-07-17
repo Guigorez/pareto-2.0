@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useAppConfigs, useUpdateConfig, useUpdateConfigsBatch } from '@/hooks/use-app-config'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import api from '@/services/api'
@@ -497,7 +498,7 @@ export function ConfigSettings() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Smartphone className="h-5 w-5 text-emerald-500" />
-                Template de WhatsApp (Lançamentos)
+                Templates de WhatsApp (Lançamentos)
               </CardTitle>
               <CardDescription className="mt-1.5">
                 {t('settingsModules.config.whatsappDesc')}
@@ -505,22 +506,54 @@ export function ConfigSettings() {
             </div>
             <Button
               size="sm"
-              onClick={() => handleSave('whatsapp_posting_template')}
+              onClick={() => {
+                handleSave('whatsapp_posting_template_transferencia');
+                handleSave('whatsapp_posting_template_pix');
+                handleSave('whatsapp_posting_template_boleto');
+              }}
               disabled={updateConfig.isPending}
             >
               <Save className="h-4 w-4 mr-2" />
-              Salvar Modelo
+              Salvar Modelos
             </Button>
           </div>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            <Textarea
-              className="font-mono text-sm min-h-[160px] bg-slate-50 dark:bg-[#0a0a0a]"
-              placeholder={`*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nCategoria: {{category}}\nCódigo/Pix: {{barcode}}\n\n~{{observation}}~`}
-              value={localConfigs['whatsapp_posting_template'] ?? '*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nCategoria: {{category}}\nCódigo/Pix: {{barcode}}\n\n~{{observation}}~'}
-              onChange={(e) => handleChange('whatsapp_posting_template', e.target.value)}
-            />
+            <Tabs defaultValue="transferencia" className="w-full">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="transferencia">Transferência</TabsTrigger>
+                <TabsTrigger value="pix">PIX</TabsTrigger>
+                <TabsTrigger value="boleto">Boleto</TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="transferencia" className="mt-4">
+                <Textarea
+                  className="font-mono text-sm min-h-[160px] bg-slate-50 dark:bg-[#0a0a0a]"
+                  placeholder={`*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nBanco: {{bank}}\nAgência: {{agency}}\nConta: {{account}}\n\n~{{observation}}~`}
+                  value={localConfigs['whatsapp_posting_template_transferencia'] ?? '*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nBanco: {{bank}}\nAgência: {{agency}}\nConta: {{account}}\n\n~{{observation}}~'}
+                  onChange={(e) => handleChange('whatsapp_posting_template_transferencia', e.target.value)}
+                />
+              </TabsContent>
+              
+              <TabsContent value="pix" className="mt-4">
+                <Textarea
+                  className="font-mono text-sm min-h-[160px] bg-slate-50 dark:bg-[#0a0a0a]"
+                  placeholder={`*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nChave PIX: {{pix_key}}\n\n~{{observation}}~`}
+                  value={localConfigs['whatsapp_posting_template_pix'] ?? '*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nChave PIX: {{pix_key}}\n\n~{{observation}}~'}
+                  onChange={(e) => handleChange('whatsapp_posting_template_pix', e.target.value)}
+                />
+              </TabsContent>
+
+              <TabsContent value="boleto" className="mt-4">
+                <Textarea
+                  className="font-mono text-sm min-h-[160px] bg-slate-50 dark:bg-[#0a0a0a]"
+                  placeholder={`*{{title}}*\nVencimento: *{{due_date}}*\n\n> {{observation}}\n\nValor: *{{amount}}*\n{{barcode}}`}
+                  value={localConfigs['whatsapp_posting_template_boleto'] ?? '*{{title}}*\nVencimento: *{{due_date}}*\n\n> {{observation}}\n\nValor: *{{amount}}*\n{{barcode}}'}
+                  onChange={(e) => handleChange('whatsapp_posting_template_boleto', e.target.value)}
+                />
+              </TabsContent>
+            </Tabs>
             <div className="bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-lg p-4">
               <p className="text-xs font-semibold text-blue-900 dark:text-blue-300 mb-3">{t('settingsModules.config.dictionary')}</p>
               <ul className="text-xs text-blue-800 dark:text-blue-200 space-y-2 list-none mb-3 grid grid-cols-1 md:grid-cols-2 gap-x-4">
@@ -529,7 +562,9 @@ export function ConfigSettings() {
                 <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{due_date}}"}</code> - {t('settingsModules.config.dictDueDate')}</li>
                 <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{beneficiary}}"}</code> - {t('settingsModules.config.dictBeneficiary')}</li>
                 <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{category}}"}</code> - {t('settingsModules.config.dictCategory')}</li>
-                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{barcode}}"}</code> - {t('settingsModules.config.dictBarcode')}</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{barcode}}"}</code> - Código de Barras</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{pix_key}}"}</code> - Chave PIX</li>
+                <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{bank}}"}</code>, <code className="font-semibold text-blue-900 dark:text-blue-300">{"{{agency}}"}</code>, <code className="font-semibold text-blue-900 dark:text-blue-300">{"{{account}}"}</code> - Banco, Agência e Conta</li>
                 <li><code className="font-semibold text-blue-900 dark:text-blue-300">{"{{observation}}"}</code> - {t('settingsModules.config.dictObservation')}</li>
               </ul>
               <p className="text-[11px] text-blue-600/80 dark:text-blue-400/80 mt-3 border-t border-blue-200/50 dark:border-blue-800/50 pt-3">{t('settingsModules.config.dictTip')}</p>

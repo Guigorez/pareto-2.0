@@ -56,6 +56,11 @@ class FinancialPosting(SQLModel, table=True):
     # Payment details
     barcode: Optional[str] = Field(default=None)
     beneficiary: str
+    payment_method: Optional[str] = Field(default=None)
+    payment_pix_key: Optional[str] = Field(default=None)
+    payment_bank: Optional[str] = Field(default=None)
+    payment_agency: Optional[str] = Field(default=None)
+    payment_account: Optional[str] = Field(default=None)
     
     # Additional info
     observation: Optional[str] = Field(default=None, sa_type=Text)

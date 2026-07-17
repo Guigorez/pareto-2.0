@@ -158,8 +158,9 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                     <div className="flex items-center gap-2 justify-end">
                         <input 
                             type="number" 
-                            value={product.targetVolume || 0}
-                            onChange={(e) => onVolumeChange(productIndex, Number(e.target.value))}
+                            step="any"
+                            value={product.targetVolume === 0 ? 0 : (product.targetVolume || '')}
+                            onChange={(e) => onVolumeChange(productIndex, e.target.value === '' ? 0 : Number(e.target.value))}
                             onClick={(e) => e.stopPropagation()}
                             className="w-16 text-right font-mono text-base md:text-lg bg-transparent border-b border-slate-200 dark:border-white/20 text-slate-900 dark:text-[#ededed] font-bold focus:outline-none focus:border-blue-500 dark:focus:border-white/60 transition-colors hover:border-slate-300 dark:hover:border-white/40"
                         />
@@ -168,10 +169,10 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                 <div className="w-24 md:w-32">
                     <div className="text-[9px] font-bold uppercase text-slate-400 dark:text-white/40 mb-1.5 flex justify-between">
                         <span>Progresso</span>
-                        <span className="text-slate-900 dark:text-[#ededed]">{totalRealVol}/{product.targetVolume}</span>
+                        <span className={totalRealVol > product.targetVolume ? "text-red-500 dark:text-red-400" : "text-slate-900 dark:text-[#ededed]"}>{totalRealVol}/{product.targetVolume}</span>
                     </div>
                     <div className="w-full h-1.5 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-500 dark:bg-[#0070f3] transition-all duration-500" style={{ width: `${Math.min((totalRealVol / Math.max(product.targetVolume, 1)) * 100, 100)}%`}} />
+                        <div className={`h-full transition-all duration-500 ${totalRealVol > product.targetVolume ? 'bg-red-500 dark:bg-red-500' : 'bg-blue-500 dark:bg-[#0070f3]'}`} style={{ width: `${Math.min((totalRealVol / Math.max(product.targetVolume, 1)) * 100, 100)}%`}} />
                     </div>
                 </div>
                 
@@ -339,8 +340,9 @@ export function LunetaTable({
                                                                     <div className="relative flex items-center max-w-[100px] mx-auto">
                                                                         <input 
                                                                             type="number"
-                                                                            value={targetMargin || ''}
-                                                                            onChange={(e) => onMarginChange(pi, wi, Number(e.target.value))}
+                                                                            step="any"
+                                                                            value={targetMargin === 0 ? 0 : (targetMargin || '')}
+                                                                            onChange={(e) => onMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
                                                                             className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right`}
                                                                         />
                                                                         <span className="absolute right-2 text-[11px] font-bold text-slate-400 dark:text-white/40 pointer-events-none">%</span>
@@ -352,8 +354,9 @@ export function LunetaTable({
                                                                         <span className="absolute left-2 text-[11px] font-bold text-slate-400 dark:text-white/40 pointer-events-none">R$</span>
                                                                         <input 
                                                                             type="number"
-                                                                            value={targetPrice || ''}
-                                                                            onChange={(e) => onTargetPriceChange(pi, wi, Number(e.target.value))}
+                                                                            step="any"
+                                                                            value={targetPrice === 0 ? 0 : (targetPrice || '')}
+                                                                            onChange={(e) => onTargetPriceChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
                                                                             className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pl-7 pr-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right`}
                                                                         />
                                                                     </div>
@@ -364,8 +367,9 @@ export function LunetaTable({
                                                                 <div className="relative flex items-center max-w-[100px] mx-auto">
                                                                     <input 
                                                                         type="number"
-                                                                        value={targetSpendMargin || ''}
-                                                                        onChange={(e) => onSpendMarginChange(pi, wi, Number(e.target.value))}
+                                                                        step="any"
+                                                                        value={targetSpendMargin === 0 ? 0 : (targetSpendMargin || '')}
+                                                                        onChange={(e) => onSpendMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
                                                                         className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right text-amber-600 dark:text-amber-500`}
                                                                     />
                                                                     <span className="absolute right-2 text-[11px] font-bold text-amber-500/50 pointer-events-none">%</span>

@@ -56,6 +56,11 @@ export interface FinancialPosting {
     status: PostingStatus;
     barcode?: string | null;
     beneficiary: string;
+    payment_method?: string | null;
+    payment_pix_key?: string | null;
+    payment_bank?: string | null;
+    payment_agency?: string | null;
+    payment_account?: string | null;
     observation?: string | null;
     attachments: Attachment[];
     created_at: string;
@@ -81,6 +86,11 @@ export interface PostingCreate {
     status?: PostingStatus;
     barcode?: string | null;
     beneficiary: string;
+    payment_method?: string | null;
+    payment_pix_key?: string | null;
+    payment_bank?: string | null;
+    payment_agency?: string | null;
+    payment_account?: string | null;
     observation?: string | null;
     recurrence?: RecurrenceCreate;
     attachments?: Attachment[];
@@ -100,6 +110,11 @@ export interface PostingUpdate {
     status?: PostingStatus;
     barcode?: string | null;
     beneficiary?: string;
+    payment_method?: string | null;
+    payment_pix_key?: string | null;
+    payment_bank?: string | null;
+    payment_agency?: string | null;
+    payment_account?: string | null;
     observation?: string | null;
     attachments?: Attachment[];
 }

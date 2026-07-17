@@ -39,6 +39,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useUpdatePosting, useDeletePosting } from "@/hooks/use-finance";
+import { useAppConfig } from "@/hooks/use-app-config";
 import { useState, useRef } from "react";
 import api from "@/services/api";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -58,6 +59,9 @@ export function PostingDetailModal({
 }: PostingDetailModalProps) {
     const { mutateAsync: updatePosting, isPending: isUpdating } = useUpdatePosting();
     const { mutateAsync: deletePosting, isPending: isDeleting } = useDeletePosting();
+    const whatsappTemplateConfigTransferencia = useAppConfig('whatsapp_posting_template_transferencia');
+    const whatsappTemplateConfigPix = useAppConfig('whatsapp_posting_template_pix');
+    const whatsappTemplateConfigBoleto = useAppConfig('whatsapp_posting_template_boleto');
     const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -234,12 +238,25 @@ export function PostingDetailModal({
         const date = safeDateFormat(posting.due_date, "dd/MM/yyyy");
         const amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalAmount);
         
-        const message = `*Pareto - Detalhes do Lançamento*\n\n` +
-            `*Favorecido:* ${posting.beneficiary}\n` +
-            `*Valor:* ${amount}\n` +
-            `*Vencimento:* ${date}\n` +
-            `*Status:* ${posting.status === "paid" ? "Pago ✅" : "Pendente ⏳"}\n\n` +
-            `_Enviado via Pareto 2.0_`;
+        const method = posting.payment_method || "transferencia";
+        const tpl = method === "transferencia" 
+            ? whatsappTemplateConfigTransferencia?.value || "*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nBanco: {{bank}}\nAgência: {{agency}}\nConta: {{account}}\n\n~{{observation}}~"
+            : method === "pix"
+            ? whatsappTemplateConfigPix?.value || "*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nChave PIX: {{pix_key}}\n\n~{{observation}}~"
+            : whatsappTemplateConfigBoleto?.value || "*{{title}}*\nVencimento: *{{due_date}}*\n\n> {{observation}}\n\nValor: *{{amount}}*\n{{barcode}}";
+        
+        const message = tpl
+            .replace(/\{\{title\}\}/g, posting.title || "Detalhes do Lançamento")
+            .replace(/\{\{amount\}\}/g, amount)
+            .replace(/\{\{due_date\}\}/g, date)
+            .replace(/\{\{beneficiary\}\}/g, posting.beneficiary || "-")
+            .replace(/\{\{category\}\}/g, posting.category_name || "-")
+            .replace(/\{\{barcode\}\}/g, posting.barcode || "-")
+            .replace(/\{\{pix_key\}\}/g, posting.payment_pix_key || "-")
+            .replace(/\{\{bank\}\}/g, posting.payment_bank || "-")
+            .replace(/\{\{agency\}\}/g, posting.payment_agency || "-")
+            .replace(/\{\{account\}\}/g, posting.payment_account || "-")
+            .replace(/\{\{observation\}\}/g, posting.observation || "-");
 
         const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
         window.open(waUrl, "_blank");

@@ -52,6 +52,11 @@ class PostingBase(BaseModel):
     status: PostingStatus = PostingStatus.PENDING
     barcode: Optional[str] = None
     beneficiary: str
+    payment_method: Optional[str] = None
+    payment_pix_key: Optional[str] = None
+    payment_bank: Optional[str] = None
+    payment_agency: Optional[str] = None
+    payment_account: Optional[str] = None
     observation: Optional[str] = None
     attachments: List[Attachment] = []
 
@@ -107,6 +112,11 @@ class PostingUpdate(BaseModel):
     status: Optional[PostingStatus] = None
     barcode: Optional[str] = None
     beneficiary: Optional[str] = None
+    payment_method: Optional[str] = None
+    payment_pix_key: Optional[str] = None
+    payment_bank: Optional[str] = None
+    payment_agency: Optional[str] = None
+    payment_account: Optional[str] = None
     observation: Optional[str] = None
     attachments: Optional[List[Attachment]] = None
 
