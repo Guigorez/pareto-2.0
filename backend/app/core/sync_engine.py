@@ -342,6 +342,7 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
         c.CIDADE as city,
         c.GENERO as gender,
         COALESCE(p.VLRFRETE, 0) as freight_value,
+        COALESCE(nf.NF_VLR_VICMSUFDEST, 0) + COALESCE(nf.NF_VLR_VFCPUFDEST, 0) as difal_amount,
         -- External marketplace order ID (market identification)
         COALESCE(
             NULLIF(LTRIM(RTRIM(CAST(p.SEUPEDIDO as NVARCHAR(100)))), ''),
@@ -363,6 +364,7 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
     FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
     LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
     LEFT JOIN dbo.GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
+    LEFT JOIN dbo.NOTA_FISCAL nf WITH (NOLOCK) ON nf.PEDIDO_ID = p.PEDIDO
     OUTER APPLY (
         SELECT 
             SUM(i2.QUANT * i2.VLR_UNIT) as total_value,
@@ -483,6 +485,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
             "city": record.get("city"),
             "gender": record.get("gender"),
             "freight_value": float(record.get("freight_value") or 0),
+            "difal_amount": float(record.get("difal_amount") or 0),
             "marketplace_order_id": record.get("marketplace_order_id") or None,
             "synced_at": now
         })
@@ -508,8 +511,8 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                 print(f"DEBUG: P1 marketplace_order_id: {batch_params[1].get('marketplace_order_id')}")
             await db.execute(
                 text("""
-                    INSERT INTO sales (company_id, erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, marketplace_order_id, synced_at)
-                    VALUES (:company_id, :erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :marketplace_order_id, :synced_at)
+                    INSERT INTO sales (company_id, erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, difal_amount, marketplace_order_id, synced_at)
+                    VALUES (:company_id, :erp_order_id, :issue_date, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :difal_amount, :marketplace_order_id, :synced_at)
                     ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
                         issue_date = :issue_date,
                         total_value = :total_value,
@@ -522,6 +525,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                         city = :city,
                         gender = :gender,
                         freight_value = :freight_value,
+                        difal_amount = :difal_amount,
                         marketplace_order_id = COALESCE(:marketplace_order_id, sales.marketplace_order_id),
                         synced_at = :synced_at
                 """),batch_params)

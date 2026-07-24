@@ -183,7 +183,8 @@ async def get_raw_sales_year(year: int) -> List[dict]:
             c.UF as uf,
             c.CIDADE as city,
             c.GENERO as gender,
-            COALESCE(p.VLRFRETE, 0) as freight_value
+            COALESCE(p.VLRFRETE, 0) as freight_value,
+            COALESCE(p.TOTAL_PEDIDO, 0) as order_total_value
         FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         JOIN dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK) ON p.PEDIDO = i.PEDIDO
         LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
@@ -236,8 +237,8 @@ async def get_raw_sales_year(year: int) -> List[dict]:
             "cost_price": float(row["cost_price"] or 0),
         })
         
-        # Accumulate totals
-        sales_map[order_id]["total_value"] += item_total
+        # Accumulate totals (cost is still sum of items, total_value is from the order itself)
+        sales_map[order_id]["total_value"] = float(row["order_total_value"] or 0)
         sales_map[order_id]["total_cost"] += item_cost
         
         # Add metadata only once (from first row)

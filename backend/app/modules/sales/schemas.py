@@ -566,3 +566,9 @@ class AdSpendByProduct(BaseModel):
     acos: float
     margin_percent: float
 
+
+class StateDifalItem(BaseModel):
+    uf: str
+    total_difal: float
+    orders_count: int
+    total_revenue: float

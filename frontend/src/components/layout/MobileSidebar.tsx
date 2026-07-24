@@ -160,7 +160,8 @@ const BETA_ALLOWED_ROUTES = [
   "/compras",
   "/compras/pesquisa-importacao",
   "/compras/fabricas",
-  "/vendas/planejamento"
+  "/vendas/planejamento",
+  "/vendas/assistencia"
 ];
 
 const navGroups = IS_BETA

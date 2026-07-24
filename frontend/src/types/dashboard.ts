@@ -31,11 +31,19 @@ export interface ProductChannelStats {
     tax_amount?: number
     logistics_amount?: number
     ads_spend?: number
-    tax_credit?: number
-    cost?: number
+    tax_credit: number;
+    difal?: number;
+    cost: number;
     margin_percent?: number
     margin_amount?: number
     top_cities?: string[]
+}
+
+export interface StateDifalItem {
+    uf: string
+    total_difal: number
+    orders_count: number
+    total_revenue: number
 }
 
 export interface ProductPerformance {

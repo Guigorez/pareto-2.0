@@ -104,6 +104,7 @@ class ProductProfileService:
                     product_group_id=group.id if group else None,
                     product_group_name=group.name if group else None,
                     product_group_code=group.code if group else None,
+                    tags=profile.tags if profile else "[]",
                 )
             )
 
@@ -155,6 +156,10 @@ class ProductProfileService:
         profile.shopee_product_id = payload.shopee_product_id.strip() if payload.shopee_product_id else None
         if payload.is_hidden is not None:
             profile.is_hidden = payload.is_hidden
+        
+        if payload.tags is not None:
+            profile.tags = payload.tags
+
         profile.updated_at = datetime.utcnow()
 
         # Update cost_price in Inventory table if it exists

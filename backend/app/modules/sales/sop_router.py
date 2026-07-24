@@ -143,6 +143,68 @@ def remove_product_from_sheet(request: Request, sheet_id: int, material_id: int,
     return {"status": "ok"}
 
 
+class SOPReorderProductsRequest(BaseModel):
+    material_ids: List[int]
+
+class SOPMoveProductRequest(BaseModel):
+    target_sheet_id: int
+
+@router.put("/sheets/{sheet_id}/products/reorder")
+def reorder_products_in_sheet(
+    request: Request, 
+    sheet_id: int, 
+    data: SOPReorderProductsRequest, 
+    session: Session = Depends(get_tenant_db_sync)
+):
+    company_id = request.state.company["id"]
+    sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
+    if not sheet:
+        raise HTTPException(status_code=404, detail="Sheet not found")
+        
+    for index, mat_id in enumerate(data.material_ids):
+        sp = session.exec(
+            select(SOPSheetProduct).where(SOPSheetProduct.sheet_id == sheet_id, SOPSheetProduct.material_id == mat_id)
+        ).first()
+        if sp:
+            sp.display_order = index
+            session.add(sp)
+    session.commit()
+    return {"status": "ok"}
+
+@router.put("/sheets/{sheet_id}/products/{material_id}/move")
+def move_product_to_another_sheet(
+    request: Request,
+    sheet_id: int,
+    material_id: int,
+    data: SOPMoveProductRequest,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    company_id = request.state.company["id"]
+    source_sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
+    target_sheet = session.exec(select(SOPSheet).where(SOPSheet.id == data.target_sheet_id, SOPSheet.company_id == company_id)).first()
+    
+    if not source_sheet or not target_sheet:
+        raise HTTPException(status_code=404, detail="Sheet not found")
+        
+    sp = session.exec(select(SOPSheetProduct).where(SOPSheetProduct.sheet_id == sheet_id, SOPSheetProduct.material_id == material_id)).first()
+    if not sp:
+        raise HTTPException(status_code=404, detail="Product not found in current sheet")
+        
+    existing_in_target = session.exec(select(SOPSheetProduct).where(SOPSheetProduct.sheet_id == data.target_sheet_id, SOPSheetProduct.material_id == material_id)).first()
+    if existing_in_target:
+        session.delete(sp)
+    else:
+        max_order = session.exec(
+            select(func.max(SOPSheetProduct.display_order)).where(SOPSheetProduct.sheet_id == data.target_sheet_id)
+        ).first() or 0
+        sp.sheet_id = data.target_sheet_id
+        sp.display_order = max_order + 1
+        session.add(sp)
+        
+    session.commit()
+    return {"status": "ok"}
+
+
 class AvailableProductResponse(BaseModel):
     material_id: int
     product_name: str
@@ -328,25 +390,7 @@ def get_sop_matrix(
         clean_sku = (inv_item.sku or "").strip()
         display_name = inv_item.product_name
         
-        # Hardcoded 2026 init stock if available and start is 2026/01
-        monthly_start_stock_2026 = {
-            "5018": {1: 0, 2: 0, 3: 232, 4: 239, 5: 208, 6: 166},  # 2 L - 127v
-            "5019": {1: 0, 2: 0, 3: 233, 4: 208, 5: 171, 6: 125},  # 2 L - 220v
-            "5012": {1: 0, 2: 0, 3: 695, 4: 724, 5: 601, 6: 467},  # 2,5 L - 127v
-            "5013": {1: 0, 2: 0, 3: 698, 4: 739, 5: 592, 6: 449},  # 2,5 L - 220v
-            "5002": {1: 849, 2: 797, 3: 741, 4: 642, 5: 575, 6: 536},  # 4.5D - 127V
-            "5003": {1: 1245, 2: 1205, 3: 1177, 4: 1133, 5: 1101, 6: 1064}, # 4.5D - 220v
-            "5016": {1: 0, 2: 0, 3: 670, 4: 717, 5: 690, 6: 640},  # 4.5A - 127v
-            "5017": {1: 0, 2: 0, 3: 670, 4: 720, 5: 689, 6: 604},  # 4.5A - 220v
-            "5014": {1: 0, 2: 0, 3: 417, 4: 449, 5: 375, 6: 222},  # 8 L - 127v
-            "5015": {1: 0, 2: 0, 3: 512, 4: 637, 5: 580, 6: 451},  # 8 L - 220v
-            "5000": {1: 506, 2: 446, 3: 412, 4: 734, 5: 653, 6: 586},  # 12L - 127V
-            "5001": {1: 387, 2: 318, 3: 299, 4: 777, 5: 721, 6: 680},  # 12L - 220v
-        }
-        
         initial_stock = inv_item.quantity
-        if start_year == 2026 and start_month == 1 and clean_sku in monthly_start_stock_2026:
-            initial_stock = monthly_start_stock_2026[clean_sku][1]
             
         months_data = []
         temp_months = []
@@ -359,14 +403,21 @@ def get_sop_matrix(
             
             c_qty = consolidated_map.get((mat_id, y, m), 0)
             
-            # Forecast (only for current month)
+            # Forecast / Projeção de Venda (Run rate for current month)
             f_qty = 0
-            if y == current_year and m == current_month:
+            is_past = (y < current_year) or (y == current_year and m < current_month)
+            is_current = (y == current_year and m == current_month)
+
+            if is_past:
+                f_qty = c_qty
+            elif is_current:
                 days_passed = today.day
                 days_in_month = calendar.monthrange(y, m)[1]
                 if days_passed > 0:
                     daily_rate = c_qty / days_passed
-                    f_qty = int(daily_rate * days_in_month)
+                    f_qty = int(round(daily_rate * days_in_month))
+            else:
+                f_qty = t_qty
                     
             # Revenue calculation
             is_past = (y < current_year) or (y == current_year and m < current_month)
@@ -379,28 +430,22 @@ def get_sop_matrix(
             else:
                 rev = t_qty * t_price
                 
-            # Stock calc
+            # Stock calc: Estoque de Julho = (Estoque de Junho - Meta de Junho) + Compras de Julho
+            current_venda = c_qty if is_past else t_qty
+
             if idx == 0:
-                start_stock = initial_stock
+                available_stock = initial_stock + planned_purchase
             else:
                 prev_m = temp_months[idx - 1]
-                if prev_m["is_past"]:
-                    prev_venda = prev_m["c_qty"]
-                elif prev_m["is_current"]:
-                    prev_venda = max(prev_m["c_qty"], prev_m["f_qty"], prev_m["t_qty"])
-                else:
-                    prev_venda = prev_m["t_qty"]
-                    
-                start_stock = prev_m["start_stock"] - prev_venda + prev_m["planned_purchase"]
-                # Use hardcoded stock if it exists for this month (as override in early 2026)
-                if y == 2026 and clean_sku in monthly_start_stock_2026:
-                    if m in monthly_start_stock_2026[clean_sku]:
-                        start_stock = monthly_start_stock_2026[clean_sku][m]
-                        
+                prev_venda = prev_m["c_qty"] if prev_m["is_past"] else prev_m["t_qty"]
+                available_stock = (prev_m["available_stock"] - prev_venda) + planned_purchase
+
             temp_months.append({
                 "y": y, "m": m,
                 "c_qty": c_qty, "f_qty": f_qty, "t_qty": t_qty,
-                "start_stock": start_stock, "planned_purchase": planned_purchase,
+                "available_stock": available_stock,
+                "venda": current_venda,
+                "planned_purchase": planned_purchase,
                 "is_past": is_past, "is_current": is_current
             })
             
@@ -409,11 +454,11 @@ def get_sop_matrix(
                 month=m,
                 consolidated_qty=c_qty,
                 forecast_qty=f_qty,
-                target_qty=t_qty,
+                target_qty=c_qty if is_past else t_qty,
                 target_price=t_price,
-                physical_stock=start_stock,
+                physical_stock=available_stock,
                 planned_purchase_qty=planned_purchase,
-                projected_stock=start_stock,
+                projected_stock=available_stock,
                 revenue=rev
             ))
             

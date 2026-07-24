@@ -30,6 +30,7 @@ from app.modules.sales.schemas import (
     ProductPerformance,
     ProductTrendItem,
     SaleBase,
+    StateDifalItem,
 )
 from app.modules.sales.services import SalesAnalyticsService
 from app.modules.sales.sync_service import SyncService
@@ -226,7 +227,7 @@ def get_sales_dashboard(
             exclude_air_fryer=False,
         )
 
-        top_products_dicts = [p.model_dump() for p in top_products_data]
+        top_products_dicts = [p.model_dump() if hasattr(p, 'model_dump') else p for p in top_products_data]
         
         # 4. Final Aggregation
         result = SalesAnalyticsService.get_dashboard_metrics(
@@ -505,6 +506,25 @@ def get_category_monthly(
         end_date=end_date,
         company_id=company_id,
         exclude_air_fryer=apply_exclusion,
+    )
+
+
+@router.get("/analytics/difal-by-state", response_model=List[StateDifalItem])
+def get_difal_by_state(
+    request: Request,
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna o valor total de DIFAL acumulado por estado (UF).
+    """
+    company_id = request.state.company["id"]
+    return AnalyticsService.get_difal_by_state(
+        session=session,
+        company_id=company_id,
+        start_date=start_date,
+        end_date=end_date,
     )
 
 

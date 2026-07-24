@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import api from "@/services/api";
 import { toast } from "sonner";
-import { Loader2, Calendar, Plus, Download, Save } from "lucide-react";
+import Link from "next/link";
+import { Loader2, Calendar, Plus, Download, Save, Sparkles } from "lucide-react";
 import { 
   SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData 
 } from "./types";
@@ -150,13 +151,70 @@ export default function SOPExplorer() {
 
   const handleRemoveProduct = async (materialId: number) => {
     if (!activeSheetId) return;
-    if (!window.confirm("Remover este produto da aba? (As metas não serão apagadas do banco)")) return;
     try {
       await api.delete(`/sales/sop/sheets/${activeSheetId}/products/${materialId}`);
-      toast.success("Produto removido da aba");
+      toast.success("Produto removido");
       loadMatrix();
     } catch (error) {
       toast.error("Erro ao remover produto");
+    }
+  };
+
+  const handleReorderProducts = async (newOrderedMaterialIds: number[]) => {
+    if (!activeSheetId || !matrixData) return;
+    
+    // Optimistically update UI
+    const rowMap = new Map(matrixData.rows.map(r => [r.material_id, r]));
+    const reorderedRows: SOPMatrixRow[] = [];
+    newOrderedMaterialIds.forEach(id => {
+      const r = rowMap.get(id);
+      if (r) reorderedRows.push(r);
+    });
+    setMatrixData({ ...matrixData, rows: reorderedRows });
+
+    try {
+      await api.put(`/sales/sop/sheets/${activeSheetId}/products/reorder`, {
+        material_ids: newOrderedMaterialIds
+      });
+    } catch (error) {
+      toast.error("Erro ao reordenar produtos");
+      loadMatrix();
+    }
+  };
+
+  const handleMoveProductToSheet = async (materialId: number, targetSheetId: number) => {
+    if (!activeSheetId) return;
+    const targetSheet = sheets.find(s => s.id === targetSheetId);
+    try {
+      await api.put(`/sales/sop/sheets/${activeSheetId}/products/${materialId}/move`, {
+        target_sheet_id: targetSheetId
+      });
+      toast.success(`Produto movido para a aba "${targetSheet?.name || 'selecionada'}"`);
+      loadMatrix();
+    } catch (error) {
+      toast.error("Erro ao mover produto");
+    }
+  };
+
+  const handleRemoveMonth = async () => {
+    if (!activeSheetId || !matrixData || matrixData.rows.length === 0) return;
+    const months = matrixData.rows[0].months;
+    if (months.length <= 1) {
+      toast.error("Mínimo de 1 mês no planejamento.");
+      return;
+    }
+    const prevM = months[months.length - 2];
+
+    try {
+      await api.put(`/sales/sop/sheets/${activeSheetId}`, {
+        end_year: prevM.year,
+        end_month: prevM.month
+      });
+      toast.success("Mês removido do planejamento!");
+      loadMatrix();
+      loadSheets();
+    } catch (error) {
+      toast.error("Erro ao remover mês");
     }
   };
 
@@ -184,44 +242,19 @@ export default function SOPExplorer() {
     
     for (let i = monthIdx; i < row.months.length; i++) {
       const cur = { ...row.months[i] };
-      
-      const isPast = (cur.year < currentYear) || (cur.year === currentYear && cur.month < currentMonth);
-      const isCurrent = (cur.year === currentYear && cur.month === currentMonth);
-      
-      let prevVenda = 0;
-      let startStock = 0;
+      let availableStock = 0;
       
       if (i === 0) {
-        startStock = row.initial_stock;
+        availableStock = row.initial_stock + cur.planned_purchase_qty;
       } else {
         const prev = row.months[i-1];
         const prevIsPast = (prev.year < currentYear) || (prev.year === currentYear && prev.month < currentMonth);
-        const prevIsCurrent = (prev.year === currentYear && prev.month === currentMonth);
-        
-        if (prevIsPast) {
-          prevVenda = prev.consolidated_qty;
-        } else if (prevIsCurrent) {
-          prevVenda = Math.max(prev.consolidated_qty, prev.forecast_qty, prev.target_qty);
-        } else {
-          prevVenda = prev.target_qty;
-        }
-        
-        startStock = prev.projected_stock;
+        const prevVenda = prevIsPast ? prev.consolidated_qty : prev.target_qty;
+        availableStock = (prev.projected_stock - prevVenda) + cur.planned_purchase_qty;
       }
       
-      cur.physical_stock = startStock;
-      
-      let currVenda = 0;
-      if (isPast) {
-        currVenda = cur.consolidated_qty;
-      } else if (isCurrent) {
-        currVenda = Math.max(cur.consolidated_qty, cur.forecast_qty, cur.target_qty);
-      } else {
-        currVenda = cur.target_qty;
-      }
-      
-      cur.projected_stock = cur.physical_stock - currVenda + cur.planned_purchase_qty;
-      
+      cur.physical_stock = availableStock;
+      cur.projected_stock = availableStock;
       row.months[i] = cur;
     }
     
@@ -281,7 +314,15 @@ export default function SOPExplorer() {
     <div className="flex flex-col min-h-[calc(100vh-64px)] w-full bg-white dark:bg-[#000000] font-sans transition-colors">
       
       {/* Global Header */}
-      <div className="flex items-center justify-end px-2 py-2 bg-white dark:bg-[#000000] shrink-0 sticky top-0 z-50 transition-colors">
+      <div className="flex items-center justify-between px-4 py-2 bg-white dark:bg-[#000000] shrink-0 sticky top-0 z-50 transition-colors border-b border-slate-100 dark:border-white/5">
+        <Link 
+          href="/vendas/planejamento/sandbox"
+          className="bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center transition-colors shadow-sm"
+        >
+          <Sparkles className="w-3.5 h-3.5 mr-1.5 text-blue-500" />
+          Testar 6 Variantes de Design (Sandbox)
+        </Link>
+
         {activeSheet && (
           <div className="flex items-center gap-2">
             <button 
@@ -290,13 +331,6 @@ export default function SOPExplorer() {
               className="border border-slate-200 dark:border-white/10 px-3 py-1.5 rounded-md text-xs hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-white/80 flex items-center transition-colors disabled:opacity-50"
             >
               <Calendar className="w-3 h-3 mr-2 text-slate-400 dark:text-white/50" /> Selecionar Data
-            </button>
-            <button 
-              onClick={handleAddMonth}
-              disabled={loading}
-              className="border border-slate-200 dark:border-white/10 px-3 py-1.5 rounded-md text-xs hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-white/80 flex items-center transition-colors disabled:opacity-50"
-            >
-              <Plus className="w-3 h-3 mr-2 text-slate-400 dark:text-white/50" /> Adicionar Meses
             </button>
             <button 
               onClick={handleExport}
@@ -354,8 +388,14 @@ export default function SOPExplorer() {
               <SOPTable 
                 rows={matrixData.rows}
                 searchTerm={searchTerm}
+                sheets={sheets}
+                activeSheetId={activeSheetId}
                 onRemoveProduct={handleRemoveProduct}
                 onUpdateMonth={handleUpdateMonth}
+                onReorderProducts={handleReorderProducts}
+                onMoveProductToSheet={handleMoveProductToSheet}
+                onAddMonth={handleAddMonth}
+                onRemoveMonth={handleRemoveMonth}
               />
             </div>
           </>

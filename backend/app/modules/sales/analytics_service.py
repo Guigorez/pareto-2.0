@@ -176,6 +176,149 @@ class AnalyticsService:
         return credits_dict
 
     @staticmethod
+    def _estimate_marketplace_target_price(
+        seed_price: float, 
+        fixed_unit_costs: float, 
+        freight_rate: float, 
+        tax_rate: float, 
+        logistics_rate: float, 
+        ads_rate: float, 
+        target_margin_pct: float, 
+        config_ch: str, 
+        configs: Dict[str, Any]
+    ) -> float:
+        import json
+        guess = seed_price if seed_price > 0 else max(fixed_unit_costs * 2, 1)
+        
+        for _ in range(8):
+            rules_str = configs.get(f"marketplace_{config_ch}_commission_rules")
+            applied_rule = None
+            if rules_str and isinstance(rules_str, str):
+                try:
+                    rules = json.loads(rules_str)
+                    for rule in rules:
+                        min_price = rule.get("minPrice")
+                        max_price = rule.get("maxPrice")
+                        above_min = min_price is None or guess >= float(min_price)
+                        below_max = max_price is None or guess <= float(max_price)
+                        if above_min and below_max:
+                            applied_rule = rule
+                            break
+                except Exception:
+                    pass
+            
+            if applied_rule:
+                commission_percent = float(applied_rule.get("percent", 0.0))
+                fixed_fee = float(applied_rule.get("fixedFee", 0.0))
+                pix_subsidy_percent = float(applied_rule.get("pixSubsidyPercent", 0.0))
+            else:
+                commission_percent = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0)))
+                fixed_fee = 0.0
+                pix_subsidy_percent = 0.0
+
+            total_var_rates = (commission_percent / 100.0) + (pix_subsidy_percent / 100.0) + freight_rate + tax_rate + logistics_rate + ads_rate + target_margin_pct
+            
+            if total_var_rates >= 1.0:
+                return guess
+            
+            next_guess = (fixed_unit_costs + fixed_fee) / (1.0 - total_var_rates)
+            
+            if abs(next_guess - guess) < 0.01:
+                return next_guess
+                
+            guess = next_guess
+            
+        return guess
+
+    @staticmethod
+    def _get_luneta_shopee_prices(
+        session: Session, 
+        company_id: int, 
+        configs: Dict[str, Any] = None, 
+        inv_costs: Dict[str, float] = None, 
+        tax_credits: Dict[str, float] = None,
+        sku_to_material_id: Dict[str, str] = None
+    ) -> dict:
+        """
+        Returns a mapping of (product_code, period) -> price for Shopee from Luneta's active GoalProducts.
+        Calculates the Shopee price based on target_margin from the frontend if configs are provided.
+        """
+        from app.modules.sales.models import GoalProduct, SmartGoal
+        import json
+        
+        rows = session.execute(
+            select(GoalProduct.product_code, GoalProduct.weekly_config)
+            .join(SmartGoal, SmartGoal.id == GoalProduct.goal_id)
+            .where(SmartGoal.company_id == company_id, SmartGoal.status == "active")
+        ).all()
+        
+        # Safe defaults if not provided (fallback mode)
+        configs = configs or {}
+        inv_costs = inv_costs or {}
+        tax_credits = tax_credits or {}
+        sku_to_material_id = sku_to_material_id or {}
+        
+        tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
+        ads_rate = float(configs.get("ads_percent", 0.0)) / 100.0
+        order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
+        item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
+        logistics = order_fixed + item_fixed
+        freight_rate = float(configs.get("marketplace_SHOPEE_freight", configs.get("freight_percent", 0.0))) / 100.0
+
+        shopee_prices = {}
+        for row in rows:
+            sku = str(row.product_code).strip()
+            if not row.weekly_config or row.weekly_config == "[]":
+                continue
+                
+            material_id = sku_to_material_id.get(sku)
+                
+            cost = inv_costs.get(material_id, 0.0) if material_id else 0.0
+            if cost <= 0:
+                cost = inv_costs.get(sku, 0.0)
+                
+            tax_credit = tax_credits.get(material_id, 0.0) if material_id else 0.0
+            if tax_credit <= 0:
+                tax_credit = tax_credits.get(sku, 0.0)
+                
+            fixed_costs = cost + logistics - tax_credit
+            
+            try:
+                weekly_configs = json.loads(row.weekly_config)
+                for cfg in weekly_configs:
+                    period = cfg.get("period")
+                    
+                    if period is not None:
+                        # Attempt calculation if we have target_margin and cost > 0
+                        if "target_margin" in cfg and cost > 0:
+                            target_margin_pct = float(cfg.get("target_margin", 20.0)) / 100.0
+                            calculated_price = AnalyticsService._estimate_marketplace_target_price(
+                                seed_price=cost * 1.5,
+                                fixed_unit_costs=fixed_costs,
+                                freight_rate=freight_rate,
+                                tax_rate=tax_rate,
+                                logistics_rate=0,
+                                ads_rate=ads_rate,
+                                target_margin_pct=target_margin_pct,
+                                config_ch="SHOPEE",
+                                configs=configs
+                            )
+                            # Index by both SKU and Material ID
+                            shopee_prices[(sku, period)] = round(calculated_price, 2)
+                            if material_id:
+                                shopee_prices[(material_id, period)] = round(calculated_price, 2)
+                        else:
+                            # Legacy fallback to just `price` field (which is likely MGL)
+                            price = float(cfg.get("price", 0.0))
+                            if price > 0:
+                                shopee_prices[(sku, period)] = price
+                                if material_id:
+                                    shopee_prices[(material_id, period)] = price
+            except Exception:
+                pass
+        return shopee_prices
+
+    @staticmethod
     def get_sales_by_period(
         session: Session, start_date: date, end_date: date, company_id: int
     ) -> List[Sale]:
@@ -348,12 +491,15 @@ class AnalyticsService:
 
             # Compute sum of item totals for proportional freight distribution
             item_totals: List[float] = []
+            
             for item in sale_item_rows_raw:
+                t = 0.0
                 if use_raw:
                     t = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))  # type: ignore[union-attr]
                 else:
                     t = float(item.price or 0) * float(item.quantity or 0)  # type: ignore[union-attr]
                 item_totals.append(t)
+                
             items_revenue_sum = sum(item_totals) or 1.0
 
             for idx, item in enumerate(sale_item_rows_raw):
@@ -372,11 +518,15 @@ class AnalyticsService:
                     if exclude_air_fryer and is_excluded_product_name(name):
                         continue
                     raw_code = str(item.code or "").strip()  # type: ignore[union-attr]
-                    code = sku_to_material_id.get(raw_code, raw_code)
-                    total = item_totals[idx]
-                    qty = float(item.quantity or 0)  # type: ignore[union-attr]
-                    item_real_commission = item.real_commission  # type: ignore[union-attr]
-                    item_cost_fallback = float(item.cost or 0)  # type: ignore[union-attr]
+                code = sku_to_material_id.get(raw_code, raw_code)
+                
+                # We calculate the real total using the Sale's total_value distributed proportionally
+                revenue_ratio = (item_totals[idx] / items_revenue_sum) if items_revenue_sum > 0 else 0
+                total = getattr(sale, "total_value", 0.0) * revenue_ratio
+                
+                qty = float(item.get("quantity") or 0) if use_raw else float(item.quantity or 0)
+                item_real_commission = None if use_raw else getattr(item, "real_commission", None)
+                item_cost_fallback = float(item.get("cost_price") or item.get("cost") or 0) if use_raw else float(getattr(item, "cost", 0))
 
                 key = code if code else name
 
@@ -395,7 +545,6 @@ class AnalyticsService:
                     commission_amount = item_real_commission
                 else:
                     commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
-                revenue_ratio = (total / items_revenue_sum) if items_revenue_sum > 0 else 0
                 
                 # Freight for this item based on item total
                 if use_raw:
@@ -581,10 +730,13 @@ class AnalyticsService:
                 "taxes": 0.0,
                 "logistics": 0.0,
                 "tax_credit": 0.0,
+                "difal": 0.0,
                 "quantity": 0,
                 "orders": set(),
             }
         )
+
+        # Fetch shopee prices once before the loop if needed
 
         for sale in sales:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
@@ -616,7 +768,6 @@ class AnalyticsService:
                     code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
                     if not is_all_products and code != clean_sku and code != target_material_id and code != target_sku:
                         continue
-                    total = item_totals_local[idx]
                     qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
                     item_real_commission_val: Optional[float] = None
                     item_cost_fb = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
@@ -624,10 +775,11 @@ class AnalyticsService:
                     code = str(item.code or "").strip()  # type: ignore[union-attr]
                     if not is_all_products and code != clean_sku and code != target_material_id and code != target_sku:
                         continue
-                    total = item_totals_local[idx]
                     qty = float(item.quantity or 0)  # type: ignore[union-attr]
                     item_real_commission_val = item.real_commission  # type: ignore[union-attr]
                     item_cost_fb = float(item.cost or 0)  # type: ignore[union-attr]
+
+                total = item_totals_local[idx]
 
                 cost_price = inv_costs.get(code)
                 if cost_price is None:
@@ -655,6 +807,11 @@ class AnalyticsService:
                 item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
                 item_logistics = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
+                item_difal = 0.0
+                sale_difal = getattr(sale, "difal_amount", 0)
+                if sale_difal and float(sale_difal) > 0:
+                    item_difal = float(sale_difal) * revenue_ratio
+
                 stats = channel_stats[channel_name]
                 stats["revenue"] = float(stats["revenue"]) + total
                 stats["cost"] = float(stats["cost"]) + total_cost
@@ -662,6 +819,7 @@ class AnalyticsService:
                 stats["freight"] = float(stats["freight"]) + item_freight
                 stats["taxes"] = float(stats["taxes"]) + item_taxes
                 stats["logistics"] = float(stats["logistics"]) + item_logistics
+                stats["difal"] = float(stats["difal"]) + item_difal
                 
                 credit_unit = tax_credits.get(code, 0.0) if code else 0.0
                 stats["tax_credit"] = float(stats.get("tax_credit", 0.0)) + (credit_unit * qty)
@@ -778,6 +936,7 @@ class AnalyticsService:
                 "logistics_amount": round(logistics, 2),
                 "ads_spend": round(ads_spent, 2),
                 "tax_credit": round(tax_credit_total, 2),
+                "difal": round(float(stats.get("difal", 0.0)), 2),
                 "cost": round(cost, 2),
                 "margin_percent": round(margin_pct, 1),
                 "margin_amount": round(real_profit, 2),
@@ -1388,3 +1547,39 @@ class AnalyticsService:
                 interpretation=interpretation,
             ),
         )
+
+    @staticmethod
+    def get_difal_by_state(
+        session: Session, company_id: int, start_date: Optional[date] = None, end_date: Optional[date] = None
+    ) -> List[dict]:
+        from sqlalchemy import func, desc
+        query = (
+            select(
+                Sale.uf,
+                func.sum(func.coalesce(Sale.difal_amount, 0)).label("total_difal"),
+                func.count(Sale.id).label("orders_count"),
+                func.sum(Sale.total_value).label("total_revenue")
+            )
+            .where(
+                Sale.company_id == company_id,
+                Sale.uf != None,
+                Sale.uf != ""
+            )
+        )
+        if start_date:
+            query = query.where(Sale.issue_date >= start_date)
+        if end_date:
+            query = query.where(Sale.issue_date <= end_date)
+
+        query = query.group_by(Sale.uf).order_by(desc("total_difal"))
+        rows = session.execute(query).all()
+
+        return [
+            {
+                "uf": str(row.uf).upper().strip(),
+                "total_difal": round(float(row.total_difal or 0.0), 2),
+                "orders_count": int(row.orders_count or 0),
+                "total_revenue": round(float(row.total_revenue or 0.0), 2),
+            }
+            for row in rows
+        ]

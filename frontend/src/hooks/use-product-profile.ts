@@ -80,6 +80,7 @@ export interface ProductProfilePayload {
     is_hidden?: boolean | null
     cost_price?: number | null
     shopee_product_id?: string | null
+    tags?: string | null
 }
 
 export type ProductProfileUpsert = {
@@ -94,6 +95,7 @@ export type ProductProfileUpsert = {
     tax_credit?: number | null
     cost_price?: number | null
     shopee_product_id?: string | null
+    tags?: string | null
 }
 
 export function useProductProfileCatalog(search?: string, includeHidden: boolean = true) {

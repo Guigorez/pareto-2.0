@@ -71,6 +71,9 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
     const opTaxesPct = Math.max(0, (opTaxesCosts / revenue) * 100)
     const costPct = Math.max(0, (cost / revenue) * 100)
     const marginPct = Math.max(0, (profit / revenue) * 100)
+    const realMarginPct = (profit / revenue) * 100
+    const profitWithDifal = profit - (channel.difal || 0)
+    const marginWithDifalPct = (profitWithDifal / revenue) * 100
 
     const share = grandTotal > 0 ? (channel.total_revenue / grandTotal) * 100 : 0
     const acos = channel.total_revenue > 0 ? (ads / channel.total_revenue * 100) : 0
@@ -131,9 +134,14 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
 
                 {/* Margem Column */}
                 <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono tabular-nums align-middle">
-                    <span className={cn("font-medium", profit >= 0 ? "text-emerald-600" : "text-amber-600")}>
-                        {marginPct.toFixed(1)}%
-                    </span>
+                    <div className="flex flex-col items-end leading-tight">
+                        <span className={cn("font-medium", profit >= 0 ? "text-emerald-600" : "text-amber-600")}>
+                            {realMarginPct.toFixed(1)}%
+                        </span>
+                        <span className="text-[7px] md:text-[10px] text-slate-400 dark:text-white/40 font-mono font-normal">
+                            {marginWithDifalPct.toFixed(1)}% <span className="text-[6px] md:text-[8px] opacity-70">c/ DIFAL</span>
+                        </span>
+                    </div>
                 </td>
             </tr>
 
@@ -188,17 +196,26 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
                                     <span>+ Crédito ICMS</span>
                                     <span>{formatCurrencyRaw(taxCreditValue)}</span>
                                 </div>
+                                <div className="flex justify-between py-0.5 md:py-1.5 text-rose-500/80 group hover:text-rose-700 transition-colors font-medium">
+                                    <span>- DIFAL (Visual)</span>
+                                    <span>{formatCurrencyRaw(channel.difal || 0)}</span>
+                                </div>
                             </div>
                             <div className="flex justify-between items-center pt-3 md:pt-6 border-t border-slate-200 dark:border-white/[0.08] mt-2 md:mt-4">
                                 <span className="font-bold text-[9px] md:text-sm tracking-widest uppercase text-slate-800 dark:text-white/90">= Resultado</span>
-                                <div className="flex items-center gap-2 md:gap-4">
-                                    <span className="font-mono text-[9px] md:text-xs text-slate-500 dark:text-white/50">{marginPct.toFixed(1)}%</span>
-                                    <span className={cn(
-                                        "font-mono text-sm md:text-xl font-bold tracking-tighter",
-                                        profit >= 0 ? "text-emerald-600" : "text-amber-600"
-                                    )}>
-                                        R$ {formatCurrencyRaw(profit)}
-                                    </span>
+                                <div className="flex flex-col items-end">
+                                    <div className="flex items-center gap-2 md:gap-4">
+                                        <span className="font-mono text-[9px] md:text-xs text-slate-500 dark:text-white/50">{realMarginPct.toFixed(1)}%</span>
+                                        <span className={cn(
+                                            "font-mono text-sm md:text-xl font-bold tracking-tighter",
+                                            profit >= 0 ? "text-emerald-600" : "text-amber-600"
+                                        )}>
+                                            R$ {formatCurrencyRaw(profit)}
+                                        </span>
+                                    </div>
+                                    <div className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 mt-0.5">
+                                        c/ DIFAL: <span className="font-medium text-slate-500 dark:text-white/60">{marginWithDifalPct.toFixed(1)}% (R$ {formatCurrencyRaw(profitWithDifal)})</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>

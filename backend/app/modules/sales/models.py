@@ -29,6 +29,7 @@ class Sale(SQLModel, table=True):
     city: Optional[str] = Field(default=None)
     gender: Optional[str] = Field(default=None)
     freight_value: float = Field(default=0.0)
+    difal_amount: Optional[float] = Field(default=0.0)
 
     # Real values from marketplace spreadsheet (None = not consolidated yet, use estimates)
     real_freight: Optional[float] = Field(default=None)

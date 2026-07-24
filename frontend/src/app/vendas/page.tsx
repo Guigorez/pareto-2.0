@@ -14,6 +14,7 @@ import { ptBR } from "date-fns/locale"
 import { DateRange } from "react-day-picker"
 import { SmartDatePicker } from "@/components/ui/smart-calendar"
 import { ProductChannelBreakdown } from "@/components/modules/sales/ProductChannelBreakdown"
+import { DifalByStateChart } from "@/components/modules/sales/DifalByStateChart"
 import { Fragment } from "react"
 import {
   DropdownMenu,
@@ -444,6 +445,13 @@ export default function SalesPage() {
                                     : viewChannel === 'pedidos'
                                         ? ((c.volume / (kpis?.total_orders || 1)) * 100).toFixed(1)
                                         : (c.margin_percent || 0).toFixed(1)
+                                
+                                const displayValue = viewChannel === 'faturamento'
+                                    ? formatCurrencyWithCents(c.revenue)
+                                    : viewChannel === 'pedidos'
+                                        ? c.volume
+                                        : `${(c.margin_percent || 0).toFixed(1)}%`
+
                                 return (
                                     <div key={c.channel_name} className="flex items-center justify-between gap-1 md:gap-0">
                                         <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 dark:text-white/90 uppercase truncate flex-1 min-w-0">{c.channel_name}</span>
@@ -451,7 +459,7 @@ export default function SalesPage() {
                                             <div className="w-8 md:w-16 h-1 bg-slate-100 dark:bg-white/[0.04] rounded-full overflow-hidden shrink-0">
                                                 <div className="h-full bg-slate-800" style={{ width: `${share}%` }} />
                                             </div>
-                                            <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 dark:text-white/50 tabular-nums w-5 md:w-8 text-right shrink-0">{share}%</span>
+                                            <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 dark:text-white/50 tabular-nums text-right shrink-0">{displayValue}</span>
                                         </div>
                                     </div>
                                 )
@@ -497,7 +505,10 @@ export default function SalesPage() {
             </div>
             )}
 
-            {/* 4. The Wide Table (Bottom) */}
+            {/* 4. DIFAL by State Chart (Collapsible / Hidden by default) */}
+            <DifalByStateChart startDate={startDate} endDate={endDate} defaultHidden={true} />
+
+            {/* 5. The Wide Table (Bottom) */}
             <div className="border border-slate-200 dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#0a0a0a] shadow-sm overflow-hidden min-w-0 w-full">
                 <div className="px-2 py-1.5 md:px-6 md:py-4 border-b border-slate-200 dark:border-white/[0.08] flex flex-row items-center justify-between gap-2 md:gap-4 bg-white dark:bg-[#0a0a0a]">
                     <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest whitespace-nowrap">Top Produtos</h3>

@@ -61,6 +61,7 @@ class ProductProfileBase(BaseModel):
     tax_credit: Optional[float] = 0.0
     cost_price: Optional[float] = None
     shopee_product_id: Optional[str] = None
+    tags: Optional[str] = "[]"
 
 
 class ProductProfileUpsert(ProductProfileBase):
@@ -96,3 +97,4 @@ class ProductProfileCatalogItem(BaseModel):
     product_group_id: Optional[int] = None
     product_group_name: Optional[str] = None
     product_group_code: Optional[str] = None
+    tags: Optional[str] = "[]"
