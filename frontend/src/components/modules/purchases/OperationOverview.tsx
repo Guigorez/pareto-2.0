@@ -2,40 +2,147 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Settings, RefreshCw } from 'lucide-react';
+import { ChevronLeft, Settings, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ImportOperation, PurchaseOrder, PurchaseItem, getOperation, createOrder, updateOperation } from '@/api/purchase';
+import { ImportOperation, PurchaseOrder, PurchaseItem, getOperation, createOrder, updateOperation, deleteOperationItem, deleteItem } from '@/api/purchase';
 import { toast } from 'sonner';
+import { usePurchaseConfigs } from '@/hooks/use-app-config';
 
 import { OperationKPIs } from './OperationKPIs';
 import { ImportTimeline } from './ImportTimeline';
-import { ContainerViewer } from './ContainerViewerNew';
+import { OperationProductsGrid } from './OperationProductsGrid';
+import { AddProductDialog } from './AddProductDialog';
 import { ContainerCarousel } from './ContainerCarousel';
 import { ProductDrawer } from './ProductDrawer';
 import { EditContainerDialog } from './EditContainerDialog';
+import { EditProductDialog } from './EditProductDialog';
 import { SmartDistributeButton } from './SmartDistributeButton';
+import { ProductDetailModal } from './ProductDetailModal';
 
 interface Props {
     operationId: number;
+}
+
+function getItemDisplayName(item?: Partial<PurchaseItem> | null): string {
+    if (!item) return "Produto Sem Nome";
+    const name = (item.product_name || "").replace(/[\s\u00a0]+/g, ' ').trim();
+    if (name) return name;
+    const desc = (item.description || "").replace(/[\s\u00a0]+/g, ' ').trim();
+    if (desc) return desc;
+    const code = (item.product_code || "").replace(/[\s\u00a0]+/g, ' ').trim();
+    if (code) return code;
+    return "Produto Sem Nome";
 }
 
 export function OperationOverview({ operationId }: Props) {
     const router = useRouter();
     const [operation, setOperation] = useState<ImportOperation | null>(null);
     const [loading, setLoading] = useState(true);
+    const [isAddProductOpen, setIsAddProductOpen] = useState(false);
     const [selectedContainer, setSelectedContainer] = useState<PurchaseOrder | null>(null);
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [editingContainer, setEditingContainer] = useState<PurchaseOrder | null>(null);
     const [isEditContainerOpen, setIsEditContainerOpen] = useState(false);
+    const [editingProduct, setEditingProduct] = useState<PurchaseItem | null>(null);
+    const [isEditProductOpen, setIsEditProductOpen] = useState(false);
+    const [detailProduct, setDetailProduct] = useState<PurchaseItem | null>(null);
+    const [isDetailOpen, setIsDetailOpen] = useState(false);
 
+
+    const purchaseConfigs = usePurchaseConfigs();
+
+    function generateVirtualContainers(op: ImportOperation | null, capacity: number): PurchaseOrder[] {
+        if (!op) return [];
+
+        const rawItems = [...(op.items || []), ...(op.containers?.flatMap(c => c.items || []) || [])];
+        const allItems = aggregateItems(rawItems);
+        
+        const sortedItems = [...allItems].sort((a, b) => (b.total_cbm || 0) - (a.total_cbm || 0));
+        const bins: PurchaseOrder[] = [];
+
+        for (const item of sortedItems) {
+            let remainingItem = { ...item };
+            
+            while (remainingItem && (remainingItem.quantity || 0) > 0) {
+                let placed = false;
+
+                for (let bin of bins) {
+                    const binCurrentCbm = (bin.items || []).reduce((acc, i) => acc + (i.total_cbm || 0), 0);
+                    const binFreeSpace = capacity - binCurrentCbm;
+
+                    if (binFreeSpace <= 0.01) continue;
+
+                    const itemCbm = remainingItem.total_cbm || 0;
+                    
+                    if (itemCbm <= binFreeSpace + 0.01) {
+                        // Fits entirely
+                        bin.items!.push({ ...remainingItem });
+                        remainingItem.quantity = 0;
+                        placed = true;
+                        break;
+                    } else {
+                        // Check if we can fit at least one unit
+                        const fraction = binFreeSpace / itemCbm;
+                        const fitQuantity = Math.floor((remainingItem.quantity || 0) * fraction);
+
+                        if (fitQuantity > 0) {
+                            const fitChunk = { ...remainingItem };
+                            const realFraction = fitQuantity / (remainingItem.quantity || 1);
+                            fitChunk.quantity = fitQuantity;
+                            fitChunk.total_cbm = itemCbm * realFraction;
+                            fitChunk.total_gross_weight = (remainingItem.total_gross_weight || 0) * realFraction;
+                            fitChunk.total_net_weight = (remainingItem.total_net_weight || 0) * realFraction;
+                            fitChunk.total_fob = (remainingItem.total_fob || 0) * realFraction;
+                            
+                            bin.items!.push(fitChunk);
+
+                            remainingItem.quantity -= fitQuantity;
+                            remainingItem.total_cbm -= fitChunk.total_cbm;
+                            remainingItem.total_gross_weight = (remainingItem.total_gross_weight || 0) - fitChunk.total_gross_weight;
+                            remainingItem.total_net_weight = (remainingItem.total_net_weight || 0) - fitChunk.total_net_weight;
+                            remainingItem.total_fob = (remainingItem.total_fob || 0) - fitChunk.total_fob;
+
+                            placed = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!placed) {
+                    const newBin = {
+                        id: -(bins.length + 2),
+                        operation_id: op.id,
+                        name: `${op.name}-CTN-${String(bins.length + 1).padStart(2, '0')}`,
+                        status: op.status,
+                        items: [],
+                    } as unknown as PurchaseOrder;
+
+                    // Escape hatch: if a single unit is larger than the container capacity, 
+                    // it will never fit anywhere. Force it into the new bin and break to avoid infinite loop.
+                    const singleUnitCbm = (remainingItem.total_cbm || 0) / (remainingItem.quantity || 1);
+                    if (singleUnitCbm > capacity + 0.01) {
+                        newBin.items!.push(remainingItem);
+                        bins.push(newBin);
+                        break;
+                    } else {
+                        bins.push(newBin);
+                    }
+                }
+            }
+        }
+        return bins;
+    }
 
     function aggregateItems(items: PurchaseItem[]): PurchaseItem[] {
         const grouped = new Map<string, PurchaseItem>();
         
         items.forEach(item => {
-            const key = `${item.product_name || ''}`;
+            const displayName = getItemDisplayName(item);
+            const key = displayName;
             if (!grouped.has(key)) {
-                grouped.set(key, JSON.parse(JSON.stringify(item)));
+                const clone = JSON.parse(JSON.stringify(item));
+                clone.product_name = displayName;
+                grouped.set(key, clone);
             } else {
                 const g = grouped.get(key)!;
                 
@@ -119,28 +226,44 @@ export function OperationOverview({ operationId }: Props) {
 
     function buildVisaoGeral(op: ImportOperation): PurchaseOrder {
         const containers = op.containers || [];
-        const sum = (field: keyof PurchaseOrder) =>
-            containers.reduce((acc, c) => acc + (Number(c[field]) || 0), 0);
+        const opItems = op.items || [];
+        const rawItems = [...opItems, ...containers.flatMap(c => c.items || [])];
+        const allItems = aggregateItems(rawItems);
+
+        const total_products_value = rawItems.reduce((acc, i) => acc + (i.total_fob || ((i.quantity || 0) * (i.unit_fob || 0)) || 0), 0);
+        const total_import_cost = rawItems.reduce((acc, i) => acc + (i.real_total_import_cost || i.total_import_cost || 0), 0);
+        const final_total_cost = rawItems.reduce((acc, i) => acc + (i.final_total_cost || 0), 0);
+        const total_freight = rawItems.reduce((acc, i) => acc + (i.freight_cost || 0), 0);
+        const total_insurance = rawItems.reduce((acc, i) => acc + (i.insurance_cost || 0), 0);
+        const total_cif = rawItems.reduce((acc, i) => acc + (i.customs_value || 0), 0);
+        const total_ii = rawItems.reduce((acc, i) => acc + (i.ii_value || 0), 0);
+        const total_ipi = rawItems.reduce((acc, i) => acc + (i.ipi_value || 0), 0);
+        const total_pis = rawItems.reduce((acc, i) => acc + (i.pis_value || 0), 0);
+        const total_cofins = rawItems.reduce((acc, i) => acc + (i.cofins_value || 0), 0);
+        const total_siscomex = rawItems.reduce((acc, i) => acc + (i.siscomex_value || 0), 0);
+        const total_di_taxes = rawItems.reduce((acc, i) => acc + (i.total_di_taxes || 0), 0);
+        const total_handling = rawItems.reduce((acc, i) => acc + (i.handling_cost || 0), 0);
 
         return {
             id: -1,
+            operation_id: op.id,
             name: 'Visão Geral (Todos)',
             status: op.status || 'planning',
             exchange_rate: op.exchange_rate,
-            total_products_value: sum('total_products_value'),
-            total_freight: sum('total_freight'),
-            total_insurance: sum('total_insurance'),
-            total_cif: sum('total_cif'),
-            total_ii: sum('total_ii'),
-            total_ipi: sum('total_ipi'),
-            total_pis: sum('total_pis'),
-            total_cofins: sum('total_cofins'),
-            total_siscomex: sum('total_siscomex'),
-            total_di_taxes: sum('total_di_taxes'),
-            total_handling: sum('total_handling'),
-            total_import_cost: sum('total_import_cost'),
-            final_total_cost: sum('final_total_cost'),
-            items: aggregateItems(containers.flatMap(c => c.items || [])),
+            total_products_value,
+            total_freight,
+            total_insurance,
+            total_cif,
+            total_ii,
+            total_ipi,
+            total_pis,
+            total_cofins,
+            total_siscomex,
+            total_di_taxes,
+            total_handling,
+            total_import_cost,
+            final_total_cost,
+            items: allItems,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
         } as PurchaseOrder;
@@ -157,20 +280,14 @@ export function OperationOverview({ operationId }: Props) {
             const data = await getOperation(operationId);
             setOperation(data);
 
-            // Auto-select first container or keep current selection
-            if (data.containers && data.containers.length > 0) {
-                if (selectedContainer?.id === -1) {
-                    // Preserve Visão Geral with fresh data
-                    setSelectedContainer(buildVisaoGeral(data));
-                } else {
-                    const keep = selectedContainer
-                        ? data.containers.find(c => c.id === selectedContainer.id)
-                        : null;
-                    setSelectedContainer(keep || buildVisaoGeral(data));
+            // Auto-select Visão Geral by default or keep current selected container
+            setSelectedContainer(prev => {
+                if (prev && prev.id !== -1) {
+                    const found = data.containers?.find(c => c.id === prev.id);
+                    if (found) return found;
                 }
-            } else {
-                setSelectedContainer(null);
-            }
+                return buildVisaoGeral(data);
+            });
         } catch (error) {
             console.error(error);
             toast.error('Erro ao carregar operação', {
@@ -194,37 +311,24 @@ export function OperationOverview({ operationId }: Props) {
         setIsEditContainerOpen(true);
     }
 
-    async function handleAddContainer() {
-        if (!operation) return;
-        try {
-            const containerNumber = (operation.containers?.length || 0) + 1;
-            const newOrder = await createOrder({
-                name: `${operation.name}-CTN-${String(containerNumber).padStart(2, '0')}`,
-                status: 'planning',
-                exchange_rate: operation.exchange_rate || 5.2,
-                operation_id: operation.id,
-            } as any);
-            toast.success('Contêiner criado!');
-            const updatedOp = await getOperation(operationId);
-            setOperation(updatedOp);
-            const newContainer = updatedOp.containers?.find(c => c.id === newOrder.id)
-                || updatedOp.containers?.[updatedOp.containers.length - 1];
-            if (newContainer) {
-                setSelectedContainer(newContainer);
-            }
-        } catch (error) {
-            console.error(error);
-            toast.error('Erro ao criar contêiner', {
-                description: 'Falha de comunicação com o servidor de compras.'
-            });
-        }
+    function handleEditProduct(item: PurchaseItem) {
+        setEditingProduct(item);
+        setIsEditProductOpen(true);
     }
+
+    function handleDetailProduct(item: PurchaseItem) {
+        setDetailProduct(item);
+        setIsDetailOpen(true);
+    }
+
+    // Removed manual add container since it is now automatic
+    const handleAddContainer = undefined;
 
     async function handleCalculationModeChange(mode: string) {
         if (!operation) return;
         try {
-            const updated = await updateOperation(operation.id, { calculation_mode: mode });
-            setOperation({ ...operation, calculation_mode: mode });
+            await updateOperation(operation.id, { calculation_mode: mode });
+            await loadOperation(true);
             toast.success('Base de cálculo atualizada!');
         } catch (error) {
             console.error(error);
@@ -232,12 +336,65 @@ export function OperationOverview({ operationId }: Props) {
         }
     }
 
+    async function handleDeleteProduct(productName: string) {
+        if (!operation) return;
+        if (!confirm(`Deseja realmente excluir todos os itens do produto "${productName}" desta operação e de todos os contêineres?`)) return;
+
+        setLoading(true);
+        try {
+            // Find all items in Visão Geral
+            const operationItems = operation.items?.filter(item => {
+                const name = (item.product_name || "").replace(/[\s\u00a0]+/g, ' ').trim();
+                const desc = (item.description || "").replace(/[\s\u00a0]+/g, ' ').trim();
+                const code = (item.product_code || "").replace(/[\s\u00a0]+/g, ' ').trim();
+                const displayName = name || desc || code || "Produto Sem Nome";
+                return displayName === productName;
+            }) || [];
+
+            // Find all items in all containers
+            const containerItems: { orderId: number, itemId: number }[] = [];
+            (operation.containers || []).forEach(container => {
+                (container.items || []).forEach(item => {
+                    const name = (item.product_name || "").replace(/[\s\u00a0]+/g, ' ').trim();
+                    const desc = (item.description || "").replace(/[\s\u00a0]+/g, ' ').trim();
+                    const code = (item.product_code || "").replace(/[\s\u00a0]+/g, ' ').trim();
+                    const displayName = name || desc || code || "Produto Sem Nome";
+                    if (displayName === productName) {
+                        containerItems.push({ orderId: container.id, itemId: item.id! });
+                    }
+                });
+            });
+
+            // Delete all matching items in parallel
+            const deletePromises: Promise<void>[] = [];
+            
+            for (const item of operationItems) {
+                if (item.id) {
+                    deletePromises.push(deleteOperationItem(operation.id, item.id));
+                }
+            }
+
+            for (const ci of containerItems) {
+                deletePromises.push(deleteItem(ci.orderId, ci.itemId));
+            }
+
+            await Promise.all(deletePromises);
+            toast.success(`Produto "${productName}" excluído com sucesso!`);
+            await loadOperation(true);
+        } catch (error) {
+            console.error(error);
+            toast.error('Erro ao excluir o produto');
+        } finally {
+            setLoading(false);
+        }
+    }
+
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[400px]">
                 <div className="flex flex-col items-center gap-3">
-                    <RefreshCw className="w-6 h-6 animate-spin text-blue-500" />
-                    <span className="text-sm text-slate-400 font-medium">Carregando operação...</span>
+                    <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+                    <span className="text-sm font-semibold text-white/90 drop-shadow-md">Loading...</span>
                 </div>
             </div>
         );
@@ -254,6 +411,19 @@ export function OperationOverview({ operationId }: Props) {
         );
     }
 
+    const containerType = operation.container_type || "40' HC";
+    const capacity = {
+        "20'": purchaseConfigs.cbm_20dry,
+        "40'": purchaseConfigs.cbm_40std,
+        "40' HC": purchaseConfigs.cbm_40hc,
+        "40' NOR": purchaseConfigs.cbm_40nor,
+        "20' Reefer": purchaseConfigs.cbm_20reefer,
+        "40' Reefer": purchaseConfigs.cbm_40reefer,
+    }[containerType] || purchaseConfigs.cbm_40hc;
+
+    const visaoGeralContainer = buildVisaoGeral(operation);
+    const virtualContainers = generateVirtualContainers(operation, capacity);
+
     return (
         <div className="space-y-6 pb-12">
             {/* Operation Header */}
@@ -262,52 +432,63 @@ export function OperationOverview({ operationId }: Props) {
                     <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Base de Cálculo</h3>
                     <p className="text-[11px] font-medium text-slate-500 mt-1">Defina qual base será considerada para os cálculos desta operação.</p>
                 </div>
-                <div className="flex items-center p-0.5 bg-slate-100/80 border border-slate-200/60 rounded-lg">
-                    <button
-                        onClick={() => handleCalculationModeChange('premissas')}
-                        className={`px-4 py-1.5 text-[11px] font-bold rounded-md transition-all tracking-wide ${
-                            operation.calculation_mode === 'premissas' || !operation.calculation_mode
-                                ? 'bg-white text-slate-800 shadow-sm border border-slate-200/50'
-                                : 'text-slate-500 hover:text-slate-800'
-                        }`}
-                    >
-                        Premissas
-                    </button>
-                    <button
-                        onClick={() => handleCalculationModeChange('preco_definitivo')}
-                        className={`px-4 py-1.5 text-[11px] font-bold rounded-md transition-all tracking-wide ${
-                            operation.calculation_mode === 'preco_definitivo'
-                                ? 'bg-white text-slate-800 shadow-sm border border-slate-200/50'
-                                : 'text-slate-500 hover:text-slate-800'
-                        }`}
-                    >
-                        Preço Definitivo
-                    </button>
+                <div className="flex items-center gap-3">
+                    <div className="flex items-center p-0.5 bg-slate-100/80 border border-slate-200/60 rounded-lg">
+                        <button
+                            onClick={() => handleCalculationModeChange('premissas')}
+                            className={`px-4 py-1.5 text-[11px] font-bold rounded-md transition-all tracking-wide ${
+                                operation.calculation_mode === 'premissas' || !operation.calculation_mode
+                                    ? 'bg-white text-slate-800 shadow-sm border border-slate-200/50'
+                                    : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                        >
+                            Premissas
+                        </button>
+                        <button
+                            onClick={() => handleCalculationModeChange('preco_definitivo')}
+                            className={`px-4 py-1.5 text-[11px] font-bold rounded-md transition-all tracking-wide ${
+                                operation.calculation_mode === 'preco_definitivo'
+                                    ? 'bg-white text-slate-800 shadow-sm border border-slate-200/50'
+                                    : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                        >
+                            Preço Definitivo
+                        </button>
+                    </div>
+                    
+                    <div className="h-6 w-px bg-slate-200"></div>
+
+                    <AddProductDialog
+                        container={visaoGeralContainer}
+                        allContainers={virtualContainers}
+                        onSuccess={loadOperation}
+                        open={isAddProductOpen}
+                        onOpenChange={setIsAddProductOpen}
+                        trigger={<span className="hidden"></span>}
+                    />
                 </div>
             </div>
 
             {/* KPIs */}
             <OperationKPIs operation={operation} />
 
-            {/* Container Viewer (Hero Section) */}
-            <div className="flex justify-end mb-2">
-                <SmartDistributeButton 
-                    operation={operation}
-                    containers={operation.containers || []} 
-                    containerType={operation.container_type} 
-                    onComplete={loadOperation} 
-                />
-            </div>
-            <ContainerViewer
-                container={selectedContainer}
-                onClick={handleContainerClick}
+
+            {/* Products Grid (Replaces old ContainerViewer) */}
+            <OperationProductsGrid 
+                operation={operation} 
+                selectedContainer={selectedContainer} 
+                onAddProductClick={(!selectedContainer || selectedContainer.id === -1) ? () => setIsAddProductOpen(true) : undefined}
+                onEditProductClick={handleEditProduct}
+                onDetailProductClick={handleDetailProduct}
+                onDeleteProductClick={handleDeleteProduct}
             />
 
             {/* Container Carousel */}
             <ContainerCarousel
+                capacity={capacity}
                 containers={[
-                    buildVisaoGeral(operation),
-                    ...(operation.containers || [])
+                    visaoGeralContainer,
+                    ...virtualContainers
                 ]}
                 selectedId={selectedContainer?.id || null}
                 onSelect={handleContainerSelect}
@@ -319,13 +500,14 @@ export function OperationOverview({ operationId }: Props) {
             {/* Import Timeline + Two-Grid */}
             <ImportTimeline
                 operation={operation}
+                virtualContainers={virtualContainers}
                 onDataChanged={loadOperation}
             />
 
             {/* Product Drawer */}
             <ProductDrawer
                 container={selectedContainer}
-                allContainers={operation.containers || []}
+                allContainers={virtualContainers}
                 open={isDrawerOpen}
                 onClose={() => setIsDrawerOpen(false)}
                 onDataChanged={loadOperation}
@@ -337,6 +519,28 @@ export function OperationOverview({ operationId }: Props) {
                     order={editingContainer}
                     open={isEditContainerOpen}
                     onOpenChange={setIsEditContainerOpen}
+                    onSuccess={loadOperation}
+                />
+            )}
+
+            {/* Edit Product Dialog */}
+            {editingProduct && (
+                <EditProductDialog
+                    item={editingProduct}
+                    container={selectedContainer}
+                    open={isEditProductOpen}
+                    onOpenChange={setIsEditProductOpen}
+                    onSuccess={loadOperation}
+                />
+            )}
+
+            {/* Product Detail Modal */}
+            {detailProduct && (
+                <ProductDetailModal
+                    item={detailProduct}
+                    exchangeRate={operation?.exchange_rate || 5.80}
+                    open={isDetailOpen}
+                    onOpenChange={setIsDetailOpen}
                     onSuccess={loadOperation}
                 />
             )}

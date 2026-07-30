@@ -80,7 +80,7 @@ async def trigger_ads_agent_dispatch(
     session: Session = Depends(get_tenant_db_sync)
 ):
     """
-    Aciona manualmente a análise da Guilhermina e envia para o Telegram.
+    Aciona manualmente a análise da Guilhermina e envia para o WhatsApp.
     """
     raw_date = payload.date or payload.target_date
     if raw_date:
@@ -92,17 +92,18 @@ async def trigger_ads_agent_dispatch(
         target_date = date.today() - timedelta(days=1)
     
     try:
-        from app.modules.sales.ads_agent.telegram_dispatch import dispatch_guilhermina_report
+        from app.modules.sales.ads_agent.whatsapp_dispatch import dispatch_guilhermina_report
         company_id = request.state.company["id"]
-        success = await dispatch_guilhermina_report(session, target_date, company_id)
+        success, msg = await dispatch_guilhermina_report(session, target_date, company_id)
         if not success:
-            raise HTTPException(status_code=500, detail="Falha ao enviar para o Telegram")
-        return {"success": True, "date": target_date}
+            raise HTTPException(status_code=500, detail=msg)
+        return {"success": True, "date": target_date, "message": msg}
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
         import traceback
         traceback.print_exc()
-        return {"error": str(e)}
+        raise HTTPException(status_code=500, detail=f"Erro no disparo: {str(e)}")
 
 
 def get_default_date_range() -> tuple[date, date]:

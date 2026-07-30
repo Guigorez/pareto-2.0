@@ -24,6 +24,7 @@ interface Props {
     onAddContainer?: () => void;
     onEditContainer?: (container: PurchaseOrder) => void;
     onDataChanged?: (silent?: boolean) => void;
+    capacity?: number;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -50,7 +51,7 @@ const STATUS_LABELS: Record<string, string> = {
     entregue: 'Entregue',
 };
 
-export function ContainerCarousel({ containers, selectedId, onSelect, onAddContainer, onEditContainer, onDataChanged }: Props) {
+export function ContainerCarousel({ containers, selectedId, onSelect, onAddContainer, onEditContainer, onDataChanged, capacity = 68 }: Props) {
     const [menuOpenId, setMenuOpenId] = useState<number | null>(null);
     const [containerToDelete, setContainerToDelete] = useState<PurchaseOrder | null>(null);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -128,53 +129,41 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
                             <button
                                 onClick={() => onSelect(c)}
                                 className={cn(
-                                    'w-[220px] rounded-xl border-2 p-4 text-left transition-all duration-200 hover:shadow-md',
+                                    'w-[280px] rounded-xl border p-5 text-left transition-all duration-200 shadow-sm cursor-pointer',
                                     isActive
-                                        ? 'border-blue-500 bg-blue-50/30 shadow-md shadow-blue-100'
-                                        : 'border-slate-100 bg-white hover:border-slate-200'
+                                        ? 'border-blue-200 bg-white shadow-blue-100 ring-1 ring-blue-500/10'
+                                        : 'border-slate-200 bg-white hover:border-slate-300'
                                 )}
                             >
                                 {/* Container icon + name */}
-                                <div className="flex items-center gap-3 mb-3">
-                                    <div className={cn(
-                                        'w-10 h-7 rounded-md border-2 flex items-center justify-center',
-                                        isActive ? 'border-blue-400 bg-blue-100' : 'border-slate-200 bg-slate-50'
-                                    )}>
-                                        {c.id === -1 ? (
-                                            <Package className={cn("w-4 h-4", isActive ? "text-blue-500" : "text-slate-400")} />
-                                        ) : (
-                                            <svg viewBox="0 0 24 16" className={cn("w-5 h-3", isActive ? "text-blue-500" : "text-slate-400")}>
-                                                <rect x="1" y="1" width="22" height="14" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                                                <line x1="6" y1="1" x2="6" y2="15" stroke="currentColor" strokeWidth="0.5" opacity="0.4" />
-                                                <line x1="11" y1="1" x2="11" y2="15" stroke="currentColor" strokeWidth="0.5" opacity="0.4" />
-                                                <line x1="16" y1="1" x2="16" y2="15" stroke="currentColor" strokeWidth="0.5" opacity="0.4" />
-                                            </svg>
-                                        )}
-                                    </div>
+                                <div className="flex items-center gap-3 mb-4">
+
                                     <div className="min-w-0 flex-1">
-                                        <p className={cn(
-                                            "text-sm font-bold truncate",
-                                            isActive ? "text-blue-700" : "text-slate-700"
-                                        )}>
+                                        <p className="text-sm font-bold truncate text-slate-900">
                                             {c.name}
                                         </p>
-                                        <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded-full", statusColor)}>
+                                        <span className="inline-block bg-slate-100 text-slate-500 font-mono text-[9px] font-bold px-2 py-0.5 rounded border border-slate-200 mt-1 uppercase tracking-wider">
                                             {statusLabel}
                                         </span>
                                     </div>
                                 </div>
 
-                                {/* Mini stats */}
-                                <div className="flex items-center gap-4 text-[11px] text-slate-500">
-                                    <span className="flex items-center gap-1">
-                                        <Package className="w-3 h-3" /> {itemCount}
-                                    </span>
-                                    <span className="flex items-center gap-1">
-                                        <Box className="w-3 h-3" /> {totalCbm.toFixed(1)} m³
-                                    </span>
-                                    <span className="flex items-center gap-1">
-                                        <DollarSign className="w-3 h-3" /> {c.total_products_value ? (c.total_products_value / 1000).toFixed(1) + 'k' : '0.0k'}
-                                    </span>
+                                {/* Mini stats / Occupancy */}
+                                <div className="mt-2">
+                                    <div className="flex justify-between items-center mb-1.5">
+                                        <span className="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-wider">Ocupação Média</span>
+                                        <span className="text-[10px] font-bold text-sky-600 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-100">
+                                            {Math.round((totalCbm / (c.id === -1 ? capacity * Math.max(1, containers.length - 1) : capacity)) * 100)}%
+                                        </span>
+                                    </div>
+                                    <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                        <div className="bg-sky-500 h-full rounded-full" style={{width: `${Math.min((totalCbm / (c.id === -1 ? capacity * Math.max(1, containers.length - 1) : capacity)) * 100, 100)}%`}}></div>
+                                    </div>
+                                    <div className="flex gap-4 text-xs text-slate-500 mt-4 pt-4 border-t border-slate-100">
+                                        <span className="flex items-center gap-1.5"><Box className="w-4 h-4 text-slate-400" /> {itemCount}</span>
+                                        <span className="flex items-center gap-1.5"><Package className="w-4 h-4 text-slate-400" /> {totalCbm.toFixed(1)} m³</span>
+                                        <span className="flex items-center gap-1.5"><DollarSign className="w-4 h-4 text-slate-400" /> {c.total_products_value ? (c.total_products_value / 1000).toFixed(1) + 'k' : '0.0k'}</span>
+                                    </div>
                                 </div>
                             </button>
 
@@ -215,16 +204,6 @@ export function ContainerCarousel({ containers, selectedId, onSelect, onAddConta
                     );
                 })}
 
-                {/* Add Container Button */}
-                {onAddContainer && (
-                    <button
-                        onClick={onAddContainer}
-                        className="flex-shrink-0 w-[140px] rounded-xl border-2 border-dashed border-slate-200 p-4 flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-blue-500 hover:border-blue-300 hover:bg-blue-50/30 transition-all duration-200"
-                    >
-                        <Plus className="w-5 h-5" />
-                        <span className="text-xs font-semibold">Novo Contêiner</span>
-                    </button>
-                )}
             </div>
 
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

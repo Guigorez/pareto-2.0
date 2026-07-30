@@ -291,6 +291,25 @@ export default function PurchaseItemDetailModal({ item, open, onClose }: Purchas
                                             <div className="text-right text-xs font-mono text-slate-500">{fmtPct(item.margin_net_percent)}</div>
                                         </div>
 
+                                        <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-lg text-xs space-y-1.5 mt-4">
+                                            <div className="font-bold text-indigo-900 pb-1 border-b border-indigo-100 flex justify-between">
+                                                <span>Simulação CBM (Planilha 2026)</span>
+                                                <span className="text-[10px] font-mono text-indigo-600">Enter Inv: {fmtPct(item.enter_invoice_cbm_percent || 0)}</span>
+                                            </div>
+                                            <div className="flex justify-between font-semibold">
+                                                <span className="text-slate-600">MC % CBM C/ Difal</span>
+                                                <span className="text-indigo-700">{fmtPct(item.mc_cbm_com_difal_percent || 0)}</span>
+                                            </div>
+                                            <div className="flex justify-between font-semibold">
+                                                <span className="text-slate-600">MC % CBM S/ Difal</span>
+                                                <span className="text-blue-700">{fmtPct(item.mc_cbm_sem_difal_percent || 0)}</span>
+                                            </div>
+                                            <div className="flex justify-between font-semibold">
+                                                <span className="text-slate-600">MC % S/ Prejuízo</span>
+                                                <span className="text-emerald-700">{fmtPct(item.mc_sem_prejuizo_percent || 0)}</span>
+                                            </div>
+                                        </div>
+
                                         <div className="bg-slate-50 p-3 rounded text-xs space-y-1 mt-2">
                                             <div className="flex justify-between">
                                                 <span className="text-slate-500">DIFAL Venda</span>

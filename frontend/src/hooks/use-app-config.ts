@@ -144,7 +144,7 @@ export function usePurchaseConfigs() {
             shopee_rate: 0.20,
             shopee_coupon_rate: 0.05,
             inland_freight_rate: 0.06,
-            other_sales_cost: 5.62,
+            other_sales_cost: 0.0,
             isLoading,
         }
 

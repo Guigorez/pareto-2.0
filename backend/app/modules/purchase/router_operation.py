@@ -1,7 +1,7 @@
 import json
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, text, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -22,8 +22,12 @@ from app.modules.purchase.schemas import (
     ImportOperationUpdate,
     OperationNoteCreate,
     OperationNoteResponse,
+    PurchaseItemCreate,
+    PurchaseItemResponse,
+    PurchaseItemUpdate,
 )
 from app.modules.purchase.service import recalculate_order
+from app.modules.purchase import service
 
 # Prefix handled in main.py
 router = APIRouter(tags=["Purchase Operations"])
@@ -43,7 +47,8 @@ def _sanitize_datetimes(model_obj):
 async def list_operations(request: Request, db: AsyncSession = Depends(get_async_session)):
     company_id = request.state.company["id"]
     stmt = select(ImportOperation).where(ImportOperation.company_id == company_id).options(
-        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
+        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants),
+        selectinload(ImportOperation.items).selectinload(PurchaseItem.variants)
     ).order_by(ImportOperation.created_at.desc())
     result = await db.execute(stmt)
     ops = result.scalars().all()
@@ -55,6 +60,50 @@ async def list_operations(request: Request, db: AsyncSession = Depends(get_async
             _sanitize_datetimes(container)
     
     return ops
+
+@router.post("/{operation_id}/items", response_model=PurchaseItemResponse)
+async def add_operation_item(request: Request, operation_id: int, item: PurchaseItemCreate, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    
+    # Verify operation
+    op_res = await db.execute(select(ImportOperation).where(ImportOperation.id == operation_id, ImportOperation.company_id == company["id"]))
+    if not op_res.scalars().first(): raise HTTPException(status_code=404, detail="Operation not found")
+    
+    item.operation_id = operation_id
+    item.order_id = None
+    new_item = await service.create_purchase_item(db, item, company["id"])
+    
+    stmt = select(PurchaseItem).where(PurchaseItem.id == new_item.id).options(selectinload(PurchaseItem.variants))
+    res = await db.execute(stmt)
+    return res.scalars().first()
+
+@router.patch("/{operation_id}/items/{item_id}", response_model=PurchaseItemResponse)
+async def update_operation_item(request: Request, operation_id: int, item_id: int, item_update: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    
+    op_res = await db.execute(select(ImportOperation).where(ImportOperation.id == operation_id, ImportOperation.company_id == company["id"]))
+    if not op_res.scalars().first(): raise HTTPException(status_code=404, detail="Operation not found")
+    
+    updated = await service.update_purchase_item(db, item_id, item_update, operation_id=operation_id)
+    if not updated: raise HTTPException(status_code=404, detail="Item not found")
+    
+    stmt = select(PurchaseItem).where(PurchaseItem.id == item_id).options(selectinload(PurchaseItem.variants))
+    res = await db.execute(stmt)
+    return res.scalars().first()
+
+@router.delete("/{operation_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_operation_item(request: Request, operation_id: int, item_id: int, keep_in_catalog: bool = False, db: AsyncSession = Depends(get_async_session)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    
+    op_res = await db.execute(select(ImportOperation).where(ImportOperation.id == operation_id, ImportOperation.company_id == company["id"]))
+    if not op_res.scalars().first(): raise HTTPException(status_code=404, detail="Operation not found")
+    
+    deleted = await service.delete_purchase_item(db, item_id, operation_id=operation_id, keep_in_catalog=keep_in_catalog)
+    if not deleted: raise HTTPException(status_code=404, detail="Item not found")
+    return None
 
 @router.post("", response_model=ImportOperationResponse)
 async def create_operation(request: Request, operation: ImportOperationBase, db: AsyncSession = Depends(get_async_session)):
@@ -68,7 +117,8 @@ async def create_operation(request: Request, operation: ImportOperationBase, db:
     
     # Fix MissingGreenlet: Reload with relationships
     stmt = select(ImportOperation).where(ImportOperation.id == db_operation.id).options(
-        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
+        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants),
+        selectinload(ImportOperation.items).selectinload(PurchaseItem.variants)
     )
     result = await db.execute(stmt)
     db_operation = result.scalars().first()
@@ -83,7 +133,8 @@ async def get_operation(request: Request, operation_id: int, db: AsyncSession = 
             ImportOperation.id == operation_id, 
             ImportOperation.company_id == company_id
         ).options(
-            selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
+            selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants),
+            selectinload(ImportOperation.items).selectinload(PurchaseItem.variants)
         )
         result = await db.execute(stmt)
         operation = result.scalars().first()
@@ -98,6 +149,10 @@ async def get_operation(request: Request, operation_id: int, db: AsyncSession = 
                 _sanitize_datetimes(item)
                 for variant in item.variants:
                     _sanitize_datetimes(variant)
+        for item in operation.items:
+            _sanitize_datetimes(item)
+            for variant in item.variants:
+                _sanitize_datetimes(variant)
             
         return operation
     except Exception as e:
@@ -155,17 +210,16 @@ async def update_operation(request: Request, operation_id: int, operation_update
     db.add(db_operation)
     await db.commit()
     
-    # Recalculate each child container in separate session state if needed
-    # (recalculate_order handles its own commit/fetch)
-    for c_id in container_ids:
-        try:
-            await recalculate_order(db, c_id)
-        except Exception as e:
-            print(f"Error recalculating order {c_id}: {e}")
+    # Recalculate operation (both operation items and containers)
+    try:
+        await service.recalculate_operation(db, operation_id)
+    except Exception as e:
+        print(f"Error recalculating operation {operation_id}: {e}")
     
-    # Final reload to return full object
+    # Final reload to return full object with eager loaded containers AND operation items
     stmt = select(ImportOperation).where(ImportOperation.id == operation_id).options(
-        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
+        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants),
+        selectinload(ImportOperation.items).selectinload(PurchaseItem.variants)
     )
     result = await db.execute(stmt)
     db_operation = result.scalars().first()

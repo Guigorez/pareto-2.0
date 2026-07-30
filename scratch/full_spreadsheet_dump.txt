@@ -1,0 +1,816 @@
+========================================================================================================================
+SHEET: Novos produtos
+========================================================================================================================
+
+Max column detected: 102 (CX)
+Max row detected: 20
+
+Col A   (001) | Header: PRODUCT | R4: Air Fryer 4l Glass | R5: Air Fryer 4,5l + 4,5l | Totals(R6): Total
+Col B   (002) | Header: PHOTO | R4: None | Totals(R6): None
+Col C   (003) | Row2(Sec): BASIC PRODUCT INFORMATION | Header: NCM | R4: 85166000 | R5: 85166000 | Totals(R6): =SUBTOTAL(103,Table1218413[NCM])
+Col D   (004) | Header: DESCRIPTION | R4: None | Totals(R6): None
+Col E   (005) | Header: EXPORTER | R4: RUNCHEN | R5: RUNCHEN | Totals(R6): None
+Col F   (006) | Header: QTT | R4: 600 | R5: 600 | Totals(R6): =SUBTOTAL(109,Table1218413[QTT])
+Col G   (007) | Header: PI price | R4: =Table1218413[[#This Row],[UNIT FOB]]*0.3 | R5: =Table1218413[[#This Row],[UNIT FOB]]*0.3 | Totals(R6): None
+Col H   (008) | Header: UNIT FOB | R4: 23 | R5: 33.5 | Totals(R6): None
+Col I   (009) | Header: QTT /CTN | R4: 1 | R5: 1 | Totals(R6): None
+Col J   (010) | Header: CTN QTT | R4: =Table1218413[[#This Row],[QTT]]/Table1218413[[#This Row],[QTT /CTN]] | R5: =Table1218413[[#This Row],[QTT]]/Table1218413[[#This Row],[QTT /CTN]] | Totals(R6): =SUBTOTAL(109,Table1218413[CTN QTT])
+Col K   (011) | Header: TTL EXW | R4: =ROUND(Table1218413[[#This Row],[PI price]]*Table1218413[[#This Row],[QTT]],2) | R5: =ROUND(Table1218413[[#This Row],[PI price]]*Table1218413[[#This Row],[QTT]],2) | Totals(R6): =SUBTOTAL(109,Table1218413[TTL EXW])
+Col L   (012) | Header: TTL FOB | R4: =ROUND(Table1218413[[#This Row],[UNIT FOB]]*Table1218413[[#This Row],[QTT]],2) | R5: =ROUND(Table1218413[[#This Row],[UNIT FOB]]*Table1218413[[#This Row],[QTT]],2) | Totals(R6): =SUBTOTAL(109,Table1218413[TTL FOB])
+Col M   (013) | Header: 30% TTL FOB | R4: =ROUND(Table1218413[[#This Row],[TTL FOB]]*0.3,2) | R5: =ROUND(Table1218413[[#This Row],[TTL FOB]]*0.3,2) | Totals(R6): =SUBTOTAL(109,Table1218413[30% TTL FOB])
+Col N   (014) | Header: 70% TTL FOB | R4: =Table1218413[[#This Row],[TTL FOB]]-Table1218413[[#This Row],[30% TTL FOB]] | R5: =Table1218413[[#This Row],[TTL FOB]]-Table1218413[[#This Row],[30% TTL FOB]] | Totals(R6): =SUBTOTAL(109,Table1218413[70% TTL FOB])
+Col O   (015) | Header: CTN L | R4: 37.5 | R5: 50.5 | Totals(R6): None
+Col P   (016) | Header: CTN W | R4: 33.3 | R5: 39.7 | Totals(R6): None
+Col Q   (017) | Header: CTN H | R4: 28.5 | R5: 35.5 | Totals(R6): None
+Col R   (018) | Header: CTN CBM | R4: =Table1218413[[#This Row],[CTN L]]*Table1218413[[#This Row],[CTN W]]*Table1218413[[#This Row],[CTN H]]/1000000 | R5: =Table1218413[[#This Row],[CTN L]]*Table1218413[[#This Row],[CTN W]]*Table1218413[[#This Row],[CTN H]]/1000000 | Totals(R6): =SUBTOTAL(101,Table1218413[CTN CBM])
+Col S   (019) | Header: TTL CBM | R4: =Table1218413[[#This Row],[CTN CBM]]*Table1218413[[#This Row],[CTN QTT]] | R5: =Table1218413[[#This Row],[CTN CBM]]*Table1218413[[#This Row],[CTN QTT]] | Totals(R6): =SUBTOTAL(109,Table1218413[TTL CBM])
+Col T   (020) | Header: % CBM /TTL | R4: =Table1218413[[#This Row],[TTL CBM]]/Table1218413[[#Totals],[TTL CBM]] | R5: =Table1218413[[#This Row],[TTL CBM]]/Table1218413[[#Totals],[TTL CBM]] | Totals(R6): =SUBTOTAL(109,Table1218413[% CBM /TTL])
+Col U   (021) | Header: CTN N.W. | R4: 8 | R5: 7.8 | Totals(R6): None
+Col V   (022) | Header: CTN G.W. | R4: 9 | R5: 9.4 | Totals(R6): None
+Col W   (023) | Header: UNIT N.W. | R4: =ROUNDUP(Table1218413[[#This Row],[CTN N.W.]]/Table1218413[[#This Row],[QTT /CTN]]*1000,1) | R5: =ROUNDUP(Table1218413[[#This Row],[CTN N.W.]]/Table1218413[[#This Row],[QTT /CTN]]*1000,1) | Totals(R6): =SUBTOTAL(101,Table1218413[UNIT N.W.])
+Col X   (024) | Header: UNIT G.W. | R4: =ROUNDUP(Table1218413[[#This Row],[CTN G.W.]]/Table1218413[[#This Row],[QTT /CTN]]*1000,1) | R5: =ROUNDUP(Table1218413[[#This Row],[CTN G.W.]]/Table1218413[[#This Row],[QTT /CTN]]*1000,1) | Totals(R6): =SUBTOTAL(101,Table1218413[UNIT G.W.])
+Col Y   (025) | Header: TTL N.W. | R4: =ROUNDUP(Table1218413[[#This Row],[CTN N.W.]]*Table1218413[[#This Row],[CTN QTT]],1) | R5: =ROUNDUP(Table1218413[[#This Row],[CTN N.W.]]*Table1218413[[#This Row],[CTN QTT]],1) | Totals(R6): =SUBTOTAL(109,Table1218413[TTL N.W.])
+Col Z   (026) | Header: TTL G.W. | R4: =ROUNDUP(Table1218413[[#This Row],[CTN G.W.]]*Table1218413[[#This Row],[CTN QTT]],1) | R5: =ROUNDUP(Table1218413[[#This Row],[CTN G.W.]]*Table1218413[[#This Row],[CTN QTT]],1) | Totals(R6): =SUBTOTAL(109,Table1218413[TTL G.W.])
+Col AA  (027) | Header: % TTL N.W. | R4: =IF(Table1218413[[#Totals],[UNIT N.W.]]=0,Table1218413[[#This Row],[% CBM /TTL]],Table1218413[[#This Row],[TTL N.W.]]/Table1218413[[#Totals],[TTL N.W.]]) | R5: =IF(Table1218413[[#Totals],[UNIT N.W.]]=0,Table1218413[[#This Row],[% CBM /TTL]],Table1218413[[#This Row],[TTL N.W.]]/Table1218413[[#Totals],[TTL N.W.]]) | Totals(R6): =SUBTOTAL(109,Table1218413[% TTL N.W.])
+Col AB  (028) | Header: PYMT EXW | R4: =Table1218413[[#This Row],[TTL EXW]]*Premissas!$B$4 | R5: =Table1218413[[#This Row],[TTL EXW]]*Premissas!$B$4 | Totals(R6): =SUBTOTAL(109,Table1218413[PYMT EXW])
+Col AC  (029) | Row2(Sec): PAYMENT | Header: PYMT EST | R4: =Table1218413[[#This Row],[TTL FOB]]*Premissas!$B$4 | R5: =Table1218413[[#This Row],[TTL FOB]]*Premissas!$B$4 | Totals(R6): =SUBTOTAL(109,Table1218413[PYMT EST])
+Col AD  (030) | Header: PYMT 100% USD | R4: =IF(VLOOKUP(Table1218413[[#This Row],[EXPORTER]],EXPORTERS[],13,0)="YES",EXPORTERS[[#Totals],[TTL RATE]],0) | R5: =IF(VLOOKUP(Table1218413[[#This Row],[EXPORTER]],EXPORTERS[],13,0)="YES",EXPORTERS[[#Totals],[TTL RATE]],0) | Totals(R6): =SUBTOTAL(101,Table1218413[PYMT 100% USD])
+Col AE  (031) | Header: TTL PYMT | R4: =IF(ROUNDUP(Table1218413[[#This Row],[TTL FOB]]*Table1218413[[#This Row],[PYMT 100% USD]],2)>0,ROUNDUP(Table1218413[[#This Row],[TTL FOB]]*Table1218413[[#This Row],[PYMT 100% USD]],2),Table1218413[[#This Row],[PYMT EST]]) | R5: =IF(ROUNDUP(Table1218413[[#This Row],[TTL FOB]]*Table1218413[[#This Row],[PYMT 100% USD]],2)>0,ROUNDUP(Table1218413[[#This Row],[TTL FOB]]*Table1218413[[#This Row],[PYMT 100% USD]],2),Table1218413[[#This Row],[PYMT EST]]) | Totals(R6): =SUBTOTAL(109,Table1218413[TTL PYMT])
+Col AF  (032) | Header: % PYMT | R4: =Table1218413[[#This Row],[TTL PYMT]]/Table1218413[[#Totals],[TTL PYMT]] | R5: =Table1218413[[#This Row],[TTL PYMT]]/Table1218413[[#Totals],[TTL PYMT]] | Totals(R6): =SUBTOTAL(109,Table1218413[% PYMT])
+Col AG  (033) | Row2(Sec): IMPORT DECLARATION | Header: FREIGHT | R4: =Table1218413[[#This Row],[% CBM /TTL]]*Premissas!$F$3 | R5: =Table1218413[[#This Row],[% CBM /TTL]]*Premissas!$F$3 | Totals(R6): =SUBTOTAL(109,Table1218413[FREIGHT])
+Col AH  (034) | Header: FREIGHT DI | R4: =Table1218413[[#This Row],[% TTL N.W.]]*Premissas!$F$3 | R5: =Table1218413[[#This Row],[% TTL N.W.]]*Premissas!$F$3 | Totals(R6): =SUBTOTAL(109,Table1218413[FREIGHT DI])
+Col AI  (035) | Header: THC | R4: =Table1218413[[#This Row],[% TTL N.W.]]*Premissas!$F$5 | R5: =Table1218413[[#This Row],[% TTL N.W.]]*Premissas!$F$5 | Totals(R6): =SUBTOTAL(109,Table1218413[THC])
+Col AJ  (036) | Header: INSURANCE | R4: =Premissas!$F$4/COUNT(Table1218413[THC]) | R5: =Premissas!$F$4/COUNT(Table1218413[THC]) | Totals(R6): =SUBTOTAL(109,Table1218413[INSURANCE])
+Col AK  (037) | Header: INSURANCE DI | R4: =Table1218413[[#This Row],[% TTL N.W.]]*Premissas!$F$4 | R5: =Table1218413[[#This Row],[% TTL N.W.]]*Premissas!$F$4 | Totals(R6): =SUBTOTAL(109,Table1218413[INSURANCE DI])
+Col AL  (038) | Header: CUSTOM VALUE | R4: =SUM(Table1218413[[#This Row],[PYMT EXW]],Table1218413[[#This Row],[FREIGHT DI]],Table1218413[[#This Row],[INSURANCE DI]]) | R5: =SUM(Table1218413[[#This Row],[PYMT EXW]],Table1218413[[#This Row],[FREIGHT DI]],Table1218413[[#This Row],[INSURANCE DI]]) | Totals(R6): =SUBTOTAL(109,Table1218413[CUSTOM VALUE])
+Col AM  (039) | Header: % CSTM VALUE | R4: =Table1218413[[#This Row],[CUSTOM VALUE]]/Table1218413[[#Totals],[CUSTOM VALUE]] | R5: =Table1218413[[#This Row],[CUSTOM VALUE]]/Table1218413[[#Totals],[CUSTOM VALUE]] | Totals(R6): =SUBTOTAL(109,Table1218413[% CSTM VALUE])
+Col AN  (040) | Header: % II | R4: =VLOOKUP(Table1218413[[#This Row],[NCM]],NCM[],2,0) | R5: =VLOOKUP(Table1218413[[#This Row],[NCM]],NCM[],2,0) | Totals(R6): None
+Col AO  (041) | Header: II | R4: =Table1218413[[#This Row],[% II]]*Table1218413[[#This Row],[CUSTOM VALUE]] | R5: =Table1218413[[#This Row],[% II]]*Table1218413[[#This Row],[CUSTOM VALUE]] | Totals(R6): =SUBTOTAL(109,Table1218413[II])
+Col AP  (042) | Header: % IPI | R4: =VLOOKUP(Table1218413[[#This Row],[NCM]],NCM[],3,0) | R5: =VLOOKUP(Table1218413[[#This Row],[NCM]],NCM[],3,0) | Totals(R6): None
+Col AQ  (043) | Header: IPI | R4: =Table1218413[[#This Row],[% IPI]]*SUM(Table1218413[[#This Row],[II]],Table1218413[[#This Row],[CUSTOM VALUE]]) | R5: =Table1218413[[#This Row],[% IPI]]*SUM(Table1218413[[#This Row],[II]],Table1218413[[#This Row],[CUSTOM VALUE]]) | Totals(R6): =SUBTOTAL(109,Table1218413[IPI])
+Col AR  (044) | Header: % PIS | R4: =VLOOKUP(Table1218413[[#This Row],[NCM]],NCM[],4,0) | R5: =VLOOKUP(Table1218413[[#This Row],[NCM]],NCM[],4,0) | Totals(R6): None
+Col AS  (045) | Header: PIS | R4: =Table1218413[[#This Row],[% PIS]]*Table1218413[[#This Row],[CUSTOM VALUE]] | R5: =Table1218413[[#This Row],[% PIS]]*Table1218413[[#This Row],[CUSTOM VALUE]] | Totals(R6): =SUBTOTAL(109,Table1218413[PIS])
+Col AT  (046) | Header: % COFINS | R4: =VLOOKUP(Table1218413[[#This Row],[NCM]],NCM[],5,0) | R5: =VLOOKUP(Table1218413[[#This Row],[NCM]],NCM[],5,0) | Totals(R6): None
+Col AU  (047) | Header: COFINS | R4: =Table1218413[[#This Row],[% COFINS]]*Table1218413[[#This Row],[CUSTOM VALUE]] | R5: =Table1218413[[#This Row],[% COFINS]]*Table1218413[[#This Row],[CUSTOM VALUE]] | Totals(R6): =SUBTOTAL(109,Table1218413[COFINS])
+Col AV  (048) | Header: SISCOMEX | R4: =Premissas!$F$6/Table1218413[[#Totals],[NCM]] | R5: =Premissas!$F$6/Table1218413[[#Totals],[NCM]] | Totals(R6): =SUBTOTAL(109,Table1218413[SISCOMEX])
+Col AW  (049) | Header: DI TAXES | R4: =SUM(Table1218413[[#This Row],[II]],Table1218413[[#This Row],[IPI]],Table1218413[[#This Row],[PIS]],Table1218413[[#This Row],[COFINS]],Table1218413[[#This Row],[SISCOMEX]]) | R5: =SUM(Table1218413[[#This Row],[II]],Table1218413[[#This Row],[IPI]],Table1218413[[#This Row],[PIS]],Table1218413[[#This Row],[COFINS]],Table1218413[[#This Row],[SISCOMEX]]) | Totals(R6): =SUBTOTAL(109,Table1218413[DI TAXES])
+Col AX  (050) | Header: BRAZIL MAN | R4: =Table1218413[[#This Row],[% TTL N.W.]]*Premissas!$F$23 | R5: =Table1218413[[#This Row],[% TTL N.W.]]*Premissas!$F$23 | Totals(R6): =SUBTOTAL(109,Table1218413[BRAZIL MAN])
+Col AY  (051) | Header: ENTER INVOICE | R4: =SUM(Table1218413[[#This Row],[DI TAXES]:[BRAZIL MAN]],Table1218413[[#This Row],[CUSTOM VALUE]]) | R5: =SUM(Table1218413[[#This Row],[DI TAXES]:[BRAZIL MAN]],Table1218413[[#This Row],[CUSTOM VALUE]]) | Totals(R6): =SUBTOTAL(109,Table1218413[ENTER INVOICE])
+Col AZ  (052) | Header: PRODUCTS VALUE | R4: =(Table1218413[[#This Row],[ENTER INVOICE]])/(1-Premissas!$E$25) | R5: =(Table1218413[[#This Row],[ENTER INVOICE]])/(1-Premissas!$E$25) | Totals(R6): =SUBTOTAL(109,Table1218413[PRODUCTS VALUE])
+Col BA  (053) | Header: ICMS | R4: =Table1218413[[#This Row],[PRODUCTS VALUE]]*Premissas!$E$25 | R5: =Table1218413[[#This Row],[PRODUCTS VALUE]]*Premissas!$E$25 | Totals(R6): =SUBTOTAL(109,Table1218413[ICMS])
+Col BB  (054) | Header: % ENTER INVOICE | R4: =Table1218413[[#This Row],[ENTER INVOICE]]/Table1218413[[#Totals],[ENTER INVOICE]] | R5: =Table1218413[[#This Row],[ENTER INVOICE]]/Table1218413[[#Totals],[ENTER INVOICE]] | Totals(R6): =SUBTOTAL(109,Table1218413[% ENTER INVOICE])
+Col BC  (055) | Header: COACHING | R4: =Premissas!$F$27/Table1218413[[#Totals],[NCM]] | R5: =Premissas!$F$27/Table1218413[[#Totals],[NCM]] | Totals(R6): =SUBTOTAL(109,Table1218413[COACHING])
+Col BD  (056) | Header: TTL IMPORT COST | R4: =SUM(Table1218413[[#This Row],[TTL PYMT]],Table1218413[[#This Row],[DI TAXES]],Table1218413[[#This Row],[BRAZIL MAN]],Table1218413[[#This Row],[ICMS]],Table1218413[[#This Row],[FREIGHT]],Table1218413[[#This Row],[THC]:[INSURANCE]],Table1218413[[#This Row],[COACHING]]) | R5: =SUM(Table1218413[[#This Row],[TTL PYMT]],Table1218413[[#This Row],[DI TAXES]],Table1218413[[#This Row],[BRAZIL MAN]],Table1218413[[#This Row],[ICMS]],Table1218413[[#This Row],[FREIGHT]],Table1218413[[#This Row],[THC]:[INSURANCE]],Table1218413[[#This Row],[COACHING]]) | Totals(R6): =SUBTOTAL(109,Table1218413[TTL IMPORT COST])
+Col BE  (057) | Row2(Sec): EXTRA COSTS | Header: INLAND COST | R4: None | Totals(R6): =SUBTOTAL(109,Table1218413[INLAND COST])
+Col BF  (058) | Header: FCA COST | R4: None | Totals(R6): =SUBTOTAL(109,Table1218413[FCA COST])
+Col BG  (059) | Header: EXTRA COST | R4: =Premissas!$F$26*Table1218413[[#This Row],[% ENTER INVOICE]] | R5: =Premissas!$F$26*Table1218413[[#This Row],[% ENTER INVOICE]] | Totals(R6): =SUBTOTAL(109,Table1218413[EXTRA COST])
+Col BH  (060) | Header: TTL EXTRA COST | R4: =SUM(Table1218413[[#This Row],[INLAND COST]:[EXTRA COST]]) | R5: =SUM(Table1218413[[#This Row],[INLAND COST]:[EXTRA COST]]) | Totals(R6): =SUBTOTAL(109,Table1218413[TTL EXTRA COST])
+Col BI  (061) | Header: REAL TTL IMPORT COST | R4: =SUM(Table1218413[[#This Row],[TTL EXTRA COST]],Table1218413[[#This Row],[TTL IMPORT COST]]) | R5: =SUM(Table1218413[[#This Row],[TTL EXTRA COST]],Table1218413[[#This Row],[TTL IMPORT COST]]) | Totals(R6): =SUBTOTAL(109,Table1218413[REAL TTL IMPORT COST])
+Col BJ  (062) | Header: FINAL TTL COST | R4: =Table1218413[[#This Row],[% ENTER INVOICE]]*'Preço Definitivo'!$G$19 | R5: =Table1218413[[#This Row],[% ENTER INVOICE]]*'Preço Definitivo'!$G$19 | Totals(R6): =SUBTOTAL(109,Table1218413[FINAL TTL COST])
+Col BK  (063) | Row1: VIABILITY | Header: SALE PRICE | R4: 300 | R5: 600 | Totals(R6): None
+Col BL  (064) | Header: OUR PRICE | R4: =MROUND((Table1218413[[#This Row],[SALE PRICE]]-IF(Table1218413[[#This Row],[SALE PRICE]]>79,IF(Table1218413[[#This Row],[UNIT G.W.]]<501,26.95,IF(Table1218413[[#This Row],[UNIT G.W.]]<1001,29.95,IF(Table1218413[[#This Row],[UNIT G.W.]]<2001,34.95,IF(Table1218413[[#This Row],[UNIT G.W.]]<5001,42.45,IF(Table1218413[[#This Row],[UNIT G.W.]]<9001,55.45,79.95))))),0))*0.9,5)-0.1 | R5: =MROUND((Table1218413[[#This Row],[SALE PRICE]]-IF(Table1218413[[#This Row],[SALE PRICE]]>79,IF(Table1218413[[#This Row],[UNIT G.W.]]<501,26.95,IF(Table1218413[[#This Row],[UNIT G.W.]]<1001,29.95,IF(Table1218413[[#This Row],[UNIT G.W.]]<2001,34.95,IF(Table1218413[[#This Row],[UNIT G.W.]]<5001,42.45,IF(Table1218413[[#This Row],[UNIT G.W.]]<9001,55.45,79.95))))),0))*0.9,5)-0.1 | Totals(R6): =SUMPRODUCT(Table1218413[OUR PRICE],Table1218413[QTT])/Table1218413[[#Totals],[QTT]]
+Col BM  (065) | Header: ML LINK 1 | R4: None | Totals(R6): None
+Col BN  (066) | Header: ML LINK 2 | R4: None | Totals(R6): None
+Col BO  (067) | Header: ML LINK 3 | R4: None | Totals(R6): None
+Col BP  (068) | Header: ML PRICE (COMP.) | R4: None | Totals(R6): None
+Col BQ  (069) | Header: UNIT COST IMPORT | R4: =Table1218413[[#This Row],[REAL TTL IMPORT COST]]/Table1218413[[#This Row],[QTT]] | R5: =Table1218413[[#This Row],[REAL TTL IMPORT COST]]/Table1218413[[#This Row],[QTT]] | Totals(R6): None
+Col BR  (070) | Header: DIFAL VENDA | R4: =Table1218413[[#This Row],[SALE PRICE]]*14% | R5: =Table1218413[[#This Row],[SALE PRICE]]*14% | Totals(R6): None
+Col BS  (071) | Row2(Sec): COST OF SALE | Header: ICMS VENDA | R4: =Table1218413[[#This Row],[SALE PRICE]]*1% | R5: =Table1218413[[#This Row],[SALE PRICE]]*1% | Totals(R6): None
+Col BT  (072) | Header: PIS/COFINS VENDA | R4: =(Table1218413[[#This Row],[SALE PRICE]]-Table1218413[[#This Row],[DIFAL VENDA]]-Table1218413[[#This Row],[ICMS VENDA]])*9.25% | R5: =(Table1218413[[#This Row],[SALE PRICE]]-Table1218413[[#This Row],[DIFAL VENDA]]-Table1218413[[#This Row],[ICMS VENDA]])*9.25% | Totals(R6): None
+Col BU  (073) | Header: C.SHOPEE | R4: =Table1218413[[#This Row],[SALE PRICE]]*14% | R5: =Table1218413[[#This Row],[SALE PRICE]]*14% | Totals(R6): None
+Col BV  (074) | Header: CUPOM SHOPEE | R4: None | Totals(R6): None
+Col BW  (075) | Header: OUTROS | R4: 26 | R5: 26 | Totals(R6): None
+Col BX  (076) | Header: UNIT COST FINAL | R4: =SUM(Table1218413[[#This Row],[UNIT COST IMPORT]:[OUTROS]]) | R5: =SUM(Table1218413[[#This Row],[UNIT COST IMPORT]:[OUTROS]]) | Totals(R6): None
+Col BY  (077) | Header: MARKUP | R4: =Table1218413[[#This Row],[SALE PRICE]]/Table1218413[[#This Row],[UNIT COST FINAL]] | R5: =Table1218413[[#This Row],[SALE PRICE]]/Table1218413[[#This Row],[UNIT COST FINAL]] | Totals(R6): =SUMPRODUCT(Table1218413[QTT],Table1218413[UNIT COST FINAL])/SUMPRODUCT(Table1218413[QTT],Table1218413[UNIT COST IMPORT])
+Col BZ  (078) | Header: MC | R4: =Table1218413[[#This Row],[SALE PRICE]]-Table1218413[[#This Row],[UNIT COST FINAL]] | R5: =Table1218413[[#This Row],[SALE PRICE]]-Table1218413[[#This Row],[UNIT COST FINAL]] | Totals(R6): None
+Col CA  (079) | Header: % MC | R4: =Table1218413[[#This Row],[MC]]/Table1218413[[#This Row],[SALE PRICE]] | R5: =Table1218413[[#This Row],[MC]]/Table1218413[[#This Row],[SALE PRICE]] | Totals(R6): =SUMPRODUCT(Table1218413[QTT],Table1218413[MC])/SUMPRODUCT(Table1218413[QTT],Table1218413[SALE PRICE])
+Col CB  (080) | Header: ICMS ACRE | R4: =Table1218413[[#This Row],[ICMS]]/Table1218413[[#This Row],[QTT]] | R5: =Table1218413[[#This Row],[ICMS]]/Table1218413[[#This Row],[QTT]] | Totals(R6): None
+Col CC  (081) | Header: PIS/COFINS ACRE | R4: =(Table1218413[[#This Row],[PIS]]+Table1218413[[#This Row],[COFINS]])/Table1218413[[#This Row],[QTT]] | R5: =(Table1218413[[#This Row],[PIS]]+Table1218413[[#This Row],[COFINS]])/Table1218413[[#This Row],[QTT]] | Totals(R6): None
+Col CD  (082) | Header: PIS/COFINS Venda Shopee | R4: =Table1218413[[#This Row],[C.SHOPEE]]*9.25% | R5: =Table1218413[[#This Row],[C.SHOPEE]]*9.25% | Totals(R6): None
+Col CE  (083) | Header: Frete Interno | R4: =(Table1218413[[#This Row],[SALE PRICE]]*6%)*9.25% | R5: =(Table1218413[[#This Row],[SALE PRICE]]*6%)*9.25% | Totals(R6): None
+Col CF  (084) | Header: IPI ACRE | R4: =Table1218413[[#This Row],[IPI]]/Table1218413[[#This Row],[QTT]] | R5: =Table1218413[[#This Row],[IPI]]/Table1218413[[#This Row],[QTT]] | Totals(R6): None
+Col CG  (085) | Header: MC NETO | R4: =Table1218413[[#This Row],[MC]]+Table1218413[[#This Row],[ICMS ACRE]]+Table1218413[[#This Row],[PIS/COFINS ACRE]]+Table1218413[[#This Row],[IPI ACRE]]+Table1218413[[#This Row],[PIS/COFINS Venda Shopee]]+Table1218413[[#This Row],[Frete Interno]] | R5: =Table1218413[[#This Row],[MC]]+Table1218413[[#This Row],[ICMS ACRE]]+Table1218413[[#This Row],[PIS/COFINS ACRE]]+Table1218413[[#This Row],[IPI ACRE]]+Table1218413[[#This Row],[PIS/COFINS Venda Shopee]]+Table1218413[[#This Row],[Frete Interno]] | Totals(R6): None
+Col CH  (086) | Header: % MC NETO | R4: =Table1218413[[#This Row],[MC NETO]]/Table1218413[[#This Row],[SALE PRICE]] | R5: =Table1218413[[#This Row],[MC NETO]]/Table1218413[[#This Row],[SALE PRICE]] | Totals(R6): =SUMPRODUCT(Table1218413[QTT],Table1218413[MC NETO])/SUMPRODUCT(Table1218413[QTT],Table1218413[SALE PRICE])
+Col CI  (087) | Header: DIFAL | R4: =Table1218413[[#This Row],[DIFAL VENDA]] | R5: =Table1218413[[#This Row],[DIFAL VENDA]] | Totals(R6): None
+Col CJ  (088) | Header: MC Sem Difal | R4: =Table1218413[[#This Row],[MC NETO]]+Table1218413[[#This Row],[DIFAL]] | R5: =Table1218413[[#This Row],[MC NETO]]+Table1218413[[#This Row],[DIFAL]] | Totals(R6): None
+Col CK  (089) | Header: MC % sem Difal  | R4: =Table1218413[[#This Row],[MC Sem Difal]]/Table1218413[[#This Row],[SALE PRICE]] | R5: =Table1218413[[#This Row],[MC Sem Difal]]/Table1218413[[#This Row],[SALE PRICE]] | Totals(R6): None
+Col CL  (090) | Header: % ENTER INVOICE CBM | R4: <openpyxl.worksheet.formula.ArrayFormula object at 0x0000023D240ECEC0> | R5: <openpyxl.worksheet.formula.ArrayFormula object at 0x0000023D2414D090> | Totals(R6): None
+Col CM  (091) | Header: UNIT COST IMPORT CBM | R4: =Table1218413[[#This Row],[% ENTER INVOICE CBM]]*'Preço Definitivo'!$G$19/Table1218413[[#This Row],[QTT]] | R5: =Table1218413[[#This Row],[% ENTER INVOICE CBM]]*'Preço Definitivo'!$G$19/Table1218413[[#This Row],[QTT]] | Totals(R6): None
+Col CN  (092) | Header: RECUP IMPOSTOS CBM | R4: =_xlfn.LET(_xlpm.cbm,Table1218413[[#This Row],[% CBM /TTL]],_xlpm.cv,Table1218413[[#This Row],[PYMT EXW]]+_xlpm.cbm*Premissas!$F$3+_xlpm.cbm*Premissas!$F$4,_xlpm.ii,Table1218413[[#This Row],[% II]]*_xlpm.cv,_xlpm.ipi,Table1218413[[#This Row],[% IPI]]*(_xlpm.ii+_xlpm.cv),_xlpm.pis,Table1218413[[#This Row],[% PIS]]*_xlpm.cv,_xlpm.cofins,Table1218413[[#This Row],[% COFINS]]*_xlpm.cv,_xlpm.enter,_xlpm.cv+_xlpm.ii+_xlpm.ipi+_xlpm.pis+_xlpm.cofins+Table1218413[[#This Row],[SISCOMEX]]+_xlpm.cbm*Premissas!$F$23+_xlpm.cbm*Premissas!$F$5,_xlpm.products,_xlpm.enter/(1-Premissas!$E$25),_xlpm.icms,_xlpm.products*Premissas!$E$25,(_xlpm.icms+_xlpm.pis+_xlpm.cofins)/Table1218413[[#This Row],[QTT]]+Table1218413[[#This Row],[IPI ACRE]]) | R5: =_xlfn.LET(_xlpm.cbm,Table1218413[[#This Row],[% CBM /TTL]],_xlpm.cv,Table1218413[[#This Row],[PYMT EXW]]+_xlpm.cbm*Premissas!$F$3+_xlpm.cbm*Premissas!$F$4,_xlpm.ii,Table1218413[[#This Row],[% II]]*_xlpm.cv,_xlpm.ipi,Table1218413[[#This Row],[% IPI]]*(_xlpm.ii+_xlpm.cv),_xlpm.pis,Table1218413[[#This Row],[% PIS]]*_xlpm.cv,_xlpm.cofins,Table1218413[[#This Row],[% COFINS]]*_xlpm.cv,_xlpm.enter,_xlpm.cv+_xlpm.ii+_xlpm.ipi+_xlpm.pis+_xlpm.cofins+Table1218413[[#This Row],[SISCOMEX]]+_xlpm.cbm*Premissas!$F$23+_xlpm.cbm*Premissas!$F$5,_xlpm.products,_xlpm.enter/(1-Premissas!$E$25),_xlpm.icms,_xlpm.products*Premissas!$E$25,(_xlpm.icms+_xlpm.pis+_xlpm.cofins)/Table1218413[[#This Row],[QTT]]+Table1218413[[#This Row],[IPI ACRE]]) | Totals(R6): None
+Col CO  (093) | Header: MC % CBM COM DIFAL | R4: =_xlfn.LET(_xlpm.cbm_base,Premissas!$F$30,_xlpm.cbm,Table1218413[[#This Row],[TTL CBM]],_xlpm.qtd,Table1218413[[#This Row],[QTT]],_xlpm.perc_cbm,_xlpm.cbm/_xlpm.cbm_base,_xlpm.frete,_xlpm.perc_cbm*Premissas!$F$3,_xlpm.seguro,_xlpm.perc_cbm*Premissas!$F$4,_xlpm.thc,_xlpm.perc_cbm*Premissas!$F$5,_xlpm.siscomex,_xlpm.perc_cbm*Premissas!$F$6,_xlpm.nacionalizacao,_xlpm.perc_cbm*Premissas!$F$23,_xlpm.extra,_xlpm.perc_cbm*Premissas!$F$26,_xlpm.coaching,_xlpm.perc_cbm*Premissas!$F$27,_xlpm.cv,Table1218413[[#This Row],[PYMT EXW]]+_xlpm.frete+_xlpm.seguro,_xlpm.ii,Table1218413[[#This Row],[% II]]*_xlpm.cv,_xlpm.ipi,Table1218413[[#This Row],[% IPI]]*(_xlpm.ii+_xlpm.cv),_xlpm.pis,Table1218413[[#This Row],[% PIS]]*_xlpm.cv,_xlpm.cofins,Table1218413[[#This Row],[% COFINS]]*_xlpm.cv,_xlpm.di_taxes,_xlpm.ii+_xlpm.ipi+_xlpm.pis+_xlpm.cofins+_xlpm.siscomex,_xlpm.enter,_xlpm.cv+_xlpm.di_taxes+_xlpm.nacionalizacao,_xlpm.products,_xlpm.enter/(1-Premissas!$E$25),_xlpm.icms,_xlpm.products*Premissas!$E$25,_xlpm.custo_import_unit,(Table1218413[[#This Row],[TTL PYMT]]+_xlpm.frete+_xlpm.seguro+_xlpm.thc+_xlpm.siscomex+_xlpm.nacionalizacao+_xlpm.extra+_xlpm.coaching+_xlpm.ii+_xlpm.ipi+_xlpm.pis+_xlpm.cofins+_xlpm.icms)/_xlpm.qtd,_xlpm.recup_unit,(_xlpm.icms+_xlpm.pis+_xlpm.cofins+_xlpm.ipi)/_xlpm.qtd,(Table1218413[[#This Row],[SALE PRICE]]-(_xlpm.custo_import_unit+SUM(Table1218413[[#This Row],[DIFAL VENDA]:[OUTROS]]))+_xlpm.recup_unit+Table1218413[[#This Row],[PIS/COFINS Venda Shopee]]+Table1218413[[#This Row],[Frete Interno]])/Table1218413[[#This Row],[SALE PRICE]]) | R5: =_xlfn.LET(_xlpm.cbm_base,Premissas!$F$30,_xlpm.cbm,Table1218413[[#This Row],[TTL CBM]],_xlpm.qtd,Table1218413[[#This Row],[QTT]],_xlpm.perc_cbm,_xlpm.cbm/_xlpm.cbm_base,_xlpm.frete,_xlpm.perc_cbm*Premissas!$F$3,_xlpm.seguro,_xlpm.perc_cbm*Premissas!$F$4,_xlpm.thc,_xlpm.perc_cbm*Premissas!$F$5,_xlpm.siscomex,_xlpm.perc_cbm*Premissas!$F$6,_xlpm.nacionalizacao,_xlpm.perc_cbm*Premissas!$F$23,_xlpm.extra,_xlpm.perc_cbm*Premissas!$F$26,_xlpm.coaching,_xlpm.perc_cbm*Premissas!$F$27,_xlpm.cv,Table1218413[[#This Row],[PYMT EXW]]+_xlpm.frete+_xlpm.seguro,_xlpm.ii,Table1218413[[#This Row],[% II]]*_xlpm.cv,_xlpm.ipi,Table1218413[[#This Row],[% IPI]]*(_xlpm.ii+_xlpm.cv),_xlpm.pis,Table1218413[[#This Row],[% PIS]]*_xlpm.cv,_xlpm.cofins,Table1218413[[#This Row],[% COFINS]]*_xlpm.cv,_xlpm.di_taxes,_xlpm.ii+_xlpm.ipi+_xlpm.pis+_xlpm.cofins+_xlpm.siscomex,_xlpm.enter,_xlpm.cv+_xlpm.di_taxes+_xlpm.nacionalizacao,_xlpm.products,_xlpm.enter/(1-Premissas!$E$25),_xlpm.icms,_xlpm.products*Premissas!$E$25,_xlpm.custo_import_unit,(Table1218413[[#This Row],[TTL PYMT]]+_xlpm.frete+_xlpm.seguro+_xlpm.thc+_xlpm.siscomex+_xlpm.nacionalizacao+_xlpm.extra+_xlpm.coaching+_xlpm.ii+_xlpm.ipi+_xlpm.pis+_xlpm.cofins+_xlpm.icms)/_xlpm.qtd,_xlpm.recup_unit,(_xlpm.icms+_xlpm.pis+_xlpm.cofins+_xlpm.ipi)/_xlpm.qtd,(Table1218413[[#This Row],[SALE PRICE]]-(_xlpm.custo_import_unit+SUM(Table1218413[[#This Row],[DIFAL VENDA]:[OUTROS]]))+_xlpm.recup_unit+Table1218413[[#This Row],[PIS/COFINS Venda Shopee]]+Table1218413[[#This Row],[Frete Interno]])/Table1218413[[#This Row],[SALE PRICE]]) | Totals(R6): None
+Col CP  (094) | Header: MC % CBM SEM DIFAL | R4: =SUM(Table1218413[[#This Row],[MC % CBM COM DIFAL]],Table1218413[[#This Row],[DIFAL VENDA]]/Table1218413[[#This Row],[SALE PRICE]]) | R5: =SUM(Table1218413[[#This Row],[MC % CBM COM DIFAL]],Table1218413[[#This Row],[DIFAL VENDA]]/Table1218413[[#This Row],[SALE PRICE]]) | Totals(R6): None
+Col CQ  (095) | Header: MC % SEM PREJUÍZO | R4: =IF(Premissas!$F$31=0,Table1218413[[#This Row],[MC % sem Difal ]],Table1218413[[#This Row],[MC % sem Difal ]]+(Premissas!$F$31*Table1218413[[#This Row],[% ENTER INVOICE]]/Table1218413[[#This Row],[QTT]]/Table1218413[[#This Row],[SALE PRICE]])) | R5: =IF(Premissas!$F$31=0,Table1218413[[#This Row],[MC % sem Difal ]],Table1218413[[#This Row],[MC % sem Difal ]]+(Premissas!$F$31*Table1218413[[#This Row],[% ENTER INVOICE]]/Table1218413[[#This Row],[QTT]]/Table1218413[[#This Row],[SALE PRICE]])) | Totals(R6): None
+Col CR  (096) | Header: None | R4: None | Totals(R6): None
+Col CS  (097) | Header: Item | R4: Quantidade de Produtos | R5: Quantidade de Cartons | Totals(R6): Custo FOB
+Col CT  (098) | Header: Valor | R4: =Table1218413[[#Totals],[QTT]] | R5: =Table1218413[[#Totals],[CTN QTT]] | Totals(R6): =Table1218413[[#Totals],[TTL FOB]]
+Col CU  (099) | Header: None | R4: None | Totals(R6): None
+Col CV  (100) | Header: None | R4: None | Totals(R6): None
+Col CW  (101) | Header: None | R4: None | Totals(R6): None
+Col CX  (102) | Header: None | R4: =SUM(Table1218413[% ENTER INVOICE CBM]) | R5: <openpyxl.worksheet.formula.ArrayFormula object at 0x0000023D2414D1D0> | Totals(R6): ='Preço Definitivo'!$G$19
+
+
+========================================================================================================================
+SHEET: Premissas
+========================================================================================================================
+
+Max row: 107, Max col: 37
+
+A1     | Item
+B1     | Valor
+D1     | Item
+E1     | Valor
+F1     | Valor Real
+H1     | NCM
+I1     | II
+J1     | IPI
+K1     | PIS
+L1     | COFINS
+M1     | DESCRIÇÃO
+O1     | N° NCMS
+P1     | Valor da Taxa
+Q1     | Total Taxa Siscomex
+S1     | N° NCMS
+T1     | Valor da Taxa
+V1     | Fábrica
+W1     | 30% USD
+X1     | 30% BRL
+Y1     | 30% RATE
+Z1     | 70% USD
+AA1    | 70% BRL
+AB1    | 70% RATE
+AC1    | 100% USD
+AD1    | 100% BRL
+AE1    | 100% RATE
+AF1    | TTL USD
+AG1    | TTL BRL
+AH1    | PAID?
+AI1    | TTL RATE
+AJ1    | INLAND
+AK1    | FCA
+A2     | Dólar Hoje
+B2     | 5
+D2     | Dólar Compras
+E2     | 1
+F2     | =PREMISSAS[ [#This Row],[Valor] ]*B4
+H2     | 39229000
+I2     | 0.144
+J2     | 0
+K2     | 0.021
+L2     | 0.0965
+M2     | Sanitario Higienico
+O2     | 1
+P2     | 115.67
+Q2     | 115.67
+S2     | 1
+T2     | 214.5
+V2     | RUNCHEN
+Y2     | =IFERROR(X2/W2,0)
+AB2    | =IFERROR(AA2/Z2,0)
+AE2    | =IFERROR(AD2/AC2,0)
+AF2    | =EXPORTERS[[#This Row],[30% USD]]+EXPORTERS[[#This Row],[70% USD]]+EXPORTERS[[#This Row],[100% USD]]
+AG2    | =EXPORTERS[[#This Row],[30% BRL]]+EXPORTERS[[#This Row],[70% BRL]]+EXPORTERS[[#This Row],[100% BRL]]
+AH2    | NO
+AI2    | =EXPORTERS[[#This Row],[TTL BRL]]/EXPORTERS[[#This Row],[TTL USD]]
+A3     | Dólar Compras
+B3     | 5.4
+D3     | Frete Marítimo
+E3     | =6000
+F3     | =PREMISSAS[[#This Row],[Valor]]*B4
+H3     | 39231090
+I3     | 0.144
+J3     | 0.0975
+K3     | 0.021
+L3     | 0.0965
+M3     | Organizador de Remédio
+O3     | =O2+1
+P3     | 38.56
+Q3     | 154.23
+S3     | =S2+1
+T3     | 244
+V3     | CIXI
+Y3     | =IFERROR(X3/W3,0)
+AB3    | =IFERROR(AA3/Z3,0)
+AE3    | =IFERROR(AD3/AC3,0)
+AF3    | =EXPORTERS[[#This Row],[30% USD]]+EXPORTERS[[#This Row],[70% USD]]+EXPORTERS[[#This Row],[100% USD]]
+AG3    | =EXPORTERS[[#This Row],[30% BRL]]+EXPORTERS[[#This Row],[70% BRL]]+EXPORTERS[[#This Row],[100% BRL]]
+AH3    | NO
+AI3    | =EXPORTERS[[#This Row],[TTL BRL]]/EXPORTERS[[#This Row],[TTL USD]]
+A4     | Dólar Brazil Man
+B4     | 5.4
+D4     | Seguro Internacional
+E4     | 200
+F4     | =PREMISSAS[[#This Row],[Valor]]*DOLAR[[#This Row],[Valor]]
+H4     | 39232990
+I4     | 0.18
+J4     | 0.15
+K4     | 0.021
+L4     | 0.0965
+M4     | Rolos de Saco Plastico
+O4     | =O3+1
+P4     | 38.56
+Q4     | 192.79
+S4     | =S3+1
+T4     | 267.6
+V4     | Kisense
+Y4     | =IFERROR(X4/W4,0)
+AB4    | =IFERROR(AA4/Z4,0)
+AE4    | =IFERROR(AD4/AC4,0)
+AF4    | =EXPORTERS[[#This Row],[30% USD]]+EXPORTERS[[#This Row],[70% USD]]+EXPORTERS[[#This Row],[100% USD]]
+AG4    | =EXPORTERS[[#This Row],[30% BRL]]+EXPORTERS[[#This Row],[70% BRL]]+EXPORTERS[[#This Row],[100% BRL]]
+AH4    | NO
+AI4    | =EXPORTERS[[#This Row],[TTL BRL]]/EXPORTERS[[#This Row],[TTL USD]]
+D5     | THC/Capatazia
+F5     | 2000
+H5     | 39269090
+I5     | 0.18
+J5     | 0.15
+K5     | 0.021
+L5     | 0.0965
+M5     | Colchão inflavel, Comedouro Lento
+O5     | =O4+1
+P5     | 38.56
+Q5     | 231.35
+S5     | =S4+1
+T5     | 291.2
+V5     | Lianjiang
+Y5     | =IFERROR(X5/W5,0)
+AB5    | =IFERROR(AA5/Z5,0)
+AE5    | =IFERROR(AD5/AC5,0)
+AF5    | =EXPORTERS[[#This Row],[30% USD]]+EXPORTERS[[#This Row],[70% USD]]+EXPORTERS[[#This Row],[100% USD]]
+AG5    | =EXPORTERS[[#This Row],[30% BRL]]+EXPORTERS[[#This Row],[70% BRL]]+EXPORTERS[[#This Row],[100% BRL]]
+AH5    | NO
+AI5    | =EXPORTERS[[#This Row],[TTL BRL]]/EXPORTERS[[#This Row],[TTL USD]]
+H6     | 42029200
+I6     | 0.35
+J6     | 0.065
+K6     | 0.021
+L6     | 0.0965
+M6     | Mochila PET
+O6     | =O5+1
+P6     | 38.56
+Q6     | 269.91
+S6     | =S5+1
+T6     | 314.8
+Y6     | =IFERROR(X6/W6,0)
+AB6    | =IFERROR(AA6/Z6,0)
+AE6    | =IFERROR(AD6/AC6,0)
+AF6    | =EXPORTERS[[#This Row],[30% USD]]+EXPORTERS[[#This Row],[70% USD]]+EXPORTERS[[#This Row],[100% USD]]
+AG6    | =EXPORTERS[[#This Row],[30% BRL]]+EXPORTERS[[#This Row],[70% BRL]]+EXPORTERS[[#This Row],[100% BRL]]
+AI6    | =EXPORTERS[[#This Row],[TTL BRL]]/EXPORTERS[[#This Row],[TTL USD]]
+D7     | Despesas Aduaneras
+H7     | 48239099
+I7     | 0.16
+J7     | 0.15
+K7     | 0.021
+L7     | 0.1065
+M7     | Canudos de Papel
+O7     | =O6+1
+P7     | 38.56
+Q7     | 308.47
+S7     | =S6+1
+T7     | 332.5
+Y7     | =IFERROR(X7/W7,0)
+AB7    | =IFERROR(AA7/Z7,0)
+AE7    | =IFERROR(AD7/AC7,0)
+AF7    | =EXPORTERS[[#This Row],[30% USD]]+EXPORTERS[[#This Row],[70% USD]]+EXPORTERS[[#This Row],[100% USD]]
+AG7    | =EXPORTERS[[#This Row],[30% BRL]]+EXPORTERS[[#This Row],[70% BRL]]+EXPORTERS[[#This Row],[100% BRL]]
+AI7    | =EXPORTERS[[#This Row],[TTL BRL]]/EXPORTERS[[#This Row],[TTL USD]]
+D8     | Agente de Carga
+F8     | 15000
+G8     | (F3+F5)*0,08+21,2
+H8     | 54024910
+I8     | 0.02
+J8     | 0
+K8     | 0.021
+L8     | 0.1065
+M8     | Linha de Pesca
+O8     | =O7+1
+P8     | 38.56
+Q8     | 347.03
+S8     | =S7+1
+T8     | 350.2
+V8     | Total
+AF8    | =SUBTOTAL(109,EXPORTERS[TTL USD])
+AG8    | =SUBTOTAL(109,EXPORTERS[TTL BRL])
+AI8    | =EXPORTERS[[#Totals],[TTL BRL]]/EXPORTERS[[#Totals],[TTL USD]]
+D9     | Marinha Mercante
+F9     | =1500
+H9     | 56090090
+I9     | 0.18
+J9     | 0
+K9     | 0.021
+L9     | 0.1065
+M9     | Arranhador para gatos
+O9     | =O8+1
+P9     | 38.56
+Q9     | 385.59
+S9     | =S8+1
+T9     | 367.9
+D10    | Armazenagem
+F10    | =5000
+H10    | 57033000
+I10    | 0.35
+J10    | 0.1
+K10    | 0.021
+L10    | 0.1065
+M10    | Tapete com espuma
+O10    | =O9+1
+P10    | 38.56
+Q10    | 424.15
+S10    | =S9+1
+T10    | 385.6
+D11    | Desembaraço
+F11    | =1600
+H11    | 62160000
+I11    | 0.35
+J11    | 0
+K11    | 0.021
+L11    | 0.0965
+M11    | Luvas, Luvas de Pesca
+O11    | =O10+1
+P11    | 38.56
+Q11    | 462.71
+S11    | =S10+1
+T11    | 403.3
+D12    | Outras Despesas Aduaneiras
+F12    | =2000
+H12    | 63012000
+I12    | 0.35
+J12    | 0
+K12    | 0.021
+L12    | 0.1065
+M12    | Kit de Cobertores Pet
+O12    | =O11+1
+P12    | 38.56
+Q12    | 501.27
+S12    | =S11+1
+T12    | 415.1
+D13    | Taxa Siscomex
+F13    | 267
+H13    | 63079090
+I13    | 0.35
+J13    | 0
+K13    | 0.021
+L13    | 0.1065
+M13    | Joelheira 
+O13    | =O12+1
+P13    | 38.56
+Q13    | 539.83
+S13    | =S12+1
+T13    | 426.9
+H14    | 66020000
+I14    | 0.18
+J14    | 0
+K14    | 0.021
+L14    | 0.0965
+M14    | Bengala para Escada
+O14    | =O13+1
+P14    | 38.56
+Q14    | 578.39
+S14    | =S13+1
+T14    | 438.7
+H15    | 73241000
+I15    | 0.162
+J15    | 0
+K15    | 0.021
+L15    | 0.0965
+M15    | Cubas
+O15    | =O14+1
+P15    | 38.56
+Q15    | 616.95
+S15    | =S14+1
+T15    | 450.5
+H16    | 73249000
+I16    | 0.144
+J16    | 0.065
+K16    | 0.021
+L16    | 0.0965
+M16    | Ducha Chuveiro
+O16    | =O15+1
+P16    | 38.56
+Q16    | 655.51
+S16    | =S15+1
+T16    | 462.3
+H17    | 73269090
+I17    | 0.18
+J17    | 0.05
+K17    | 0.021
+L17    | 0.0965
+M17    | Cerca para animais
+O17    | =O16+1
+P17    | 38.56
+Q17    | 694.07
+S17    | =S16+1
+T17    | 474.1
+H18    | 76169900
+I18    | 0.14
+J18    | 0.05
+K18    | 0.021
+L18    | 0.0965
+M18    | Ralo pop-up 10x10 e 15x15
+O18    | =O17+1
+P18    | 38.56
+Q18    | 732.63
+S18    | =S17+1
+T18    | 485.9
+H19    | 83030000
+I19    | 0.128
+J19    | 0.0975
+K19    | 0.021
+L19    | 0.0965
+M19    | Mine Cofre
+O19    | =O18+1
+P19    | 38.56
+Q19    | 771.19
+S19    | =S18+1
+T19    | 497.7
+H20    | 84142000
+I20    | 0.144
+J20    | 0.0325
+K20    | 0.021
+L20    | 0.0965
+M20    | Bomba de ar
+O20    | =O19+1
+P20    | 38.56
+Q20    | 809.75
+S20    | =S19+1
+T20    | 509.5
+H21    | 84224090
+I21    | 0.14
+J21    | 0
+K21    | 0.021
+L21    | 0.0965
+M21    | Selamento a Vacuo
+O21    | =O20+1
+P21    | 38.56
+Q21    | 848.31
+S21    | =S20+1
+T21    | 521.3
+H22    | 84778090
+I22    | 0.112
+J22    | 0
+K22    | 0.021
+L22    | 0.1065
+M22    | Caneta 3D
+O22    | =O21+1
+P22    | 38.56
+Q22    | 886.87
+S22    | =S21+1
+T22    | 527.2
+D23    | Nacionalização
+F23    | =SUM(F8:F16)
+H23    | 84818019
+I23    | 0.144
+J23    | 0
+K23    | 0.021
+L23    | 0.1065
+M23    | Torneira 
+O23    | =O22+1
+P23    | 38.56
+Q23    | 925.34
+S23    | =S22+1
+T23    | 533.1
+D24    | Recebimento Lisa
+F24    | 1680
+H24    | 90041000
+I24    | 0.18
+J24    | 0.15
+K24    | 0.021
+L24    | 0.0965
+M24    | Óculos Esportivo
+O24    | =O23+1
+P24    | 38.56
+Q24    | 963.99
+S24    | =S23+1
+T24    | 539
+D25    | ICMS
+E25    | 0.026
+F25    | =Table1218413[[#Totals],[ICMS]]
+H25    | 90191000
+I25    | 0.112
+J25    | 0.052
+K25    | 0.021
+L25    | 0.0965
+M25    | Kit Ventosa, Pistola de Massagem, Rolo de Massagem e Rolo Vibrador, massageador facial,
+O25    | =O24+1
+P25    | 38.56
+Q25    | 1002.55
+S25    | =S24+1
+T25    | 544.9
+D26    | Inspeção
+E26    | 400
+F26    | =PREMISSAS[[#This Row],[Valor]]*B4
+H26    | 94049000
+I26    | 0.144
+J26    | 0
+K26    | 0.021
+L26    | 0.0965
+M26    | Cama Elevada Pet, Tapete Higiênico, Cama Pet, travesseiro para pescoço
+O26    | =O25+1
+P26    | 38.56
+Q26    | 1,041,11
+S26    | =S25+1
+T26    | 550.8
+D27    | Assessoria
+F27    | 20000
+H27    | 94052100
+I27    | 0.144
+J27    | 0.0975
+K27    | 0.021
+L27    | 0.0965
+M27    | Luminarias LED
+O27    | 26-51
+P27    | 38.56
+Q27    | 1079.67
+S27    | =S26+1
+T27    | 556.7
+H28    | 94052900
+I28    | 0.144
+J28    | 0.0975
+K28    | 0.021
+L28    | 0.0965
+M28    | Abajoures
+O28    | 52
+P28    | 38.56
+Q28    | 1118.23
+S28    | =S27+1
+T28    | 562.6
+H29    | 95069900
+I29    | 0.2
+J29    | 0.2
+K29    | 0.021
+L29    | 0.0965
+M29    | Joelheira de Compress, Joelheira para Proteção, faixa de proteção, munhequeira
+S29    | =S28+1
+T29    | 568.5
+E30    | CBM BASE
+F30    | =Table1218413[[#Totals],[TTL CBM]]
+H30    | 95072000
+I30    | 0.18
+J30    | 0.2
+K30    | 0.021
+L30    | 0.0965
+M30    | Anzóis 
+S30    | =S29+1
+T30    | 574.4
+E31    | PREJUÍZO
+F31    | 0
+H31    | 95079000
+I31    | 0.2
+J31    | 0.2
+K31    | 0.021
+L31    | 0.0965
+M31    | Kits Iscas
+S31    | =S30+1
+T31    | 580.3
+H32    | 96034090
+I32    | 0.18
+J32    | 0
+K32    | 0.021
+L32    | 0.0965
+M32    | Kit de Pinceis de maquiagem
+S32    | =S31+1
+T32    | 586.2
+H33    | 84331100
+I33    | 0.144
+J33    | 0.0325
+K33    | 0.021
+L33    | 0.1065
+M33    | Cortador de grama
+S33    | =S32+1
+T33    | 592.1
+H34    | 85166000
+I34    | 0.18
+J34    | 0.078
+K34    | 0.021
+L34    | 0.0965
+M34    | Air Fryer
+S34    | =S33+1
+T34    | 598
+A35    | 3500
+H35    | 85167910
+I35    | 0.16
+J35    | 0.078
+K35    | 0.021
+L35    | 0.0965
+M35    | panela de pressão
+S35    | =S34+1
+T35    | 603.9
+A36    | 8500
+B36    | 3500
+H36    | 85166000
+I36    | 0.18
+J36    | 0.078
+K36    | 0.021
+L36    | 0.0965
+M36    | forno eletrico
+S36    | =S35+1
+T36    | 609.8
+A37    | 12000
+B37    | 10500
+H37    | 85094010
+I37    | 0.16
+J37    | 0.065
+K37    | 0.021
+L37    | 0.0965
+M37    | liquidificador
+S37    | =S36+1
+T37    | 615.7
+A38    | =SUM(A35:A37)
+B38    | =SUM(B36:B37)
+S38    | =S37+1
+T38    | 621.6
+S39    | =S38+1
+T39    | 627.5
+S40    | =S39+1
+T40    | 633.4
+S41    | =S40+1
+T41    | 639.3
+S42    | =S41+1
+T42    | 645.2
+S43    | =S42+1
+T43    | 651.1
+S44    | =S43+1
+T44    | 656.999999999999
+S45    | =S44+1
+T45    | 662.899999999999
+S46    | =S45+1
+T46    | 668.799999999999
+S47    | =S46+1
+T47    | 674.699999999999
+S48    | =S47+1
+T48    | 680.599999999999
+S49    | =S48+1
+T49    | 686.499999999999
+S50    | =S49+1
+T50    | 692.399999999999
+S51    | =S50+1
+T51    | 698.299999999999
+S52    | =S51+1
+T52    | 701.25
+S53    | =S52+1
+T53    | 704.200000000001
+S54    | =S53+1
+T54    | 707.150000000002
+S55    | =S54+1
+T55    | 710.100000000003
+S56    | =S55+1
+T56    | 713.050000000004
+S57    | =S56+1
+T57    | 716.000000000005
+S58    | =S57+1
+T58    | 718.950000000006
+S59    | =S58+1
+T59    | 721.900000000007
+S60    | =S59+1
+T60    | 724.850000000008
+S61    | =S60+1
+T61    | 727.800000000009
+S62    | =S61+1
+T62    | 730.75000000001
+S63    | =S62+1
+T63    | 733.700000000011
+S64    | =S63+1
+T64    | 736.650000000011
+S65    | =S64+1
+T65    | 739.600000000012
+S66    | =S65+1
+T66    | 742.550000000013
+S67    | =S66+1
+T67    | 745.500000000014
+S68    | =S67+1
+T68    | 748.450000000015
+S69    | =S68+1
+T69    | 751.400000000016
+S70    | =S69+1
+T70    | 754.350000000017
+S71    | =S70+1
+T71    | 757.300000000018
+S72    | =S71+1
+T72    | 760.250000000019
+S73    | =S72+1
+T73    | 763.20000000002
+S74    | =S73+1
+T74    | 766.150000000021
+S75    | =S74+1
+T75    | 769.100000000022
+S76    | =S75+1
+T76    | 772.050000000023
+S77    | =S76+1
+T77    | 775.000000000024
+S78    | =S77+1
+T78    | 777.950000000025
+S79    | =S78+1
+T79    | 780.900000000026
+S80    | =S79+1
+T80    | 783.850000000027
+S81    | =S80+1
+T81    | 786.800000000028
+S82    | =S81+1
+T82    | 789.750000000029
+S83    | =S82+1
+T83    | 792.70000000003
+S84    | =S83+1
+T84    | 795.650000000031
+S85    | =S84+1
+T85    | 798.600000000032
+S86    | =S85+1
+T86    | 801.550000000032
+S87    | =S86+1
+T87    | 804.500000000033
+S88    | =S87+1
+T88    | 807.450000000034
+S89    | =S88+1
+T89    | 810.400000000035
+S90    | =S89+1
+T90    | 813.350000000036
+S91    | =S90+1
+T91    | 816.300000000037
+S92    | =S91+1
+T92    | 819.250000000038
+S93    | =S92+1
+T93    | 822.200000000039
+S94    | =S93+1
+T94    | 825.15000000004
+S95    | =S94+1
+T95    | 828.100000000041
+S96    | =S95+1
+T96    | 831.050000000042
+S97    | =S96+1
+T97    | 834.000000000043
+S98    | =S97+1
+T98    | 836.950000000044
+S99    | =S98+1
+T99    | 839.900000000045
+S100   | =S99+1
+T100   | 842.850000000046
+S101   | =S100+1
+T101   | 845.800000000047
+
+
+========================================================================================================================
+SHEET: Preco Definitivo
+========================================================================================================================
+
+Found sheet: 'Preço Definitivo'
+Max row: 38, Max col: 11
+
+A1     | Impostos de Importação
+D1     | Produtos
+A2     | Taxas
+B2     | Valores pagos definitivos
+D2     | Fabricas
+E2     | 30%
+F2     | 70%
+G2     | Total
+A3     | II
+D3     | Runchen
+A4     | IPI
+D4     | Total
+G4     | =SUBTOTAL(109,Tabela13[Total])
+A5     | PIS
+A6     | COFINS
+D6     | Frete
+A7     | TAXA SISCOMEX
+D7     | GNH
+E7     | Taxas
+F7     | Dolar
+G7     | Total em Real
+A8     | Total
+B8     | =SUBTOTAL(109,Tabela4[Valores pagos definitivos])
+D8     | Dolar
+C9     | Marinha Mercante
+D9     | Real
+E9     | 0
+F9     | 0
+D10    | Total
+G10    | =SUBTOTAL(109,Tabela15[Total em Real])
+A11    | Impostos de Nacionalização
+A12    | Taxas
+B12    | Valores pagos definitivos
+A13    | Armazenagem Portonave
+A14    | Agente de Cargas
+A15    | Despacho Aduaneiro
+A16    | RemoÇÃo Dta
+A17    | Anuência L.I.
+A18    | Sobreestadia
+A19    | Armazenagem Movecta
+F19    | Total Container Novoon
+G19    | =SUM(B8,B27,G4,G10,Tabela1115[[#Totals],[Valores pagos definitivos]],Tabela16[[#Totals],[Taxa]])
+A20    | Marinha Mercante
+A21    | ICMS
+F21    | Total - Especificos
+A27    | Total
+B27    | =SUBTOTAL(109,Tabela11[Valores pagos definitivos])
+A30    | INMETRO
+B30    | Taxa
+A31    | Jeimes
+A32    | Total
+B32    | =SUBTOTAL(109,Tabela16[Taxa])
+A34    | Taxas
+B34    | Valores pagos definitivos
+A35    | Transporte Para Lisa
+A36    | Recebimento Lisa
+A37    | Inspeção QIMA
+A38    | Total
+B38    | =SUBTOTAL(109,Tabela1115[Valores pagos definitivos])

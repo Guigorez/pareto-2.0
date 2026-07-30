@@ -280,6 +280,10 @@ async def init_db():
                 "ALTER TABLE purchase_item_variant ADD COLUMN IF NOT EXISTS sku TEXT"
             ))
             
+            await conn.execute(text(
+                "ALTER TABLE purchase_definitive_cost ADD COLUMN IF NOT EXISTS dynamic_costs JSONB DEFAULT '{}'::jsonb"
+            ))
+            
             print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
 
         if settings.DATABASE_URL.startswith("sqlite:///"):
@@ -342,6 +346,11 @@ async def init_db():
             
             try:
                 await conn.execute(text("ALTER TABLE purchase_item_variant ADD COLUMN sku TEXT"))
+            except Exception:
+                pass
+                
+            try:
+                await conn.execute(text("ALTER TABLE purchase_definitive_cost ADD COLUMN dynamic_costs JSON DEFAULT '{}'"))
             except Exception:
                 pass
 

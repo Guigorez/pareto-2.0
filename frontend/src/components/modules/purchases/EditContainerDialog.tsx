@@ -22,6 +22,7 @@ export function EditContainerDialog({ order, open, onOpenChange, onSuccess }: Pr
     const [name, setName] = useState(order.name);
     const [status, setStatus] = useState(order.status);
     const [exchangeRate, setExchangeRate] = useState(order.exchange_rate);
+    const [containerType, setContainerType] = useState(order.container_type || "40' HC");
     const [supplier, setSupplier] = useState(order.supplier || '');
 
     useEffect(() => {
@@ -29,6 +30,7 @@ export function EditContainerDialog({ order, open, onOpenChange, onSuccess }: Pr
             setName(order.name);
             setStatus(order.status);
             setExchangeRate(order.exchange_rate);
+            setContainerType(order.container_type || "40' HC");
             setSupplier(order.supplier || '');
         }
     }, [open, order]);
@@ -40,8 +42,9 @@ export function EditContainerDialog({ order, open, onOpenChange, onSuccess }: Pr
                 name,
                 status,
                 exchange_rate: exchangeRate,
+                container_type: containerType,
                 supplier
-            });
+            } as any); // using any for missing type in PurchaseOrderUpdate for now if needed
             toast.success('Contêiner atualizado!');
              onSuccess(true);
             onOpenChange(false);
@@ -70,24 +73,30 @@ export function EditContainerDialog({ order, open, onOpenChange, onSuccess }: Pr
                     </div>
 
                     <div className="space-y-2">
-                        <Label>Fornecedor</Label>
+                        <Label>Descrição</Label>
                         <Input
                             value={supplier}
                             onChange={e => setSupplier(e.target.value)}
-                            placeholder="Nome do Fornecedor"
+                            placeholder="Descrição do contêiner"
                         />
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <Label>Câmbio (USD {"->"} BRL)</Label>
-                            <Input
-                                type="number"
-                                step="0.0001"
-                                value={exchangeRate}
-                                onChange={e => setExchangeRate(Number(e.target.value))}
-                                onFocus={(e) => e.target.select()}
-                            />
+                            <Label>Tipo de Container</Label>
+                            <Select value={containerType} onValueChange={setContainerType}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecione..." />
+                                </SelectTrigger>
+                                <SelectContent usePortal={false}>
+                                    <SelectItem value="20'">20' Dry</SelectItem>
+                                    <SelectItem value="40'">40' STD</SelectItem>
+                                    <SelectItem value="40' HC">40' HC</SelectItem>
+                                    <SelectItem value="40' NOR">40' NOR</SelectItem>
+                                    <SelectItem value="20' Reefer">20' Reefer</SelectItem>
+                                    <SelectItem value="40' Reefer">40' Reefer</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div className="space-y-2">
                             <Label>Status</Label>

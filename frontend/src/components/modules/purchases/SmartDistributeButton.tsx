@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ImportOperation, PurchaseOrder, PurchaseItem, updateItem, createOrder } from '@/api/purchase';
+import { ImportOperation, PurchaseOrder, PurchaseItem, updateItem, updateOperationItem, createOrder } from '@/api/purchase';
 import { Button } from '@/components/ui/button';
 
 import { Zap, Loader2, CheckCircle2 } from 'lucide-react';
@@ -41,8 +41,13 @@ export function SmartDistributeButton({ operation, containers, containerType, on
     };
     const capacity = CONTAINER_CAPACITY[containerType || "40' HC"] || purchaseConfigs.cbm_40hc;
 
-    // Collect all items across all containers
-    const allItems: Array<PurchaseItem & { sourceOrderId: number }> = [];
+    // Collect all items across all containers AND unassigned items from the operation
+    const allItems: Array<PurchaseItem & { sourceOrderId: number | null }> = [];
+    
+    operation.items?.forEach(item => {
+        allItems.push({ ...item, sourceOrderId: null });
+    });
+
     containers.forEach(c => {
         c.items?.forEach(item => {
             allItems.push({ ...item, sourceOrderId: c.id });
@@ -112,9 +117,16 @@ export function SmartDistributeButton({ operation, containers, containerType, on
                 if (bin.items.length === 0) continue;
                 for (const item of bin.items) {
                     if (item.sourceOrderId !== bin.orderId) {
-                        await updateItem(item.sourceOrderId, item.id, {
-                            order_id: bin.orderId,
-                        } as any);
+                        if (item.sourceOrderId === null) {
+                            // Import and use updateOperationItem (we need to ensure it's imported)
+                            await updateOperationItem(operation.id, item.id, {
+                                order_id: bin.orderId,
+                            } as any);
+                        } else {
+                            await updateItem(item.sourceOrderId, item.id, {
+                                order_id: bin.orderId,
+                            } as any);
+                        }
                         movedCount++;
                     }
                 }

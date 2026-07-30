@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pareto 2.0 — Conectar WhatsApp</title>
+    <style>
+        body {
+            background: #0f172a;
+            color: #f8fafc;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 32px;
+            max-width: 440px;
+            text-align: center;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+        .title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #38bdf8;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .subtitle {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+        .qr-box {
+            background: white;
+            padding: 16px;
+            border-radius: 12px;
+            display: inline-block;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .qr-box img {
+            width: 260px;
+            height: 260px;
+            display: block;
+        }
+        .steps {
+            text-align: left;
+            background: #0f172a;
+            padding: 16px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #cbd5e1;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        .steps b { color: #22c55e; }
+        .badge {
+            display: inline-block;
+            background: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="title">🤖 Guilhermina Megatron</div>
+        <div class="subtitle">Conexão Automática do WhatsApp no Pareto ERP</div>
+        
+        <div class="qr-box">
+            <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAVwAAAFcCAYAAACEFgYsAAAjL0lEQVR4AezBwa0ly65kwVWJIwTlohQUiVK4XK5FdQ05CiCw98l3P5pmf/7+w1prrV/3sNZa6xUPa621XvGw1lrrFQ9rrbVe8bDWWusVD2uttV7xsNZa6xUPa621XvGw1lrrFQ9rrbVe8bDWWusVP1yKbN5kFVNkc8MqpsjmxCqmyGayiimy+YRVnEQ2k1VMkc1kFVNkc2IVU2RzYhVTZHPDKk4im8kqbkQ2k1VMkc0Nq5gim8kqbkQ2k1V8IrKZrOITkc0NqziJbG5YxScimzdZxY2HtdZar3hYa631ioe11lqv+OFDVvFNkc0Nq3hTZHNiFVNkM1nFDauYIpvJKqbI5hNWccMqTiKbk8hmsoopsvlEZHPDKqbIZrKKb4psJquYIpsbkc1kFVNkM1nFDauYIpvJKiarOIlspsjmhlWcWMU3RTafeFhrrfWKh7XWWq94WGut9YofviyyuWEV3xTZ3LCKG1ZxEtlMVjFFNpNVTJHNZBWTVUyRzWQVU2TzTZHNiVVMVnFiFVNkM1nFFNlMVjFFNpNVTJHNSWRzEtncsIrJKm5YxY3IZopsTiKbG5HNZBVTZHPDKqbIZrKKKbL5RGRzwyq+6WGttdYrHtZaa73iYa211it++D/GKqbIZrKKKbI5iWwmq5is4oZVnFjFFNnciGwmqzixipPIZrKKKbI5sYpPRDY3rGKKbH6TVdyIbKbI5sQqpshmsoopspms4sQqTiKbySo+YRU3Ipv/nzystdZ6xcNaa61XPKy11nrFD//HWcUU2ZxYxY3I5jdZxRTZTJHNSWTzCauYIpsTq5gimxOruGEVU2RzYhVTZDNFNpNVnEQ2U2TzJqs4sYopspmsYopsTqziRmQzWcVJZDNZxWQVN6zi/7KHtdZar3hYa631ioe11lqv+OHLrOI3RTbfFNmcWMVJZHNiFVNkM0U2k1VMkc2JVdyIbE6s4hNWcRLZ3LCKk8jmE5HNZBUnkc1kFTcimymyObGKKbI5iWxOrGKKbE6s4iSyObGKKbI5sYopspms4hNW8b/0sNZa6xUPa621XvGw1lrrFT98KLL5X7KKKbKZrGKKbCarmCKbk8hmsoopsrlhFVNkM1nFFNmcRDaTVdyIbCarmCKbySqmyGayihOrmCKbySqmyGayiimymaxiimwmq5gim8kqbkQ2k1WcWMUU2dywiimymaxiimwmq5gimxtWMUU2N6xiimwmq5gim8kqTiKb/5KHtdZar3hYa631ioe11lqv+OGSVfyXWcWNyGayihOrmCKbk8hmsoopspmsYopsbljFJ6xiimwmq5gim8kqTqxiimz+S6xiimxuWMWNyGayiimymazixCpOrGKKbD4R2UxWMUU2J5HNZBUnVnFiFf9lD2uttV7xsNZa6xUPa621XvHDl0U2N6xiimwmq7gR2dywihuRzYlVTJHNjcjmRmTzTZHNZBVTZDNZxSes4pus4kZk84nI5psim8kqTiKbySpOIpvJKk4im09YxRTZTFYxRTa/ySpOIpsbVnHjYa211ise1lprveJhrbXWK/78/YcPRDYnVjFFNidWcRLZ3LCKG5HNZBVTZDNZxRTZ3LCKKbL5L7OKk8hmsoopsrlhFTcim09YxRTZfJNVnEQ2k1WcRDaTVfymyGayik9ENpNVfFNk8wmrmCKbySpuPKy11nrFw1prrVc8rLXWesUPlyKb3xTZnFjFFNlMVnEjsjmJbCaruGEVN6ziRmQzWcWbIptPWMUnIptvimw+YRVTZHMS2UxWMUU2k1WcRDY3rGKKbE6s4pus4iSyuWEVk1XciGymyGayik88rLXWesXDWmutVzystdZ6xQ9fZhVTZHNiFf8lVjFFNlNkM1nFZBUnkc0NqzixihuRzWQVJ5HNiVWcRDY3IpvJKn6TVUyRzYlVTJHNjchmsoobkc0nrOLEKk4im8kqpshmsoopsvmEVUyRzScimxOr+KaHtdZar3hYa631ioe11lqv+OFDVjFFNp+IbG5YxW+yipPI5oZVTJHNZBUnkc0Nq5isYopsJqs4sYobVjFFNlNkM1nFJ6ziRmQzWcUU2UyRzSesYopsJquYrOKbIpvJKk4im8kqpsjmN1nFFNlMVnES2dywipPIZrKKGw9rrbVe8bDWWusVD2uttV7x5+8/XIhsPmEVn4hsPmEVU2TzTVYxRTYnVnEjspms4psimxtW8YnIZrKKk8hmsoopspms4kZkc8MqpshmsoopspmsYopsPmEVn4hsbljFFNlMVjFFNjes4iSyObGKb4psJqu48bDWWusVD2uttV7xsNZa6xU//MdENm+yiimy+U1WMUU2J1ZxEtncsIoTq5gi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" alt="QR Code WhatsApp" />
+        </div>
+        
+        <div class="steps">
+            1. Abra o <b>WhatsApp</b> no seu celular.<br>
+            2. Toque em <b>Menu</b> ou <b>Configurações</b> e selecione <b>Aparelhos Conectados</b>.<br>
+            3. Toque em <b>Conectar um aparelho</b>.<br>
+            4. Aponte a câmera para este QR Code!
+        </div>
+        
+        <div class="badge">🔒 Sessão salva 24/7 de forma permanente</div>
+    </div>
+</body>
+</html>

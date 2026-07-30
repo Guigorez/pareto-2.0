@@ -63,13 +63,16 @@ export interface ImportOperation {
     li_emission_fee: number;
     pro_employment_fund: number;
     customs_broker_fee: number;
+    other_customs_expenses?: number;
     national_transport_cost: number;
 
     // Other Costs
-    lisa_reception_fee: number;
+    lisa_reception_fee?: number;
     icms_fixed_cost: number;
     inspection_fee: number;
     advisory_fee: number;
+    prejuizo_estimado?: number;
+    cbm_base?: number;
 
     // Financeiro
     financeiro_pct_primeiro?: number;
@@ -89,6 +92,7 @@ export interface ImportOperation {
     date_entregue?: string | null;
 
     containers?: PurchaseOrder[]; // Relations
+    items?: PurchaseItem[];
 }
 
 // --- Purchase Item Variant ---
@@ -121,8 +125,9 @@ export interface PurchaseItemVariantCreate {
 
 export interface PurchaseItem {
     id: number;
-    company_id: number;
-    order_id: number;
+    company_id?: number;
+    order_id?: number | null;
+    operation_id?: number | null;
     product_name: string;
     product_code?: string;
     product_sku?: string;
@@ -250,6 +255,14 @@ export interface PurchaseItem {
     ipi_acre_cost: number;
     difal_cost: number;
 
+    // Analytic Simulation Columns (CBM & Prejuízo - Planilha 2026)
+    enter_invoice_cbm_percent?: number;
+    unit_import_cost_cbm?: number;
+    recup_impostos_cbm?: number;
+    mc_cbm_com_difal_percent?: number;
+    mc_cbm_sem_difal_percent?: number;
+    mc_sem_prejuizo_percent?: number;
+
     // Voltage
     voltage_mode: string; // "single" | "dual"
     voltage?: string; // "127V", "220V", "BIVOLT"
@@ -266,6 +279,7 @@ export interface PurchaseOrder {
     description?: string;
     status: string;
     supplier?: string;
+    container_type?: string;
     created_at: string;
     updated_at: string;
     exchange_rate: number;
@@ -414,15 +428,29 @@ export async function createItem(orderId: number, item: PurchaseItemCreate | Par
     return response.data;
 }
 
+export async function createOperationItem(operationId: number, item: PurchaseItemCreate | Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
+    const response = await api.post<PurchaseItem>(`/purchase/operations/${operationId}/items`, item, { headers });
+    return response.data;
+}
+
 // Update Item
 export async function updateItem(orderId: number, itemId: number, item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
     const response = await api.patch<PurchaseItem>(`/purchase/orders/${orderId}/items/${itemId}`, item, { headers });
     return response.data;
 }
 
+export async function updateOperationItem(operationId: number, itemId: number, item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
+    const response = await api.patch<PurchaseItem>(`/purchase/operations/${operationId}/items/${itemId}`, item, { headers });
+    return response.data;
+}
+
 // Delete Item
 export async function deleteItem(orderId: number, itemId: number, keepInCatalog: boolean = false, headers?: Record<string, string>): Promise<void> {
     await api.delete(`/purchase/orders/${orderId}/items/${itemId}?keep_in_catalog=${keepInCatalog}`, { headers });
+}
+
+export async function deleteOperationItem(operationId: number, itemId: number, keepInCatalog: boolean = false, headers?: Record<string, string>): Promise<void> {
+    await api.delete(`/purchase/operations/${operationId}/items/${itemId}?keep_in_catalog=${keepInCatalog}`, { headers });
 }
 
 // --- Operations ---
@@ -537,6 +565,7 @@ export interface DefinitiveCost {
     produtos_pi: number;
     produtos_mold: number;
     frete_gnh_value: number;
+    dynamic_costs?: Record<string, number>;
 }
 
 export async function getDefinitiveCosts(operationId: number): Promise<DefinitiveCost> {

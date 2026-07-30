@@ -597,8 +597,10 @@ export function LunetaTable({
                     aVal = a.stock
                     bVal = b.stock
                 } else if (sort.column === 'progress') {
-                    const aVol = performanceData?.[a.sku]?.real_vol || 0
-                    const bVol = performanceData?.[b.sku]?.real_vol || 0
+                    const aPerf = performanceData?.products?.find(p => p.product_code?.trim() === a.sku?.trim())
+                    const bPerf = performanceData?.products?.find(p => p.product_code?.trim() === b.sku?.trim())
+                    const aVol = aPerf?.periods?.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
+                    const bVol = bPerf?.periods?.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
                     aVal = a.targetVolume > 0 ? (aVol / a.targetVolume) * 100 : 0
                     bVal = b.targetVolume > 0 ? (bVol / b.targetVolume) * 100 : 0
                 }

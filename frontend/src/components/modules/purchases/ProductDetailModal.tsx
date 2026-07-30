@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     Dialog,
     DialogContent,
@@ -8,24 +8,88 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PurchaseItem } from "@/api/purchase";
+import { PurchaseItem, updateOperationItem, updateItem } from "@/api/purchase";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 
 interface ProductDetailModalProps {
     item: PurchaseItem | null;
     exchangeRate: number;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    onSuccess?: () => void;
 }
 
-export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: ProductDetailModalProps) {
+export function ProductDetailModal({ item, exchangeRate, open, onOpenChange, onSuccess }: ProductDetailModalProps) {
     if (!item) return null;
 
     const formatUSD = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
     const formatBRL = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
     const formatPercent = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(val || 0);
     const formatNumber = (val: number) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(val || 0);
+
+    const handleSaveField = async (field: string, newValue: number) => {
+        if (!item) return;
+        try {
+            const payload = { [field]: newValue };
+            if (item.operation_id) {
+                await updateOperationItem(item.operation_id, item.id, payload);
+            } else if (item.order_id) {
+                await updateItem(item.order_id, item.id, payload);
+            }
+            toast.success("Campo atualizado com sucesso!");
+            onSuccess?.();
+        } catch (err) {
+            console.error(err);
+            toast.error("Erro ao salvar alteração");
+        }
+    };
+
+    const EditableDataRow = ({ label, field, defaultValue }: { label: string, field: string, defaultValue: number }) => {
+        const [value, setValue] = useState<string>(defaultValue !== undefined ? Number(defaultValue).toFixed(2) : '0.00');
+        const [isFocused, setIsFocused] = useState(false);
+
+        useEffect(() => {
+            if (!isFocused) {
+                setValue(defaultValue !== undefined ? Number(defaultValue).toFixed(2) : '0.00');
+            }
+        }, [defaultValue, isFocused]);
+
+        const handleBlur = () => {
+            setIsFocused(false);
+            const num = Number(value) || 0;
+            setValue(num.toFixed(2));
+            if (Math.abs(num - (defaultValue || 0)) > 0.001) {
+                handleSaveField(field, num);
+            }
+        };
+
+        return (
+            <TableRow className="bg-amber-50/50 hover:bg-amber-100/40 border-y border-amber-200/50">
+                <TableCell className="py-2 text-xs font-bold text-slate-800 uppercase flex items-center gap-2">
+                    {label}
+                    <span className="text-[9px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded uppercase tracking-wider">Editável</span>
+                </TableCell>
+                <TableCell className="py-1 text-right font-mono">
+                    <div className="flex items-center justify-end gap-1.5">
+                        <span className="text-xs text-slate-500 font-sans font-semibold">R$</span>
+                        <Input
+                            type="number"
+                            step="0.01"
+                            value={value}
+                            onFocus={() => setIsFocused(true)}
+                            onChange={(e) => setValue(e.target.value)}
+                            onBlur={handleBlur}
+                            onKeyDown={(e) => { if (e.key === 'Enter') handleBlur(); }}
+                            className="h-7 w-28 text-right font-mono text-xs bg-white border-amber-300 focus:border-amber-500 focus:ring-amber-500 shadow-xs font-bold text-slate-900"
+                        />
+                    </div>
+                </TableCell>
+            </TableRow>
+        );
+    };
 
     const DataRow = ({ label, value, type = 'text', highlight = false }: { label: string, value: any, type?: 'usd' | 'brl' | 'percent' | 'number' | 'text', highlight?: boolean }) => (
         <TableRow className={highlight ? "bg-primary/5 font-bold" : ""}>
@@ -143,9 +207,9 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
                             <DataRow label="70. DIFAL VENDA" value={item.difal_venda_cost} type="brl" />
                             <DataRow label="71. ICMS VENDA" value={item.icms_venda_cost} type="brl" />
                             <DataRow label="72. PIS/COFINS VENDA" value={item.pis_cofins_venda_cost} type="brl" />
-                            <DataRow label="73. C.SHOPEE" value={item.shopee_cost} type="brl" />
-                            <DataRow label="74. CUPOM SHOPEE" value={item.shopee_coupon_cost} type="brl" />
-                            <DataRow label="75. OUTROS" value={item.other_sales_cost} type="brl" />
+                            <EditableDataRow label="73. C.SHOPEE" field="shopee_cost" defaultValue={item.shopee_cost || 0} />
+                            <EditableDataRow label="74. CUPOM SHOPEE" field="shopee_coupon_cost" defaultValue={item.shopee_coupon_cost || 0} />
+                            <EditableDataRow label="75. OUTROS" field="other_sales_cost" defaultValue={item.other_sales_cost || 0} />
                             <DataRow label="76. UNIT COST FINAL" value={item.unit_final_cost} type="brl" highlight />
                             <DataRow label="77. MARKUP" value={item.markup} type="percent" highlight />
                             <DataRow label="78. MC" value={item.margin_contribution} type="brl" />
@@ -161,6 +225,13 @@ export function ProductDetailModal({ item, exchangeRate, open, onOpenChange }: P
                             <DataRow label="87. DIFAL" value={item.difal_cost} type="brl" />
                             <DataRow label="88. MC Sem Difal" value={item.margin_no_difal} type="brl" />
                             <DataRow label="89. MC % sem Difal" value={item.margin_no_difal_percent} type="percent" />
+                            <SectionHeader title="Simulação CBM (Planilha 2026)" />
+                            <DataRow label="90. % Enter Inv. CBM" value={item.enter_invoice_cbm_percent} type="percent" />
+                            <DataRow label="91. Custo Imp. Unit CBM" value={item.unit_import_cost_cbm} type="brl" />
+                            <DataRow label="92. Recup. Imp. CBM" value={item.recup_impostos_cbm} type="brl" />
+                            <DataRow label="93. MC % CBM Com Difal" value={item.mc_cbm_com_difal_percent} type="percent" highlight />
+                            <DataRow label="94. MC % CBM Sem Difal" value={item.mc_cbm_sem_difal_percent} type="percent" highlight />
+                            <DataRow label="95. MC % Sem Prejuízo" value={item.mc_sem_prejuizo_percent} type="percent" highlight />
                         </TableBody>
                     </Table>
                 </div>

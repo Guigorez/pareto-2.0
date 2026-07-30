@@ -389,7 +389,7 @@ export default function SOPExplorer() {
                 rows={matrixData.rows}
                 searchTerm={searchTerm}
                 sheets={sheets}
-                activeSheetId={activeSheetId}
+                activeSheetId={activeSheetId ?? undefined}
                 onRemoveProduct={handleRemoveProduct}
                 onUpdateMonth={handleUpdateMonth}
                 onReorderProducts={handleReorderProducts}

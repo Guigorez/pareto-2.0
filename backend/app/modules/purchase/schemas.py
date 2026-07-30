@@ -163,10 +163,12 @@ class PurchaseItemBase(BaseModel):
 
 class PurchaseItemCreate(PurchaseItemBase):
     order_id: Optional[int] = None
+    operation_id: Optional[int] = None
     variants: Optional[List[PurchaseItemVariantCreate]] = None
 
 class PurchaseItemUpdate(BaseModel):
     order_id: Optional[int] = None  # Allow moving items between containers
+    operation_id: Optional[int] = None
     variants: Optional[List[PurchaseItemVariantCreate]] = None
     product_name: Optional[str] = None
     product_code: Optional[str] = None
@@ -226,6 +228,7 @@ class PurchaseItemUpdate(BaseModel):
 class PurchaseItemResponse(PurchaseItemBase):
     id: int
     order_id: Optional[int] = None
+    operation_id: Optional[int] = None
     
     # --- Calculated Fields (Output Only) ---
     
@@ -295,6 +298,14 @@ class PurchaseItemResponse(PurchaseItemBase):
     margin_no_difal: float = 0.0
     margin_no_difal_percent: float = 0.0
     
+    # Analytic Simulation Columns (CBM & Prejuízo - Planilha 2026)
+    enter_invoice_cbm_percent: float = 0.0
+    unit_import_cost_cbm: float = 0.0
+    recup_impostos_cbm: float = 0.0
+    mc_cbm_com_difal_percent: float = 0.0
+    mc_cbm_sem_difal_percent: float = 0.0
+    mc_sem_prejuizo_percent: float = 0.0
+    
     # Missing Sales & Acre Fields
     pis_cofins_shopee_cost: float = 0.0
     inland_freight_cost: float = 0.0
@@ -311,6 +322,7 @@ class PurchaseOrderBase(BaseModel):
     description: Optional[str] = None
     status: str = "draft"
     supplier: Optional[str] = None
+    container_type: Optional[str] = "40_hc"
     exchange_rate: float = 1.0 # Override
     operation_id: Optional[int] = None
 
@@ -322,6 +334,7 @@ class PurchaseOrderUpdate(BaseModel):
     status: Optional[str] = None
     exchange_rate: Optional[float] = None
     supplier: Optional[str] = None
+    container_type: Optional[str] = None
     operation_id: Optional[int] = None
 
 class PurchaseOrderResponse(PurchaseOrderBase):
@@ -382,6 +395,7 @@ class ImportOperationBase(BaseModel):
     incoterms: str = "FOB"
     status: str = "planning"
     container_type: Optional[str] = "40_hc"
+    calculation_mode: str = "premissas"
     
     # Global Premissas
     exchange_rate: float = 1.0
@@ -432,6 +446,7 @@ class ImportOperationCreate(ImportOperationBase):
 class ImportOperationUpdate(ImportOperationBase):
     # Allow all optional
     name: Optional[str] = None
+    calculation_mode: Optional[str] = None
     exchange_rate: Optional[float] = None
     freight_value: Optional[float] = None
     insurance_value: Optional[float] = None
@@ -473,6 +488,7 @@ class ImportOperationResponse(ImportOperationBase):
     updated_at: datetime
     
     containers: List[PurchaseOrderResponse] = []
+    items: List[PurchaseItemResponse] = []
 
     class Config:
         from_attributes = True

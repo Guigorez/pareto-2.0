@@ -34,7 +34,7 @@ const TAX_FIELDS: ConfigField[] = [
     { key: 'shopee_rate', label: 'Taxa Shopee', description: 'Comissão da Shopee sobre o preço de venda (ex: 0.20 = 20%)', step: '0.001', unit: '%' },
     { key: 'shopee_coupon_rate', label: 'Cupom Shopee', description: 'Desconto de cupom Shopee como % do preço de venda (ex: 0.05 = 5%)', step: '0.001', unit: '%' },
     { key: 'inland_freight_rate', label: 'Base Frete Interno', description: '% do preço de venda usado como base do frete interno Acre (ex: 0.06 = 6%)', step: '0.001', unit: '%' },
-    { key: 'other_sales_cost', label: 'Outros Custos', description: 'Custo fixo de venda por unidade em R$ (ex: 5.62)', step: '0.01', unit: 'R$' },
+    { key: 'other_sales_cost', label: 'Outros Custos', description: 'Custo fixo de venda por unidade em R$ (ex: 0.00)', step: '0.01', unit: 'R$' },
 ]
 
 function SettingsRow({ field, value, onChange, onSave, isPending }: {

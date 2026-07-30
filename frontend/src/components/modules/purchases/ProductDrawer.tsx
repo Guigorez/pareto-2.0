@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { PurchaseOrder, PurchaseItem, deleteItem } from '@/api/purchase';
+import { PurchaseOrder, PurchaseItem, deleteItem, deleteOperationItem } from '@/api/purchase';
 import { cn } from '@/lib/utils';
 import {
     Sheet,
@@ -36,6 +36,17 @@ interface Props {
     open: boolean;
     onClose: () => void;
     onDataChanged: (silent?: boolean) => void;
+}
+
+function getItemDisplayName(item?: Partial<PurchaseItem> | null): string {
+    if (!item) return "Produto Sem Nome";
+    const name = (item.product_name || "").replace(/[\s\u00a0]+/g, ' ').trim();
+    if (name) return name;
+    const desc = (item.description || "").replace(/[\s\u00a0]+/g, ' ').trim();
+    if (desc) return desc;
+    const code = (item.product_code || "").replace(/[\s\u00a0]+/g, ' ').trim();
+    if (code) return code;
+    return "Produto Sem Nome";
 }
 
 export function ProductDrawer({ container, allContainers = [], open, onClose, onDataChanged }: Props) {
@@ -91,7 +102,11 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
         toast.success('Produto removido!');
 
         // Fire backend deletes in parallel + refetch in background (non-blocking)
-        Promise.all(itemsToRemove.map(it => deleteItem(it.order_id, it.id, keepInCatalog)))
+        Promise.all(itemsToRemove.map(it => {
+            if (it.operation_id) return deleteOperationItem(it.operation_id, it.id, keepInCatalog);
+            if (it.order_id) return deleteItem(it.order_id, it.id, keepInCatalog);
+            return Promise.resolve();
+        }))
             .then(() => {
                 setDeletedIds(prev => { 
                     const next = new Set(prev); 
@@ -141,11 +156,14 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
     // If not, just map them directly.
     const groupedItems = isGeneralContainer ? (
         Object.values(items.reduce((acc, item) => {
-            if (!acc[item.product_name]) {
+            const nameKey = getItemDisplayName(item);
+            if (!acc[nameKey]) {
                 // Deep clone to avoid mutating the original item
-                acc[item.product_name] = JSON.parse(JSON.stringify(item)) as PurchaseItem;
+                const cloned = JSON.parse(JSON.stringify(item)) as PurchaseItem;
+                cloned.product_name = nameKey;
+                acc[nameKey] = cloned;
             } else {
-                const base = acc[item.product_name];
+                const base = acc[nameKey];
                 const oldTotalQty = base.quantity;
                 const newTotalQty = base.quantity + item.quantity;
                 
@@ -386,6 +404,13 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                         { label: 'DIFAL', value: viewingItem.difal_cost },
                                         { label: 'MC Sem Difal', value: viewingItem.margin_no_difal },
                                         { label: 'MC % sem Difal', value: viewingItem.margin_no_difal_percent },
+                                        { _section: 'Simulação CBM (Planilha 2026)' },
+                                        { label: '% Enter Inv. CBM', value: viewingItem.enter_invoice_cbm_percent },
+                                        { label: 'Custo Imp. Unit CBM', value: viewingItem.unit_import_cost_cbm },
+                                        { label: 'Recup. Imp. CBM', value: viewingItem.recup_impostos_cbm },
+                                        { label: 'MC % CBM Com Difal', value: viewingItem.mc_cbm_com_difal_percent },
+                                        { label: 'MC % CBM Sem Difal', value: viewingItem.mc_cbm_sem_difal_percent },
+                                        { label: 'MC % Sem Prejuízo', value: viewingItem.mc_sem_prejuizo_percent },
                                     ];
 
                                     return rows.map((row, idx) => {
@@ -484,7 +509,7 @@ export function ProductDrawer({ container, allContainers = [], open, onClose, on
                                                     <div className={cn("w-2 h-2 rounded-full shrink-0 transition-transform", hasVariants ? "bg-slate-300" : "bg-blue-400 group-hover/row:scale-125")} />
                                                     <div className="flex-1 min-w-0">
                                                         <p className={cn("text-sm font-semibold truncate transition-colors", hasVariants ? "text-slate-800" : "text-slate-700 group-hover/row:text-blue-700")}>
-                                                            {item.product_name} {hasVariants && <span className="text-slate-400 font-normal ml-1 text-xs">({item.variants.length} voltagens)</span>}
+                                                            {getItemDisplayName(item)} {hasVariants && <span className="text-slate-400 font-normal ml-1 text-xs">({item.variants.length} voltagens)</span>}
                                                         </p>
                                                         {!hasVariants && (
                                                             <p className="text-[11px] text-slate-400 font-mono">

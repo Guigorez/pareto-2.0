@@ -1,7 +1,7 @@
 
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -264,3 +264,21 @@ async def sync_to_sop(
         mode=payload.mode
     )
     return result
+
+
+from app.modules.purchase.pdf_extractor import extract_import_costs_from_pdf
+
+@router.post("/operations/extract-pdf")
+async def extract_pdf(request: Request, file: UploadFile = File(...)):
+    company = getattr(request.state, "company", None)
+    if not company: raise HTTPException(status_code=401, detail="Empresa não identificada")
+    
+    if not file.filename.endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="O arquivo deve ser um PDF")
+        
+    contents = await file.read()
+    try:
+        data = extract_import_costs_from_pdf(contents)
+        return {"status": "success", "data": data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro na extração: {str(e)}")

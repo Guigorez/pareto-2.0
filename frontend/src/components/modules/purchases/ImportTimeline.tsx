@@ -22,12 +22,13 @@ const TIMELINE_STEPS = [
 
 interface Props {
     operation: ImportOperation;
+    virtualContainers?: PurchaseOrder[];
     onDataChanged?: (silent?: boolean) => void;
 }
 
-export function ImportTimeline({ operation, onDataChanged }: Props) {
+export function ImportTimeline({ operation, virtualContainers, onDataChanged }: Props) {
     const currentStatus = operation.status || 'planning';
-    const containers = operation.containers || [];
+    const containers = virtualContainers || operation.containers || [];
 
     // Determine progress based on status OR the furthest step with a date
     const statusIndex = TIMELINE_STEPS.findIndex((s) => s.id === currentStatus);
@@ -78,27 +79,19 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
     };
 
     return (
-        <div className="space-y-4">
-            {/* Phase Stepper — compact version */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                <div className="flex items-center justify-between mb-5">
-                    <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Timeline da Importação
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-2">
+            {/* Left: Timeline Stepper */}
+            <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                    <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                        TIMELINE DA IMPORTAÇÃO
                     </h3>
-                    <span className="text-[10px] text-slate-400 font-medium tabular-nums">
+                    <span className="text-[10px] text-slate-600 font-bold font-mono tracking-wide px-3 py-1 bg-slate-100 rounded-full border border-slate-200 uppercase">
                         Etapa {activeIndex + 1} de {TIMELINE_STEPS.length}
                     </span>
                 </div>
 
-                <div className="relative flex items-center justify-between">
-                    {/* Background line */}
-                    <div className="absolute top-4 left-4 right-4 h-0.5 bg-slate-100" />
-                    {/* Progress line */}
-                    <div
-                        className="absolute top-4 left-4 h-0.5 bg-blue-500 transition-all duration-700"
-                        style={{ width: `${(activeIndex / (TIMELINE_STEPS.length - 1)) * 100}%`, maxWidth: 'calc(100% - 32px)' }}
-                    />
-
+                <div className="flex items-center justify-between w-full px-2 pb-2">
                     {TIMELINE_STEPS.map((step, idx) => {
                         const isCompleted = idx < activeIndex;
                         const isCurrent = idx === activeIndex;
@@ -124,30 +117,29 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
                                 }}
                             >
                                 <PopoverTrigger asChild>
-                                    <div className="flex flex-col items-center relative z-10 cursor-pointer group">
+                                    <div className="flex flex-col items-center gap-3 w-16 group cursor-pointer relative z-10">
                                         <div
                                             className={cn(
-                                                'w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 border-2 group-hover:ring-4 group-hover:ring-blue-100',
-                                                isCompleted && 'bg-blue-500 border-blue-500 text-white',
-                                                isCurrent && 'bg-white border-blue-500 text-blue-600 shadow-lg shadow-blue-100 scale-110',
-                                                isFuture && 'bg-slate-50 border-slate-200 text-slate-300'
+                                                'w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 group-hover:scale-110 shadow-sm',
+                                                isCompleted && 'bg-emerald-50 border border-emerald-200 text-emerald-600',
+                                                isCurrent && 'bg-slate-900 text-white shadow-md',
+                                                isFuture && 'bg-white border border-slate-200 text-slate-300 group-hover:border-slate-400 group-hover:text-slate-600'
                                             )}
                                         >
-                                            {isCompleted ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                                            {isCompleted ? <Check className="w-4 h-4" /> : <span className="text-[12px] font-bold font-mono">{idx + 1}</span>}
                                         </div>
-                                        <div className="mt-2 text-center flex flex-col items-center">
+                                        <div className="flex flex-col items-center">
                                             <span
                                                 className={cn(
-                                                    'text-[10px] font-semibold tracking-wide',
-                                                    isCompleted && 'text-blue-600',
-                                                    isCurrent && 'text-blue-700 font-bold',
-                                                    isFuture && 'text-slate-400'
+                                                    'text-[9px] font-bold uppercase tracking-wider text-center',
+                                                    isCompleted && 'text-emerald-600',
+                                                    isCurrent && 'text-slate-900',
+                                                    isFuture && 'text-slate-400 group-hover:text-slate-600 transition-colors'
                                                 )}
                                             >
                                                 <span className="hidden sm:inline">{step.label}</span>
                                                 <span className="sm:hidden">{step.short}</span>
                                             </span>
-                                            {/* Show configured date below the label */}
                                             {phaseDate && (
                                                 <span className="text-[9px] text-slate-500 font-medium mt-0.5 whitespace-nowrap hidden sm:inline-block">
                                                     {new Date(phaseDate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
@@ -247,32 +239,27 @@ export function ImportTimeline({ operation, onDataChanged }: Props) {
                         );
                     })}
                 </div>
-            </div>
+            </section>
 
-            {/* Two-Grid: Container List + Gantt Chart */}
-            {containers && containers.length > 0 && (
-                <div className="grid grid-cols-12 gap-4">
-                    {/* Left: Container List */}
-                    <div className="col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                        <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-4">
-                            Produtos
-                        </h4>
-                        <ProductOverviewList containers={containers} />
-                    </div>
-
-                    {/* Right: Gantt Chart */}
-                    <div className="col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                        <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-4">
-                            Calendário de Importação
-                        </h4>
-                        <ImportGanttChart
-                            containers={containers}
-                            operation={operation}
-                            onDataChanged={onDataChanged}
-                        />
-                    </div>
+            {/* Right: Gantt Chart (Calendar) */}
+            <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                    <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                        CALENDÁRIO DE IMPORTAÇÃO
+                    </h3>
                 </div>
-            )}
+                {containers && containers.length > 0 ? (
+                    <ImportGanttChart
+                        containers={containers}
+                        operation={operation}
+                        onDataChanged={onDataChanged}
+                    />
+                ) : (
+                    <div className="text-center text-slate-400 py-8">
+                        Nenhum contêiner para exibir no calendário.
+                    </div>
+                )}
+            </section>
         </div>
     );
 }

@@ -212,9 +212,14 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                                          onChange={(v) => setOperation(prev => prev ? { ...prev, customs_broker_fee: Number(v) } : prev)}
                                      />
                                      <OperationInput
-                                         label="Outras Despesas Aduaneiras (R$)"
+                                         label="Anuência L.I. (R$)"
                                          value={operation.li_licensing_fee}
                                          onChange={(v) => setOperation(prev => prev ? { ...prev, li_licensing_fee: Number(v) } : prev)}
+                                     />
+                                     <OperationInput
+                                         label="Outras Despesas Aduaneiras (R$)"
+                                         value={operation.other_customs_expenses}
+                                         onChange={(v) => setOperation(prev => prev ? { ...prev, other_customs_expenses: Number(v) } : prev)}
                                      />
                                 </CardContent>
                             </Card>
@@ -332,14 +337,16 @@ export const OperationInput = ({
         }).format(val);
     };
 
+    const [isFocused, setIsFocused] = useState(false);
     const [localValue, setLocalValue] = useState<string>(
         type === "number"
             ? (value === 0 || value == null ? '' : formatValue(value))
             : (value === 0 || value == null ? '' : value.toString())
     );
 
-    // Sync local state if external value changes significantly
+    // Sync local state if external value changes significantly AND input is not focused
     useEffect(() => {
+        if (isFocused) return;
         if (type === "number") {
             const currentVal = parseFloat(localValue.replace(/\./g, '').replace(',', '.'));
             if (isNaN(currentVal) || Math.abs(currentVal - value) > 0.0001) {
@@ -348,7 +355,7 @@ export const OperationInput = ({
         } else if (localValue !== (value == null ? '' : value.toString())) {
             setLocalValue(value === 0 || value == null ? '' : value.toString());
         }
-    }, [value, type]);
+    }, [value, type, isFocused]);
 
     const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const strVal = e.target.value;
@@ -377,6 +384,7 @@ export const OperationInput = ({
     };
 
     const handleBlur = () => {
+        setIsFocused(false);
         if (type === "number") {
             const normalized = localValue.replace(/\./g, '').replace(',', '.');
             const parsed = parseFloat(normalized);
@@ -391,14 +399,14 @@ export const OperationInput = ({
 
     return (
         <div className="space-y-1.5">
-            <Label className="text-[11px] font-semibold text-slate-500">{label}</Label>
+            {label && <Label className="text-[11px] font-semibold text-slate-500">{label}</Label>}
             <Input
                 type="text" // Using text type to avoid native number input quirks with clearing/formatting
                 value={localValue}
                 placeholder="0,00"
                 onChange={handleTextChange}
+                onFocus={() => setIsFocused(true)}
                 onBlur={handleBlur}
-                onFocus={(e) => e.target.select()}
                 className="font-mono tabular-nums text-sm border-slate-200 shadow-sm h-9 focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
             />
         </div>

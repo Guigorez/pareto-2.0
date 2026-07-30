@@ -167,7 +167,7 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
     return (
         <div className="relative overflow-x-auto overflow-y-visible">
             {/* Header extension: Bulk edit button */}
-            <div className="absolute top-0 right-0 -mt-10 z-20">
+            <div className="absolute top-0 right-0 -mt-6 z-20">
                 <Popover open={isBulkEditing} onOpenChange={setIsBulkEditing}>
                     <PopoverTrigger asChild>
                         <button
@@ -247,87 +247,77 @@ export function ImportGanttChart({ containers, operation, onDataChanged }: Props
             </div>
 
             {/* Container rows */}
-            <div className="space-y-1.5 min-h-[60px] pb-4">
-                {containers.length === 0 ? (
-                    <div className="flex items-center justify-center h-16 text-xs text-slate-400">
-                        Nenhum contêiner para visualizar
-                    </div>
-                ) : (
-                    containers.map((c) => {
-                        const currentPhaseIdx = getPhaseIndex(c.status);
+            {/* Single Operation Timeline row */}
+            <div className="min-h-[60px] pb-4 pt-2">
+                <div className="flex items-center h-10 relative">
+                    {/* Phase bars */}
+                    {PHASES.map((phase, idx) => {
+                        const pData = phaseDates[idx];
+                        const daysBefore = idx === 0 ? 0 : phaseDates[idx - 1].daysFromStart;
+
+                        const leftPercent = Math.min((daysBefore / TOTAL_DAYS) * 100, 100);
+                        const widthPercent = Math.max((pData.daysDuration / TOTAL_DAYS) * 100, 1);
+
+                        const currentPhaseIdx = getPhaseIndex(operation.status || 'planning');
+                        const isCompleted = idx < currentPhaseIdx;
+                        const isCurrent = idx === currentPhaseIdx;
+                        const isFuture = idx > currentPhaseIdx;
 
                         return (
-                            <div key={c.id} className="flex items-center h-8 relative">
-                                {/* Phase bars */}
-                                {PHASES.map((phase, idx) => {
-                                    const pData = phaseDates[idx];
-                                    const daysBefore = idx === 0 ? 0 : phaseDates[idx - 1].daysFromStart;
+                            <div
+                                key={phase.id}
+                                className={cn(
+                                    'absolute h-7 rounded transition-all duration-300 group cursor-default shadow-xs flex items-center justify-center',
+                                    isCurrent && phase.color,
+                                    isCompleted && phase.color,
+                                    isFuture && 'bg-slate-100 border border-slate-200/60',
+                                    (isCompleted || isCurrent) && 'opacity-90',
+                                    isFuture && 'opacity-60'
+                                )}
+                                style={{
+                                    left: `${leftPercent}%`,
+                                    width: `${widthPercent}%`,
+                                }}
+                                title={`${phase.label} — ${pData.date.toLocaleDateString('pt-BR')}`}
+                            >
+                                {/* Phase label */}
+                                {widthPercent > 4 && (
+                                    <span className={cn(
+                                        'text-[10px] font-bold truncate px-1',
+                                        (isCompleted || isCurrent) ? 'text-white' : 'text-slate-500'
+                                    )}>
+                                        {phase.label}
+                                    </span>
+                                )}
 
-                                    const leftPercent = Math.min((daysBefore / TOTAL_DAYS) * 100, 100);
-                                    const widthPercent = Math.max((pData.daysDuration / TOTAL_DAYS) * 100, 1); // min 1% wrapper
-
-                                    const isCompleted = idx < currentPhaseIdx;
-                                    const isCurrent = idx === currentPhaseIdx;
-                                    const isFuture = idx > currentPhaseIdx;
-
-                                    return (
-                                        <div
-                                            key={phase.id}
-                                            className={cn(
-                                                'absolute h-6 rounded-sm transition-all duration-300 group cursor-default',
-                                                isCurrent && phase.color,
-                                                isCompleted && phase.color,
-                                                isFuture && 'bg-slate-100',
-                                                (isCompleted || isCurrent) && 'opacity-90',
-                                                isFuture && 'opacity-60'
-                                            )}
-                                            style={{
-                                                left: `${leftPercent}%`,
-                                                width: `${widthPercent}%`,
-                                            }}
-                                            title={`${phase.label} — completada em ${pData.date.toLocaleDateString()}`}
-                                        >
-                                            {/* Phase label (only show on wider bars) */}
-                                            {widthPercent > 5 && (
-                                                <span className={cn(
-                                                    'absolute inset-0 flex items-center justify-center text-[8px] font-bold truncate px-1',
-                                                    (isCompleted || isCurrent) ? 'text-white' : 'text-slate-400'
-                                                )}>
-                                                    {isCurrent ? c.name : phase.label}
-                                                </span>
-                                            )}
-
-                                            {/* Pulse on current phase */}
-                                            {isCurrent && (
-                                                <span className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white border-2 border-current shadow-sm" />
-                                            )}
-                                        </div>
-                                    );
-                                })}
-
-                                {/* Financial Milestone Markers */}
-                                {financialDates.map((finInfo, idx) => {
-                                    const milestoneDef = FINANCIAL_MILESTONES.find(m => m.id === finInfo.id);
-                                    if (!milestoneDef) return null;
-                                    return (
-                                        <div
-                                            key={`fin-${finInfo.id}`}
-                                            className="absolute top-1/2 -translate-y-1/2 group/fin cursor-default z-10 flex flex-col items-center"
-                                            style={{ left: `${finInfo.percentPos}%` }}
-                                            title={`${milestoneDef.label} — ${finInfo.date.toLocaleDateString()}`}
-                                        >
-                                            <div className={cn("w-3 h-3 rounded-full border-2 bg-white shadow-sm ring-2 ring-white", milestoneDef.color)} />
-                                            {/* Tooltip on hover */}
-                                            <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 px-2 py-1 bg-slate-800 text-white text-[9px] rounded shadow-lg opacity-0 group-hover/fin:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                                                {milestoneDef.label}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
+                                {/* Pulse on current phase */}
+                                {isCurrent && (
+                                    <span className="absolute -right-1 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white border-2 border-current shadow-md animate-pulse" />
+                                )}
                             </div>
                         );
-                    })
-                )}
+                    })}
+
+                    {/* Financial Milestone Markers */}
+                    {financialDates.map((finInfo) => {
+                        const milestoneDef = FINANCIAL_MILESTONES.find(m => m.id === finInfo.id);
+                        if (!milestoneDef) return null;
+                        return (
+                            <div
+                                key={`fin-${finInfo.id}`}
+                                className="absolute top-1/2 -translate-y-1/2 group/fin cursor-default z-10 flex flex-col items-center"
+                                style={{ left: `${finInfo.percentPos}%` }}
+                                title={`${milestoneDef.label} — ${finInfo.date.toLocaleDateString('pt-BR')}`}
+                            >
+                                <div className={cn("w-3.5 h-3.5 rounded-full border-2 bg-white shadow-sm ring-2 ring-white", milestoneDef.color)} />
+                                {/* Tooltip on hover */}
+                                <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 px-2 py-1 bg-slate-800 text-white text-[9px] rounded shadow-lg opacity-0 group-hover/fin:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                                    {milestoneDef.label}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
             </div>
 
             {/* Today marker line */}

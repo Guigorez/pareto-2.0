@@ -31,3 +31,5 @@ python-dateutil
 statsmodels
 scipy
 patsy
+html2image>=2.0.0
+websocket-client>=1.0.0

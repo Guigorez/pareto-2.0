@@ -229,7 +229,7 @@ async def trigger_guilhermina_daily_report(
     x_cron_secret: Optional[str] = Header(None),
 ):
     """
-    Executa a análise diária da Guilhermina e envia via Telegram.
+    Executa a análise diária da Guilhermina e envia via WhatsApp.
     Disparado pelo Render Cron Job às 09:00 AM (BRT).
     Protegido por X-Cron-Secret header.
     """
@@ -238,14 +238,14 @@ async def trigger_guilhermina_daily_report(
     from datetime import date
     from sqlmodel import Session
     from app.core.database import engine
-    from app.modules.sales.ads_agent.telegram_dispatch import dispatch_guilhermina_report
+    from app.modules.sales.ads_agent.whatsapp_dispatch import dispatch_guilhermina_report
 
     async def run():
         today = date.today()
         with Session(engine) as db:
-            ok = await dispatch_guilhermina_report(db, today, company_id)
-            status = "sent" if ok else "failed"
-            print(f"[Guilhermina] Telegram dispatch {status} for {today} (company {company_id})")
+            ok, msg = await dispatch_guilhermina_report(db, today, company_id)
+            status = "sent" if ok else f"failed ({msg})"
+            print(f"[Guilhermina] WhatsApp dispatch {status} for {today} (company {company_id})")
 
     background_tasks.add_task(run)
 

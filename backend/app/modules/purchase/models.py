@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import Text
+from sqlalchemy import Text, Column, JSON
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -69,6 +69,7 @@ class ImportOperationBase(SQLModel):
     li_emission_fee: float = Field(default=0.0, description="Taxa Emissão L.I.")
     pro_employment_fund: float = Field(default=0.0, description="Fundo pró-emprego")
     customs_broker_fee: float = Field(default=0.0, description="Despacho Aduaneiro")
+    other_customs_expenses: float = Field(default=0.0, description="Outras Despesas Aduaneiras (R$)")
     national_transport_cost: float = Field(default=0.0, description="Transporte Nacional")
 
     # Other Costs
@@ -76,6 +77,8 @@ class ImportOperationBase(SQLModel):
     icms_fixed_cost: float = Field(default=0.0, description="ICMS (%) - Global rate for the operation")
     inspection_fee: float = Field(default=0.0, description="Inspeção (USD)")
     advisory_fee: float = Field(default=0.0, description="Assessoria")
+    prejuizo_estimado: float = Field(default=0.0, description="Prejuízo Estimado (Premissas F31)")
+    cbm_base: float = Field(default=0.0, description="CBM Base (Premissas F30 - Volume base do container para rateio CBM)")
 
     # Financeiro Tab
     financeiro_pct_primeiro: float = Field(default=100.0, description="Percentage of PI for First Payment")
@@ -102,7 +105,7 @@ class ImportOperation(ImportOperationBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     
     containers: List["PurchaseOrder"] = Relationship(back_populates="operation")
-
+    items: List["PurchaseItem"] = Relationship(back_populates="operation")
 
 # --- Purchase Container (The Micro - "Runchen HC") ---
 # Renaming conceptually to Container, but keeping table PurchaseOrder for now.
@@ -111,6 +114,7 @@ class PurchaseOrderBase(SQLModel):
     description: Optional[str] = None
     status: str = Field(default="negociacao", description="negociacao, fabricacao, estufagem, embarcado, transporte, aduana, entregue")
     supplier: Optional[str] = Field(default=None, description="Main Supplier")
+    container_type: Optional[str] = Field(default="40_hc", description="Type of container: 20_dry, 40_hc, lcl, etc.")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     
@@ -276,6 +280,14 @@ class PurchaseItemBase(SQLModel):
     margin_no_difal: float = Field(default=0.0, description="MC Sem Difal")
     margin_no_difal_percent: float = Field(default=0.0, description="MC % sem Difal")
 
+    # Analytic Simulation Columns (CBM & Prejuízo - Planilha 2026)
+    enter_invoice_cbm_percent: float = Field(default=0.0, description="% Nota de Entrada por CBM")
+    unit_import_cost_cbm: float = Field(default=0.0, description="Custo Unitário de Importação por CBM (R$)")
+    recup_impostos_cbm: float = Field(default=0.0, description="Recuperação de Impostos no cenário CBM (R$)")
+    mc_cbm_com_difal_percent: float = Field(default=0.0, description="MC % CBM Com Difal")
+    mc_cbm_sem_difal_percent: float = Field(default=0.0, description="MC % CBM Sem Difal")
+    mc_sem_prejuizo_percent: float = Field(default=0.0, description="MC % Sem Prejuízo")
+
     # order_id moved to table class
 
     # Voltage Variant System
@@ -289,8 +301,10 @@ class PurchaseItem(PurchaseItemBase, table=True):
     __tablename__ = "purchase_item"
     id: Optional[int] = Field(default=None, primary_key=True)
     order_id: Optional[int] = Field(default=None, foreign_key="purchase_order.id")
+    operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id")
     
     order: Optional[PurchaseOrder] = Relationship(back_populates="items")
+    operation: Optional[ImportOperation] = Relationship(back_populates="items")
     variants: List["PurchaseItemVariant"] = Relationship(back_populates="item")
 
 
@@ -359,6 +373,7 @@ class OperationDefinitiveCost(SQLModel, table=True):
     produtos_pi: float = Field(default=0.0, description='Produtos PI')
     produtos_mold: float = Field(default=0.0, description='Produtos Mold')
     frete_gnh_value: float = Field(default=0.0, description='Frete GNH')
+    dynamic_costs: dict = Field(default_factory=dict, sa_column=Column(JSON))
 
 
 # --- Operation Document (File Attachments) ---

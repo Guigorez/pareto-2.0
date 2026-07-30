@@ -5,10 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Loader2, Save } from 'lucide-react';
+import { Loader2, Save, Trash2, Plus } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { getDefinitiveCosts, upsertDefinitiveCosts, DefinitiveCost, ImportOperation } from '@/api/purchase';
+import { PdfUploader } from '@/app/compras/pesquisa-importacao/components/PdfUploader';
 
 interface Props {
     operationId: number;
@@ -22,10 +23,13 @@ const fmt = (v: number) => {
 
 function CostInput({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
     const [local, setLocal] = useState(fmt(value));
+    const [isFocused, setIsFocused] = useState(false);
 
     useEffect(() => {
-        setLocal(fmt(value));
-    }, [value]);
+        if (!isFocused) {
+            setLocal(fmt(value));
+        }
+    }, [value, isFocused]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const raw = e.target.value;
@@ -41,6 +45,7 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
     };
 
     const handleBlur = () => {
+        setIsFocused(false);
         const normalized = local.replace(/\./g, '').replace(',', '.');
         const parsed = parseFloat(normalized);
         if (isNaN(parsed) || local === "") {
@@ -61,8 +66,8 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
                     value={local}
                     placeholder="0,00"
                     onChange={handleChange}
+                    onFocus={() => setIsFocused(true)}
                     onBlur={handleBlur}
-                    onFocus={(e) => e.target.select()}
                     className="w-32 h-9 text-right font-mono tabular-nums text-sm border-slate-200 shadow-sm focus-visible:ring-1 focus-visible:ring-slate-300 focus-visible:border-slate-300 transition-all"
                 />
             </div>
@@ -91,6 +96,37 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
     useEffect(() => {
         saveRef.current = handleSave;
     });
+
+    
+    const handleExtractionSuccess = (extracted: any) => {
+        if (!data) return;
+        
+        const currentDynamic = { ...(data.dynamic_costs || {}) };
+        
+        const addIfVal = (name: string, val: number) => {
+            if (val > 0) {
+                currentDynamic[name] = val;
+            }
+        };
+
+        addIfVal("Imposto II", extracted.ii_value);
+        addIfVal("Imposto IPI", extracted.ipi_value);
+        addIfVal("Imposto PIS", extracted.pis_value);
+        addIfVal("Imposto COFINS", extracted.cofins_value);
+        addIfVal("Imposto ICMS", extracted.icms_value);
+        addIfVal("AFRMM", extracted.merchant_marine_tax);
+        addIfVal("Despachante", extracted.customs_broker_fee);
+        addIfVal("Taxa Siscomex", extracted.siscomex_value);
+        addIfVal("Taxa LI", extracted.li_licensing_fee);
+        addIfVal("Frete GNH + THC", (extracted.freight_agent_fee || 0) + (extracted.thc_value || 0));
+        addIfVal("Armazenagem DTC", extracted.storage_fee);
+
+        setData({
+            ...data,
+            dynamic_costs: currentDynamic,
+        });
+        toast.success('Valores extraídos e adicionados aos custos dinâmicos!');
+    };
 
     async function loadData() {
         try {
@@ -143,13 +179,11 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
     if (!data) return null;
 
     // Calculate section totals
-    const importTaxTotal = (data.ii_value || 0) + (data.ipi_value || 0) + (data.pis_value || 0) + (data.cofins_value || 0) + (data.siscomex_value || 0);
-    const nacTotal = (data.icms_value || 0) + (data.afrmm_value || 0) + (data.armazenagem_dtc || 0) + (data.armazenagem_clif || 0) + (data.transporte_dtc || 0) + (data.scanner_ioa || 0) + (data.honorarios_despacho || 0) + (data.emissao_li || 0) + (data.taxa_li || 0) + (data.sda_value || 0) + (data.transporte_value || 0) + (data.tarifas_bancarias || 0);
-    const inmetroTotal = data.inmetro_value || 0;
-    const taxasTotal = (data.recebimento_lisa || 0) + (data.inspecao_qima || 0);
-    const produtosTotal = (data.produtos_pi || 0) + (data.produtos_mold || 0);
-    const freteTotal = data.frete_gnh_value || 0;
-    const grandTotal = importTaxTotal + nacTotal + inmetroTotal + taxasTotal + produtosTotal + freteTotal;
+        const dynamicTotal = Object.values(data?.dynamic_costs || {}).reduce((acc, val) => acc + (Number(val) || 0), 0);
+    const inmetroTotal = (data?.inmetro_value || 0);
+    const taxasTotal = (data?.recebimento_lisa || 0) + (data?.inspecao_qima || 0);
+    const produtosTotal = (data?.produtos_pi || 0) + (data?.produtos_mold || 0);
+    const grandTotal = dynamicTotal + inmetroTotal + taxasTotal + produtosTotal;
 
     return (
         <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -160,55 +194,85 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                         <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">Total Container</p>
                         <p className="text-[11px] text-emerald-600/70 mt-0.5">Soma de todos os custos definitivos</p>
                     </div>
-                    <p className="text-2xl font-bold text-emerald-700 font-mono tracking-tight tabular-nums">
-                        R$ {fmt(grandTotal)}
-                    </p>
+                    <div className="flex items-center gap-4">
+                        <PdfUploader onExtractionSuccess={handleExtractionSuccess} />
+                        <p className="text-2xl font-bold text-emerald-700 font-mono tracking-tight tabular-nums">
+                            R$ {fmt(grandTotal)}
+                        </p>
+                    </div>
                 </CardContent>
             </Card>
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {/* Impostos de Importação */}
-                <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
-                    <CardHeader className="px-5 py-4 border-b border-slate-100">
-                        <div className="flex items-center justify-between">
-                            <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Impostos de Importação</CardTitle>
-                            <span className="text-[11px] font-bold text-slate-600 font-mono">R$ {fmt(importTaxTotal)}</span>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-5 pt-5 space-y-0.5">
-                        <CostInput label="II" value={data.ii_value || 0} onChange={(v) => update('ii_value', v)} />
-                        <CostInput label="IPI" value={data.ipi_value || 0} onChange={(v) => update('ipi_value', v)} />
-                        <CostInput label="PIS" value={data.pis_value || 0} onChange={(v) => update('pis_value', v)} />
-                        <CostInput label="COFINS" value={data.cofins_value || 0} onChange={(v) => update('cofins_value', v)} />
-                        <CostInput label="TAXA SISCOMEX" value={data.siscomex_value || 0} onChange={(v) => update('siscomex_value', v)} />
-                    </CardContent>
-                </Card>
+                                {/* Custos Dinâmicos */}
+                <div className="md:col-span-2 space-y-4">
+                    <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden h-full">
+                        <CardHeader className="px-5 py-4 border-b border-slate-100">
+                            <div className="flex items-center justify-between">
+                                <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Custos do Fechamento</CardTitle>
+                                <span className="text-[11px] font-bold text-slate-600 font-mono">R$ {fmt(dynamicTotal)}</span>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="p-5 pt-5 space-y-4">
+                            {Object.entries(data.dynamic_costs || {}).map(([key, value], idx) => (
+                                <div key={idx} className="flex flex-col sm:flex-row items-center gap-3">
+                                    <Input
+                                        value={key}
+                                        onChange={(e) => {
+                                            const newKey = e.target.value;
+                                            const newDict = { ...data.dynamic_costs };
+                                            delete newDict[key];
+                                            newDict[newKey] = value;
+                                            setData({ ...data, dynamic_costs: newDict });
+                                        }}
+                                        placeholder="Nome do Custo"
+                                        className="w-full sm:w-1/2 h-9 text-sm border-slate-200"
+                                    />
+                                    <div className="relative w-full sm:w-1/3">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">R$</span>
+                                        <Input
+                                            type="number"
+                                            value={value === 0 ? '' : value}
+                                            onChange={(e) => {
+                                                const newDict = { ...data.dynamic_costs, [key]: Number(e.target.value) };
+                                                setData({ ...data, dynamic_costs: newDict });
+                                            }}
+                                            onFocus={(e) => e.target.select()}
+                                            className="w-full h-9 pl-8 pr-3 text-sm text-right font-mono border-slate-200"
+                                            step="0.01"
+                                            placeholder="0.00"
+                                        />
+                                    </div>
+                                    <Button 
+                                        variant="ghost" 
+                                        size="icon"
+                                        className="h-9 w-9 text-slate-400 hover:text-red-500 hover:bg-red-50"
+                                        onClick={() => {
+                                            const newDict = { ...data.dynamic_costs };
+                                            delete newDict[key];
+                                            setData({ ...data, dynamic_costs: newDict });
+                                        }}
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                </div>
+                            ))}
+                            <Button 
+                                variant="outline" 
+                                className="w-full h-9 border-dashed text-slate-500 hover:text-slate-800"
+                                onClick={() => {
+                                    const newDict = { ...data.dynamic_costs, [`Novo Custo ${Object.keys(data.dynamic_costs || {}).length + 1}`]: 0 };
+                                    setData({ ...data, dynamic_costs: newDict });
+                                }}
+                            >
+                                <Plus className="w-4 h-4 mr-2" />
+                                Adicionar Custo
+                            </Button>
+                        </CardContent>
+                    </Card>
+                </div>
 
-                {/* Impostos de Nacionalização */}
-                <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
-                    <CardHeader className="px-5 py-4 border-b border-slate-100">
-                        <div className="flex items-center justify-between">
-                            <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Impostos de Nacionalização</CardTitle>
-                            <span className="text-[11px] font-bold text-slate-600 font-mono">R$ {fmt(nacTotal)}</span>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-5 pt-5 space-y-0.5">
-                        <CostInput label="ICMS" value={data.icms_value || 0} onChange={(v) => update('icms_value', v)} />
-                        <CostInput label="AFRMM" value={data.afrmm_value || 0} onChange={(v) => update('afrmm_value', v)} />
-                        <CostInput label="Armazenagem DTC" value={data.armazenagem_dtc || 0} onChange={(v) => update('armazenagem_dtc', v)} />
-                        <CostInput label="Armazenagem CLIF" value={data.armazenagem_clif || 0} onChange={(v) => update('armazenagem_clif', v)} />
-                        <CostInput label="Transporte DTC" value={data.transporte_dtc || 0} onChange={(v) => update('transporte_dtc', v)} />
-                        <CostInput label="Scanner IOA" value={data.scanner_ioa || 0} onChange={(v) => update('scanner_ioa', v)} />
-                        <CostInput label="Honorários Desp." value={data.honorarios_despacho || 0} onChange={(v) => update('honorarios_despacho', v)} />
-                        <CostInput label="Emissão LI" value={data.emissao_li || 0} onChange={(v) => update('emissao_li', v)} />
-                        <CostInput label="Taxa LI" value={data.taxa_li || 0} onChange={(v) => update('taxa_li', v)} />
-                        <CostInput label="S.D.A" value={data.sda_value || 0} onChange={(v) => update('sda_value', v)} />
-                        <CostInput label="Transporte" value={data.transporte_value || 0} onChange={(v) => update('transporte_value', v)} />
-                        <CostInput label="Tarifas Bancárias" value={data.tarifas_bancarias || 0} onChange={(v) => update('tarifas_bancarias', v)} />
-                    </CardContent>
-                </Card>
-
-                {/* Right Column: INMETRO + Taxas + Produtos + Frete */}
+                {/* Right Column: INMETRO + Taxas + Produtos */}
                 <div className="space-y-6">
                     <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
                         <CardHeader className="px-5 py-4 border-b border-slate-100">
@@ -258,17 +322,6 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
                         </CardContent>
                     </Card>
 
-                    <Card className="border-slate-200 shadow-sm rounded-2xl overflow-hidden">
-                        <CardHeader className="px-5 py-4 border-b border-slate-100">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Frete</CardTitle>
-                                <span className="text-[11px] font-bold text-slate-600 font-mono">R$ {fmt(freteTotal)}</span>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="p-5 pt-5 space-y-0.5">
-                            <CostInput label="GNH" value={data.frete_gnh_value || 0} onChange={(v) => update('frete_gnh_value', v)} />
-                        </CardContent>
-                    </Card>
                 </div>
             </div>
         </div>

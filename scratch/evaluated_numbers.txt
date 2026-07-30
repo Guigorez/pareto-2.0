@@ -1,0 +1,102 @@
+Col A   | PRODUCT                | R4: Air Fryer 4l Glass | R5: Air Fryer 4,5l + 4,5l | Totals(R6): Total
+Col B   | PHOTO                  | R4: None            | R5: None            | Totals(R6): None
+Col C   | NCM                    | R4: 85166000        | R5: 85166000        | Totals(R6): 2
+Col D   | DESCRIPTION            | R4: None            | R5: None            | Totals(R6): None
+Col E   | EXPORTER               | R4: RUNCHEN         | R5: RUNCHEN         | Totals(R6): None
+Col F   | QTT                    | R4: 600             | R5: 600             | Totals(R6): 1200
+Col G   | PI price               | R4: 6.8999999999999995 | R5: 10.049999999999999 | Totals(R6): None
+Col H   | UNIT FOB               | R4: 23              | R5: 33.5            | Totals(R6): None
+Col I   | QTT /CTN               | R4: 1               | R5: 1               | Totals(R6): None
+Col J   | CTN QTT                | R4: 600             | R5: 600             | Totals(R6): 1200
+Col K   | TTL EXW                | R4: 4140            | R5: 6030            | Totals(R6): 10170
+Col L   | TTL FOB                | R4: 13800           | R5: 20100           | Totals(R6): 33900
+Col M   | 30% TTL FOB            | R4: 4140            | R5: 6030            | Totals(R6): 10170
+Col N   | 70% TTL FOB            | R4: 9660            | R5: 14070           | Totals(R6): 23730
+Col O   | CTN L                  | R4: 37.5            | R5: 50.5            | Totals(R6): None
+Col P   | CTN W                  | R4: 33.3            | R5: 39.7            | Totals(R6): None
+Col Q   | CTN H                  | R4: 28.5            | R5: 35.5            | Totals(R6): None
+Col R   | CTN CBM                | R4: 0.035589375     | R5: 0.071172175     | Totals(R6): 0.053380775000000005
+Col S   | TTL CBM                | R4: 21.353625       | R5: 42.703305       | Totals(R6): 64.05693
+Col T   | % CBM /TTL             | R4: 0.33335386194748956 | R5: 0.6666461380525105 | Totals(R6): 1
+Col U   | CTN N.W.               | R4: 8               | R5: 7.8             | Totals(R6): None
+Col V   | CTN G.W.               | R4: 9               | R5: 9.4             | Totals(R6): None
+Col W   | UNIT N.W.              | R4: 8000            | R5: 7800            | Totals(R6): 7900
+Col X   | UNIT G.W.              | R4: 9000            | R5: 9400            | Totals(R6): 9200
+Col Y   | TTL N.W.               | R4: 4800            | R5: 4680            | Totals(R6): 9480
+Col Z   | TTL G.W.               | R4: 5400            | R5: 5640            | Totals(R6): 11040
+Col AA  | % TTL N.W.             | R4: 0.5063291139240507 | R5: 0.4936708860759494 | Totals(R6): 1
+Col AB  | PYMT EXW               | R4: 22356           | R5: 32562.000000000004 | Totals(R6): 54918
+Col AC  | PYMT EST               | R4: 74520           | R5: 108540          | Totals(R6): 183060
+Col AD  | PYMT 100% USD          | R4: 0               | R5: 0               | Totals(R6): 0
+Col AE  | TTL PYMT               | R4: 74520           | R5: 108540          | Totals(R6): 183060
+Col AF  | % PYMT                 | R4: 0.40707964601769914 | R5: 0.5929203539823009 | Totals(R6): 1
+Col AG  | FREIGHT                | R4: 10800.665127098662 | R5: 21599.33487290134 | Totals(R6): 32400.000000000004
+Col AH  | FREIGHT DI             | R4: 16405.063291139242 | R5: 15994.936708860761 | Totals(R6): 32400.000000000004
+Col AI  | THC                    | R4: 1012.6582278481013 | R5: 987.3417721518988 | Totals(R6): 2000
+Col AJ  | INSURANCE              | R4: 540             | R5: 540             | Totals(R6): 1080
+Col AK  | INSURANCE DI           | R4: 546.8354430379748 | R5: 533.1645569620254 | Totals(R6): 1080
+Col AL  | CUSTOM VALUE           | R4: 39307.89873417722 | R5: 49090.10126582279 | Totals(R6): 88398.00000000001
+Col AM  | % CSTM VALUE           | R4: 0.44466954834020245 | R5: 0.5553304516597976 | Totals(R6): 1
+Col AN  | % II                   | R4: 0.18            | R5: 0.18            | Totals(R6): None
+Col AO  | II                     | R4: 7075.4217721519 | R5: 8836.218227848101 | Totals(R6): 15911.640000000001
+Col AP  | % IPI                  | R4: 0.078           | R5: 0.078           | Totals(R6): None
+Col AQ  | IPI                    | R4: 3617.898999493672 | R5: 4518.252920506329 | Totals(R6): 8136.151920000001
+Col AR  | % PIS                  | R4: 0.021           | R5: 0.021           | Totals(R6): None
+Col AS  | PIS                    | R4: 825.4658734177217 | R5: 1030.8921265822787 | Totals(R6): 1856.3580000000004
+Col AT  | % COFINS               | R4: 0.0965          | R5: 0.0965          | Totals(R6): None
+Col AU  | COFINS                 | R4: 3793.212227848102 | R5: 4737.194772151899 | Totals(R6): 8530.407000000001
+Col AV  | SISCOMEX               | R4: 0               | R5: 0               | Totals(R6): 0
+Col AW  | DI TAXES               | R4: 15311.998872911396 | R5: 19122.55804708861 | Totals(R6): 34434.55692
+Col AX  | BRAZIL MAN             | R4: 12844.050632911394 | R5: 12522.949367088608 | Totals(R6): 25367
+Col AY  | ENTER INVOICE          | R4: 67463.94824000001 | R5: 80735.60868     | Totals(R6): 148199.55692
+Col AZ  | PRODUCTS VALUE         | R4: 69264.83392197127 | R5: 82890.76866529774 | Totals(R6): 152155.602587269
+Col BA  | ICMS                   | R4: 1800.8856819712528 | R5: 2155.159985297741 | Totals(R6): 3956.045667268994
+Col BB  | % ENTER INVOICE        | R4: 0.4552236838091082 | R5: 0.544776316190892 | Totals(R6): 1.0000000000000002
+Col BC  | COACHING               | R4: 10000           | R5: 10000           | Totals(R6): 20000
+Col BD  | TTL IMPORT COST        | R4: 126830.25854274082 | R5: 175467.3440445282 | Totals(R6): 302297.60258726904
+Col BE  | INLAND COST            | R4: None            | R5: None            | Totals(R6): 0
+Col BF  | FCA COST               | R4: None            | R5: None            | Totals(R6): 0
+Col BG  | EXTRA COST             | R4: 983.2831570276737 | R5: 1176.7168429723265 | Totals(R6): 2160
+Col BH  | TTL EXTRA COST         | R4: 983.2831570276737 | R5: 1176.7168429723265 | Totals(R6): 2160
+Col BI  | REAL TTL IMPORT COST   | R4: 127813.5416997685 | R5: 176644.06088750053 | Totals(R6): 304457.60258726904
+Col BJ  | FINAL TTL COST         | R4: 0               | R5: 0               | Totals(R6): 0
+Col BK  | SALE PRICE             | R4: 300             | R5: 600             | Totals(R6): None
+Col BL  | OUR PRICE              | R4: 219.9           | R5: 469.9           | Totals(R6): 344.9
+Col BM  | ML LINK 1              | R4: None            | R5: None            | Totals(R6): None
+Col BN  | ML LINK 2              | R4: None            | R5: None            | Totals(R6): None
+Col BO  | ML LINK 3              | R4: None            | R5: None            | Totals(R6): None
+Col BP  | ML PRICE (COMP.)       | R4: None            | R5: None            | Totals(R6): None
+Col BQ  | UNIT COST IMPORT       | R4: 213.02256949961415 | R5: 294.40676814583423 | Totals(R6): None
+Col BR  | DIFAL VENDA            | R4: 42.00000000000001 | R5: 84.00000000000001 | Totals(R6): None
+Col BS  | ICMS VENDA             | R4: 3               | R5: 6               | Totals(R6): None
+Col BT  | PIS/COFINS VENDA       | R4: 23.5875         | R5: 47.175          | Totals(R6): None
+Col BU  | C.SHOPEE               | R4: 42.00000000000001 | R5: 84.00000000000001 | Totals(R6): None
+Col BV  | CUPOM SHOPEE           | R4: None            | R5: None            | Totals(R6): None
+Col BW  | OUTROS                 | R4: 26              | R5: 26              | Totals(R6): None
+Col BX  | UNIT COST FINAL        | R4: 349.61006949961416 | R5: 541.5817681458343 | Totals(R6): None
+Col BY  | MARKUP                 | R4: 0.8580988540443945 | R5: 1.107865949871553 | Totals(R6): 1.7562875685917534
+Col BZ  | MC                     | R4: -49.610069499614156 | R5: 58.4182318541657 | Totals(R6): None
+Col CA  | % MC                   | R4: -0.16536689833204718 | R5: 0.09736371975694283 | Totals(R6): 0.009786847060612813
+Col CB  | ICMS ACRE              | R4: 3.001476136618755 | R5: 3.5919333088295686 | Totals(R6): None
+Col CC  | PIS/COFINS ACRE        | R4: 7.6977968354430395 | R5: 9.613478164556964 | Totals(R6): None
+Col CD  | PIS/COFINS Venda Shopee | R4: 3.8850000000000007 | R5: 7.770000000000001 | Totals(R6): None
+Col CE  | Frete Interno          | R4: 1.665           | R5: 3.33            | Totals(R6): None
+Col CF  | IPI ACRE               | R4: 6.029831665822787 | R5: 7.530421534177216 | Totals(R6): None
+Col CG  | MC NETO                | R4: -27.33096486172958 | R5: 90.25406486172945 | Totals(R6): None
+Col CH  | % MC NETO              | R4: -0.09110321620576527 | R5: 0.15042344143621575 | Totals(R6): 0.06991455555555541
+Col CI  | DIFAL                  | R4: 42.00000000000001 | R5: 84.00000000000001 | Totals(R6): None
+Col CJ  | MC Sem Difal           | R4: 14.669035138270427 | R5: 174.25406486172946 | Totals(R6): None
+Col CK  | MC % sem Difal         | R4: 0.04889678379423476 | R5: 0.2904234414362158 | Totals(R6): None
+Col CL  | % ENTER INVOICE CBM    | R4: 0.3708111658255256 | R5: 0.6291888341744745 | Totals(R6): None
+Col CM  | UNIT COST IMPORT CBM   | R4: 0               | R5: 0               | Totals(R6): None
+Col CN  | RECUP IMPOSTOS CBM     | R4: 15.071420938285794 | R5: 22.482496857744326 | Totals(R6): None
+Col CO  | MC % CBM COM DIFAL     | R4: -0.03803448740175354 | R5: 0.12388907703421007 | Totals(R6): None
+Col CP  | MC % CBM SEM DIFAL     | R4: 0.10196551259824647 | R5: 0.26388907703421005 | Totals(R6): None
+Col CQ  | MC % SEM PREJUÍZO      | R4: 0.04889678379423476 | R5: 0.2904234414362158 | Totals(R6): None
+Col CR  | None                   | R4: None            | R5: None            | Totals(R6): None
+Col CS  | Item                   | R4: Quantidade de Produtos | R5: Quantidade de Cartons | Totals(R6): Custo FOB
+Col CT  | Valor                  | R4: 1200            | R5: 1200            | Totals(R6): 33900
+Col CU  | None                   | R4: None            | R5: None            | Totals(R6): None
+Col CV  | None                   | R4: None            | R5: None            | Totals(R6): None
+Col CW  | None                   | R4: None            | R5: None            | Totals(R6): None
+Col CX  | None                   | R4: 1               | R5: 0               | Totals(R6): 0

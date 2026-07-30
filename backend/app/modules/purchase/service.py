@@ -192,14 +192,85 @@ def calculate_definitive_total(costs: OperationDefinitiveCost) -> float:
         taxes_total + products_total + costs.frete_gnh_value
     )
 
+async def recalculate_operation(db: AsyncSession, operation_id: int) -> Optional[ImportOperation]:
+    res_op = await db.execute(
+        select(ImportOperation).where(ImportOperation.id == operation_id)
+        .options(
+            selectinload(ImportOperation.items).selectinload(PurchaseItem.variants),
+            selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants)
+        )
+    )
+    op = res_op.scalars().first()
+    if not op: return None
+
+    all_items = []
+    if op.items:
+        all_items.extend(op.items)
+    for c in op.containers:
+        if c.items:
+            all_items.extend(c.items)
+
+    if not all_items:
+        for c in op.containers:
+            c.total_products_value = 0
+            c.total_cif = 0
+            c.total_import_cost = 0
+            c.final_total_cost = 0
+            db.add(c)
+        await db.commit()
+        return op
+
+    configs_res = await db.execute(select(AppConfig))
+    configs = {c.key: c.value for c in configs_res.scalars().all()}
+
+    definitive_total = 0.0
+    if op.calculation_mode == "preco_definitivo":
+        definitive_res = await db.execute(
+            select(OperationDefinitiveCost).where(OperationDefinitiveCost.operation_id == op.id)
+        )
+        definitive_costs = definitive_res.scalars().first()
+        if definitive_costs:
+            definitive_total = calculate_definitive_total(definitive_costs)
+
+    usd_rate = op.exchange_rate if (op.exchange_rate and op.exchange_rate > 0) else 1.0
+
+    from app.modules.purchase.math_logic import calculate_operation_math
+    calculate_operation_math(all_items, op, configs, usd_rate, definitive_total)
+
+    for item in all_items:
+        db.add(item)
+        if getattr(item, 'variants', None):
+            for v in item.variants:
+                db.add(v)
+
+    for c in op.containers:
+        o_items = [i for i in all_items if i.order_id == c.id]
+        c.exchange_rate = usd_rate
+        c.total_products_value = sum(i.total_fob for i in o_items)
+        c.total_freight = sum(i.freight_cost for i in o_items)
+        c.total_insurance = sum(i.insurance_cost for i in o_items)
+        c.total_cif = sum(i.customs_value for i in o_items)
+        c.total_ii = sum(i.ii_value for i in o_items)
+        c.total_ipi = sum(i.ipi_value for i in o_items)
+        c.total_pis = sum(i.pis_value for i in o_items)
+        c.total_cofins = sum(i.cofins_value for i in o_items)
+        c.total_siscomex = sum(i.siscomex_value for i in o_items)
+        c.total_import_cost = sum(i.total_import_cost for i in o_items)
+        c.final_total_cost = sum(i.final_total_cost for i in o_items)
+        c.total_di_taxes = sum(i.di_taxes_value for i in o_items)
+        c.total_handling = sum(i.handling_cost for i in o_items)
+        db.add(c)
+
+    await db.commit()
+    await db.refresh(op)
+    return op
+
+
 async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[PurchaseOrder]:
     """
     Core Logic: Recalculate all totals, allocated costs, and taxes.
     Ensures operation-wide distribution across all containers.
     """
-    import math
-
-    # 1. Fetch the Target Order
     res = await db.execute(
         select(PurchaseOrder).where(PurchaseOrder.id == order_id)
         .options(selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants))
@@ -207,23 +278,13 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
     order = res.scalars().first()
     if not order: return None
 
-    # 2. Identify all Orders in the Operation
-    op_id = order.operation_id
-    all_orders = [order]
-    if op_id:
-        res_ops = await db.execute(
-            select(PurchaseOrder).where(PurchaseOrder.operation_id == op_id, PurchaseOrder.id != order_id)
-            .options(selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants))
-        )
-        all_orders.extend(res_ops.scalars().all())
+    if order.operation_id:
+        await recalculate_operation(db, order.operation_id)
+        res = await db.execute(select(PurchaseOrder).where(PurchaseOrder.id == order_id))
+        return res.scalars().first()
 
-    # 3. Collect all items across all orders
-    all_items = []
-    for o in all_orders:
-        all_items.extend(o.items)
-
+    all_items = list(order.items or [])
     if not all_items:
-        # Reset current order if empty
         order.total_products_value = 0
         order.total_cif = 0
         order.total_import_cost = 0
@@ -232,56 +293,30 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
         await db.commit()
         return order
 
-    # =========================================================================
-    # 0. FETCH CONFIGURATIONS & OPERATION
-    # =========================================================================
     configs_res = await db.execute(select(AppConfig))
     configs = {c.key: c.value for c in configs_res.scalars().all()}
-    
-    op = None
-    if op_id:
-        op_res = await db.execute(select(ImportOperation).where(ImportOperation.id == op_id))
-        op = op_res.scalars().first()
+    usd_rate = order.exchange_rate or 1.0
 
-    definitive_total = 0.0
-    if op and op.calculation_mode == "preco_definitivo":
-        definitive_res = await db.execute(
-            select(OperationDefinitiveCost).where(OperationDefinitiveCost.operation_id == op.id)
-        )
-        definitive_costs = definitive_res.scalars().first()
-        if definitive_costs:
-            definitive_total = calculate_definitive_total(definitive_costs)
-
-    usd_rate = order.exchange_rate or 1.0 
-    if op and op.exchange_rate > 0:
-        usd_rate = op.exchange_rate
     from app.modules.purchase.math_logic import calculate_operation_math
-    calculate_operation_math(all_items, op, configs, usd_rate, definitive_total)
-    
+    calculate_operation_math(all_items, None, configs, usd_rate, 0.0)
+
     for item in all_items:
         db.add(item)
-        if getattr(item, 'variants', None):
-            for v in item.variants:
-                db.add(v)
 
-    # 4. Update all orders affected
-    for o in all_orders:
-        o_items = [i for i in all_items if i.order_id == o.id]
-        o.exchange_rate = usd_rate
-        o.total_products_value = sum(i.total_fob for i in o_items)
-        o.total_freight = sum(i.freight_cost for i in o_items)
-        o.total_insurance = sum(i.insurance_cost for i in o_items)
-        o.total_cif = sum(i.customs_value for i in o_items)
-        o.total_ii = sum(i.ii_value for i in o_items)
-        o.total_ipi = sum(i.ipi_value for i in o_items)
-        o.total_pis = sum(i.pis_value for i in o_items)
-        o.total_cofins = sum(i.cofins_value for i in o_items)
-        o.total_siscomex = sum(i.siscomex_value for i in o_items)
-        o.total_import_cost = sum(i.total_import_cost for i in o_items)
-        o.final_total_cost = sum(i.final_total_cost for i in o_items)
-        o.total_di_taxes = sum(i.di_taxes_value for i in o_items)
-        o.total_handling = sum(i.handling_cost for i in o_items)
-        db.add(o)
+    order.total_products_value = sum(i.total_fob for i in all_items)
+    order.total_freight = sum(i.freight_cost for i in all_items)
+    order.total_insurance = sum(i.insurance_cost for i in all_items)
+    order.total_cif = sum(i.customs_value for i in all_items)
+    order.total_ii = sum(i.ii_value for i in all_items)
+    order.total_ipi = sum(i.ipi_value for i in all_items)
+    order.total_pis = sum(i.pis_value for i in all_items)
+    order.total_cofins = sum(i.cofins_value for i in all_items)
+    order.total_siscomex = sum(i.siscomex_value for i in all_items)
+    order.total_import_cost = sum(i.total_import_cost for i in all_items)
+    order.final_total_cost = sum(i.final_total_cost for i in all_items)
+    order.total_di_taxes = sum(i.di_taxes_value for i in all_items)
+    order.total_handling = sum(i.handling_cost for i in all_items)
+    db.add(order)
 
     await db.commit()
     await db.refresh(order)
@@ -331,20 +366,30 @@ async def create_purchase_item(db: AsyncSession, item_data: PurchaseItemCreate, 
         await db.commit()
         await db.refresh(item)
     
-    if item.order_id:
+    if item.operation_id:
+        await recalculate_operation(db, item.operation_id)
+        await db.refresh(item)
+    elif item.order_id:
         await recalculate_order(db, item.order_id)
         await db.refresh(item)
         
     return item
 
 
-async def update_purchase_item(db: AsyncSession, order_id: int, item_id: int, item_data: PurchaseItemUpdate) -> Optional[PurchaseItem]:
+async def update_purchase_item(db: AsyncSession, item_id: int, item_data: PurchaseItemUpdate, order_id: Optional[int] = None, operation_id: Optional[int] = None) -> Optional[PurchaseItem]:
     from sqlalchemy import select, delete
     from app.modules.purchase.models import PurchaseItemVariant
     
+    # Construindo o filtro de forma dinâmica
+    filters = [PurchaseItem.id == item_id]
+    if order_id is not None:
+        filters.append(PurchaseItem.order_id == order_id)
+    if operation_id is not None:
+        filters.append(PurchaseItem.operation_id == operation_id)
+        
     # Reload with variants to ensure they are accessible
     result = await db.execute(
-        select(PurchaseItem).where(PurchaseItem.id == item_id, PurchaseItem.order_id == order_id)
+        select(PurchaseItem).where(*filters)
         .options(selectinload(PurchaseItem.variants))
     )
     item = result.scalar_one_or_none()
@@ -395,29 +440,46 @@ async def update_purchase_item(db: AsyncSession, order_id: int, item_id: int, it
             
     db.add(item)
     await db.commit()
-    await recalculate_order(db, order_id)
+    if item.operation_id or operation_id:
+        await recalculate_operation(db, item.operation_id or operation_id)
+    elif item.order_id or order_id:
+        await recalculate_order(db, item.order_id or order_id)
     
     # Reload item with variants to prevent MissingGreenlet on Pydantic serialization
     stmt = select(PurchaseItem).where(PurchaseItem.id == item.id).options(selectinload(PurchaseItem.variants))
     res = await db.execute(stmt)
     return res.scalars().first()
 
-async def delete_purchase_item(db: AsyncSession, order_id: int, item_id: int, keep_in_catalog: bool = False) -> bool:
-    from sqlalchemy import select
-    result = await db.execute(
-        select(PurchaseItem).where(PurchaseItem.id == item_id, PurchaseItem.order_id == order_id)
-    )
+async def delete_purchase_item(db: AsyncSession, item_id: int, order_id: Optional[int] = None, operation_id: Optional[int] = None, keep_in_catalog: bool = False) -> bool:
+    from sqlalchemy import select, delete
+    
+    filters = [PurchaseItem.id == item_id]
+    if order_id is not None:
+        filters.append(PurchaseItem.order_id == order_id)
+    if operation_id is not None:
+        filters.append(PurchaseItem.operation_id == operation_id)
+        
+    result = await db.execute(select(PurchaseItem).where(*filters))
     item = result.scalar_one_or_none()
     if not item: return False
     
+    target_op_id = item.operation_id or operation_id
+    target_order_id = item.order_id or order_id
+    
     if keep_in_catalog:
         item.order_id = None
+        item.operation_id = None
         db.add(item)
     else:
+        from app.modules.purchase.models import PurchaseItemVariant
+        await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id == item_id))
         await db.delete(item)
         
     await db.commit()
-    await recalculate_order(db, order_id)
+    if target_op_id:
+        await recalculate_operation(db, target_op_id)
+    elif target_order_id:
+        await recalculate_order(db, target_order_id)
     return True
 
 # =============================================================================

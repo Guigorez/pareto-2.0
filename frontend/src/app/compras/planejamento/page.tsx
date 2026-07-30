@@ -2,7 +2,7 @@
 
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { RefreshCw } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { OperationOverview } from '@/components/modules/purchases/OperationOverview';
 import OperationDetail from '@/components/modules/purchases/OperationDetail';
 import ContainerLoadPlanning from '@/components/modules/purchases/ContainerLoadPlanning';
@@ -50,7 +50,10 @@ export default function PlanningPage() {
             <Suspense
                 fallback={
                     <div className="flex items-center justify-center min-h-[400px]">
-                        <RefreshCw className="w-6 h-6 animate-spin text-blue-500" />
+                        <div className="flex flex-col items-center gap-3">
+                            <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+                            <span className="text-sm font-semibold text-white/90 drop-shadow-md">Loading...</span>
+                        </div>
                     </div>
                 }
             >

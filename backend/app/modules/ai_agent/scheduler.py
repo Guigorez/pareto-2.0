@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from app.db.database import SessionLocal
 from app.modules.ai_agent.context_builder import AdsContextBuilder
 from app.modules.ai_agent.openrouter_client import OpenRouterClient
-from app.modules.ai_agent.telegram_service import TelegramService
+from app.modules.ai_agent.whatsapp_service import WhatsAppService
 
 logger = logging.getLogger(__name__)
 
@@ -26,17 +26,17 @@ async def run_daily_analysis():
         llm_client = OpenRouterClient()
         analysis = await llm_client.generate_analysis(context_json)
         
-        logger.info("[Guilhermina Megatron] Análise gerada. Enviando relatório via Telegram...")
-        telegram_client = TelegramService()
+        logger.info("[Guilhermina Megatron] Análise gerada. Enviando relatório via WhatsApp...")
+        whatsapp_client = WhatsAppService()
         
         # Formatando a mensagem final
         final_message = f"🤖 *Guilhermina Megatron* - Relatório Executivo ADS\n📅 Referência: {target_date.strftime('%d/%m/%Y')}\n\n{analysis}"
         
-        success = await telegram_client.send_message(final_message)
+        success = await whatsapp_client.send_message(final_message)
         if success:
-            logger.info("[Guilhermina Megatron] Relatório entregue com sucesso!")
+            logger.info("[Guilhermina Megatron] Relatório entregue no WhatsApp com sucesso!")
         else:
-            logger.error("[Guilhermina Megatron] Falha ao enviar o relatório.")
+            logger.error("[Guilhermina Megatron] Falha ao enviar o relatório para o WhatsApp.")
             
     except Exception as e:
         logger.error(f"[Guilhermina Megatron] Erro fatal durante a rotina de análise: {str(e)}")

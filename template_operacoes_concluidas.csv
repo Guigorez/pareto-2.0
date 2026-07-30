@@ -1,4 +1,0 @@
-nome_operacao,data_entregue,tipo_container,taxa_dolar,produto_sku,produto_nome,produto_quantidade,produto_preco_unitario_usd,imposto_ii,imposto_ipi,imposto_pis,imposto_cofins,imposto_icms,taxa_siscomex,taxa_afrmm,armazenagem_clif,transporte_dtc,honorarios_despacho,taxa_emissao_li,frete_internacional_gnh,transporte_nacional
-Operacao Exemplo 1,2026-06-15,40_hc,5.20,SKU-001,Cadeira Gamer,100,25.50,500.00,100.00,50.00,200.00,800.00,214.50,150.00,1200.00,300.00,850.00,100.00,3500.00,1500.00
-Operacao Exemplo 1,2026-06-15,40_hc,5.20,SKU-002,Mesa de Escritorio,50,45.00,,,,,,,,,,,,
-Operacao Exemplo 2,2026-06-20,20_dry,5.15,SKU-003,Monitor 24,200,60.00,1200.00,250.00,120.00,450.00,1500.00,214.50,300.00,800.00,150.00,850.00,100.00,2200.00,1200.00

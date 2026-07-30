@@ -19,7 +19,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { PurchaseItemCreate, PurchaseItemVariantCreate, createItem, fetchNcms, NcmTax, PurchaseOrder, createOrder, PurchaseItem, fetchProductCatalog } from "@/api/purchase";
+import { PurchaseItemCreate, PurchaseItemVariantCreate, createItem, createOperationItem, fetchNcms, NcmTax, PurchaseOrder, createOrder, PurchaseItem, fetchProductCatalog } from "@/api/purchase";
 import { getMoldFactories, MoldFactory } from "@/api/factory";
 import {
     Select,
@@ -37,6 +37,9 @@ interface AddProductDialogProps {
     container: PurchaseOrder;
     allContainers?: PurchaseOrder[];
     onSuccess: () => void;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    trigger?: React.ReactNode;
 }
 
 interface DistributionSlot {
@@ -46,11 +49,14 @@ interface DistributionSlot {
     isNew: boolean;
 }
 
-export function AddProductDialog({ container, allContainers = [], onSuccess }: AddProductDialogProps) {
+export function AddProductDialog({ container, allContainers = [], onSuccess, open: externalOpen, onOpenChange: externalOnOpenChange, trigger }: AddProductDialogProps) {
     const orderId = container.id;
     const purchaseConfigs = usePurchaseConfigs();
 
-    const [open, setOpen] = useState(false);
+    const [internalOpen, setInternalOpen] = useState(false);
+    const open = externalOpen !== undefined ? externalOpen : internalOpen;
+    const setOpen = externalOnOpenChange || setInternalOpen;
+    
     const [loading, setLoading] = useState(false);
     const [ncms, setNcms] = useState<NcmTax[]>([]);
     const [moldFactories, setMoldFactories] = useState<MoldFactory[]>([]);
@@ -62,7 +68,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
     const [overflowLoading, setOverflowLoading] = useState(false);
     const [distributionPlan, setDistributionPlan] = useState<DistributionSlot[]>([]);
 
-    const targetContainer = container.id === -1 && allContainers.length > 0 ? allContainers[0] : container;
+    const targetContainer = container;
 
     const [formData, setFormData] = useState<Partial<PurchaseItemCreate>>({
         product_name: "",
@@ -258,7 +264,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
 
         const additionalCbm = (formData.quantity || 0) * cbmPerUnit;
 
-        if (currentCbm + additionalCbm > maxCapacity) {
+        if (container.id !== -1 && currentCbm + additionalCbm > maxCapacity) {
             setDistributionPlan(buildDistributionPlan());
             setShowOverflow(true);
             return;
@@ -297,10 +303,11 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
             variants[1].quantity = quantity - variants[0].quantity; // remainder goes to 220V
         }
 
-        await createItem(targetContainerId, {
+        const payload = {
             ...formData,
             quantity: isDual ? (variants![0].quantity + variants![1].quantity) : quantity,
-            order_id: targetContainerId,
+            order_id: container.id === -1 ? undefined : targetContainerId,
+            operation_id: container.id === -1 ? (container as any).operation_id : undefined,
             unit_fob: parseFloat(formData.unit_fob as any) || 0,
             unit_exw: parseFloat(formData.unit_fob as any) || 0,
             sale_price: parseFloat(formData.sale_price as any) || 0,
@@ -313,7 +320,13 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
             voltage_mode: formData.voltage_mode || "single",
             voltage: formData.voltage_mode === "single" ? formData.voltage : undefined,
             variants,
-        } as PurchaseItemCreate);
+        } as PurchaseItemCreate;
+
+        if (container.id === -1 && (container as any).operation_id) {
+            await createOperationItem((container as any).operation_id, payload);
+        } else {
+            await createItem(targetContainerId, payload);
+        }
     };
 
     const resetForm = () => {
@@ -411,447 +424,316 @@ export function AddProductDialog({ container, allContainers = [], onSuccess }: A
         }
     };
 
+    const calcTotalFob = () => {
+        if (formData.voltage_mode === "dual") {
+            return (variant127.quantity || 0) * (variant127.fob_unit_price || 0) + 
+                   (variant220.quantity || 0) * (variant220.fob_unit_price || 0);
+        }
+        return (formData.quantity || 0) * (formData.unit_fob || 0);
+    };
+
+    const calcTotalCbm = () => {
+        const q = formData.voltage_mode === "dual" 
+            ? (variant127.quantity || 0) + (variant220.quantity || 0)
+            : (formData.quantity || 0);
+        return q * calcCbmPerUnit();
+    };
+    
+    const calcTotalUnits = () => {
+        if (formData.voltage_mode === "dual") {
+            return (variant127.quantity || 0) + (variant220.quantity || 0);
+        }
+        return formData.quantity || 0;
+    };
+
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                <Button>Adicionar Produto</Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>Adicionar Produto ao Contêiner</DialogTitle>
-                </DialogHeader>
-                <form onSubmit={handleInitialSubmit} className="grid gap-6 py-4">
-                    {/* Linha 1: Nome, Código e Foto */}
-                    <div className="grid grid-cols-5 gap-4">
-                        <div className="grid gap-2 relative col-span-2">
-                            <Label htmlFor="name" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Produto (Busca ou Novo)</Label>
-                            <div className="relative">
-                                <Input
-                                    id="name"
-                                    value={formData.product_name}
-                                    onChange={(e) => {
-                                        setFormData({ ...formData, product_name: e.target.value });
-                                        setShowCatalog(true);
-                                    }}
-                                    onFocus={() => setShowCatalog(true)}
-                                    placeholder="Nome do produto"
-                                    required
-                                    className="pr-10"
-                                    autoComplete="off"
-                                />
-                                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                                    <Search className="w-4 h-4" />
+            {trigger ? (
+                <DialogTrigger asChild>
+                    {trigger}
+                </DialogTrigger>
+            ) : externalOpen === undefined ? (
+                <DialogTrigger asChild>
+                    <Button>Adicionar Produto</Button>
+                </DialogTrigger>
+            ) : null}
+            <DialogContent className="sm:max-w-7xl h-[95vh] flex flex-col p-0 overflow-hidden bg-white">
+                <div className="flex-1 overflow-y-auto px-6 py-6 lg:px-8">
+                    <div className="mb-4 border-b border-gray-200 pb-4">
+                        <DialogTitle className="text-3xl font-semibold">Adicionar Produto ao Contêiner</DialogTitle>
+                    </div>
+
+                    <form onSubmit={handleInitialSubmit} className="lg:grid lg:grid-cols-12 lg:gap-x-12 xl:gap-x-16 items-start">
+                        {/* Left Column - Form */}
+                        <div className="lg:col-span-7">
+                            {/* Contact Information (Product & Voltage) */}
+                            <section className="mb-10">
+                                <h2 className="text-lg font-semibold mb-4">Informações Básicas</h2>
+                                <div className="space-y-4">
+                                    <div className="grid gap-2 relative">
+                                        <Label htmlFor="name" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Produto (Busca ou Novo)</Label>
+                                        <div className="relative">
+                                            <Input id="name" value={formData.product_name} onChange={(e) => { setFormData({ ...formData, product_name: e.target.value }); setShowCatalog(true); }} onFocus={() => setShowCatalog(true)} placeholder="Nome do produto" required className="pr-10" autoComplete="off" />
+                                            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                                                <Search className="w-4 h-4" />
+                                            </div>
+                                            {showCatalog && filteredCatalog.length > 0 && (
+                                                <>
+                                                    <div className="fixed inset-0 z-[55]" onClick={() => setShowCatalog(false)} />
+                                                    <div className="absolute top-full left-0 right-0 z-[60] mt-1 bg-white border border-slate-200 shadow-xl rounded-md max-h-[250px] overflow-y-auto animate-in fade-in zoom-in-95 duration-100">
+                                                        <div className="p-2 border-b bg-slate-50 text-[10px] font-bold uppercase text-slate-400">Produtos Registrados</div>
+                                                        {filteredCatalog.map(item => (
+                                                            <div key={item.id} className="p-3 hover:bg-slate-50 cursor-pointer text-sm border-b last:border-0 flex items-center justify-between group" onClick={() => handleSelectProduct(item)}>
+                                                                <div className="flex flex-col">
+                                                                    <span className="font-medium text-slate-900">{item.product_name}</span>
+                                                                    <span className="text-[10px] text-slate-500">{item.ncm_code} • {item.supplier}</span>
+                                                                </div>
+                                                                <Check className="w-4 h-4 text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="mt-2">
+                                        <Label htmlFor="description" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Descrição</Label>
+                                        <Input id="description" value={formData.description || ""} onChange={(e) => setFormData({ ...formData, description: e.target.value })} placeholder="Descrição detalhada" />
+                                    </div>
+
+                                    <div className="mt-4">
+                                        <Label className="block text-sm font-medium text-gray-700 mb-2">Voltagem</Label>
+                                        <div className="flex space-x-6">
+                                            <div className="flex items-center">
+                                                <input id="voltage-unica" name="voltage" type="radio" className="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500" checked={formData.voltage_mode === "single"} onChange={() => setFormData({ ...formData, voltage_mode: "single", voltage: formData.voltage })} />
+                                                <label htmlFor="voltage-unica" className="ml-2 block text-sm text-gray-600 cursor-pointer select-none">Voltagem Única</label>
+                                            </div>
+                                            <div className="flex items-center">
+                                                <input id="voltage-dupla" name="voltage" type="radio" className="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500" checked={formData.voltage_mode === "dual"} onChange={() => setFormData({ ...formData, voltage_mode: "dual", voltage: undefined })} />
+                                                <label htmlFor="voltage-dupla" className="ml-2 block text-sm text-gray-600 cursor-pointer select-none">Voltagem Dupla (127V + 220V)</label>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="mt-6 pt-6 border-t border-gray-200 space-y-6">
+                                            {formData.voltage_mode === "dual" ? (
+                                                <>
+                                                    {/* 127v Row */}
+                                                    <div>
+                                                        <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-12 sm:gap-x-4 items-end">
+                                                            <div className="sm:col-span-2"><h3 className="text-lg font-semibold text-gray-900 mb-2">127V</h3></div>
+                                                            <div className="sm:col-span-2"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">FOB (US$)</Label><OperationInput label="" value={variant127.fob_unit_price || 0} onChange={(v) => setVariant127({ ...variant127, fob_unit_price: v })} /></div>
+                                                            <div className="sm:col-span-2"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Venda (R$)</Label><OperationInput label="" value={variant127.selling_price || 0} onChange={(v) => setVariant127({ ...variant127, selling_price: v })} /></div>
+                                                            <div className="sm:col-span-2"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Quantidade</Label><Input type="number" value={variant127.quantity === 0 ? "" : variant127.quantity} placeholder="0" onChange={(e) => { const q = Number(e.target.value); setVariant127({ ...variant127, quantity: q }); setFormData({ ...formData, quantity: q + (variant220.quantity || 0) }); }} /></div>
+                                                            <div className="sm:col-span-4"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">SKU</Label><Input type="text" value={variant127.sku || ""} onChange={(e) => setVariant127({ ...variant127, sku: e.target.value })} placeholder="SKU-127V" /></div>
+                                                        </div>
+                                                    </div>
+                                                    {/* 220v Row */}
+                                                    <div>
+                                                        <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-12 sm:gap-x-4 items-end">
+                                                            <div className="sm:col-span-2"><h3 className="text-lg font-semibold text-gray-900 mb-2">220V</h3></div>
+                                                            <div className="sm:col-span-2"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">FOB (US$)</Label><OperationInput label="" value={variant220.fob_unit_price || 0} onChange={(v) => setVariant220({ ...variant220, fob_unit_price: v })} /></div>
+                                                            <div className="sm:col-span-2"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Venda (R$)</Label><OperationInput label="" value={variant220.selling_price || 0} onChange={(v) => setVariant220({ ...variant220, selling_price: v })} /></div>
+                                                            <div className="sm:col-span-2"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Quantidade</Label><Input type="number" value={variant220.quantity === 0 ? "" : variant220.quantity} placeholder="0" onChange={(e) => { const q = Number(e.target.value); setVariant220({ ...variant220, quantity: q }); setFormData({ ...formData, quantity: (variant127.quantity || 0) + q }); }} /></div>
+                                                            <div className="sm:col-span-4"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">SKU</Label><Input type="text" value={variant220.sku || ""} onChange={(e) => setVariant220({ ...variant220, sku: e.target.value })} placeholder="SKU-220V" /></div>
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-12 sm:gap-x-4 items-end">
+                                                    <div className="sm:col-span-3">
+                                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Opção</Label>
+                                                        <Select value={formData.voltage || ""} onValueChange={(v) => setFormData({ ...formData, voltage: v })}>
+                                                            <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                                                            <SelectContent usePortal={false}>
+                                                                <SelectItem value="127V">127V</SelectItem>
+                                                                <SelectItem value="220V">220V</SelectItem>
+                                                                <SelectItem value="BIVOLT">BIVOLT</SelectItem>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                    <div className="sm:col-span-2"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">FOB (US$)</Label><OperationInput label="" value={formData.unit_fob || 0} onChange={(v) => setFormData({ ...formData, unit_fob: v })} /></div>
+                                                    <div className="sm:col-span-2"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Venda (R$)</Label><OperationInput label="" value={formData.sale_price || 0} onChange={(v) => setFormData({ ...formData, sale_price: v })} /></div>
+                                                    <div className="sm:col-span-2"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Quantidade</Label><Input type="number" value={formData.quantity === 0 ? "" : formData.quantity} placeholder="0" onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })} /></div>
+                                                    <div className="sm:col-span-3"><Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">SKU</Label><Input type="text" value={formData.product_sku || ""} onChange={(e) => setFormData({ ...formData, product_sku: e.target.value })} placeholder="SKU" /></div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            {/* Shipping Information */}
+                            <section className="mb-10">
+                                <h2 className="text-lg font-semibold mb-4">Dados de Envio</h2>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 sm:gap-x-4 gap-y-4">
+                                    <div><Label htmlFor="ctn_l" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">CTN Length (cm)</Label><Input id="ctn_l" type="number" value={formData.carton_length === 0 ? "" : formData.carton_length} placeholder="0" onChange={(e) => setFormData({ ...formData, carton_length: Number(e.target.value) })} /></div>
+                                    <div><Label htmlFor="ctn_w" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">CTN Width (cm)</Label><Input id="ctn_w" type="number" value={formData.carton_width === 0 ? "" : formData.carton_width} placeholder="0" onChange={(e) => setFormData({ ...formData, carton_width: Number(e.target.value) })} /></div>
+                                    <div><Label htmlFor="ctn_h" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">CTN Height (cm)</Label><Input id="ctn_h" type="number" value={formData.carton_height === 0 ? "" : formData.carton_height} placeholder="0" onChange={(e) => setFormData({ ...formData, carton_height: Number(e.target.value) })} /></div>
+                                    <div><Label htmlFor="ctn_nw" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">CTN Net Weight (kg)</Label><Input id="ctn_nw" type="number" value={formData.carton_net_weight === 0 ? "" : formData.carton_net_weight} placeholder="0" onChange={(e) => setFormData({ ...formData, carton_net_weight: Number(e.target.value) })} /></div>
+                                    <div><Label htmlFor="ctn_gw" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">CTN Gross Weight (kg)</Label><Input id="ctn_gw" type="number" value={formData.carton_gross_weight === 0 ? "" : formData.carton_gross_weight} placeholder="0" onChange={(e) => setFormData({ ...formData, carton_gross_weight: Number(e.target.value) })} /></div>
+                                    <div><Label htmlFor="qtt_ctn" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Qtd por Cartoon</Label><Input id="qtt_ctn" type="number" value={formData.quantity_per_carton === 0 ? "" : formData.quantity_per_carton} placeholder="0" onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })} /></div>
+                                </div>
+                            </section>
+
+                            {/* Technical Information */}
+                            <section className="mb-10">
+                                <h2 className="text-lg font-semibold mb-4">Dados Técnicos</h2>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 sm:gap-x-4 gap-y-4">
+                                    <div>
+                                        <Label htmlFor="ncm" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">NCM</Label>
+                                        <Select value={formData.ncm_code} onValueChange={(v) => setFormData({ ...formData, ncm_code: v })} required>
+                                            <SelectTrigger id="ncm" className="w-full text-left"><SelectValue placeholder="Escolha..." /></SelectTrigger>
+                                            <SelectContent usePortal={false}>
+                                                {ncms.length > 0 ? (ncms.map((ncm) => (<SelectItem key={ncm.id} value={ncm.ncm_code}>{ncm.ncm_code} {ncm.description ? `- ${ncm.description.substring(0, 30)}...` : ""}</SelectItem>))) : (<div className="p-2 text-xs text-muted-foreground">Nenhum NCM cadastrado</div>)}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div><Label htmlFor="code" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Código da Fábrica</Label><Input id="code" value={formData.product_code || ""} onChange={(e) => setFormData({ ...formData, product_code: e.target.value })} placeholder="Cód." /></div>
+                                    <div><Label htmlFor="supplier" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fabricante</Label><Input id="supplier" value={formData.supplier || ""} onChange={(e) => setFormData({ ...formData, supplier: e.target.value })} placeholder="Nome do fornecedor" /></div>
+                                    <div className="sm:col-span-3"><Label htmlFor="photo" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">URL da Foto</Label><Input id="photo" value={formData.photo_url || ""} onChange={(e) => setFormData({ ...formData, photo_url: e.target.value })} placeholder="https://..." /></div>
+                                </div>
+                            </section>
+                        </div>
+
+                        {/* Right Column - Order Summary */}
+                        <div className="mt-10 lg:mt-0 lg:col-span-5 sticky top-0 pb-10">
+                            <div className="border border-gray-200 rounded-lg p-6 bg-white shadow-sm">
+                                <div className="mb-6">
+                                    <h2 className="text-lg font-semibold text-gray-900">Resumo da Compra</h2>
                                 </div>
                                 
-                                {showCatalog && filteredCatalog.length > 0 && (
-                                    <>
-                                        <div 
-                                            className="fixed inset-0 z-[55]" 
-                                            onClick={() => setShowCatalog(false)} 
-                                        />
-                                        <div className="absolute top-full left-0 right-0 z-[60] mt-1 bg-white border border-slate-200 shadow-xl rounded-md max-h-[250px] overflow-y-auto animate-in fade-in zoom-in-95 duration-100">
-                                            <div className="p-2 border-b bg-slate-50 text-[10px] font-bold uppercase text-slate-400">Produtos Registrados</div>
-                                            {filteredCatalog.map(item => (
-                                                <div 
-                                                    key={item.id} 
-                                                    className="p-3 hover:bg-slate-50 cursor-pointer text-sm border-b last:border-0 flex items-center justify-between group"
-                                                    onClick={() => handleSelectProduct(item)}
-                                                >
-                                                    <div className="flex flex-col">
-                                                        <span className="font-medium text-slate-900">{item.product_name}</span>
-                                                        <span className="text-[10px] text-slate-500">{item.ncm_code} • {item.supplier}</span>
+                                <ul className="divide-y divide-gray-200 mb-6" role="list">
+                                    {formData.voltage_mode === "single" ? (
+                                        <li className="flex py-6">
+                                            <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-md border border-gray-200 bg-gray-50 flex items-center justify-center">
+                                                {formData.photo_url ? (
+                                                    <img alt={formData.product_name || "Produto"} className="h-full w-full object-cover object-center" src={formData.photo_url} />
+                                                ) : (
+                                                    <Package className="w-8 h-8 text-slate-300" />
+                                                )}
+                                            </div>
+                                            <div className="ml-4 flex flex-1 flex-col">
+                                                <div className="flex justify-between">
+                                                    <div>
+                                                        <h3 className="text-base font-medium text-gray-900">{formData.product_name || "Produto Sem Nome"} {formData.voltage ? `${formData.voltage}` : ""}</h3>
+                                                        <p className="mt-1 text-sm text-gray-500">{formData.product_code || "Sem Código"}</p>
+                                                        <div className="flex text-sm mt-2">
+                                                            <div className="flex items-center">
+                                                                <span className="text-gray-500">Qtd: {formData.quantity || 0}</span>
+                                                            </div>
+                                                        </div>
                                                     </div>
-                                                    <Check className="w-4 h-4 text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                    <div className="text-right">
+                                                        <p className="ml-4 text-sm text-gray-500 font-normal">FOB: $ {(formData.unit_fob || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                        <p className="ml-4 text-sm font-semibold text-green-600">Venda: R$ {(formData.sale_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                        {selectedCatalogItem?.margin_no_difal_percent !== undefined && (
+                                                            <p className="ml-4 text-[11px] font-bold text-slate-500 mt-1">MC s/ Difal: {(selectedCatalogItem.margin_no_difal_percent * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</p>
+                                                        )}
+                                                    </div>
                                                 </div>
-                                            ))}
-                                        </div>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-                        <div className="grid gap-2 col-span-1">
-                            <Label htmlFor="code" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Código</Label>
-                            <Input
-                                id="code"
-                                value={formData.product_code || ""}
-                                onChange={(e) => setFormData({ ...formData, product_code: e.target.value })}
-                                placeholder="Cód."
-                            />
-                        </div>
-                        <div className="grid gap-2 col-span-2">
-                            <Label htmlFor="photo" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Foto (URL)</Label>
-                            <Input
-                                id="photo"
-                                value={formData.photo_url || ""}
-                                onChange={(e) => setFormData({ ...formData, photo_url: e.target.value })}
-                                placeholder="https://..."
-                            />
-                        </div>
-                    </div>
-
-                    {/* Linha 2: NCM e Fabricante */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="ncm" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">NCM</Label>
-                            <Select
-                                value={formData.ncm_code}
-                                onValueChange={(v) => setFormData({ ...formData, ncm_code: v })}
-                                required
-                            >
-                                <SelectTrigger id="ncm" className="w-full text-left">
-                                    <SelectValue placeholder="Escolha..." />
-                                </SelectTrigger>
-                                <SelectContent usePortal={false}>
-                                    {ncms.length > 0 ? (
-                                        ncms.map((ncm) => (
-                                            <SelectItem key={ncm.id} value={ncm.ncm_code}>
-                                                {ncm.ncm_code} {ncm.description ? `- ${ncm.description.substring(0, 30)}...` : ""}
-                                            </SelectItem>
-                                        ))
+                                            </div>
+                                        </li>
                                     ) : (
-                                        <div className="p-2 text-xs text-muted-foreground">Nenhum NCM cadastrado</div>
+                                        <>
+                                            <li className="flex py-6">
+                                                <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-md border border-gray-200 bg-gray-50 flex items-center justify-center">
+                                                    {formData.photo_url ? (
+                                                        <img alt="Produto" className="h-full w-full object-cover object-center" src={formData.photo_url} />
+                                                    ) : (
+                                                        <Package className="w-8 h-8 text-slate-300" />
+                                                    )}
+                                                </div>
+                                                <div className="ml-4 flex flex-1 flex-col">
+                                                    <div className="flex justify-between">
+                                                        <div>
+                                                            <h3 className="text-base font-medium text-gray-900">{formData.product_name || "Produto Sem Nome"} 127v</h3>
+                                                            <p className="mt-1 text-sm text-gray-500">{formData.product_code || "Sem Código"}</p>
+                                                            <div className="flex text-sm mt-2">
+                                                                <div className="flex items-center">
+                                                                    <span className="text-gray-500">Qtd: {variant127.quantity || 0}</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div className="text-right">
+                                                            <p className="ml-4 text-sm text-gray-500 font-normal">FOB: $ {(variant127.fob_unit_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                            <p className="ml-4 text-sm font-semibold text-green-600">Venda: R$ {(variant127.selling_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                            {selectedCatalogItem?.margin_no_difal_percent !== undefined && (
+                                                                <p className="ml-4 text-[11px] font-bold text-slate-500 mt-1">MC s/ Difal: {(selectedCatalogItem.margin_no_difal_percent * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </li>
+                                            <li className="flex py-6">
+                                                <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-md border border-gray-200 bg-gray-50 flex items-center justify-center">
+                                                    {formData.photo_url ? (
+                                                        <img alt="Produto" className="h-full w-full object-cover object-center" src={formData.photo_url} />
+                                                    ) : (
+                                                        <Package className="w-8 h-8 text-slate-300" />
+                                                    )}
+                                                </div>
+                                                <div className="ml-4 flex flex-1 flex-col">
+                                                    <div className="flex justify-between">
+                                                        <div>
+                                                            <h3 className="text-base font-medium text-gray-900">{formData.product_name || "Produto Sem Nome"} 220v</h3>
+                                                            <p className="mt-1 text-sm text-gray-500">{formData.product_code || "Sem Código"}</p>
+                                                            <div className="flex text-sm mt-2">
+                                                                <div className="flex items-center">
+                                                                    <span className="text-gray-500">Qtd: {variant220.quantity || 0}</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div className="text-right">
+                                                            <p className="ml-4 text-sm text-gray-500 font-normal">FOB: $ {(variant220.fob_unit_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                            <p className="ml-4 text-sm font-semibold text-green-600">Venda: R$ {(variant220.selling_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                            {selectedCatalogItem?.margin_no_difal_percent !== undefined && (
+                                                                <p className="ml-4 text-[11px] font-bold text-slate-500 mt-1">MC s/ Difal: {(selectedCatalogItem.margin_no_difal_percent * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </li>
+                                        </>
                                     )}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="supplier" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Fabricante (Exporter)</Label>
-                            <Input
-                                id="supplier"
-                                value={formData.supplier || ""}
-                                onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
-                                placeholder="Nome do fornecedor"
-                            />
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="mold_supplier" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Fabricante do Molde (Opcional)</Label>
-                            <Select
-                                value={formData.mold_supplier || "none"}
-                                onValueChange={(v) => setFormData({ ...formData, mold_supplier: v === "none" ? undefined : v })}
-                            >
-                                <SelectTrigger id="mold_supplier" className="w-full text-left">
-                                    <SelectValue placeholder="Selecione..." />
-                                </SelectTrigger>
-                                <SelectContent usePortal={false}>
-                                    <SelectItem value="none">Nenhum</SelectItem>
-                                    {moldFactories.map(f => (
-                                        <SelectItem key={f.id} value={f.name}>{f.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </div>
+                                </ul>
 
-                    {/* Linha 3: Descrição */}
-                    <div className="grid gap-2">
-                        <Label htmlFor="description" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Descrição</Label>
-                        <Input
-                            id="description"
-                            value={formData.description || ""}
-                            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                            placeholder="Descrição detalhada"
-                        />
-                    </div>
-
-                    {/* Voltage Mode Toggle */}
-                    <div className="border border-slate-200 rounded-lg p-4 space-y-3">
-                        <div className="flex items-center gap-2 mb-2">
-                            <Zap className="w-4 h-4 text-amber-500" />
-                            <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Voltagem</Label>
-                        </div>
-                        <div className="flex gap-2">
-                            {[
-                                { value: "single", label: "Voltagem Única" },
-                                { value: "dual", label: "Dupla (127V + 220V)" },
-                            ].map(opt => (
-                                <button
-                                    key={opt.value}
-                                    type="button"
-                                    onClick={() => {
-                                        setFormData({ ...formData, voltage_mode: opt.value, voltage: opt.value === "dual" ? undefined : formData.voltage });
-                                    }}
-                                    className={`flex-1 px-3 py-2 text-xs font-bold uppercase tracking-wider border rounded transition-all ${
-                                        formData.voltage_mode === opt.value
-                                            ? "bg-slate-900 text-white border-slate-900"
-                                            : "bg-white text-slate-500 border-slate-200 hover:border-slate-400"
-                                    }`}
-                                >
-                                    {opt.label}
-                                </button>
-                            ))}
-                        </div>
-
-                        {/* Single mode: voltage selector */}
-                        {formData.voltage_mode === "single" && (
-                            <div className="grid grid-cols-[2fr_1fr] gap-4 mt-2">
-                                <div className="grid grid-cols-3 gap-2">
-                                    {["127V", "220V", "BIVOLT"].map(v => (
-                                        <button
-                                            key={v}
-                                            type="button"
-                                            onClick={() => {
-                                                let newSku = formData.product_sku;
-                                                if (selectedCatalogItem) {
-                                                    if (v === "127V") newSku = selectedCatalogItem.sku_127v || selectedCatalogItem.product_sku || "";
-                                                    if (v === "220V") newSku = selectedCatalogItem.sku_220v || selectedCatalogItem.product_sku || "";
-                                                    if (v === "BIVOLT") newSku = selectedCatalogItem.sku_bivolt || selectedCatalogItem.product_sku || "";
+                                <div className="mt-4">
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4 border-t border-gray-200 pt-6">Compra Total</h3>
+                                    <dl className="space-y-2 text-sm text-gray-500">
+                                        <div className="flex justify-between">
+                                            <dt>Preço FOB Total</dt>
+                                            <dd className="text-gray-900 font-medium">$ {calcTotalFob().toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <dt>Quantidade Total</dt>
+                                            <dd className="text-gray-900 font-medium">{calcTotalUnits()} un</dd>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <dt>Volume Estimado (CBM)</dt>
+                                            <dd className="text-gray-900 font-medium">{calcTotalCbm().toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³</dd>
+                                        </div>
+                                        <div className="flex justify-between border-t border-gray-200 pt-4 mt-4">
+                                            <dt className="text-base font-semibold text-gray-900">Venda Total Est.</dt>
+                                            <dd className="text-base font-semibold text-gray-900">
+                                                R$ {
+                                                    formData.voltage_mode === "single"
+                                                        ? ((formData.quantity || 0) * (formData.sale_price || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                                        : (((variant127.quantity || 0) * (variant127.selling_price || 0)) + ((variant220.quantity || 0) * (variant220.selling_price || 0))).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                                                 }
-                                                setFormData({ ...formData, voltage: v, product_sku: newSku });
-                                            }}
-                                            className={`px-3 py-[9px] text-xs font-bold uppercase border rounded transition-all ${
-                                                formData.voltage === v
-                                                    ? "bg-amber-50 text-amber-700 border-amber-300"
-                                                    : "bg-white text-slate-400 border-slate-200 hover:border-slate-300"
-                                            }`}
-                                        >
-                                            {v}
-                                        </button>
-                                    ))}
+                                            </dd>
+                                        </div>
+                                    </dl>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <Label htmlFor="sku_single" className="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">SKU</Label>
-                                    <Input
-                                        id="sku_single"
-                                        value={formData.product_sku || ""}
-                                        onChange={(e) => setFormData({ ...formData, product_sku: e.target.value })}
-                                        placeholder="SKU"
-                                        className="font-mono text-sm uppercase h-[38px]"
-                                    />
-                                </div>
-                            </div>
-                        )}
-                    </div>
 
-                    {/* Linha 4: Quantidades e Preços — changes based on voltage_mode */}
-                    {formData.voltage_mode === "dual" ? (
-                        /* DUAL MODE: Separate fields for each voltage */
-                        <div className="border border-amber-200 rounded-lg p-4 space-y-4 bg-amber-50/30">
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1">
-                                <Zap className="w-3 h-3" /> Variantes por Voltagem
-                            </div>
-                            
-                            {/* 127V Row */}
-                            <div className="grid grid-cols-5 gap-3 items-end">
-                                <div className="flex items-center">
-                                    <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded">127V</span>
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quantidade</Label>
-                                    <Input
-                                        type="number" value={variant127.quantity === 0 ? "" : variant127.quantity}
-                                        placeholder="0"
-                                        onChange={(e) => {
-                                            const q = Number(e.target.value);
-                                            setVariant127({ ...variant127, quantity: q });
-                                            setFormData({ ...formData, quantity: q + (variant220.quantity || 0) });
-                                        }}
-                                        onFocus={(e) => e.target.select()}
-                                    />
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">SKU</Label>
-                                    <Input
-                                        type="text" value={variant127.sku || ""}
-                                        onChange={(e) => setVariant127({ ...variant127, sku: e.target.value })}
-                                        placeholder="SKU"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">FOB (US$)</Label>
-                                    <OperationInput label="" value={variant127.fob_unit_price || 0}
-                                        onChange={(v) => setVariant127({ ...variant127, fob_unit_price: v })} />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Venda (R$)</Label>
-                                    <OperationInput label="" value={variant127.selling_price || 0}
-                                        onChange={(v) => setVariant127({ ...variant127, selling_price: v })} />
+                                <div className="mt-6">
+                                    <Button type="submit" disabled={loading} className="w-full bg-slate-900 text-white hover:bg-slate-800 rounded-md h-12 uppercase text-xs font-bold tracking-widest transition-colors">
+                                        {loading ? "Salvando..." : "Salvar Produto"}
+                                    </Button>
                                 </div>
                             </div>
-
-                            {/* 220V Row */}
-                            <div className="grid grid-cols-5 gap-3 items-end">
-                                <div className="flex items-center">
-                                    <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded">220V</span>
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quantidade</Label>
-                                    <Input
-                                        type="number" value={variant220.quantity === 0 ? "" : variant220.quantity}
-                                        placeholder="0"
-                                        onChange={(e) => {
-                                            const q = Number(e.target.value);
-                                            setVariant220({ ...variant220, quantity: q });
-                                            setFormData({ ...formData, quantity: (variant127.quantity || 0) + q });
-                                        }}
-                                        onFocus={(e) => e.target.select()}
-                                    />
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">SKU</Label>
-                                    <Input
-                                        type="text" value={variant220.sku || ""}
-                                        onChange={(e) => setVariant220({ ...variant220, sku: e.target.value })}
-                                        placeholder="SKU"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">FOB (US$)</Label>
-                                    <OperationInput label="" value={variant220.fob_unit_price || 0}
-                                        onChange={(v) => setVariant220({ ...variant220, fob_unit_price: v })} />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Venda (R$)</Label>
-                                    <OperationInput label="" value={variant220.selling_price || 0}
-                                        onChange={(v) => setVariant220({ ...variant220, selling_price: v })} />
-                                </div>
-                            </div>
-
-                            {/* Total summary */}
-                            <div className="flex items-center justify-between pt-2 border-t border-amber-200 text-xs text-slate-600">
-                                <span>Total: <strong>{(variant127.quantity || 0) + (variant220.quantity || 0)}</strong> un.</span>
-                                <span>Qtd/Cartoon: <strong>{formData.quantity_per_carton}</strong></span>
-                            </div>
                         </div>
-                    ) : (
-                        /* SINGLE MODE: Original fields */
-                        <div className="grid grid-cols-3 gap-4">
-                            <div className="grid gap-2">
-                                <Label htmlFor="quantity" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quantidade</Label>
-                                <Input
-                                    id="quantity"
-                                    type="number"
-                                    value={formData.quantity === 0 ? "" : formData.quantity}
-                                    placeholder="0"
-                                    onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
-                                    onFocus={(e) => e.target.select()}
-                                    required
-                                />
-                            </div>
-                            <div className="grid gap-2">
-                                <div className="space-y-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Preço FOB (US$)</Label>
-                                    <OperationInput
-                                        label=""
-                                        value={formData.unit_fob || 0}
-                                        onChange={(v) => setFormData({ ...formData, unit_fob: v })}
-                                    />
-                                </div>
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="qtt_ctn" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Qtd por Cartoon</Label>
-                                <Input
-                                    id="qtt_ctn"
-                                    type="number"
-                                    value={formData.quantity_per_carton === 0 ? "" : formData.quantity_per_carton}
-                                    placeholder="0"
-                                    onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
-                                    onFocus={(e) => e.target.select()}
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Qtd/Cartoon for dual mode (shared dimension) */}
-                    {formData.voltage_mode === "dual" && (
-                        <div className="grid grid-cols-3 gap-4">
-                            <div />
-                            <div />
-                            <div className="grid gap-2">
-                                <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Qtd por Cartoon</Label>
-                                <Input
-                                    type="number"
-                                    value={formData.quantity_per_carton === 0 ? "" : formData.quantity_per_carton}
-                                    placeholder="0"
-                                    onChange={(e) => setFormData({ ...formData, quantity_per_carton: Number(e.target.value) })}
-                                    onFocus={(e) => e.target.select()}
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Linha 5: Dimensões Cartoon (L, W, H) */}
-                    <div className="grid grid-cols-3 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="ctn_l" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Length (cm)</Label>
-                            <Input
-                                id="ctn_l"
-                                type="number"
-                                value={formData.carton_length === 0 ? "" : formData.carton_length}
-                                placeholder="0"
-                                onChange={(e) => setFormData({ ...formData, carton_length: Number(e.target.value) })}
-                                onFocus={(e) => e.target.select()}
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="ctn_w" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Width (cm)</Label>
-                            <Input
-                                id="ctn_w"
-                                type="number"
-                                value={formData.carton_width === 0 ? "" : formData.carton_width}
-                                placeholder="0"
-                                onChange={(e) => setFormData({ ...formData, carton_width: Number(e.target.value) })}
-                                onFocus={(e) => e.target.select()}
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="ctn_h" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Height (cm)</Label>
-                            <Input
-                                id="ctn_h"
-                                type="number"
-                                value={formData.carton_height === 0 ? "" : formData.carton_height}
-                                placeholder="0"
-                                onChange={(e) => setFormData({ ...formData, carton_height: Number(e.target.value) })}
-                                onFocus={(e) => e.target.select()}
-                            />
-                        </div>
-                    </div>
-
-                    {/* Linha 6: Pesos Cartoon (NW, GW) e Venda */}
-                    <div className="grid grid-cols-3 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="ctn_nw" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Net Weight (kg)</Label>
-                            <Input
-                                id="ctn_nw"
-                                type="number"
-                                value={formData.carton_net_weight === 0 ? "" : formData.carton_net_weight}
-                                placeholder="0"
-                                onChange={(e) => setFormData({ ...formData, carton_net_weight: Number(e.target.value) })}
-                                onFocus={(e) => e.target.select()}
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="ctn_gw" className="text-[10px] font-bold uppercase tracking-wider text-slate-500">CTN Gross Weight (kg)</Label>
-                            <Input
-                                id="ctn_gw"
-                                type="number"
-                                value={formData.carton_gross_weight === 0 ? "" : formData.carton_gross_weight}
-                                placeholder="0"
-                                onChange={(e) => setFormData({ ...formData, carton_gross_weight: Number(e.target.value) })}
-                                onFocus={(e) => e.target.select()}
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            {formData.voltage_mode === "single" && (
-                                <div className="space-y-1">
-                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Preço de Venda (R$)</Label>
-                                    <OperationInput
-                                        label=""
-                                        value={formData.sale_price || 0}
-                                        onChange={(v) => setFormData({ ...formData, sale_price: v })}
-                                    />
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <DialogFooter>
-                        <Button type="submit" disabled={loading} className="w-full sm:w-auto bg-slate-900 text-white hover:bg-slate-800 rounded-none h-10 uppercase text-xs font-bold tracking-widest">
-                            {loading ? "Salvando..." : "Salvar Produto"}
-                        </Button>
-                    </DialogFooter>
-                </form>
+                    </form>
+                </div>
             </DialogContent>
             
             {/* Smart Distribution Dialog */}
