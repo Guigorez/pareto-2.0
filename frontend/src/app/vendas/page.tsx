@@ -2,12 +2,12 @@
 
 import { useSalesDashboard } from "@/hooks/use-sales"
 import { useAdsDashboard } from "@/hooks/use-ads"
-import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, Eye, EyeOff } from "lucide-react"
+import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, Eye, EyeOff, ShoppingBag, Package, Target } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useState, useMemo } from "react"
 import { formatCurrency, formatCurrencyWithCents, formatNumber, cn } from "@/lib/utils"
 import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Area, AreaChart } from 'recharts'
-import { subDays, startOfMonth, endOfMonth, isSameDay } from "date-fns"
+import { subDays, startOfMonth, endOfMonth, isSameDay, format } from "date-fns"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { ptBR } from "date-fns/locale"
@@ -24,9 +24,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import * as htmlToImage from "html-to-image"
 import { Download, Image as ImageIcon } from "lucide-react"
+import { Button as AstryxButton } from '@astryxdesign/core/Button'
+import { Divider } from '@astryxdesign/core/Divider'
+import { Calendar as AstryxCalendar, type DateRange as AstryxDateRange } from '@astryxdesign/core/Calendar'
 
 export default function SalesPage() {
-    const [dateFilter, setDateFilter] = useState<'hoje' | 'ontem' | 'mes' | 'data'>('hoje')
+    const [dateFilter, setDateFilter] = useState<'hoje' | 'ontem' | 'mes' | '30dias' | 'ano' | 'data'>('hoje')
     const [customRange, setCustomRange] = useState<DateRange | undefined>(undefined)
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
     const [viewLocation, setViewLocation] = useState<'cidades' | 'estados'>('cidades')
@@ -54,6 +57,20 @@ export default function SalesPage() {
                 endDate: endOfMonth(new Date()) 
             }
         }
+        if (dateFilter === '30dias') {
+            const start = subDays(new Date(), 30)
+            start.setHours(0,0,0,0)
+            const end = new Date()
+            end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
+        if (dateFilter === 'ano') {
+            const start = subDays(new Date(), 365)
+            start.setHours(0,0,0,0)
+            const end = new Date()
+            end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
         // dateFilter === 'data'
         if (customRange?.from) {
             const start = new Date(customRange.from.getTime())
@@ -79,6 +96,8 @@ export default function SalesPage() {
         if (dateFilter === 'hoje') return 'HOJE'
         if (dateFilter === 'ontem') return 'ONTEM'
         if (dateFilter === 'mes') return 'ESTE MÊS'
+        if (dateFilter === '30dias') return 'ÚLTIMOS 30 DIAS'
+        if (dateFilter === 'ano') return 'ÚLTIMO ANO'
         if (customRange?.from) {
             const formatDay = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })
             if (customRange.to && !isSameDay(customRange.from, customRange.to)) {
@@ -216,15 +235,15 @@ export default function SalesPage() {
 
     if (isLoading) {
         return (
-            <div className="flex h-[80vh] items-center justify-center bg-white dark:bg-[#0a0a0a] rounded-xl border border-slate-200 dark:border-white/[0.08]">
-                <Loader2 className="h-8 w-8 text-slate-800 dark:text-white/90 animate-spin" />
+            <div className="flex h-[80vh] items-center justify-center bg-background rounded-xl shadow-border border-none">
+                <Loader2 className="h-8 w-8 text-foreground animate-spin" />
             </div>
         )
     }
 
     if (error || !data) {
         return (
-            <div className="flex h-[80vh] items-center justify-center bg-white dark:bg-[#0a0a0a] p-4 rounded-xl border border-slate-200 dark:border-white/[0.08]">
+            <div className="flex h-[80vh] items-center justify-center bg-background p-4 rounded-xl shadow-border border-none">
                 <Alert variant="destructive" className="max-w-md bg-red-50 border-red-200 text-red-700">
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>Erro ao carregar dados</AlertTitle>
@@ -267,11 +286,11 @@ export default function SalesPage() {
 
     const getSortIcon = (key: string) => {
         if (!sortConfig || sortConfig.key !== key) {
-            return <ArrowUpDown className="ml-1 h-3 w-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />;
+            return <ArrowUpDown className="ml-1 h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />;
         }
         return sortConfig.direction === 'asc' ? 
-            <ArrowUp className="ml-1 h-3 w-3 text-slate-800 dark:text-[#ededed]" /> : 
-            <ArrowDown className="ml-1 h-3 w-3 text-slate-800 dark:text-[#ededed]" />;
+            <ArrowUp className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" /> : 
+            <ArrowDown className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" />;
     };
 
     const revenueSeries = (kpi_series?.total_revenue || []).map((point: any) => {
@@ -287,9 +306,9 @@ export default function SalesPage() {
     const CustomTooltip = ({ active, payload, label }: any) => {
         if (active && payload && payload.length) {
             return (
-                <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/[0.08] rounded-lg p-3 shadow-lg">
-                    <p className="text-slate-500 dark:text-white/50 text-[10px] font-mono mb-1">{label}</p>
-                    <p className="text-slate-900 dark:text-[#ededed] font-mono text-sm font-bold tabular-nums">
+                <div className="bg-background shadow-border border-none rounded-lg p-3 shadow-vercel">
+                    <p className="text-muted-foreground text-[10px] font-mono mb-1">{label}</p>
+                    <p className="text-foreground font-mono text-sm font-bold tabular-nums">
                         {formatCurrencyWithCents(payload[0].value)}
                     </p>
                 </div>
@@ -304,75 +323,167 @@ export default function SalesPage() {
     const avgTicket = kpis?.average_ticket || (kpis?.total_orders > 0 ? kpis.total_revenue / kpis.total_orders : 0)
 
     return (
-        <div className="min-h-[calc(100vh-64px)] bg-white dark:bg-[#000000] relative overflow-hidden -mx-2 sm:-mx-4 md:-mx-4 -mt-4 sm:-mt-6 md:-mt-6 p-2 sm:p-4 md:p-6 transition-colors">
+        <div className="relative overflow-hidden transition-colors">
             {/* Efeito de luz ambiente espelhado do Sandbox */}
-            <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-white/[0.03] rounded-full blur-[120px] pointer-events-none z-0" />
+            <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-background/[0.03] rounded-full blur-[120px] pointer-events-none z-0" />
             
-            <div id="dashboard-content" className="relative z-10 text-slate-900 dark:text-[#ededed] animate-in fade-in duration-700 space-y-6 md:p-2 bg-transparent rounded-xl min-w-0 w-full mx-auto">
+            <div id="dashboard-content" className="relative z-10 text-foreground animate-in fade-in duration-700 bg-transparent rounded-xl min-w-0 w-full mx-auto">
             
+                {/* 1. Date Filter Bar at the top of the wrapper with generous bottom margin */}
+                <div className="flex items-center justify-between gap-2 flex-wrap mb-12">
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <AstryxButton
+                            label="Hoje"
+                            size="md"
+                            variant="secondary"
+                            className={cn(dateFilter === 'hoje' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
+                            onClick={() => setDateFilter('hoje')}
+                        />
+                        <AstryxButton
+                            label="Esse Mês"
+                            size="md"
+                            variant="secondary"
+                            className={cn(dateFilter === 'mes' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
+                            onClick={() => setDateFilter('mes')}
+                        />
+                        <AstryxButton
+                            label="Últimos 30 dias"
+                            size="md"
+                            variant="secondary"
+                            className={cn(dateFilter === '30dias' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
+                            onClick={() => setDateFilter('30dias')}
+                        />
+                        <AstryxButton
+                            label="Último Ano"
+                            size="md"
+                            variant="secondary"
+                            className={cn(dateFilter === 'ano' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
+                            onClick={() => setDateFilter('ano')}
+                        />
 
-            {/* 2. Core KPIs (Swipeable on mobile, 5 Columns on desktop) */}
-            <div className="flex overflow-x-auto snap-x snap-mandatory md:grid md:grid-cols-5 divide-x divide-slate-200 dark:divide-white/[0.08] border border-slate-200 dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#0a0a0a] shadow-sm custom-scrollbar min-w-0 w-full">
-                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
-                    <div className="flex items-center justify-between mb-0.5 md:mb-2">
-                        <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase leading-none">Faturamento</p>
-                        {kpis?.coverage_pct > 0 && (
-                            <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[8px] px-1.5 py-0.5 rounded font-mono">
-                                {kpis.coverage_pct.toFixed(0)}% Consolidado
-                            </span>
-                        )}
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <AstryxButton
+                                    label="Personalizar"
+                                    icon={<CalendarIcon className="w-4 h-4" />}
+                                    size="md"
+                                    variant="secondary"
+                                    className={cn(dateFilter === 'data' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
+                                    onClick={() => setDateFilter('data')}
+                                />
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-4 bg-background border border-border rounded-2xl shadow-xl" align="start">
+                                <AstryxCalendar
+                                    mode="range"
+                                    numberOfMonths={2}
+                                    value={{
+                                        start: (customRange?.from ? format(customRange.from, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd')) as any,
+                                        end: (customRange?.to ? format(customRange.to, 'yyyy-MM-dd') : (customRange?.from ? format(customRange.from, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'))) as any
+                                    }}
+                                    onChange={(range: AstryxDateRange) => {
+                                        if (range.start && range.end) {
+                                            const fromDate = new Date(range.start + 'T00:00:00')
+                                            const toDate = new Date(range.end + 'T23:59:59')
+                                            setCustomRange({ from: fromDate, to: toDate })
+                                            setDateFilter('data')
+                                        } else if (range.start) {
+                                            const fromDate = new Date(range.start + 'T00:00:00')
+                                            setCustomRange({ from: fromDate, to: undefined })
+                                        }
+                                    }}
+                                />
+                            </PopoverContent>
+                        </Popover>
                     </div>
-                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-emerald-600 leading-tight">
-                        {formatCurrencyWithCents(kpis?.total_revenue || 0)}
-                    </p>
-                </div>
-                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
-                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Ticket Médio</p>
-                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-slate-900 dark:text-[#ededed] leading-tight">
-                        {formatCurrencyWithCents(avgTicket)}
-                    </p>
-                </div>
-                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
-                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Itens Vendidos</p>
-                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-slate-900 dark:text-[#ededed] leading-tight">
-                        {formatNumber(kpis?.total_items || 0)} <span className="text-slate-400 dark:text-white/40 text-[9px] md:text-base font-normal">UN</span>
-                    </p>
-                </div>
-                <div className="snap-start min-w-[70px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
-                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">Margem Líquida</p>
-                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-amber-600 leading-tight">
-                        {kpis?.gross_margin_percent?.toFixed(2) || '0.00'}%
-                    </p>
-                </div>
-                <div className="snap-start min-w-[75px] md:min-w-0 p-1.5 md:p-6 bg-white dark:bg-[#0a0a0a] shrink-0">
-                    <p className="text-slate-500 dark:text-white/50 text-[8px] md:text-[10px] font-mono uppercase mb-0.5 md:mb-2 leading-none">ACOS / TACOS</p>
-                    <p className="text-base md:text-3xl font-bold tabular-nums tracking-tighter text-blue-600 leading-tight">
-                        {adsDashboard?.acos?.toFixed(1) || '0.0'} <span className="text-slate-300 dark:text-white/30 text-[9px] md:text-xl font-light">/</span> {adsDashboard?.tacos?.toFixed(1) || '0.0'}
-                    </p>
-                </div>
-            </div>
 
-            <div className="flex justify-end px-1 md:px-2">
-                <button 
-                    onClick={() => setShowMiddleSection(!showMiddleSection)}
-                    className="flex items-center gap-1 text-[10px] uppercase font-mono text-slate-400 hover:text-slate-600 dark:hover:text-white/70 transition-colors"
-                >
-                    {showMiddleSection ? (
-                        <><EyeOff className="w-3 h-3" /> Ocultar Gráficos</>
-                    ) : (
-                        <><Eye className="w-3 h-3" /> Mostrar Gráficos</>
-                    )}
-                </button>
-            </div>
+                    <button 
+                        onClick={() => setShowMiddleSection(!showMiddleSection)}
+                        className="flex items-center gap-1.5 text-[10px] uppercase font-mono text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors py-1.5 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800"
+                    >
+                        {showMiddleSection ? (
+                            <><EyeOff className="w-3.5 h-3.5" /> Ocultar Gráficos</>
+                        ) : (
+                            <><Eye className="w-3.5 h-3.5" /> Mostrar Gráficos</>
+                        )}
+                    </button>
+                </div>
+
+                {/* 2. Hero Protagonist KPIs (Faturamento & Margem Líquida) + Secondary KPIs Row */}
+                <div className="space-y-4">
+                    {/* Top Row: Hero Protagonists with explicit vertical line element */}
+                    <div className="min-w-0 w-full pt-0 pb-2">
+                        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                            {/* Protagonista 1: Faturamento */}
+                            <div className="flex-1 space-y-3">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400 font-mono">Faturamento</span>
+                                    {kpis?.coverage_pct > 0 && (
+                                        <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] px-2 py-0.5 rounded-full font-mono font-medium">
+                                            {kpis.coverage_pct.toFixed(0)}% Consolidado
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="text-3xl lg:text-4xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                    {formatCurrencyWithCents(kpis?.total_revenue || 0)}
+                                </div>
+                            </div>
+
+                            {/* Divisor Vertical */}
+                            <div className="hidden md:block shrink-0 self-stretch my-1" style={{ width: '1px', backgroundColor: '#cbd5e1' }} />
+
+                            {/* Protagonista 2: Margem Líquida */}
+                            <div className="flex-1 space-y-3 md:pl-6">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400 font-mono">Margem Líquida</span>
+                                </div>
+                                <div className="text-3xl lg:text-4xl font-extrabold tracking-tight text-amber-600 dark:text-amber-400 tabular-nums">
+                                    {kpis?.gross_margin_percent?.toFixed(2) || '0.00'}%
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Bottom Row: Secondary KPIs Card with explicit inline border */}
+                    <div className="rounded-2xl bg-white dark:bg-neutral-900 p-5 md:px-8 shadow-sm min-w-0 w-full" style={{ border: '1px solid #cbd5e1' }}>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-4 items-center">
+                            <div className="space-y-1.5">
+                                <div className="text-muted-foreground text-[11px] font-medium">
+                                    <span>Ticket Médio</span>
+                                </div>
+                                <p className="text-xl md:text-2xl font-bold tabular-nums tracking-tight text-foreground">
+                                    {formatCurrencyWithCents(avgTicket)}
+                                </p>
+                            </div>
+                            <div className="space-y-1.5">
+                                <div className="text-muted-foreground text-[11px] font-medium">
+                                    <span>Itens Vendidos</span>
+                                </div>
+                                <p className="text-xl md:text-2xl font-bold tabular-nums tracking-tight text-foreground">
+                                    {formatNumber(kpis?.total_items || 0)} <span className="text-muted-foreground text-xs font-normal">UN</span>
+                                </p>
+                            </div>
+                            <div className="space-y-1.5">
+                                <div className="text-muted-foreground text-[11px] font-medium">
+                                    <span>ACOS / TACOS</span>
+                                </div>
+                                <p className="text-xl md:text-2xl font-bold tabular-nums tracking-tight text-blue-600 dark:text-blue-400">
+                                    {adsDashboard?.acos?.toFixed(1) || '0.0'} <span className="text-slate-300 dark:text-white/30 text-sm font-light">/</span> {adsDashboard?.tacos?.toFixed(1) || '0.0'}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
 
             {/* 3. Middle Section: Chart + (Channels & Cities) */}
             {showMiddleSection && (
-            <div className="grid grid-cols-5 lg:grid-cols-3 border border-slate-200 dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#0a0a0a] shadow-sm overflow-hidden min-w-0 w-full">
+            <div className="grid grid-cols-5 lg:grid-cols-3 shadow-border border-none rounded-xl bg-background shadow-vercel overflow-hidden min-w-0 w-full">
                 
                 {/* Chart (2/3 width) */}
-                <div className="col-span-3 lg:col-span-2 p-1.5 md:p-6 border-r border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#050505]/50 min-w-0 w-full">
+                <div className="col-span-3 lg:col-span-2 p-1.5 md:p-6 border-r border-border bg-card min-w-0 w-full">
                     <div className="flex items-center justify-between mb-2 md:mb-4">
-                        <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest">Tendência de Receita</h3>
+                        <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest">Tendência de Receita</h3>
                     </div>
                     <div 
                         className="h-[120px] md:h-[150px] w-full"
@@ -413,26 +524,26 @@ export default function SalesPage() {
                 </div>
 
                 {/* Meta Info (1/3 width): Split into two stacked blocks */}
-                <div className="col-span-2 lg:col-span-1 flex flex-col bg-white dark:bg-[#0a0a0a] min-w-0">
-                    <div className="p-1.5 md:p-6 border-b border-slate-200 dark:border-white/[0.08] flex-1 flex flex-col justify-center min-w-0">
+                <div className="col-span-2 lg:col-span-1 flex flex-col bg-background min-w-0">
+                    <div className="p-1.5 md:p-6 border-b border-border flex-1 flex flex-col justify-center min-w-0">
                         <div className="flex items-center justify-between mb-1 md:mb-4">
-                            <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest truncate">Canais Principais</h3>
-                            <div className="flex bg-slate-100 dark:bg-white/[0.04] p-0.5 rounded-md shrink-0">
+                            <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest truncate">Canais Principais</h3>
+                            <div className="flex bg-muted p-0.5 rounded-md shrink-0">
                                 <button 
                                     onClick={() => setViewChannel('faturamento')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'faturamento' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'faturamento' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
                                 >
                                     Fatur.
                                 </button>
                                 <button 
                                     onClick={() => setViewChannel('pedidos')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'pedidos' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'pedidos' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
                                 >
                                     Pedidos
                                 </button>
                                 <button 
                                     onClick={() => setViewChannel('margem')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'margem' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'margem' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
                                 >
                                     Margem
                                 </button>
@@ -454,12 +565,12 @@ export default function SalesPage() {
 
                                 return (
                                     <div key={c.channel_name} className="flex items-center justify-between gap-1 md:gap-0">
-                                        <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 dark:text-white/90 uppercase truncate flex-1 min-w-0">{c.channel_name}</span>
+                                        <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-foreground uppercase truncate flex-1 min-w-0">{c.channel_name}</span>
                                         <div className="flex items-center gap-1 md:gap-3 justify-end shrink-0">
-                                            <div className="w-8 md:w-16 h-1 bg-slate-100 dark:bg-white/[0.04] rounded-full overflow-hidden shrink-0">
+                                            <div className="w-8 md:w-16 h-1 bg-muted rounded-full overflow-hidden shrink-0">
                                                 <div className="h-full bg-slate-800" style={{ width: `${share}%` }} />
                                             </div>
-                                            <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 dark:text-white/50 tabular-nums text-right shrink-0">{displayValue}</span>
+                                            <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-muted-foreground tabular-nums text-right shrink-0">{displayValue}</span>
                                         </div>
                                     </div>
                                 )
@@ -468,19 +579,19 @@ export default function SalesPage() {
                     </div>
                     <div className="p-1.5 md:p-6 flex-1 flex flex-col justify-center min-w-0 relative">
                         <div className="flex items-center justify-between mb-1 md:mb-4">
-                            <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest truncate">
+                            <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest truncate">
                                 Top {viewLocation === 'cidades' ? 'Cidades' : 'Estados'}
                             </h3>
-                            <div className="flex bg-slate-100 dark:bg-white/[0.04] p-0.5 rounded-md shrink-0">
+                            <div className="flex bg-muted p-0.5 rounded-md shrink-0">
                                 <button 
                                     onClick={() => setViewLocation('cidades')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewLocation === 'cidades' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewLocation === 'cidades' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
                                 >
                                     Cidades
                                 </button>
                                 <button 
                                     onClick={() => setViewLocation('estados')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewLocation === 'estados' ? "bg-white dark:bg-[#0a0a0a] text-slate-900 dark:text-[#ededed] shadow-sm" : "text-slate-400")}
+                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewLocation === 'estados' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
                                 >
                                     Estados
                                 </button>
@@ -489,14 +600,14 @@ export default function SalesPage() {
                         <div className="space-y-1 md:space-y-3">
                             {viewLocation === 'cidades' && (city_performance || []).slice(0, 3).map((city) => (
                                 <div key={city.city_name} className="flex items-center justify-between gap-1 md:gap-0">
-                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 dark:text-white/90 uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{city.city_name}</span>
-                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 dark:text-white/50 tabular-nums shrink-0">{formatCurrencyWithCents(city.revenue)}</span>
+                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-foreground uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{city.city_name}</span>
+                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-muted-foreground tabular-nums shrink-0">{formatCurrencyWithCents(city.revenue)}</span>
                                 </div>
                             ))}
                             {viewLocation === 'estados' && state_performance.slice(0, 3).map((state) => (
                                 <div key={state.state_name} className="flex items-center justify-between gap-1 md:gap-0">
-                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-slate-800 dark:text-white/90 uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{state.state_name}</span>
-                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-slate-500 dark:text-white/50 tabular-nums shrink-0">{formatCurrencyWithCents(state.revenue)}</span>
+                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-foreground uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{state.state_name}</span>
+                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-muted-foreground tabular-nums shrink-0">{formatCurrencyWithCents(state.revenue)}</span>
                                 </div>
                             ))}
                         </div>
@@ -509,9 +620,9 @@ export default function SalesPage() {
             <DifalByStateChart startDate={startDate} endDate={endDate} defaultHidden={true} />
 
             {/* 5. The Wide Table (Bottom) */}
-            <div className="border border-slate-200 dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#0a0a0a] shadow-sm overflow-hidden min-w-0 w-full">
-                <div className="px-2 py-1.5 md:px-6 md:py-4 border-b border-slate-200 dark:border-white/[0.08] flex flex-row items-center justify-between gap-2 md:gap-4 bg-white dark:bg-[#0a0a0a]">
-                    <h3 className="text-[9px] md:text-[10px] font-mono text-slate-500 dark:text-white/50 uppercase tracking-widest whitespace-nowrap">Top Produtos</h3>
+            <div className="shadow-border border-none rounded-xl bg-background shadow-vercel overflow-hidden min-w-0 w-full">
+                <div className="px-2 py-1.5 md:px-6 md:py-4 border-b border-border flex flex-row items-center justify-between gap-2 md:gap-4 bg-background">
+                    <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest whitespace-nowrap">Top Produtos</h3>
                     
                     <div className="flex-none">
                         <SmartDatePicker 
@@ -531,7 +642,7 @@ export default function SalesPage() {
                 <div className="w-full overflow-x-auto">
                     <table className="w-full text-left border-collapse font-sans">
                         <thead>
-                            <tr className="border-b border-slate-200 dark:border-white/[0.08] text-[8px] md:text-[10px] text-slate-500 dark:text-white/50 bg-slate-50 dark:bg-[#050505] uppercase font-mono tracking-tighter md:tracking-widest">
+                            <tr className="border-b border-border text-[8px] md:text-[10px] text-muted-foreground bg-card uppercase font-mono tracking-tighter md:tracking-widest">
                                 <th className="hidden md:table-cell px-6 py-3 font-normal w-10">#</th>
                                 <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group" onClick={() => handleSort('product_name')}>
                                     <div className="flex items-center">
@@ -572,20 +683,20 @@ export default function SalesPage() {
                                     <Fragment key={i}>
                                         <tr 
                                             onClick={() => setExpandedSku(isExpanded ? null : p.product_sku)}
-                                            className="border-b border-slate-100 dark:border-white/[0.04] hover:bg-slate-50 dark:bg-[#050505]/50 transition-colors cursor-pointer"
+                                            className="border-b border-slate-100 dark:border-white/[0.04] hover:bg-card transition-colors cursor-pointer"
                                         >
-                                            <td className="hidden md:table-cell px-6 py-3.5 text-[10px] font-mono text-slate-400 dark:text-white/40">{String(i+1).padStart(2,'0')}</td>
+                                            <td className="hidden md:table-cell px-6 py-3.5 text-[10px] font-mono text-muted-foreground">{String(i+1).padStart(2,'0')}</td>
                                             <td className="px-0.5 md:px-4 py-2 md:py-3.5">
-                                                <p className="text-[9px] md:text-sm font-bold text-slate-800 dark:text-white/90 line-clamp-2 md:line-clamp-1 max-w-[90px] min-w-[70px] md:min-w-0 md:max-w-[400px] md:truncate leading-tight">{p.product_name}</p>
-                                                <p className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
+                                                <p className="text-[9px] md:text-sm font-bold text-foreground line-clamp-2 md:line-clamp-1 max-w-[90px] min-w-[70px] md:min-w-0 md:max-w-[400px] md:truncate leading-tight">{p.product_name}</p>
+                                                <p className="text-[7px] md:text-[10px] font-mono text-muted-foreground mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
                                             </td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono font-bold text-slate-900 dark:text-[#ededed] tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono font-bold text-foreground tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
                                             <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right">
-                                                <p className="text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums leading-tight">{formatNumber(p.items_sold || p.orders_count)}</p>
-                                                <p className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 tabular-nums mt-0.5">{formatNumber(p.orders_count)} ped.</p>
+                                                <p className="text-[9px] md:text-sm font-mono text-muted-foreground tabular-nums leading-tight">{formatNumber(p.items_sold || p.orders_count)}</p>
+                                                <p className="text-[7px] md:text-[10px] font-mono text-muted-foreground tabular-nums mt-0.5">{formatNumber(p.orders_count)} ped.</p>
                                             </td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-muted-foreground tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
+                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-muted-foreground tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
                                             <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono tabular-nums">
                                                 <span className={(p.margin_percent || 0) >= 15 ? 'text-emerald-600 font-medium' : 'text-amber-600 font-medium'}>{(p.margin_percent || 0).toFixed(1)}%</span>
                                             </td>

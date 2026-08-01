@@ -10,6 +10,7 @@ import { DailyMetricsPopover } from '@/components/modules/sales/DailyMetricsPopo
 import type { AdSpendDailyGrid, AdSpendWeeklyGrid } from '@/hooks/use-ads'
 import type { ProductProfileCatalogItem } from '@/hooks/use-product-profile'
 
+import { Badge } from '@astryxdesign/core/Badge'
 import {
   DAYS_SHORT, MARKETPLACE_OPTIONS, type GroupedProductRow,
   formatCurrency, formatPct, formatOptionalPct, getAcosDisplay,
@@ -64,77 +65,96 @@ export const ProductRow = React.memo(function ProductRow({
 }: ProductRowProps) {
     const isEditingMode = isDeleting;
 
-                  const productBudgetUsage = group.weekly_budget > 0 ? (group.weekly_spent / group.weekly_budget) * 100 : 0
+    const productBudgetUsage = group.weekly_budget > 0 ? (group.weekly_spent / group.weekly_budget) * 100 : 0
 
-                  return (
-                      <div key={group.id} className="flex flex-col">
-                          <div
-                              className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-slate-50 cursor-pointer transition-colors group"
-                              onClick={() => onToggleExpand(group.id)}
-                          >
-                              <div className="col-span-3 flex items-center gap-3 truncate">
-                                  {isDeleting && (
-                                      <input
-                                          type="checkbox"
-                                          checked={group.marketplaces.every(m => selectedForDelete.has(getRowId(m)))}
-                                          onChange={(e) => {
-                                              e.stopPropagation();
-                                              const checked = e.target.checked;
-                                              group.marketplaces.forEach(m => {
-    const rowId = getRowId(m);
-    if ((checked && !selectedForDelete.has(rowId)) || (!checked && selectedForDelete.has(rowId))) {
-        onToggleDeleteSelection(rowId);
-    }
-});
-                                          }}
-                                          className="h-4 w-4 rounded border-slate-300 bg-white text-[#0070f3] focus:ring-[#0070f3] cursor-pointer shrink-0"
-                                      />
-                                  )}
-                                  <div className="flex items-center justify-center h-6 w-6 rounded-md bg-slate-100 group-hover:bg-slate-200 transition-colors shrink-0">
-                                      {isExpanded ? <ChevronUp className="h-3.5 w-3.5 text-slate-500" /> : <ChevronDown className="h-3.5 w-3.5 text-slate-500" />}
-                                  </div>
-                                  <div className="truncate">
-                                      <div className="text-xs font-bold text-slate-900 truncate">{group.product_name}</div>
-                                      <div className="text-[10px] text-slate-400 font-mono tracking-wide mt-0.5">
-                                          {group.marketplaces.length} MKTPS | {group.member_skus.length > 0 ? group.member_skus.map(sku => catalogMap.get(sku)?.erp_name || sku).join(' / ') : group.product_sku}
-                                      </div>
-                                  </div>
-                              </div>
-                              <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-500">
-                                  {formatCurrency(group.weekly_budget)}
-                              </div>
-                              <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-900">
-                                  {formatCurrency(group.weekly_spent)}
-                              </div>
-                              <div className="col-span-1 text-right">
-                                  <span className={cn(
-                                      'text-xs font-mono tabular-nums font-bold',
-                                      productBudgetUsage >= 100 ? 'text-[#f43f5e]' : productBudgetUsage > 80 ? 'text-[#f5a623]' : 'text-slate-500'
-                                  )}>
-                                      {formatPct(productBudgetUsage)}
-                                  </span>
-                              </div>
-                              <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-900">
-                                  {group.total_orders_with_ads}
-                              </div>
-                              <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-900">
-                                  {group.total_orders}
-                              </div>
-                              <div className="col-span-2 flex justify-end items-center gap-2">
-                                  <div className="text-right text-xs font-mono tabular-nums font-bold text-[#0070f3]">
-                                      {formatOptionalPct(group.weekly_acos)}
-                                  </div>
-                              </div>
-                              <div className="col-span-2 flex justify-end items-center relative pr-14">
-                                  <div className="text-right text-xs font-mono tabular-nums font-bold text-[#4ade80]">
-                                      {formatOptionalPct(group.weekly_tacos)}
-                                  </div>
-                                  <div className="absolute right-0 flex gap-1">
-                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-slate-100 transition-opacity" onClick={(e) => { e.stopPropagation(); onEditPlan(group.marketplaces[0]); }}><Pencil className="h-3 w-3 text-slate-400" /></Button>
-                                      <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-rose-50 transition-opacity" onClick={(e) => { e.stopPropagation(); void onDeleteProduct(group); }}><Trash2 className="h-3 w-3 text-[#f43f5e]" /></Button>
-                                  </div>
-                              </div>
-                          </div>
+    const decisionInfo = React.useMemo(() => {
+      if ((group as any).decision) {
+        const d = String((group as any).decision);
+        if (d === 'Escalar') return { label: 'Escalar', variant: 'green' as const };
+        if (d === 'Aumentar') return { label: 'Aumentar', variant: 'blue' as const };
+        if (d === 'Manter') return { label: 'Manter', variant: 'purple' as const };
+        if (d === 'Reduzir') return { label: 'Reduzir', variant: 'neutral' as const };
+        if (d === 'Pausar') return { label: 'Pausar', variant: 'red' as const };
+        return { label: d, variant: 'neutral' as const };
+      }
+      const acos = group.weekly_acos || 0;
+      if (productBudgetUsage >= 85 && acos > 0 && acos < 15) return { label: 'Escalar', variant: 'green' as const };
+      if (acos > 0 && acos < 20) return { label: 'Aumentar', variant: 'blue' as const };
+      if (acos > 0 && acos <= 30) return { label: 'Manter', variant: 'purple' as const };
+      if (acos > 30 && acos <= 45) return { label: 'Reduzir', variant: 'neutral' as const };
+      return { label: 'Manter', variant: 'purple' as const };
+    }, [group, productBudgetUsage]);
+
+    return (
+        <div key={group.id} className="flex flex-col">
+            <div
+                className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-slate-50 cursor-pointer transition-colors group"
+                onClick={() => onToggleExpand(group.id)}
+            >
+                <div className="col-span-3 flex items-center gap-3 truncate">
+                    {isDeleting && (
+                        <input
+                            type="checkbox"
+                            checked={group.marketplaces.every(m => selectedForDelete.has(getRowId(m)))}
+                            onChange={(e) => {
+                                e.stopPropagation();
+                                const checked = e.target.checked;
+                                group.marketplaces.forEach(m => {
+                                    const rowId = getRowId(m);
+                                    if ((checked && !selectedForDelete.has(rowId)) || (!checked && selectedForDelete.has(rowId))) {
+                                        onToggleDeleteSelection(rowId);
+                                    }
+                                });
+                            }}
+                            className="h-4 w-4 rounded border-slate-300 bg-white text-[#0070f3] focus:ring-[#0070f3] cursor-pointer shrink-0"
+                        />
+                    )}
+                    <div className="flex items-center justify-center h-6 w-6 rounded-md bg-slate-100 group-hover:bg-slate-200 transition-colors shrink-0">
+                        {isExpanded ? <ChevronUp className="h-3.5 w-3.5 text-slate-500" /> : <ChevronDown className="h-3.5 w-3.5 text-slate-500" />}
+                    </div>
+                    <div className="truncate">
+                        <div className="text-xs font-bold text-slate-900 truncate">{group.product_name}</div>
+                        <div className="text-[10px] text-slate-400 font-mono tracking-wide mt-0.5">
+                            {group.marketplaces.length} MKTPS | {group.member_skus.length > 0 ? group.member_skus.map(sku => catalogMap.get(sku)?.erp_name || sku).join(' / ') : group.product_sku}
+                        </div>
+                    </div>
+                </div>
+                <div className="col-span-1 flex items-center justify-start">
+                    <Badge label={decisionInfo.label} variant={decisionInfo.variant} />
+                </div>
+                <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-500">
+                    {formatCurrency(group.weekly_budget)}
+                </div>
+                <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-900">
+                    {formatCurrency(group.weekly_spent)}
+                </div>
+                <div className="col-span-1 text-right">
+                    <span className={cn(
+                        'text-xs font-mono tabular-nums font-bold',
+                        productBudgetUsage >= 100 ? 'text-[#f43f5e]' : productBudgetUsage > 80 ? 'text-[#f5a623]' : 'text-slate-500'
+                    )}>
+                        {formatPct(productBudgetUsage)}
+                    </span>
+                </div>
+                <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-900">
+                    {group.total_orders_with_ads}
+                </div>
+                <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-slate-900">
+                    {group.total_orders}
+                </div>
+                <div className="col-span-1 text-right text-xs font-mono tabular-nums font-bold text-[#0070f3]">
+                    {formatOptionalPct(group.weekly_acos)}
+                </div>
+                <div className="col-span-2 flex justify-end items-center relative pr-14">
+                    <div className="text-right text-xs font-mono tabular-nums font-bold text-[#4ade80]">
+                        {formatOptionalPct(group.weekly_tacos)}
+                    </div>
+                    <div className="absolute right-0 flex gap-1">
+                        <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-slate-100 transition-opacity" onClick={(e) => { e.stopPropagation(); onEditPlan(group.marketplaces[0]); }}><Pencil className="h-3 w-3 text-slate-400" /></Button>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 hover:bg-rose-50 transition-opacity" onClick={(e) => { e.stopPropagation(); void onDeleteProduct(group); }}><Trash2 className="h-3 w-3 text-[#f43f5e]" /></Button>
+                    </div>
+                </div>
+            </div>
 
                           {isExpanded && (
                               <div className="bg-slate-50/50 border-t border-slate-200 p-4 pl-12 space-y-4">

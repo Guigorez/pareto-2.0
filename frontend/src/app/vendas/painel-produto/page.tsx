@@ -74,8 +74,8 @@ export default function ProductPanelPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white text-slate-900">
-        <div className="animate-pulse font-mono tracking-widest text-slate-500 uppercase">Carregando Painel...</div>
+      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+        <div className="animate-pulse font-mono tracking-widest text-muted-foreground uppercase">Carregando Painel...</div>
       </div>
     );
   }
@@ -83,40 +83,40 @@ export default function ProductPanelPage() {
   const displayName = selectedProduct?.product_name || "Selecione o Produto";
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 animate-in fade-in duration-700 font-sans selection:bg-blue-100 p-4 xl:p-8">
+    <div className="min-h-screen bg-background text-foreground animate-in fade-in duration-700 font-sans selection:bg-blue-100 p-4 xl:p-8">
       {/* ─── Top Navigation ─── */}
-      <div className="sticky top-0 z-50 mb-6 border border-slate-200 bg-white/90 backdrop-blur-md rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 px-6 py-4 shadow-sm">
+      <div className="sticky top-0 z-50 mb-6 border border-slate-200 bg-background/90 backdrop-blur-md rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 px-6 py-4 shadow-vercel">
         {/* Product Dropdown */}
           <div ref={dropdownRef} className="relative flex-1 min-w-[300px] max-w-[600px]">
             <button
               type="button"
               onClick={() => setIsDropdownOpen((prev) => !prev)}
-              className="w-full flex items-center justify-between gap-3 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition-all group"
+              className="w-full flex items-center justify-between gap-3 h-10 px-4 rounded-xl border border-slate-200 bg-background hover:border-slate-300 transition-all group"
             >
               <div className="flex flex-col items-start min-w-0">
-                <span className="truncate font-medium text-sm text-slate-900 max-w-full">{displayName}</span>
+                <span className="truncate font-medium text-sm text-foreground max-w-full">{displayName}</span>
               </div>
-              <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`} />
+              <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`} />
             </button>
 
             {isDropdownOpen && (
-              <div className="absolute left-0 top-full mt-2 w-full max-h-[400px] flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl z-50 overflow-hidden">
+              <div className="absolute left-0 top-full mt-2 w-full max-h-[400px] flex flex-col rounded-xl border border-slate-200 bg-background shadow-vercel z-50 overflow-hidden">
                 <div className="p-2 border-b border-slate-100 bg-slate-50/90 backdrop-blur-md shrink-0 z-10">
                   <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                     <input
                       type="text"
                       placeholder="Buscar produto ou SKU..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-[13px] outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 transition-all placeholder:text-slate-400"
+                      className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-background text-[13px] outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 transition-all placeholder:text-muted-foreground"
                       autoFocus
                     />
                   </div>
                 </div>
                 <div className="overflow-y-auto flex-1">
                   {filteredProducts.length === 0 ? (
-                    <div className="p-4 text-center text-[13px] text-slate-500">Nenhum produto encontrado.</div>
+                    <div className="p-4 text-center text-[13px] text-muted-foreground">Nenhum produto encontrado.</div>
                   ) : (
                     filteredProducts.map((p) => {
                       const value = p.sku || p.material_id.toString();
@@ -133,14 +133,14 @@ export default function ProductPanelPage() {
                           className={`w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-colors border-b border-slate-100 last:border-b-0 ${isSelected ? "bg-slate-50" : "hover:bg-slate-50"}`}
                         >
                           <div className="flex-1 flex flex-col min-w-0">
-                            <span className="truncate font-medium text-slate-900">{p.product_name}</span>
+                            <span className="truncate font-medium text-foreground">{p.product_name}</span>
                             <div className="flex gap-2 mt-0.5">
-                              <span className="font-mono text-[10px] text-slate-500 tracking-widest">{p.sku}</span>
+                              <span className="font-mono text-[10px] text-muted-foreground tracking-widest">{p.sku}</span>
                               <span className="font-mono text-[10px] text-slate-300">•</span>
-                              <span className="font-mono text-[10px] text-slate-500">{p.quantity} unid.</span>
+                              <span className="font-mono text-[10px] text-muted-foreground">{p.quantity} unid.</span>
                             </div>
                           </div>
-                          {isSelected && <Check className="h-4 w-4 text-slate-600 shrink-0" />}
+                          {isSelected && <Check className="h-4 w-4 text-muted-foreground shrink-0" />}
                         </button>
                       );
                     })

@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
 import QueryProvider from "@/providers/QueryProvider";
 import { SidebarProvider } from "@/providers/SidebarProvider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { UserProvider } from "@/context/UserContext";
+import { SandboxProvider } from "@/providers/SandboxProvider";
 import MainLayoutWrapper from "@/components/layout/MainLayoutWrapper";
 
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
@@ -82,10 +84,11 @@ export default function RootLayout({
               <SidebarProvider>
                 <UserProvider>
                   <CommandPaletteProvider>
-                    <MainLayoutWrapper>
-                      {children}
-                    </MainLayoutWrapper>
-
+                    <SandboxProvider>
+                      <MainLayoutWrapper>
+                        {children}
+                      </MainLayoutWrapper>
+                    </SandboxProvider>
                   </CommandPaletteProvider>
                   <Toaster />
                 </UserProvider>

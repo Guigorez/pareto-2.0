@@ -76,9 +76,10 @@ interface SmartDatePickerProps {
   value?: DateRange;
   onChange?: (range: DateRange | undefined, presetName: string) => void;
   defaultPreset?: string;
+  hideSidebar?: boolean;
 }
 
-export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual" }: SmartDatePickerProps) {
+export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual", hideSidebar = false }: SmartDatePickerProps) {
   const [internalDate, setInternalDate] = useState<DateRange | undefined>(() => {
     const p = PRESETS.find(x => x.label === defaultPreset)
     return p ? p.getValue() : undefined
@@ -137,26 +138,28 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual" 
         >
           <div className="flex items-stretch">
             {/* Sidebar */}
-            <div className="w-[130px] border-r border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#000] flex flex-col pt-3 px-2 pb-3 gap-0.5">
-              {PRESETS.map((p) => {
-                const isSelected = preset === p.label;
-                return (
-                  <button
-                    key={p.label}
-                    onClick={() => handlePresetClick(p)}
-                    className={cn(
-                      "w-full text-left px-2 h-[28px] flex items-center rounded-md text-[12px] font-medium transition-colors justify-between",
-                      isSelected 
-                        ? "bg-slate-200 text-slate-900 dark:bg-white/10 dark:text-white" 
-                        : "text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-white/50 dark:hover:text-[#ededed] dark:hover:bg-white/5"
-                    )}
-                  >
-                    {p.label}
-                    {isSelected && <ChevronRight className="w-3 h-3 text-slate-500 dark:text-white/60" />}
-                  </button>
-                );
-              })}
-            </div>
+            {!hideSidebar && (
+              <div className="w-[130px] border-r border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#000] flex flex-col pt-3 px-2 pb-3 gap-0.5">
+                {PRESETS.map((p) => {
+                  const isSelected = preset === p.label;
+                  return (
+                    <button
+                      key={p.label}
+                      onClick={() => handlePresetClick(p)}
+                      className={cn(
+                        "w-full text-left px-2 h-[28px] flex items-center rounded-md text-[12px] font-medium transition-colors justify-between",
+                        isSelected 
+                          ? "bg-slate-200 text-slate-900 dark:bg-white/10 dark:text-white" 
+                          : "text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-white/50 dark:hover:text-[#ededed] dark:hover:bg-white/5"
+                      )}
+                    >
+                      {p.label}
+                      {isSelected && <ChevronRight className="w-3 h-3 text-slate-500 dark:text-white/60" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Calendário */}
             <div className="pt-3 px-4 pb-4">

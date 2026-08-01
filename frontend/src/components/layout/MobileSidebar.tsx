@@ -16,6 +16,7 @@ import { useSidebar } from "@/providers/SidebarProvider";
 import { useCommandPalette } from "@/providers/CommandPaletteProvider";
 import { useTranslation } from "@/hooks/use-translation";
 import { PERMISSIONS } from "@/config/permissions";
+import { useSandbox } from "@/providers/SandboxProvider";
 import {
   Sheet,
   SheetContent,
@@ -74,7 +75,9 @@ import {
   Presentation,
   Warehouse,
   Factory,
-  Wrench
+  Wrench,
+  FlaskConical,
+  Bot
 } from "lucide-react";
 
 const baseNavGroups = [
@@ -108,6 +111,7 @@ const baseNavGroups = [
     items: [
       { label: "Dashboard", href: "/marketing", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD },
       { label: "Central de Ads", href: "/marketing/ads", icon: Megaphone, permission: PERMISSIONS.PAGE_MARKETING_ADS },
+      { label: "Guilhermina AI", href: "/marketing/guilhermina", icon: Bot, permission: PERMISSIONS.PAGE_MARKETING_ADS },
     ],
   },
   {
@@ -156,6 +160,7 @@ const BETA_ALLOWED_ROUTES = [
   "/suporte",
   "/marketing",
   "/marketing/ads",
+  "/marketing/guilhermina",
   "/vendas/produtos",
   "/compras",
   "/compras/pesquisa-importacao",
@@ -181,6 +186,7 @@ export function MobileSidebar() {
   const { open: openCommandPalette } = useCommandPalette();
   const { currentUser, logout, companies, activeCompany, activeCompanySlug, handleCompanySwitch } = useUserContext();
   const { theme, setTheme } = useTheme();
+  const { isSandbox, toggleSandbox } = useSandbox();
 
   // Filter items based on RBAC permissions
   const permittedGroups = navGroups.map(group => {
@@ -206,7 +212,7 @@ export function MobileSidebar() {
     }
     
     if (href === "/marketing") {
-      const marketingSiblings = ["/marketing/ads"];
+      const marketingSiblings = ["/marketing/ads", "/marketing/guilhermina"];
       return pathname === "/marketing" || (pathname.startsWith("/marketing") && !marketingSiblings.some(s => pathname.startsWith(s)));
     }
     
@@ -351,8 +357,26 @@ export function MobileSidebar() {
           </nav>
         </div>
 
-        {/* User Footer */}
-        <div className="mt-auto border-t border-slate-100 p-4">
+        {/* Sandbox Toggle & User Footer */}
+        <div className="mt-auto border-t border-slate-100 p-4 space-y-3">
+          {/* Sandbox Toggle */}
+          <div
+            className="flex items-center justify-between rounded-lg px-2 py-2 transition-colors hover:bg-slate-50 cursor-pointer"
+            onClick={toggleSandbox}
+          >
+            <div className="flex items-center gap-3">
+              <FlaskConical className={cn("h-4 w-4 transition-colors", isSandbox ? "text-green-600" : "text-slate-400")} />
+              <span className={cn("text-sm font-medium transition-colors", isSandbox ? "text-green-600" : "text-slate-500")}>
+                Modo Teste (Sandbox)
+              </span>
+            </div>
+            <Switch
+              className="scale-75 origin-right"
+              checked={isSandbox}
+              onCheckedChange={toggleSandbox}
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
           <Popover>
             <PopoverTrigger asChild>
               <button

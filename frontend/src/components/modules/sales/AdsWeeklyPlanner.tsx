@@ -18,6 +18,7 @@ import { DailyInputCell } from '@/components/modules/sales/DailyInputCell'
 import { ProductRow } from '@/components/modules/sales/ProductRow'
 import { DAYS_SHORT, MARKETPLACE_OPTIONS, type GroupedProductRow, formatCurrency, formatPct, formatOptionalPct, getAcosDisplay, getMonday, formatDate, getRowId, getProductGroupKey, getDailyKey, formatDateLabel, formatMarketplaceLabel } from './ads-utils'
 import api from '@/services/api'
+import AdsTableAstryx, { AdsItem } from './AdsTableAstryx'
 
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -132,6 +133,29 @@ export function AdsWeeklyPlanner() {
       weekly_tacos: group._totalRevenue > 0 ? (group.weekly_spent / group._totalRevenue) * 100 : undefined
     }))
   }, [filteredGrid, activeTab, catalogMap])
+
+  const astryxData = useMemo<AdsItem[]>(() => {
+    return groupedProducts.flatMap(gp => {
+      const categoryLabel = activeTab === 'DIARIO' ? 'Ads Diário' : gp.product_name;
+      
+      return gp.marketplaces.map((m, index) => {
+        return {
+          id: `${gp.id}-${m.marketplace || m.channel}-${index}`,
+          category: categoryLabel,
+          product: gp.product_name || m.product_sku,
+          sku: `${m.product_sku} • ${m.marketplace || m.channel}`,
+          decision: 'Manter',
+          budget: m.weekly_budget || 0,
+          spent: m.weekly_spent || 0,
+          usage: m.weekly_budget > 0 ? ((m.weekly_spent || 0) / m.weekly_budget) * 100 : 0,
+          ads: m.total_orders_with_ads || 0,
+          total: m.total_orders || 0,
+          acos_week: m.weekly_acos || 0,
+          tacos_week: m.weekly_tacos || 0,
+        };
+      });
+    });
+  }, [groupedProducts, activeTab]);
 
   const catalogGroups = useMemo(() => {
     const map = new Map<number, { id: number, name: string, code?: string }>()
@@ -919,389 +943,61 @@ export function AdsWeeklyPlanner() {
       </DialogContent>
     </Dialog>
 
-    <div className="flex flex-col w-full space-y-0">
-      {/* Cabeçalho de Planejamento Unificado */}
-      <div className="flex flex-col gap-4 bg-slate-50 border border-slate-200 rounded-t-2xl p-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-1.5">
-              <button className="h-8 w-8 flex items-center justify-center rounded-md hover:bg-slate-200 transition-colors" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}><ChevronLeft className="h-4 w-4 text-slate-500" /></button>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200">
-                  <span className="text-[11px] font-bold tracking-tight text-slate-900 min-w-[140px] text-center tabular-nums">
-                    {mounted ? `${currentMonday.toLocaleDateString('pt-BR')} - ${weekEnd.toLocaleDateString('pt-BR')}` : '...'}
-                  </span>
-              </div>
-              <button className="h-8 w-8 flex items-center justify-center rounded-md hover:bg-slate-200 transition-colors" onClick={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}><ChevronRight className="h-4 w-4 text-slate-500" /></button>
-          </div>
-          <div className="relative group">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 group-focus-within:text-[#0070f3] transition-colors" />
-              <input 
-                  type="text" 
-                  placeholder="Search product, marketplace or SKU..." 
-                  value={selectedProduct} 
-                  onChange={(e) => setSelectedProduct(e.target.value)} 
-                  className="h-9 w-full sm:w-[320px] pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:ring-1 focus:ring-[#0070f3] transition-all text-slate-900 placeholder:text-slate-400" 
-              />
-              {selectedProduct && (
-                <button 
-                  onClick={() => setSelectedProduct('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 hover:text-slate-950"
-                >
-                  CLEAR
-                </button>
-              )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {!isDeleting && !isEditingMode && (
-              <>
-                  <input type="file" accept=".csv" className="hidden" id="shopee-csv-upload" multiple onChange={async (e) => {
-                      const files = e.target.files
-                      if (!files || files.length === 0) return
-                      const toastId = toast.loading(`Processando ${files.length} arquivo(s)...`)
-                      
-                      let totalProcessed = 0;
-                      let totalUnmapped = 0;
-                      let errors = 0;
-
-                      for (let i = 0; i < files.length; i++) {
-                          const formData = new FormData()
-                          formData.append('file', files[i])
-                          try {
-                              const { data } = await api.post('/ads/upload/shopee', formData)
-                              totalProcessed += data.inserted_count || 0;
-                              totalUnmapped += data.unmapped_products?.length || 0;
-                           } catch (err) {
-                               errors++;
-                               const axiosError = err as { response?: { data?: { detail?: string } } }
-                               console.error(axiosError.response?.data?.detail || 'Erro ao processar CSV')
-                           }
-                      }
-                      
-                      if (errors === 0) {
-                          toast.success(`${totalProcessed} registros processados com sucesso!`, { id: toastId })
-                      } else {
-                          toast.error(`${totalProcessed} registros processados. Falha em ${errors} arquivo(s).`, { id: toastId, duration: 5000 })
-                      }
-
-                      if (totalUnmapped > 0) {
-                          toast.warning(`${totalUnmapped} produtos não mapeados no total.`, { duration: 5000 })
-                      }
-                      
-                      queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
-                      queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
-                      
-                      e.target.value = ''
-                  }} />
-                  <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => document.getElementById('shopee-csv-upload')?.click()}>Importar CSV Shopee</button>
-                                    <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={handleExportExcel}>Exportar Excel</button>
-
-                  {filteredGrid.length > 0 && (
-                      <button className="border border-slate-200 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => setIsDeleting(true)}>Excluir</button>
-                  )}
-              </>
-          )}
-          {isDeleting && (
-              <>
-                  <button onClick={handleBatchDelete} disabled={selectedForDelete.size === 0 || deleteWeeklyMutation.isPending} className="px-4 py-2 rounded-lg bg-[#f43f5e] hover:bg-[#f43f5e]/90 text-white text-xs font-bold transition-colors">
-                      {deleteWeeklyMutation.isPending ? '...' : `Excluir (${selectedForDelete.size})`}
-                  </button>
-                  <button className="border border-slate-200 px-4 py-2 rounded-lg bg-transparent hover:bg-slate-50 transition-colors text-slate-600 hover:text-slate-900 text-xs font-medium" onClick={() => { setSelectedForDelete(new Set()); setIsDeleting(false) }}>Cancelar</button>
-              </>
-          )}
-          <button onClick={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }} className={cn("px-4 py-2 rounded-lg text-xs font-bold transition-colors", isAdding ? 'border border-slate-200 bg-transparent text-slate-500 hover:text-slate-950' : 'bg-[#0070f3] hover:bg-[#0070f3]/90 text-white')}>
-              {isAdding ? 'Cancelar' : 'Novo planejamento'}
-          </button>
-        </div>
-      </div>
-
-      {/* Adicionar Planejamento Form */}
-      {isAdding && (
-        <div className="flex flex-wrap items-end gap-4 border-b border-slate-200 bg-white p-4 animate-in fade-in zoom-in-95 duration-200">
-          <div className="flex flex-col space-y-1">
-            <label className="px-1 text-[10px] font-bold uppercase text-slate-500 tracking-widest">Tipo de Orçamento</label>
-            <div className="relative" ref={budgetTypeRef}>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setBudgetTypeOpen(!budgetTypeOpen)}
-                className="h-9 w-[180px] justify-between text-left font-normal truncate border-slate-200 text-slate-700 bg-white"
-              >
-                <span>{newPlan.ads_category === 'CAMPANHA' ? 'Campanha (GMV)' : 'Orçamento Diário'}</span>
-                <ChevronDown className="h-4 w-4 opacity-50" />
-              </Button>
-              {budgetTypeOpen && (
-                <div className="absolute top-[calc(100%+4px)] left-0 z-50 w-[180px] bg-white border border-slate-200 rounded-lg shadow-xl animate-in fade-in zoom-in-95 duration-100 p-1 flex flex-col gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewPlan((prev) => ({ ...prev, ads_category: 'DIARIO', ads_group_id: null, product_sku: '' }));
-                      setBudgetTypeOpen(false);
-                    }}
-                    className={cn(
-                      "w-full text-left px-2 py-1.5 text-xs font-semibold rounded-md transition-colors flex justify-between items-center",
-                      newPlan.ads_category === 'DIARIO' || !newPlan.ads_category
-                        ? "bg-slate-50 text-slate-900"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                    )}
-                  >
-                    <span>Orçamento Diário</span>
-                    {(newPlan.ads_category === 'DIARIO' || !newPlan.ads_category) && <Check className="h-3.5 w-3.5 text-slate-700" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewPlan((prev) => ({ ...prev, ads_category: 'CAMPANHA', ads_group_id: null, product_sku: '' }));
-                      setBudgetTypeOpen(false);
-                    }}
-                    className={cn(
-                      "w-full text-left px-2 py-1.5 text-xs font-semibold rounded-md transition-colors flex justify-between items-center",
-                      newPlan.ads_category === 'CAMPANHA'
-                        ? "bg-slate-50 text-slate-900"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                    )}
-                  >
-                    <span>Campanha (GMV)</span>
-                    {newPlan.ads_category === 'CAMPANHA' && <Check className="h-3.5 w-3.5 text-slate-700" />}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-col space-y-1">
-            <label className="px-1 text-[10px] font-bold uppercase text-slate-500 tracking-widest">Produto / Grupo</label>
-            <div className="relative" ref={dropdownRef}>
-              <Button
-                variant="outline"
-                role="combobox"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-                className="h-9 w-[350px] justify-between text-left font-normal truncate border-slate-200 text-slate-700"
-              >
-                {newPlan.ads_category === 'CAMPANHA' && (newGroupSkus.length > 0 || newGroupIds.length > 0)
-                  ? `${newGroupSkus.length + newGroupIds.length} item(s) selecionado(s)`
-                  : newPlan.ads_group_id
-                  ? combinedGroups.find((group) => group.id === newPlan.ads_group_id)?.name || 'Grupo selecionado'
-                  : newPlan.product_sku
-                  ? catalog.find(item => item.product_sku === newPlan.product_sku)?.erp_name || newPlan.product_sku
-                  : 'Buscar SKU ou Produto...'}
-              </Button>
-              {open && (
-                <div className="absolute top-[calc(100%+4px)] left-0 z-50 w-[350px] bg-white border border-slate-200 rounded-lg shadow-xl animate-in fade-in zoom-in-95 duration-100 p-0 overflow-hidden">
-                  <Command>
-                    <CommandInput placeholder="Buscar por nome ou SKU..." />
-                    <CommandList className="max-h-[300px] overflow-y-auto">
-                      <CommandEmpty>Nenhum resultado encontrado.</CommandEmpty>
-                      {newPlan.ads_category === 'CAMPANHA' ? (
-                        <>
-                          <CommandGroup heading="Campanhas Ads Existentes">
-                            {combinedGroups.map((group) => (
-                              <CommandItem
-                                key={`group-${group.id}`}
-                                value={`group ${group.code || ''} ${group.name}`}
-                                onSelect={() => {
-                                  if (newGroupIds.includes(group.id)) {
-                                    setNewGroupIds(newGroupIds.filter(id => id !== group.id));
-                                  } else {
-                                    setNewGroupIds([...newGroupIds, group.id]);
-                                  }
-                                  setNewPlan((prev) => ({ ...prev, ads_group_id: null, product_sku: '' }));
-                                }}
-                              >
-                                <Check className={cn('mr-2 h-4 w-4', newGroupIds.includes(group.id) ? 'opacity-100' : 'opacity-0')} />
-                                <span className="font-medium truncate">{group.name}</span>
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                          <CommandGroup heading="Grupos Comerciais (Auto-preencher SKUs)">
-                            {catalogGroups.map((group) => (
-                              <CommandItem
-                                key={`prodgroup-${group.id}`}
-                                value={`prodgroup ${group.code || ''} ${group.name}`}
-                                onSelect={() => {
-                                  const skus = catalog.filter(c => c.product_group_id === group.id).map(c => c.product_sku);
-                                  setNewGroupSkus(Array.from(new Set([...newGroupSkus, ...skus])));
-                                  if (!newGroupName) setNewGroupName(group.name);
-                                }}
-                              >
-                                <Plus className="mr-2 h-4 w-4 text-emerald-500" />
-                                <span className="font-medium truncate">{group.name}</span>
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                          <CommandGroup heading="Produtos Individuais (Selecionar vários)">
-                            {catalog.filter(item => !item.is_hidden).map((item) => (
-                              <CommandItem
-                                key={`sku-multi-${item.product_sku}`}
-                                value={`sku ${item.product_sku} ${item.erp_name}`}
-                                onSelect={() => {
-                                  if (newGroupSkus.includes(item.product_sku)) {
-                                    setNewGroupSkus(newGroupSkus.filter(s => s !== item.product_sku));
-                                  } else {
-                                    setNewGroupSkus([...newGroupSkus, item.product_sku]);
-                                  }
-                                  setNewPlan((prev) => ({ ...prev, ads_group_id: null, product_sku: '' }));
-                                }}
-                              >
-                                <Check className={cn('mr-2 h-4 w-4', newGroupSkus.includes(item.product_sku) ? 'opacity-100' : 'opacity-0')} />
-                                <div className="flex flex-col overflow-hidden">
-                                  <span className="font-medium truncate">{item.erp_name}</span>
-                                  <span className="text-[10px] text-slate-500">{item.product_sku}</span>
-                                </div>
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        </>
-                      ) : (
-                        <>
-                          <CommandGroup heading="Campanhas Ads Existentes">
-                            {combinedGroups.map((group) => (
-                              <CommandItem
-                                key={`group-single-${group.id}`}
-                                value={`group ${group.code || ''} ${group.name}`}
-                                onSelect={() => {
-                                  setNewPlan((prev) => ({ ...prev, ads_group_id: group.id, product_sku: '' }));
-                                  setNewGroupSkus([]);
-                                  setOpen(false);
-                                }}
-                              >
-                                <Check className={cn('mr-2 h-4 w-4', newPlan.ads_group_id === group.id ? 'opacity-100' : 'opacity-0')} />
-                                <span className="font-medium truncate">{group.name}</span>
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                          <CommandGroup heading="Grupos Comerciais (Auto-preencher Campanha)">
-                            {catalogGroups.map((group) => (
-                              <CommandItem
-                                key={`prodgroup-single-${group.id}`}
-                                value={`prodgroup ${group.code || ''} ${group.name}`}
-                                onSelect={() => {
-                                  const skus = catalog.filter(c => c.product_group_id === group.id).map(c => c.product_sku);
-                                  setNewGroupSkus(Array.from(new Set([...newGroupSkus, ...skus])));
-                                  setNewGroupName(group.name);
-                                  setNewPlan((prev) => ({ ...prev, ads_category: 'CAMPANHA', ads_group_id: null, product_sku: '' }));
-                                }}
-                              >
-                                <Plus className="mr-2 h-4 w-4 text-emerald-500" />
-                                <span className="font-medium truncate">{group.name}</span>
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                          <CommandGroup heading="Produtos Individuais (SKUs)">
-                            {catalog.filter(item => !item.is_hidden).map((item) => (
-                            <CommandItem
-                              key={`sku-${item.product_sku}`}
-                              value={`sku ${item.product_sku} ${item.erp_name}`}
-                              onSelect={() => {
-                                setNewPlan((prev) => ({ ...prev, ads_group_id: null, product_sku: item.product_sku }));
-                                setNewGroupSkus([]);
-                                setOpen(false);
-                              }}
-                            >
-                              <Check className={cn('mr-2 h-4 w-4', newPlan.product_sku === item.product_sku ? 'opacity-100' : 'opacity-0')} />
-                              <div className="flex flex-col overflow-hidden">
-                                <span className="font-medium truncate">{item.erp_name}</span>
-                                <span className="text-[10px] text-slate-500">{item.product_sku}</span>
-                              </div>
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                        </>
-                      )}
-                    </CommandList>
-                  </Command>
-                </div>
-              )}
-            </div>
-            {newPlan.ads_group_id && selectedGroupItems.length > 0 && (
-              <p className="px-1 text-[11px] text-slate-500">SKUs da campanha: {selectedGroupItems.map((item) => item.product_sku).join(', ')}</p>
-            )}
-          </div>
-          <Button onClick={handleAddPlanClick} disabled={upsertDailyMutation.isPending || (newPlan.ads_category === 'CAMPANHA' ? (newGroupIds.length === 0 && newGroupSkus.length === 0) : (!newPlan.product_sku && !newPlan.ads_group_id))} className="bg-[#009b5a] hover:bg-[#00804b] text-white font-semibold h-9 px-6 transition-colors shadow-sm">
-            {upsertDailyMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Adicionar Produto à Mesa
-          </Button>
-          {(adsGroups.length === 0 && catalog.length === 0) && <p className="text-sm text-slate-500">Nenhum produto ou grupo encontrado no sistema.</p>}
-        </div>
-      )}
-
-      {/* Conteúdo da Tabela ou Estado Vazio */}
-      {groupedProducts.length > 0 ? (
-        <>
-          <div className="grid grid-cols-12 gap-4 p-4 bg-slate-100 border-x border-slate-200 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-              <div className="col-span-3">Produto</div>
-              <div className="col-span-1 text-right">Orçamento</div>
-              <div className="col-span-1 text-right">Gasto</div>
-              <div className="col-span-1 text-right">Uso</div>
-              <div className="col-span-1 text-right">Ads</div>
-              <div className="col-span-1 text-right">Total</div>
-              <div className="col-span-2 text-right">ACOS semana</div>
-              <div className="col-span-2 text-right pr-14">TACOS semana</div>
-          </div>
-
-          <div className="divide-y divide-slate-100 border-x border-slate-200">
-              {groupedProducts.map(group => (
-    <ProductRow
-        key={group.id}
-        group={group}
-        isExpanded={expandedProducts.has(group.id)}
-        isDeleting={isDeleting}
-        selectedForDelete={selectedForDelete}
-        activeMarketplace={activeMarketplaces[group.id]}
-        addingMktGroupId={addingMktGroupId}
-        catalogMap={catalogMap}
-        mounted={mounted}
-        weekStartStr={weekStartStr}
-        onToggleExpand={toggleProduct}
-        onSelectMarketplace={selectMarketplace}
-        onToggleDeleteSelection={toggleDeleteSelection}
-        onEditPlan={handleEditPlan}
-        onDeleteProduct={handleProductGroupDelete}
-        onDeleteSingle={handleSingleDelete}
-        onAddMarketplace={handleAddMarketplaceToGroup}
-        onSetAddingMktGroupId={setAddingMktGroupId}
-        onSaveDailyField={saveDailyField}
+    <AdsTableAstryx 
+      data={astryxData}
+      currentMonday={currentMonday}
+      onNextWeek={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}
+      onPreviousWeek={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}
+      onExportExcel={handleExportExcel}
+      onImportCsv={() => document.getElementById('shopee-csv-upload')?.click()}
+      onNewPlan={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }}
+      onBatchDelete={handleBatchDelete}
     />
-))}
-          </div>
 
-          {/* Totais do Rodapé */}
-          <div className="bg-slate-50 border border-slate-200 rounded-b-2xl p-4">
-              <div className="grid grid-cols-12 gap-4 items-center">
-                  <div className="col-span-3 text-[10px] font-black uppercase tracking-[0.3em] text-slate-900">
-                      Totais da Semana
-                  </div>
-                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-500">
-                      {formatCurrency(weeklyTotals.budget)}
-                  </div>
-                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-900">
-                      {formatCurrency(weeklyTotals.spent)}
-                  </div>
-                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-900">
-                      {formatPct(weeklyTotals.budget > 0 ? (weeklyTotals.spent / weeklyTotals.budget) * 100 : 0)}
-                  </div>
-                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-900">
-                      {weeklyTotals.ordersWithAds}
-                  </div>
-                  <div className="col-span-1 text-right text-xs font-mono tabular-nums font-black text-slate-900">
-                      {weeklyTotals.totalOrders}
-                  </div>
-                  <div className="col-span-2 text-right text-xs font-mono tabular-nums font-black text-[#0070f3]">
-                      {formatOptionalPct(weeklyTotals.acos)}
-                  </div>
-                  <div className="col-span-2 text-right text-xs font-mono tabular-nums font-black text-[#4ade80] pr-14">
-                      {formatOptionalPct(weeklyTotals.tacos)}
-                  </div>
-              </div>
-          </div>
-        </>
-      ) : (
-        <div className="flex flex-col items-center justify-center bg-white border border-slate-200 border-t-0 rounded-b-2xl p-12 text-center text-slate-500">
-          <Calendar className="mb-3 h-8 w-8 text-slate-300" />
-          <p className="font-semibold text-slate-900">Nenhum planejamento semanal</p>
-          <p className="mt-1 max-w-sm text-sm">Adicione um novo planejamento para que os produtos apareçam na mesa principal da semana.</p>
-        </div>
-      )}
+    <input 
+      type="file" 
+      id="shopee-csv-upload" 
+      style={{ display: 'none' }} 
+      accept=".csv"
+      onChange={async (e) => {
+          const files = e.target.files
+          if (!files || files.length === 0) return
+          const toastId = toast.loading(`Processando ${files.length} arquivo(s)...`)
+          
+          let totalProcessed = 0;
+          let totalUnmapped = 0;
+          let errors = 0;
+
+          for (let i = 0; i < files.length; i++) {
+              const formData = new FormData()
+              formData.append('file', files[i])
+              try {
+                  const { data } = await api.post('/ads/upload/shopee', formData)
+                  totalProcessed += data.inserted_count || 0;
+                  totalUnmapped += data.unmapped_products?.length || 0;
+               } catch (err) {
+                   errors++;
+                   const axiosError = err as { response?: { data?: { detail?: string } } }
+                   console.error(axiosError.response?.data?.detail || 'Erro ao processar CSV')
+               }
+          }
+          
+          if (errors === 0) {
+              toast.success(`${totalProcessed} registros processados com sucesso!`, { id: toastId })
+          } else {
+              toast.error(`${totalProcessed} registros processados. Falha em ${errors} arquivo(s).`, { id: toastId, duration: 5000 })
+          }
+
+          if (totalUnmapped > 0) {
+              toast.warning(`${totalUnmapped} produtos não mapeados no total.`, { duration: 5000 })
+          }
+          
+          queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+          queryClient.invalidateQueries({ queryKey: ['ads-daily-snapshots'] })
+          
+          e.target.value = ''
+      }}
+    />
 
       <AlertDialog open={alertState.open} onOpenChange={(open) => setAlertState(prev => ({ ...prev, open }))}>
         <AlertDialogContent>
@@ -1320,6 +1016,5 @@ export function AdsWeeklyPlanner() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
   </div>
 }

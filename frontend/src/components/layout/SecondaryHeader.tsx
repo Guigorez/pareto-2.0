@@ -10,6 +10,7 @@ import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { RotateCw, Save, Loader2 } from 'lucide-react'
 import api from '@/services/api'
 import { toast } from 'sonner'
+import { TabList, Tab, TabMenu } from '@astryxdesign/core/TabList'
 
 export function SecondaryHeader() {
     const pathname = usePathname()
@@ -43,11 +44,13 @@ export function SecondaryHeader() {
     // Shared layout wrapper for the secondary header to ensure Vercel-style integration
     const HeaderContainer = ({ children, className }: { children: React.ReactNode, className?: string }) => (
         <div className={cn(
-            "fixed top-14 md:top-0 right-0 z-20 h-11 border-b border-slate-100 dark:border-white/[0.04] bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md px-6 transition-all duration-300 left-4 flex items-center justify-between",
+            "fixed top-14 md:top-0 right-0 z-20 h-11 border-b border-slate-200/40 dark:border-white/[0.04] bg-[#f9f9f9] dark:bg-[#0a0a0a] transition-all duration-300 left-4 flex items-center justify-center",
             isCollapsed ? "md:left-20" : "md:left-[228px]",
             className
         )}>
-            {children}
+            <div className="max-w-7xl w-full mx-auto px-4 md:px-6 flex items-center justify-center h-full relative">
+                {children}
+            </div>
         </div>
     );
 
@@ -75,29 +78,26 @@ export function SecondaryHeader() {
     // Planning detail view — tabs
     if (isPurchasesPlanning) {
         const planningTab = searchParams.get('tab') || 'overview';
-        const OPERATION_TABS = [
-            { id: 'overview', label: 'Visão Geral' },
-            { id: 'premissas', label: 'Premissas' },
-            { id: 'financeiro', label: 'Financeiro' },
-            { id: 'arquivos', label: 'Arquivos' },
-            { id: 'preco-definitivo', label: 'Preço Definitivo' },
-            { id: 'notas', label: 'Notas' },
-        ];
         return (
             <HeaderContainer>
-                <div className="flex items-center h-full overflow-x-auto no-scrollbar gap-2">
-                    {OPERATION_TABS.map((tab) => (
-                        <TabButton 
-                            key={tab.id}
-                            label={tab.label}
-                            active={planningTab === tab.id}
-                            onClick={() => handleTabChange(tab.id)}
+                <div className="flex items-center justify-center h-full overflow-x-auto no-scrollbar gap-2">
+                    <TabList value={planningTab} onChange={handleTabChange}>
+                        <Tab value="overview" label="Visão Geral" />
+                        <Tab value="arquivos" label="Arquivos" />
+                        <Tab value="notas" label="Notas" />
+                        <TabMenu
+                            label="Financeiro"
+                            options={[
+                                { value: 'financeiro', label: 'Modelo de Pagamento' },
+                                { value: 'premissas', label: 'Premissas' },
+                                { value: 'preco-definitivo', label: 'Preço Definitivo' },
+                            ]}
                         />
-                    ))}
+                    </TabList>
                 </div>
 
                 {planningTab !== 'overview' && planningTab !== 'arquivos' && planningTab !== 'notas' && (
-                    <div className="flex items-center gap-2">
+                    <div className="absolute right-4 md:right-6 flex items-center gap-2">
                         <Button
                             size="sm"
                             variant="default"
@@ -125,97 +125,43 @@ export function SecondaryHeader() {
 
     // Purchases list view
     if (isPurchases) {
-        const PURCHASES_TABS = [
-            { id: 'operacoes', label: 'Operações', href: '/compras' },
-            { id: 'taxes', label: 'Impostos', href: '/compras/impostos' },
-            { id: 'catalog', label: 'Catálogo', href: '/compras/catalogo' },
-        ];
+        const activeTab = pathname === '/compras/impostos' ? 'taxes' : pathname === '/compras/catalogo' ? 'catalog' : 'operacoes';
+        const handlePurchasesTabChange = (val: string) => {
+            if (val === 'taxes') router.push('/compras/impostos');
+            else if (val === 'catalog') router.push('/compras/catalogo');
+            else router.push('/compras');
+        };
         return (
             <HeaderContainer>
-                <div className="flex items-center h-full gap-2">
-                    {PURCHASES_TABS.map((tab) => (
-                        <TabButton
-                            key={tab.id}
-                            label={tab.label}
-                            active={tab.href === pathname}
-                            onClick={() => router.push(tab.href)}
-                        />
-                    ))}
+                <div className="flex items-center justify-center h-full overflow-x-auto no-scrollbar gap-2">
+                    <TabList value={activeTab} onChange={handlePurchasesTabChange}>
+                        <Tab value="operacoes" label="Operações" />
+                        <Tab value="taxes" label="Impostos" />
+                        <Tab value="catalog" label="Catálogo" />
+                    </TabList>
                 </div>
             </HeaderContainer>
         )
     }
 
-    // Ads tabs
-    if (isAds) {
-        return (
-            <HeaderContainer>
-                <div className="flex items-center h-full gap-2">
-                    <TabButton
-                        label="Planejamento Diário"
-                        active={searchParams.get('tab') === 'planejamento' || !searchParams.get('tab')}
-                        onClick={() => handleTabChange('planejamento')}
-                    />
-                    <TabButton
-                        label="Guilhermina AI"
-                        active={searchParams.get('tab') === 'guilhermina'}
-                        onClick={() => handleTabChange('guilhermina')}
-                    />
-                </div>
-            </HeaderContainer>
-        )
-    }
+
 
     // Forecast simulator tabs
     const isForecast = pathname.startsWith('/vendas/previsao');
     if (isForecast) {
-        // Helper specifically for Forecast's dark theme tabs
-        const ForecastTabButton = ({ active, label, onClick }: { active: boolean, label: string, onClick: () => void }) => (
-            <button
-                onClick={onClick}
-                className={cn(
-                    "relative h-11 px-1 text-sm transition-colors whitespace-nowrap bg-transparent outline-none",
-                    active ? "text-slate-900 dark:text-white font-medium" : "text-slate-500 dark:text-white/40 font-normal hover:text-slate-900 dark:hover:text-white/60"
-                )}
-            >
-                {label}
-                {active && (
-                    <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-slate-900 dark:bg-white animate-in fade-in slide-in-from-bottom-1 duration-200" />
-                )}
-            </button>
-        );
-
+        const forecastTab = searchParams.get('tab') || 'cashflow';
         return (
-            <HeaderContainer className="bg-white/80 dark:bg-[#000000]/80 border-slate-200/60 dark:border-white/[0.08] text-slate-900 dark:text-white">
-                <div className="flex items-center h-full gap-8 overflow-x-auto no-scrollbar">
-                    <ForecastTabButton
-                        label="Fluxo de Caixa"
-                        active={searchParams.get('tab') === 'cashflow' || !searchParams.get('tab')}
-                        onClick={() => handleTabChange('cashflow')}
-                    />
-                    <ForecastTabButton
-                        label="DRE Mensal"
-                        active={searchParams.get('tab') === 'dre'}
-                        onClick={() => handleTabChange('dre')}
-                    />
-                    <ForecastTabButton
-                        label="Detalhamento S&OP"
-                        active={searchParams.get('tab') === 'details'}
-                        onClick={() => handleTabChange('details')}
-                    />
+            <HeaderContainer>
+                <div className="flex items-center justify-center h-full overflow-x-auto no-scrollbar gap-2">
+                    <TabList value={forecastTab} onChange={handleTabChange}>
+                        <Tab value="cashflow" label="Fluxo de Caixa" />
+                        <Tab value="dre" label="DRE Mensal" />
+                        <Tab value="details" label="Detalhamento S&OP" />
+                    </TabList>
                 </div>
             </HeaderContainer>
         )
     }
 
-    if (isSales || isHome) {
-        return (
-            <div className={cn(
-                "fixed top-14 md:top-0 right-0 z-20 h-px border-b border-slate-100 dark:border-white/[0.04] bg-white/80 dark:bg-[#000000]/80 backdrop-blur-md transition-all duration-300 left-4",
-                isCollapsed ? "md:left-20" : "md:left-[228px]"
-            )} />
-        )
-    }
-
-    return null;
+    return <HeaderContainer>{null}</HeaderContainer>;
 }
