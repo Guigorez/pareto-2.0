@@ -12,6 +12,11 @@ import { VStack, HStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { Card } from '@astryxdesign/core/Card';
 import { ChevronRight, ChevronLeft, ChevronDown, Trash2 } from 'lucide-react';
+import { DailyMetricsPopover } from '@/components/modules/sales/DailyMetricsPopover';
+import { cn } from '@/lib/utils';
+import { DAYS_SHORT, formatCurrency, formatDateLabel } from './ads-utils';
+import type { AdSpendWeeklyGrid, AdSpendDailyGrid } from '@/hooks/use-ads';
+import type { TablePlugin, BodyRowRenderProps } from '@astryxdesign/core/Table';
 
 export interface AdsItem extends Record<string, unknown> {
   id: string;
@@ -26,6 +31,11 @@ export interface AdsItem extends Record<string, unknown> {
   total: number;
   acos_week: number;
   tacos_week: number;
+  isDailyRow?: boolean;
+  isDailyRowContainer?: boolean;
+  isExpanded?: boolean;
+  date?: string;
+  originalRow?: any;
 }
 
 const decisionVariant: Record<string, 'green' | 'blue' | 'purple' | 'red' | 'neutral'> = {
@@ -53,6 +63,8 @@ export interface AdsTableAstryxProps {
   onImportCsv: () => void;
   onNewPlan: () => void;
   onBatchDelete: () => void;
+  onToggleExpand?: (id: string) => void;
+  renderExpandedRow?: (item: AdsItem) => React.ReactNode;
 }
 
 // Marker to identify group-header rows
@@ -66,7 +78,9 @@ export default function AdsTableAstryx({
   onExportExcel,
   onImportCsv,
   onNewPlan,
-  onBatchDelete
+  onBatchDelete,
+  onToggleExpand,
+  renderExpandedRow,
 }: AdsTableAstryxProps) {
   const [search, setSearch] = useState('');
   const [filterDecision, setFilterDecision] = useState('all');
@@ -99,15 +113,34 @@ export default function AdsTableAstryx({
             </HStack>
           );
         }
+        if (item.isDailyRow) {
+          return (
+            <div style={{ paddingLeft: '28px' }}>
+              <Text type="body" color="secondary" weight="bold">{item.product as string}</Text>
+            </div>
+          );
+        }
         return (
-          <VStack gap={0}>
-            <Text type="body" weight="bold">
-              {item.product as string}
-            </Text>
-            <Text type="supporting" color="secondary">
-              {item.sku as string}
-            </Text>
-          </VStack>
+          <HStack gap={2} vAlign="center">
+            <button 
+              onClick={(e) => { e.stopPropagation(); onToggleExpand?.(item.id); }}
+              style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}
+            >
+              {item.isExpanded ? (
+                <ChevronDown style={{ width: 14, height: 14, color: '#64748b' }} />
+              ) : (
+                <ChevronRight style={{ width: 14, height: 14, color: '#64748b' }} />
+              )}
+            </button>
+            <VStack gap={0}>
+              <Text type="body" weight="bold">
+                {item.product as string}
+              </Text>
+              <Text type="supporting" color="secondary">
+                {item.sku as string}
+              </Text>
+            </VStack>
+          </HStack>
         );
       },
     },
@@ -116,7 +149,7 @@ export default function AdsTableAstryx({
       header: 'Decisão',
       width: pixel(110),
       renderCell: item => {
-        if (item[IS_GROUP_HEADER]) return null;
+        if (item[IS_GROUP_HEADER] || item.isDailyRow) return null;
         return (
           <Badge
             label={(item.decision as string) || 'Manter'}
@@ -169,33 +202,48 @@ export default function AdsTableAstryx({
       key: 'total',
       header: 'Total',
       width: pixel(80),
-      renderCell: item => (
-        <Text type="body" weight="bold">
-          {item.total as number}
-        </Text>
-      ),
+      renderCell: item => {
+        if (item.isDailyRow) {
+          return <Text type="body" color="secondary">-</Text>;
+        }
+        return (
+          <Text type="body" color="primary">
+            {item.total as number}
+          </Text>
+        );
+      },
     },
     {
       key: 'acos_week',
       header: 'ACOS semana',
       width: pixel(120),
-      renderCell: item => (
-        <Text type="body" weight="bold" style={{ color: '#0070f3' }}>
-          {formatPct(item.acos_week as number)}
-        </Text>
-      ),
+      renderCell: item => {
+        if (item.isDailyRow) {
+          return <Text type="body" color="secondary">-</Text>;
+        }
+        return (
+          <Text type="body" weight="bold" style={{ color: '#3b82f6' }}>
+            {formatPct(item.acos_week as number)}
+          </Text>
+        );
+      },
     },
     {
       key: 'tacos_week',
       header: 'TACOS semana',
       width: pixel(120),
-      renderCell: item => (
-        <Text type="body" weight="bold" style={{ color: '#16a34a' }}>
-          {formatPct(item.tacos_week as number)}
-        </Text>
-      ),
+      renderCell: item => {
+        if (item.isDailyRow) {
+          return <Text type="body" color="secondary">-</Text>;
+        }
+        return (
+          <Text type="body" weight="bold" style={{ color: '#22c55e' }}>
+            {formatPct(item.tacos_week as number)}
+          </Text>
+        );
+      },
     },
-  ], [collapsedGroups]);
+  ], [collapsedGroups, onToggleExpand]);
 
   const filteredData = useMemo(() => {
     return data.filter(item => {
@@ -254,9 +302,19 @@ export default function AdsTableAstryx({
     return rows;
   }, [filteredData, collapsedGroups]);
 
-  // Custom plugin: treat header rows as collapsible group headers
-  const groupPlugin = useMemo(() => ({
-    transformBodyRow(props: Record<string, unknown>, item: AdsItem) {
+  // Custom plugin: handle group headers and daily containers
+  const rowPlugin = useMemo<TablePlugin<AdsItem>>(() => ({
+    transformBodyRow(props: BodyRowRenderProps, item: AdsItem) {
+      if (item.isDailyRowContainer && renderExpandedRow) {
+        return {
+          ...props,
+          children: (
+            <td colSpan={columns.length} style={{ padding: 0 }}>
+              {renderExpandedRow(item)}
+            </td>
+          )
+        };
+      }
       if (!item[IS_GROUP_HEADER]) return props;
       const groupKey = item.category;
       const collapsed = collapsedGroups.has(groupKey);
@@ -274,7 +332,7 @@ export default function AdsTableAstryx({
         },
       };
     },
-  }), [collapsedGroups]);
+  }), [collapsedGroups, renderExpandedRow]);
 
   return (
     <VStack gap={6} hAlign="stretch">
@@ -400,9 +458,11 @@ export default function AdsTableAstryx({
         <Table
           data={dataWithGroupHeaders}
           columns={columns}
-          idKey="id"
-          plugins={{ groupStyle: groupPlugin as never }}
+          density="compact"
+          verticalAlign="middle"
+          dividers="rows"
           hasHover
+          plugins={{ groupedRows: rowPlugin }}
         />
       </Card>
     </VStack>

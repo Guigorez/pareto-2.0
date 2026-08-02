@@ -18,7 +18,9 @@ import { DailyInputCell } from '@/components/modules/sales/DailyInputCell'
 import { ProductRow } from '@/components/modules/sales/ProductRow'
 import { DAYS_SHORT, MARKETPLACE_OPTIONS, type GroupedProductRow, formatCurrency, formatPct, formatOptionalPct, getAcosDisplay, getMonday, formatDate, getRowId, getProductGroupKey, getDailyKey, formatDateLabel, formatMarketplaceLabel } from './ads-utils'
 import api from '@/services/api'
-import AdsTableAstryx, { AdsItem } from './AdsTableAstryx'
+import AdsTableAstryx from './AdsTableAstryx';
+import { ProductRowExpanded } from './ProductRow';
+import type { AdsItem } from './AdsTableAstryx';
 
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -137,25 +139,47 @@ export function AdsWeeklyPlanner() {
   const astryxData = useMemo<AdsItem[]>(() => {
     return groupedProducts.flatMap(gp => {
       const categoryLabel = activeTab === 'DIARIO' ? 'Ads Diário' : gp.product_name;
-      
-      return gp.marketplaces.map((m, index) => {
-        return {
-          id: `${gp.id}-${m.marketplace || m.channel}-${index}`,
+      const rowId = gp.id;
+      const isExpanded = expandedProducts.has(rowId);
+      const rows: AdsItem[] = [];
+
+      rows.push({
+          id: rowId,
           category: categoryLabel,
-          product: gp.product_name || m.product_sku,
-          sku: `${m.product_sku} • ${m.marketplace || m.channel}`,
+          product: gp.product_name,
+          sku: gp.member_skus.length > 0 ? `${gp.marketplaces.length} MKTPS | ` + gp.member_skus.map(sku => catalogMap.get(sku)?.erp_name || sku).join(' / ') : gp.product_sku,
           decision: 'Manter',
-          budget: m.weekly_budget || 0,
-          spent: m.weekly_spent || 0,
-          usage: m.weekly_budget > 0 ? ((m.weekly_spent || 0) / m.weekly_budget) * 100 : 0,
-          ads: m.total_orders_with_ads || 0,
-          total: m.total_orders || 0,
-          acos_week: m.weekly_acos || 0,
-          tacos_week: m.weekly_tacos || 0,
-        };
+          budget: gp.weekly_budget || 0,
+          spent: gp.weekly_spent || 0,
+          usage: gp.weekly_budget > 0 ? ((gp.weekly_spent || 0) / gp.weekly_budget) * 100 : 0,
+          ads: gp.total_orders_with_ads || 0,
+          total: gp.total_orders || 0,
+          acos_week: gp.weekly_acos || 0,
+          tacos_week: gp.weekly_tacos || 0,
+          isExpanded,
       });
+
+      if (isExpanded) {
+         rows.push({
+            id: `${rowId}-days-container`,
+            category: categoryLabel,
+            product: '',
+            sku: '', 
+            decision: '',
+            budget: 0,
+            spent: 0,
+            usage: 0,
+            ads: 0,
+            total: 0,
+            acos_week: 0,
+            tacos_week: 0,
+            isDailyRowContainer: true,
+            originalRow: gp
+         });
+      }
+      return rows;
     });
-  }, [groupedProducts, activeTab]);
+  }, [groupedProducts, activeTab, expandedProducts, currentMonday, catalogMap]);
 
   const catalogGroups = useMemo(() => {
     const map = new Map<number, { id: number, name: string, code?: string }>()
@@ -952,6 +976,29 @@ export function AdsWeeklyPlanner() {
       onImportCsv={() => document.getElementById('shopee-csv-upload')?.click()}
       onNewPlan={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }}
       onBatchDelete={handleBatchDelete}
+      onToggleExpand={toggleProduct}
+      renderExpandedRow={(item) => (
+        <ProductRowExpanded
+          group={item.originalRow}
+          isExpanded={true}
+          isDeleting={isDeleting}
+          selectedForDelete={selectedForDelete}
+          activeMarketplace={activeMarketplaces[item.originalRow.id]}
+          addingMktGroupId={addingMktGroupId}
+          catalogMap={catalogMap}
+          mounted={mounted}
+          weekStartStr={weekStartStr}
+          onToggleExpand={toggleProduct}
+          onSelectMarketplace={selectMarketplace}
+          onToggleDeleteSelection={toggleDeleteSelection}
+          onEditPlan={handleEditPlan}
+          onDeleteProduct={handleProductGroupDelete}
+          onDeleteSingle={handleSingleDelete}
+          onAddMarketplace={handleAddMarketplaceToGroup}
+          onSetAddingMktGroupId={setAddingMktGroupId}
+          onSaveDailyField={saveDailyField}
+        />
+      )}
     />
 
     <input 

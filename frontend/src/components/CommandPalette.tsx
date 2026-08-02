@@ -12,6 +12,19 @@ import {
     Package,
     ShoppingCart,
     BarChart2,
+    BarChart3,
+    Megaphone,
+    CalendarDays,
+    MousePointerClick,
+    Sparkles,
+    Ship,
+    Scale,
+    Factory,
+    PiggyBank,
+    Receipt,
+    FileSpreadsheet,
+    PieChart,
+    Store,
     FileText,
     Star,
     History,
@@ -29,8 +42,6 @@ import {
     CommandShortcut,
 } from "@/components/ui/command"
 
-
-
 import axios from "axios"
 import { useCommandPalette } from "@/providers/CommandPaletteProvider"
 import { useUserContext } from "@/context/UserContext"
@@ -45,10 +56,19 @@ type SearchResult = {
 
 const STATIC_PAGES = [
     { id: 'nav_home', title: 'Dashboard (Home)', subtitle: 'Página inicial e visão geral', url: '/home', icon: LayoutDashboard, color: 'text-slate-500', synonyms: ['inicio', 'dashboard', 'painel'] },
-    { id: 'nav_sales', title: 'Vendas', subtitle: 'Análise e acompanhamento de vendas', url: '/vendas', icon: BarChart2, color: 'text-purple-500', synonyms: ['vendas', 'sales', 'pedidos', 'receita'] },
-    { id: 'nav_inventory', title: 'Estoque', subtitle: 'Inventário e Produtos', url: '/vendas/produtos', icon: Package, color: 'text-purple-500', synonyms: ['estoque', 'inventory', 'produtos', 'stock', 'itens'] },
-    { id: 'nav_finance', title: 'Financeiro', subtitle: 'DRE, Lançamentos e Fluxo de Caixa', url: '/financeiro', icon: FileText, color: 'text-emerald-500', synonyms: ['financeiro', 'finance', 'dre', 'fluxo de caixa', 'dinheiro'] },
-    { id: 'nav_purchases', title: 'Exportação e Compras', subtitle: 'Gerenciador principal de importações', url: '/compras', icon: ShoppingCart, color: 'text-blue-500', synonyms: ['compras', 'purchases', 'importação', 'exportação'] },
+    { id: 'nav_sales', title: 'Dashboard de Vendas', subtitle: 'Análise e acompanhamento de vendas', url: '/vendas', icon: BarChart3, color: 'text-purple-500', synonyms: ['vendas', 'sales', 'pedidos', 'receita', 'dashboard'] },
+    { id: 'nav_inventory', title: 'Estoque Físico', subtitle: 'Inventário e Produtos', url: '/vendas/produtos', icon: Package, color: 'text-purple-500', synonyms: ['estoque', 'inventory', 'produtos', 'stock', 'itens', 'fisico'] },
+    { id: 'nav_mkt_promo', title: 'Calendário Promocional', subtitle: 'Marketing e Campanhas Marketplace', url: '/marketing', icon: CalendarDays, color: 'text-rose-500', synonyms: ['marketing', 'campanhas', 'promoção', 'calendario'] },
+    { id: 'nav_mkt_ads', title: 'Performance de Ads', subtitle: 'Métricas de Mídia e Conversão', url: '/marketing/ads', icon: MousePointerClick, color: 'text-rose-500', synonyms: ['ads', 'performance', 'mídia', 'acos', 'tacos', 'anúncios'] },
+    { id: 'nav_mkt_guilhermina', title: 'Guilhermina AI', subtitle: 'Inteligência Artificial para Anúncios', url: '/marketing/guilhermina', icon: Sparkles, color: 'text-violet-500', synonyms: ['guilhermina', 'ai', 'ia', 'inteligencia artificial'] },
+    { id: 'nav_purchases', title: 'Gestão de Contêineres', subtitle: 'Operações de embarque e contêineres de importação', url: '/compras', icon: Container, color: 'text-blue-500', synonyms: ['compras', 'purchases', 'importação', 'embarques', 'conteineres', 'containers'] },
+    { id: 'nav_purchases_viability', title: 'Viabilidade de Importação', subtitle: 'Simulador de landed cost e impostos de importação', url: '/compras/pesquisa-importacao', icon: Scale, color: 'text-blue-500', synonyms: ['pesquisa', 'viabilidade', 'landed cost', 'impostos', 'simulador'] },
+    { id: 'nav_purchases_factories', title: 'Catálogo de Fábricas', subtitle: 'Gestão de fábricas e fornecedores de sourcing', url: '/compras/fabricas', icon: Factory, color: 'text-blue-500', synonyms: ['fabricas', 'fornecedores', 'sourcing', 'manufatura'] },
+    { id: 'nav_finance', title: 'Posição Consolidada', subtitle: 'Visão geral de caixa, tesouraria e capital imobilizado', url: '/financeiro', icon: PiggyBank, color: 'text-emerald-500', synonyms: ['financeiro', 'finance', 'caixa', 'tesouraria', 'consolidado'] },
+    { id: 'nav_finance_postings', title: 'Lançamentos', subtitle: 'Movimentações de entrada e saída de caixa', url: '/financeiro/lancamentos', icon: Receipt, color: 'text-emerald-500', synonyms: ['lançamentos', 'movimentações', 'despesas', 'entradas', 'saídas'] },
+    { id: 'nav_finance_dre_analytical', title: 'DRE Analítico', subtitle: 'Demonstrativo do Resultado do Exercício em tabela', url: '/financeiro/dre', icon: FileSpreadsheet, color: 'text-emerald-500', synonyms: ['dre', 'analitico', 'tabela', 'demonstrativo', 'resultado'] },
+    { id: 'nav_finance_dre_graphical', title: 'DRE Gráfico', subtitle: 'Visualização gráfica do desempenho e resultado financeiro', url: '/reuniao', icon: PieChart, color: 'text-emerald-500', synonyms: ['dre', 'grafico', 'performance', 'resultado', 'graficos'] },
+    { id: 'nav_finance_marketplaces', title: 'Conciliação de Marketplaces', subtitle: 'Extrator e conciliação de custos por marketplace', url: '/financeiro/marketplaces', icon: Store, color: 'text-emerald-500', synonyms: ['marketplaces', 'conciliação', 'extrator', 'custos', 'taxas'] },
     { id: 'nav_tasks', title: 'Tarefas', subtitle: 'Quadro de tarefas e projetos', url: '/tarefas', icon: ListTodo, color: 'text-amber-500', synonyms: ['tarefas', 'tasks', 'projetos', 'to do'] },
     { id: 'nav_settings', title: 'Configurações', subtitle: 'Preferências e contas do Pareto', url: '/configuracoes', icon: Settings, color: 'text-slate-500', synonyms: ['configurações', 'settings', 'ajustes'] },
     
