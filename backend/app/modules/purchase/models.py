@@ -52,6 +52,12 @@ class ImportOperationBase(SQLModel):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
+    # Dispatch Fields
+    dispatch_company: Optional[str] = Field(default=None, description="Despacho - Empresa")
+    dispatch_assessor: Optional[str] = Field(default=None, description="Despacho - Acessor")
+    dispatch_port: Optional[str] = Field(default=None, description="Despacho - Porto")
+    dispatch_destination: Optional[str] = Field(default=None, description="Despacho - Destino Final")
+
     # --- Global Premissas (Inherited by Containers) ---
     exchange_rate: float = Field(default=1.0, description="Dólar Compras / USD to BRL")
     

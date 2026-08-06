@@ -48,6 +48,12 @@ export interface ImportOperation {
     created_at: string;
     updated_at: string;
 
+    // Dispatch Fields
+    dispatch_company?: string;
+    dispatch_assessor?: string;
+    dispatch_port?: string;
+    dispatch_destination?: string;
+
     // Global Premissas
     exchange_rate: number;
     freight_value: number;

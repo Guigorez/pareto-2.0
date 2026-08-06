@@ -41,11 +41,14 @@ from app.modules.sales.ads_agent.agent_service import run_daily_analysis
 router = APIRouter()
 router.include_router(sop_router)
 
+from typing import Optional, Dict, Any
 from pydantic import BaseModel
 
 class AdsAgentRequest(BaseModel):
     date: Optional[str] = None
     target_date: Optional[str] = None
+    report: Optional[Dict[str, Any]] = None
+    excel_b64: Optional[str] = None
 
 @router.post("/ads_agent/run")
 async def trigger_ads_agent(
@@ -94,7 +97,13 @@ async def trigger_ads_agent_dispatch(
     try:
         from app.modules.sales.ads_agent.whatsapp_dispatch import dispatch_guilhermina_report
         company_id = request.state.company["id"]
-        success, msg = await dispatch_guilhermina_report(session, target_date, company_id)
+        success, msg = await dispatch_guilhermina_report(
+            db=session, 
+            target_date=target_date, 
+            company_id=company_id,
+            pre_generated_report=payload.report,
+            excel_b64=payload.excel_b64
+        )
         if not success:
             raise HTTPException(status_code=500, detail=msg)
         return {"success": True, "date": target_date, "message": msg}

@@ -1,7 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../../node_modules/@astryxdesign/core/src/reset.css";
+@import "../../node_modules/@astryxdesign/core/dist/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: var(--font-geist);
@@ -45,37 +48,33 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
-
-  /* Vercel Shadows */
-  --shadow-ring: none;
-  --shadow-stack: none;
-  --shadow-focus: none;
 }
 
 @layer base {
-  :root {
-    /* --- VERCEL DESIGN SYSTEM --- */
-    
-    /* Core palette */
-    --background: hsl(0 0% 100%); /* #ffffff */
-    --foreground: hsl(0 0% 9%);   /* #171717 (Vercel Black) */
+  html.light, html.light * {
+    color-scheme: light !important;
+  }
+  html.dark, html.dark * {
+    color-scheme: dark !important;
+  }
+  :root, .light {
+    /* App-specific tokens (Tailwind/shadcn) — these do NOT conflict with Astryx */
+    --background: hsl(0 0% 100%);
+    --foreground: hsl(0 0% 9%);
 
-    /* Surfaces */
     --card: hsl(0 0% 100%);
     --card-foreground: hsl(0 0% 9%);
     --popover: hsl(0 0% 100%);
     --popover-foreground: hsl(0 0% 9%);
 
-    /* Primary Actions (Vercel uses black for primary) */
-    --primary: hsl(0 0% 9%); 
+    --primary: hsl(0 0% 9%);
     --primary-foreground: hsl(0 0% 100%);
 
-    /* Neutrals & Secondaries */
-    --secondary: hsl(0 0% 98%); /* Gray 50 (#fafafa) */
+    --secondary: hsl(0 0% 98%);
     --secondary-foreground: hsl(0 0% 9%);
 
     --muted: hsl(0 0% 98%);
-    --muted-foreground: hsl(0 0% 40%); /* Gray 600 (#4d4d4d) */
+    --muted-foreground: hsl(0 0% 40%);
 
     --accent: hsl(0 0% 98%);
     --accent-foreground: hsl(0 0% 9%);
@@ -84,19 +83,18 @@
     --ship-red: #ff5b4f;
     --preview-pink: #de1d8d;
     --develop-blue: #0a72ef;
-    
+
     --destructive: var(--ship-red);
     --destructive-foreground: hsl(0 0% 100%);
 
-    /* Shadow-as-Border Foundations */
-    --border: hsl(0 0% 92%); /* Gray 100 (#ebebeb) for fallbacks */
+    /* Borders & inputs — use Astryx-compatible values */
+    --border: hsl(0 0% 92%);
     --input: hsl(0 0% 92%);
-    --ring: hsla(212, 100%, 48%, 1); /* Focus Blue */
+    --ring: hsla(212, 100%, 48%, 1);
 
-    /* Vercel Radius Scale */
     --radius: 6px;
 
-    /* Sidebar - Vercel style (monochrome/clean) */
+    /* Sidebar tokens */
     --sidebar: hsl(0 0% 100%);
     --sidebar-foreground: hsl(0 0% 40%);
     --sidebar-primary: hsl(0 0% 9%);
@@ -108,28 +106,27 @@
   }
 
   .dark {
-    /* Dark Mode (Achromatic/Dark Grays) */
-    --background: hsl(0 0% 0%); /* True Black */
+    --background: hsl(0 0% 0%);
     --foreground: hsl(0 0% 100%);
-    
-    --card: hsl(0 0% 4%); /* Deep dark gray */
+
+    --card: hsl(0 0% 4%);
     --card-foreground: hsl(0 0% 100%);
-    
+
     --popover: hsl(0 0% 4%);
     --popover-foreground: hsl(0 0% 100%);
-    
+
     --primary: hsl(0 0% 100%);
     --primary-foreground: hsl(0 0% 0%);
-    
+
     --secondary: hsl(0 0% 10%);
     --secondary-foreground: hsl(0 0% 100%);
-    
+
     --muted: hsl(0 0% 10%);
     --muted-foreground: hsl(0 0% 64%);
-    
+
     --accent: hsl(0 0% 10%);
     --accent-foreground: hsl(0 0% 100%);
-    
+
     --border: hsl(0 0% 15%);
     --input: hsl(0 0% 15%);
     --ring: hsla(212, 100%, 48%, 1);
@@ -150,17 +147,15 @@
 
   body {
     @apply bg-background text-foreground antialiased font-sans;
-    font-size: 14px; /* Slightly larger than 13px, but still compact for density */
+    font-size: 14px;
     zoom: 1 !important;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01", "liga" 1;
   }
 
-  /* Ensure all interactive elements inherit the system font */
   input, button, textarea, select {
     font-family: inherit;
   }
 
-  /* Prevent zoom on mobile */
   @media (max-width: 768px) {
     input,
     select,
@@ -169,7 +164,7 @@
     }
   }
 
-  /* Custom Scrollbar for Chrome/Safari - NOW GLOBAL */
+  /* Custom Scrollbar */
   ::-webkit-scrollbar {
     width: 4px;
     height: 4px;
@@ -226,211 +221,9 @@
   .tracking-heading { letter-spacing: -2.4px; }
   .tracking-tight-vercel { letter-spacing: -1.28px; }
   .tracking-standard-vercel { letter-spacing: -0.96px; }
-
-  .shadow-border { box-shadow: none; }
-  .shadow-vercel { box-shadow: none; }
-  
-  /* Global shadow override */
-  .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl, .shadow-inner, .shadow-xs {
-    box-shadow: none !important;
-  }
 }
 
-/* Ocultar spinners/setinhas de inputs do tipo number para centralizar valores perfeitamente */
-input::-webkit-outer-spin-button,
-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-input[type=number] {
-  -moz-appearance: textfield;
-}
-
-@layer base {
-  :root {
-    /* --- VERCEL DESIGN SYSTEM --- */
-    
-    /* Core palette */
-    --background: hsl(0 0% 100%); /* #ffffff */
-    --foreground: hsl(0 0% 9%);   /* #171717 (Vercel Black) */
-
-    /* Surfaces */
-    --card: hsl(0 0% 100%);
-    --card-foreground: hsl(0 0% 9%);
-    --popover: hsl(0 0% 100%);
-    --popover-foreground: hsl(0 0% 9%);
-
-    /* Primary Actions (Vercel uses black for primary) */
-    --primary: hsl(0 0% 9%); 
-    --primary-foreground: hsl(0 0% 100%);
-
-    /* Neutrals & Secondaries */
-    --secondary: hsl(0 0% 98%); /* Gray 50 (#fafafa) */
-    --secondary-foreground: hsl(0 0% 9%);
-
-    --muted: hsl(0 0% 98%);
-    --muted-foreground: hsl(0 0% 40%); /* Gray 600 (#4d4d4d) */
-
-    --accent: hsl(0 0% 98%);
-    --accent-foreground: hsl(0 0% 9%);
-
-    /* Workflow Accents */
-    --ship-red: #ff5b4f;
-    --preview-pink: #de1d8d;
-    --develop-blue: #0a72ef;
-    
-    --destructive: var(--ship-red);
-    --destructive-foreground: hsl(0 0% 100%);
-
-    /* Shadow-as-Border Foundations */
-    --border: hsl(0 0% 92%); /* Gray 100 (#ebebeb) for fallbacks */
-    --input: hsl(0 0% 92%);
-    --ring: hsla(212, 100%, 48%, 1); /* Focus Blue */
-
-    /* Vercel Radius Scale */
-    --radius: 6px;
-
-    /* Sidebar - Vercel style (monochrome/clean) */
-    --sidebar: hsl(0 0% 100%);
-    --sidebar-foreground: hsl(0 0% 40%);
-    --sidebar-primary: hsl(0 0% 9%);
-    --sidebar-primary-foreground: hsl(0 0% 100%);
-    --sidebar-accent: hsl(0 0% 98%);
-    --sidebar-accent-foreground: hsl(0 0% 9%);
-    --sidebar-border: transparent;
-    --sidebar-ring: hsla(212, 100%, 48%, 1);
-  }
-
-  .dark {
-    /* Dark Mode (Achromatic/Dark Grays) */
-    --background: hsl(0 0% 0%); /* True Black */
-    --foreground: hsl(0 0% 100%);
-    
-    --card: hsl(0 0% 4%); /* Deep dark gray */
-    --card-foreground: hsl(0 0% 100%);
-    
-    --popover: hsl(0 0% 4%);
-    --popover-foreground: hsl(0 0% 100%);
-    
-    --primary: hsl(0 0% 100%);
-    --primary-foreground: hsl(0 0% 0%);
-    
-    --secondary: hsl(0 0% 10%);
-    --secondary-foreground: hsl(0 0% 100%);
-    
-    --muted: hsl(0 0% 10%);
-    --muted-foreground: hsl(0 0% 64%);
-    
-    --accent: hsl(0 0% 10%);
-    --accent-foreground: hsl(0 0% 100%);
-    
-    --border: hsl(0 0% 15%);
-    --input: hsl(0 0% 15%);
-    --ring: hsla(212, 100%, 48%, 1);
-
-    --sidebar: hsl(0 0% 0%);
-    --sidebar-foreground: hsl(0 0% 64%);
-    --sidebar-primary: hsl(0 0% 100%);
-    --sidebar-primary-foreground: hsl(0 0% 0%);
-    --sidebar-accent: hsl(0 0% 10%);
-    --sidebar-accent-foreground: hsl(0 0% 100%);
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-
-  body {
-    @apply bg-background text-foreground antialiased font-sans;
-    font-size: 14px; /* Slightly larger than 13px, but still compact for density */
-    zoom: 1 !important;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01", "liga" 1;
-  }
-
-  /* Ensure all interactive elements inherit the system font */
-  input, button, textarea, select {
-    font-family: inherit;
-  }
-
-  /* Prevent zoom on mobile */
-  @media (max-width: 768px) {
-    input,
-    select,
-    textarea {
-      font-size: 16px !important;
-    }
-  }
-
-  /* Custom Scrollbar for Chrome/Safari - NOW GLOBAL */
-  ::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: hsl(240 5% 85%);
-    border-radius: 10px;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: hsl(240 5% 75%);
-  }
-}
-
-@layer utilities {
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: hsl(240 5% 85%);
-    border-radius: 10px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: hsl(240 5% 75%);
-  }
-  .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
-  }
-  .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
-  }
-
-  .diagonal-stripe-light {
-    background-image: linear-gradient(135deg, #F3F4F6 25%, transparent 25%, transparent 50%, #F3F4F6 50%, #F3F4F6 75%, transparent 75%, transparent);
-    background-size: 10px 10px;
-  }
-
-  .diagonal-stripe-dark {
-    background-image: linear-gradient(135deg, #18181b 25%, transparent 25%, transparent 50%, #18181b 50%, #18181b 75%, transparent 75%, transparent);
-    background-size: 10px 10px;
-  }
-
-  /* Vercel Typography Utilities */
-  .tracking-hero { letter-spacing: -2.88px; }
-  .tracking-heading { letter-spacing: -2.4px; }
-  .tracking-tight-vercel { letter-spacing: -1.28px; }
-  .tracking-standard-vercel { letter-spacing: -0.96px; }
-
-  .shadow-border { box-shadow: none; }
-  .shadow-vercel { box-shadow: none; }
-  
-  /* Global shadow override */
-  .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl, .shadow-inner, .shadow-xs {
-    box-shadow: none !important;
-  }
-}
-
-/* Ocultar spinners/setinhas de inputs do tipo number para centralizar valores perfeitamente */
+/* Ocultar spinners/setinhas de inputs do tipo number */
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
   -webkit-appearance: none;
@@ -446,6 +239,6 @@ input[type=number] {
 }
 /* Hide scrollbar for IE, Edge and Firefox */
 .no-scrollbar {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

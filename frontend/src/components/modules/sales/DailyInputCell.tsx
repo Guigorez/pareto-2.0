@@ -45,12 +45,15 @@ export function DailyInputCell({
     prevServerValue.current = serverValue
   }, [serverValue, isDirty])
 
+  const [isFocused, setIsFocused] = useState(false)
+
   const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setLocalValue(e.target.value)
     setIsDirty(true)
   }, [])
 
   const handleBlur = useCallback(() => {
+    setIsFocused(false)
     if (!isDirty) return
     const parsed = type === 'orders'
       ? parseInt(localValue, 10)
@@ -60,7 +63,7 @@ export function DailyInputCell({
   }, [localValue, isDirty, onCommit, type])
 
   const className = cn(
-    'w-full h-7 rounded border text-[10px] px-1 text-right font-mono font-bold outline-none transition-colors',
+    'w-full h-8 rounded border text-xs px-2 font-mono font-bold outline-none transition-colors',
     'focus:border-[#0070f3] focus:ring-1 focus:ring-[#0070f3]',
     type === 'spent' && isOverBudget
       ? 'border-rose-300 bg-rose-50 text-rose-600'
@@ -69,20 +72,41 @@ export function DailyInputCell({
         : 'border-slate-200 bg-white text-slate-900 placeholder:text-slate-400'
   )
 
+  const formattedDisplay = () => {
+    const num = parseFloat(localValue)
+    if (Number.isNaN(num) || num === 0) {
+      return type === 'orders' ? '0' : 'R$ 0,00'
+    }
+    return type === 'orders'
+      ? String(num)
+      : num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  }
+
   return (
-    <div>
-      <label className="text-[8px] font-bold uppercase text-slate-400 block mb-0.5">
+    <div className="flex flex-col gap-1 min-w-0 flex-1">
+      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block truncate">
         {label}
-      </label>
-      <input
-        type="number"
-        step={step}
-        value={localValue}
-        onChange={handleChange}
-        onBlur={handleBlur}
-        className={className}
-        placeholder="0"
-      />
+      </span>
+      {isFocused ? (
+        <input
+          autoFocus
+          type="number"
+          step={step}
+          value={localValue}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          className={className}
+          placeholder="0"
+        />
+      ) : (
+        <div
+          onClick={() => setIsFocused(true)}
+          className="text-sm font-bold text-slate-800 cursor-pointer hover:bg-slate-50 transition-colors"
+          title="Clique para editar"
+        >
+          {formattedDisplay()}
+        </div>
+      )}
     </div>
   )
 }

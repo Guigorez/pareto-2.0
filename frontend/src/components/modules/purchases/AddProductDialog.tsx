@@ -49,7 +49,8 @@ import { Thumbnail } from '@astryxdesign/core/Thumbnail';
 const VOLTAGE_OPTIONS = ['127V', '220V', 'BIVOLT'];
 
 interface AddProductDialogProps {
-    container: PurchaseOrder;
+    container?: PurchaseOrder | null;
+    operationId?: number;
     allContainers?: PurchaseOrder[];
     onSuccess: () => void;
     open?: boolean;
@@ -64,8 +65,8 @@ interface DistributionSlot {
     isNew: boolean;
 }
 
-export function AddProductDialog({ container, allContainers = [], onSuccess, open: externalOpen, onOpenChange: externalOnOpenChange, trigger }: AddProductDialogProps) {
-    const orderId = container.id;
+export function AddProductDialog({ container, operationId, allContainers = [], onSuccess, open: externalOpen, onOpenChange: externalOnOpenChange, trigger }: AddProductDialogProps) {
+    const orderId = container?.id;
     const purchaseConfigs = usePurchaseConfigs();
 
     const [internalOpen, setInternalOpen] = useState(false);
@@ -196,7 +197,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
     );
 
     const getMaxCapacity = () => {
-        const type = targetContainer.operation?.container_type;
+        const type = targetContainer?.operation?.container_type;
         const is20ft = type === "20' GP" || type === "20_dry";
         return is20ft ? purchaseConfigs.cbm_20dry : purchaseConfigs.cbm_40hc;
     };
@@ -212,15 +213,23 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
     };
 
     const buildDistributionPlan = (): DistributionSlot[] => {
-        const maxCapacity = getMaxCapacity();
-        const cbmPerUnit = calcCbmPerUnit();
-        let remainingQty = formData.quantity || 0;
+        if (!targetContainer) return [];
         const plan: DistributionSlot[] = [];
+        let remainingQty = formData.quantity || 0;
+        
+        const l = formData.carton_length || 0;
+        const w = formData.carton_width || 0;
+        const h = formData.carton_height || 0;
+        const qpc = formData.quantity_per_carton || 1;
+        const cbmPerCarton = (l * w * h) / 1_000_000;
+        const cbmPerUnit = cbmPerCarton / qpc;
+        
+        const maxCapacity = getMaxCapacity();
 
         if (cbmPerUnit <= 0 || remainingQty <= 0) return [];
 
         // 1. First, try to fill the current container
-        const currentCbm = targetContainer.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
+        const currentCbm = targetContainer?.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
         const currentFree = Math.max(0, maxCapacity - currentCbm);
         const unitsThatFitHere = Math.floor(currentFree / cbmPerUnit);
         const unitsForCurrent = Math.min(remainingQty, unitsThatFitHere);
@@ -277,7 +286,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
 
     const handleInitialSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (loading) return;
+        if (loading || !targetContainer) return;
 
         const maxCapacity = getMaxCapacity();
         const currentCbm = targetContainer.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
@@ -291,7 +300,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
 
         const additionalCbm = (formData.quantity || 0) * cbmPerUnit;
 
-        if (container.id !== -1 && currentCbm + additionalCbm > maxCapacity) {
+        if (container?.id !== -1 && currentCbm + additionalCbm > maxCapacity) {
             setDistributionPlan(buildDistributionPlan());
             setShowOverflow(true);
             return;
@@ -315,7 +324,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
         }
     };
 
-    const executeSaveItem = async (targetContainerId: number, quantity: number) => {
+    const executeSaveItem = async (targetContainerId: number | undefined, quantity: number) => {
         const isDual = formData.voltage_mode === "dual";
         const variants: PurchaseItemVariantCreate[] | undefined = isDual ? [
             { voltage: "127V", quantity: variant127.quantity || 0, fob_unit_price: variant127.fob_unit_price || 0, selling_price: variant127.selling_price || 0, sku: variant127.sku },
@@ -333,8 +342,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
         const payload = {
             ...formData,
             quantity: isDual ? (variants![0].quantity + variants![1].quantity) : quantity,
-            order_id: container.id === -1 ? undefined : targetContainerId,
-            operation_id: container.id === -1 ? (container as any).operation_id : undefined,
+            order_id: container?.id === -1 ? undefined : targetContainerId,
+            operation_id: (container?.id === -1 || !container) ? operationId : undefined,
             unit_fob: parseFloat(formData.unit_fob as any) || 0,
             unit_exw: parseFloat(formData.unit_fob as any) || 0,
             sale_price: parseFloat(formData.sale_price as any) || 0,
@@ -349,10 +358,12 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
             variants,
         } as PurchaseItemCreate;
 
-        if (container.id === -1 && (container as any).operation_id) {
-            await createOperationItem((container as any).operation_id, payload);
-        } else {
+        if ((container?.id === -1 || !container) && operationId) {
+            await createOperationItem(operationId, payload);
+        } else if (targetContainerId !== undefined) {
             await createItem(targetContainerId, payload);
+        } else {
+            throw new Error("No target container specified");
         }
     };
 
@@ -386,7 +397,8 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
     };
 
     const handleSmartDistribute = async () => {
-        if (!container.operation_id) return;
+        const opId = (container as any)?.operation_id || operationId;
+        if (!opId) return;
         setOverflowLoading(true);
         setLoading(true);
 
@@ -396,12 +408,12 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
 
                 // Create new container if needed
                 if (slot.isNew) {
-                    const containerCount = allContainers.length + distributionPlan.filter(s => s.isNew && s.containerId > slot.containerId).length;
+                    const containerCount = allContainers ? allContainers.length + distributionPlan.filter(s => s.isNew && s.containerId > slot.containerId).length : 0;
                     const newOrder = await createOrder({
-                        name: `${container.name?.split('-CTN')[0] || 'IMP'}-CTN-Extra`,
+                        name: `${container?.name?.split('-CTN')[0] || 'IMP'}-CTN-Extra`,
                         status: 'planning',
-                        exchange_rate: container.exchange_rate || 5.2,
-                        operation_id: container.operation_id,
+                        exchange_rate: container?.exchange_rate || 5.2,
+                        operation_id: opId,
                     } as any);
                     targetId = newOrder.id;
                 }
@@ -538,6 +550,7 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
                                         <Text type="large" weight="bold">Voltagem</Text>
                                         <RadioList
                                             label="Selecione a Voltagem"
+                                            orientation="horizontal"
                                             value={formData.voltage_mode || "single"}
                                             onChange={(v) => setFormData({ ...formData, voltage_mode: v as "single" | "dual", voltage: v === "single" ? formData.voltage : undefined })}>
                                             <RadioListItem value="single" label="Voltagem Única" />
@@ -571,21 +584,25 @@ export function AddProductDialog({ container, allContainers = [], onSuccess, ope
                                                     </StackItem>
                                                 </Grid>
                                             ) : (
-                                                <VStack gap={4}>
-                                                    <HStack gap={3} vAlign="end">
-                                                        <Text type="large" weight="bold" style={{width: 60}}>127V</Text>
-                                                        <NumberInput size="lg" label="FOB (US$)" value={variant127.fob_unit_price} onChange={(v) => setVariant127({ ...variant127, fob_unit_price: v || 0 })} />
-                                                        <NumberInput size="lg" label="Venda (R$)" value={variant127.selling_price} onChange={(v) => setVariant127({ ...variant127, selling_price: v || 0 })} />
-                                                        <NumberInput size="lg" label="Quantidade" value={variant127.quantity} onChange={(v) => { const q = v || 0; setVariant127({ ...variant127, quantity: q }); setFormData({ ...formData, quantity: q + (variant220.quantity || 0) }); }} isIntegerOnly />
-                                                        <TextInput size="lg" label="SKU" placeholder="SKU-127V" value={variant127.sku || ""} onChange={(v) => setVariant127({ ...variant127, sku: v })} />
-                                                    </HStack>
-                                                    <HStack gap={3} vAlign="end">
-                                                        <Text type="large" weight="bold" style={{width: 60}}>220V</Text>
-                                                        <NumberInput size="lg" label="FOB (US$)" value={variant220.fob_unit_price} onChange={(v) => setVariant220({ ...variant220, fob_unit_price: v || 0 })} />
-                                                        <NumberInput size="lg" label="Venda (R$)" value={variant220.selling_price} onChange={(v) => setVariant220({ ...variant220, selling_price: v || 0 })} />
-                                                        <NumberInput size="lg" label="Quantidade" value={variant220.quantity} onChange={(v) => { const q = v || 0; setVariant220({ ...variant220, quantity: q }); setFormData({ ...formData, quantity: (variant127.quantity || 0) + q }); }} isIntegerOnly />
-                                                        <TextInput size="lg" label="SKU" placeholder="SKU-220V" value={variant220.sku || ""} onChange={(v) => setVariant220({ ...variant220, sku: v })} />
-                                                    </HStack>
+                                                <VStack gap={5}>
+                                                    <VStack gap={3}>
+                                                        <Text type="body" weight="bold">Variante 127V</Text>
+                                                        <Grid columns={4} gap={3} className="items-end">
+                                                            <StackItem><NumberInput size="lg" label="FOB (US$)" value={variant127.fob_unit_price} onChange={(v) => setVariant127({ ...variant127, fob_unit_price: v || 0 })} /></StackItem>
+                                                            <StackItem><NumberInput size="lg" label="Venda (R$)" value={variant127.selling_price} onChange={(v) => setVariant127({ ...variant127, selling_price: v || 0 })} /></StackItem>
+                                                            <StackItem><NumberInput size="lg" label="Quantidade" value={variant127.quantity} onChange={(v) => { const q = v || 0; setVariant127({ ...variant127, quantity: q }); setFormData({ ...formData, quantity: q + (variant220.quantity || 0) }); }} isIntegerOnly /></StackItem>
+                                                            <StackItem><TextInput size="lg" label="SKU" placeholder="SKU-127V" value={variant127.sku || ""} onChange={(v) => setVariant127({ ...variant127, sku: v })} /></StackItem>
+                                                        </Grid>
+                                                    </VStack>
+                                                    <VStack gap={3}>
+                                                        <Text type="body" weight="bold">Variante 220V</Text>
+                                                        <Grid columns={4} gap={3} className="items-end">
+                                                            <StackItem><NumberInput size="lg" label="FOB (US$)" value={variant220.fob_unit_price} onChange={(v) => setVariant220({ ...variant220, fob_unit_price: v || 0 })} /></StackItem>
+                                                            <StackItem><NumberInput size="lg" label="Venda (R$)" value={variant220.selling_price} onChange={(v) => setVariant220({ ...variant220, selling_price: v || 0 })} /></StackItem>
+                                                            <StackItem><NumberInput size="lg" label="Quantidade" value={variant220.quantity} onChange={(v) => { const q = v || 0; setVariant220({ ...variant220, quantity: q }); setFormData({ ...formData, quantity: (variant127.quantity || 0) + q }); }} isIntegerOnly /></StackItem>
+                                                            <StackItem><TextInput size="lg" label="SKU" placeholder="SKU-220V" value={variant220.sku || ""} onChange={(v) => setVariant220({ ...variant220, sku: v })} /></StackItem>
+                                                        </Grid>
+                                                    </VStack>
                                                 </VStack>
                                             )}
                                         </VStack>

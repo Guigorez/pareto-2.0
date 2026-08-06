@@ -120,25 +120,25 @@ export function AdsWeeklyPlanner() {
       map.set(key, { id: key, product_name: productName, product_sku: row.product_sku, member_skus: [...(row.member_skus ?? [])], weekly_budget: row.weekly_budget, weekly_spent: row.weekly_spent, total_orders_with_ads: row.total_orders_with_ads, total_orders: row.total_orders, marketplaces: [row], _adsRevenue: adsRevenue, _totalRevenue: totalRevenue })
     })
     
-    // Convert to array and filter by activeTab
     return Array.from(map.values())
-      .filter((group) => {
-        // Find the dominant category for this group based on its marketplaces
-        const isCampanha = group.marketplaces.some(m => m.ads_category === 'CAMPANHA');
-        if (activeTab === 'DIARIO') return !isCampanha;
-        return group.id.startsWith(`group-${activeTab}-sku-`);
-      })
       .map((group) => ({
       ...group,
       marketplaces: [...group.marketplaces].sort((a, b) => formatMarketplaceLabel(a.marketplace ?? a.channel).localeCompare(formatMarketplaceLabel(b.marketplace ?? b.channel), 'pt-BR')),
       weekly_acos: group._adsRevenue > 0 ? (group.weekly_spent / group._adsRevenue) * 100 : undefined,
       weekly_tacos: group._totalRevenue > 0 ? (group.weekly_spent / group._totalRevenue) * 100 : undefined
     }))
-  }, [filteredGrid, activeTab, catalogMap])
+  }, [filteredGrid, catalogMap])
 
   const astryxData = useMemo<AdsItem[]>(() => {
     return groupedProducts.flatMap(gp => {
-      const categoryLabel = activeTab === 'DIARIO' ? 'Ads Diário' : gp.product_name;
+      let categoryLabel = 'Ads Diário';
+      const isCampanha = gp.marketplaces.some(m => m.ads_category === 'CAMPANHA');
+      if (isCampanha) {
+        const groupId = gp.marketplaces.find(m => m.ads_category === 'CAMPANHA')?.ads_group_id;
+        if (groupId) {
+          categoryLabel = adsGroups.find(g => g.id === groupId)?.name || `Campanha ${groupId}`;
+        }
+      }
       const rowId = gp.id;
       const isExpanded = expandedProducts.has(rowId);
       const rows: AdsItem[] = [];
@@ -179,7 +179,7 @@ export function AdsWeeklyPlanner() {
       }
       return rows;
     });
-  }, [groupedProducts, activeTab, expandedProducts, currentMonday, catalogMap]);
+  }, [groupedProducts, expandedProducts, currentMonday, catalogMap, adsGroups]);
 
   const catalogGroups = useMemo(() => {
     const map = new Map<number, { id: number, name: string, code?: string }>()
@@ -463,12 +463,8 @@ export function AdsWeeklyPlanner() {
     })
   }
   const handleBatchSaveBudgets = async () => { const changed = Object.keys(localWeeklyBudgets); if (changed.length === 0) { setIsEditingMode(false); return } for (const rowId of changed) { const row = filteredGrid.find((item) => getRowId(item) === rowId); if (!row) continue; await upsertWeeklyMutation.mutateAsync({ ads_group_id: row.ads_group_id ?? null, product_sku: row.product_sku.trim(), channel: row.marketplace ?? row.channel, marketplace: row.marketplace ?? row.channel, week_start_date: weekStartStr, weekly_budget: localWeeklyBudgets[rowId], orders_with_ads: 0, total_orders: 0 }) } toast.success('Orcamentos atualizados'); setLocalWeeklyBudgets({}); setIsEditingMode(false) }
-  const handleExportExcel = async () => {
-    const activeData = filteredGrid.filter(row => {
-      const isCampanha = row.ads_category === 'CAMPANHA';
-      if (activeTab === 'DIARIO') return !isCampanha;
-      return String(row.ads_group_id) === activeTab;
-    });
+  const handleExportExcel = async (returnBase64: boolean = false) => {
+    const activeData = filteredGrid;
     if (activeData.length === 0) return toast.error('Nao ha dados para exportar');
     const workbook = new ExcelJS.Workbook();
 
@@ -501,6 +497,8 @@ export function AdsWeeklyPlanner() {
       wsDados.getRow(1).getCell(startCol).value = dayStr;
     });
 
+    const categories = new Map<string, { row: typeof activeData[0], originalIndex: number }[]>();
+
     activeData.forEach((row, pIdx) => {
       const dr = wsDados.getRow(pIdx + 2);
       const title = row.product_name || row.group_code || row.product_sku;
@@ -511,7 +509,6 @@ export function AdsWeeklyPlanner() {
         const day = row.days[dayIdx];
         const startCol = 3 + (dayIdx * 7);
         if (day) {
-          const isFora = (day.acos != null && day.acos > 7) || (day.tacos != null && day.tacos > 5) || (day.spent > 0 && day.orders_with_ads === 0);
           dr.getCell(startCol).value = day.spent;
           dr.getCell(startCol + 1).value = day.orders_with_ads;
           dr.getCell(startCol + 2).value = day.total_orders || 0;
@@ -533,289 +530,300 @@ export function AdsWeeklyPlanner() {
           dr.getCell(startCol + 6).value = 0;
         }
       });
-    });
 
-    // === ABA "Consulta" (user-facing selector) ===
-    const wsConsulta = workbook.addWorksheet('📋 Consulta por Dia');
-
-    wsConsulta.getRow(1).getCell(1).value = '🔽 SELECIONE O DIA:';
-    wsConsulta.getRow(1).getCell(1).font = { bold: true, size: 12 };
-    const selectorCell = wsConsulta.getRow(1).getCell(2);
-    selectorCell.value = dayOptions[0];
-    selectorCell.font = { bold: true, size: 12, color: { argb: 'FF1D4ED8' } };
-    selectorCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
-
-    selectorCell.dataValidation = {
-      type: 'list',
-      allowBlank: false,
-      formulae: [`"${dayOptions.join(',')}"`],
-      showErrorMessage: true,
-      errorTitle: 'Dia inválido',
-      error: 'Selecione um dia da lista.',
-    };
-
-    // Right Side: Weekly Summary Title
-    wsConsulta.getRow(1).getCell(weeklyStartCol).value = '📊 RESUMO SEMANAL';
-    wsConsulta.getRow(1).getCell(weeklyStartCol).font = { bold: true, size: 14 };
-
-    const cr = 3;
-    const hRow = wsConsulta.getRow(cr);
-    
-    // Daily Headers
-    headers.forEach((h, i) => {
-      const c = hRow.getCell(i + 1);
-      c.value = h;
-      c.font = whiteBold;
-      c.fill = darkBg;
-      c.alignment = { horizontal: 'center' };
-    });
-
-    // Weekly Headers
-    weeklyHeaders.forEach((h, i) => {
-      const c = hRow.getCell(weeklyStartCol + i);
-      c.value = h;
-      c.font = whiteBold;
-      c.fill = darkBg;
-      c.alignment = { horizontal: 'center' };
-    });
-
-    wsConsulta.getColumn(50).hidden = true;
-    wsConsulta.getColumn(51).hidden = true;
-
-    const numRows = activeData.length;
-    let wTotalSpent = 0;
-    let wTotalSalesAds = 0;
-    let wTotalOrders = 0;
-    let wTotalAdsRevenue = 0;
-    let wTotalRevenue = 0;
-
-    activeData.forEach((row, pIdx) => {
-      const rowNum = cr + 1 + pIdx;
-      const dr = wsConsulta.getRow(rowNum);
-      const title = row.product_name || row.group_code || row.product_sku;
-      
-      // LEFT SIDE: Dynamic Daily Data
-      dr.getCell(1).value = title;
-      dr.getCell(2).value = row.marketplace || row.channel || '-';
-
-      const matchFormula = `MATCH($B$1, Dados!$C$1:$BZ$1, 0)`;
-      dr.getCell(3).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 0)` };
-      dr.getCell(3).numFmt = '"R$" #,##0.00';
-      
-      dr.getCell(4).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 1)` };
-      dr.getCell(5).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 2)` };
-      dr.getCell(6).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 3)` };
-      dr.getCell(6).numFmt = '0.0%';
-      dr.getCell(7).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 4)` };
-      dr.getCell(7).numFmt = '0.0%';
-      
-      dr.getCell(50).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 5)` };
-      dr.getCell(51).value = { formula: `OFFSET(Dados!$B${pIdx + 2}, 0, ${matchFormula} + 6)` };
-      
-
-      const bg = pIdx % 2 === 0 ? 'FFF8FAFC' : 'FFF1F5F9';
-      for (let c = 1; c <= 7; c++) {
-        if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJS.FillPattern).fgColor === undefined) {
-          dr.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-        }
-        if (c >= 2) dr.getCell(c).alignment = { horizontal: 'center' };
+      const isCampanha = row.ads_category === 'CAMPANHA';
+      let categoryName = 'Ads Diário';
+      if (isCampanha && row.ads_group_id) {
+        categoryName = adsGroups.find(g => g.id === row.ads_group_id)?.name || `Campanha ${row.ads_group_id}`;
       }
-
-      // RIGHT SIDE: Static Weekly Summary — use backend-provided ACOS/TACOS
-      const totalSpent = row.days.reduce((s, d) => s + (d?.spent || 0), 0);
-      const totalSales = row.days.reduce((s, d) => s + (d?.orders_with_ads || 0), 0);
-      const totalOrders = row.days.reduce((s, d) => s + (d?.total_orders || 0), 0);
-      const wAvgAcos = row.weekly_acos;
-      const wAvgTacos = row.weekly_tacos;
-
-      // Reverse-engineer revenue from backend ACOS/TACOS for the global total row
-      const rowAdsRevenue = (wAvgAcos && wAvgAcos > 0) ? (totalSpent / (wAvgAcos / 100)) : 0;
-      const rowTotalRevenue = (wAvgTacos && wAvgTacos > 0) ? (totalSpent / (wAvgTacos / 100)) : 0;
-
-      wTotalSpent += totalSpent;
-      wTotalSalesAds += totalSales;
-      wTotalOrders += totalOrders;
-      wTotalAdsRevenue += rowAdsRevenue;
-      wTotalRevenue += rowTotalRevenue;
-
-      dr.getCell(weeklyStartCol).value = title;
-      dr.getCell(weeklyStartCol + 1).value = row.marketplace || row.channel || '-';
-      dr.getCell(weeklyStartCol + 2).value = totalSpent;
-      dr.getCell(weeklyStartCol + 2).numFmt = '"R$" #,##0.00';
-      dr.getCell(weeklyStartCol + 3).value = totalSales;
-      dr.getCell(weeklyStartCol + 4).value = totalOrders;
-      dr.getCell(weeklyStartCol + 5).value = wAvgAcos != null ? `${wAvgAcos.toFixed(1)}%` : '--';
-      dr.getCell(weeklyStartCol + 6).value = wAvgTacos != null ? `${wAvgTacos.toFixed(1)}%` : '--';
-
-      if (wAvgAcos != null && wAvgAcos < 5) dr.getCell(weeklyStartCol + 5).fill = greenBg;
-      else if (wAvgAcos != null && wAvgAcos < 7) dr.getCell(weeklyStartCol + 5).fill = yellowBg;
-      else if (wAvgAcos != null && totalSales > 0) dr.getCell(weeklyStartCol + 5).fill = redBg;
-
-      if (wAvgTacos != null && wAvgTacos < 3) dr.getCell(weeklyStartCol + 6).fill = greenBg;
-      else if (wAvgTacos != null && wAvgTacos < 5) dr.getCell(weeklyStartCol + 6).fill = yellowBg;
-      else if (wAvgTacos != null) dr.getCell(weeklyStartCol + 6).fill = redBg;
-
-      for (let c = weeklyStartCol; c <= weeklyStartCol + 6; c++) {
-        if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJS.FillPattern).fgColor === undefined) {
-          dr.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-        }
-        if (c >= weeklyStartCol + 1) dr.getCell(c).alignment = { horizontal: 'center' };
+      const safeName = categoryName.replace(/[\\/?*[\]]/g, '').substring(0, 31);
+      
+      if (!categories.has(safeName)) {
+        categories.set(safeName, []);
       }
+      categories.get(safeName)!.push({ row, originalIndex: pIdx });
     });
 
-    // Apply conditional formatting to Daily ACOS and TACOS
-    wsConsulta.addConditionalFormatting({
-      ref: `F4:F${cr + 1 + numRows - 1}`,
-      rules: [
-        { type: 'expression', formulae: ['AND(ISNUMBER(F4), F4>=0, F4<0.05)'], style: { fill: greenBg, font: { color: { argb: 'FF000000' } } }, priority: 1 },
-        { type: 'expression', formulae: ['AND(ISNUMBER(F4), F4>=0.05, F4<0.07)'], style: { fill: yellowBg, font: { color: { argb: 'FF000000' } } }, priority: 2 },
-        { type: 'expression', formulae: ['AND(ISNUMBER(F4), F4>=0.07)'], style: { fill: redBg, font: { color: { argb: 'FF000000' } } }, priority: 3 }
-      ]
-    });
-    wsConsulta.addConditionalFormatting({
-      ref: `G4:G${cr + 1 + numRows - 1}`,
-      rules: [
-        { type: 'expression', formulae: ['AND(ISNUMBER(G4), G4>=0, G4<0.03)'], style: { fill: greenBg, font: { color: { argb: 'FF000000' } } }, priority: 1 },
-        { type: 'expression', formulae: ['AND(ISNUMBER(G4), G4>=0.03, G4<0.05)'], style: { fill: yellowBg, font: { color: { argb: 'FF000000' } } }, priority: 2 },
-        { type: 'expression', formulae: ['AND(ISNUMBER(G4), G4>=0.05)'], style: { fill: redBg, font: { color: { argb: 'FF000000' } } }, priority: 3 }
-      ]
-    });
+    categories.forEach((items, categoryName) => {
+      const wsConsulta = workbook.addWorksheet(categoryName);
 
+      wsConsulta.getRow(1).getCell(1).value = '🔽 SELECIONE O DIA:';
+      wsConsulta.getRow(1).getCell(1).font = { bold: true, size: 12 };
+      const selectorCell = wsConsulta.getRow(1).getCell(2);
+      selectorCell.value = dayOptions[0];
+      selectorCell.font = { bold: true, size: 12, color: { argb: 'FF1D4ED8' } };
+      selectorCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
 
+      selectorCell.dataValidation = {
+        type: 'list',
+        allowBlank: false,
+        formulae: [`"${dayOptions.join(',')}"`],
+        showErrorMessage: true,
+        errorTitle: 'Dia inválido',
+        error: 'Selecione um dia da lista.',
+      };
 
-    // Total row
-    const sumRowNum = cr + 1 + numRows;
-    const sumRow = wsConsulta.getRow(sumRowNum);
-    sumRow.getCell(1).value = 'TOTAL DO DIA';
-    sumRow.getCell(1).font = { bold: true };
-    sumRow.getCell(3).value = { formula: `SUM(C4:C${sumRowNum - 1})` };
-    sumRow.getCell(3).numFmt = '"R$" #,##0.00';
-    sumRow.getCell(4).value = { formula: `SUM(D4:D${sumRowNum - 1})` };
-    sumRow.getCell(5).value = { formula: `SUM(E4:E${sumRowNum - 1})` };
-    sumRow.getCell(6).value = { formula: `IF(SUM(AX4:AX${sumRowNum - 1})>0, SUM(C4:C${sumRowNum - 1})/SUM(AX4:AX${sumRowNum - 1}), "--")` };
-    sumRow.getCell(6).numFmt = '0.0%';
-    sumRow.getCell(7).value = { formula: `IF(SUM(AY4:AY${sumRowNum - 1})>0, SUM(C4:C${sumRowNum - 1})/SUM(AY4:AY${sumRowNum - 1}), "--")` };
-    sumRow.getCell(7).numFmt = '0.0%';
+      wsConsulta.getRow(1).getCell(weeklyStartCol).value = '📊 RESUMO SEMANAL';
+      wsConsulta.getRow(1).getCell(weeklyStartCol).font = { bold: true, size: 14 };
 
-    for (let c = 1; c <= 7; c++) {
-      sumRow.getCell(c).fill = summaryBg;
-      sumRow.getCell(c).font = { ...sumRow.getCell(c).font, bold: true };
-      if (c >= 2) sumRow.getCell(c).alignment = { horizontal: 'center' };
-    }
+      const cr = 3;
+      const hRow = wsConsulta.getRow(cr);
+      
+      headers.forEach((h, i) => {
+        const c = hRow.getCell(i + 1);
+        c.value = h;
+        c.font = whiteBold;
+        c.fill = darkBg;
+        c.alignment = { horizontal: 'center' };
+      });
 
-    // Weekly Total Row
-    sumRow.getCell(weeklyStartCol).value = 'TOTAL DA SEMANA';
-    sumRow.getCell(weeklyStartCol).font = { bold: true };
-    sumRow.getCell(weeklyStartCol + 2).value = wTotalSpent;
-    sumRow.getCell(weeklyStartCol + 2).numFmt = '"R$" #,##0.00';
-    sumRow.getCell(weeklyStartCol + 3).value = wTotalSalesAds;
-    sumRow.getCell(weeklyStartCol + 4).value = wTotalOrders;
-    const gAvgAcos = wTotalAdsRevenue > 0 ? (wTotalSpent / wTotalAdsRevenue * 100) : 0;
-    const gAvgTacos = wTotalRevenue > 0 ? (wTotalSpent / wTotalRevenue * 100) : 0;
-    sumRow.getCell(weeklyStartCol + 5).value = wTotalAdsRevenue > 0 ? `${gAvgAcos.toFixed(1)}%` : '--';
-    sumRow.getCell(weeklyStartCol + 6).value = wTotalRevenue > 0 ? `${gAvgTacos.toFixed(1)}%` : '--';
-    for (let c = weeklyStartCol; c <= weeklyStartCol + 6; c++) {
-      sumRow.getCell(c).fill = summaryBg;
-      sumRow.getCell(c).font = { ...sumRow.getCell(c).font, bold: true };
-      if (c >= weeklyStartCol + 1) sumRow.getCell(c).alignment = { horizontal: 'center' };
-    }
+      weeklyHeaders.forEach((h, i) => {
+        const c = hRow.getCell(weeklyStartCol + i);
+        c.value = h;
+        c.font = whiteBold;
+        c.fill = darkBg;
+        c.alignment = { horizontal: 'center' };
+      });
 
-    // === DETALHAMENTO SEMANAL (Bottom tables) ===
-    let wCr = sumRowNum + 3;
-    wsConsulta.getRow(wCr).getCell(1).value = '📊 DETALHAMENTO DA SEMANA';
-    wsConsulta.getRow(wCr).getCell(1).font = { bold: true, size: 14 };
-    wCr += 2;
+      wsConsulta.getColumn(50).hidden = true;
+      wsConsulta.getColumn(51).hidden = true;
 
-    const maxProductsPerTable = 3;
-    const chunks: typeof activeData[] = [];
-    for (let i = 0; i < activeData.length; i += maxProductsPerTable) {
-      chunks.push(activeData.slice(i, i + maxProductsPerTable));
-    }
+      const numRows = items.length;
+      let wTotalSpent = 0;
+      let wTotalSalesAds = 0;
+      let wTotalOrders = 0;
+      let wTotalAdsRevenue = 0;
+      let wTotalRevenue = 0;
 
-    chunks.forEach((chunk, chunkIdx) => {
-      if (chunkIdx > 0) wCr += 2;
-
-      const superRow = wsConsulta.getRow(wCr);
-      superRow.getCell(1).value = 'Dia';
-      superRow.getCell(1).fill = darkBg;
-      superRow.getCell(1).font = whiteBold;
-
-      let wCol = 2;
-      chunk.forEach((row, pIdx) => {
-        const startCol = wCol;
-        const endCol = wCol + 4;
-        wsConsulta.mergeCells(wCr, startCol, wCr, endCol);
+      items.forEach((item, pIdx) => {
+        const { row, originalIndex } = item;
+        const rowNum = cr + 1 + pIdx;
+        const dr = wsConsulta.getRow(rowNum);
         const title = row.product_name || row.group_code || row.product_sku;
-        const cell = superRow.getCell(startCol);
-        cell.value = title;
-        cell.alignment = { horizontal: 'center' };
-        cell.font = whiteBold;
-        cell.fill = pIdx % 2 === 0 ? darkBg : accentBg;
-        wCol = endCol + 1;
-      });
-      wCr++;
+        
+        dr.getCell(1).value = title;
+        dr.getCell(2).value = row.marketplace || row.channel || '-';
 
-      const subRow = wsConsulta.getRow(wCr);
-      subRow.getCell(1).value = '';
-      let sc = 2;
-      chunk.forEach(() => {
-        subRow.getCell(sc).value = 'Gasto';
-        subRow.getCell(sc).font = { bold: true, size: 9 };
-        subRow.getCell(sc + 1).value = 'Vendas por Ads';
-        subRow.getCell(sc + 1).font = { bold: true, size: 9 };
-        subRow.getCell(sc + 2).value = 'Vendas Totais';
-        subRow.getCell(sc + 2).font = { bold: true, size: 9 };
-        subRow.getCell(sc + 3).value = 'ACOS';
-        subRow.getCell(sc + 3).font = { bold: true, size: 9 };
-        subRow.getCell(sc + 4).value = 'TACOS';
-        subRow.getCell(sc + 4).font = { bold: true, size: 9 };
-        for (let i = 0; i < 5; i++) subRow.getCell(sc + i).alignment = { horizontal: 'center' };
-        sc += 5;
-      });
-      wCr++;
-
-      DAYS_SHORT.forEach((wDayLabel, wDayIdx) => {
-        const dataRow = wsConsulta.getRow(wCr);
-        const wDayDate = refRow?.days[wDayIdx]?.date || '';
-        dataRow.getCell(1).value = `${wDayLabel} ${wDayDate ? formatDateLabel(wDayDate) : ''}`;
-
-        let dc = 2;
-        chunk.forEach(row => {
-          const wDay = row.days[wDayIdx];
-          if (wDay) {
-            dataRow.getCell(dc).value = wDay.spent;
-            dataRow.getCell(dc).numFmt = '"R$" #,##0.00';
-            dataRow.getCell(dc + 1).value = wDay.orders_with_ads;
-            dataRow.getCell(dc + 2).value = wDay.total_orders;
-            dataRow.getCell(dc + 3).value = getAcosDisplay(wDay.acos, wDay.spent, wDay.orders_with_ads);
-            if (wDay.acos != null) {
-              if (wDay.acos < 5) dataRow.getCell(dc + 3).fill = greenBg;
-              else if (wDay.acos < 7) dataRow.getCell(dc + 3).fill = yellowBg;
-              else dataRow.getCell(dc + 3).fill = redBg;
-            }
-            if (wDay.spent > 0 && wDay.orders_with_ads === 0) dataRow.getCell(dc + 3).fill = redBg;
-            
-            dataRow.getCell(dc + 4).value = getAcosDisplay(wDay.tacos, wDay.spent, wDay.total_orders);
-            if (wDay.tacos != null) {
-              if (wDay.tacos < 3) dataRow.getCell(dc + 4).fill = greenBg;
-              else if (wDay.tacos < 5) dataRow.getCell(dc + 4).fill = yellowBg;
-              else dataRow.getCell(dc + 4).fill = redBg;
-            }
-            if (wDay.spent > 0 && (wDay.total_orders || 0) === 0) dataRow.getCell(dc + 4).fill = redBg;
-            
-            for (let i = 0; i < 5; i++) dataRow.getCell(dc + i).alignment = { horizontal: 'center' };
+        const matchFormula = `MATCH($B$1, Dados!$C$1:$BZ$1, 0)`;
+        dr.getCell(3).value = { formula: `OFFSET(Dados!$B${originalIndex + 2}, 0, ${matchFormula} + 0)` };
+        dr.getCell(3).numFmt = '"R$" #,##0.00';
+        
+        dr.getCell(4).value = { formula: `OFFSET(Dados!$B${originalIndex + 2}, 0, ${matchFormula} + 1)` };
+        dr.getCell(5).value = { formula: `OFFSET(Dados!$B${originalIndex + 2}, 0, ${matchFormula} + 2)` };
+        dr.getCell(6).value = { formula: `OFFSET(Dados!$B${originalIndex + 2}, 0, ${matchFormula} + 3)` };
+        dr.getCell(6).numFmt = '0.0%';
+        dr.getCell(7).value = { formula: `OFFSET(Dados!$B${originalIndex + 2}, 0, ${matchFormula} + 4)` };
+        dr.getCell(7).numFmt = '0.0%';
+        
+        dr.getCell(50).value = { formula: `OFFSET(Dados!$B${originalIndex + 2}, 0, ${matchFormula} + 5)` };
+        dr.getCell(51).value = { formula: `OFFSET(Dados!$B${originalIndex + 2}, 0, ${matchFormula} + 6)` };
+        
+        const bg = pIdx % 2 === 0 ? 'FFF8FAFC' : 'FFF1F5F9';
+        for (let c = 1; c <= 7; c++) {
+          if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJS.FillPattern).fgColor === undefined) {
+            dr.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
           }
-          dc += 5;
+          if (c >= 2) dr.getCell(c).alignment = { horizontal: 'center' };
+        }
+
+        const totalSpent = row.days.reduce((s, d) => s + (d?.spent || 0), 0);
+        const totalSales = row.days.reduce((s, d) => s + (d?.orders_with_ads || 0), 0);
+        const totalOrders = row.days.reduce((s, d) => s + (d?.total_orders || 0), 0);
+        const wAvgAcos = row.weekly_acos;
+        const wAvgTacos = row.weekly_tacos;
+
+        const rowAdsRevenue = (wAvgAcos && wAvgAcos > 0) ? (totalSpent / (wAvgAcos / 100)) : 0;
+        const rowTotalRevenue = (wAvgTacos && wAvgTacos > 0) ? (totalSpent / (wAvgTacos / 100)) : 0;
+
+        wTotalSpent += totalSpent;
+        wTotalSalesAds += totalSales;
+        wTotalOrders += totalOrders;
+        wTotalAdsRevenue += rowAdsRevenue;
+        wTotalRevenue += rowTotalRevenue;
+
+        dr.getCell(weeklyStartCol).value = title;
+        dr.getCell(weeklyStartCol + 1).value = row.marketplace || row.channel || '-';
+        dr.getCell(weeklyStartCol + 2).value = totalSpent;
+        dr.getCell(weeklyStartCol + 2).numFmt = '"R$" #,##0.00';
+        dr.getCell(weeklyStartCol + 3).value = totalSales;
+        dr.getCell(weeklyStartCol + 4).value = totalOrders;
+        dr.getCell(weeklyStartCol + 5).value = wAvgAcos != null ? `${wAvgAcos.toFixed(1)}%` : '--';
+        dr.getCell(weeklyStartCol + 6).value = wAvgTacos != null ? `${wAvgTacos.toFixed(1)}%` : '--';
+
+        if (wAvgAcos != null && wAvgAcos < 5) dr.getCell(weeklyStartCol + 5).fill = greenBg;
+        else if (wAvgAcos != null && wAvgAcos < 7) dr.getCell(weeklyStartCol + 5).fill = yellowBg;
+        else if (wAvgAcos != null && totalSales > 0) dr.getCell(weeklyStartCol + 5).fill = redBg;
+
+        if (wAvgTacos != null && wAvgTacos < 3) dr.getCell(weeklyStartCol + 6).fill = greenBg;
+        else if (wAvgTacos != null && wAvgTacos < 5) dr.getCell(weeklyStartCol + 6).fill = yellowBg;
+        else if (wAvgTacos != null) dr.getCell(weeklyStartCol + 6).fill = redBg;
+
+        for (let c = weeklyStartCol; c <= weeklyStartCol + 6; c++) {
+          if (!dr.getCell(c).fill || (dr.getCell(c).fill as ExcelJS.FillPattern).fgColor === undefined) {
+            dr.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+          }
+          if (c >= weeklyStartCol + 1) dr.getCell(c).alignment = { horizontal: 'center' };
+        }
+      });
+
+      wsConsulta.addConditionalFormatting({
+        ref: `F4:F${cr + 1 + numRows - 1}`,
+        rules: [
+          { type: 'expression', formulae: ['AND(ISNUMBER(F4), F4>=0, F4<0.05)'], style: { fill: greenBg, font: { color: { argb: 'FF000000' } } }, priority: 1 },
+          { type: 'expression', formulae: ['AND(ISNUMBER(F4), F4>=0.05, F4<0.07)'], style: { fill: yellowBg, font: { color: { argb: 'FF000000' } } }, priority: 2 },
+          { type: 'expression', formulae: ['AND(ISNUMBER(F4), F4>=0.07)'], style: { fill: redBg, font: { color: { argb: 'FF000000' } } }, priority: 3 }
+        ]
+      });
+      wsConsulta.addConditionalFormatting({
+        ref: `G4:G${cr + 1 + numRows - 1}`,
+        rules: [
+          { type: 'expression', formulae: ['AND(ISNUMBER(G4), G4>=0, G4<0.03)'], style: { fill: greenBg, font: { color: { argb: 'FF000000' } } }, priority: 1 },
+          { type: 'expression', formulae: ['AND(ISNUMBER(G4), G4>=0.03, G4<0.05)'], style: { fill: yellowBg, font: { color: { argb: 'FF000000' } } }, priority: 2 },
+          { type: 'expression', formulae: ['AND(ISNUMBER(G4), G4>=0.05)'], style: { fill: redBg, font: { color: { argb: 'FF000000' } } }, priority: 3 }
+        ]
+      });
+
+      const sumRowNum = cr + 1 + numRows;
+      const sumRow = wsConsulta.getRow(sumRowNum);
+      sumRow.getCell(1).value = 'TOTAL DO DIA';
+      sumRow.getCell(1).font = { bold: true };
+      sumRow.getCell(3).value = { formula: `SUM(C4:C${sumRowNum - 1})` };
+      sumRow.getCell(3).numFmt = '"R$" #,##0.00';
+      sumRow.getCell(4).value = { formula: `SUM(D4:D${sumRowNum - 1})` };
+      sumRow.getCell(5).value = { formula: `SUM(E4:E${sumRowNum - 1})` };
+      sumRow.getCell(6).value = { formula: `IF(SUM(AX4:AX${sumRowNum - 1})>0, SUM(C4:C${sumRowNum - 1})/SUM(AX4:AX${sumRowNum - 1}), "--")` };
+      sumRow.getCell(6).numFmt = '0.0%';
+      sumRow.getCell(7).value = { formula: `IF(SUM(AY4:AY${sumRowNum - 1})>0, SUM(C4:C${sumRowNum - 1})/SUM(AY4:AY${sumRowNum - 1}), "--")` };
+      sumRow.getCell(7).numFmt = '0.0%';
+
+      for (let c = 1; c <= 7; c++) {
+        sumRow.getCell(c).fill = summaryBg;
+        sumRow.getCell(c).font = { ...sumRow.getCell(c).font, bold: true };
+        if (c >= 2) sumRow.getCell(c).alignment = { horizontal: 'center' };
+      }
+
+      sumRow.getCell(weeklyStartCol).value = 'TOTAL DA SEMANA';
+      sumRow.getCell(weeklyStartCol).font = { bold: true };
+      sumRow.getCell(weeklyStartCol + 2).value = wTotalSpent;
+      sumRow.getCell(weeklyStartCol + 2).numFmt = '"R$" #,##0.00';
+      sumRow.getCell(weeklyStartCol + 3).value = wTotalSalesAds;
+      sumRow.getCell(weeklyStartCol + 4).value = wTotalOrders;
+      const gAvgAcos = wTotalAdsRevenue > 0 ? (wTotalSpent / wTotalAdsRevenue * 100) : 0;
+      const gAvgTacos = wTotalRevenue > 0 ? (wTotalSpent / wTotalRevenue * 100) : 0;
+      sumRow.getCell(weeklyStartCol + 5).value = wTotalAdsRevenue > 0 ? `${gAvgAcos.toFixed(1)}%` : '--';
+      sumRow.getCell(weeklyStartCol + 6).value = wTotalRevenue > 0 ? `${gAvgTacos.toFixed(1)}%` : '--';
+      for (let c = weeklyStartCol; c <= weeklyStartCol + 6; c++) {
+        sumRow.getCell(c).fill = summaryBg;
+        sumRow.getCell(c).font = { ...sumRow.getCell(c).font, bold: true };
+        if (c >= weeklyStartCol + 1) sumRow.getCell(c).alignment = { horizontal: 'center' };
+      }
+
+      let wCr = sumRowNum + 3;
+      wsConsulta.getRow(wCr).getCell(1).value = '📊 DETALHAMENTO DA SEMANA';
+      wsConsulta.getRow(wCr).getCell(1).font = { bold: true, size: 14 };
+      wCr += 2;
+
+      const maxProductsPerTable = 3;
+      const chunks: typeof items[] = [];
+      for (let i = 0; i < items.length; i += maxProductsPerTable) {
+        chunks.push(items.slice(i, i + maxProductsPerTable));
+      }
+
+      chunks.forEach((chunk, chunkIdx) => {
+        if (chunkIdx > 0) wCr += 2;
+
+        const superRow = wsConsulta.getRow(wCr);
+        superRow.getCell(1).value = 'Dia';
+        superRow.getCell(1).fill = darkBg;
+        superRow.getCell(1).font = whiteBold;
+
+        let wCol = 2;
+        chunk.forEach(({ row }, pIdx) => {
+          const startCol = wCol;
+          const endCol = wCol + 4;
+          wsConsulta.mergeCells(wCr, startCol, wCr, endCol);
+          const title = row.product_name || row.group_code || row.product_sku;
+          const cell = superRow.getCell(startCol);
+          cell.value = title;
+          cell.alignment = { horizontal: 'center' };
+          cell.font = whiteBold;
+          cell.fill = pIdx % 2 === 0 ? darkBg : accentBg;
+          wCol = endCol + 1;
         });
         wCr++;
+
+        const subRow = wsConsulta.getRow(wCr);
+        subRow.getCell(1).value = '';
+        let sc = 2;
+        chunk.forEach(() => {
+          subRow.getCell(sc).value = 'Gasto';
+          subRow.getCell(sc).font = { bold: true, size: 9 };
+          subRow.getCell(sc + 1).value = 'Vendas por Ads';
+          subRow.getCell(sc + 1).font = { bold: true, size: 9 };
+          subRow.getCell(sc + 2).value = 'Vendas Totais';
+          subRow.getCell(sc + 2).font = { bold: true, size: 9 };
+          subRow.getCell(sc + 3).value = 'ACOS';
+          subRow.getCell(sc + 3).font = { bold: true, size: 9 };
+          subRow.getCell(sc + 4).value = 'TACOS';
+          subRow.getCell(sc + 4).font = { bold: true, size: 9 };
+          for (let i = 0; i < 5; i++) subRow.getCell(sc + i).alignment = { horizontal: 'center' };
+          sc += 5;
+        });
+        wCr++;
+
+        DAYS_SHORT.forEach((wDayLabel, wDayIdx) => {
+          const dataRow = wsConsulta.getRow(wCr);
+          const wDayDate = refRow?.days[wDayIdx]?.date || '';
+          dataRow.getCell(1).value = `${wDayLabel} ${wDayDate ? formatDateLabel(wDayDate) : ''}`;
+
+          let dc = 2;
+          chunk.forEach(({ row }) => {
+            const wDay = row.days[wDayIdx];
+            if (wDay) {
+              dataRow.getCell(dc).value = wDay.spent;
+              dataRow.getCell(dc).numFmt = '"R$" #,##0.00';
+              dataRow.getCell(dc + 1).value = wDay.orders_with_ads;
+              dataRow.getCell(dc + 2).value = wDay.total_orders;
+              dataRow.getCell(dc + 3).value = getAcosDisplay(wDay.acos, wDay.spent, wDay.orders_with_ads);
+              if (wDay.acos != null) {
+                if (wDay.acos < 5) dataRow.getCell(dc + 3).fill = greenBg;
+                else if (wDay.acos < 7) dataRow.getCell(dc + 3).fill = yellowBg;
+                else dataRow.getCell(dc + 3).fill = redBg;
+              }
+              if (wDay.spent > 0 && wDay.orders_with_ads === 0) dataRow.getCell(dc + 3).fill = redBg;
+              
+              dataRow.getCell(dc + 4).value = getAcosDisplay(wDay.tacos, wDay.spent, wDay.total_orders);
+              if (wDay.tacos != null) {
+                if (wDay.tacos < 3) dataRow.getCell(dc + 4).fill = greenBg;
+                else if (wDay.tacos < 5) dataRow.getCell(dc + 4).fill = yellowBg;
+                else dataRow.getCell(dc + 4).fill = redBg;
+              }
+              if (wDay.spent > 0 && (wDay.total_orders || 0) === 0) dataRow.getCell(dc + 4).fill = redBg;
+              
+              for (let i = 0; i < 5; i++) dataRow.getCell(dc + i).alignment = { horizontal: 'center' };
+            }
+            dc += 5;
+          });
+          wCr++;
+        });
       });
+
+      wsConsulta.columns.forEach(c => { c.width = 16; });
+      wsConsulta.getColumn(1).width = 28;
+      wsConsulta.getColumn(weeklyStartCol).width = 28;
     });
 
-    wsConsulta.columns.forEach(c => { c.width = 16; });
-    wsConsulta.getColumn(1).width = 28;
-    wsConsulta.getColumn(weeklyStartCol).width = 28;
-
     const buffer = await workbook.xlsx.writeBuffer();
+    
+    if (returnBase64) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+    
     const link = document.createElement('a');
     link.href = window.URL.createObjectURL(new Blob([buffer]));
     const dStart = new Date(`${weekStartStr}T00:00:00`);
@@ -824,10 +832,21 @@ export function AdsWeeklyPlanner() {
     const startFmt = dStart.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }).replace('/', '-');
     const endFmt = dEnd.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }).replace('/', '-');
     const dataStr = `${startFmt} a ${endFmt}`;
-    const typeStr = activeTab === 'DIARIO' ? 'Individual' : 'Campanha';
+    const typeStr = 'Geral';
     link.download = `Ads ${dataStr} ${typeStr}.xlsx`;
     link.click();
   };
+
+  useEffect(() => {
+    const handleRequestExcel = async (e: any) => {
+      if (typeof e.detail?.callback === 'function') {
+        const b64 = await handleExportExcel(true);
+        e.detail.callback(b64);
+      }
+    };
+    window.addEventListener('request-ads-excel', handleRequestExcel);
+    return () => window.removeEventListener('request-ads-excel', handleRequestExcel);
+  }, [filteredGrid]);
 
   const renderExpandedDay = (row: AdSpendWeeklyGrid, day: AdSpendDailyGrid, idx: number) => {
     const isOverBudget = day.spent > (day.budget ?? 0)
@@ -859,47 +878,6 @@ export function AdsWeeklyPlanner() {
 
   if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-[#0070f3]" /></div>
   return <div className="w-full space-y-4 text-slate-900">
-    <div className="flex flex-wrap gap-1 p-1 bg-slate-50 rounded-lg mb-4 w-fit border border-slate-200">
-      <div
-        onClick={() => setActiveTab('DIARIO')}
-        className={cn(
-          "px-6 py-2.5 text-xs font-bold rounded-md transition-all duration-200 ease-in-out cursor-pointer select-none",
-          activeTab === 'DIARIO' 
-            ? "bg-white text-slate-950 shadow-sm border border-slate-200" 
-            : "text-slate-500 hover:text-slate-950 hover:bg-slate-100/50"
-        )}
-      >
-        Ads Diário
-      </div>
-      {campaignTabs.map((group) => {
-        const tabKey = String(group.id);
-        return (
-          <div
-            key={tabKey}
-            onClick={() => setActiveTab(tabKey)}
-            className={cn(
-              "flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold rounded-md transition-all duration-200 ease-in-out cursor-pointer select-none",
-              activeTab === tabKey 
-                ? "bg-white text-slate-950 shadow-sm border border-slate-200" 
-                : "text-slate-500 hover:text-slate-950 hover:bg-slate-100/50"
-            )}
-          >
-            <span>{group.name}</span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void handleDeleteGroup(group.id, group.name);
-              }}
-              className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 p-0.5 rounded transition-all ml-1"
-              title="Excluir campanha"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        );
-      })}
-    </div>
 
     <Dialog open={nameCampaignOpen} onOpenChange={setNameCampaignOpen}>
       <DialogContent className="max-w-sm">
@@ -970,12 +948,16 @@ export function AdsWeeklyPlanner() {
     <AdsTableAstryx 
       data={astryxData}
       currentMonday={currentMonday}
+      onSelectWeek={setCurrentMonday}
       onNextWeek={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}
       onPreviousWeek={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}
       onExportExcel={handleExportExcel}
       onImportCsv={() => document.getElementById('shopee-csv-upload')?.click()}
       onNewPlan={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }}
       onBatchDelete={handleBatchDelete}
+      isDeleting={isDeleting}
+      onToggleDeleteMode={() => setIsDeleting((prev) => !prev)}
+      onDeleteProduct={(item) => item.originalRow && handleProductGroupDelete(item.originalRow)}
       onToggleExpand={toggleProduct}
       renderExpandedRow={(item) => (
         <ProductRowExpanded
@@ -1005,7 +987,8 @@ export function AdsWeeklyPlanner() {
       type="file" 
       id="shopee-csv-upload" 
       style={{ display: 'none' }} 
-      accept=".csv"
+      accept=".csv,.xlsx,.xls"
+      multiple
       onChange={async (e) => {
           const files = e.target.files
           if (!files || files.length === 0) return

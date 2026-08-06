@@ -37,7 +37,7 @@ export function SecondaryHeader() {
 
     const isPurchases = pathname === '/compras' || pathname === '/compras/impostos' || pathname === '/compras/catalogo' || pathname === '/compras/fabricas'
     const isPurchasesPlanning = pathname.startsWith('/compras/planejamento')
-    const isSales = pathname === '/vendas'
+    const isSales = pathname === '/vendas' || pathname === '/vendas/marketplace'
     const isHome = pathname === '/home'
     const isAds = pathname === '/vendas/ads' || pathname === '/marketing/ads'
 
@@ -145,6 +145,25 @@ export function SecondaryHeader() {
     }
 
 
+
+    // Sales view
+    if (isSales) {
+        const activeTab = pathname === '/vendas/marketplace' ? 'marketplace' : 'visao-geral';
+        const handleSalesTabChange = (val: string) => {
+            if (val === 'marketplace') router.push('/vendas/marketplace');
+            else router.push('/vendas');
+        };
+        return (
+            <HeaderContainer>
+                <div className="flex items-center justify-center h-full overflow-x-auto no-scrollbar gap-2">
+                    <TabList value={activeTab} onChange={handleSalesTabChange}>
+                        <Tab value="visao-geral" label="Visão Geral" />
+                        <Tab value="marketplace" label="Marketplace" />
+                    </TabList>
+                </div>
+            </HeaderContainer>
+        )
+    }
 
     // Forecast simulator tabs
     const isForecast = pathname.startsWith('/vendas/previsao');

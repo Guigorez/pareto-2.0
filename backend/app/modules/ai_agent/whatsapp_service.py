@@ -40,34 +40,113 @@ class WhatsAppService:
             headers["Authorization"] = f"Bearer {self.api_key}"
             headers["Client-Token"] = self.api_key
             
-        # Payload universal para funcionar em Evolution API v1, Evolution API v2, WPPConnect e Z-API
-        payload = {
-            "number": self.to_number,         # Evolution API v1/v2, WPPConnect
-            "phone": self.to_number,          # Z-API, Gupshup
-            "chatId": self.to_number,         # WPPConnect alternativa
-            "textMessage": {"text": text},    # Evolution API v2
-            "text": text,                     # Evolution API v1, WPPConnect
-            "message": text                   # Z-API e gateways genéricos
-        }
+        success_all = True
+        msgs = []
         
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.post(url, json=payload, headers=headers, timeout=35.0)
-                if response.status_code >= 400:
-                    msg = f"Erro da API WhatsApp ({response.status_code}): {response.text[:200]}"
-                    print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
-                    return False, msg
-                print("[WhatsAppService] Mensagem enviada com sucesso para o WhatsApp!")
-                return True, "Mensagem enviada com sucesso para o WhatsApp!"
-        except httpx.ConnectError:
-            msg = f"Servidor do WhatsApp indisponível em '{self.api_url}'. A Evolution API / Z-API está ligada e rodando nesse endereço?"
+        target_numbers = [n.strip() for n in self.to_number.split(",")]
+        
+        for number in target_numbers:
+            if not number:
+                continue
+                
+            payload = {
+                "number": number,
+                "phone": number,
+                "chatId": number,
+                "textMessage": {"text": text},
+                "text": text,
+                "message": text
+            }
+            
+            try:
+                async with httpx.AsyncClient() as client:
+                    response = await client.post(url, json=payload, headers=headers, timeout=35.0)
+                    if response.status_code >= 400:
+                        msg = f"Erro da API WhatsApp ({response.status_code}) para {number}: {response.text[:200]}"
+                        print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
+                        success_all = False
+                        msgs.append(msg)
+                    else:
+                        msg = f"Mensagem enviada com sucesso para {number}!"
+                        print(f"[WhatsAppService] {msg}")
+                        msgs.append(msg)
+            except httpx.ConnectError:
+                msg = f"Servidor do WhatsApp indisponível em '{self.api_url}'. A Evolution API / Z-API está ligada e rodando nesse endereço?"
+                print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
+                return False, msg
+            except Exception as e:
+                err_str = str(e) if str(e) else repr(e)
+                msg = f"Erro de conexão com o WhatsApp para {number}: {err_str}"
+                print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
+                success_all = False
+                msgs.append(msg)
+        return success_all, "\n".join(msgs)
+
+    async def send_document(self, base64_data: str, caption: str = "", filename: str = "documento.xlsx") -> tuple[bool, str]:
+        import httpx
+        from dotenv import load_dotenv
+        import os
+        load_dotenv(override=True)
+        
+        target_number = self.to_number or os.getenv("WHATSAPP_TO") or os.getenv("WHATSAPP_NUMBER")
+        if not target_number:
+            msg = "Número/Grupo de destino (WHATSAPP_TO ou WHATSAPP_NUMBER) não configurado no ambiente (.env)."
             print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
             return False, msg
-        except Exception as e:
-            err_str = str(e) if str(e) else repr(e)
-            msg = f"Erro de conexão com o WhatsApp: {err_str}"
-            print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
-            return False, msg
+
+        url = f"{self.api_url}/message/sendMedia/{self.instance}"
+        headers = {
+            "Content-Type": "application/json"
+        }
+        if self.api_key:
+            headers["apikey"] = self.api_key
+            headers["Authorization"] = f"Bearer {self.api_key}"
+            headers["Client-Token"] = self.api_key
+
+        success_all = True
+        msgs = []
+        
+        target_numbers = [n.strip() for n in target_number.split(",")]
+        
+        for number in target_numbers:
+            if not number:
+                continue
+                
+            payload = {
+                "number": number,
+                "phone": number,
+                "chatId": number,
+                "mediatype": "document",
+                "mimetype": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "caption": caption,
+                "media": base64_data,
+                "fileName": filename
+            }
+
+            try:
+                async with httpx.AsyncClient() as client:
+                    response = await client.post(url, json=payload, headers=headers, timeout=35.0)
+                    if response.status_code >= 400:
+                        msg = f"Erro da API WhatsApp ({response.status_code}) ao enviar documento para {number}: {response.text[:200]}"
+                        print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
+                        success_all = False
+                        msgs.append(msg)
+                    else:
+                        msg = f"Documento enviado com sucesso para {number}!"
+                        print(f"[WhatsAppService] {msg}")
+                        msgs.append(msg)
+            except httpx.ConnectError:
+                msg = f"Servidor do WhatsApp indisponível em '{self.api_url}'. A Evolution API / Z-API está ligada e rodando nesse endereço?"
+                print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
+                return False, msg
+            except Exception as e:
+                err_str = str(e) if str(e) else repr(e)
+                msg = f"Erro de conexão com o WhatsApp ao enviar documento para {number}: {err_str}"
+                print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
+                success_all = False
+                msgs.append(msg)
+                
+        return success_all, "\n".join(msgs)
 
     async def send_image(self, image_data: bytes, caption: str = "", filename: str = "dashboard.png") -> tuple[bool, str]:
         import base64
@@ -92,29 +171,47 @@ class WhatsAppService:
             headers["Authorization"] = f"Bearer {self.api_key}"
             headers["Client-Token"] = self.api_key
 
-        payload = {
-            "number": target_number,
-            "phone": target_number,
-            "chatId": target_number,
-            "mediatype": "image",
-            "mimetype": "image/png",
-            "caption": caption,
-            "media": b64_data,
-            "fileName": filename
-        }
+        success_all = True
+        msgs = []
         
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.post(url, json=payload, headers=headers, timeout=45.0)
-                if response.status_code >= 400:
-                    msg = f"Erro da API WhatsApp ao enviar imagem ({response.status_code}): {response.text[:200]}"
-                    print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
-                    return False, msg
-                print("[WhatsAppService] Imagem enviada com sucesso para o WhatsApp!")
-                return True, "Imagem enviada com sucesso para o WhatsApp!"
-        except Exception as e:
-            err_str = str(e) if str(e) else repr(e)
-            msg = f"Erro de conexão com o WhatsApp ao enviar imagem: {err_str}"
-            print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
-            return False, msg
+        target_numbers = [n.strip() for n in target_number.split(",")]
+        
+        for number in target_numbers:
+            if not number:
+                continue
+                
+            payload = {
+                "number": number,
+                "phone": number,
+                "chatId": number,
+                "mediatype": "image",
+                "mimetype": "image/png",
+                "caption": caption,
+                "media": b64_data,
+                "fileName": filename
+            }
 
+            try:
+                async with httpx.AsyncClient() as client:
+                    response = await client.post(url, json=payload, headers=headers, timeout=35.0)
+                    if response.status_code >= 400:
+                        msg = f"Erro da API WhatsApp ({response.status_code}) ao enviar imagem para {number}: {response.text[:200]}"
+                        print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
+                        success_all = False
+                        msgs.append(msg)
+                    else:
+                        msg = f"Imagem enviada com sucesso para {number}!"
+                        print(f"[WhatsAppService] {msg}")
+                        msgs.append(msg)
+            except httpx.ConnectError:
+                msg = f"Servidor do WhatsApp indisponível em '{self.api_url}'. A Evolution API / Z-API está ligada e rodando nesse endereço?"
+                print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
+                return False, msg
+            except Exception as e:
+                err_str = str(e) if str(e) else repr(e)
+                msg = f"Erro de conexão com o WhatsApp ao enviar imagem para {number}: {err_str}"
+                print(f"[WhatsAppService] {msg}".encode("ascii", "ignore").decode())
+                success_all = False
+                msgs.append(msg)
+
+        return success_all, "\n".join(msgs)

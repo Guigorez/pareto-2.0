@@ -1,6 +1,6 @@
 import { useQuery, keepPreviousData } from "@tanstack/react-query"
 import api from "@/services/api"
-import { DashboardResponse, Sale, ProductPerformance, BuyerProfileMetrics, ProductTrendItem, ElasticityResponse, ProductChannelStats } from "@/types/dashboard"
+import { DashboardResponse, Sale, ProductPerformance, BuyerProfileMetrics, ProductTrendItem, ElasticityResponse, ProductChannelStats, StateDifalItem } from "@/types/dashboard"
 import { format } from "date-fns"
 import { useSandbox } from "@/providers/SandboxProvider"
 import { SANDBOX_DASHBOARD } from "@/data/sandbox-data"
@@ -58,6 +58,20 @@ export function useSalesTopProducts(params?: UseSalesParams) {
             queryParams.append('top_n', '10')
 
             const response = await api.get(`/sales/analytics/top-products?${queryParams.toString()}`)
+            return response.data
+        }
+    })
+}
+
+export function useDifalByState(startDate?: Date, endDate?: Date) {
+    return useQuery<StateDifalItem[]>({
+        queryKey: ['difal-by-state', startDate, endDate],
+        queryFn: async () => {
+            const queryParams = new URLSearchParams()
+            if (startDate) queryParams.append('start_date', format(startDate, 'yyyy-MM-dd'))
+            if (endDate) queryParams.append('end_date', format(endDate, 'yyyy-MM-dd'))
+
+            const response = await api.get(`/sales/analytics/difal-by-state?${queryParams.toString()}`)
             return response.data
         }
     })

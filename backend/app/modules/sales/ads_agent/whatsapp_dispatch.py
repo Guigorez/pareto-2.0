@@ -89,7 +89,7 @@ def _format_whatsapp_message(report: dict, target_date: date) -> str:
     return "\n".join(lines).strip()
 
 
-async def dispatch_guilhermina_report(db: Session, target_date: date, company_id: int, to_number: str = None) -> tuple[bool, str]:
+async def dispatch_guilhermina_report(db: Session, target_date: date, company_id: int, to_number: str = None, pre_generated_report: dict = None, excel_b64: str = None) -> tuple[bool, str]:
     """
     Executa a análise da Guilhermina e envia o resultado via WhatsApp.
     Retorna tuple(bool, str) com status e mensagem/motivo do erro.
@@ -101,8 +101,12 @@ async def dispatch_guilhermina_report(db: Session, target_date: date, company_id
         print(f"[WhatsApp Dispatch] {msg}")
         return False, msg
 
-    raw = await run_daily_analysis(db, target_date, company_id)
-    report = _parse_report(raw)
+    if pre_generated_report:
+        report = pre_generated_report
+        raw = "Relatório fornecido pelo painel interativo."
+    else:
+        raw = await run_daily_analysis(db, target_date, company_id)
+        report = _parse_report(raw)
 
     if not report:
         message = f"🤖 *Guilhermina Megatron* — {target_date.strftime('%d/%m/%Y')}\n\n{raw}"
@@ -130,6 +134,18 @@ async def dispatch_guilhermina_report(db: Session, target_date: date, company_id
     except Exception as e:
         print(f"[WhatsApp Dispatch] Erro ao enviar print do dashboard: {e}")
 
-    # 2. Envia o relatório de análise em texto
-    return await svc.send_message_detailed(message)
+    # 4. Envia o texto da mensagem
+    success, svc_msg = await svc.send_message_detailed(message)
+    
+    # 5. Se o frontend forneceu o Excel (.xlsx) silencioso, envia como documento
+    if excel_b64:
+        doc_filename = f"Ads {target_date.strftime('%d-%m-%Y')} Geral.xlsx"
+        doc_success, doc_msg = await svc.send_document(
+            base64_data=excel_b64,
+            caption="Planilha de Análise Ads",
+            filename=doc_filename
+        )
+        if not doc_success:
+            print(f"[WhatsApp] Falha ao anexar planilha: {doc_msg}")
 
+    return success, svc_msg

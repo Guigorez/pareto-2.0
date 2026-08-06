@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@astryxdesign/cli": "^0.1.6",
-    "@astryxdesign/core": "^0.1.6",
+    "@astryxdesign/core": "^0.2.0",
     "@astryxdesign/theme-neutral": "^0.1.6",
     "@clerk/localizations": "^4.2.2",
     "@clerk/nextjs": "^7.0.5",

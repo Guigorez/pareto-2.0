@@ -102,9 +102,7 @@ const baseNavGroups = [
         icon: Megaphone,
         permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD,
         children: [
-          { label: "Calendário Promocional", href: "/marketing", icon: CalendarDays, permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD },
-          { label: "Performance de Ads", href: "/marketing/ads", icon: MousePointerClick, permission: PERMISSIONS.PAGE_MARKETING_ADS },
-          { label: "Guilhermina AI", href: "/marketing/guilhermina", icon: Sparkles, permission: PERMISSIONS.PAGE_MARKETING_ADS },
+          { label: "Dashboard (Ads & Promos)", href: "/marketing", icon: CalendarDays, permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD },
         ],
       },
       {
@@ -148,7 +146,7 @@ const BETA_ALLOWED_ROUTES = [
   "/vendas/viabilidade-margem", "/vendas/inventario", "/financeiro", "/financeiro/relatorios",
   "/financeiro/dre", "/financeiro/lancamentos", "/financeiro/marketplaces",
   "/vendas/lisalog", "/reuniao", "/tarefas", "/configuracoes", "/suporte",
-  "/marketing", "/marketing/ads", "/marketing/guilhermina", "/compras", "/compras/gestao",
+  "/marketing", "/compras", "/compras/gestao",
   "/compras/pesquisa-importacao", "/compras/fabricas", "/vendas/planejamento",
   "/vendas/assistencia",
 ];
@@ -231,8 +229,7 @@ export function Sidebar() {
     }
 
     if (href === "/marketing") {
-      const siblings = ["/marketing/ads", "/marketing/guilhermina"];
-      return pathname === "/marketing" || (pathname.startsWith("/marketing") && !siblings.some(s => pathname.startsWith(s)));
+      return pathname === "/marketing";
     }
 
     if (href === "/compras") {
@@ -279,7 +276,7 @@ export function Sidebar() {
                     <Avatar
                       src={getCompanyLogo(activeCompany?.slug || activeCompany?.name)}
                       alt={activeCompany?.name || "Empresa"}
-                      size="small"
+                      size="sm"
                     />
                   </div>
                 }
@@ -294,7 +291,7 @@ export function Sidebar() {
                           <Avatar
                             src={getCompanyLogo(company.slug || company.name)}
                             alt={company.name}
-                            size="xsmall"
+                            size="sm"
                           />
                         }
                         onClick={() => handleCompanySwitch(company.slug)}
@@ -396,7 +393,7 @@ export function Sidebar() {
                 <Avatar
                   src={currentUser?.avatar}
                   name={currentUser?.name || 'U'}
-                  size="xsmall"
+                  size="sm"
                 />
               )}
               onClick={logout}

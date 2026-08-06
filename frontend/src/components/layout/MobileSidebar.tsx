@@ -122,9 +122,7 @@ const baseNavGroups = [
   {
     category: "Marketing",
     items: [
-      { label: "Calendário Promocional", href: "/marketing", icon: CalendarDays, permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD },
-      { label: "Performance de Ads", href: "/marketing/ads", icon: MousePointerClick, permission: PERMISSIONS.PAGE_MARKETING_ADS },
-      { label: "Guilhermina AI", href: "/marketing/guilhermina", icon: Sparkles, permission: PERMISSIONS.PAGE_MARKETING_ADS },
+      { label: "Dashboard (Ads & Promos)", href: "/marketing", icon: CalendarDays, permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD },
     ],
   },
   {
@@ -172,8 +170,6 @@ const BETA_ALLOWED_ROUTES = [
   "/configuracoes",
   "/suporte",
   "/marketing",
-  "/marketing/ads",
-  "/marketing/guilhermina",
   "/vendas/produtos",
   "/compras",
   "/compras/pesquisa-importacao",
@@ -225,8 +221,7 @@ export function MobileSidebar() {
     }
     
     if (href === "/marketing") {
-      const marketingSiblings = ["/marketing/ads", "/marketing/guilhermina"];
-      return pathname === "/marketing" || (pathname.startsWith("/marketing") && !marketingSiblings.some(s => pathname.startsWith(s)));
+      return pathname === "/marketing";
     }
     
     if (href === "/compras") {

@@ -1,8 +1,8 @@
 'use client'
 
-import { useSalesDashboard } from "@/hooks/use-sales"
+import { useSalesDashboard, useDifalByState } from "@/hooks/use-sales"
 import { useAdsDashboard } from "@/hooks/use-ads"
-import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, Eye, EyeOff, ShoppingBag, Package, Target } from "lucide-react"
+import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, Eye, EyeOff, ShoppingBag, Package, Target, ChevronDown } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useState, useMemo } from "react"
 import { formatCurrency, formatCurrencyWithCents, formatNumber, cn } from "@/lib/utils"
@@ -12,9 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar"
 import { ptBR } from "date-fns/locale"
 import { DateRange } from "react-day-picker"
-import { SmartDatePicker } from "@/components/ui/smart-calendar"
 import { ProductChannelBreakdown } from "@/components/modules/sales/ProductChannelBreakdown"
-import { DifalByStateChart } from "@/components/modules/sales/DifalByStateChart"
 import { Fragment } from "react"
 import {
   DropdownMenu,
@@ -27,6 +25,7 @@ import { Download, Image as ImageIcon } from "lucide-react"
 import { Button as AstryxButton } from '@astryxdesign/core/Button'
 import { Divider } from '@astryxdesign/core/Divider'
 import { Calendar as AstryxCalendar, type DateRange as AstryxDateRange } from '@astryxdesign/core/Calendar'
+import { TabList, Tab, TabMenu } from '@astryxdesign/core/TabList'
 
 export default function SalesPage() {
     const [dateFilter, setDateFilter] = useState<'hoje' | 'ontem' | 'mes' | '30dias' | 'ano' | 'data'>('hoje')
@@ -124,6 +123,8 @@ export default function SalesPage() {
         start_date: toLocalDateString(startDate),
         end_date: toLocalDateString(endDate),
     })
+    const { data: difalData } = useDifalByState(startDate, endDate)
+    const totalDifal = difalData?.reduce((acc, curr) => acc + curr.total_difal, 0) || 0
 
     const handleExportImage = async () => {
         const element = document.getElementById('dashboard-content')
@@ -445,7 +446,7 @@ export default function SalesPage() {
 
                     {/* Bottom Row: Secondary KPIs Card with explicit inline border */}
                     <div className="rounded-2xl bg-white dark:bg-neutral-900 p-5 md:px-8 shadow-sm min-w-0 w-full" style={{ border: '1px solid #cbd5e1' }}>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-4 items-center">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 md:gap-4 items-center">
                             <div className="space-y-1.5">
                                 <div className="text-muted-foreground text-[11px] font-medium">
                                     <span>Ticket Médio</span>
@@ -468,6 +469,14 @@ export default function SalesPage() {
                                 </div>
                                 <p className="text-xl md:text-2xl font-bold tabular-nums tracking-tight text-blue-600 dark:text-blue-400">
                                     {adsDashboard?.acos?.toFixed(1) || '0.0'} <span className="text-slate-300 dark:text-white/30 text-sm font-light">/</span> {adsDashboard?.tacos?.toFixed(1) || '0.0'}
+                                </p>
+                            </div>
+                            <div className="space-y-1.5">
+                                <div className="text-muted-foreground text-[11px] font-medium">
+                                    <span>Total DIFAL Devido</span>
+                                </div>
+                                <p className="text-xl md:text-2xl font-bold tabular-nums tracking-tight text-red-600 dark:text-red-400">
+                                    {formatCurrencyWithCents(totalDifal)}
                                 </p>
                             </div>
                         </div>
@@ -528,26 +537,16 @@ export default function SalesPage() {
                     <div className="p-1.5 md:p-6 border-b border-border flex-1 flex flex-col justify-center min-w-0">
                         <div className="flex items-center justify-between mb-1 md:mb-4">
                             <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest truncate">Canais Principais</h3>
-                            <div className="flex bg-muted p-0.5 rounded-md shrink-0">
-                                <button 
-                                    onClick={() => setViewChannel('faturamento')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'faturamento' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
-                                >
-                                    Fatur.
-                                </button>
-                                <button 
-                                    onClick={() => setViewChannel('pedidos')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'pedidos' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
-                                >
-                                    Pedidos
-                                </button>
-                                <button 
-                                    onClick={() => setViewChannel('margem')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewChannel === 'margem' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
-                                >
-                                    Margem
-                                </button>
-                            </div>
+                            <TabList value={viewChannel} onChange={(v: any) => setViewChannel(v)} className="shrink-0">
+                                <TabMenu
+                                    label={viewChannel === 'faturamento' ? 'Faturamento' : viewChannel === 'pedidos' ? 'Pedidos' : 'Margem'}
+                                    options={[
+                                        {value: 'faturamento', label: 'Faturamento'},
+                                        {value: 'pedidos', label: 'Pedidos'},
+                                        {value: 'margem', label: 'Margem'},
+                                    ]}
+                                />
+                            </TabList>
                         </div>
                         <div className="space-y-1 md:space-y-3">
                             {sortedChannels.slice(0, 3).map((c: any) => {
@@ -582,20 +581,15 @@ export default function SalesPage() {
                             <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest truncate">
                                 Top {viewLocation === 'cidades' ? 'Cidades' : 'Estados'}
                             </h3>
-                            <div className="flex bg-muted p-0.5 rounded-md shrink-0">
-                                <button 
-                                    onClick={() => setViewLocation('cidades')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewLocation === 'cidades' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
-                                >
-                                    Cidades
-                                </button>
-                                <button 
-                                    onClick={() => setViewLocation('estados')}
-                                    className={cn("px-1.5 md:px-2 py-0.5 text-[7px] md:text-[9px] uppercase font-mono rounded transition-colors", viewLocation === 'estados' ? "bg-background text-foreground shadow-vercel" : "text-muted-foreground")}
-                                >
-                                    Estados
-                                </button>
-                            </div>
+                            <TabList value={viewLocation} onChange={(v: any) => setViewLocation(v)} className="shrink-0">
+                                <TabMenu
+                                    label={viewLocation === 'cidades' ? 'Cidades' : 'Estados'}
+                                    options={[
+                                        {value: 'cidades', label: 'Cidades'},
+                                        {value: 'estados', label: 'Estados'},
+                                    ]}
+                                />
+                            </TabList>
                         </div>
                         <div className="space-y-1 md:space-y-3">
                             {viewLocation === 'cidades' && (city_performance || []).slice(0, 3).map((city) => (
@@ -616,27 +610,10 @@ export default function SalesPage() {
             </div>
             )}
 
-            {/* 4. DIFAL by State Chart (Collapsible / Hidden by default) */}
-            <DifalByStateChart startDate={startDate} endDate={endDate} defaultHidden={true} />
-
             {/* 5. The Wide Table (Bottom) */}
             <div className="shadow-border border-none rounded-xl bg-background shadow-vercel overflow-hidden min-w-0 w-full">
                 <div className="px-2 py-1.5 md:px-6 md:py-4 border-b border-border flex flex-row items-center justify-between gap-2 md:gap-4 bg-background">
                     <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest whitespace-nowrap">Top Produtos</h3>
-                    
-                    <div className="flex-none">
-                        <SmartDatePicker 
-                            onChange={(range, preset) => {
-                                if (preset === 'Hoje') setDateFilter('hoje');
-                                else if (preset === 'Ontem') setDateFilter('ontem');
-                                else if (preset === 'Mês atual') setDateFilter('mes');
-                                else {
-                                    setDateFilter('data');
-                                    setCustomRange(range);
-                                }
-                            }} 
-                        />
-                    </div>
                 </div>
                 
                 <div className="w-full overflow-x-auto">

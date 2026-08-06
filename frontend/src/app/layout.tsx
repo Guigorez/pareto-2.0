@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { Theme as AstryxTheme } from '@astryxdesign/core/theme'
+import { neutralTheme } from '@astryxdesign/theme-neutral/built'
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import "@astryxdesign/core/reset.css";
-import "@astryxdesign/core/astryx.css";
 import QueryProvider from "@/providers/QueryProvider";
 import { SidebarProvider } from "@/providers/SidebarProvider";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -48,7 +48,7 @@ export default function RootLayout({
 
   return (
     <ClerkProvider localization={ptBR}>
-      <html lang="pt-BR" suppressHydrationWarning>
+      <html lang="pt-BR" data-astryx-theme="neutral" suppressHydrationWarning>
         <head>
           {clarityProjectId && (
             <Script
@@ -86,7 +86,9 @@ export default function RootLayout({
                   <CommandPaletteProvider>
                     <SandboxProvider>
                       <MainLayoutWrapper>
-                        {children}
+                        <AstryxTheme theme={neutralTheme}>
+                          {children}
+                        </AstryxTheme>
                       </MainLayoutWrapper>
                     </SandboxProvider>
                   </CommandPaletteProvider>
