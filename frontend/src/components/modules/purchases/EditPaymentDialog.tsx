@@ -155,15 +155,13 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
                         variant="secondary"
                         onClick={() => onOpenChange(false)}
                         isDisabled={isSaving}
-                    >
-                        Cancelar
-                    </AstryxButton>
+                        label="Cancelar"
+                    />
                     <AstryxButton
                         onClick={handleSave}
                         isLoading={isSaving}
-                    >
-                        Salvar Alterações
-                    </AstryxButton>
+                        label="Salvar Alterações"
+                    />
                 </DialogFooter>
             </DialogContent>
         </Dialog>
