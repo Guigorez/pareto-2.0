@@ -368,7 +368,6 @@ function CampaignPerformanceChart({
               fill="#c7d2fe"
               radius={[6, 6, 0, 0]}
               barSize={barSize}
-              barCategoryGap="35%"
               isAnimationActive={false}
             />
             <Line
