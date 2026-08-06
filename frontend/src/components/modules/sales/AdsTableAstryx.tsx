@@ -40,7 +40,7 @@ import {
   useTableFiltering,
   useTableFilterState,
 } from "@astryxdesign/core/Table";
-import type { PowerSearchConfig } from "@astryxdesign/core/PowerSearch/types";
+import type { PowerSearchConfig } from "@astryxdesign/core/PowerSearch";
 export interface AdsItem extends Record<string, unknown> {
   id: string;
   category: string;
