@@ -191,7 +191,7 @@ export default function MarketplacePage() {
                                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(150, 150, 150, 0.15)" />
                                                 <XAxis dataKey="formattedDate" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} dy={10} minTickGap={30} />
                                                 <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} tickFormatter={(val) => `R$ ${(val / 1000).toFixed(0)}k`} dx={-10} />
-                                                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} formatter={(value: number) => [formatCurrencyWithCents(value)]} />
+                                                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} formatter={(value: any) => [formatCurrencyWithCents(Number(value) || 0)]} />
                                                 <Area type="monotone" dataKey="cmv" name="CMV" stroke="#ef4444" strokeWidth={2} fillOpacity={1} fill="url(#colorCmv)" />
                                                 <Area type="monotone" dataKey="faturamento" name="Faturamento" stroke="#3b82f6" strokeWidth={2} fillOpacity={0} fill="url(#colorFat)" />
                                             </AreaChart>
