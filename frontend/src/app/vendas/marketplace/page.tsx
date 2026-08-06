@@ -354,7 +354,7 @@ export default function MarketplacePage() {
                                                                 <ShoppingBag size={18} color="#64748b" />
                                                             </div>
                                                             <VStack gap={1} style={{ minWidth: 0 }}>
-                                                                <Text type="body" weight="bold" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={product.product_name}>
+                                                                <Text type="body" weight="bold" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                                     {product.product_name}
                                                                 </Text>
                                                                 <Text type="supporting" color="secondary">
