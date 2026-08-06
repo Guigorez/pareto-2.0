@@ -270,7 +270,7 @@ export default function MarketplacePage() {
                                 <VStack gap={6}>
                                     <HStack hAlign="between" vAlign="center">
                                         <Text type="display-3" weight="bold">Resumo Financeiro por Canal</Text>
-                                        <Button variant="ghost" size="sm" icon={<MoreHorizontal size={18}/>} />
+                                        <Button variant="ghost" size="sm" icon={<MoreHorizontal size={18}/>} label="Opções" />
                                     </HStack>
                                     
                                     <div style={{ overflowX: 'auto' }}>
@@ -341,7 +341,7 @@ export default function MarketplacePage() {
                                 <VStack gap={6}>
                                     <HStack hAlign="between" vAlign="center">
                                         <Text type="display-3" weight="bold">Produtos em alta</Text>
-                                        <Button variant="ghost" size="sm" icon={<MoreHorizontal size={18}/>} />
+                                        <Button variant="ghost" size="sm" icon={<MoreHorizontal size={18}/>} label="Opções" />
                                     </HStack>
 
                                     <VStack gap={4}>
