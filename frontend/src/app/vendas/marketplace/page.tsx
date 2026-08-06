@@ -235,7 +235,7 @@ export default function MarketplacePage() {
                                                             {config.initials}
                                                         </div>
                                                         <VStack gap={1} style={{ minWidth: 0 }}>
-                                                            <Text type="body" weight="bold" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={mockTopProduct?.product_name}>
+                                                            <Text type="body" weight="bold" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                                 {mockTopProduct ? mockTopProduct.product_name : 'Sem vendas'}
                                                             </Text>
                                                             <Text type="supporting" color="secondary" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
