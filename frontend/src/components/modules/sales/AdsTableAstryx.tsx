@@ -146,7 +146,7 @@ export default function AdsTableAstryx({
   onToggleDeleteMode,
 }: AdsTableAstryxProps) {
   const { filters, onFilterChange } = useTableFilterState();
-  const filterPlugin = useTableFiltering({
+  const filterPlugin = useTableFiltering<AdsItem>({
     filters,
     onFilterChange,
     searchConfig: adsSearchConfig,
