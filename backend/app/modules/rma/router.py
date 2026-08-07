@@ -13,7 +13,9 @@ router = APIRouter()
 def get_tickets(request: Request, session: Session = Depends(get_tenant_db_sync)):
     company_id = request.state.company["id"]
     tickets = session.exec(
-        select(RmaTicket).where(RmaTicket.company_id == company_id)
+        select(RmaTicket)
+        .where(RmaTicket.company_id == company_id)
+        .order_by(RmaTicket.updated_at.desc())
     ).all()
     return tickets
 

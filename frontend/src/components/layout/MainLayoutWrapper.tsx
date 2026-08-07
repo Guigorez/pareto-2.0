@@ -51,7 +51,8 @@ export default function MainLayoutWrapper({
   const isFullWidth =
     pathname === "/financeiro/dre" ||
     pathname.startsWith("/financeiro/lancamentos") ||
-    pathname.startsWith("/configuracoes");
+    pathname.startsWith("/configuracoes") ||
+    pathname === "/vendas/assistencia";
 
   // Páginas que tem SecondaryHeader
   const isPurchases = pathname.startsWith("/compras");
@@ -102,7 +103,7 @@ export default function MainLayoutWrapper({
           )}
         >
           <div
-            className={cn("mx-auto", isFullWidth ? "min-w-full" : "max-w-7xl")}
+            className={cn("mx-auto", isFullWidth ? "min-w-full" : "w-full")}
           >
             {children}
           </div>

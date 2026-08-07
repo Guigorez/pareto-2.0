@@ -12,7 +12,7 @@ export default function SalesLayout({
 }) {
     const pathname = usePathname()
     const isWidePage = pathname.startsWith('/vendas')
-    const isFluidPage = pathname === '/vendas/painel-produto'
+    const isFluidPage = pathname === '/vendas/painel-produto' || pathname === '/vendas/assistencia'
 
     return (
         <div
@@ -20,9 +20,7 @@ export default function SalesLayout({
                 'min-h-screen overflow-x-hidden',
                 isFluidPage 
                     ? 'w-full' 
-                    : isWidePage 
-                        ? 'w-full px-2 py-4 md:px-4 md:py-6 space-y-8' 
-                        : 'w-full px-2 py-4 md:px-4 md:py-6 space-y-8'
+                    : 'w-full px-2 py-4 md:px-4 md:py-6 space-y-8'
             )}
         >
             <main>{children}</main>

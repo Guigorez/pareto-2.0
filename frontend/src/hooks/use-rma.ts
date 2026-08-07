@@ -4,15 +4,25 @@ import api from "@/services/api"
 export interface RmaTicket {
     id: number
     product_sku: string
-    product_name?: string
+    product_name?: string | null
     quantity: number
     status: string
-    customer_info?: string
-    order_id?: string
-    notes?: string
+    customer_info?: string | null
+    order_id?: string | null
+    technician?: string | null
+    scheduled_date?: string | null
+    due_date?: string | null
+    notes?: string | null
+    tags?: string[]
+    priority?: string | null
     created_at: string
     updated_at: string
 }
+
+export type RmaTicketPayload = Pick<RmaTicket, "product_sku" | "quantity" | "status"> &
+    Partial<Pick<RmaTicket, "product_name" | "customer_info" | "order_id" | "technician" | "scheduled_date" | "due_date" | "notes" | "tags" | "priority">>
+
+export type RmaTicketUpdatePayload = Partial<RmaTicketPayload>
 
 export function useRmaTickets() {
     return useQuery({
@@ -27,8 +37,8 @@ export function useRmaTickets() {
 export function useCreateRmaTicket() {
     const queryClient = useQueryClient()
     return useMutation({
-        mutationFn: async (payload: Partial<RmaTicket>) => {
-            const { data } = await api.post("/rma/tickets", payload)
+        mutationFn: async (payload: RmaTicketPayload) => {
+            const { data } = await api.post<RmaTicket>("/rma/tickets", payload)
             return data
         },
         onSuccess: () => {
@@ -40,9 +50,20 @@ export function useCreateRmaTicket() {
 export function useUpdateRmaTicket() {
     const queryClient = useQueryClient()
     return useMutation({
-        mutationFn: async ({ id, ...payload }: { id: number } & Partial<RmaTicket>) => {
-            const { data } = await api.put(`/rma/tickets/${id}`, payload)
+        mutationFn: async ({ id, ...payload }: { id: number } & RmaTicketUpdatePayload) => {
+            const { data } = await api.put<RmaTicket>(`/rma/tickets/${id}`, payload)
             return data
+        },
+        onMutate: async ({ id, ...payload }) => {
+            await queryClient.cancelQueries({ queryKey: ["rma_tickets"] })
+            const previous = queryClient.getQueryData<RmaTicket[]>(["rma_tickets"])
+            queryClient.setQueryData<RmaTicket[]>(["rma_tickets"], (current = []) =>
+                current.map((ticket) => ticket.id === id ? { ...ticket, ...payload } : ticket)
+            )
+            return { previous }
+        },
+        onError: (_error, _variables, context) => {
+            if (context?.previous) queryClient.setQueryData(["rma_tickets"], context.previous)
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["rma_tickets"] })

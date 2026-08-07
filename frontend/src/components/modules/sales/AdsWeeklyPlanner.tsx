@@ -951,7 +951,7 @@ export function AdsWeeklyPlanner() {
       onSelectWeek={setCurrentMonday}
       onNextWeek={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() + 7); return next })}
       onPreviousWeek={() => setCurrentMonday((prev) => { const next = new Date(prev); next.setDate(next.getDate() - 7); return next })}
-      onExportExcel={handleExportExcel}
+      onExportExcel={() => handleExportExcel(false)}
       onImportCsv={() => document.getElementById('shopee-csv-upload')?.click()}
       onNewPlan={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }}
       onBatchDelete={handleBatchDelete}

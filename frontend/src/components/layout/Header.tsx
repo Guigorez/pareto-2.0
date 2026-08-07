@@ -1,11 +1,8 @@
 'use client'
 
-import { Button } from "@/components/ui/button"
 import { usePathname } from "next/navigation"
 import { useSidebar } from "@/providers/SidebarProvider"
-import { useUserContext } from "@/context/UserContext"
 import { cn } from "@/lib/utils"
-import { useCommandPalette } from "@/providers/CommandPaletteProvider"
 import { PanelLeftOpen } from "lucide-react"
 import { NotificationMenu } from "./NotificationMenu"
 
@@ -32,6 +29,7 @@ const titleOverrides: Record<string, string> = {
     "/vendas/reembolsos": "Devolucoes",
     "/vendas/simulador": "Simulador DRE",
     "/vendas/planejamento": "S&OP Mestre",
+    "/vendas/assistencia": "Assistência técnica",
     "/financeiro": "Dashboard financeiro",
     "/financeiro/dre": "DRE",
     "/financeiro/marketplaces": "Marketplaces",
@@ -56,10 +54,8 @@ function getHeaderInfo(pathname: string) {
 }
 
 export function Header() {
-    const { open } = useCommandPalette()
     const pathname = usePathname()
     const { isCollapsed, setMobileOpen } = useSidebar()
-    const { currentUser } = useUserContext()
     const { section, page } = getHeaderInfo(pathname)
 
     return (

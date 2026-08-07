@@ -54,7 +54,9 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
           description: "O sistema Módulo ERP é restrito a e-mails corporativos (@animoshop.com.br)."
         });
         signOut().then(() => {
-          window.location.href = '/login';
+          if (window.location.pathname !== '/login') {
+            window.location.href = '/login';
+          }
         });
       }
     }
