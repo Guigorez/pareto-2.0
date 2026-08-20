@@ -11,19 +11,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Card } from "@astryxdesign/core/Card";
-import {
-  DateRangeInput,
-  type DateRange,
-} from "@astryxdesign/core/DateRangeInput";
-import { Button } from "@astryxdesign/core/Button";
-import { ButtonGroup } from "@astryxdesign/core/ButtonGroup";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack, HStack } from "@astryxdesign/core/Layout";
-import {
-  ToggleButton,
-  ToggleButtonGroup,
-} from "@astryxdesign/core/ToggleButton";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+export type DateRange = { start: string; end: string };
 import {
   ArrowUpRight,
   Briefcase,
@@ -170,7 +162,7 @@ export default function MarketingPage() {
 
   return (
     <div className="w-full bg-white">
-      <VStack gap={6} width="100%">
+      <div className="flex flex-col gap-6 w-full">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Metric
             icon={Briefcase}
@@ -197,41 +189,49 @@ export default function MarketingPage() {
         </div>
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="h-full space-y-6 min-w-0">
-            <Card padding={5} className="h-full">
-              <VStack gap={5}>
-                <HStack hAlign="between" vAlign="start">
-                  <VStack gap={1}>
-                    <Text type="body" weight="bold">
+            <Card className="p-5 h-full">
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-row items-start justify-between">
+                  <div className="flex flex-col gap-1">
+                    <p className="text-base font-bold">
                       Performance de campanhas
-                    </Text>
-                    <Text type="supporting" color="secondary">
+                    </p>
+                    <p className="text-sm text-slate-500">
                       Funil consolidado dos produtos: impressões, cliques,
                       carrinhos e pedidos gerados por Ads.
-                    </Text>
-                  </VStack>
-                  <HStack gap={2} vAlign="center">
-                    <ToggleButtonGroup
-                      label="Período de performance"
-                      value={performancePeriod}
-                      onChange={setPerformancePeriod}
+                    </p>
+                  </div>
+                  <div className="flex flex-row items-center gap-2">
+                    <ToggleGroup
+                      type="single"
+                      value={performancePeriod || ""}
+                      onValueChange={(val) => { if (val) setPerformancePeriod(val); }}
                       size="sm"
+                      aria-label="Período de performance"
                     >
-                      <ToggleButton value="period" label="Período Atual" />
-                      <ToggleButton value="month" label="Mês Atual" />
-                      <ToggleButton value="year" label="Ano Atual" />
-                      <ToggleButton value="custom" label="Personalizar" />
-                    </ToggleButtonGroup>
+                      <ToggleGroupItem value="period">Período Atual</ToggleGroupItem>
+                      <ToggleGroupItem value="month">Mês Atual</ToggleGroupItem>
+                      <ToggleGroupItem value="year">Ano Atual</ToggleGroupItem>
+                      <ToggleGroupItem value="custom">Personalizar</ToggleGroupItem>
+                    </ToggleGroup>
                     {performancePeriod === "custom" && (
-                      <DateRangeInput
-                        label="Intervalo personalizado"
-                        isLabelHidden
-                        value={customPerformanceRange}
-                        onChange={setCustomPerformanceRange}
-                        max={formatDate(currentMonth) as DateRange["start"]}
-                      />
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="date"
+                          value={customPerformanceRange?.start || ""}
+                          onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: e.target.value, end: prev?.end || "" }))}
+                          max={formatDate(currentMonth)}
+                        />
+                        <Input
+                          type="date"
+                          value={customPerformanceRange?.end || ""}
+                          onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: prev?.start || "", end: e.target.value }))}
+                          max={formatDate(currentMonth)}
+                        />
+                      </div>
                     )}
-                  </HStack>
-                </HStack>
+                  </div>
+                </div>
                 <CampaignPerformanceChart
                   grid={performanceGrid}
                   range={performanceRange}
@@ -239,15 +239,15 @@ export default function MarketingPage() {
                 />
                 <div className="hidden flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
                   <Sparkles className="h-4 w-4 text-indigo-600" />
-                  <Text type="body">
+                  <p className="text-base">
                     <strong>Insight:</strong> Operação Inverno está acima da
                     meta de ROAS.
                     <a href="#" className="ml-2 font-medium text-indigo-600">
                       Ver análise
                     </a>
-                  </Text>
+                  </p>
                 </div>
-              </VStack>
+              </div>
             </Card>
           </div>
           <div className="relative h-full min-h-[250px]">
@@ -266,7 +266,7 @@ export default function MarketingPage() {
             </div>
           </div>
         </div>
-      </VStack>
+      </div>
     </div>
   );
 }
@@ -596,9 +596,9 @@ function CampaignProductDetails({
   return (
     <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-3 bg-slate-50/80 p-4">
       <div className="space-y-3">
-        <Text type="supporting" color="secondary" className="text-xs">
+        <p className="text-sm text-slate-500 text-xs">
           Marketplaces
-        </Text>
+        </p>
         <div className="space-y-1.5">
           {marketplaceNames.map((marketplace) => (
             <div
@@ -714,18 +714,18 @@ function LegacyCampaignTable() {
   });
 
   return (
-    <Card padding={5}>
-      <VStack gap={5}>
-        <HStack hAlign="between" vAlign="center">
-          <VStack gap={1}>
-            <Text type="body" weight="bold">
+    <Card className="p-5">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-row items-center justify-between">
+          <div className="flex flex-col gap-1">
+            <p className="text-base font-bold">
               Campanhas em destaque
-            </Text>
-            <Text type="supporting" color="secondary">
+            </p>
+            <p className="text-sm text-slate-500">
               Acompanhe os produtos com maior impacto no período.
-            </Text>
-          </VStack>
-        </HStack>
+            </p>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-y border-slate-200 py-3">
           <button
             type="button"
@@ -738,36 +738,37 @@ function LegacyCampaignTable() {
             <ChevronDown className="h-4 w-4 text-slate-500" />
           </button>
           <div className="flex flex-wrap items-center gap-2">
-            <ButtonGroup label="Ações da tabela">
+            <div className="flex items-center [&>button]:rounded-none [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md" aria-label="Ações da tabela">
               <Button
-                label="Decisão"
                 variant="secondary"
                 size="sm"
                 onClick={() => {
                   window.location.href = "/marketing/ads";
                 }}
-              />
+              >
+                Decisão
+              </Button>
               <Button
-                label="Importar Planilha"
                 variant="secondary"
                 size="sm"
                 onClick={() => {
                   window.location.href = "/marketing/ads";
                 }}
-              />
+              >
+                Importar Planilha
+              </Button>
               <Button
-                label="Exportar Planilha"
                 variant="secondary"
                 size="sm"
                 onClick={() => {
                   window.location.href = "/marketing/ads";
                 }}
-              />
-            </ButtonGroup>
+              >
+                Exportar Planilha
+              </Button>
+            </div>
             <Button
-              label="Novo planejamento"
               size="sm"
-              icon={<ChevronDown className="h-4 w-4" />}
               onClick={() => {
                 window.location.href = "/marketing/ads";
               }}
@@ -776,7 +777,9 @@ function LegacyCampaignTable() {
                 borderColor: "#18181b",
                 color: "#ffffff",
               }}
-            />
+            >
+              <ChevronDown className="h-4 w-4" /> Novo planejamento
+            </Button>
           </div>
         </div>
         {showFilters ? (
@@ -942,7 +945,7 @@ function LegacyCampaignTable() {
             </tbody>
           </table>
         </div>
-      </VStack>
+      </div>
     </Card>
   );
 }
@@ -959,30 +962,30 @@ function Metric({
   change?: string;
 }) {
   return (
-    <Card padding={5}>
-      <VStack gap={4}>
-        <HStack hAlign="between">
-          <HStack gap={2} vAlign="center">
+    <Card className="p-5">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-row justify-between">
+          <div className="flex flex-row items-center gap-2">
             <Icon className="h-4 w-4 text-slate-500" />
-            <Text type="supporting" weight="medium" color="secondary">
+            <p className="text-sm font-medium text-slate-500">
               {title}
-            </Text>
-          </HStack>
+            </p>
+          </div>
           <MoreHorizontal className="h-4 w-4 text-slate-400" />
-        </HStack>
-        <Text type="display-1" weight="bold">
+        </div>
+        <h1 className="text-3xl font-bold">
           {value}
-        </Text>
-        <HStack className="hidden" gap={2}>
+        </h1>
+        <div className="hidden flex-row items-center gap-2">
           <span className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-600">
             <ArrowUpRight className="mr-0.5 h-3 w-3" />
             {change ?? "—"}
           </span>
-          <Text type="supporting" color="secondary">
+          <p className="text-sm text-slate-500">
             este mês
-          </Text>
-        </HStack>
-      </VStack>
+          </p>
+        </div>
+      </div>
     </Card>
   );
 }

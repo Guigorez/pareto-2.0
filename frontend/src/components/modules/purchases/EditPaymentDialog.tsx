@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { Button as AstryxButton } from '@astryxdesign/core/Button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { ImportOperation, updateOperation } from '@/api/purchase';
 import { toast } from 'sonner';
 import { SmartSingleDatePicker } from '@/components/ui/smart-calendar';
+import { Loader2 } from 'lucide-react';
 
 interface EditPaymentDialogProps {
     open: boolean;
@@ -87,12 +89,14 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
                         
                         <div className="flex items-center gap-2">
                             <div className="w-24">
-                                <TextInput
-                                    label=""
-                                    value={pctP1}
-                                    onChange={(v) => setPctP1(v)}
-                                    placeholder="Ex: 60"
-                                />
+                                <div>
+                                    <Label></Label>
+                                    <Input
+                                        value={pctP1}
+                                        onChange={(e) => setPctP1(e.target.value)}
+                                        placeholder="Ex: 60"
+                                    />
+                                </div>
                             </div>
                             <span className="text-xs text-slate-500">% da PI</span>
                         </div>
@@ -114,12 +118,14 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
                         
                         <div className="flex items-center gap-2">
                             <div className="w-24">
-                                <TextInput
-                                    label=""
-                                    value={pctP2}
-                                    onChange={(v) => setPctP2(v)}
-                                    placeholder="Ex: 40"
-                                />
+                                <div>
+                                    <Label></Label>
+                                    <Input
+                                        value={pctP2}
+                                        onChange={(e) => setPctP2(e.target.value)}
+                                        placeholder="Ex: 40"
+                                    />
+                                </div>
                             </div>
                             <span className="text-xs text-slate-500">% da PI + Mold</span>
                         </div>
@@ -151,19 +157,23 @@ export function EditPaymentDialog({ open, onOpenChange, operation, onUpdate, def
                 </div>
 
                 <DialogFooter>
-                    <AstryxButton
+                    <Button
                         variant="secondary"
                         onClick={() => onOpenChange(false)}
-                        isDisabled={isSaving}
-                        label="Cancelar"
-                    />
-                    <AstryxButton
+                        disabled={isSaving}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
                         onClick={handleSave}
-                        isLoading={isSaving}
-                        label="Salvar Alterações"
-                    />
+                        disabled={isSaving}
+                    >
+                        {isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                        Salvar Alterações
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
     );
 }
+

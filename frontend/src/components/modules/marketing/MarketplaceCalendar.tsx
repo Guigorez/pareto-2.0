@@ -1,9 +1,6 @@
 "use client";
 
 import { CalendarDays } from "lucide-react";
-import { Card } from "@astryxdesign/core/Card";
-import { Text } from "@astryxdesign/core/Text";
-import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { marketplaceEvents } from "@/data/marketplace-calendar";
 
 const colors: Record<string, string> = {
@@ -34,21 +31,20 @@ export function MarketplaceCalendar({
   ).slice(0, 8);
 
   return (
-    <Card
-      padding={5}
-      className={`h-full max-h-[352px] overflow-hidden ${className}`}
+    <div
+      className={`rounded-xl border border-border bg-card p-5 h-full max-h-[352px] overflow-hidden ${className}`}
     >
-      <VStack gap={5} className="h-full">
-        <HStack hAlign="between" vAlign="center">
-          <HStack gap={2} vAlign="center">
+      <div className="flex flex-col gap-5 h-full">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50">
               <CalendarDays className="h-4 w-4 text-indigo-600" />
             </div>
-            <Text type="body" weight="bold">
+            <span className="text-sm font-bold">
               Calendário de eventos
-            </Text>
-          </HStack>
-        </HStack>
+            </span>
+          </div>
+        </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           {upcoming.map(([dateKey, events]) => {
             const date = new Date(`${dateKey}T00:00:00`);
@@ -68,9 +64,9 @@ export function MarketplaceCalendar({
                   </div>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <Text type="supporting" weight="medium">
+                  <span className="text-xs font-medium">
                     {events.map((event) => event.title).join(" · ")}
-                  </Text>
+                  </span>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {marketplaces.map((marketplace) => (
                       <span
@@ -86,7 +82,7 @@ export function MarketplaceCalendar({
             );
           })}
         </div>
-      </VStack>
-    </Card>
+      </div>
+    </div>
   );
 }

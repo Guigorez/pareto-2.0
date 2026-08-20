@@ -18,15 +18,7 @@ import { DecisionTagSelector } from "@/components/modules/sales/DecisionTagSelec
 import type { AdSpendDailyGrid, AdSpendWeeklyGrid } from "@/hooks/use-ads";
 import type { ProductProfileCatalogItem } from "@/hooks/use-product-profile";
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button as AstryxButton } from "@astryxdesign/core/Button";
-import {
-  SideNav,
-  SideNavHeading,
-  SideNavItem,
-  SideNavSection,
-} from "@astryxdesign/core/SideNav";
-import { MoreMenu } from "@astryxdesign/core/MoreMenu";
+
 import {
   DAYS_SHORT,
   MARKETPLACE_OPTIONS,
@@ -295,8 +287,9 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
       <div className="flex flex-col gap-4 lg:flex-row">
         {/* Left Column: Marketplaces */}
         <div className="w-full shrink-0 lg:w-[168px]">
-          <SideNav style={{ width: 168 }}>
-            <SideNavSection title="Marketplaces">
+          <div className="flex flex-col gap-1 w-full" style={{ width: 168 }}>
+            <div className="flex flex-col gap-1">
+              <div className="text-xs font-semibold text-slate-500 mb-2 px-2">Marketplaces</div>
               {group.marketplaces.map((m: any) => {
                 const mktId = m.marketplace ?? m.channel;
                 const isActive =
@@ -321,17 +314,23 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <SideNavItem
-                        label={formatMarketplaceLabel(mktId)}
-                        icon={Store}
-                        size="sm"
-                        isSelected={isActive}
+                      <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setActiveDetailedDay(null);
                           onSelectMarketplace(group.id, mktId);
                         }}
-                        endContent={
+                        className={cn(
+                          "flex items-center gap-2 w-full px-2 py-1.5 text-sm rounded-md transition-colors",
+                          isActive
+                            ? "bg-slate-100 text-slate-900 font-medium"
+                            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        )}
+                      >
+                        <Store className="w-4 h-4 shrink-0" />
+                        <span className="flex-1 text-left truncate">{formatMarketplaceLabel(mktId)}</span>
+                        <div className="shrink-0">
                           <div
                             role="button"
                             tabIndex={0}
@@ -352,25 +351,27 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </div>
-                        }
-                      />
+                        </div>
+                      </button>
                     </div>
                   </div>
                 );
               })}
 
               <div className="relative">
-                <SideNavItem
-                  label="Add Marketplace"
-                  icon={Plus}
-                  size="sm"
+                <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onSetAddingMktGroupId(
                       addingMktGroupId === group.id ? null : group.id,
                     );
                   }}
-                />
+                  className="flex items-center gap-2 w-full px-2 py-1.5 text-sm rounded-md transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span className="flex-1 text-left truncate">Add Marketplace</span>
+                </button>
 
                 {addingMktGroupId === group.id && (
                   <div
@@ -409,8 +410,8 @@ export const ProductRowExpanded = React.memo(function ProductRowExpanded(
                   </div>
                 )}
               </div>
-            </SideNavSection>
-          </SideNav>
+            </div>
+          </div>
         </div>
 
         {/* Right Column: Weekly Data */}

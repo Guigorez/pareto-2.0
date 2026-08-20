@@ -2,18 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ComponentProps } from "react";
 import { useState, useEffect, useMemo } from "react";
-import {
-  SideNav,
-  SideNavHeading,
-  SideNavItem,
-  SideNavSection,
-  SideNavCollapseButton,
-} from '@astryxdesign/core/SideNav';
-import { ListItem } from '@astryxdesign/core/List';
-import { NavIcon } from '@astryxdesign/core/NavIcon';
-import { Avatar } from '@astryxdesign/core/Avatar';
 import {
   Home,
   CheckSquare,
@@ -52,7 +41,19 @@ import {
   Receipt,
   FileSpreadsheet,
   PieChart,
+  Menu,
+  ChevronDown,
+  ChevronsUpDown,
 } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useUserContext } from "@/context/UserContext";
 import { useCommandPalette } from "@/providers/CommandPaletteProvider";
@@ -68,8 +69,8 @@ const baseNavGroups = [
   {
     category: "",
     items: [
-      { label: "Home", href: "/home", icon: "menu" as const, permission: PERMISSIONS.PAGE_HOME },
-      { label: "Tarefas", href: "/tarefas", icon: "checkDouble" as const, permission: PERMISSIONS.PAGE_TASKS },
+      { label: "Home", href: "/home", icon: Home, permission: PERMISSIONS.PAGE_HOME },
+      { label: "Tarefas", href: "/tarefas", icon: CheckSquare, permission: PERMISSIONS.PAGE_TASKS },
     ],
   },
   {
@@ -77,7 +78,7 @@ const baseNavGroups = [
     items: [
       {
         label: "Vendas",
-        icon: "arrowUp" as const,
+        icon: TrendingUp,
         permission: PERMISSIONS.PAGE_SALES_DASHBOARD,
         children: [
           { label: "Dashboard de Vendas", href: "/vendas", icon: BarChart3, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
@@ -91,10 +92,10 @@ const baseNavGroups = [
       },
       {
         label: "Pós-Venda",
-        icon: "wrench" as const,
+        icon: Wrench,
         permission: PERMISSIONS.PAGE_SALES_INVENTORY,
         children: [
-          { label: "Assistência Técnica", href: "/vendas/assistencia", icon: "wrench" as const, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
+          { label: "Assistência Técnica", href: "/vendas/assistencia", icon: Wrench, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
         ],
       },
       {
@@ -129,11 +130,11 @@ const baseNavGroups = [
       },
       {
         label: "Sistema",
-        icon: "wrench" as const,
+        icon: Settings,
         permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
         children: [
-          { label: "Configuração", href: "/configuracoes", icon: "wrench" as const, permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS },
-          { label: "Suporte", href: "/suporte", icon: "info" as const, permission: PERMISSIONS.PAGE_SYSTEM_SUPPORT },
+          { label: "Configuração", href: "/configuracoes", icon: Settings, permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS },
+          { label: "Suporte", href: "/suporte", icon: HelpCircle, permission: PERMISSIONS.PAGE_SYSTEM_SUPPORT },
         ],
       },
     ],
@@ -163,13 +164,95 @@ const filterBetaItem = (item: any): any => {
   return item;
 };
 
-// Helper to resolve company logo
 const getCompanyLogo = (slugOrName?: string) => {
   const name = slugOrName?.toLowerCase() || '';
   if (name.includes('animo')) return '/animoshop-logo.png';
   if (name.includes('novoon')) return '/novooon-logo.png';
   return '/novooon-logo.png';
 };
+
+// ---------------------------------------------------------------------------
+// NavItem Component
+// ---------------------------------------------------------------------------
+function NavItem({ item, isActive, isCollapsed }: { item: any, isActive: (href: string) => boolean, isCollapsed: boolean }) {
+  const hasChildren = item.children && item.children.length > 0;
+  const isChildActive = hasChildren && item.children.some((c: any) => isActive(c.href));
+  const isSelfActive = item.href ? isActive(item.href) : false;
+  
+  const [isOpen, setIsOpen] = useState(isChildActive);
+  
+  useEffect(() => {
+    if (isChildActive) setIsOpen(true);
+  }, [isChildActive]);
+
+  const Icon = item.icon;
+
+  if (hasChildren) {
+    return (
+      <li className="flex flex-col">
+        <button
+          onClick={() => {
+            setIsOpen(!isOpen);
+          }}
+          className={cn(
+            "flex items-center gap-2 rounded-md transition-colors w-full text-left font-medium",
+            isCollapsed ? "justify-center p-2" : "px-3 py-2",
+            "hover:bg-muted text-muted-foreground hover:text-foreground",
+            isChildActive && "text-foreground bg-muted/50"
+          )}
+          title={isCollapsed ? item.label : undefined}
+        >
+          {Icon && <Icon className="w-[18px] h-[18px] shrink-0" />}
+          {!isCollapsed && (
+            <>
+              <span className="text-sm truncate flex-1">{item.label}</span>
+              <ChevronDown className={cn("w-4 h-4 shrink-0 transition-transform text-muted-foreground", isOpen ? "rotate-180" : "")} />
+            </>
+          )}
+        </button>
+        {(!isCollapsed && isOpen) && (
+          <ul className="mt-1 flex flex-col gap-1 ml-6 pl-3 border-l border-border/50">
+            {item.children.map((child: any) => {
+              const ChildIcon = child.icon;
+              const childActive = isActive(child.href);
+              return (
+                <li key={child.href}>
+                  <Link
+                    href={child.href}
+                    className={cn(
+                      "flex items-center gap-2 rounded-md transition-colors px-3 py-1.5 text-sm w-full font-medium",
+                      childActive ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    )}
+                  >
+                    {ChildIcon && <ChildIcon className="w-4 h-4 shrink-0" />}
+                    <span className="truncate">{child.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </li>
+    );
+  }
+
+  return (
+    <li>
+      <Link
+        href={item.href}
+        className={cn(
+          "flex items-center gap-2 rounded-md transition-colors w-full font-medium",
+          isCollapsed ? "justify-center p-2" : "px-3 py-2",
+          isSelfActive ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        )}
+        title={isCollapsed ? item.label : undefined}
+      >
+        {Icon && <Icon className="w-[18px] h-[18px] shrink-0" />}
+        {!isCollapsed && <span className="text-sm truncate">{item.label}</span>}
+      </Link>
+    </li>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Component
@@ -249,209 +332,142 @@ export function Sidebar() {
 
   // ---- Render ----
   return (
-    <aside className="sticky top-0 h-screen shrink-0 z-30 hidden md:block">
-      <SideNav
-        collapsible={{
-          isCollapsed,
-          onCollapsedChange: toggleSidebar,
-          hasButton: false,
-        }}
-        header={
-          <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 4, marginTop: 0 }}>
-            {/* Linha Superior: Nome do Sistema e Botão de Collapse */}
-            <div className="flex items-center justify-between h-11 w-full pr-2">
-              {!isCollapsed && (
-                <span className="text-sm font-medium text-slate-900 dark:text-[#ededed] whitespace-nowrap">
-                  Pareto 2.0
-                </span>
+    <aside
+      className={cn(
+        "sticky top-0 h-screen shrink-0 z-30 hidden md:flex flex-col bg-transparent border-r-0 transition-all duration-300",
+        isCollapsed ? "w-[68px]" : "w-64"
+      )}
+    >
+      {/* Header / Company Selector */}
+      <div className="flex items-center w-full px-3 h-13 min-h-[52px] mb-2">
+        {/* Company Selector */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              className={cn(
+                "flex items-center w-full gap-2.5 rounded-lg hover:bg-muted/60 p-1.5 text-left border border-transparent hover:border-border/50 transition-all cursor-pointer",
+                isCollapsed && "justify-center border-none p-1"
               )}
-              <SideNavCollapseButton />
-            </div>
-
-            {/* Linha Inferior: Seletor de Empresa Ativa com Ícone */}
-            <div style={{ paddingLeft: 0, paddingRight: isCollapsed ? 0 : 8 }}>
-              <SideNavHeading
-                icon={
-                  <div style={{ marginLeft: isCollapsed ? 0 : -6, transform: 'scale(0.9)', transformOrigin: 'center center', display: 'inline-flex', alignItems: 'center', marginTop: -2 }}>
-                    <Avatar
-                      src={getCompanyLogo(activeCompany?.slug || activeCompany?.name)}
-                      alt={activeCompany?.name || "Empresa"}
-                      size="sm"
-                    />
-                  </div>
-                }
-                heading={activeCompany ? (activeCompany.trading_name || activeCompany.name) : "Organização"}
-                menu={
-                  <>
-                    {companies?.map((company) => (
-                      <ListItem
-                        key={company.id}
-                        label={company.trading_name || company.name}
-                        startContent={
-                          <Avatar
-                            src={getCompanyLogo(company.slug || company.name)}
-                            alt={company.name}
-                            size="sm"
-                          />
-                        }
-                        onClick={() => handleCompanySwitch(company.slug)}
-                      />
-                    ))}
-                  </>
-                }
-              />
-            </div>
-          </div>
-        }
-        footer={
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 0, width: '100%' }}>
-            {/* Sandbox Toggle */}
-            <div
-              onClick={toggleSandbox}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: isCollapsed ? '6px 0' : '6px 8px',
-                cursor: 'pointer',
-                borderRadius: 6,
-                marginBottom: 4,
-                justifyContent: isCollapsed ? 'center' : 'flex-start',
-                transition: 'background 0.15s',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(0,0,0,0.04)')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-              title="Modo Teste (Sandbox)"
             >
-              <div style={{ position: 'relative', display: 'inline-flex' }}>
-                <FlaskConical
-                  size={16}
-                  style={{
-                    color: isSandbox ? '#16a34a' : '#94a3b8',
-                    transition: 'color 0.2s',
-                  }}
-                />
-                {isSandbox && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: -2,
-                      right: -2,
-                      width: 6,
-                      height: 6,
-                      borderRadius: '50%',
-                      background: '#22c55e',
-                      border: '1.5px solid white',
-                    }}
-                  />
-                )}
-              </div>
+              <Avatar className={cn("shrink-0", isCollapsed ? "w-8 h-8" : "w-7 h-7")}>
+                <AvatarImage src={getCompanyLogo(activeCompany?.slug || activeCompany?.name)} />
+                <AvatarFallback className="rounded-md">CO</AvatarFallback>
+              </Avatar>
               {!isCollapsed && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
-                  <span style={{
-                    fontSize: 12,
-                    fontWeight: 500,
-                    color: isSandbox ? '#16a34a' : '#64748b',
-                    whiteSpace: 'nowrap',
-                    transition: 'color 0.2s',
-                  }}>
-                    Modo Teste
+                <div className="flex flex-col overflow-hidden flex-1">
+                  <span className="text-sm font-semibold truncate text-foreground leading-tight">
+                    {activeCompany ? (activeCompany.trading_name || activeCompany.name) : "Organização"}
                   </span>
-                  <div
-                    style={{
-                      width: 28,
-                      height: 16,
-                      borderRadius: 8,
-                      background: isSandbox ? '#22c55e' : '#cbd5e1',
-                      position: 'relative',
-                      transition: 'background 0.2s',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 12,
-                        height: 12,
-                        borderRadius: '50%',
-                        background: 'white',
-                        position: 'absolute',
-                        top: 2,
-                        left: isSandbox ? 14 : 2,
-                        transition: 'left 0.2s',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.15)',
-                      }}
-                    />
-                  </div>
                 </div>
               )}
-            </div>
+              {!isCollapsed && <ChevronsUpDown className="w-4 h-4 text-muted-foreground shrink-0" />}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align={isCollapsed ? "center" : "start"} className="w-[200px]">
+            {companies?.map((company) => (
+              <DropdownMenuItem
+                key={company.id}
+                onClick={() => handleCompanySwitch(company.slug)}
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <Avatar className="w-6 h-6 rounded-md">
+                  <AvatarImage src={getCompanyLogo(company.slug || company.name)} />
+                  <AvatarFallback className="rounded-md">CO</AvatarFallback>
+                </Avatar>
+                <span className="truncate">{company.trading_name || company.name}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
-            {/* User */}
-            <SideNavItem
-              label={currentUser?.nickname || currentUser?.name?.split(' ')[0] || 'Usuário'}
-              icon={(props: ComponentProps<'svg'>) => (
-                <Avatar
-                  src={currentUser?.avatar}
-                  name={currentUser?.name || 'U'}
-                  size="sm"
+      {/* Navigation Body */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 space-y-6 scrollbar-thin">
+        {permittedGroups.map((group, index) => (
+          <div key={index} className="flex flex-col">
+            {!isCollapsed && group.category && (
+              <span className="px-3 mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                {group.category}
+              </span>
+            )}
+            <ul className="flex flex-col gap-1">
+              {group.items.map((item: any) => (
+                <NavItem
+                  key={item.label}
+                  item={item}
+                  isActive={isActive}
+                  isCollapsed={isCollapsed}
                 />
-              )}
-              onClick={logout}
-            />
+              ))}
+            </ul>
           </div>
-        }
-      >
-        {/* Navigation sections */}
-        {permittedGroups.map((group: any, index: number) => (
-          <SideNavSection
-            key={index}
-            title={group.category || " "}
-            isHeaderHidden={!group.category}
-          >
-            {group.items.map((item: any) => {
-              const hasChildren = item.children && item.children.length > 0;
-              const isChildActive = hasChildren && item.children.some((c: any) => isActive(c.href));
-              const isSelfActive = item.href ? isActive(item.href) : false;
-
-              if (hasChildren) {
-                return (
-                  <SideNavItem
-                    key={item.label}
-                    label={item.label}
-                    icon={item.icon}
-                    isSelected={false}
-                    collapsible={{ defaultIsCollapsed: !isChildActive }}
-                  >
-                    {item.children.map((child: any) => (
-                      <div key={child.href} className="pl-4">
-                        <SideNavItem
-                          label={child.label}
-                          icon={child.icon}
-                          href={child.href}
-                          isSelected={isActive(child.href)}
-                          as={Link}
-                        />
-                      </div>
-                    ))}
-                  </SideNavItem>
-                );
-              }
-
-              return (
-                <SideNavItem
-                  key={item.href || item.label}
-                  label={item.label}
-                  icon={item.icon}
-                  href={item.href}
-                  isSelected={isSelfActive}
-                  as={Link}
-                />
-              );
-            })}
-          </SideNavSection>
         ))}
-      </SideNav>
+      </div>
+
+      {/* Footer */}
+      <div className="p-3 flex flex-col gap-2 border-t border-border/40 mt-auto bg-transparent">
+        {/* Sandbox Toggle */}
+        <button
+          onClick={toggleSandbox}
+          className={cn(
+            "flex items-center gap-2 rounded-md hover:bg-muted text-left transition-colors duration-200 group",
+            isCollapsed ? "p-2 justify-center" : "px-3 py-2"
+          )}
+          title="Modo Teste (Sandbox)"
+        >
+          <div className="relative inline-flex">
+            <FlaskConical
+              size={18}
+              className={cn("transition-colors duration-200", isSandbox ? "text-green-600" : "text-muted-foreground group-hover:text-foreground")}
+            />
+            {isSandbox && (
+              <div className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-green-500 border-2 border-background" />
+            )}
+          </div>
+          {!isCollapsed && (
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <span className={cn(
+                "text-sm font-medium whitespace-nowrap transition-colors duration-200",
+                isSandbox ? "text-green-600" : "text-muted-foreground group-hover:text-foreground"
+              )}>
+                Modo Teste
+              </span>
+              <div
+                className={cn(
+                  "w-8 h-4 rounded-full relative transition-colors duration-200 shrink-0 ml-auto flex items-center",
+                  isSandbox ? "bg-green-500" : "bg-muted-foreground/30"
+                )}
+              >
+                <div
+                  className={cn(
+                    "w-3 h-3 rounded-full bg-white absolute transition-all duration-200 shadow-sm",
+                    isSandbox ? "left-[18px]" : "left-[2px]"
+                  )}
+                />
+              </div>
+            </div>
+          )}
+        </button>
+
+        {/* User */}
+        <button
+          onClick={logout}
+          className={cn(
+            "flex items-center gap-2 rounded-md hover:bg-muted text-left transition-colors w-full",
+            isCollapsed ? "p-2 justify-center" : "px-3 py-2"
+          )}
+        >
+          <Avatar className={cn("shrink-0", isCollapsed ? "w-8 h-8" : "w-7 h-7")}>
+            <AvatarImage src={currentUser?.avatar} />
+            <AvatarFallback>{currentUser?.name?.charAt(0) || 'U'}</AvatarFallback>
+          </Avatar>
+          {!isCollapsed && (
+            <span className="text-sm font-medium truncate text-foreground flex-1">
+              {currentUser?.nickname || currentUser?.name?.split(' ')[0] || 'Usuário'}
+            </span>
+          )}
+        </button>
+      </div>
     </aside>
   );
 }
-

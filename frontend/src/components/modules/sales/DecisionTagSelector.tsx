@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Badge } from '@astryxdesign/core/Badge';
+import { Badge } from '@/components/ui/badge';
 import { useDecisionTags } from '@/hooks/use-decision-tags';
 import { useProductDecisions } from '@/hooks/use-product-decisions';
 import { Tag, Trash2, Check, Plus } from 'lucide-react';
@@ -20,6 +20,17 @@ const DEFAULT_VARIANTS: Record<string, 'green' | 'blue' | 'purple' | 'red' | 'ne
   Manter: 'purple',
   Reduzir: 'neutral',
   Pausar: 'red',
+};
+
+const getBadgeClasses = (variant: string) => {
+  switch (variant) {
+    case 'green': return 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100/80 border-transparent';
+    case 'blue': return 'bg-blue-100 text-blue-700 hover:bg-blue-100/80 border-transparent';
+    case 'purple': return 'bg-purple-100 text-purple-700 hover:bg-purple-100/80 border-transparent';
+    case 'red': return 'bg-red-100 text-red-700 hover:bg-red-100/80 border-transparent';
+    case 'neutral':
+    default: return 'bg-gray-100 text-gray-700 hover:bg-gray-100/80 border-transparent';
+  }
 };
 
 export function DecisionTagSelector({
@@ -126,7 +137,7 @@ export function DecisionTagSelector({
         title="Clique para trocar ou remover a tag"
       >
         {currentLabel ? (
-          <Badge label={currentLabel} variant={currentVariant} />
+          <Badge className={getBadgeClasses(currentVariant)} variant="secondary">{currentLabel}</Badge>
         ) : (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-slate-600 border border-dashed border-slate-300 rounded-full px-2 py-0.5 bg-slate-50 transition-colors">
             <Plus className="w-3 h-3" /> Tag
@@ -164,7 +175,7 @@ export function DecisionTagSelector({
                   )}
                 >
                   <div className="flex items-center gap-2">
-                    <Badge label={tag.label} variant={tag.variant} />
+                    <Badge className={getBadgeClasses(tag.variant)} variant="secondary">{tag.label}</Badge>
                   </div>
                   {isSelected && <Check className="w-3.5 h-3.5 text-slate-600" />}
                 </button>

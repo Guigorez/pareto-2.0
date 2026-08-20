@@ -1,21 +1,29 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import {
   Table,
-  proportional,
-  pixel,
-  useTableGroupedRows,
-} from "@astryxdesign/core/Table";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { ButtonGroup } from "@astryxdesign/core/ButtonGroup";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { Selector } from "@astryxdesign/core/Selector";
-import { VStack, HStack } from "@astryxdesign/core/Layout";
-import { Text } from "@astryxdesign/core/Text";
-import { Card } from "@astryxdesign/core/Card";
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Card } from "@/components/ui/card";
 import { ChevronRight, ChevronLeft, ChevronDown, Trash2 } from "lucide-react";
 import { DailyMetricsPopover } from "@/components/modules/sales/DailyMetricsPopover";
 import { cn } from "@/lib/utils";
@@ -23,24 +31,13 @@ import { ManageDecisionsModal } from "@/components/modules/sales/ManageDecisions
 import { useDecisionTags } from "@/hooks/use-decision-tags";
 import { DecisionTagSelector } from "@/components/modules/sales/DecisionTagSelector";
 import {
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuSubMenu,
-} from "@astryxdesign/core/DropdownMenu";
-import { Divider } from "@astryxdesign/core/Divider";
-import {
   DAYS_SHORT,
   formatCurrency,
   formatDateLabel,
   getMonday,
 } from "./ads-utils";
 import type { AdSpendWeeklyGrid, AdSpendDailyGrid } from "@/hooks/use-ads";
-import type { TablePlugin, BodyRowRenderProps } from "@astryxdesign/core/Table";
-import {
-  useTableFiltering,
-  useTableFilterState,
-} from "@astryxdesign/core/Table";
-import type { PowerSearchConfig } from "@astryxdesign/core/PowerSearch";
+
 export interface AdsItem extends Record<string, unknown> {
   id: string;
   category: string;
@@ -103,32 +100,6 @@ export interface AdsTableAstryxProps {
 // Marker to identify group-header rows
 const IS_GROUP_HEADER = "__isGroupHeader";
 
-const adsSearchConfig: PowerSearchConfig = {
-  name: "adsSearch",
-  fields: [
-    {
-      key: "product",
-      label: "Produto",
-      defaultOperator: "contains",
-      operators: [
-        { key: "contains", value: { type: "string" }, label: "Contém" },
-      ],
-    },
-    {
-      key: "decision",
-      label: "Decisão",
-      defaultOperator: "is_any",
-      operators: [
-        {
-          key: "is_any",
-          value: { type: "string_list" },
-          label: "É qualquer de",
-        },
-      ],
-    },
-  ],
-};
-
 export default function AdsTableAstryx({
   data,
   currentMonday,
@@ -145,13 +116,7 @@ export default function AdsTableAstryx({
   isDeleting,
   onToggleDeleteMode,
 }: AdsTableAstryxProps) {
-  const { filters, onFilterChange } = useTableFilterState();
-  const filterPlugin = useTableFiltering<AdsItem>({
-    filters,
-    onFilterChange,
-    searchConfig: adsSearchConfig,
-    variant: "popover",
-  });
+  const [filters, setFilters] = useState<Record<string, any>>({});
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
     new Set(),
   );
@@ -165,200 +130,6 @@ export default function AdsTableAstryx({
     end.setDate(end.getDate() + 6);
     return end;
   }, [currentMonday]);
-
-  const columns = useMemo<TableColumn<AdsItem>[]>(
-    () => [
-      {
-        key: "product",
-        header: "Produto",
-        width: proportional(1),
-        filter: "product",
-        renderCell: (item) => {
-          if (item[IS_GROUP_HEADER]) {
-            const isCollapsed = collapsedGroups.has(item.category as string);
-            return (
-              <HStack gap={2} vAlign="center">
-                {isCollapsed ? (
-                  <ChevronRight
-                    style={{ width: 14, height: 14, color: "#64748b" }}
-                  />
-                ) : (
-                  <ChevronDown
-                    style={{ width: 14, height: 14, color: "#64748b" }}
-                  />
-                )}
-                <Text type="body" weight="bold">
-                  {item.category as string}
-                </Text>
-                <Badge label={String(item.__count ?? "")} variant="neutral" />
-              </HStack>
-            );
-          }
-          if (item.isDailyRow) {
-            return (
-              <div style={{ paddingLeft: "28px" }}>
-                <Text type="body" color="secondary" weight="bold">
-                  {item.product as string}
-                </Text>
-              </div>
-            );
-          }
-          return (
-            <HStack
-              gap={2}
-              vAlign="center"
-              className="group"
-              style={{ width: "100%" }}
-            >
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleExpand?.(item.id);
-                }}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  padding: 0,
-                }}
-              >
-                {item.isExpanded ? (
-                  <ChevronDown
-                    style={{ width: 14, height: 14, color: "#64748b" }}
-                  />
-                ) : (
-                  <ChevronRight
-                    style={{ width: 14, height: 14, color: "#64748b" }}
-                  />
-                )}
-              </button>
-              <VStack gap={0} style={{ flex: 1, minWidth: 0 }}>
-                <Text type="body" weight="bold">
-                  {item.product as string}
-                </Text>
-              </VStack>
-              {onDeleteProduct && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteProduct(item);
-                  }}
-                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-all cursor-pointer shrink-0"
-                  title="Excluir produto da tabela"
-                >
-                  <Trash2 style={{ width: 14, height: 14 }} />
-                </button>
-              )}
-            </HStack>
-          );
-        },
-      },
-      {
-        key: "decision",
-        header: "Decisão",
-        width: pixel(110),
-        filter: "decision",
-        renderCell: (item) => {
-          if (item[IS_GROUP_HEADER] || item.isDailyRow) return null;
-          const currentLabel = (item.decision as string) || "Manter";
-          const tagMatch = tags.find(
-            (t) => t.label.toLowerCase() === currentLabel.toLowerCase(),
-          );
-          const variant = tagMatch
-            ? tagMatch.variant
-            : (decisionVariant[currentLabel] ?? "neutral");
-          return (
-            <DecisionTagSelector
-              productId={item.id as string}
-              defaultDecision={currentLabel}
-              defaultVariant={variant}
-            />
-          );
-        },
-      },
-      {
-        key: "budget",
-        header: "Orçamento",
-        width: pixel(130),
-        renderCell: (item) => (
-          <Text type="body" color="secondary">
-            {formatBRL(item.budget as number)}
-          </Text>
-        ),
-      },
-      {
-        key: "ads",
-        header: "Ads",
-        width: pixel(80),
-        renderCell: (item) => (
-          <Text type="body" weight="bold">
-            {item.ads as number}
-          </Text>
-        ),
-      },
-      {
-        key: "total",
-        header: "Total",
-        width: pixel(80),
-        renderCell: (item) => {
-          if (item.isDailyRow) {
-            return (
-              <Text type="body" color="secondary">
-                -
-              </Text>
-            );
-          }
-          return (
-            <Text type="body" color="primary">
-              {item.total as number}
-            </Text>
-          );
-        },
-      },
-      {
-        key: "acos_week",
-        header: "ACOS Médio",
-        width: pixel(120),
-        renderCell: (item) => {
-          if (item.isDailyRow) {
-            return (
-              <Text type="body" color="secondary">
-                -
-              </Text>
-            );
-          }
-          return (
-            <Text type="body" weight="bold" style={{ color: "#3b82f6" }}>
-              {formatPct(item.acos_week as number)}
-            </Text>
-          );
-        },
-      },
-      {
-        key: "tacos_week",
-        header: "TACOS Médio",
-        width: pixel(120),
-        renderCell: (item) => {
-          if (item.isDailyRow) {
-            return (
-              <Text type="body" color="secondary">
-                -
-              </Text>
-            );
-          }
-          return (
-            <Text type="body" weight="bold" style={{ color: "#22c55e" }}>
-              {formatPct(item.tacos_week as number)}
-            </Text>
-          );
-        },
-      },
-    ],
-    [collapsedGroups, onToggleExpand],
-  );
 
   const filteredData = useMemo(() => {
     return data.filter((item) => {
@@ -445,45 +216,6 @@ export default function AdsTableAstryx({
     return rows;
   }, [filteredData, collapsedGroups]);
 
-  // Custom plugin: handle group headers and daily containers
-  const rowPlugin = useMemo<TablePlugin<AdsItem>>(
-    () => ({
-      transformBodyRow(props: BodyRowRenderProps, item: AdsItem) {
-        if (item.isDailyRowContainer && renderExpandedRow) {
-          return {
-            ...props,
-            children: (
-              <td colSpan={columns.length} style={{ padding: 0 }}>
-                {renderExpandedRow(item)}
-              </td>
-            ),
-          };
-        }
-        if (!item[IS_GROUP_HEADER]) return props;
-        const groupKey = item.category;
-        const collapsed = collapsedGroups.has(groupKey);
-        return {
-          ...props,
-          htmlProps: {
-            ...((props.htmlProps as Record<string, unknown>) ?? {}),
-            onClick: () =>
-              setCollapsedGroups((prev) => {
-                const next = new Set(prev);
-                next.has(groupKey) ? next.delete(groupKey) : next.add(groupKey);
-                return next;
-              }),
-            "aria-expanded": !collapsed,
-            style: {
-              cursor: "pointer",
-              backgroundColor: "var(--color-surface-raised, #f8fafc)",
-            },
-          },
-        };
-      },
-    }),
-    [collapsedGroups, renderExpandedRow],
-  );
-
   return (
     <Card
       className="font-sans text-slate-900"
@@ -493,70 +225,60 @@ export default function AdsTableAstryx({
         fontFamily: "var(--font-geist), ui-sans-serif, system-ui, sans-serif",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          width: "100%",
-          paddingBottom: "16px",
-          borderBottom: "1px solid #e2e8f0",
-          marginBottom: "16px",
-        }}
-      >
-        <HStack gap={4} vAlign="center">
-          {/* Seletor de Período via DropdownMenu Astryx */}
-          <DropdownMenu
-            button={{
-              variant: "ghost",
-              label: `${currentMonday.toLocaleDateString("pt-BR")} - ${weekEnd.toLocaleDateString("pt-BR")}`,
-            }}
-          >
-            {(() => {
-              const todayMonday = getMonday(new Date());
-              const formatRange = (monday: Date) => {
-                const sunday = new Date(monday);
-                sunday.setDate(sunday.getDate() + 6);
-                return `${monday.toLocaleDateString("pt-BR")} - ${sunday.toLocaleDateString("pt-BR")}`;
-              };
+      <div className="flex items-center justify-between w-full pb-4 border-b border-slate-200 mb-4">
+        <div className="flex flex-row gap-4 items-center">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost">
+                {`${currentMonday.toLocaleDateString("pt-BR")} - ${weekEnd.toLocaleDateString("pt-BR")}`}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              {(() => {
+                const todayMonday = getMonday(new Date());
+                const formatRange = (monday: Date) => {
+                  const sunday = new Date(monday);
+                  sunday.setDate(sunday.getDate() + 6);
+                  return `${monday.toLocaleDateString("pt-BR")} - ${sunday.toLocaleDateString("pt-BR")}`;
+                };
 
-              const dates = [
-                new Date(todayMonday.getTime() - 7 * 3 * 24 * 60 * 60 * 1000), // -3
-                new Date(todayMonday.getTime() - 7 * 2 * 24 * 60 * 60 * 1000), // -2
-                new Date(todayMonday.getTime() - 7 * 1 * 24 * 60 * 60 * 1000), // -1
-                todayMonday, // atual
-                new Date(todayMonday.getTime() + 7 * 1 * 24 * 60 * 60 * 1000), // +1
-              ];
+                const dates = [
+                  new Date(todayMonday.getTime() - 7 * 3 * 24 * 60 * 60 * 1000), // -3
+                  new Date(todayMonday.getTime() - 7 * 2 * 24 * 60 * 60 * 1000), // -2
+                  new Date(todayMonday.getTime() - 7 * 1 * 24 * 60 * 60 * 1000), // -1
+                  todayMonday, // atual
+                  new Date(todayMonday.getTime() + 7 * 1 * 24 * 60 * 60 * 1000), // +1
+                ];
 
-              const historyDates = Array.from(
-                { length: 52 },
-                (_, i) =>
-                  new Date(
-                    todayMonday.getTime() - 7 * (i + 4) * 24 * 60 * 60 * 1000,
-                  ),
-              );
+                const historyDates = Array.from(
+                  { length: 52 },
+                  (_, i) =>
+                    new Date(
+                      todayMonday.getTime() - 7 * (i + 4) * 24 * 60 * 60 * 1000,
+                    ),
+                );
 
-              const groupedHistory: Record<number, Record<string, Date[]>> = {};
-              historyDates.forEach((date) => {
-                const year = date.getFullYear();
-                const month = date.toLocaleDateString("pt-BR", {
-                  month: "long",
+                const groupedHistory: Record<number, Record<string, Date[]>> = {};
+                historyDates.forEach((date) => {
+                  const year = date.getFullYear();
+                  const month = date.toLocaleDateString("pt-BR", {
+                    month: "long",
+                  });
+                  const monthCap = month.charAt(0).toUpperCase() + month.slice(1);
+
+                  if (!groupedHistory[year]) groupedHistory[year] = {};
+                  if (!groupedHistory[year][monthCap])
+                    groupedHistory[year][monthCap] = [];
+                  groupedHistory[year][monthCap].push(date);
                 });
-                const monthCap = month.charAt(0).toUpperCase() + month.slice(1);
 
-                if (!groupedHistory[year]) groupedHistory[year] = {};
-                if (!groupedHistory[year][monthCap])
-                  groupedHistory[year][monthCap] = [];
-                groupedHistory[year][monthCap].push(date);
-              });
-
-              return (
-                <>
-                  {dates.map((date, idx) => (
-                    <DropdownMenuItem
-                      key={idx}
-                      onClick={() => onSelectWeek && onSelectWeek(date)}
-                      label={
+                return (
+                  <>
+                    {dates.map((date, idx) => (
+                      <DropdownMenuItem
+                        key={idx}
+                        onClick={() => onSelectWeek && onSelectWeek(date)}
+                      >
                         <span
                           style={{
                             fontWeight:
@@ -567,78 +289,90 @@ export default function AdsTableAstryx({
                         >
                           {formatRange(date)}
                         </span>
-                      }
-                    />
-                  ))}
-                  <Divider />
-                  <DropdownMenuSubMenu label="Histórico">
-                    {Object.entries(groupedHistory).map(([year, months]) => (
-                      <DropdownMenuSubMenu key={year} label={year}>
-                        {Object.entries(months).map(([month, monthDates]) => (
-                          <DropdownMenuSubMenu key={month} label={month}>
-                            {monthDates.map((date, idx) => (
-                              <DropdownMenuItem
-                                key={idx}
-                                onClick={() =>
-                                  onSelectWeek && onSelectWeek(date)
-                                }
-                                label={
-                                  <span
-                                    style={{
-                                      fontWeight:
-                                        currentMonday.getTime() ===
-                                        date.getTime()
-                                          ? "bold"
-                                          : "normal",
-                                    }}
-                                  >
-                                    {formatRange(date)}
-                                  </span>
-                                }
-                              />
-                            ))}
-                          </DropdownMenuSubMenu>
-                        ))}
-                      </DropdownMenuSubMenu>
+                      </DropdownMenuItem>
                     ))}
-                  </DropdownMenuSubMenu>
-                </>
-              );
-            })()}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>Histórico</DropdownMenuSubTrigger>
+                      <DropdownMenuPortal>
+                        <DropdownMenuSubContent>
+                          {Object.entries(groupedHistory).map(([year, months]) => (
+                            <DropdownMenuSub key={year}>
+                              <DropdownMenuSubTrigger>{year}</DropdownMenuSubTrigger>
+                              <DropdownMenuPortal>
+                                <DropdownMenuSubContent>
+                                  {Object.entries(months).map(([month, monthDates]) => (
+                                    <DropdownMenuSub key={month}>
+                                      <DropdownMenuSubTrigger>{month}</DropdownMenuSubTrigger>
+                                      <DropdownMenuPortal>
+                                        <DropdownMenuSubContent>
+                                          {monthDates.map((date, idx) => (
+                                            <DropdownMenuItem
+                                              key={idx}
+                                              onClick={() =>
+                                                onSelectWeek && onSelectWeek(date)
+                                              }
+                                            >
+                                              <span
+                                                style={{
+                                                  fontWeight:
+                                                    currentMonday.getTime() ===
+                                                    date.getTime()
+                                                      ? "bold"
+                                                      : "normal",
+                                                }}
+                                              >
+                                                {formatRange(date)}
+                                              </span>
+                                            </DropdownMenuItem>
+                                          ))}
+                                        </DropdownMenuSubContent>
+                                      </DropdownMenuPortal>
+                                    </DropdownMenuSub>
+                                  ))}
+                                </DropdownMenuSubContent>
+                              </DropdownMenuPortal>
+                            </DropdownMenuSub>
+                          ))}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuPortal>
+                    </DropdownMenuSub>
+                  </>
+                );
+              })()}
+            </DropdownMenuContent>
           </DropdownMenu>
-        </HStack>
+        </div>
 
-        <HStack gap={2} vAlign="center">
-          <ButtonGroup label="Ações de planilha">
+        <div className="flex flex-row gap-2 items-center">
+          <div className="flex items-center [&>button]:rounded-none [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md">
             <Button
               onClick={() => setIsDecisionsModalOpen(true)}
-              label="Decisão"
               variant="secondary"
-              size="md"
-              style={{ fontWeight: "normal" }}
-            />
+              className="font-normal"
+            >
+              Decisão
+            </Button>
             <Button
               onClick={onImportCsv}
-              label="Importar Planilha"
               variant="secondary"
-              size="md"
-              style={{ fontWeight: "normal" }}
-            />
+              className="font-normal border-l border-slate-300"
+            >
+              Importar Planilha
+            </Button>
             <Button
               onClick={onExportExcel}
-              label="Exportar Planilha"
               variant="secondary"
-              size="md"
-              style={{ fontWeight: "normal" }}
-            />
-          </ButtonGroup>
+              className="font-normal border-l border-slate-300"
+            >
+              Exportar Planilha
+            </Button>
+          </div>
 
           <div style={{ position: "relative" }}>
-            <ButtonGroup label="Ações de planejamento">
+            <div className="flex items-center [&>button]:rounded-none [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md">
               <Button
                 onClick={onNewPlan}
-                label="Novo planejamento"
-                size="md"
                 style={{
                   backgroundColor: "#18181b",
                   color: "#ffffff",
@@ -646,20 +380,21 @@ export default function AdsTableAstryx({
                   fontWeight: "normal",
                   borderRight: "1px solid rgba(255, 255, 255, 0.2)",
                 }}
-              />
+              >
+                Novo planejamento
+              </Button>
               <Button
-                label="Abrir menu de opções"
-                isIconOnly
-                icon={<ChevronDown style={{ width: 14, height: 14 }} />}
-                size="md"
                 style={{
                   backgroundColor: "#18181b",
                   color: "#ffffff",
                   borderColor: "#18181b",
                 }}
+                size="icon"
                 onClick={() => setIsPlanMenuOpen((prev) => !prev)}
-              />
-            </ButtonGroup>
+              >
+                <ChevronDown className="w-3.5 h-3.5" />
+              </Button>
+            </div>
 
             {isPlanMenuOpen && (
               <div
@@ -714,19 +449,220 @@ export default function AdsTableAstryx({
               </div>
             )}
           </div>
-        </HStack>
+        </div>
+      </div>
+
+      {/* Search Input Filter for "product" */}
+      <div className="mb-4 flex items-center gap-2">
+        <Input
+          placeholder="Filtrar por produto ou sku..."
+          value={filters["product"] || ""}
+          onChange={(e) =>
+            setFilters((prev) => ({ ...prev, product: e.target.value }))
+          }
+          className="max-w-sm"
+        />
       </div>
 
       {/* Main Table */}
-      <Table
-        data={dataWithGroupHeaders}
-        columns={columns}
-        density="compact"
-        verticalAlign="middle"
-        dividers="rows"
-        hasHover
-        plugins={{ groupedRows: rowPlugin, filter: filterPlugin }}
-      />
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-full">Produto</TableHead>
+              <TableHead className="w-[110px]">Decisão</TableHead>
+              <TableHead className="w-[130px]">Orçamento</TableHead>
+              <TableHead className="w-[80px]">Ads</TableHead>
+              <TableHead className="w-[80px]">Total</TableHead>
+              <TableHead className="w-[120px]">ACOS Médio</TableHead>
+              <TableHead className="w-[120px]">TACOS Médio</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {dataWithGroupHeaders.map((item, idx) => {
+              if (item.isDailyRowContainer && renderExpandedRow) {
+                return (
+                  <TableRow key={item.id || idx}>
+                    <TableCell colSpan={7} className="p-0">
+                      {renderExpandedRow(item)}
+                    </TableCell>
+                  </TableRow>
+                );
+              }
+
+              if (item[IS_GROUP_HEADER]) {
+                const isCollapsed = collapsedGroups.has(
+                  item.category as string,
+                );
+                return (
+                  <TableRow
+                    key={item.id}
+                    onClick={() => {
+                      setCollapsedGroups((prev) => {
+                        const next = new Set(prev);
+                        next.has(item.category as string)
+                          ? next.delete(item.category as string)
+                          : next.add(item.category as string);
+                        return next;
+                      });
+                    }}
+                    className="cursor-pointer bg-slate-50 hover:bg-slate-100"
+                  >
+                    <TableCell>
+                      <div className="flex flex-row gap-2 items-center">
+                        {isCollapsed ? (
+                          <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                        )}
+                        <span className="font-bold text-sm">
+                          {item.category as string}
+                        </span>
+                        <Badge variant="secondary">
+                          {String(item.__count ?? "")}
+                        </Badge>
+                      </div>
+                    </TableCell>
+                    <TableCell />
+                    <TableCell>
+                      <span className="text-sm text-slate-500">
+                        {formatBRL(item.budget as number)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm font-bold">
+                        {item.ads as number}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm text-slate-900">
+                        {item.total as number}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm font-bold text-blue-500">
+                        {formatPct(item.acos_week as number)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm font-bold text-green-500">
+                        {formatPct(item.tacos_week as number)}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                );
+              }
+
+              return (
+                <TableRow key={item.id} className="group">
+                  <TableCell>
+                    {item.isDailyRow ? (
+                      <div className="pl-7">
+                        <span className="text-sm font-bold text-slate-500">
+                          {item.product as string}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-row gap-2 items-center w-full">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleExpand?.(item.id);
+                          }}
+                          className="bg-transparent border-none cursor-pointer flex items-center p-0"
+                        >
+                          {item.isExpanded ? (
+                            <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                          )}
+                        </button>
+                        <div className="flex flex-col gap-0 flex-1 min-w-0">
+                          <span className="text-sm font-bold">
+                            {item.product as string}
+                          </span>
+                        </div>
+                        {onDeleteProduct && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteProduct(item);
+                            }}
+                            className="opacity-0 group-hover:opacity-100 p-1.5 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-all cursor-pointer shrink-0"
+                            title="Excluir produto da tabela"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {!item.isDailyRow && (
+                      <DecisionTagSelector
+                        productId={item.id as string}
+                        defaultDecision={
+                          (item.decision as string) || "Manter"
+                        }
+                        defaultVariant={
+                          tags.find(
+                            (t) =>
+                              t.label.toLowerCase() ===
+                              ((item.decision as string) || "Manter").toLowerCase(),
+                          )?.variant ??
+                          (decisionVariant[
+                            (item.decision as string) || "Manter"
+                          ] ??
+                            "neutral")
+                        }
+                      />
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm text-slate-500">
+                      {formatBRL(item.budget as number)}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm font-bold">
+                      {item.ads as number}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    {item.isDailyRow ? (
+                      <span className="text-sm text-slate-500">-</span>
+                    ) : (
+                      <span className="text-sm text-slate-900">
+                        {item.total as number}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {item.isDailyRow ? (
+                      <span className="text-sm text-slate-500">-</span>
+                    ) : (
+                      <span className="text-sm font-bold text-blue-500">
+                        {formatPct(item.acos_week as number)}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {item.isDailyRow ? (
+                      <span className="text-sm text-slate-500">-</span>
+                    ) : (
+                      <span className="text-sm font-bold text-green-500">
+                        {formatPct(item.tacos_week as number)}
+                      </span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+
       {/* Modal */}
       <ManageDecisionsModal
         open={isDecisionsModalOpen}

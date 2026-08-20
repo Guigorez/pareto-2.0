@@ -28,25 +28,39 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
+import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { OperationInput } from "./OperationDetail";
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
 import { Package, ArrowRight, Plus, Search, Check, Zap } from "lucide-react";
-import { VStack, HStack, Stack, StackItem } from '@astryxdesign/core/Layout';
-import { Card } from '@astryxdesign/core/Card';
-import { useMediaQuery } from '@astryxdesign/core/hooks';
-import { Grid } from '@astryxdesign/core/Grid';
-import { Button as AstryxButton } from '@astryxdesign/core/Button';
-import { Text } from '@astryxdesign/core/Text';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { Selector } from '@astryxdesign/core/Selector';
-import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
-import { Divider } from '@astryxdesign/core/Divider';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Thumbnail } from '@astryxdesign/core/Thumbnail';
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 const VOLTAGE_OPTIONS = ['127V', '220V', 'BIVOLT'];
+
+const LabeledInput = ({ label, className, ...props }: any) => (
+    <div className="space-y-1.5 w-full">
+        {label && <Label className="text-sm font-medium">{label}</Label>}
+        <Input className={className} {...props} />
+    </div>
+);
+
+const LabeledSelect = ({ label, options, value, onChange, placeholder }: any) => (
+    <div className="space-y-1.5 w-full">
+        {label && <Label className="text-sm font-medium">{label}</Label>}
+        <Select value={value} onValueChange={onChange}>
+            <SelectTrigger>
+                <SelectValue placeholder={placeholder} />
+            </SelectTrigger>
+            <SelectContent>
+                {options.map((opt: string) => (
+                    <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    </div>
+);
 
 interface AddProductDialogProps {
     container?: PurchaseOrder | null;
@@ -86,7 +100,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
 
     const targetContainer = container;
 
-    // Layout helpers from payment-form template
+    // Layout helpers
     const isMobile = useMediaQuery('(max-width: 1023px)');
     const formColBasis = { flexBasis: 0 };
     const summarySticky = {
@@ -96,7 +110,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
         alignSelf: 'flex-start' as any,
     };
     const summaryMobileOrder = { order: -1 };
-    const summaryContent = { paddingBlockStart: 'var(--spacing-2)' };
+    const summaryContent = { paddingTop: '0.5rem' };
 
     const [formData, setFormData] = useState<Partial<PurchaseItemCreate>>({
         product_name: "",
@@ -120,7 +134,6 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
         voltage: undefined,
     });
 
-    // Voltage variant state (for dual mode)
     const [variant127, setVariant127] = useState<Partial<PurchaseItemVariantCreate>>({
         voltage: "127V", quantity: 0, fob_unit_price: 0, selling_price: 0,
     });
@@ -130,24 +143,9 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
 
     useEffect(() => {
         if (open) {
-            // Load NCMs & Mold Factories
-            fetchNcms()
-                .then(setNcms)
-                .catch((err) => {
-                    console.error("Failed to fetch NCMs", err);
-                });
-            getMoldFactories()
-                .then(setMoldFactories)
-                .catch((err) => {
-                    console.error("Failed to fetch mold factories", err);
-                });
-
-            // Load Product Catalog
-            fetchProductCatalog()
-                .then(setProductCatalog)
-                .catch(err => {
-                    console.error("Failed to fetch Product Catalog", err);
-                });
+            fetchNcms().then(setNcms).catch(console.error);
+            getMoldFactories().then(setMoldFactories).catch(console.error);
+            fetchProductCatalog().then(setProductCatalog).catch(console.error);
         }
     }, [open]);
 
@@ -207,7 +205,6 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
         const w = formData.carton_width || 0;
         const h = formData.carton_height || 0;
         const qpc = formData.quantity_per_carton || 1;
-        // CBM of one carton, divided by units per carton = CBM per unit
         const cbmPerCarton = (l * w * h) / 1_000_000;
         return cbmPerCarton / qpc;
     };
@@ -228,7 +225,6 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
 
         if (cbmPerUnit <= 0 || remainingQty <= 0) return [];
 
-        // 1. First, try to fill the current container
         const currentCbm = targetContainer?.items?.reduce((acc, i) => acc + (i.total_cbm || 0), 0) || 0;
         const currentFree = Math.max(0, maxCapacity - currentCbm);
         const unitsThatFitHere = Math.floor(currentFree / cbmPerUnit);
@@ -246,7 +242,6 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
 
         if (remainingQty <= 0) return plan;
 
-        // 2. Try to fill other existing containers that have space
         const otherContainers = allContainers.filter(c => c.id !== targetContainer.id);
         for (const other of otherContainers) {
             if (remainingQty <= 0) break;
@@ -266,7 +261,6 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
             }
         }
 
-        // 3. Create new containers for what's left
         let newContainerIndex = 1;
         while (remainingQty > 0) {
             const unitsThatFit = Math.floor(maxCapacity / cbmPerUnit);
@@ -331,12 +325,11 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
             { voltage: "220V", quantity: variant220.quantity || 0, fob_unit_price: variant220.fob_unit_price || 0, selling_price: variant220.selling_price || 0, sku: variant220.sku },
         ] : undefined;
 
-        // For dual mode on overflow, scale variant quantities proportionally
         const totalFormQty = formData.quantity || 0;
         if (isDual && variants && quantity !== totalFormQty && totalFormQty > 0) {
             const ratio = quantity / totalFormQty;
             variants[0].quantity = Math.round((variant127.quantity || 0) * ratio);
-            variants[1].quantity = quantity - variants[0].quantity; // remainder goes to 220V
+            variants[1].quantity = quantity - variants[0].quantity;
         }
 
         const payload = {
@@ -405,10 +398,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
         try {
             for (const slot of distributionPlan) {
                 let targetId = slot.containerId;
-
-                // Create new container if needed
                 if (slot.isNew) {
-                    const containerCount = allContainers ? allContainers.length + distributionPlan.filter(s => s.isNew && s.containerId > slot.containerId).length : 0;
                     const newOrder = await createOrder({
                         name: `${container?.name?.split('-CTN')[0] || 'IMP'}-CTN-Extra`,
                         status: 'planning',
@@ -417,7 +407,6 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                     } as any);
                     targetId = newOrder.id;
                 }
-
                 await executeSaveItem(targetId, slot.quantity);
             }
 
@@ -435,31 +424,10 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
             onSuccess();
         } catch (error) {
             console.error(error);
-            toast.error("Erro ao distribuir produto.", {
-                description: "Verifique os dados e tente novamente."
-            });
+            toast.error("Erro ao distribuir produto.");
         } finally {
             setOverflowLoading(false);
             setLoading(false);
-        }
-    };
-
-    const handleSaveSimple = async () => {
-        setLoading(true);
-        setOverflowLoading(true);
-        try {
-            await executeSaveItem(orderId, formData.quantity || 0);
-            toast.success("Produto adicionado com sucesso!");
-            resetForm();
-            onSuccess();
-        } catch (error) {
-            console.error(error);
-            toast.error("Ocorreu um erro ao salvar o Produto.", {
-                description: "Verifique os dados numéricos (ex: NCM Inexistente ou peso negativo)."
-            });
-        } finally {
-            setLoading(false);
-            setOverflowLoading(false);
         }
     };
 
@@ -503,20 +471,19 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                     </div>
 
                     <form onSubmit={handleInitialSubmit}>
-                        <Stack direction={isMobile ? 'vertical' : 'horizontal'} gap={8} vAlign="start">
+                        <div className={`flex ${isMobile ? 'flex-col' : 'flex-row'} items-start gap-8`}>
                             {/* Left Column - Form */}
-                            <StackItem size="fill" style={isMobile ? undefined : formColBasis}>
-                                <VStack gap={8}>
+                            <div className="flex-1" style={isMobile ? undefined : formColBasis}>
+                                <div className="flex flex-col gap-8">
                                     {/* Basic Info */}
-                                    <VStack gap={3}>
-                                        <Text type="large" weight="bold">Informações Básicas</Text>
+                                    <div className="flex flex-col gap-3">
+                                        <p className="text-lg font-bold">Informações Básicas</p>
                                         <div className="relative">
-                                            <TextInput
-                                                size="lg"
+                                            <LabeledInput
                                                 label="Produto (Busca ou Novo)"
                                                 placeholder="Nome do produto"
                                                 value={formData.product_name || ""}
-                                                onChange={(v) => { setFormData({ ...formData, product_name: v }); setShowCatalog(true); }}
+                                                onChange={(e: any) => { setFormData({ ...formData, product_name: e.target.value }); setShowCatalog(true); }}
                                             />
                                             {showCatalog && filteredCatalog.length > 0 && (
                                                 <>
@@ -536,227 +503,237 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                                 </>
                                             )}
                                         </div>
-                                        <TextInput
-                                            size="lg"
+                                        <LabeledInput
                                             label="Descrição"
                                             placeholder="Descrição detalhada"
                                             value={formData.description || ""}
-                                            onChange={(v) => setFormData({ ...formData, description: v })}
+                                            onChange={(e: any) => setFormData({ ...formData, description: e.target.value })}
                                         />
-                                    </VStack>
+                                    </div>
 
                                     {/* Voltage */}
-                                    <VStack gap={3}>
-                                        <Text type="large" weight="bold">Voltagem</Text>
-                                        <RadioList
-                                            label="Selecione a Voltagem"
-                                            orientation="horizontal"
-                                            value={formData.voltage_mode || "single"}
-                                            onChange={(v) => setFormData({ ...formData, voltage_mode: v as "single" | "dual", voltage: v === "single" ? formData.voltage : undefined })}>
-                                            <RadioListItem value="single" label="Voltagem Única" />
-                                            <RadioListItem value="dual" label="Voltagem Dupla (127V + 220V)" />
-                                        </RadioList>
+                                    <div className="flex flex-col gap-3">
+                                        <p className="text-lg font-bold">Voltagem</p>
+                                        <div className="space-y-1.5 w-full">
+                                            <Label className="text-sm font-medium">Selecione a Voltagem</Label>
+                                            <RadioGroup 
+                                                className="flex flex-row gap-4" 
+                                                value={formData.voltage_mode || "single"}
+                                                onValueChange={(v) => setFormData({ ...formData, voltage_mode: v as "single" | "dual", voltage: v === "single" ? formData.voltage : undefined })}
+                                            >
+                                                <div className="flex items-center space-x-2">
+                                                    <RadioGroupItem value="single" id="single" />
+                                                    <Label htmlFor="single" className="font-normal cursor-pointer">Voltagem Única</Label>
+                                                </div>
+                                                <div className="flex items-center space-x-2">
+                                                    <RadioGroupItem value="dual" id="dual" />
+                                                    <Label htmlFor="dual" className="font-normal cursor-pointer">Voltagem Dupla (127V + 220V)</Label>
+                                                </div>
+                                            </RadioGroup>
+                                        </div>
 
-                                        <VStack gap={3}>
+                                        <div className="flex flex-col gap-3">
                                             {formData.voltage_mode !== "dual" ? (
-                                                <Grid columns={1} gap={3} style={{gridTemplateColumns: 'repeat(5, 1fr)'}}>
-                                                    <StackItem style={{gridColumn: 'span 1'}}>
-                                                        <Selector
-                                                            size="lg"
+                                                <div className="grid grid-cols-5 gap-3">
+                                                    <div className="col-span-1">
+                                                        <LabeledSelect
                                                             label="Opção"
                                                             placeholder="Selecione"
                                                             options={VOLTAGE_OPTIONS}
                                                             value={formData.voltage || ""}
-                                                            onChange={(v) => setFormData({ ...formData, voltage: v })}
+                                                            onChange={(v: string) => setFormData({ ...formData, voltage: v })}
                                                         />
-                                                    </StackItem>
-                                                    <StackItem style={{gridColumn: 'span 1'}}>
-                                                        <NumberInput size="lg" label="FOB (US$)" value={formData.unit_fob} onChange={(v) => setFormData({ ...formData, unit_fob: v || 0 })} />
-                                                    </StackItem>
-                                                    <StackItem style={{gridColumn: 'span 1'}}>
-                                                        <NumberInput size="lg" label="Venda (R$)" value={formData.sale_price} onChange={(v) => setFormData({ ...formData, sale_price: v || 0 })} />
-                                                    </StackItem>
-                                                    <StackItem style={{gridColumn: 'span 1'}}>
-                                                        <NumberInput size="lg" label="Quantidade" value={formData.quantity} onChange={(v) => setFormData({ ...formData, quantity: v || 0 })} isIntegerOnly />
-                                                    </StackItem>
-                                                    <StackItem style={{gridColumn: 'span 1'}}>
-                                                        <TextInput size="lg" label="SKU" placeholder="SKU" value={formData.product_sku || ""} onChange={(v) => setFormData({ ...formData, product_sku: v })} />
-                                                    </StackItem>
-                                                </Grid>
+                                                    </div>
+                                                    <div className="col-span-1">
+                                                        <LabeledInput type="number" label="FOB (US$)" value={formData.unit_fob} onChange={(e: any) => setFormData({ ...formData, unit_fob: parseFloat(e.target.value) || 0 })} />
+                                                    </div>
+                                                    <div className="col-span-1">
+                                                        <LabeledInput type="number" label="Venda (R$)" value={formData.sale_price} onChange={(e: any) => setFormData({ ...formData, sale_price: parseFloat(e.target.value) || 0 })} />
+                                                    </div>
+                                                    <div className="col-span-1">
+                                                        <LabeledInput type="number" label="Quantidade" value={formData.quantity} onChange={(e: any) => setFormData({ ...formData, quantity: parseInt(e.target.value) || 0 })} />
+                                                    </div>
+                                                    <div className="col-span-1">
+                                                        <LabeledInput label="SKU" placeholder="SKU" value={formData.product_sku || ""} onChange={(e: any) => setFormData({ ...formData, product_sku: e.target.value })} />
+                                                    </div>
+                                                </div>
                                             ) : (
-                                                <VStack gap={5}>
-                                                    <VStack gap={3}>
-                                                        <Text type="body" weight="bold">Variante 127V</Text>
-                                                        <Grid columns={4} gap={3} className="items-end">
-                                                            <StackItem><NumberInput size="lg" label="FOB (US$)" value={variant127.fob_unit_price} onChange={(v) => setVariant127({ ...variant127, fob_unit_price: v || 0 })} /></StackItem>
-                                                            <StackItem><NumberInput size="lg" label="Venda (R$)" value={variant127.selling_price} onChange={(v) => setVariant127({ ...variant127, selling_price: v || 0 })} /></StackItem>
-                                                            <StackItem><NumberInput size="lg" label="Quantidade" value={variant127.quantity} onChange={(v) => { const q = v || 0; setVariant127({ ...variant127, quantity: q }); setFormData({ ...formData, quantity: q + (variant220.quantity || 0) }); }} isIntegerOnly /></StackItem>
-                                                            <StackItem><TextInput size="lg" label="SKU" placeholder="SKU-127V" value={variant127.sku || ""} onChange={(v) => setVariant127({ ...variant127, sku: v })} /></StackItem>
-                                                        </Grid>
-                                                    </VStack>
-                                                    <VStack gap={3}>
-                                                        <Text type="body" weight="bold">Variante 220V</Text>
-                                                        <Grid columns={4} gap={3} className="items-end">
-                                                            <StackItem><NumberInput size="lg" label="FOB (US$)" value={variant220.fob_unit_price} onChange={(v) => setVariant220({ ...variant220, fob_unit_price: v || 0 })} /></StackItem>
-                                                            <StackItem><NumberInput size="lg" label="Venda (R$)" value={variant220.selling_price} onChange={(v) => setVariant220({ ...variant220, selling_price: v || 0 })} /></StackItem>
-                                                            <StackItem><NumberInput size="lg" label="Quantidade" value={variant220.quantity} onChange={(v) => { const q = v || 0; setVariant220({ ...variant220, quantity: q }); setFormData({ ...formData, quantity: (variant127.quantity || 0) + q }); }} isIntegerOnly /></StackItem>
-                                                            <StackItem><TextInput size="lg" label="SKU" placeholder="SKU-220V" value={variant220.sku || ""} onChange={(v) => setVariant220({ ...variant220, sku: v })} /></StackItem>
-                                                        </Grid>
-                                                    </VStack>
-                                                </VStack>
+                                                <div className="flex flex-col gap-5">
+                                                    <div className="flex flex-col gap-3">
+                                                        <p className="text-sm font-bold">Variante 127V</p>
+                                                        <div className="grid grid-cols-4 gap-3 items-end">
+                                                            <LabeledInput type="number" label="FOB (US$)" value={variant127.fob_unit_price} onChange={(e: any) => setVariant127({ ...variant127, fob_unit_price: parseFloat(e.target.value) || 0 })} />
+                                                            <LabeledInput type="number" label="Venda (R$)" value={variant127.selling_price} onChange={(e: any) => setVariant127({ ...variant127, selling_price: parseFloat(e.target.value) || 0 })} />
+                                                            <LabeledInput type="number" label="Quantidade" value={variant127.quantity} onChange={(e: any) => { const q = parseInt(e.target.value) || 0; setVariant127({ ...variant127, quantity: q }); setFormData({ ...formData, quantity: q + (variant220.quantity || 0) }); }} />
+                                                            <LabeledInput label="SKU" placeholder="SKU-127V" value={variant127.sku || ""} onChange={(e: any) => setVariant127({ ...variant127, sku: e.target.value })} />
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex flex-col gap-3">
+                                                        <p className="text-sm font-bold">Variante 220V</p>
+                                                        <div className="grid grid-cols-4 gap-3 items-end">
+                                                            <LabeledInput type="number" label="FOB (US$)" value={variant220.fob_unit_price} onChange={(e: any) => setVariant220({ ...variant220, fob_unit_price: parseFloat(e.target.value) || 0 })} />
+                                                            <LabeledInput type="number" label="Venda (R$)" value={variant220.selling_price} onChange={(e: any) => setVariant220({ ...variant220, selling_price: parseFloat(e.target.value) || 0 })} />
+                                                            <LabeledInput type="number" label="Quantidade" value={variant220.quantity} onChange={(e: any) => { const q = parseInt(e.target.value) || 0; setVariant220({ ...variant220, quantity: q }); setFormData({ ...formData, quantity: (variant127.quantity || 0) + q }); }} />
+                                                            <LabeledInput label="SKU" placeholder="SKU-220V" value={variant220.sku || ""} onChange={(e: any) => setVariant220({ ...variant220, sku: e.target.value })} />
+                                                        </div>
+                                                    </div>
+                                                </div>
                                             )}
-                                        </VStack>
-                                    </VStack>
+                                        </div>
+                                    </div>
 
                                     {/* Shipping */}
-                                    <VStack gap={3}>
-                                        <Text type="large" weight="bold">Dados de Envio</Text>
-                                        <Grid columns={3} gap={3}>
-                                            <NumberInput size="lg" label="CTN Length (cm)" value={formData.carton_length} onChange={(v) => setFormData({ ...formData, carton_length: v || 0 })} />
-                                            <NumberInput size="lg" label="CTN Width (cm)" value={formData.carton_width} onChange={(v) => setFormData({ ...formData, carton_width: v || 0 })} />
-                                            <NumberInput size="lg" label="CTN Height (cm)" value={formData.carton_height} onChange={(v) => setFormData({ ...formData, carton_height: v || 0 })} />
-                                            <NumberInput size="lg" label="CTN Net Weight (kg)" value={formData.carton_net_weight} onChange={(v) => setFormData({ ...formData, carton_net_weight: v || 0 })} />
-                                            <NumberInput size="lg" label="CTN Gross Weight (kg)" value={formData.carton_gross_weight} onChange={(v) => setFormData({ ...formData, carton_gross_weight: v || 0 })} />
-                                            <NumberInput size="lg" label="Qtd por Cartoon" value={formData.quantity_per_carton} onChange={(v) => setFormData({ ...formData, quantity_per_carton: v || 1 })} isIntegerOnly />
-                                        </Grid>
-                                    </VStack>
+                                    <div className="flex flex-col gap-3">
+                                        <p className="text-lg font-bold">Dados de Envio</p>
+                                        <div className="grid grid-cols-3 gap-3">
+                                            <LabeledInput type="number" label="CTN Length (cm)" value={formData.carton_length} onChange={(e: any) => setFormData({ ...formData, carton_length: parseFloat(e.target.value) || 0 })} />
+                                            <LabeledInput type="number" label="CTN Width (cm)" value={formData.carton_width} onChange={(e: any) => setFormData({ ...formData, carton_width: parseFloat(e.target.value) || 0 })} />
+                                            <LabeledInput type="number" label="CTN Height (cm)" value={formData.carton_height} onChange={(e: any) => setFormData({ ...formData, carton_height: parseFloat(e.target.value) || 0 })} />
+                                            <LabeledInput type="number" label="CTN Net Weight (kg)" value={formData.carton_net_weight} onChange={(e: any) => setFormData({ ...formData, carton_net_weight: parseFloat(e.target.value) || 0 })} />
+                                            <LabeledInput type="number" label="CTN Gross Weight (kg)" value={formData.carton_gross_weight} onChange={(e: any) => setFormData({ ...formData, carton_gross_weight: parseFloat(e.target.value) || 0 })} />
+                                            <LabeledInput type="number" label="Qtd por Cartoon" value={formData.quantity_per_carton} onChange={(e: any) => setFormData({ ...formData, quantity_per_carton: parseInt(e.target.value) || 1 })} />
+                                        </div>
+                                    </div>
 
                                     {/* Tech */}
-                                    <VStack gap={3}>
-                                        <Text type="large" weight="bold">Dados Técnicos</Text>
-                                        <Grid columns={3} gap={3}>
-                                            {/* We keep standard Shadcn Select for NCM because of the complex option descriptions that might not fit neatly in the Astryx Selector's strict array of strings. But we can adapt it visually if needed. Let's use Selector if possible. Wait, Astryx Selector takes an array of strings. `ncms.map(n => n.ncm_code)`. We will use Selector with only the codes, but for now we can keep Shadcn select wrapped nicely. Or we just use Selector. */}
-                                            {/* Since user wants exactly astryx, we use standard html or wait, Astryx Selector takes `options: string[]`. NCM has descriptions. I'll use standard Astryx TextInput or Selector. Let's just use a plain TextInput for NCM to be safe, or just keep the Shadcn Select for now. Actually, let's use Astryx Selector but pass only the ncm_codes. */}
-                                            <Selector
-                                                size="lg"
+                                    <div className="flex flex-col gap-3">
+                                        <p className="text-lg font-bold">Dados Técnicos</p>
+                                        <div className="grid grid-cols-3 gap-3">
+                                            <LabeledSelect
                                                 label="NCM"
                                                 placeholder="Escolha..."
                                                 options={ncms.map(n => n.ncm_code)}
                                                 value={formData.ncm_code || ""}
-                                                onChange={(v) => setFormData({ ...formData, ncm_code: v })}
+                                                onChange={(v: string) => setFormData({ ...formData, ncm_code: v })}
                                             />
-                                            <TextInput size="lg" label="Código da Fábrica" placeholder="Cód." value={formData.product_code || ""} onChange={(v) => setFormData({ ...formData, product_code: v })} />
-                                            <TextInput size="lg" label="Fabricante" placeholder="Nome do fornecedor" value={formData.supplier || ""} onChange={(v) => setFormData({ ...formData, supplier: v })} />
-                                        </Grid>
-                                        <TextInput size="lg" label="URL da Foto" placeholder="https://..." value={formData.photo_url || ""} onChange={(v) => setFormData({ ...formData, photo_url: v })} />
-                                    </VStack>
+                                            <LabeledInput label="Código da Fábrica" placeholder="Cód." value={formData.product_code || ""} onChange={(e: any) => setFormData({ ...formData, product_code: e.target.value })} />
+                                            <LabeledInput label="Fabricante" placeholder="Nome do fornecedor" value={formData.supplier || ""} onChange={(e: any) => setFormData({ ...formData, supplier: e.target.value })} />
+                                        </div>
+                                        <LabeledInput label="URL da Foto" placeholder="https://..." value={formData.photo_url || ""} onChange={(e: any) => setFormData({ ...formData, photo_url: e.target.value })} />
+                                    </div>
 
-                                </VStack>
-                            </StackItem>
+                                </div>
+                            </div>
 
                             {/* Right Column - Order Summary */}
-                            <StackItem size="fill" style={isMobile ? summaryMobileOrder : summarySticky}>
-                                <Card padding={5}>
-                                    <VStack gap={4}>
-                                        <Collapsible trigger="Resumo da Compra" defaultIsOpen={true}>
-                                            <VStack gap={4} style={summaryContent}>
+                            <div className="flex-1" style={isMobile ? summaryMobileOrder : summarySticky}>
+                                <Card className="p-5">
+                                    <div className="flex flex-col gap-4">
+                                        <details className="group" open>
+                                            <summary className="font-medium cursor-pointer list-none flex justify-between items-center outline-none">
+                                                <span>Resumo da Compra</span>
+                                                <span className="transition group-open:rotate-180">
+                                                    <svg fill="none" height="24" shapeRendering="geometricPrecision" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
+                                                </span>
+                                            </summary>
+                                            <div className="flex flex-col gap-4" style={summaryContent}>
                                                 
                                                 {formData.voltage_mode !== "dual" ? (
-                                                    <VStack gap={3}>
-                                                        <HStack gap={3} vAlign="start">
-                                                            <Thumbnail src={formData.photo_url || 'https://lookaside.facebook.com/assets/astryx/light-product-1.png'} alt="Product" />
-                                                            <StackItem size="fill">
-                                                                <VStack gap={1}>
-                                                                    <HStack gap={2} hAlign="between" vAlign="start">
-                                                                        <Text type="body" weight="medium">
+                                                    <div className="flex flex-col gap-3">
+                                                        <div className="flex flex-row items-start gap-3">
+                                                            <img className="rounded-md border object-cover w-16 h-16" src={formData.photo_url || 'https://lookaside.facebook.com/assets/astryx/light-product-1.png'} alt="Product" />
+                                                            <div className="flex-1">
+                                                                <div className="flex flex-col gap-1">
+                                                                    <div className="flex flex-row items-start justify-between gap-2">
+                                                                        <p className="text-sm font-medium text-slate-900">
                                                                             {formData.product_name || "Produto Sem Nome"} {formData.voltage && formData.voltage}
-                                                                        </Text>
-                                                                    </HStack>
-                                                                    <Text type="supporting" color="secondary">
+                                                                        </p>
+                                                                    </div>
+                                                                    <p className="text-xs text-slate-500">
                                                                         {formData.product_code || "Sem Código"}
-                                                                    </Text>
-                                                                    <HStack hAlign="between" vAlign="center">
-                                                                        <Text type="supporting" color="secondary">Qtd: {formData.quantity || 0}</Text>
-                                                                        <VStack gap={0} hAlign="end">
-                                                                            <Text type="body" color="secondary">FOB: $ {(formData.unit_fob || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                                                            <Text type="body" weight="bold" style={{color: '#16a34a'}}>Venda: R$ {(formData.sale_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                                                        </VStack>
-                                                                    </HStack>
-                                                                </VStack>
-                                                            </StackItem>
-                                                        </HStack>
-                                                        <Divider />
-                                                    </VStack>
+                                                                    </p>
+                                                                    <div className="flex flex-row items-center justify-between">
+                                                                        <p className="text-xs text-slate-500">Qtd: {formData.quantity || 0}</p>
+                                                                        <div className="flex flex-col items-end gap-0">
+                                                                            <p className="text-sm text-slate-500">FOB: $ {(formData.unit_fob || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                                            <p className="text-sm font-bold text-green-600">Venda: R$ {(formData.sale_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <Separator />
+                                                    </div>
                                                 ) : (
-                                                    <VStack gap={3}>
-                                                        <HStack gap={3} vAlign="start">
-                                                            <Thumbnail src={formData.photo_url || 'https://lookaside.facebook.com/assets/astryx/light-product-1.png'} alt="Product" />
-                                                            <StackItem size="fill">
-                                                                <VStack gap={1}>
-                                                                    <Text type="body" weight="medium">{formData.product_name || "Produto Sem Nome"} 127V</Text>
-                                                                    <Text type="supporting" color="secondary">{formData.product_code || "Sem Código"}</Text>
-                                                                    <HStack hAlign="between" vAlign="center">
-                                                                        <Text type="supporting" color="secondary">Qtd: {variant127.quantity || 0}</Text>
-                                                                        <VStack gap={0} hAlign="end">
-                                                                            <Text type="body" color="secondary">FOB: $ {(variant127.fob_unit_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                                                            <Text type="body" weight="bold" style={{color: '#16a34a'}}>Venda: R$ {(variant127.selling_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                                                        </VStack>
-                                                                    </HStack>
-                                                                </VStack>
-                                                            </StackItem>
-                                                        </HStack>
-                                                        <Divider />
-                                                        <HStack gap={3} vAlign="start">
-                                                            <Thumbnail src={formData.photo_url || 'https://lookaside.facebook.com/assets/astryx/light-product-1.png'} alt="Product" />
-                                                            <StackItem size="fill">
-                                                                <VStack gap={1}>
-                                                                    <Text type="body" weight="medium">{formData.product_name || "Produto Sem Nome"} 220V</Text>
-                                                                    <Text type="supporting" color="secondary">{formData.product_code || "Sem Código"}</Text>
-                                                                    <HStack hAlign="between" vAlign="center">
-                                                                        <Text type="supporting" color="secondary">Qtd: {variant220.quantity || 0}</Text>
-                                                                        <VStack gap={0} hAlign="end">
-                                                                            <Text type="body" color="secondary">FOB: $ {(variant220.fob_unit_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                                                            <Text type="body" weight="bold" style={{color: '#16a34a'}}>Venda: R$ {(variant220.selling_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                                                        </VStack>
-                                                                    </HStack>
-                                                                </VStack>
-                                                            </StackItem>
-                                                        </HStack>
-                                                        <Divider />
-                                                    </VStack>
+                                                    <div className="flex flex-col gap-3">
+                                                        <div className="flex flex-row items-start gap-3">
+                                                            <img className="rounded-md border object-cover w-16 h-16" src={formData.photo_url || 'https://lookaside.facebook.com/assets/astryx/light-product-1.png'} alt="Product" />
+                                                            <div className="flex-1">
+                                                                <div className="flex flex-col gap-1">
+                                                                    <p className="text-sm font-medium text-slate-900">{formData.product_name || "Produto Sem Nome"} 127V</p>
+                                                                    <p className="text-xs text-slate-500">{formData.product_code || "Sem Código"}</p>
+                                                                    <div className="flex flex-row items-center justify-between">
+                                                                        <p className="text-xs text-slate-500">Qtd: {variant127.quantity || 0}</p>
+                                                                        <div className="flex flex-col items-end gap-0">
+                                                                            <p className="text-sm text-slate-500">FOB: $ {(variant127.fob_unit_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                                            <p className="text-sm font-bold text-green-600">Venda: R$ {(variant127.selling_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <Separator />
+                                                        <div className="flex flex-row items-start gap-3">
+                                                            <img className="rounded-md border object-cover w-16 h-16" src={formData.photo_url || 'https://lookaside.facebook.com/assets/astryx/light-product-1.png'} alt="Product" />
+                                                            <div className="flex-1">
+                                                                <div className="flex flex-col gap-1">
+                                                                    <p className="text-sm font-medium text-slate-900">{formData.product_name || "Produto Sem Nome"} 220V</p>
+                                                                    <p className="text-xs text-slate-500">{formData.product_code || "Sem Código"}</p>
+                                                                    <div className="flex flex-row items-center justify-between">
+                                                                        <p className="text-xs text-slate-500">Qtd: {variant220.quantity || 0}</p>
+                                                                        <div className="flex flex-col items-end gap-0">
+                                                                            <p className="text-sm text-slate-500">FOB: $ {(variant220.fob_unit_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                                            <p className="text-sm font-bold text-green-600">Venda: R$ {(variant220.selling_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <Separator />
+                                                    </div>
                                                 )}
 
-                                                <VStack gap={3}>
-                                                    <Text type="large" weight="bold">Compra Total</Text>
-                                                    <VStack gap={2}>
-                                                        <HStack hAlign="between" vAlign="center">
-                                                            <Text type="body" color="secondary">Preço FOB Total</Text>
-                                                            <Text type="body" weight="medium">$ {calcTotalFob().toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                                        </HStack>
-                                                        <HStack hAlign="between" vAlign="center">
-                                                            <Text type="body" color="secondary">Quantidade Total</Text>
-                                                            <Text type="body" weight="medium">{calcTotalUnits()} un</Text>
-                                                        </HStack>
-                                                        <HStack hAlign="between" vAlign="center">
-                                                            <Text type="body" color="secondary">Volume Estimado (CBM)</Text>
-                                                            <Text type="body" weight="medium">{calcTotalCbm().toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³</Text>
-                                                        </HStack>
-                                                    </VStack>
-                                                    <Divider />
-                                                    <HStack hAlign="between" vAlign="center">
-                                                        <Text type="large" weight="bold">Venda Total Est.</Text>
-                                                        <Text type="large" weight="bold">
+                                                <div className="flex flex-col gap-3">
+                                                    <p className="text-lg font-bold">Compra Total</p>
+                                                    <div className="flex flex-col gap-2">
+                                                        <div className="flex flex-row items-center justify-between">
+                                                            <p className="text-sm text-slate-500">Preço FOB Total</p>
+                                                            <p className="text-sm font-medium">$ {calcTotalFob().toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                        </div>
+                                                        <div className="flex flex-row items-center justify-between">
+                                                            <p className="text-sm text-slate-500">Quantidade Total</p>
+                                                            <p className="text-sm font-medium">{calcTotalUnits()} un</p>
+                                                        </div>
+                                                        <div className="flex flex-row items-center justify-between">
+                                                            <p className="text-sm text-slate-500">Volume Estimado (CBM)</p>
+                                                            <p className="text-sm font-medium">{calcTotalCbm().toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³</p>
+                                                        </div>
+                                                    </div>
+                                                    <Separator />
+                                                    <div className="flex flex-row items-center justify-between">
+                                                        <p className="text-lg font-bold">Venda Total Est.</p>
+                                                        <p className="text-lg font-bold">
                                                             R$ {
                                                                 formData.voltage_mode === "single"
                                                                     ? ((formData.quantity || 0) * (formData.sale_price || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                                                                     : (((variant127.quantity || 0) * (variant127.selling_price || 0)) + ((variant220.quantity || 0) * (variant220.selling_price || 0))).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                                                             }
-                                                        </Text>
-                                                    </HStack>
-                                                </VStack>
-                                                <AstryxButton
-                                                    label={loading ? "SALVANDO..." : "SALVAR PRODUTO"}
-                                                    variant="primary"
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <Button
+                                                    className="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white"
                                                     size="lg"
-                                                    style={{width: '100%', marginTop: 'var(--spacing-4)'}}
                                                     onClick={handleInitialSubmit as any}
-                                                />
-                                            </VStack>
-                                        </Collapsible>
-                                    </VStack>
+                                                >
+                                                    {loading ? "SALVANDO..." : "SALVAR PRODUTO"}
+                                                </Button>
+                                            </div>
+                                        </details>
+                                    </div>
                                 </Card>
-                            </StackItem>
-                        </Stack>
+                            </div>
+                        </div>
                     </form>
                 </div>
             </DialogContent>
@@ -818,6 +795,6 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </Dialog >
+        </Dialog>
     );
 }

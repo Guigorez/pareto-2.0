@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useUserContext } from "@/context/UserContext";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
-import { SecondaryHeader } from "@/components/layout/SecondaryHeader";
 import { MobileSidebar } from "@/components/layout/MobileSidebar";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useSandbox } from "@/providers/SandboxProvider";
@@ -54,23 +53,17 @@ export default function MainLayoutWrapper({
     pathname.startsWith("/configuracoes") ||
     pathname === "/vendas/assistencia";
 
-  // Páginas que tem SecondaryHeader
-  const isPurchases = pathname.startsWith("/compras");
-  const isForecast = pathname.startsWith("/vendas/previsao");
-
-  const hasSecondaryHeader = isPurchases || isForecast;
-
   return (
-    <div className="flex min-h-screen bg-[#f9f9f9] dark:bg-[#0a0a0a] w-full max-w-[100vw] gap-0 md:gap-3">
+    <div className="flex min-h-screen bg-[#f9f9f9] dark:bg-[#0a0a0a] w-full max-w-[100vw] p-0 md:pt-3 md:pb-3 md:pr-3 md:pl-0 gap-0 md:gap-2.5">
       <Sidebar />
       <MobileSidebar />
 
-      <div className="flex-1 flex flex-col transition-all duration-300 min-h-screen min-w-0 pr-0 md:pr-4 lg:pr-6 py-0 md:py-6 pt-[70px] md:pt-[44px]">
+      <div className="flex-1 flex flex-col transition-all duration-300 min-h-screen md:min-h-[calc(100vh-1.5rem)] min-w-0 bg-white dark:bg-[#111111] rounded-none md:rounded-xl shadow-xs border-0 md:border md:border-border/50 relative">
         <Header />
 
         {/* Sandbox Mode Banner */}
         {isSandbox && (
-          <div className="mx-0 md:mx-0 mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-2.5">
+          <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="text-sm font-medium text-amber-800 dark:text-amber-300 truncate">
@@ -87,19 +80,12 @@ export default function MainLayoutWrapper({
           </div>
         )}
 
-        <SecondaryHeader />
-
         <main
           className={cn(
             "flex-1 overflow-x-hidden",
-            isFullWidth
-              ? ""
-              : cn(
-                  "bg-white dark:bg-[#111111] rounded-xl shadow-sm",
-                  pathname === "/vendas"
-                    ? "p-4 md:pl-1.5 md:pr-1.5 md:pb-8 md:pt-1"
-                    : "p-4 md:p-6",
-                ),
+            pathname === "/vendas"
+              ? "p-4 md:pl-1.5 md:pr-1.5 md:pb-8 md:pt-4"
+              : "p-4 md:p-6"
           )}
         >
           <div

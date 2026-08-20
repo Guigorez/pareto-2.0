@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { Button as AstryxButton } from '@astryxdesign/core/Button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { ImportOperation, updateOperation } from '@/api/purchase';
 import { toast } from 'sonner';
+import { Loader2 } from 'lucide-react';
 
 interface EditDispatchDialogProps {
     open: boolean;
@@ -65,45 +67,55 @@ export function EditDispatchDialog({
                 </DialogHeader>
                 
                 <div className="grid gap-4 py-4">
-                    <TextInput
-                        label="Empresa"
-                        value={company}
-                        onChange={(value) => setCompany(value)}
-                        placeholder="Ex: GNH"
-                    />
-                    <TextInput
-                        label="Acessor"
-                        value={assessor}
-                        onChange={(value) => setAssessor(value)}
-                        placeholder="Ex: Ricardo"
-                    />
-                    <TextInput
-                        label="Porto"
-                        value={port}
-                        onChange={(value) => setPort(value)}
-                        placeholder="Ex: Navegantes"
-                    />
-                    <TextInput
-                        label="Destino Final"
-                        value={destination}
-                        onChange={(value) => setDestination(value)}
-                        placeholder="Ex: LisaLog"
-                    />
+                    <div>
+                        <Label>Empresa</Label>
+                        <Input
+                            value={company}
+                            onChange={(e) => setCompany(e.target.value)}
+                            placeholder="Ex: GNH"
+                        />
+                    </div>
+                    <div>
+                        <Label>Acessor</Label>
+                        <Input
+                            value={assessor}
+                            onChange={(e) => setAssessor(e.target.value)}
+                            placeholder="Ex: Ricardo"
+                        />
+                    </div>
+                    <div>
+                        <Label>Porto</Label>
+                        <Input
+                            value={port}
+                            onChange={(e) => setPort(e.target.value)}
+                            placeholder="Ex: Navegantes"
+                        />
+                    </div>
+                    <div>
+                        <Label>Destino Final</Label>
+                        <Input
+                            value={destination}
+                            onChange={(e) => setDestination(e.target.value)}
+                            placeholder="Ex: LisaLog"
+                        />
+                    </div>
                 </div>
 
                 <DialogFooter>
-                    <AstryxButton
+                    <Button
                         variant="secondary"
                         onClick={() => onOpenChange(false)}
-                        isDisabled={isSaving}
-                        label="Cancelar"
-                    />
-                    <AstryxButton
-                        variant="primary"
+                        disabled={isSaving}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
                         onClick={handleSave}
-                        isLoading={isSaving}
-                        label="Salvar"
-                    />
+                        disabled={isSaving}
+                    >
+                        {isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                        Salvar
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

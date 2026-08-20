@@ -20,9 +20,9 @@ import {
     Trash2
 } from 'lucide-react';
 import Image from 'next/image';
-import { Button as AstryxButton } from '@astryxdesign/core/Button';
-import { Divider } from '@astryxdesign/core/Divider';
-import { MoreMenu } from '@astryxdesign/core/MoreMenu';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { AddProductDialog } from '@/components/modules/purchases/AddProductDialog';
 import { EditDispatchDialog } from '@/components/modules/purchases/EditDispatchDialog';
 import { EditPaymentDialog } from '@/components/modules/purchases/EditPaymentDialog';
@@ -357,10 +357,10 @@ function PlanningContent() {
                                 </div>
                             </div>
                             <div className="flex gap-2 mt-5">
-                                <AstryxButton label={downloadingReport === 'proforma' ? "..." : "PI"} variant="secondary" size="sm" className="flex-1" onClick={() => downloadReport('proforma', 'PI')} isDisabled={downloadingReport !== null} />
-                                <AstryxButton label={downloadingReport === 'packing-list' ? "..." : "PL"} variant="secondary" size="sm" className="flex-1" onClick={() => downloadReport('packing-list', 'PL')} isDisabled={downloadingReport !== null} />
-                                <AstryxButton label={downloadingReport === 'commercial-invoice' ? "..." : "CL"} variant="secondary" size="sm" className="flex-1" onClick={() => downloadReport('commercial-invoice', 'CL')} isDisabled={downloadingReport !== null} />
-                                <AstryxButton label={downloadingReport === 'mold' ? "..." : "Mold"} variant="secondary" size="sm" className="flex-1" onClick={() => downloadReport('mold', 'Mold')} isDisabled={downloadingReport !== null} />
+                                <Button variant="outline" size="sm" className="flex-1" onClick={() => downloadReport('proforma', 'PI')} disabled={downloadingReport !== null}>{downloadingReport === 'proforma' ? "..." : "PI"}</Button>
+                                <Button variant="outline" size="sm" className="flex-1" onClick={() => downloadReport('packing-list', 'PL')} disabled={downloadingReport !== null}>{downloadingReport === 'packing-list' ? "..." : "PL"}</Button>
+                                <Button variant="outline" size="sm" className="flex-1" onClick={() => downloadReport('commercial-invoice', 'CL')} disabled={downloadingReport !== null}>{downloadingReport === 'commercial-invoice' ? "..." : "CL"}</Button>
+                                <Button variant="outline" size="sm" className="flex-1" onClick={() => downloadReport('mold', 'Mold')} disabled={downloadingReport !== null}>{downloadingReport === 'mold' ? "..." : "Mold"}</Button>
                             </div>
                         </div>
 
@@ -519,19 +519,33 @@ function PlanningContent() {
                                                             <div className="font-bold text-slate-900">{(item.total_cbm || 0).toFixed(2)}</div>
                                                         </div>
                                                         <div className="ml-4 shrink-0 flex items-center">
-                                                            <MoreMenu 
-                                                                items={[
-                                                                    { label: 'Detalhamento', icon: <FileText className="w-4 h-4" />, onClick: () => { setDetailProduct(item); setIsDetailOpen(true); } },
-                                                                    { label: 'Editar', icon: <Edit2 className="w-4 h-4" />, onClick: () => { setEditProduct(item); setIsEditProductOpen(true); } },
-                                                                    { type: 'divider' },
-                                                                    { label: 'Excluir', icon: <Trash2 className="w-4 h-4" />, onClick: () => handleDeleteProduct(item.product_name || '') }
-                                                                ]}
-                                                            />
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                                                                        <MoreHorizontal className="h-4 w-4" />
+                                                                    </Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent align="end">
+                                                                    <DropdownMenuItem onClick={() => { setDetailProduct(item); setIsDetailOpen(true); }}>
+                                                                        <FileText className="w-4 h-4 mr-2" />
+                                                                        Detalhamento
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem onClick={() => { setEditProduct(item); setIsEditProductOpen(true); }}>
+                                                                        <Edit2 className="w-4 h-4 mr-2" />
+                                                                        Editar
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuSeparator />
+                                                                    <DropdownMenuItem onClick={() => handleDeleteProduct(item.product_name || '')}>
+                                                                        <Trash2 className="w-4 h-4 mr-2" />
+                                                                        Excluir
+                                                                    </DropdownMenuItem>
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
                                                         </div>
                                                     </div>
                                                     {idx < (activeOrder.items?.length || 0) - 1 && (
                                                         <div className="my-2">
-                                                            <Divider />
+                                                            <Separator />
                                                         </div>
                                                     )}
                                                 </div>
@@ -601,7 +615,7 @@ function PlanningContent() {
                                     </div>
                                     
                                     <div className="py-2">
-                                        <Divider />
+                                        <Separator />
                                     </div>
                                     
                                     <div className="flex justify-between items-center">

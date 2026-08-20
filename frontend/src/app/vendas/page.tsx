@@ -22,10 +22,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import * as htmlToImage from "html-to-image"
 import { Download, Image as ImageIcon } from "lucide-react"
-import { Button as AstryxButton } from '@astryxdesign/core/Button'
-import { Divider } from '@astryxdesign/core/Divider'
-import { Calendar as AstryxCalendar, type DateRange as AstryxDateRange } from '@astryxdesign/core/Calendar'
-import { TabList, Tab, TabMenu } from '@astryxdesign/core/TabList'
+import { Button } from "@/components/ui/button"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export default function SalesPage() {
     const [dateFilter, setDateFilter] = useState<'hoje' | 'ontem' | 'mes' | '30dias' | 'ano' | 'data'>('hoje')
@@ -333,63 +331,62 @@ export default function SalesPage() {
                 {/* 1. Date Filter Bar at the top of the wrapper with generous bottom margin */}
                 <div className="flex items-center justify-between gap-2 flex-wrap mb-12">
                     <div className="flex items-center gap-2 flex-wrap">
-                        <AstryxButton
-                            label="Hoje"
-                            size="md"
-                            variant="secondary"
+                        <Button
+                            size="sm"
+                            variant="outline"
                             className={cn(dateFilter === 'hoje' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
                             onClick={() => setDateFilter('hoje')}
-                        />
-                        <AstryxButton
-                            label="Esse Mês"
-                            size="md"
-                            variant="secondary"
+                        >Hoje</Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
                             className={cn(dateFilter === 'mes' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
                             onClick={() => setDateFilter('mes')}
-                        />
-                        <AstryxButton
-                            label="Últimos 30 dias"
-                            size="md"
-                            variant="secondary"
+                        >Esse Mês</Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
                             className={cn(dateFilter === '30dias' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
                             onClick={() => setDateFilter('30dias')}
-                        />
-                        <AstryxButton
-                            label="Último Ano"
-                            size="md"
-                            variant="secondary"
+                        >Últimos 30 dias</Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
                             className={cn(dateFilter === 'ano' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
                             onClick={() => setDateFilter('ano')}
-                        />
+                        >Último Ano</Button>
 
                         <Popover>
                             <PopoverTrigger asChild>
-                                <AstryxButton
-                                    label="Personalizar"
-                                    icon={<CalendarIcon className="w-4 h-4" />}
-                                    size="md"
-                                    variant="secondary"
+                                <Button
+                                    size="sm"
+                                    variant="outline"
                                     className={cn(dateFilter === 'data' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
                                     onClick={() => setDateFilter('data')}
-                                />
+                                >
+                                    <CalendarIcon className="w-4 h-4 mr-2" />
+                                    Personalizar
+                                </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-4 bg-background border border-border rounded-2xl shadow-xl" align="start">
-                                <AstryxCalendar
+                                <Calendar
                                     mode="range"
                                     numberOfMonths={2}
-                                    value={{
-                                        start: (customRange?.from ? format(customRange.from, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd')) as any,
-                                        end: (customRange?.to ? format(customRange.to, 'yyyy-MM-dd') : (customRange?.from ? format(customRange.from, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'))) as any
-                                    }}
-                                    onChange={(range: AstryxDateRange) => {
-                                        if (range.start && range.end) {
-                                            const fromDate = new Date(range.start + 'T00:00:00')
-                                            const toDate = new Date(range.end + 'T23:59:59')
+                                    selected={customRange}
+                                    onSelect={(range) => {
+                                        if (range?.from && range?.to) {
+                                            const fromDate = new Date(range.from)
+                                            fromDate.setHours(0,0,0,0)
+                                            const toDate = new Date(range.to)
+                                            toDate.setHours(23,59,59,999)
                                             setCustomRange({ from: fromDate, to: toDate })
                                             setDateFilter('data')
-                                        } else if (range.start) {
-                                            const fromDate = new Date(range.start + 'T00:00:00')
+                                        } else if (range?.from) {
+                                            const fromDate = new Date(range.from)
+                                            fromDate.setHours(0,0,0,0)
                                             setCustomRange({ from: fromDate, to: undefined })
+                                        } else {
+                                            setCustomRange(undefined)
                                         }
                                     }}
                                 />
@@ -537,16 +534,13 @@ export default function SalesPage() {
                     <div className="p-1.5 md:p-6 border-b border-border flex-1 flex flex-col justify-center min-w-0">
                         <div className="flex items-center justify-between mb-1 md:mb-4">
                             <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest truncate">Canais Principais</h3>
-                            <TabList value={viewChannel} onChange={(v: any) => setViewChannel(v)} className="shrink-0">
-                                <TabMenu
-                                    label={viewChannel === 'faturamento' ? 'Faturamento' : viewChannel === 'pedidos' ? 'Pedidos' : 'Margem'}
-                                    options={[
-                                        {value: 'faturamento', label: 'Faturamento'},
-                                        {value: 'pedidos', label: 'Pedidos'},
-                                        {value: 'margem', label: 'Margem'},
-                                    ]}
-                                />
-                            </TabList>
+                            <Tabs value={viewChannel} onValueChange={(v) => setViewChannel(v as any)} className="shrink-0">
+                                <TabsList>
+                                    <TabsTrigger value="faturamento">Faturamento</TabsTrigger>
+                                    <TabsTrigger value="pedidos">Pedidos</TabsTrigger>
+                                    <TabsTrigger value="margem">Margem</TabsTrigger>
+                                </TabsList>
+                            </Tabs>
                         </div>
                         <div className="space-y-1 md:space-y-3">
                             {sortedChannels.slice(0, 3).map((c: any) => {
@@ -581,15 +575,12 @@ export default function SalesPage() {
                             <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest truncate">
                                 Top {viewLocation === 'cidades' ? 'Cidades' : 'Estados'}
                             </h3>
-                            <TabList value={viewLocation} onChange={(v: any) => setViewLocation(v)} className="shrink-0">
-                                <TabMenu
-                                    label={viewLocation === 'cidades' ? 'Cidades' : 'Estados'}
-                                    options={[
-                                        {value: 'cidades', label: 'Cidades'},
-                                        {value: 'estados', label: 'Estados'},
-                                    ]}
-                                />
-                            </TabList>
+                            <Tabs value={viewLocation} onValueChange={(v) => setViewLocation(v as any)} className="shrink-0">
+                                <TabsList>
+                                    <TabsTrigger value="cidades">Cidades</TabsTrigger>
+                                    <TabsTrigger value="estados">Estados</TabsTrigger>
+                                </TabsList>
+                            </Tabs>
                         </div>
                         <div className="space-y-1 md:space-y-3">
                             {viewLocation === 'cidades' && (city_performance || []).slice(0, 3).map((city) => (

@@ -7,15 +7,8 @@ import { formatCurrencyWithCents } from "@/lib/utils"
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
 import { Loader2, ArrowUpRight, ArrowDownRight, MoreHorizontal, ShoppingBag } from "lucide-react"
 
-// Astryx Components
-import { VStack, HStack } from '@astryxdesign/core/Layout'
-import { Card } from '@astryxdesign/core/Card'
-import { Text } from '@astryxdesign/core/Text'
-import { Grid } from '@astryxdesign/core/Grid'
-import { Button } from '@astryxdesign/core/Button'
-import { Divider } from '@astryxdesign/core/Divider'
-import { Center } from '@astryxdesign/core/Center'
-import { Carousel } from '@astryxdesign/core/Carousel'
+import { Card } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 
 const MARKETPLACE_CONFIG: Record<string, { color: string, initials: string, logoBg: string, logoText: string }> = {
     'Mercado Livre': { color: '#fbbf24', initials: 'ML', logoBg: '#fef08a', logoText: '#854d0e' }, // Yellow
@@ -73,9 +66,9 @@ export default function MarketplacePage() {
 
     if (isLoading) {
         return (
-            <Center style={{ height: '80vh' }}>
-                <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#64748b' }} />
-            </Center>
+            <div className="flex items-center justify-center h-[80vh]">
+                <Loader2 className="h-8 w-8 animate-spin text-slate-500" />
+            </div>
         )
     }
 
@@ -83,311 +76,300 @@ export default function MarketplacePage() {
     const sortedChannels = [...channels].sort((a, b) => b.revenue - a.revenue);
 
     return (
-        <VStack gap={8} width="100%">
+        <div className="flex flex-col gap-8 w-full">
 
-                    {/* 1. Top Row: Marketplace Cards */}
-                    <Carousel gap={4} hasButtons={true} hasSnap={true} padding={0}>
-                        {sortedChannels.map((channel) => {
-                            const config = getMarketplaceConfig(channel.channel_name);
-                            const margin = channel.margin_percent;
-                            const isPositive = margin >= 0;
+            {/* 1. Top Row: Marketplace Cards */}
+            <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4 hidden-scrollbar">
+                {sortedChannels.map((channel) => {
+                    const config = getMarketplaceConfig(channel.channel_name);
+                    const margin = channel.margin_percent;
+                    const isPositive = margin >= 0;
 
-                            return (
-                                <div key={channel.channel_name} style={{ width: '280px', flexShrink: 0 }}>
-                                    <Card>
-                                        <VStack gap={4}>
-                                            <HStack gap={3} vAlign="center">
+                    return (
+                        <div key={channel.channel_name} className="snap-start shrink-0 w-[280px]">
+                            <Card className="p-6">
+                                <div className="flex flex-col gap-4">
+                                    <div className="flex flex-row gap-3 items-center">
+                                        <div style={{
+                                            backgroundColor: config.logoBg,
+                                            color: config.logoText,
+                                        }} className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm">
+                                            {config.initials}
+                                        </div>
+                                        <p className="text-base font-bold">{channel.channel_name}</p>
+                                    </div>
+                                    
+                                    <div className="flex flex-col gap-3">
+                                        <div className="flex flex-row justify-between items-center">
+                                            <p className="text-sm text-muted-foreground">Faturamento</p>
+                                            <p className="text-base font-bold">{formatCurrencyWithCents(channel.revenue)}</p>
+                                        </div>
+                                        <div className="flex flex-row justify-between items-center">
+                                            <p className="text-sm text-muted-foreground">Margem (Lucro)</p>
+                                            <div className="flex flex-row gap-1 items-center">
+                                                <p className="text-sm font-bold" style={{ color: isPositive ? '#059669' : '#dc2626' }}>
+                                                    {margin.toFixed(1)}%
+                                                </p>
+                                                {isPositive ? <ArrowUpRight size={12} color="#059669" /> : <ArrowDownRight size={12} color="#dc2626" />}
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-row justify-between items-center">
+                                            <p className="text-sm text-muted-foreground">Pedidos (Vol)</p>
+                                            <p className="text-base font-bold">{channel.volume} un</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </Card>
+                        </div>
+                    )
+                })}
+            </div>
+
+            {/* 2. Middle Row: Chart & Top Products */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                
+                {/* Area Chart */}
+                <div className="md:col-span-2">
+                    <Card className="p-6 h-full">
+                        <div className="flex flex-col gap-6 h-full">
+                            <div className="flex flex-row justify-between items-start flex-wrap">
+                                <div className="flex flex-col gap-4">
+                                    <h3 className="text-xl font-bold">CMV vs Faturamento</h3>
+                                    <div className="flex flex-row gap-6 flex-wrap">
+                                        <div className="flex flex-col gap-1">
+                                            <p className="text-sm text-muted-foreground">Faturamento Total</p>
+                                            <div className="flex flex-row gap-2 items-center">
+                                                <h2 className="text-2xl font-bold">{formatCurrencyWithCents(totais.faturamento)}</h2>
+                                                <div className="flex flex-row gap-1 items-center bg-emerald-50 px-1.5 py-0.5 rounded">
+                                                    <p className="text-sm font-bold text-emerald-600">{totais.difFat}%</p>
+                                                    <ArrowUpRight size={12} className="text-emerald-600" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col gap-1">
+                                            <p className="text-sm text-muted-foreground">Custo Total (CMV)</p>
+                                            <div className="flex flex-row gap-2 items-center">
+                                                <h2 className="text-2xl font-bold">{formatCurrencyWithCents(totais.cmv)}</h2>
+                                                <div className="flex flex-row gap-1 items-center bg-red-50 px-1.5 py-0.5 rounded">
+                                                    <p className="text-sm font-bold text-red-600">{totais.difCmv}%</p>
+                                                    <ArrowDownRight size={12} className="text-red-600" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="h-[300px] w-full mt-auto">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <AreaChart data={chartData} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
+                                        <defs>
+                                            <linearGradient id="colorFat" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2}/>
+                                                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                                            </linearGradient>
+                                            <linearGradient id="colorCmv" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#ef4444" stopOpacity={0.2}/>
+                                                <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                                            </linearGradient>
+                                        </defs>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(150, 150, 150, 0.15)" />
+                                        <XAxis dataKey="formattedDate" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} dy={10} minTickGap={30} />
+                                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} tickFormatter={(val) => `R$ ${(val / 1000).toFixed(0)}k`} dx={-10} />
+                                        <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} formatter={(value: any) => [formatCurrencyWithCents(Number(value) || 0)]} />
+                                        <Area type="monotone" dataKey="cmv" name="CMV" stroke="#ef4444" strokeWidth={2} fillOpacity={1} fill="url(#colorCmv)" />
+                                        <Area type="monotone" dataKey="faturamento" name="Faturamento" stroke="#3b82f6" strokeWidth={2} fillOpacity={0} fill="url(#colorFat)" />
+                                    </AreaChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+                    </Card>
+                </div>
+
+                {/* Top Products por Canal */}
+                <div className="md:col-span-1">
+                    <Card className="p-6 h-full">
+                        <div className="flex flex-col gap-6 h-full">
+                            <div className="flex flex-row justify-between items-center">
+                                <h3 className="text-xl font-bold">Mais Vendidos por Canal</h3>
+                            </div>
+                            
+                            <div className="flex flex-col gap-4 overflow-y-auto flex-1 pr-1">
+                                {sortedChannels.map((channel, i) => {
+                                    const config = getMarketplaceConfig(channel.channel_name);
+                                    const mockTopProduct = data?.top_products?.[i] || data?.top_products?.[0];
+                                    const margin = channel.margin_percent;
+                                    const isPositive = margin >= 0;
+
+                                    return (
+                                        <div key={channel.channel_name} className="flex flex-row justify-between items-center gap-3">
+                                            <div className="flex flex-row gap-3 items-center min-w-0">
                                                 <div style={{
                                                     backgroundColor: config.logoBg,
                                                     color: config.logoText,
-                                                    width: '40px',
-                                                    height: '40px',
-                                                    borderRadius: '50%',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    fontWeight: 'bold',
-                                                    fontSize: '14px'
-                                                }}>
+                                                }} className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0">
                                                     {config.initials}
                                                 </div>
-                                                <Text type="body" weight="bold">{channel.channel_name}</Text>
-                                            </HStack>
-                                            
-                                            <VStack gap={3}>
-                                                <HStack hAlign="between" vAlign="center">
-                                                    <Text type="supporting" color="secondary">Faturamento</Text>
-                                                    <Text type="body" weight="bold">{formatCurrencyWithCents(channel.revenue)}</Text>
-                                                </HStack>
-                                                <HStack hAlign="between" vAlign="center">
-                                                    <Text type="supporting" color="secondary">Margem (Lucro)</Text>
-                                                    <HStack gap={1} vAlign="center">
-                                                        <Text type="supporting" weight="bold" style={{ color: isPositive ? '#059669' : '#dc2626' }}>
-                                                            {margin.toFixed(1)}%
-                                                        </Text>
-                                                        {isPositive ? <ArrowUpRight size={12} color="#059669" /> : <ArrowDownRight size={12} color="#dc2626" />}
-                                                    </HStack>
-                                                </HStack>
-                                                <HStack hAlign="between" vAlign="center">
-                                                    <Text type="supporting" color="secondary">Pedidos (Vol)</Text>
-                                                    <Text type="body" weight="bold">{channel.volume} un</Text>
-                                                </HStack>
-                                            </VStack>
-                                        </VStack>
-                                    </Card>
-                                </div>
-                            )
-                        })}
-                    </Carousel>
-
-                    {/* 2. Middle Row: Chart & Top Products */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-                        
-                        {/* Area Chart */}
-                        <div style={{ gridColumn: 'span 2' }}>
-                            <Card>
-                                <VStack gap={6} style={{ height: '100%' }}>
-                                    <HStack hAlign="between" vAlign="start" wrap="wrap">
-                                        <VStack gap={4}>
-                                            <Text type="display-3" weight="bold">CMV vs Faturamento</Text>
-                                            <HStack gap={6} wrap="wrap">
-                                                <VStack gap={1}>
-                                                    <Text type="supporting" color="secondary">Faturamento Total</Text>
-                                                    <HStack gap={2} vAlign="center">
-                                                        <Text type="display-2" weight="bold">{formatCurrencyWithCents(totais.faturamento)}</Text>
-                                                        <HStack gap={1} vAlign="center" style={{ backgroundColor: '#ecfdf5', padding: '2px 6px', borderRadius: '4px' }}>
-                                                            <Text type="supporting" weight="bold" style={{ color: '#059669' }}>{totais.difFat}%</Text>
-                                                            <ArrowUpRight size={12} color="#059669" />
-                                                        </HStack>
-                                                    </HStack>
-                                                </VStack>
-                                                <VStack gap={1}>
-                                                    <Text type="supporting" color="secondary">Custo Total (CMV)</Text>
-                                                    <HStack gap={2} vAlign="center">
-                                                        <Text type="display-2" weight="bold">{formatCurrencyWithCents(totais.cmv)}</Text>
-                                                        <HStack gap={1} vAlign="center" style={{ backgroundColor: '#fef2f2', padding: '2px 6px', borderRadius: '4px' }}>
-                                                            <Text type="supporting" weight="bold" style={{ color: '#dc2626' }}>{totais.difCmv}%</Text>
-                                                            <ArrowDownRight size={12} color="#dc2626" />
-                                                        </HStack>
-                                                    </HStack>
-                                                </VStack>
-                                            </HStack>
-                                        </VStack>
-                                    </HStack>
-                                    
-                                    <div style={{ height: '300px', width: '100%', marginTop: 'auto' }}>
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <AreaChart data={chartData} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
-                                                <defs>
-                                                    <linearGradient id="colorFat" x1="0" y1="0" x2="0" y2="1">
-                                                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2}/>
-                                                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                                                    </linearGradient>
-                                                    <linearGradient id="colorCmv" x1="0" y1="0" x2="0" y2="1">
-                                                        <stop offset="5%" stopColor="#ef4444" stopOpacity={0.2}/>
-                                                        <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
-                                                    </linearGradient>
-                                                </defs>
-                                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(150, 150, 150, 0.15)" />
-                                                <XAxis dataKey="formattedDate" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} dy={10} minTickGap={30} />
-                                                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} tickFormatter={(val) => `R$ ${(val / 1000).toFixed(0)}k`} dx={-10} />
-                                                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} formatter={(value: any) => [formatCurrencyWithCents(Number(value) || 0)]} />
-                                                <Area type="monotone" dataKey="cmv" name="CMV" stroke="#ef4444" strokeWidth={2} fillOpacity={1} fill="url(#colorCmv)" />
-                                                <Area type="monotone" dataKey="faturamento" name="Faturamento" stroke="#3b82f6" strokeWidth={2} fillOpacity={0} fill="url(#colorFat)" />
-                                            </AreaChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </VStack>
-                            </Card>
+                                                <div className="flex flex-col gap-1 min-w-0">
+                                                    <p className="text-base font-bold whitespace-nowrap overflow-hidden text-ellipsis">
+                                                        {mockTopProduct ? mockTopProduct.product_name : 'Sem vendas'}
+                                                    </p>
+                                                    <p className="text-sm text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis">
+                                                        {channel.channel_name}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="flex flex-col gap-1 items-end shrink-0">
+                                                <p className="text-base font-bold">{formatCurrencyWithCents(channel.revenue)}</p>
+                                                <div className="flex flex-row gap-1 items-center">
+                                                    <p className="text-sm font-bold" style={{ color: isPositive ? '#059669' : '#dc2626' }}>
+                                                        {margin.toFixed(2)}%
+                                                    </p>
+                                                    {isPositive ? <ArrowUpRight size={10} color="#059669" /> : <ArrowDownRight size={10} color="#dc2626" />}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )
+                                })}
+                            </div>
                         </div>
+                    </Card>
+                </div>
+            </div>
 
-                        {/* Top Products por Canal */}
-                        <div style={{ gridColumn: 'span 1' }}>
-                            <Card>
-                                <VStack gap={6} style={{ height: '100%' }}>
-                                    <HStack hAlign="between" vAlign="center">
-                                        <Text type="display-3" weight="bold">Mais Vendidos por Canal</Text>
-                                    </HStack>
-                                    
-                                    <VStack gap={4} style={{ overflowY: 'auto', flex: 1, paddingRight: '4px' }}>
+            {/* 3. Bottom Row: Table & Produtos em Alta */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                
+                {/* Table */}
+                <div className="md:col-span-2">
+                    <Card className="p-6">
+                        <div className="flex flex-col gap-6">
+                            <div className="flex flex-row justify-between items-center">
+                                <h3 className="text-xl font-bold">Resumo Financeiro por Canal</h3>
+                                <Button variant="ghost" size="sm">
+                                    <MoreHorizontal size={18}/>
+                                    Opções
+                                </Button>
+                            </div>
+                            
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="border-b border-border">
+                                            <th className="pb-3 pr-4 font-medium text-sm text-muted-foreground">Marketplace</th>
+                                            <th className="pb-3 px-4 font-medium text-sm text-muted-foreground">Faturamento</th>
+                                            <th className="pb-3 px-4 font-medium text-sm text-muted-foreground">Comissão</th>
+                                            <th className="pb-3 px-4 font-medium text-sm text-muted-foreground">Frete</th>
+                                            <th className="pb-3 px-4 font-medium text-sm text-muted-foreground">Adsense</th>
+                                            <th className="pb-3 pl-4 font-medium text-sm text-muted-foreground">Lucro Bruto</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
                                         {sortedChannels.map((channel, i) => {
                                             const config = getMarketplaceConfig(channel.channel_name);
-                                            const mockTopProduct = data?.top_products?.[i] || data?.top_products?.[0];
-                                            const margin = channel.margin_percent;
-                                            const isPositive = margin >= 0;
-
+                                            const comissao = channel.revenue * 0.12;
+                                            const frete = channel.revenue * 0.08;
+                                            const adsense = channel.revenue * ((channel.acos || 5) / 100);
+                                            const lucro = channel.margin_amount;
+                                            
                                             return (
-                                                <HStack key={channel.channel_name} hAlign="between" vAlign="center" gap={3}>
-                                                    <HStack gap={3} vAlign="center" style={{ minWidth: 0 }}>
-                                                        <div style={{
-                                                            backgroundColor: config.logoBg,
-                                                            color: config.logoText,
-                                                            width: '40px',
-                                                            height: '40px',
-                                                            borderRadius: '50%',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center',
-                                                            fontWeight: 'bold',
-                                                            fontSize: '14px',
-                                                            flexShrink: 0
-                                                        }}>
-                                                            {config.initials}
+                                                <tr key={channel.channel_name} className={i === sortedChannels.length - 1 ? "" : "border-b border-border"}>
+                                                    <td className="py-4 pr-4">
+                                                        <div className="flex flex-row gap-3 items-center">
+                                                            <div style={{ backgroundColor: config.logoBg, color: config.logoText }} className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0">
+                                                                {config.initials}
+                                                            </div>
+                                                            <p className="text-base font-bold">{channel.channel_name}</p>
                                                         </div>
-                                                        <VStack gap={1} style={{ minWidth: 0 }}>
-                                                            <Text type="body" weight="bold" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                                {mockTopProduct ? mockTopProduct.product_name : 'Sem vendas'}
-                                                            </Text>
-                                                            <Text type="supporting" color="secondary" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                                {channel.channel_name}
-                                                            </Text>
-                                                        </VStack>
-                                                    </HStack>
-                                                    <VStack gap={1} hAlign="end" style={{ flexShrink: 0 }}>
-                                                        <Text type="body" weight="bold">{formatCurrencyWithCents(channel.revenue)}</Text>
-                                                        <HStack gap={1} vAlign="center">
-                                                            <Text type="supporting" weight="bold" style={{ color: isPositive ? '#059669' : '#dc2626' }}>
-                                                                {margin.toFixed(2)}%
-                                                            </Text>
-                                                            {isPositive ? <ArrowUpRight size={10} color="#059669" /> : <ArrowDownRight size={10} color="#dc2626" />}
-                                                        </HStack>
-                                                    </VStack>
-                                                </HStack>
+                                                    </td>
+                                                    <td className="p-4 text-sm text-muted-foreground">
+                                                        {formatCurrencyWithCents(channel.revenue)}
+                                                    </td>
+                                                    <td className="p-4 text-sm text-muted-foreground">
+                                                        {formatCurrencyWithCents(comissao)}
+                                                    </td>
+                                                    <td className="p-4 text-sm text-muted-foreground">
+                                                        {formatCurrencyWithCents(frete)}
+                                                    </td>
+                                                    <td className="p-4 text-sm text-muted-foreground">
+                                                        {formatCurrencyWithCents(adsense)}
+                                                    </td>
+                                                    <td className="py-4 pl-4">
+                                                        <p className="text-base font-bold">{formatCurrencyWithCents(lucro)}</p>
+                                                    </td>
+                                                </tr>
                                             )
                                         })}
-                                    </VStack>
-                                </VStack>
-                            </Card>
-                        </div>
-                    </div>
-
-                    {/* 3. Bottom Row: Table & Produtos em Alta */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-                        
-                        {/* Table */}
-                        <div style={{ gridColumn: 'span 2' }}>
-                            <Card>
-                                <VStack gap={6}>
-                                    <HStack hAlign="between" vAlign="center">
-                                        <Text type="display-3" weight="bold">Resumo Financeiro por Canal</Text>
-                                        <Button variant="ghost" size="sm" icon={<MoreHorizontal size={18}/>} label="Opções" />
-                                    </HStack>
-                                    
-                                    <div style={{ overflowX: 'auto' }}>
-                                        <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
-                                            <thead>
-                                                <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
-                                                    <th style={{ paddingBottom: '12px', paddingRight: '16px', fontWeight: 500, fontSize: '13px', color: '#64748b' }}>Marketplace</th>
-                                                    <th style={{ paddingBottom: '12px', paddingLeft: '16px', paddingRight: '16px', fontWeight: 500, fontSize: '13px', color: '#64748b' }}>Faturamento</th>
-                                                    <th style={{ paddingBottom: '12px', paddingLeft: '16px', paddingRight: '16px', fontWeight: 500, fontSize: '13px', color: '#64748b' }}>Comissão</th>
-                                                    <th style={{ paddingBottom: '12px', paddingLeft: '16px', paddingRight: '16px', fontWeight: 500, fontSize: '13px', color: '#64748b' }}>Frete</th>
-                                                    <th style={{ paddingBottom: '12px', paddingLeft: '16px', paddingRight: '16px', fontWeight: 500, fontSize: '13px', color: '#64748b' }}>Adsense</th>
-                                                    <th style={{ paddingBottom: '12px', paddingLeft: '16px', fontWeight: 500, fontSize: '13px', color: '#64748b' }}>Lucro Bruto</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {sortedChannels.map((channel, i) => {
-                                                    const config = getMarketplaceConfig(channel.channel_name);
-                                                    const comissao = channel.revenue * 0.12;
-                                                    const frete = channel.revenue * 0.08;
-                                                    const adsense = channel.revenue * ((channel.acos || 5) / 100);
-                                                    const lucro = channel.margin_amount;
-                                                    
-                                                    return (
-                                                        <tr key={channel.channel_name} style={{ borderBottom: i === sortedChannels.length - 1 ? 'none' : '1px solid #f1f5f9' }}>
-                                                            <td style={{ paddingTop: '16px', paddingBottom: '16px', paddingRight: '16px' }}>
-                                                                <HStack gap={3} vAlign="center">
-                                                                    <div style={{ backgroundColor: config.logoBg, color: config.logoText, width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '12px', flexShrink: 0 }}>
-                                                                        {config.initials}
-                                                                    </div>
-                                                                    <Text type="body" weight="bold">{channel.channel_name}</Text>
-                                                                </HStack>
-                                                            </td>
-                                                            <td style={{ padding: '16px', color: '#475569', fontSize: '14px' }}>
-                                                                {formatCurrencyWithCents(channel.revenue)}
-                                                            </td>
-                                                            <td style={{ padding: '16px', color: '#475569', fontSize: '14px' }}>
-                                                                {formatCurrencyWithCents(comissao)}
-                                                            </td>
-                                                            <td style={{ padding: '16px', color: '#475569', fontSize: '14px' }}>
-                                                                {formatCurrencyWithCents(frete)}
-                                                            </td>
-                                                            <td style={{ padding: '16px', color: '#475569', fontSize: '14px' }}>
-                                                                {formatCurrencyWithCents(adsense)}
-                                                            </td>
-                                                            <td style={{ paddingTop: '16px', paddingBottom: '16px', paddingLeft: '16px' }}>
-                                                                <Text type="body" weight="bold">{formatCurrencyWithCents(lucro)}</Text>
-                                                            </td>
-                                                        </tr>
-                                                    )
-                                                })}
-                                                {sortedChannels.length === 0 && (
-                                                    <tr>
-                                                        <td colSpan={6} style={{ padding: '32px 0', textAlign: 'center', color: '#94a3b8', fontSize: '14px' }}>
-                                                            Nenhum dado encontrado.
-                                                        </td>
-                                                    </tr>
-                                                )}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </VStack>
-                            </Card>
-                        </div>
-
-                        {/* Produtos em Alta */}
-                        <div style={{ gridColumn: 'span 1' }}>
-                            <Card>
-                                <VStack gap={6}>
-                                    <HStack hAlign="between" vAlign="center">
-                                        <Text type="display-3" weight="bold">Produtos em alta</Text>
-                                        <Button variant="ghost" size="sm" icon={<MoreHorizontal size={18}/>} label="Opções" />
-                                    </HStack>
-
-                                    <VStack gap={4}>
-                                        {data?.top_products?.slice(0, 3).map((product, idx) => (
-                                            <div key={idx} style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px' }}>
-                                                <VStack gap={4}>
-                                                    <HStack hAlign="between" vAlign="start" gap={2}>
-                                                        <HStack gap={3} vAlign="center" style={{ minWidth: 0 }}>
-                                                            <div style={{ backgroundColor: '#f1f5f9', width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                                <ShoppingBag size={18} color="#64748b" />
-                                                            </div>
-                                                            <VStack gap={1} style={{ minWidth: 0 }}>
-                                                                <Text type="body" weight="bold" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                                    {product.product_name}
-                                                                </Text>
-                                                                <Text type="supporting" color="secondary">
-                                                                    {formatCurrencyWithCents(product.total_revenue)}
-                                                                </Text>
-                                                            </VStack>
-                                                        </HStack>
-                                                        <VStack gap={1} hAlign="end" style={{ flexShrink: 0 }}>
-                                                            <HStack gap={1} vAlign="center">
-                                                                <Text type="supporting" weight="bold" style={{ color: '#059669' }}>
-                                                                    {product.margin_percent.toFixed(2)}%
-                                                                </Text>
-                                                                <ArrowUpRight size={10} color="#059669" />
-                                                            </HStack>
-                                                            <Text type="supporting" weight="bold" style={{ color: '#059669' }}>
-                                                                + {formatCurrencyWithCents(product.total_revenue * 0.1)}
-                                                            </Text>
-                                                        </VStack>
-                                                    </HStack>
-                                                </VStack>
-                                            </div>
-                                        ))}
-                                        {(!data?.top_products || data.top_products.length === 0) && (
-                                            <Center style={{ padding: '16px' }}>
-                                                <Text type="supporting" color="secondary">Nenhum produto em alta.</Text>
-                                            </Center>
+                                        {sortedChannels.length === 0 && (
+                                            <tr>
+                                                <td colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                                                    Nenhum dado encontrado.
+                                                </td>
+                                            </tr>
                                         )}
-                                    </VStack>
-                                </VStack>
-                            </Card>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
+                    </Card>
+                </div>
 
-                    </div>
-                </VStack>
+                {/* Produtos em Alta */}
+                <div className="md:col-span-1">
+                    <Card className="p-6">
+                        <div className="flex flex-col gap-6">
+                            <div className="flex flex-row justify-between items-center">
+                                <h3 className="text-xl font-bold">Produtos em alta</h3>
+                                <Button variant="ghost" size="sm">
+                                    <MoreHorizontal size={18}/>
+                                    Opções
+                                </Button>
+                            </div>
+
+                            <div className="flex flex-col gap-4">
+                                {data?.top_products?.slice(0, 3).map((product, idx) => (
+                                    <div key={idx} className="border border-border rounded-xl p-4">
+                                        <div className="flex flex-col gap-4">
+                                            <div className="flex flex-row justify-between items-start gap-2">
+                                                <div className="flex flex-row gap-3 items-center min-w-0">
+                                                    <div className="bg-slate-100 w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+                                                        <ShoppingBag size={18} className="text-slate-500" />
+                                                    </div>
+                                                    <div className="flex flex-col gap-1 min-w-0">
+                                                        <p className="text-base font-bold whitespace-nowrap overflow-hidden text-ellipsis">
+                                                            {product.product_name}
+                                                        </p>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            {formatCurrencyWithCents(product.total_revenue)}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex flex-col gap-1 items-end shrink-0">
+                                                    <div className="flex flex-row gap-1 items-center">
+                                                        <p className="text-sm font-bold text-emerald-600">
+                                                            {product.margin_percent.toFixed(2)}%
+                                                        </p>
+                                                        <ArrowUpRight size={10} className="text-emerald-600" />
+                                                    </div>
+                                                    <p className="text-sm font-bold text-emerald-600">
+                                                        + {formatCurrencyWithCents(product.total_revenue * 0.1)}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                                {(!data?.top_products || data.top_products.length === 0) && (
+                                    <div className="flex items-center justify-center p-4">
+                                        <p className="text-sm text-muted-foreground">Nenhum produto em alta.</p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </Card>
+                </div>
+
+            </div>
+        </div>
     );
 }

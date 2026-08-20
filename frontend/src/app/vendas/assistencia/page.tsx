@@ -8,32 +8,15 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import * as stylex from '@stylexjs/stylex';
 import { format, isBefore, parseISO, startOfDay } from "date-fns"
 import { ptBR } from "date-fns/locale"
 
-import {
-  Layout,
-  LayoutHeader,
-  LayoutContent,
-  HStack,
-  VStack,
-} from '@astryxdesign/core/Layout';
-import {Text, Heading} from '@astryxdesign/core/Text';
-import {Card} from '@astryxdesign/core/Card';
-import {Badge} from '@astryxdesign/core/Badge';
-import {Button as AstryxButton} from '@astryxdesign/core/Button';
-import {IconButton} from '@astryxdesign/core/IconButton';
-import {Icon} from '@astryxdesign/core/Icon';
-import {StatusDot} from '@astryxdesign/core/StatusDot';
-import {EmptyState} from '@astryxdesign/core/EmptyState';
-import {MoreMenu} from '@astryxdesign/core/MoreMenu';
-import {Selector} from '@astryxdesign/core/Selector';
-import {Tooltip} from '@astryxdesign/core/Tooltip';
-import {Divider} from '@astryxdesign/core/Divider';
-import {Toolbar} from '@astryxdesign/core/Toolbar';
-import {Section} from '@astryxdesign/core/Section';
-import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { StatusDot } from "@/components/common/StatusDot";
+import { EmptyState } from "@/components/common/EmptyState";
+import { Separator } from "@/components/ui/separator";
+import { MoreHorizontal } from "lucide-react";
 
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -278,85 +261,6 @@ interface DragState {
 const DRAG_THRESHOLD = 5;
 const COLUMN_WIDTH = 300;
 
-const styles = stylex.create({
-  boardColumns: {
-    width: '100%',
-    overflowX: 'auto',
-    overflowY: 'hidden',
-    height: '100%',
-    padding: 'var(--spacing-4)',
-  },
-  columnShell: {
-    flexShrink: 0,
-    flexGrow: 1,
-    flexBasis: COLUMN_WIDTH,
-    minWidth: COLUMN_WIDTH,
-    height: '100%',
-    transition: 'flex-basis 0.2s ease, min-width 0.2s ease',
-  },
-  collapsedColumnShell: {
-    flexShrink: 0,
-    flexGrow: 0,
-    flexBasis: '56px',
-    minWidth: '56px',
-    height: '100%',
-    cursor: 'pointer',
-    transition: 'flex-basis 0.2s ease, min-width 0.2s ease',
-  },
-  verticalHeader: {
-    writingMode: 'vertical-rl',
-    transform: 'rotate(180deg)',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 'var(--spacing-3)',
-    paddingTop: 'var(--spacing-4)',
-    paddingBottom: 'var(--spacing-4)',
-    height: '100%',
-    width: '100%',
-  },
-  card: {
-    cursor: 'grab',
-    userSelect: 'none',
-    touchAction: 'none',
-    transition: 'box-shadow 120ms ease',
-    ':hover': {
-      boxShadow: 'var(--shadow-med)',
-    },
-  },
-  floating: {
-    position: 'fixed',
-    insetBlockStart: 0,
-    insetInlineStart: 0,
-    pointerEvents: 'none',
-    cursor: 'grabbing',
-    boxShadow: 'var(--shadow-high)',
-    zIndex: 1000,
-  },
-  floatingAt: (x: number, y: number, width: number) => ({
-    width,
-    transform: `translate(${x}px, ${y}px)`,
-  }),
-  ghost: (height: number) => ({
-    height,
-    borderRadius: 'var(--radius-container)',
-    backgroundColor: 'var(--color-background-muted)',
-  }),
-  toolbarDivider: {
-    height: 'auto',
-    marginBlock: 'var(--spacing-1)',
-    alignSelf: 'stretch',
-  },
-  columnEmptyState: {
-    paddingBlock: 'var(--spacing-10)',
-  },
-  fullHeight: {
-    height: 'calc(100dvh - 7.5rem)',
-    minHeight: '620px',
-    width: '100%',
-    maxWidth: '100%',
-  }
-});
-
 function toInputDate(value?: string | null) {
   return value ? format(parseISO(value), "yyyy-MM-dd'T'HH:mm") : ""
 }
@@ -480,35 +384,41 @@ function BoardCardBody({
   }));
 
   return (
-    <VStack gap={2}>
-      <HStack hAlign="between" vAlign="start">
-        <HStack gap={1} vAlign="center" wrap="wrap">
-          <Badge label={ticket.product_sku} variant="neutral" />
-          <Badge label={`${ticket.quantity} un.`} variant={overdue ? "error" : "teal"} />
-        </HStack>
-        <MoreMenu
-          label="Ações do atendimento"
-          size="sm"
-          items={[
-            {label: 'Abrir atendimento', onClick: onOpen},
-            {type: 'divider'},
-            ...moveTargets,
-          ]}
-        />
-      </HStack>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-row justify-between items-start">
+        <div className="flex flex-row items-center gap-1 flex-wrap">
+          <Badge variant="secondary">{ticket.product_sku}</Badge>
+          <Badge variant={overdue ? "destructive" : "default"}>{ticket.quantity} un.</Badge>
+        </div>
+        <ShadcnDropdownMenu>
+          <ShadcnDropdownMenuTrigger asChild>
+            <ShadcnButton variant="ghost" className="h-6 w-6 p-0">
+              <MoreHorizontal className="h-4 w-4" />
+              <span className="sr-only">Ações do atendimento</span>
+            </ShadcnButton>
+          </ShadcnDropdownMenuTrigger>
+          <ShadcnDropdownMenuContent align="end">
+            <ShadcnDropdownMenuItem onClick={onOpen}>Abrir atendimento</ShadcnDropdownMenuItem>
+            <ShadcnDropdownMenuSeparator />
+            {moveTargets.map((target, idx) => (
+              <ShadcnDropdownMenuItem key={idx} onClick={target.onClick}>{target.label}</ShadcnDropdownMenuItem>
+            ))}
+          </ShadcnDropdownMenuContent>
+        </ShadcnDropdownMenu>
+      </div>
 
-      <VStack gap={1}>
-        <Heading level={4}>{ticket.product_name || "Peça sem descrição"}</Heading>
-        <Text type="supporting" color="secondary" maxLines={2}>
-          {ticket.notes || "Nenhuma observação registrada."}
-        </Text>
-      </VStack>
+      <div className="flex flex-col gap-1">
+        <h4 className="text-sm font-semibold">{ticket.product_name || "Peça sem descrição"}</h4>
+        <p className="text-xs text-muted-foreground line-clamp-2">
+          {ticket.notes?.replace(/<[^>]+>/g, '') || "Nenhuma observação registrada."}
+        </p>
+      </div>
 
-      <Text type="supporting" color="secondary">
-        {ticket.customer_info ? `${ticket.customer_info} ┬╖ ` : ''}
+      <p className="text-xs text-muted-foreground">
+        {ticket.customer_info ? `${ticket.customer_info} · ` : ''}
         Prazo: {formatDate(ticket.due_date)}
-      </Text>
-    </VStack>
+      </p>
+    </div>
   );
 }
 
@@ -528,8 +438,7 @@ function BoardCard({
   return (
     <Card
       ref={cardRef}
-      padding={3}
-      xstyle={styles.card}
+      className="p-3 cursor-grab select-none touch-none transition-shadow hover:shadow-md"
       onPointerDown={e => onPointerDown(e, ticket.id)}>
       <BoardCardBody ticket={ticket} onMove={onMove} onOpen={onOpen} />
     </Card>
@@ -555,69 +464,46 @@ function BoardColumn({
 }) {
   if (isCollapsed) {
     return (
-      <Card variant="muted" padding={0} xstyle={styles.collapsedColumnShell}>
-        <div {...stylex.props(styles.verticalHeader)} onClick={onToggle}>
-          <StatusDot variant={meta.variant} label={`${meta.title} status`} />
-          <Heading level={4}>{meta.title}</Heading>
-          <Text type="supporting" color="secondary" hasTabularNumbers>{count}</Text>
-          <IconButton
-            icon={<Icon icon={MaximizeIcon as any} size="sm" />}
-            label="Expandir"
-            onClick={(e) => { e.stopPropagation(); onToggle(); }}
-          />
+      <Card className="flex-shrink-0 grow-0 basis-[56px] min-w-[56px] h-full cursor-pointer transition-all bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800" onClick={onToggle}>
+        <div className="[writing-mode:vertical-rl] rotate-180 flex items-center gap-3 py-4 h-full w-full mx-auto">
+          <StatusDot status={meta.variant} />
+          <h4 className="text-sm font-semibold">{meta.title}</h4>
+          <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
+          <ShadcnButton variant="ghost" className="mt-auto h-8 w-8 p-0" onClick={(e) => { e.stopPropagation(); onToggle(); }}>
+            <MaximizeIcon className="h-4 w-4" />
+          </ShadcnButton>
         </div>
       </Card>
     );
   }
 
   return (
-    <Card variant="muted" padding={0} xstyle={styles.columnShell}>
-      <Layout
-        height="fill"
-        header={
-          <LayoutHeader hasDivider padding={3}>
-            <HStack hAlign="between" vAlign="center">
-              <HStack gap={2} vAlign="center">
-                <StatusDot
-                  variant={meta.variant}
-                  label={`${meta.title} status`}
-                />
-                <Heading level={4}>{meta.title}</Heading>
-                <Text type="supporting" color="secondary" hasTabularNumbers>
-                  {count}
-                </Text>
-              </HStack>
-              <HStack gap={1} vAlign="center">
-                <IconButton
-                  icon={<Icon icon={MinimizeIcon as any} size="sm" />}
-                  label="Minimizar"
-                  onClick={onToggle}
-                />
-                <IconButton
-                  icon={<Icon icon={PlusIcon} size="sm" />}
-                  label="Adicionar card"
-                  onClick={onAddCard}
-                />
-              </HStack>
-            </HStack>
-          </LayoutHeader>
-        }
-        content={
-          <LayoutContent ref={contentRef} padding={2}>
-            {children ?? (
-              <EmptyState
-                isCompact
-                xstyle={styles.columnEmptyState}
-                icon={
-                  <Icon icon={meta.emptyIcon} size="lg" color="secondary" />
-                }
-                title={meta.emptyTitle}
-                description={meta.emptyDescription}
-              />
-            )}
-          </LayoutContent>
-        }
-      />
+    <Card className="flex-shrink-0 grow basis-[300px] min-w-[300px] h-full transition-all bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 flex flex-col shadow-none">
+      <div className="flex flex-row items-center justify-between p-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-2">
+          <StatusDot status={meta.variant} />
+          <h4 className="text-sm font-semibold">{meta.title}</h4>
+          <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <ShadcnButton variant="ghost" className="h-7 w-7 p-0" onClick={onToggle}>
+            <MinimizeIcon className="h-4 w-4 text-slate-500" />
+          </ShadcnButton>
+          <ShadcnButton variant="ghost" className="h-7 w-7 p-0" onClick={onAddCard}>
+            <PlusIcon className="h-4 w-4 text-slate-500" />
+          </ShadcnButton>
+        </div>
+      </div>
+      <div ref={contentRef} className="flex-1 p-2 overflow-y-auto">
+        {children ?? (
+          <EmptyState
+            className="py-10"
+            icon={meta.emptyIcon}
+            title={meta.emptyTitle}
+            description={meta.emptyDescription}
+          />
+        )}
+      </div>
     </Card>
   );
 }
@@ -1067,11 +953,11 @@ export default function AssistenciaKanbanPage() {
       nodes.splice(
         index,
         0,
-        <VStack key="drag-ghost" xstyle={styles.ghost(ghostTarget.height)} />,
+        <div key="drag-ghost" className="bg-slate-100 dark:bg-slate-800 rounded-lg" style={{ height: ghostTarget.height }} />,
       );
     }
 
-    return <VStack gap={2}>{nodes}</VStack>;
+    return <div className="flex flex-col gap-2">{nodes}</div>;
   };
   
   const create = async () => {
@@ -1112,7 +998,7 @@ export default function AssistenciaKanbanPage() {
   if (isLoading) return <div className="flex h-screen items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-slate-400" /></div>
 
   return (
-    <div {...stylex.props(styles.fullHeight)}>
+    <div className="h-[calc(100dvh-7.5rem)] min-h-[620px] w-full max-w-full">
       <style dangerouslySetInnerHTML={{__html: `
         .tiptap-container .ProseMirror img {
           max-width: 100%;
@@ -1146,92 +1032,66 @@ export default function AssistenciaKanbanPage() {
           color: #1d4ed8 !important;
         }
       `}} />
-      <Layout
-        height="fill"
-        header={
-          <LayoutHeader hasDivider padding={4}>
-            <Toolbar
-              label="Board actions"
-              gap={2}
-              startContent={
-                <>
-                  <Heading level={3}>Quadro de Assistência</Heading>
-                  <Badge label={String(tickets.length)} variant="neutral" />
-                </>
-              }
-              endContent={
-                <HStack gap={2}>
-                  <Selector
-                    label="Ordenar"
-                    width={200}
-                    isLabelHidden
-                    value="recentes"
-                    onChange={() => {}}
-                    options={[
-                      {value: 'recentes', label: 'Mais recentes'},
-                      {value: 'prazo', label: 'Por prazo'},
-                    ]}
-                  />
-                  <Divider
-                    variant="strong"
-                    orientation="vertical"
-                    xstyle={styles.toolbarDivider}
-                  />
-                  <HStack gap={1} vAlign="center">
-                    <IconButton
-                      icon={<Icon icon={ArrowsUpDownIcon} size="sm" />}
-                      label="Ordenar"
-                    />
-                    <IconButton
-                      icon={<Icon icon={FunnelIcon} size="sm" />}
-                      label="Filtrar"
-                    />
-                    <IconButton
-                      icon={<Icon icon={MagnifyingGlassIcon} size="sm" />}
-                      label="Buscar"
-                    />
-                  </HStack>
-                  <AstryxButton
-                    label="Novo atendimento"
-                    variant="primary"
-                    icon={<Icon icon={PlusIcon} size="sm" />}
-                    onClick={() => setIsCreateOpen(true)}
-                  />
-                </HStack>
-              }
-            />
-          </LayoutHeader>
-        }
-        content={
-          <LayoutContent padding={0}>
-            <HStack gap={4} xstyle={styles.boardColumns}>
-              {COLUMNS.map(meta => (
-                <BoardColumn
-                  key={meta.id}
-                  meta={meta}
-                  count={ticketsByColumn[meta.id].length}
-                  isCollapsed={collapsedColumns.has(meta.id)}
-                  onToggle={() => toggleColumn(meta.id)}
-                  onAddCard={() => openCreateForColumn(meta.id)}
-                  contentRef={getColumnRef(meta.id)}>
-                  {renderColumnCards(meta.id)}
-                </BoardColumn>
-              ))}
-            </HStack>
-          </LayoutContent>
-        }
-      />
+      <div className="flex flex-col h-full">
+        <header className="border-b border-border p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h3 className="text-xl font-bold">Quadro de Assistência</h3>
+              <Badge variant="secondary">{tickets.length}</Badge>
+            </div>
+            <div className="flex items-center gap-2">
+              <ShadcnSelect value="recentes" onValueChange={() => {}}>
+                <SelectTrigger className="w-[200px]">
+                  <SelectValue placeholder="Ordenar" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recentes">Mais recentes</SelectItem>
+                  <SelectItem value="prazo">Por prazo</SelectItem>
+                </SelectContent>
+              </ShadcnSelect>
+              <Separator orientation="vertical" className="h-auto mx-1 self-stretch" />
+              <div className="flex items-center gap-1">
+                <ShadcnButton variant="ghost" className="h-8 w-8 p-0">
+                  <ArrowsUpDownIcon className="h-4 w-4" />
+                </ShadcnButton>
+                <ShadcnButton variant="ghost" className="h-8 w-8 p-0">
+                  <FunnelIcon className="h-4 w-4" />
+                </ShadcnButton>
+                <ShadcnButton variant="ghost" className="h-8 w-8 p-0">
+                  <MagnifyingGlassIcon className="h-4 w-4" />
+                </ShadcnButton>
+              </div>
+              <ShadcnButton onClick={() => setIsCreateOpen(true)}>
+                <PlusIcon className="mr-2 h-4 w-4" />
+                Novo atendimento
+              </ShadcnButton>
+            </div>
+          </div>
+        </header>
+        <div className="flex-1 overflow-hidden p-0">
+          <div className="flex flex-row gap-4 w-full h-full overflow-x-auto overflow-y-hidden p-4">
+            {COLUMNS.map(meta => (
+              <BoardColumn
+                key={meta.id}
+                meta={meta}
+                count={ticketsByColumn[meta.id].length}
+                isCollapsed={collapsedColumns.has(meta.id)}
+                onToggle={() => toggleColumn(meta.id)}
+                onAddCard={() => openCreateForColumn(meta.id)}
+                contentRef={getColumnRef(meta.id)}>
+                {renderColumnCards(meta.id)}
+              </BoardColumn>
+            ))}
+          </div>
+        </div>
+      </div>
       {drag && draggedItem ? (
         <Card
-          padding={3}
-          xstyle={[
-            styles.floating,
-            styles.floatingAt(
-              drag.pointerX - drag.offsetX,
-              drag.pointerY - drag.offsetY,
-              drag.width,
-            ),
-          ]}>
+          className="p-3 fixed top-0 left-0 pointer-events-none cursor-grabbing shadow-xl z-[1000]"
+          style={{
+            width: drag.width,
+            transform: `translate(${drag.pointerX - drag.offsetX}px, ${drag.pointerY - drag.offsetY}px)`,
+          }}>
           <BoardCardBody ticket={draggedItem} onMove={() => {}} onOpen={() => {}} />
         </Card>
       ) : null}
@@ -1570,7 +1430,7 @@ export default function AssistenciaKanbanPage() {
                             }}
                             className="flex items-center gap-2 px-2 py-1.5 cursor-pointer rounded-sm data-[selected=true]:bg-gray-100 data-[selected=true]:text-gray-900"
                           >
-                            <StatusDot variant={column.variant} label={`${column.title} status`} />
+                            <StatusDot status={column.variant} label={`${column.title} status`} />
                             <span className="flex-1 text-sm text-gray-800">{column.title}</span>
                             {form.status === column.id && (
                               <svg className="w-4 h-4 text-gray-700 ml-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>

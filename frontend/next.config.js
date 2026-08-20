@@ -1,5 +1,3 @@
-const stylexPlugin = require('@stylexswc/nextjs-plugin');
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
@@ -17,6 +15,4 @@ const nextConfig = {
   turbopack: {},
 };
 
-module.exports = stylexPlugin({
-  rootDir: __dirname,
-})(nextConfig);
+module.exports = nextConfig;

@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { Dialog } from '@astryxdesign/core/Dialog';
-import { Button } from '@astryxdesign/core/Button';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { Selector } from '@astryxdesign/core/Selector';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Badge } from '@astryxdesign/core/Badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Trash2, Edit2, Check, X } from 'lucide-react';
 import { useDecisionTags, DecisionTag } from '@/hooks/use-decision-tags';
 
@@ -20,6 +18,16 @@ const VARIANT_OPTIONS = [
   { value: 'red', label: 'Vermelho' },
   { value: 'neutral', label: 'Neutro' },
 ];
+
+const getBadgeStyles = (variant: string) => {
+  switch (variant) {
+    case 'green': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    case 'blue': return 'bg-blue-100 text-blue-800 border-blue-200';
+    case 'purple': return 'bg-purple-100 text-purple-800 border-purple-200';
+    case 'red': return 'bg-red-100 text-red-800 border-red-200';
+    case 'neutral': default: return 'bg-slate-100 text-slate-800 border-slate-200';
+  }
+};
 
 export function ManageDecisionsModal({ open, onOpenChange }: Props) {
   const { tags, addTag, updateTag, removeTag } = useDecisionTags();
@@ -51,67 +59,84 @@ export function ManageDecisionsModal({ open, onOpenChange }: Props) {
   };
 
   return (
-    <Dialog isOpen={open} onOpenChange={onOpenChange}>
-      <VStack gap={4} style={{ padding: '24px', width: '100%' }}>
-        <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a' }}>
-          Gerenciar Tags (Decisões)
-        </h2>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="p-6 w-full max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-[18px] font-semibold text-slate-900">
+            Gerenciar Tags (Decisões)
+          </DialogTitle>
+          <DialogDescription className="hidden" />
+        </DialogHeader>
 
-        <VStack gap={2} style={{ maxHeight: '300px', overflowY: 'auto' }}>
+        <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto">
           {tags.map((tag) => (
-            <HStack key={tag.id} gap={2} vAlign="center" style={{ padding: '8px', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+            <div key={tag.id} className="flex flex-row items-center gap-2 p-2 border border-slate-200 rounded-md">
               {editingId === tag.id ? (
                 <>
-                  <TextInput
-                    label=""
+                  <Input
                     value={editLabel}
-                    onChange={setEditLabel}
-                    style={{ flex: 1 }}
+                    onChange={(e) => setEditLabel(e.target.value)}
+                    className="flex-1 h-8"
                   />
-                  <Selector
-                    label=""
-                    value={editVariant}
-                    onChange={(val) => setEditVariant(val as any)}
-                    options={VARIANT_OPTIONS}
-                  />
-                  <Button label="Salvar" isIconOnly icon={<Check style={{width: 14}}/>} onClick={saveEdit} variant="ghost" size="sm" />
-                  <Button label="Cancelar" isIconOnly icon={<X style={{width: 14}}/>} onClick={() => setEditingId(null)} variant="ghost" size="sm" />
+                  <Select value={editVariant} onValueChange={(val) => setEditVariant(val as any)}>
+                    <SelectTrigger className="w-[110px] h-8">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {VARIANT_OPTIONS.map(opt => <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <Button onClick={saveEdit} variant="ghost" size="icon" className="h-8 w-8">
+                    <Check className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button onClick={() => setEditingId(null)} variant="ghost" size="icon" className="h-8 w-8">
+                    <X className="w-3.5 h-3.5" />
+                  </Button>
                 </>
               ) : (
                 <>
-                  <div style={{ flex: 1 }}>
-                    <Badge label={tag.label} variant={tag.variant} />
+                  <div className="flex-1">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getBadgeStyles(tag.variant)}`}>
+                      {tag.label}
+                    </span>
                   </div>
-                  <Button label="Editar" isIconOnly icon={<Edit2 style={{width: 14}}/>} onClick={() => startEdit(tag)} variant="ghost" size="sm" />
-                  <Button label="Excluir" isIconOnly icon={<Trash2 style={{width: 14}}/>} onClick={() => removeTag(tag.id)} variant="ghost" size="sm" style={{ color: '#ef4444' }} />
+                  <Button onClick={() => startEdit(tag)} variant="ghost" size="icon" className="h-8 w-8">
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button onClick={() => removeTag(tag.id)} variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
                 </>
               )}
-            </HStack>
+            </div>
           ))}
-        </VStack>
+        </div>
 
-        <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '16px', marginTop: '8px' }}>
-          <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#334155', marginBottom: '8px' }}>Nova Tag</h3>
-          <VStack gap={2}>
-            <TextInput
-              label=""
+        <div className="border-t border-slate-200 pt-4 mt-2">
+          <h3 className="text-sm font-semibold text-slate-700 mb-2">Nova Tag</h3>
+          <div className="flex flex-col gap-2">
+            <Input
               placeholder="Nome da tag"
               value={newLabel}
-              onChange={setNewLabel}
-              style={{ width: '100%' }}
+              onChange={(e) => setNewLabel(e.target.value)}
+              className="w-full"
             />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px', alignItems: 'center' }}>
-              <Selector
-                label=""
-                value={newVariant}
-                onChange={(val) => setNewVariant(val as any)}
-                options={VARIANT_OPTIONS}
-              />
-              <Button label="Adicionar" onClick={handleAdd} isDisabled={!newLabel.trim()} />
+            <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
+              <Select value={newVariant} onValueChange={(val) => setNewVariant(val as any)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {VARIANT_OPTIONS.map(opt => <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Button onClick={handleAdd} disabled={!newLabel.trim()}>
+                Adicionar
+              </Button>
             </div>
-          </VStack>
+          </div>
         </div>
-      </VStack>
+      </DialogContent>
     </Dialog>
   );
 }

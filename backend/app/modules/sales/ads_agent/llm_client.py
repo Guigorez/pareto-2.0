@@ -6,8 +6,8 @@ logger = logging.getLogger(__name__)
 OPENROUTER_API_KEY = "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"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-# Using deepseek as requested (cheap and efficient)
-DEFAULT_MODEL = "deepseek/deepseek-chat"
+# Usando Gemini Flash 3.7 conforme solicitado
+DEFAULT_MODEL = "google/gemini-3.7-flash"
 
 async def call_guilhermina_llm(system_prompt: str, user_context: str) -> str:
     """
@@ -26,12 +26,13 @@ async def call_guilhermina_llm(system_prompt: str, user_context: str) -> str:
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_context}
         ],
+        "response_format": { "type": "json_object" },
         "temperature": 0.2, # Baixa temperatura pois ela é estrita e fria
-        "max_tokens": 4000
+        "max_tokens": 8192
     }
     
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(OPENROUTER_URL, headers=headers, json=payload)
             response.raise_for_status()
             data = response.json()

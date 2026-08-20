@@ -12,24 +12,11 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import {
-  ChatComposer,
-  ChatComposerInput,
-  ChatLayout,
-  ChatMessage,
-  ChatMessageBubble,
-  ChatMessageList,
-  ChatToolCalls,
-} from "@astryxdesign/core/Chat";
-import { Avatar } from "@astryxdesign/core/Avatar";
-import { HStack, VStack, Layout, LayoutContent, StackItem } from "@astryxdesign/core/Layout";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Text, Heading } from "@astryxdesign/core/Text";
-import { Token } from "@astryxdesign/core/Token";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import api from "@/services/api";
 import { toast } from "sonner";
 
@@ -192,91 +179,90 @@ const statusColors: Record<string, "rose" | "amber" | "emerald" | "slate"> = {
 
 function ReportCard({ report, date }: { report: GuilherminaReport; date?: string }) {
   return (
-    <VStack gap={8} className="max-w-2xl mx-auto py-2">
-      <VStack gap={3}>
-        <Heading level={3}>Resumo Geral</Heading>
-        <Text>
+    <div className="flex flex-col gap-8 max-w-2xl mx-auto py-2">
+      <div className="flex flex-col gap-3">
+        <h3 className="text-xl font-semibold tracking-tight">Resumo Geral</h3>
+        <p className="text-sm">
           O status da conta no período avaliado é classificado como{" "}
           <span className={`font-semibold text-${statusColors[report.status_conta] ?? "slate"}-700`}>
             {statusLabels[report.status_conta] ?? "Neutro"}
           </span>
           .
-        </Text>
-        <Text type="body" color="secondary" className="leading-relaxed">
+        </p>
+        <p className="text-sm text-muted-foreground leading-relaxed">
           {report.analise_global}
-        </Text>
+        </p>
+      </div>
 
-      </VStack>
-
-      <VStack gap={6}>
-        <Heading level={3}>Produtos</Heading>
+      <div className="flex flex-col gap-6">
+        <h3 className="text-xl font-semibold tracking-tight">Produtos</h3>
 
         {report.analise_individual.map((item, idx) => (
-          <VStack key={idx} gap={3} className="pb-6 border-b border-slate-200 last:border-0 last:pb-0">
-            <Heading level={4}>{item.produto}</Heading>
+          <div key={idx} className="flex flex-col gap-3 pb-6 border-b border-border last:border-0 last:pb-0">
+            <h4 className="text-base font-semibold">{item.produto}</h4>
 
             {item.metricas && (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 my-2">
                 {item.metricas.investimento != null && (
-                  <VStack gap={1}>
-                    <Text type="label" color="secondary" weight="semibold">INVESTIMENTO</Text>
-                    <Text>{item.metricas.investimento}</Text>
-                  </VStack>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase">INVESTIMENTO</span>
+                    <span className="text-sm">{item.metricas.investimento}</span>
+                  </div>
                 )}
                 {item.metricas.total_pedidos != null && (
-                  <VStack gap={1}>
-                    <Text type="label" color="secondary" weight="semibold">PEDIDOS</Text>
-                    <Text>{item.metricas.total_pedidos}</Text>
-                  </VStack>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase">PEDIDOS</span>
+                    <span className="text-sm">{item.metricas.total_pedidos}</span>
+                  </div>
                 )}
                 {item.metricas.acos != null && (
-                  <VStack gap={1}>
-                    <Text type="label" color="secondary" weight="semibold">ACOS</Text>
-                    <Text>{item.metricas.acos}%</Text>
-                  </VStack>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase">ACOS</span>
+                    <span className="text-sm">{item.metricas.acos}%</span>
+                  </div>
                 )}
                 {item.metricas.tacos != null && (
-                  <VStack gap={1}>
-                    <Text type="label" color="secondary" weight="semibold">TACOS</Text>
-                    <Text>{item.metricas.tacos}%</Text>
-                  </VStack>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase">TACOS</span>
+                    <span className="text-sm">{item.metricas.tacos}%</span>
+                  </div>
                 )}
                 {item.metricas.margem != null && (
-                  <VStack gap={1}>
-                    <Text type="label" color="secondary" weight="semibold">MARGEM</Text>
-                    <Text>{item.metricas.margem}%</Text>
-                  </VStack>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase">MARGEM</span>
+                    <span className="text-sm">{item.metricas.margem}%</span>
+                  </div>
                 )}
                 {item.metricas.ctr != null && (
-                  <VStack gap={1}>
-                    <Text type="label" color="secondary" weight="semibold">CTR</Text>
-                    <Text>{item.metricas.ctr}%</Text>
-                  </VStack>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase">CTR</span>
+                    <span className="text-sm">{item.metricas.ctr}%</span>
+                  </div>
                 )}
               </div>
             )}
 
-            <Text type="body" className="leading-relaxed">
+            <p className="text-sm leading-relaxed">
               {item.leitura}
-            </Text>
+            </p>
 
             {item.acao_sugerida && (
-              <VStack gap={1} className="mt-2">
-                <Text type="label" weight="semibold">Ação Recomendada</Text>
-                <Text color="secondary">{item.acao_sugerida}</Text>
-              </VStack>
+              <div className="flex flex-col gap-1 mt-2">
+                <span className="text-sm font-semibold">Ação Recomendada</span>
+                <span className="text-sm text-muted-foreground">{item.acao_sugerida}</span>
+              </div>
             )}
 
             {item.acao_marketing && (
-              <VStack gap={1} className="mt-1">
-                <Text type="label" weight="semibold">Estratégia de Marketing</Text>
-                <Text color="secondary">{item.acao_marketing}</Text>
-              </VStack>
+              <div className="flex flex-col gap-1 mt-1">
+                <span className="text-sm font-semibold">Estratégia de Marketing</span>
+                <span className="text-sm text-muted-foreground">{item.acao_marketing}</span>
+              </div>
             )}
-          </VStack>
+          </div>
         ))}
-      </VStack>
-    </VStack>
+      </div>
+    </div>
   );
 }
 
@@ -288,18 +274,18 @@ function CommandSuggestions({
   onSelect: (command: string) => void;
 }) {
   return (
-    <div className="absolute bottom-full left-0 z-20 mb-1 w-64 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+    <div className="absolute bottom-full left-0 z-20 mb-1 w-64 rounded-lg border bg-background p-1 shadow-lg">
       <button
         type="button"
-        className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-slate-50"
+        className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
         onClick={() => onSelect("/ads ")}
       >
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-indigo-50">
           <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
         </div>
         <div>
-          <div className="text-xs font-semibold text-slate-900">/ads</div>
-          <div className="text-[10px] text-slate-500">
+          <div className="text-xs font-semibold">/ads</div>
+          <div className="text-[10px] text-muted-foreground">
             Relatório de Ads por data
           </div>
         </div>
@@ -311,7 +297,6 @@ function CommandSuggestions({
 // ── Main component ────────────────────────────────────────
 
 export function GuilherminaChat() {
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeReportId, setActiveReportId] = useState<string | null>(null);
 
   const [message, setMessage] = useState("");
@@ -331,14 +316,6 @@ export function GuilherminaChat() {
     const reportMsgs = messages.filter((m) => m.role === "assistant" && m.date);
     return reportMsgs.map((m) => m.date!);
   }, [messages]);
-
-  const latestReport = useMemo(() => {
-    const reportMsgs = messages.filter(
-      (m) => m.role === "assistant" && m.report
-    );
-    return reportMsgs.at(-1);
-  }, [messages]);
-
 
   const handleSubmit = useCallback(async () => {
     const trimmed = message.trim();
@@ -401,9 +378,20 @@ export function GuilherminaChat() {
           });
           const rawReport =
             response.data.report ?? response.data.response ?? response.data;
+          
+          let jsonString = rawReport;
+          if (typeof rawReport === "string") {
+            const match = rawReport.match(/\{[\s\S]*\}/);
+            if (match) {
+              jsonString = match[0];
+            } else {
+              jsonString = rawReport.replace(/```json|```/g, "").trim();
+            }
+          }
+
           const parsed: GuilherminaReport =
             typeof rawReport === "string"
-              ? JSON.parse(rawReport.replace(/```json|```/g, "").trim())
+              ? JSON.parse(jsonString)
               : rawReport;
 
           setMessages((prev) =>
@@ -542,219 +530,205 @@ export function GuilherminaChat() {
   }, []);
 
   return (
-    <Card className="flex flex-col h-full w-full overflow-hidden">
-      <ChatLayout
-        density="compact"
-        style={{ flex: 1, minHeight: 0 }}
-        className="[&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-        composer={
-          <ChatComposer
-            value={message}
-            onChange={handleInputChange}
-            onSubmit={() => void handleSubmit()}
-            placeholder="/ads 05, 06, 07"
-            isDisabled={loading}
-            style={{ minHeight: 100 }}
-            headerActions={
-              contextDates.length > 0 ? (
-                <HStack gap={1} wrap="wrap">
-                  {contextDates.map((date) => (
-                    <Token
-                      key={date}
-                      label={`Ads ${formatContextDate(date)}`}
+    <Card className="flex flex-col h-full w-full overflow-hidden border">
+      <div className="flex flex-col flex-1 min-h-0 bg-background relative [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        
+        {/* Chat Messages */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-6">
+          {messages.map((msg) => (
+            <div key={msg.id} className={`flex gap-3 ${msg.role === "user" ? "justify-end" : ""}`}>
+              {msg.role === "assistant" && (
+                <Avatar className="h-8 w-8 mt-0.5 shrink-0">
+                  <AvatarImage src="/guilhermina-avatar.png" alt="Guilhermina" />
+                  <AvatarFallback>G</AvatarFallback>
+                </Avatar>
+              )}
+              
+              <div className={`flex flex-col gap-2 max-w-[80%] ${msg.role === "user" ? "items-end" : ""}`}>
+                {msg.isLoading ? (
+                  <div className="bg-muted/50 rounded-lg p-3 text-sm flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    <span>{msg.content}</span>
+                  </div>
+                ) : msg.content ? (
+                  <div
+                    className={`rounded-lg p-3 text-sm ${
+                      msg.role === "assistant" ? "bg-muted/50 text-foreground" : "bg-primary text-primary-foreground"
+                    }`}
+                  >
+                    {msg.content}
+                  </div>
+                ) : null}
+
+                {msg.report && !msg.isLoading && (
+                  <div className="flex flex-col gap-4 mt-2 mb-3">
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      O status da conta no período avaliado é classificado como{" "}
+                      <span className={`font-semibold text-${statusColors[msg.report.status_conta] ?? "slate"}-700`}>
+                        {statusLabels[msg.report.status_conta] ?? "Neutro"}
+                      </span>
+                      . {msg.report.analise_global}
+                    </p>
+
+                    <div className="w-full max-w-sm rounded-md border overflow-hidden">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-muted border-b">
+                          <tr>
+                            <th className="px-3 py-2 font-medium text-muted-foreground">Produto</th>
+                            <th className="px-3 py-2 font-medium text-muted-foreground w-16 text-center">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y bg-card">
+                          {msg.report.analise_individual.map((item, idx) => {
+                            const icon =
+                              item.status === "Positivo" ? "✅" : item.status === "Atencao" ? "⚠️" : item.status === "Critico" ? "🔴" : "⚪";
+                            return (
+                              <tr key={idx}>
+                                <td className="px-3 py-2">{item.produto}</td>
+                                <td className="px-3 py-2 text-center" title={item.status}>
+                                  {icon}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {msg.report && (
+                  <div
+                    onClick={() => setActiveReportId(msg.id)}
+                    className="flex items-center gap-3 w-full max-w-sm p-3 rounded-md border bg-muted/30 hover:bg-muted/50 cursor-pointer transition-colors mt-2"
+                  >
+                    <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
+                    <div className="flex-1 flex flex-col min-w-0">
+                      <span className="text-sm font-medium truncate">
+                        {`Relatório de Ads: ${msg.date ? formatContextDate(msg.date) : ""}`}
+                      </span>
+                      <span className="text-xs text-muted-foreground">Documento</span>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                  </div>
+                )}
+
+                {msg.report && !msg.isLoading && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    <Button variant="secondary" size="sm" onClick={() => void downloadPdf(msg.id)}>
+                      Baixar PDF
+                    </Button>
+                    <Button
+                      variant="secondary"
                       size="sm"
-                      color="purple"
-                    />
-                  ))}
-                </HStack>
-              ) : undefined
-            }
-            input={
-              <ChatComposerInput
-                value={message}
-                onChange={handleInputChange}
-                placeholder="/ads 05, 06, 07"
-                maxRows={3}
-                style={{ minHeight: 44 }}
-              />
-            }
-            footerActions={
-              <HStack gap={1} vAlign="center">
+                      disabled={dispatching}
+                      onClick={() => void dispatchToWhatsApp(msg.id)}
+                    >
+                      {dispatching && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                      Mandar para o WhatsApp
+                    </Button>
+                  </div>
+                )}
+
+                {/* Hidden print container */}
+                {msg.report && (
+                  <div style={{ position: "absolute", top: "-9999px", left: "-9999px" }}>
+                    <div id={`report-print-${msg.id}`} style={{ width: 800, padding: 32, background: "white", color: "black" }}>
+                      <ReportCard report={msg.report} date={msg.date} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Composer Area */}
+        <div className="relative p-4 border-t bg-background">
+          {showCommands && (
+            <div className="absolute bottom-full left-4 mb-2">
+              <CommandSuggestions onSelect={handleCommandSelect} />
+            </div>
+          )}
+
+          {contextDates.length > 0 && (
+            <div className="flex flex-wrap gap-1 mb-2">
+              {contextDates.map((date) => (
+                <Badge key={date} variant="secondary" className="text-xs font-normal px-2 py-0.5">
+                  Ads {formatContextDate(date)}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col border rounded-md focus-within:ring-1 focus-within:ring-ring bg-background overflow-hidden">
+            <textarea
+              value={message}
+              onChange={(e) => handleInputChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSubmit();
+                }
+              }}
+              placeholder="/ads 05, 06, 07"
+              disabled={loading}
+              className="w-full min-h-[44px] max-h-[120px] resize-none p-3 bg-transparent outline-none text-sm placeholder:text-muted-foreground"
+              rows={1}
+            />
+            <div className="flex items-center justify-between p-2 bg-muted/20">
+              <div className="flex items-center gap-1">
                 <Button
-                  label="Adicionar contexto"
                   variant="ghost"
-                  size="sm"
-                  isIconOnly
-                  icon={<Plus className="h-4 w-4" />}
+                  size="icon"
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
                   onClick={() => {
                     setMessage("/ads ");
                     setShowCommands(false);
                   }}
-                />
-              </HStack>
-            }
-            sendActions={
-              <HStack gap={1} vAlign="center">
-                <Button
-                  label="Guilhermina 1.5"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Sparkles className="h-3.5 w-3.5" />}
-                  endContent={<ChevronDown className="h-3.5 w-3.5" />}
-                />
-              </HStack>
-            }
-          />
-        }
-      >
-        {/* Command suggestions (absolute positioned) */}
-        {showCommands && <CommandSuggestions onSelect={handleCommandSelect} />}
-
-        <ChatMessageList className="[&>div>div[aria-hidden]]:!hidden">
-          {messages.map((msg) => (
-            <ChatMessage
-              key={msg.id}
-              sender={msg.role}
-              avatar={
-                msg.role === "assistant" ? (
-                  <Avatar name="Guilhermina" src="/guilhermina-avatar.png" size="md" />
-                ) : undefined
-              }
-            >
-            {msg.isLoading ? (
-              <ChatMessageBubble variant="ghost">
-                <HStack gap={2} vAlign="center">
-                  <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
-                  <span>{msg.content}</span>
-                </HStack>
-              </ChatMessageBubble>
-            ) : msg.content ? (
-              <ChatMessageBubble variant={msg.role === "assistant" ? "ghost" : "filled"}>
-                {msg.content}
-              </ChatMessageBubble>
-            ) : null}
-            
-            {msg.report && !msg.isLoading && (
-              <VStack gap={4} className="mt-2 mb-3">
-                <Text type="body" color="secondary" className="leading-relaxed text-sm">
-                  O status da conta no período avaliado é classificado como{" "}
-                  <span className={`font-semibold text-${statusColors[msg.report.status_conta] ?? "slate"}-700`}>
-                    {statusLabels[msg.report.status_conta] ?? "Neutro"}
-                  </span>
-                  . {msg.report.analise_global}
-                </Text>
-
-                <div className="w-full max-w-sm rounded-md border border-slate-200 overflow-hidden">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-slate-50 border-b border-slate-200">
-                      <tr>
-                        <th className="px-3 py-2 font-medium text-slate-700">Produto</th>
-                        <th className="px-3 py-2 font-medium text-slate-700 w-16 text-center">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
-                      {msg.report.analise_individual.map((item, idx) => {
-                        const icon = item.status === "Positivo" ? "✅" : item.status === "Atencao" ? "⚠️" : item.status === "Critico" ? "🔴" : "⚪";
-                        return (
-                          <tr key={idx}>
-                            <td className="px-3 py-2 text-slate-700">{item.produto}</td>
-                            <td className="px-3 py-2 text-center" title={item.status}>{icon}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </VStack>
-            )}
-
-            {msg.report && (
-              <ClickableCard
-                label="Abrir relatório"
-                onClick={() => setActiveReportId(msg.id)}
-                variant="muted"
-                padding={3}
-                className="mt-2 w-full max-w-sm"
-              >
-                <HStack gap={3} vAlign="center" width="100%">
-                  <Icon icon={FileText} size="md" color="secondary" />
-                  <StackItem size="fill">
-                    <VStack gap={0}>
-                      <Text type="label" weight="semibold">
-                        {`Relatório de Ads: ${msg.date ? formatContextDate(msg.date) : ""}`}
-                      </Text>
-                      <Text type="supporting" color="secondary">
-                        Documento
-                      </Text>
-                    </VStack>
-                  </StackItem>
-                  <Icon icon={ChevronRight} size="sm" color="secondary" />
-                </HStack>
-              </ClickableCard>
-            )}
-            
-            {/* Actions on reports */}
-            {msg.report && !msg.isLoading && (
-              <HStack gap={1} wrap="wrap" className="mt-2">
-                <Button
-                  label="Baixar PDF"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void downloadPdf(msg.id)}
-                />
-                <Button
-                  label="Mandar para o WhatsApp"
-                  variant="secondary"
-                  size="sm"
-                  isLoading={dispatching}
-                  onClick={() => void dispatchToWhatsApp(msg.id)}
-                />
-              </HStack>
-            )}
-
-            {/* Hidden container strictly for PDF rendering without dialog interference */}
-            {msg.report && (
-              <div style={{ position: "absolute", top: "-9999px", left: "-9999px" }}>
-                <div
-                  id={`report-print-${msg.id}`}
-                  style={{ width: 800, padding: 32, background: "white" }}
                 >
-                  <ReportCard report={msg.report} date={msg.date} />
-                </div>
+                  <Plus className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="sm" className="h-8 gap-1 text-muted-foreground hover:text-foreground">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Guilhermina 1.5
+                  <ChevronDown className="h-3.5 w-3.5 opacity-50" />
+                </Button>
               </div>
-            )}
-          </ChatMessage>
-          ))}
-        </ChatMessageList>
-      </ChatLayout>
+              <Button
+                size="icon"
+                className="h-8 w-8"
+                disabled={loading || !message.trim()}
+                onClick={() => void handleSubmit()}
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
 
+      {/* Report Dialog */}
       <Dialog
-        isOpen={activeReportId !== null}
+        open={activeReportId !== null}
         onOpenChange={(open) => !open && setActiveReportId(null)}
-        purpose="info"
-        variant="standard"
-        width={800}
       >
-        <Layout
-          header={
-            <DialogHeader
-              title={`Relatório de Ads: ${activeReportId ? formatContextDate(messages.find((m) => m.id === activeReportId)?.date || "") : ""}`}
-              subtitle="Documento"
-              hasDivider
-              onOpenChange={(open) => !open && setActiveReportId(null)}
-            />
-          }
-          content={
-            <LayoutContent padding={4}>
-              {activeReportId && messages.find((m) => m.id === activeReportId)?.report && (
-                <ReportCard
-                  report={messages.find((m) => m.id === activeReportId)!.report!}
-                  date={messages.find((m) => m.id === activeReportId)?.date || ""}
-                />
-              )}
-            </LayoutContent>
-          }
-        />
+        <DialogContent className="max-w-[800px] max-h-[85vh] overflow-y-auto p-0">
+          <DialogHeader className="p-6 border-b sticky top-0 bg-background z-10">
+            <DialogTitle>
+              Relatório de Ads: {activeReportId ? formatContextDate(messages.find((m) => m.id === activeReportId)?.date || "") : ""}
+            </DialogTitle>
+            <p className="text-sm text-muted-foreground mt-1">Documento</p>
+          </DialogHeader>
+          <div className="p-6">
+            {activeReportId && messages.find((m) => m.id === activeReportId)?.report && (
+              <ReportCard
+                report={messages.find((m) => m.id === activeReportId)!.report!}
+                date={messages.find((m) => m.id === activeReportId)?.date || ""}
+              />
+            )}
+          </div>
+        </DialogContent>
       </Dialog>
     </Card>
   );

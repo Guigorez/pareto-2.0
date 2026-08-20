@@ -50,14 +50,14 @@ export function NotificationMenu() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <button className="relative flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#000000] text-slate-500 dark:text-white/50 transition-all hover:bg-slate-50 dark:hover:bg-white/[0.02] hover:text-slate-900 dark:hover:text-[#ededed]">
+        <button className="relative flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors">
           {isSnoozed ? (
-            <BellOff className="h-[11px] w-[11px]" />
+            <BellOff className="h-4 w-4" />
           ) : (
-            <Bell className="h-[11px] w-[11px]" />
+            <Bell className="h-4 w-4" />
           )}
           {hasUnread && (
-            <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-blue-500 ring-2 ring-white dark:ring-[#000000]" />
+            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#111111]" />
           )}
         </button>
       </PopoverTrigger>
