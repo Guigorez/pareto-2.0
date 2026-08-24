@@ -81,7 +81,7 @@ export function PriceElasticityChart({ data }: PriceElasticityChartProps) {
                                     name
                                 ]}
                             />
-                            <Scatter name="Vendas" data={chartData} fill="#3b82f6" fillOpacity={0.6} line={{ stroke: '#3b82f6', strokeWidth: 1, strokeDasharray: '5 5' }} />
+                            <Scatter name="Vendas" data={chartData} fill="var(--chart-1, #3b82f6)" fillOpacity={0.7} line={{ stroke: 'var(--chart-1, #3b82f6)', strokeWidth: 1.5, strokeDasharray: '5 5' }} />
                         </ScatterChart>
                     </ResponsiveContainer>
                 </div>

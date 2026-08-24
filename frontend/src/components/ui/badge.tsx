@@ -9,7 +9,7 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[#171717] text-white [a&]:hover:bg-black/90",
+        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
         secondary:
           "bg-slate-100 text-slate-600 border-slate-200 [a&]:hover:bg-slate-200",
         destructive:

@@ -39,7 +39,7 @@ export function ProductQuickView({ product }: ProductQuickViewProps) {
             <div className="relative flex flex-col md:flex-row min-h-[200px] w-full">
                 {/* Imagem */}
                 <div className="w-full md:w-48 shrink-0 h-48 md:h-auto bg-slate-100 dark:bg-[#050505] relative overflow-hidden border-b md:border-b-0 md:border-r border-slate-200 dark:border-white/5 transition-colors group/image">
-                    <Link href={`/sales/inventory/${product.sku}`} className="absolute inset-0 z-10">
+                    <Link href={`/vendas/inventario/${product.sku}`} className="absolute inset-0 z-10">
                         <div className="absolute inset-0 bg-black/0 group-hover/image:bg-black/40 transition-colors flex items-center justify-center">
                             <span className="opacity-0 group-hover/image:opacity-100 text-white font-medium text-xs bg-black/60 px-3 py-1.5 rounded backdrop-blur-sm border border-white/10 transition-opacity translate-y-2 group-hover/image:translate-y-0 duration-200">
                                 Ver Ficha Completa &rarr;

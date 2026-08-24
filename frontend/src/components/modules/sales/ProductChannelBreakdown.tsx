@@ -84,62 +84,58 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
 
     return (
         <Fragment>
-            {/* Header Strip - exact same columns as product row */}
+            {/* Header Strip - exact same 6 columns as product row */}
             <tr 
                 onClick={toggleExpand}
-                className="bg-slate-50 dark:bg-[#050505]/50 hover:bg-slate-50 dark:bg-[#050505] transition-colors cursor-pointer border-b border-slate-100 dark:border-white/[0.04]"
+                className="bg-muted/30 dark:bg-muted/10 hover:bg-muted/50 transition-colors cursor-pointer border-b border-border/50"
             >
-                {/* # Column */}
-                <td className="hidden md:table-cell px-6 py-3.5 align-middle w-10">
-                    <div className="flex justify-center">
-                        {isExpanded ? <ChevronDown className="w-4 h-4 text-slate-400 dark:text-white/40" /> : <ChevronRight className="w-4 h-4 text-slate-400 dark:text-white/40" />}
-                    </div>
-                </td>
-
-                {/* Produto / SKU Column */}
-                <td className="px-0.5 md:px-4 py-2 md:py-3.5 align-middle">
-                    <div className="flex items-center gap-1 md:gap-2">
-                        {/* Show chevron on mobile inside the first visible column */}
-                        <div className="md:hidden flex justify-center shrink-0">
-                            {isExpanded ? <ChevronDown className="w-3 h-3 text-slate-400 dark:text-white/40" /> : <ChevronRight className="w-3 h-3 text-slate-400 dark:text-white/40" />}
+                {/* Produto / Canal Column (Column 1) */}
+                <td className="px-6 py-3 text-left">
+                    <div className="flex items-center gap-2 pl-2">
+                        <div className="w-4 h-4 flex items-center justify-center shrink-0 text-muted-foreground">
+                            {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                         </div>
-                        <p className="text-[9px] md:text-sm font-bold text-slate-800 dark:text-white/90 uppercase tracking-wide truncate max-w-[70px] md:max-w-none">{rawName}</p>
-                        <span className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 whitespace-nowrap">{share.toFixed(1)}% SHARE</span>
+                        <div className="min-w-0 max-w-[260px]">
+                            <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-bold text-foreground uppercase tracking-wide">{rawName}</span>
+                                <span className="text-[10px] font-mono text-muted-foreground whitespace-nowrap">{share.toFixed(1)}% SHARE</span>
+                            </div>
+                            {productName && (
+                                <p className="text-[10px] font-mono text-muted-foreground truncate">{productName}</p>
+                            )}
+                        </div>
                     </div>
-                    {productName && (
-                        <p className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 mt-0.5 truncate max-w-[90px] md:max-w-[400px]">{productName}</p>
-                    )}
                 </td>
 
-                {/* Volume Column */}
-                <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono font-bold text-slate-900 dark:text-[#ededed] tabular-nums align-middle">
+                {/* Faturamento Column (Column 2) */}
+                <td className="px-4 py-3 text-left font-bold text-xs text-foreground font-mono tabular-nums">
                     R$ {formatCurrencyRaw(channel.total_revenue)}
                 </td>
 
-                {/* Itens Column */}
-                <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right align-middle">
-                    <p className="text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums leading-tight">{channel.items_sold}</p>
-                    <p className="text-[7px] md:text-[10px] font-mono text-slate-400 dark:text-white/40 tabular-nums mt-0.5">{channel.orders_count} ped.</p>
+                {/* Itens Column (Column 3) */}
+                <td className="px-4 py-3 text-left">
+                    <p className="text-xs font-mono font-medium text-foreground tabular-nums">{channel.items_sold}</p>
+                    <p className="text-[10px] font-mono text-muted-foreground tabular-nums">{channel.orders_count} ped.</p>
                 </td>
 
-                {/* Acos Column */}
-                <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums align-middle">
+                {/* Acos Column (Column 4) */}
+                <td className="px-4 py-3 text-left text-xs font-mono text-muted-foreground tabular-nums">
                     {acos.toFixed(1)}%
                 </td>
 
-                {/* Tacos Column */}
-                <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-slate-600 dark:text-white/60 tabular-nums align-middle">
+                {/* Tacos Column (Column 5) */}
+                <td className="px-4 py-3 text-left text-xs font-mono text-muted-foreground tabular-nums">
                     {tacos.toFixed(1)}%
                 </td>
 
-                {/* Margem Column */}
-                <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono tabular-nums align-middle">
-                    <div className="flex flex-col items-end leading-tight">
-                        <span className={cn("font-medium", profit >= 0 ? "text-emerald-600" : "text-amber-600")}>
+                {/* Margem Column (Column 6) */}
+                <td className="px-6 py-3 text-left">
+                    <div className="flex flex-col items-start leading-tight">
+                        <span className={cn("text-xs font-bold font-mono", profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
                             {realMarginPct.toFixed(1)}%
                         </span>
-                        <span className="text-[7px] md:text-[10px] text-slate-400 dark:text-white/40 font-mono font-normal">
-                            {marginWithDifalPct.toFixed(1)}% <span className="text-[6px] md:text-[8px] opacity-70">c/ DIFAL</span>
+                        <span className="text-[10px] text-muted-foreground font-mono font-normal">
+                            {marginWithDifalPct.toFixed(1)}% <span className="text-[8px] opacity-75">c/ DIFAL</span>
                         </span>
                     </div>
                 </td>
@@ -148,7 +144,7 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
             {/* Main Content Split - Visible when expanded */}
             {isExpanded && (
                 <tr>
-                    <td colSpan={7} className="p-0 border-b border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0a0a0a]">
+                    <td colSpan={6} className="p-0 border-b border-border bg-card">
                         <div className="flex flex-row animate-in fade-in slide-in-from-top-2 duration-300">
                     {/* Receipt Ledger */}
                     <div className="flex-[2] md:flex-[2] p-1.5 md:p-6 sm:p-8 border-r border-slate-200 dark:border-white/[0.08] min-w-0">
@@ -349,22 +345,22 @@ export function ProductChannelBreakdown({ sku, productName, startDate, endDate }
         fetchData()
     }, [sku, startDate, endDate])
 
-    if (!sku || sku === "undefined") return <tr><td colSpan={7} className="py-8 text-center text-slate-400 dark:text-white/40 text-sm font-bold uppercase tracking-widest">{"// SKU_NOT_FOUND"}</td></tr>
+    if (!sku || sku === "undefined") return <tr><td colSpan={6} className="py-8 text-center text-muted-foreground text-xs font-medium">Nenhum canal encontrado.</td></tr>
 
     if (loading) return (
         <tr>
-            <td colSpan={7} className="py-12">
-                <div className="flex flex-col items-center justify-center gap-4 py-4 rounded-b-2xl">
-                    <Loader2 className="animate-spin h-6 w-6 text-slate-400 dark:text-white/40" />
-                    <p className="text-[10px] font-mono uppercase tracking-widest text-slate-400 dark:text-white/40">Carregando...</p>
+            <td colSpan={6} className="py-10">
+                <div className="flex flex-col items-center justify-center gap-3 py-4">
+                    <Loader2 className="animate-spin h-5 w-5 text-muted-foreground" />
+                    <p className="text-xs text-muted-foreground">Carregando canais...</p>
                 </div>
             </td>
         </tr>
     )
 
-    if (error) return <tr><td colSpan={7} className="py-8 text-center text-rose-500 text-sm font-black uppercase tracking-widest bg-slate-50 dark:bg-[#050505]/50 rounded-b-2xl">{"// ERROR_FETCHING_CHANNELS"}</td></tr>
+    if (error) return <tr><td colSpan={6} className="py-8 text-center text-rose-500 text-xs font-medium">Erro ao carregar dados dos canais.</td></tr>
 
-    if (!data.length) return <tr><td colSpan={7} className="py-8 text-center text-slate-400 dark:text-white/40 text-sm font-black uppercase tracking-widest bg-slate-50 dark:bg-[#050505]/50 rounded-b-2xl">{"// NO_CHANNELS_DATA"}</td></tr>
+    if (!data.length) return <tr><td colSpan={6} className="py-8 text-center text-muted-foreground text-xs font-medium">Nenhum canal com vendas no período.</td></tr>
 
     const grandTotal = data.reduce((acc, curr) => acc + curr.total_revenue, 0)
 

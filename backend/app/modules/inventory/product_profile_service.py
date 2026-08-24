@@ -94,6 +94,15 @@ class ProductProfileService:
                     height_cm=profile.height_cm if profile else None,
                     width_cm=profile.width_cm if profile else None,
                     length_cm=profile.length_cm if profile else None,
+                    storage_cost_m2=profile.storage_cost_m2 if profile else None,
+                    units_per_pallet=profile.units_per_pallet if profile else None,
+                    supplier_name=profile.supplier_name if profile else None,
+                    supplier_moq=profile.supplier_moq if profile else None,
+                    supplier_lead_time=profile.supplier_lead_time if profile else None,
+                    ncm=profile.ncm if profile else None,
+                    ean=profile.ean if (profile and profile.ean) else (row.barcode if row.barcode else None),
+                    qc_score=profile.qc_score if profile else None,
+                    qc_problems=profile.qc_problems if profile else None,
                     notes=profile.notes if profile else None,
                     is_hidden=is_hidden,
                     quantity=row.quantity,
@@ -109,6 +118,84 @@ class ProductProfileService:
             )
 
         return catalog
+
+    @staticmethod
+    def get_product_detail(session: Session, company_id: int, product_sku: str) -> Optional[ProductProfileCatalogItem]:
+        clean_sku = product_sku.strip()
+        
+        # 1. Search Inventory item by sku or material_id
+        inv_query = select(Inventory).where(Inventory.company_id == company_id)
+        if clean_sku.isdigit():
+            inv_query = inv_query.where(
+                (func.trim(Inventory.sku) == clean_sku) | (Inventory.material_id == int(clean_sku))
+            )
+        else:
+            inv_query = inv_query.where(func.trim(Inventory.sku) == clean_sku)
+            
+        inv_row = session.execute(inv_query).scalars().first()
+        
+        # 2. Search ProductProfile by sku
+        actual_sku = inv_row.sku.strip() if (inv_row and inv_row.sku) else clean_sku
+        profile = session.execute(
+            select(ProductProfile).where(
+                ProductProfile.company_id == company_id,
+                func.trim(ProductProfile.product_sku) == actual_sku,
+            )
+        ).scalar_one_or_none()
+        
+        if not inv_row and not profile:
+            return None
+            
+        # 3. Product Group
+        group_item = session.execute(
+            select(AdsProductGroupItem).where(
+                AdsProductGroupItem.company_id == company_id,
+                func.trim(AdsProductGroupItem.product_sku) == actual_sku,
+            )
+        ).scalars().first()
+        
+        group = None
+        if group_item:
+            group = session.execute(
+                select(AdsProductGroup).where(
+                    AdsProductGroup.company_id == company_id,
+                    AdsProductGroup.id == group_item.group_id,
+                )
+            ).scalars().first()
+            
+        erp_name = inv_row.product_name.strip() if inv_row else (profile.display_name or actual_sku)
+        display_name = profile.display_name if profile and profile.display_name else None
+        
+        return ProductProfileCatalogItem(
+            product_sku=actual_sku,
+            erp_name=erp_name,
+            display_name=display_name,
+            image_url=profile.image_url if profile else None,
+            weight_kg=profile.weight_kg if profile else None,
+            height_cm=profile.height_cm if profile else None,
+            width_cm=profile.width_cm if profile else None,
+            length_cm=profile.length_cm if profile else None,
+            storage_cost_m2=profile.storage_cost_m2 if profile else None,
+            units_per_pallet=profile.units_per_pallet if profile else None,
+            supplier_name=profile.supplier_name if profile else None,
+            supplier_moq=profile.supplier_moq if profile else None,
+            supplier_lead_time=profile.supplier_lead_time if profile else None,
+            ncm=profile.ncm if profile else None,
+            ean=profile.ean if (profile and profile.ean) else (inv_row.barcode if inv_row else None),
+            qc_score=profile.qc_score if profile else None,
+            qc_problems=profile.qc_problems if profile else None,
+            notes=profile.notes if profile else None,
+            is_hidden=profile.is_hidden if profile else False,
+            quantity=inv_row.quantity if inv_row else 0.0,
+            reserved=inv_row.reserved if inv_row else 0.0,
+            cost_price=profile.cost_price if (profile and profile.cost_price is not None) else (inv_row.cost_price if inv_row else 0.0),
+            shopee_product_id=profile.shopee_product_id if profile else None,
+            tax_credit=profile.tax_credit if profile else 0.0,
+            product_group_id=group.id if group else None,
+            product_group_name=group.name if group else None,
+            product_group_code=group.code if group else None,
+            tags=profile.tags if profile else "[]",
+        )
 
     @staticmethod
     def get_profile(session: Session, company_id: int, product_sku: str) -> Optional[ProductProfile]:
@@ -167,7 +254,7 @@ class ProductProfileService:
             inv_item = session.execute(
                 select(Inventory).where(
                     Inventory.company_id == company_id,
-                    Inventory.sku == clean_sku
+                    func.trim(Inventory.sku) == clean_sku
                 )
             ).scalars().first()
             if inv_item:

@@ -76,7 +76,7 @@ export function ParetoChart({ data, isLoading }: ParetoChartProps) {
                                         return (
                                             <div className="bg-slate-900 text-white text-xs rounded-lg py-2 px-3 shadow-xl">
                                                 <p className="font-bold mb-1">{data.fullName}</p>
-                                                <p className="text-emerald-400 font-mono text-sm">
+                                                <p className="text-sm font-mono font-semibold" style={{ color: "var(--chart-1, var(--primary))" }}>
                                                     {formatCurrency(data.value)}
                                                 </p>
                                             </div>
@@ -87,7 +87,7 @@ export function ParetoChart({ data, isLoading }: ParetoChartProps) {
                             />
                             <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={24}>
                                 {chartData.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill="hsl(var(--primary))" />
+                                    <Cell key={`cell-${index}`} fill="var(--chart-1, var(--primary))" />
                                 ))}
                                 <LabelList
                                     dataKey="value"

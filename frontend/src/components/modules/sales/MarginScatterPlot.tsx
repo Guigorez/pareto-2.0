@@ -110,10 +110,10 @@ export function MarginScatterPlot({ data }: MarginScatterPlotProps) {
                     <ReferenceLine y={medianMargin} stroke="#94a3b8" strokeDasharray="3 3" label={{ position: 'right', value: 'Mediana %', fill: '#94a3b8', fontSize: 10 }} />
 
                     {/* Scatters by Quadrant */}
-                    <Scatter name="Stars" data={stars} fill="#eab308" opacity={0.7} />
-                    <Scatter name="Cash Cows" data={cashCows} fill="#10b981" opacity={0.7} />
-                    <Scatter name="Question Marks" data={questionMarks} fill="#3b82f6" opacity={0.7} />
-                    <Scatter name="Dogs" data={dogs} fill="#ef4444" opacity={0.7} />
+                    <Scatter name="Stars" data={stars} fill="var(--chart-1, #eab308)" opacity={0.8} />
+                    <Scatter name="Cash Cows" data={cashCows} fill="var(--chart-2, #10b981)" opacity={0.8} />
+                    <Scatter name="Question Marks" data={questionMarks} fill="var(--chart-3, #3b82f6)" opacity={0.8} />
+                    <Scatter name="Dogs" data={dogs} fill="var(--chart-4, #ef4444)" opacity={0.8} />
 
                 </ScatterChart>
             </ResponsiveContainer>

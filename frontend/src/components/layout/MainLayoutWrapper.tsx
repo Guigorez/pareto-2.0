@@ -8,6 +8,7 @@ import { Header } from "@/components/layout/Header";
 import { MobileSidebar } from "@/components/layout/MobileSidebar";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useSandbox } from "@/providers/SandboxProvider";
+import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider";
 import { cn } from "@/lib/utils";
 import { FlaskConical, X } from "lucide-react";
 
@@ -18,8 +19,9 @@ export default function MainLayoutWrapper({
 }) {
   const { isLoading } = useUserContext();
   const pathname = usePathname();
-  const { isCollapsed } = useSidebar();
+  const { isCollapsed: manualCollapsed } = useSidebar();
   const { isSandbox, toggleSandbox } = useSandbox();
+  const { config } = useThemeCustomizer();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -51,14 +53,57 @@ export default function MainLayoutWrapper({
     pathname === "/financeiro/dre" ||
     pathname.startsWith("/financeiro/lancamentos") ||
     pathname.startsWith("/configuracoes") ||
+    pathname.startsWith("/vendas/inventario") ||
+    pathname === "/sandbox" ||
     pathname === "/vendas/assistencia";
 
+  const { contentLayout, sidebarVariant, sidebarCollapse } = config;
+
+  const isCollapsed =
+    sidebarCollapse === "icon"
+      ? true
+      : sidebarCollapse === "expanded"
+      ? false
+      : manualCollapsed;
+
+  const isOffcanvas = sidebarCollapse === "offcanvas";
+
+  // Sidebar spacer width
+  const sidebarSpacerWidth = isOffcanvas
+    ? "w-0 hidden"
+    : isCollapsed
+    ? "w-[60px]"
+    : "w-60";
+
   return (
-    <div className="flex min-h-screen bg-[#f9f9f9] dark:bg-[#0a0a0a] w-full max-w-[100vw] p-0 md:pt-3 md:pb-3 md:pr-3 md:pl-0 gap-0 md:gap-2.5">
+    <div
+      className={cn(
+        "flex min-h-screen bg-background w-full max-w-[100vw] transition-all duration-300",
+        sidebarVariant === "inset" && "p-0 md:p-3 gap-0 md:gap-2.5",
+        sidebarVariant === "sidebar" && "p-0 gap-0",
+        sidebarVariant === "floating" && "p-0 md:p-4 gap-0 md:gap-4"
+      )}
+    >
       <Sidebar />
+      <div
+        className={cn(
+          "hidden md:block shrink-0 transition-all duration-300 pointer-events-none",
+          sidebarSpacerWidth
+        )}
+      />
       <MobileSidebar />
 
-      <div className="flex-1 flex flex-col transition-all duration-300 min-h-screen md:min-h-[calc(100vh-1.5rem)] min-w-0 bg-white dark:bg-[#111111] rounded-none md:rounded-xl shadow-xs border-0 md:border md:border-border/50 relative">
+      <div
+        className={cn(
+          "flex-1 flex flex-col transition-all duration-300 min-w-0 relative",
+          sidebarVariant === "inset" &&
+            "min-h-[calc(100vh-1.5rem)] bg-card rounded-none md:rounded-xl shadow-xs border-0 md:border md:border-border",
+          sidebarVariant === "sidebar" &&
+            "min-h-screen bg-background rounded-none border-none shadow-none",
+          sidebarVariant === "floating" &&
+            "min-h-[calc(100vh-2rem)] bg-card rounded-none md:rounded-2xl shadow-xl border-0 md:border md:border-border/80"
+        )}
+      >
         <Header />
 
         {/* Sandbox Mode Banner */}
@@ -89,7 +134,12 @@ export default function MainLayoutWrapper({
           )}
         >
           <div
-            className={cn("mx-auto", isFullWidth ? "min-w-full" : "w-full")}
+            className={cn(
+              "mx-auto transition-all duration-300",
+              isFullWidth || contentLayout === "full"
+                ? "min-w-full"
+                : "max-w-7xl w-full"
+            )}
           >
             {children}
           </div>

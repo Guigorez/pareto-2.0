@@ -382,6 +382,33 @@ class AnalyticsService:
             if row.sku and row.material_id:
                 sku_to_material_id[str(row.sku).strip()] = str(row.material_id)
 
+        # SKU to Image mapping
+        from app.modules.inventory.models import ProductProfile
+        from app.modules.purchase.models import PurchaseItem
+        sku_to_image = {}
+        try:
+            _profiles = session.execute(
+                select(ProductProfile.product_sku, ProductProfile.image_url).where(
+                    ProductProfile.company_id == company_id,
+                    ProductProfile.image_url != None
+                )
+            ).all()
+            for row in _profiles:
+                if row.product_sku and row.image_url:
+                    sku_to_image[str(row.product_sku).strip()] = row.image_url
+            
+            _purchases = session.execute(
+                select(PurchaseItem.product_sku, PurchaseItem.photo_url).where(
+                    PurchaseItem.company_id == company_id,
+                    PurchaseItem.photo_url != None
+                )
+            ).all()
+            for row in _purchases:
+                if row.product_sku and row.photo_url and str(row.product_sku).strip() not in sku_to_image:
+                    sku_to_image[str(row.product_sku).strip()] = row.photo_url
+        except Exception:
+            pass
+
         # Hidden products filter
         from app.modules.inventory.hidden_filter import get_hidden_material_ids
         _hidden_ids = get_hidden_material_ids(session, company_id)
@@ -655,6 +682,7 @@ class AnalyticsService:
                     "margin_percent": round(margin_pct, 1),
                     "acos": round(acos, 1),
                     "tacos": round(tacos, 1),
+                    "image_url": sku_to_image.get(str(key).strip()) if key else None,
                     "_ads_total": ads_total,
                     "_cost": cost,
                     "_deductions": deductions,

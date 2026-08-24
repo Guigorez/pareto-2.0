@@ -35,6 +35,15 @@ export interface ProductProfileCatalogItem {
     height_cm?: number | null
     width_cm?: number | null
     length_cm?: number | null
+    storage_cost_m2?: number | null
+    units_per_pallet?: number | null
+    supplier_name?: string | null
+    supplier_moq?: number | null
+    supplier_lead_time?: number | null
+    ncm?: string | null
+    ean?: string | null
+    qc_score?: number | null
+    qc_problems?: string | null
     notes?: string | null
     is_hidden: boolean
     quantity: number
@@ -45,16 +54,6 @@ export interface ProductProfileCatalogItem {
     product_group_id?: number | null
     product_group_name?: string | null
     product_group_code?: string | null
-
-    storage_cost_m2?: number | null
-    units_per_pallet?: number | null
-    supplier_name?: string | null
-    supplier_moq?: number | null
-    supplier_lead_time?: number | null
-    ncm?: string | null
-    ean?: string | null
-    qc_score?: number | null
-    qc_problems?: string | null
 }
 
 export interface ProductProfilePayload {
@@ -120,6 +119,18 @@ export function useProductProfile(sku: string) {
         enabled: Boolean(sku),
         queryFn: async () => {
             const { data } = await api.get<ProductProfileCatalogItem>(`/inventory/product-profiles/${sku}`)
+            return data
+        },
+    })
+}
+
+export function useProductDetail(sku: string) {
+    return useQuery({
+        queryKey: ['product-detail', sku],
+        enabled: Boolean(sku),
+        staleTime: 2 * 60 * 1000,
+        queryFn: async () => {
+            const { data } = await api.get<ProductProfileCatalogItem>(`/inventory/product-profiles/${sku}/detail`)
             return data
         },
     })

@@ -1,122 +1,302 @@
 # Visual Vercel - Design System Guidelines
 
-Este documento serve como o "Single Source of Truth" (Fonte Única de Verdade) para o padrão visual Vercel-inspired adotado no sistema Pareto. Qualquer nova tela, aba ou componente deve seguir estritamente estas regras de cores, tipografia, bordas e comportamento.
+Este documento serve como o "Single Source of Truth" (Fonte Única de Verdade) para o padrão visual Vercel-inspired adotado no sistema Pareto. Qualquer nova tela, aba ou componente deve seguir estritamente estas regras de cores, tipografia, bordas, gráficos e paginação.
+
+---
 
 ## 1. Filosofia de Design
-O design é **Clean, Elegante e Direto ao Ponto**. Ele foi pensado para se assemelhar a um terminal do futuro ou um painel de alta performance tecnológica:
-- Redução máxima de ruído visual.
-- Alto contraste apenas onde a atenção do usuário é exigida.
-- Espaçamento generoso (breathing room).
-- Sensação de "profundidade" sutil utilizando glows e bordas transparentes.
+O design é **Clean, Elegante, Direto e Monocromático**. Ele foi pensado para se assemelhar a um painel de alta performance e engenharia moderna:
+- **Redução Máxima de Ruído Visual:** Sem badges excessivos, ícones desnecessários ou cores chamativas sem propósito.
+- **Achromatic Minimalism:** Foco em contrastes de preto, branco e escala progressiva de cinzas/grafite (Zinc/Slate). Cores vivas apenas para semântica crítica.
+- **Espaçamento e Tipografia Proporcionais:** Sem textos encavalados ou sobreposições desordenadas.
+- **Transparência e Bordas Finas:** Estrutura delimitada por bordas sutis (`border border-border/80`), cantos arredondados consistentes (`rounded-md`, `rounded-lg`, `rounded-xl`) e fundos translúcidos ou sólidos limpos.
 
 ---
 
 ## 2. Paleta de Cores e Fundo (Backgrounds)
 
-O sistema baseia-se em camadas de escuridão absoluta para criar contraste sem ofuscar a visão.
+O sistema suporta Dark e Light mode com tokens semânticos:
 
-- **Background da Página (Canvas):** `bg-[#000000]` (Preto absoluto).
-- **Background de Painéis (Cards/Sections):** `bg-[#0a0a0a]` (Um cinza quase imperceptível para destacar do fundo).
-- **Background Secundário (Tabelas, Headers internos):** `bg-[#050505]` ou `#000` puro.
-- **Hover States de fundo:** `hover:bg-white/[0.02]` ou `hover:bg-white/5`.
-
----
-
-## 3. Tipografia e Hierarquia de Texto
-
-A escolha da fonte deve separar "texto de leitura" de "dados técnicos/financeiros".
-
-* **Fonte Padrão (Leitura e Títulos):** `font-sans` (Preferencialmente *Inter*, *Geist Sans* ou *Roboto*).
-* **Fonte Técnica (Números de Contas, IDs, Logs):** `font-mono` (Preferencialmente *Geist Mono*, *Fira Code* ou *JetBrains*).
-  * Exemplo de uso: `<div className="font-mono tracking-[0.2em]">•••• 1234</div>`
-
-### Cores de Texto (Opacidade sobre branco puro)
-- **Primary (Títulos, Valores Principais):** `text-[#ededed]` (Branco levemente suavizado, nunca `#ffffff` puro para não "sangrar" na tela).
-- **Secondary (Subtítulos, Nomes de Colunas):** `text-white/80` ou `text-white/60`.
-- **Muted/Tertiary (Descrições, Labels pequenos):** `text-white/50`, `text-white/40`.
-- **Micro-labels:** `text-white/30` com `uppercase tracking-widest text-[10px]`.
+- **Canvas da Página:** `bg-background` (Light: `#ffffff` / Dark: `#000000` ou `#09090b`).
+- **Cards e Painéis:** `bg-card` (Light: `#ffffff` / Dark: `#18181b` ou `#0a0a0a`) com `border border-border`.
+- **Headers Internos de Cards:** `bg-[#fbfbfb] dark:bg-[#18181b]` com `border-b border-border`.
+- **Popovers / Menus / Dropdowns:** `bg-popover text-popover-foreground border border-border shadow-lg`.
+- **Hover States:** `hover:bg-muted/40 transition-colors`.
 
 ---
 
-## 4. Bordas e Divisores
+## 3. Tipografia e Hierarquia
 
-As bordas são o esqueleto do design Vercel. Elas desenham a tela usando transparência em vez de cores sólidas.
+* **Texto Comum / Títulos / Labels:** `font-sans` (Inter, Geist Sans).
+* **Valores Numéricos / Moedas / IDs / Métricas:** Sempre `font-mono tabular-nums`.
 
-- **Bordas de Cards e Painéis:** `border border-white/[0.08]`.
-- **Hover de Bordas (Interatividade):** `hover:border-white/20 transition-all`.
-- **Divisores (Linhas internas de separação):** `border-t border-white/5` ou `border-b border-white/[0.08]`.
-- **Arredondamento:**
-  - Painéis Principais e grandes seções: `rounded-2xl`
-  - Cards internos ou Gráficos: `rounded-xl`
-  - Botões, Badges, Inputs: `rounded-lg` ou `rounded-md`.
-
----
-
-## 5. Cores Semânticas (Status e Ativos)
-
-Ao invés de verde/vermelho padrão do navegador, usamos tons ajustados para não conflitar com o fundo preto.
-
-- **Verde (Entradas, Dinheiro a Receber, Sucesso):** `text-[#4ade80]` (Tailwind green-400).
-- **Laranja/Amarelo (Alerta, Estoque, Capital Mobilizado):** `text-[#f5a623]` (Amarelo alaranjado).
-- **Azul (Investimentos, Ações de Sistema, Informativo):** `text-[#0070f3]` (O Azul clássico da Vercel).
-- **Vermelho (Despesas críticas, Alertas):** `text-red-400` ou `#f43f5e` (Rose).
+### Escala de Textos no Dashboard
+- **Valores de KPI Hero:** `text-2xl font-bold font-mono tracking-tight text-foreground`.
+- **Valores Centrais de Gráficos (Donut):** `text-base font-bold tracking-tight text-foreground font-sans`.
+- **Títulos de Seção / Cards:** `text-sm font-semibold text-foreground tracking-tight`.
+- **Labels e Descrições de Apoio:** `text-xs text-muted-foreground font-medium`.
+- **Micro-labels / Subtítulos:** `text-[10px]` ou `text-[11px] text-muted-foreground`.
 
 ---
 
-## 6. Efeitos, Sombras e Iluminação (Glows)
+## 4. Cards de Métricas (KPI Cards)
 
-No lugar de "Drop Shadows" clássicas, o dark mode premium utiliza iluminação ambiente difusa (Glows).
+Os cartões de métricas devem ser extremamente limpos, objetivos e sem poluição visual.
 
-- **Glow Principal (Atrás de números grandes):** 
-  Um círculo branco, gigante e com muito blur que fica por trás do container.
-  ```tsx
-  <div className="absolute top-0 right-1/4 w-[600px] h-[600px] bg-white/5 rounded-full blur-[150px] pointer-events-none" />
-  ```
-- **Glow Semântico (Dentro de Cartões Bancários):**
-  Usar a cor da marca (ex: Laranja do Itaú) com extrema suavidade no canto do cartão.
-  ```tsx
-  <div className="absolute top-0 right-0 w-40 h-40 rounded-full blur-[70px] opacity-20 pointer-events-none" style={{ backgroundColor: brandColor }} />
-  ```
-- **Drop Shadows Estruturais:** `shadow-xl` ou `shadow-2xl` combinados com fundos pretos para garantir que painéis flutuem sobre o canvas `#000000`.
+```tsx
+<div className="p-6 border border-border rounded-xl bg-card shadow-2xs">
+    <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-muted-foreground">Ticket Médio</span>
+        <ShoppingBag className="w-4 h-4 text-muted-foreground/70" />
+    </div>
+    <div className="mt-3">
+        <span className="text-2xl font-bold font-mono tracking-tight text-foreground">
+            R$ 485,20
+        </span>
+        <p className="text-[11px] text-muted-foreground mt-1">
+            Média por pedido aprovado
+        </p>
+    </div>
+</div>
+```
 
----
-
-## 7. Estrutura de Componentes Chave
-
-### 7.1 "The Vercel Navbar" (Cabeçalho da Página)
-Barra fixa no topo (`sticky top-0`), com fundo levemente translúcido (`backdrop-blur-md bg-black/90`). Exibe o pão-de-forma (Breadcrumbs) e ações rápidas no lado direito.
-
-### 7.2 Tabelas (Logs e Extratos)
-- Header da tabela: Fundo diferenciado (`bg-[#050505]`), borda inferior e texto Muted (`text-white/40`).
-- Linhas: `hover:bg-white/[0.02] transition-colors group`.
-- Valores numéricos em tabelas: **Sempre usar a classe `tabular-nums`** para que as larguras dos números fiquem alinhadas perfeitamente.
-
-### 7.3 Gráficos (Recharts)
-- Grid Cartesiano: Sem linhas verticais. Linhas horizontais com `stroke="rgba(255,255,255,0.05)"`.
-- Eixos (X/Y): Sem linha de eixo (`axisLine={false}`) e sem marcação (`tickLine={false}`). Texto do tick em rgba(255,255,255,0.4).
-- Tooltips Customizados: Fundo `#000`, borda `1px solid rgba(255,255,255,0.1)`, cantos arredondados (`borderRadius: '8px'`).
+> **Regra de Limpeza:** Não adicionar badges de porcentagem de crescimento (`+2.5%`) nos KPIs a menos que haja um filtro comparativo direto e explícito selecionado pelo usuário.
 
 ---
 
-## 8. Comportamento e Animação
+## 5. Gráficos (Recharts Standards)
 
-A interface não deve pular na tela; ela deve "surgir" de forma fluida.
+### 5.1 Gráficos de Linha / Área (Tendências e Desempenho)
+- **Grid Cartesiano:** Sem linhas verticais. Linhas horizontais com `strokeDasharray="3 3"` e cor transparente sutil (`stroke="hsl(var(--border))"`).
+- **Eixos (X/Y):** Sem linhas de eixos (`axisLine={false}`) e sem marcas de tick (`tickLine={false}`).
+- **Curvas:** `strokeWidth={2}` com gradientes suaves na área inferior.
 
-- **Entrada da página:** No `div` principal que envolve a página, adicionar `<div className="animate-in fade-in duration-700">`.
-- **Transições Hover:** Qualquer elemento interativo (botão, cartão, linha da tabela) DEVE ter a propriedade `transition-colors` ou `transition-all`. As mudanças não podem ser secas.
+### 5.2 Distribuição de Canais / Pipeline (Multi-Segment Progress + Breakdown)
+Para consolidar faturamento e volume de pedidos no mesmo card **sem poluir com botões de alternância (Fat. / Ped.)**:
+
+1. **Barra Superior Multi-Segmento (Stacked Bar):**
+   Uma única barra horizontal arredondada (`h-2.5 bg-muted/40 rounded-full overflow-hidden flex mb-6`), onde cada segmento representa a participação (% do faturamento) de cada canal em tons monocromáticos.
+   ```tsx
+   <div className="w-full h-2.5 bg-muted/40 rounded-full overflow-hidden flex mb-6">
+       {channels.map((c) => (
+           <div 
+               key={c.name}
+               className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
+               style={{ width: `${c.share}%`, backgroundColor: c.color }}
+           />
+       ))}
+   </div>
+   ```
+
+2. **Lista de Detalhamento Consolidada:**
+   Cada linha traz o indicador circular de cor, nome do canal, métricas combinadas de pedidos + faturamento, mini-barra de progresso e porcentagem de participação:
+   ```tsx
+   <div className="space-y-4">
+       {channels.map((item) => (
+           <div key={item.name} className="flex items-center justify-between gap-4">
+               {/* Esquerda: Dot, Nome e Subtítulo (pedidos · faturamento) */}
+               <div className="flex items-center gap-3 min-w-0">
+                   <span 
+                       className="w-2.5 h-2.5 rounded-full shrink-0" 
+                       style={{ backgroundColor: item.color }} 
+                   />
+                   <div className="min-w-0">
+                       <p className="text-xs font-semibold text-foreground truncate">
+                           {item.name}
+                       </p>
+                       <p className="text-[11px] text-muted-foreground font-normal mt-0.5">
+                           {item.orders} {item.orders === 1 ? 'pedido' : 'pedidos'} · {formatCurrency(item.revenue)}
+                       </p>
+                   </div>
+               </div>
+
+               {/* Direita: Mini barra e Porcentagem */}
+               <div className="flex items-center gap-3 shrink-0">
+                   <div className="w-14 sm:w-16 h-1.5 bg-muted/60 rounded-full overflow-hidden">
+                       <div 
+                           className="h-full rounded-full transition-all duration-500"
+                           style={{ 
+                               width: `${Math.max(item.share, 4)}%`, 
+                               backgroundColor: item.color 
+                           }}
+                       />
+                   </div>
+                   <span className="text-xs font-mono font-medium text-muted-foreground tabular-nums w-8 text-right">
+                       {item.share.toFixed(0)}%
+                   </span>
+               </div>
+           </div>
+       ))}
+   </div>
+   ```
+
+### 5.3 Ranking de Barras Horizontais (Localização)
+- Nomes completos de estados e cidades (sem abreviações confusas).
+- Barra de progresso fina (`h-1 bg-muted/60 rounded-full`) com preenchimento sólido `bg-foreground`.
+- Porcentagem de participação em destaque alinhada à direita (`font-mono font-bold text-xs`).
 
 ---
 
-### Resumo para Copiar & Colar (Cheat Sheet de Classes)
+## 6. Grid Dinâmico & Controle de Visibilidade de Gráficos
 
-**Painel Base:** 
-`border border-white/[0.08] rounded-2xl bg-[#0a0a0a] overflow-hidden shadow-xl`
+O usuário deve ter controle individual sobre quais gráficos deseja visualizar na tela:
 
-**Cabeçalho Interno do Painel:**
-`px-8 py-6 border-b border-white/[0.08] bg-[#000]`
+```tsx
+const [visibleCharts, setVisibleCharts] = useState({
+    trend: true,
+    channels: true,
+    location: true,
+})
 
-**Botão Secundário Vercel:**
-`border border-white/10 px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors text-white/50 hover:text-white text-sm`
+const hasSideCards = visibleCharts.channels || visibleCharts.location
+```
 
-**Label Pequena (Micro-label):**
-`text-white/40 text-[10px] uppercase tracking-wider`
+- **Grid Adaptativo:** Quando os cards laterais são ocultados, a tabela de dados expande automaticamente de `lg:col-span-8` para `lg:col-span-12` (largura total).
+- **Menu Dropdown de Visibilidade:**
+```tsx
+<DropdownMenu>
+    <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-2 text-xs">
+            <Eye className="w-3.5 h-3.5 text-muted-foreground" />
+            Visualização de Gráficos
+            <ChevronDown className="w-3 h-3 opacity-60 ml-1" />
+        </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-56 p-1 bg-card border border-border">
+        <DropdownMenuCheckboxItem
+            checked={visibleCharts.trend}
+            onCheckedChange={(v) => setVisibleCharts(prev => ({ ...prev, trend: v }))}
+        >
+            Desempenho de Vendas
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+            checked={visibleCharts.channels}
+            onCheckedChange={(v) => setVisibleCharts(prev => ({ ...prev, channels: v }))}
+        >
+            Canais
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+            checked={visibleCharts.location}
+            onCheckedChange={(v) => setVisibleCharts(prev => ({ ...prev, location: v }))}
+        >
+            Localização
+        </DropdownMenuCheckboxItem>
+    </DropdownMenuContent>
+</DropdownMenu>
+```
+
+---
+
+## 7. Tabelas Operacionais & Paginação Padrão Vercel
+
+### 7.1 Alinhamento 1:1 em Linhas Expansíveis
+Quando uma linha de tabela se expande para exibir detalhes (ex: `ProductChannelBreakdown`), as colunas da linha filha **devem coincidir exatamente 1:1** com as colunas do cabeçalho da tabela pai (mesma quantidade de `<td>`, mesmos alinhamentos `text-left` / `text-right` e mesmo `colSpan`).
+
+### 7.2 Rodapé de Paginação Padrão Vercel
+O rodapé de paginação segue rigorosamente o design clean com caixas transparentes e compactas:
+
+```tsx
+{/* Pagination Footer */}
+<div className="border-t border-border px-6 py-3 flex items-center justify-between flex-wrap gap-4 text-xs text-muted-foreground">
+    {/* Seletor de Linhas por Página */}
+    <div className="flex items-center gap-2">
+        <span className="text-xs text-muted-foreground">Rows per page</span>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <button
+                    type="button"
+                    className="h-[26px] px-2 bg-transparent border border-border rounded-md text-xs text-foreground flex items-center gap-1.5 hover:bg-muted/40 transition-colors cursor-pointer"
+                >
+                    <span>{pageSize}</span>
+                    <ChevronDown className="w-3 h-3 text-muted-foreground" />
+                </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-[65px] p-1 bg-popover border border-border rounded-md shadow-md">
+                {[10, 20, 50, 100].map((size) => (
+                    <DropdownMenuItem
+                        key={size}
+                        onClick={() => {
+                            setPageSize(size)
+                            setCurrentPage(1)
+                        }}
+                        className={cn(
+                            "text-xs px-2.5 py-1 rounded cursor-pointer justify-center",
+                            pageSize === size ? "bg-muted text-foreground font-semibold" : "text-muted-foreground"
+                        )}
+                    >
+                        {size}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    </div>
+
+    {/* Contador e Navegação de Páginas */}
+    <div className="flex items-center gap-4">
+        <span className="text-xs text-muted-foreground tabular-nums">
+            {totalCount === 0 ? '0 of 0' : `${startIndex + 1} - ${endIndex} of ${totalCount}`}
+        </span>
+        <div className="flex items-center gap-1.5">
+            {/* Botão Anterior */}
+            <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                className="w-[26px] h-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
+            >
+                <ChevronLeft className="w-3 h-3" />
+            </button>
+
+            {/* Botões Numéricos */}
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter(page => page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1)
+                .map((page, idx, arr) => {
+                    const prevPage = arr[idx - 1]
+                    const showEllipsis = prevPage && page - prevPage > 1
+
+                    return (
+                        <Fragment key={page}>
+                            {showEllipsis && <span className="px-1 text-xs text-muted-foreground">...</span>}
+                            <button
+                                type="button"
+                                onClick={() => setCurrentPage(page)}
+                                className={cn(
+                                    "w-[26px] h-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer",
+                                    currentPage === page 
+                                        ? "border border-border bg-transparent text-foreground font-bold" 
+                                        : "text-muted-foreground hover:text-foreground font-normal"
+                                )}
+                            >
+                                {page}
+                            </button>
+                        </Fragment>
+                    )
+                })}
+
+            {/* Botão Próximo */}
+            <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                className="w-[26px] h-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
+            >
+                <ChevronRight className="w-3 h-3" />
+            </button>
+        </div>
+    </div>
+</div>
+```
+
+---
+
+## 8. Resumo de Anti-Patterns (O que NÃO fazer)
+
+| ❌ Evitar | ✅ Padrão Correto |
+|---|---|
+| Donut com cortes brancos (`paddingAngle > 0`) | Donut contínuo e sólido (`paddingAngle={0}`, `stroke="none"`) |
+| Tooltip com texto do centro vazando por baixo | Tooltip com `z-50`, fundo opaco `bg-popover` e centro com `z-0` |
+| Badges de crescimento decorativos nos KPIs | KPIs limpos focados no valor real e subtítulo explicativo |
+| Botões de paginação pesados com fundo cinza | Botões compactos (`26x26px`) com fundo transparente e borda fina |
+| Página inativa com caixa ou borda | Página inativa em texto simples; apenas página ativa tem borda |
+| Linhas filhas com mais colunas que a tabela | Alinhamento rigoroso 1:1 de colunas entre pai e filho |
+

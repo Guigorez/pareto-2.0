@@ -708,7 +708,7 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
 
 
 
-async def get_sync_status() -> dict:
+async def get_sync_status(company_id: Optional[int] = None) -> dict:
     """Get current sync status for API endpoint."""
     from app.core.scheduler import get_next_sync_time
     
@@ -716,16 +716,25 @@ async def get_sync_status() -> dict:
     
     async for db in get_async_session():
         try:
-            # Get last sync time
-            result = await db.execute(
-                text("SELECT MAX(synced_at) FROM daily_summary")
-            )
+            # Get last sync time from sales table
+            query = "SELECT MAX(synced_at) FROM sales"
+            params = {}
+            if company_id:
+                query += " WHERE company_id = :company_id"
+                params["company_id"] = company_id
+
+            result = await db.execute(text(query), params)
             last_sync = result.scalar()
+
+            if not last_sync:
+                result = await db.execute(text("SELECT MAX(synced_at) FROM daily_summary"))
+                last_sync = result.scalar()
             
             # Get total cached records
-            result = await db.execute(
-                text("SELECT COUNT(*) FROM sales")
-            )
+            count_query = "SELECT COUNT(*) FROM sales"
+            if company_id:
+                count_query += " WHERE company_id = :company_id"
+            result = await db.execute(text(count_query), params)
             total_cached = result.scalar() or 0
             
             return {

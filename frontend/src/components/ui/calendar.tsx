@@ -14,6 +14,8 @@ import {
 
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { ptBR } from "date-fns/locale"
+import { format } from "date-fns"
 
 function Calendar({
   className,
@@ -23,6 +25,7 @@ function Calendar({
   buttonVariant = "ghost",
   formatters,
   components,
+  locale = ptBR,
   ...props
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>["variant"]
@@ -31,6 +34,7 @@ function Calendar({
 
   return (
     <DayPicker
+      locale={locale}
       showOutsideDays={showOutsideDays}
       className={cn(
         "bg-background group/calendar p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
@@ -40,8 +44,16 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       formatters={{
+        formatCaption: (date, options) => {
+          const formatted = format(date, "MMMM yyyy", { locale: options?.locale || ptBR })
+          return formatted.charAt(0).toUpperCase() + formatted.slice(1)
+        },
+        formatWeekdayName: (date, options) => {
+          const weekday = format(date, "cccccc", { locale: options?.locale || ptBR })
+          return weekday.charAt(0).toUpperCase() + weekday.slice(1)
+        },
         formatMonthDropdown: (date) =>
-          date.toLocaleString("default", { month: "short" }),
+          date.toLocaleString("pt-BR", { month: "short" }),
         ...formatters,
       }}
       classNames={{

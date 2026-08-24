@@ -10,9 +10,12 @@ import { useUserContext } from "@/context/UserContext"
 import { fetchHomeHub, HomeHubData } from "@/api/home"
 import { Loader2, Activity, AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react"
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts"
+import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
 
 export default function Home() {
     const { currentUser } = useUserContext()
+    const { chartPalette } = useThemeCustomizer()
+    const primaryChartColor = chartPalette?.[0] || "#059669"
     const today = new Date()
     const startDate = startOfMonth(today)
     const endDate = endOfMonth(today)
@@ -98,7 +101,7 @@ export default function Home() {
             <div className="flex h-[80vh] w-full items-center justify-center">
                 <div className="flex flex-col items-center gap-4">
                     <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                    <p className="text-[10px] text-muted-foreground tracking-wider uppercase font-mono">Iniciando Hub</p>
+                    <p className="text-sm font-medium text-muted-foreground">Carregando centro de inteligência...</p>
                 </div>
             </div>
         )
@@ -116,17 +119,20 @@ export default function Home() {
     ]
 
     return (
-        <div className="w-full relative font-sans text-foreground">
-            {/* Ambient Background Glow (Light Mode) */}
-            <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-slate-100 rounded-full blur-[120px] pointer-events-none" />
-
-            <div className="max-w-[1600px] mx-auto relative z-10 animate-in fade-in duration-700">
-                <div className="max-w-3xl mx-auto py-10 md:py-20 relative">
+        <div className="min-h-[85vh] flex flex-col justify-center max-w-5xl mx-auto px-4 py-8 animate-in fade-in duration-700">
+            <div className="grid grid-cols-1 gap-12 items-center">
+                <div className="space-y-10 max-w-3xl mx-auto w-full">
                     
-                    <div className="text-center mb-16 relative z-10">
-                        <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest mb-4">
-                            Pareto Intelligence / {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}
-                        </p>
+                    {/* Header: Date & Status */}
+                    <div className="flex flex-col items-center gap-2 border-b border-border pb-6">
+                        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground uppercase tracking-widest">
+                            <span>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(today)}</span>
+                            <span>•</span>
+                            <span className="flex items-center gap-1 text-emerald-600">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                Sistema Operacional
+                            </span>
+                        </div>
                     </div>
 
                     <div className="space-y-8 text-2xl md:text-3xl text-muted-foreground leading-snug font-light text-center relative z-10">
@@ -136,7 +142,8 @@ export default function Home() {
                             O faturamento diário já pode ser acompanhado em tempo real através das suas{' '}
                             <button 
                                 onClick={() => toggleLens('sales')}
-                                className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'sales' ? 'text-emerald-600 border-emerald-600' : 'text-foreground border-slate-300 hover:text-emerald-600 hover:border-emerald-600'}`}
+                                className="font-medium transition-colors border-b border-dashed pb-0.5 hover:opacity-80"
+                                style={{ color: primaryChartColor, borderColor: primaryChartColor }}
                             >
                                 métricas de receita
                             </button>.
@@ -148,7 +155,7 @@ export default function Home() {
                                 <div className="flex justify-between items-end mb-6">
                                     <div>
                                         <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest">Faturamento MTD</p>
-                                        <p className="text-3xl font-medium font-mono text-emerald-600 mt-1 tabular-nums">
+                                        <p className="text-3xl font-medium font-mono mt-1 tabular-nums" style={{ color: primaryChartColor }}>
                                             {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(salesData?.kpis?.total_revenue || 0)}
                                         </p>
                                     </div>
@@ -162,8 +169,8 @@ export default function Home() {
                                         <AreaChart data={chartData}>
                                             <defs>
                                                 <linearGradient id="colorValueLight" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="5%" stopColor="#059669" stopOpacity={0.15} />
-                                                    <stop offset="95%" stopColor="#059669" stopOpacity={0} />
+                                                    <stop offset="5%" stopColor={primaryChartColor} stopOpacity={0.25} />
+                                                    <stop offset="95%" stopColor={primaryChartColor} stopOpacity={0} />
                                                 </linearGradient>
                                             </defs>
                                             <CartesianGrid vertical={false} stroke="rgba(0,0,0,0.05)" />
@@ -171,10 +178,10 @@ export default function Home() {
                                             <YAxis hide domain={['dataMin - 1000', 'dataMax + 1000']} axisLine={false} tickLine={false} />
                                             <Tooltip 
                                                 contentStyle={{ backgroundColor: '#fff', color: '#000', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
-                                                itemStyle={{ color: '#059669', fontFamily: 'monospace' }}
+                                                itemStyle={{ color: primaryChartColor, fontFamily: 'monospace' }}
                                                 labelStyle={{ display: 'none' }}
                                             />
-                                            <Area type="monotone" dataKey="value" stroke="#059669" strokeWidth={2} fillOpacity={1} fill="url(#colorValueLight)" />
+                                            <Area type="monotone" dataKey="value" stroke={primaryChartColor} strokeWidth={2} fillOpacity={1} fill="url(#colorValueLight)" />
                                         </AreaChart>
                                     </ResponsiveContainer>
                                 </div>
@@ -208,9 +215,9 @@ export default function Home() {
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'alerts' ? 'max-h-[500px] opacity-100 mt-8 mb-12' : 'max-h-0 opacity-0 m-0'}`}>
                             <div className={`p-6 border shadow-vercel rounded-2xl text-left ${stockAlerts.length > 0 ? 'bg-rose-50/50 border-rose-100' : 'bg-slate-50 border-slate-200'}`}>
                                 <div className="space-y-3">
-                                    {stockAlerts.slice(0, 3).map((item, i) => (
+                                    {stockAlerts.slice(0, 3).map((item: any, i: number) => (
                                         <div key={i} className="flex justify-between items-center text-sm group">
-                                            <span className="font-medium text-foreground">{item.product_name}</span>
+                                            <span className="font-medium text-foreground">{item.name || item.product_name}</span>
                                             <button className="text-rose-600 border border-rose-200 px-3 py-1 rounded-md hover:bg-rose-50 transition-colors text-xs font-mono uppercase">Repor</button>
                                         </div>
                                     ))}

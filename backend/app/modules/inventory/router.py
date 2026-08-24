@@ -50,6 +50,23 @@ def list_product_profile_catalog(
     )
 
 
+@router.get("/product-profiles/{product_sku}/detail", response_model=Optional[ProductProfileCatalogItem])
+def get_product_detail(
+    request: Request,
+    product_sku: str,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna os dados completos de um produto: inventário + perfil + grupo comercial.
+    Aceita SKU numérico (material_id) ou string.
+    """
+    company_id = request.state.company["id"]
+    detail = ProductProfileService.get_product_detail(session, company_id, product_sku)
+    if not detail:
+        return None
+    return detail
+
+
 @router.get("/product-profiles/{product_sku}", response_model=Optional[ProductProfileResponse])
 def get_product_profile(
     request: Request,
@@ -70,11 +87,18 @@ def get_inventory_history(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
+    clean_sku = sku.strip()
     
     # 1. Fetch material_id for the sku
-    inv_item = session.exec(
-        select(Inventory).where(Inventory.company_id == company_id, Inventory.sku == sku)
-    ).first()
+    inv_query = select(Inventory).where(Inventory.company_id == company_id)
+    if clean_sku.isdigit():
+        inv_query = inv_query.where(
+            (func.trim(Inventory.sku) == clean_sku) | (Inventory.material_id == int(clean_sku))
+        )
+    else:
+        inv_query = inv_query.where(func.trim(Inventory.sku) == clean_sku)
+        
+    inv_item = session.exec(inv_query).first()
     
     if not inv_item:
         return []

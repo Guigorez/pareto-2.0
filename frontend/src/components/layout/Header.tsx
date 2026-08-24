@@ -17,8 +17,11 @@ import {
   LogOut, 
   Settings, 
   LifeBuoy,
+  Laptop,
+  Check
 } from "lucide-react"
 import { NotificationMenu } from "./NotificationMenu"
+import { ThemeCustomizer } from "./ThemeCustomizer"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -34,7 +37,6 @@ export function Header() {
   const { isCollapsed, toggleSidebar, setMobileOpen } = useSidebar()
   const { open: openCommandPalette } = useCommandPalette()
   const { currentUser, logout } = useUserContext()
-  const { theme, setTheme } = useTheme()
   const [isScrolled, setIsScrolled] = useState(false)
 
   useEffect(() => {
@@ -49,10 +51,10 @@ export function Header() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 h-13 min-h-[52px] w-full px-4 flex items-center justify-between border-b border-border/50 transition-all duration-200 shrink-0",
+        "sticky top-0 z-30 h-12 min-h-[48px] w-full px-4 flex items-center justify-between border-b border-border transition-all duration-200 shrink-0",
         isScrolled
-          ? "bg-white/95 dark:bg-[#111111]/95 backdrop-blur-md rounded-none shadow-xs"
-          : "bg-white dark:bg-[#111111] rounded-t-xl"
+          ? "bg-card/95 backdrop-blur-md rounded-none shadow-xs"
+          : "bg-card rounded-t-xl"
       )}
     >
       {/* Left side: Sidebar Toggle + Divider + Search Bar */}
@@ -95,40 +97,13 @@ export function Header() {
         </button>
       </div>
 
-      {/* Right side: Actions + Notifications + Theme Toggle + User */}
+      {/* Right side: Actions + Notifications + Theme Customizer + User */}
       <div className="flex items-center gap-1.5 sm:gap-2">
-        {/* Get Pro / Badge Link */}
-        <Link
-          href="/configuracoes"
-          className="hidden sm:inline-flex items-center text-xs font-semibold text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 transition-colors px-2 py-1 rounded-md hover:bg-purple-50 dark:hover:bg-purple-950/30"
-        >
-          Get Pro
-        </Link>
-
         {/* Notifications */}
         <NotificationMenu />
 
-        {/* Theme Toggle */}
-        <button
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-          title="Alternar tema claro/escuro"
-        >
-          {theme === 'dark' ? (
-            <Sun className="h-4 w-4" />
-          ) : (
-            <Moon className="h-4 w-4" />
-          )}
-        </button>
-
-        {/* Palette / Customizer icon */}
-        <button
-          onClick={openCommandPalette}
-          className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-          title="Personalizar visual"
-        >
-          <Palette className="h-4 w-4" />
-        </button>
+        {/* Advanced Theme Customizer */}
+        <ThemeCustomizer />
 
         <div className="h-4 w-px bg-border/60 mx-0.5" />
 

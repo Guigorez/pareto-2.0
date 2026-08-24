@@ -15,6 +15,8 @@ import Script from "next/script";
 import { ClerkProvider } from '@clerk/nextjs'
 import { ptBR } from "@clerk/localizations";
 
+import { ThemeCustomizerProvider } from "@/providers/ThemeCustomizerProvider";
+
 const geist = Geist({
   variable: "--font-geist",
   subsets: ["latin"],
@@ -48,6 +50,12 @@ export default function RootLayout({
     <ClerkProvider localization={ptBR}>
       <html lang="pt-BR" suppressHydrationWarning>
         <head>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+          <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Inter:wght@400;500;600;700&family=Kumbh+Sans:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Overpass+Mono:wght@400;500;600;700&family=PT+Sans:wght@400;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+          />
           {clarityProjectId && (
             <Script
               id="microsoft-clarity"
@@ -76,21 +84,24 @@ export default function RootLayout({
             <ThemeProvider
               attribute="class"
               defaultTheme="light"
-              enableSystem={false}
+              themes={["light", "dark", "sepia"]}
+              enableSystem={true}
               disableTransitionOnChange
             >
-              <SidebarProvider>
-                <UserProvider>
-                  <CommandPaletteProvider>
-                    <SandboxProvider>
-                      <MainLayoutWrapper>
-                        {children}
-                      </MainLayoutWrapper>
-                    </SandboxProvider>
-                  </CommandPaletteProvider>
-                  <Toaster />
-                </UserProvider>
-              </SidebarProvider>
+              <ThemeCustomizerProvider>
+                <SidebarProvider>
+                  <UserProvider>
+                    <CommandPaletteProvider>
+                      <SandboxProvider>
+                        <MainLayoutWrapper>
+                          {children}
+                        </MainLayoutWrapper>
+                      </SandboxProvider>
+                    </CommandPaletteProvider>
+                    <Toaster />
+                  </UserProvider>
+                </SidebarProvider>
+              </ThemeCustomizerProvider>
              </ThemeProvider>
           </QueryProvider>
         </body>

@@ -87,6 +87,15 @@ class ProductProfileCatalogItem(BaseModel):
     height_cm: Optional[float] = None
     width_cm: Optional[float] = None
     length_cm: Optional[float] = None
+    storage_cost_m2: Optional[float] = None
+    units_per_pallet: Optional[float] = None
+    supplier_name: Optional[str] = None
+    supplier_moq: Optional[float] = None
+    supplier_lead_time: Optional[int] = None
+    ncm: Optional[str] = None
+    ean: Optional[str] = None
+    qc_score: Optional[float] = None
+    qc_problems: Optional[str] = None
     notes: Optional[str] = None
     is_hidden: bool = False
     quantity: float = 0

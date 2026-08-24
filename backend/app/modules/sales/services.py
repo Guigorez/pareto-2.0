@@ -180,6 +180,7 @@ class SalesAnalyticsService:
                         margin_percent=p["margin_percent"],
                         acos=p.get("acos", 0.0),
                         tacos=p.get("tacos", 0.0),
+                        image_url=p.get("image_url"),
                     )
                 )
 

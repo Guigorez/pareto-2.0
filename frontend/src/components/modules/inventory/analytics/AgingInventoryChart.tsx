@@ -10,10 +10,10 @@ interface AgingInventoryChartProps {
 
 export function AgingInventoryChart({ data }: AgingInventoryChartProps) {
     const chartData = [
-        { name: 'Fresco (0-30d)', value: data["0-30d"], color: '#10b981' }, // Emerald
-        { name: 'Normal (31-90d)', value: data["31-90d"], color: '#3b82f6' }, // Blue
-        { name: 'Lento (91-180d)', value: data["91-180d"], color: '#f59e0b' }, // Amber
-        { name: 'Parado (180d+)', value: data["180d+"], color: '#ef4444' }, // Red
+        { name: 'Fresco (0-30d)', value: data["0-30d"], color: 'var(--chart-1, #10b981)' },
+        { name: 'Normal (31-90d)', value: data["31-90d"], color: 'var(--chart-2, #3b82f6)' },
+        { name: 'Lento (91-180d)', value: data["91-180d"], color: 'var(--chart-3, #f59e0b)' },
+        { name: 'Parado (180d+)', value: data["180d+"], color: 'var(--chart-4, #ef4444)' },
     ];
 
     return (

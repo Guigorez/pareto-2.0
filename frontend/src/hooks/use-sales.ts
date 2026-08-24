@@ -11,6 +11,45 @@ interface UseSalesParams {
     enabled?: boolean
 }
 
+export interface SyncStatus {
+    last_sync: string | null
+    next_sync: string | null
+    total_cached_sales: number
+    status: string
+}
+
+export function useSyncStatus() {
+    const { isSandbox } = useSandbox()
+
+    return useQuery<SyncStatus>({
+        queryKey: ['sales-sync-status', isSandbox],
+        staleTime: 1000 * 60 * 2, // 2 minutes
+        refetchInterval: 1000 * 60 * 2, // Auto refresh every 2 min
+        queryFn: async () => {
+            if (isSandbox) {
+                return {
+                    last_sync: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
+                    next_sync: new Date(Date.now() + 1000 * 60 * 48).toISOString(),
+                    total_cached_sales: 5420,
+                    status: "healthy"
+                }
+            }
+
+            try {
+                const response = await api.get('/sync/status')
+                return response.data
+            } catch {
+                return {
+                    last_sync: null,
+                    next_sync: null,
+                    total_cached_sales: 0,
+                    status: "offline"
+                }
+            }
+        }
+    })
+}
+
 export function useSalesDashboard(params?: UseSalesParams) {
     const { isSandbox } = useSandbox()
 

@@ -96,6 +96,7 @@ class ProductPerformance(BaseModel):
     margin_percent: float
     acos: float = 0.0
     tacos: float = 0.0
+    image_url: Optional[str] = None
 
 
 class ChannelPerformance(BaseModel):

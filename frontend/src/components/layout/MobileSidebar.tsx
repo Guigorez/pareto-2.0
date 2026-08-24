@@ -343,7 +343,7 @@ export function MobileSidebar() {
                         className={cn(
                           "group flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-all duration-200 border",
                           active
-                            ? "bg-slate-100 text-slate-900 border-slate-200/50"
+                            ? "bg-primary/12 text-primary border-primary/20 font-semibold"
                             : "text-slate-500 hover:text-slate-900 hover:bg-slate-50/50 border-transparent"
                         )}
                       >
@@ -351,7 +351,7 @@ export function MobileSidebar() {
                           <item.icon 
                             className={cn(
                               "h-[15px] w-[15px] shrink-0 transition-colors",
-                              active ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600"
+                              active ? "text-primary" : "text-slate-400 group-hover:text-slate-600"
                             )} 
                           />
                         )}

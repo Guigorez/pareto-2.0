@@ -1,70 +1,162 @@
 'use client'
 
-import { useSalesDashboard, useDifalByState } from "@/hooks/use-sales"
+import { useSalesDashboard, useDifalByState, useSyncStatus } from "@/hooks/use-sales"
 import { useAdsDashboard } from "@/hooks/use-ads"
-import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, Eye, EyeOff, ShoppingBag, Package, Target, ChevronDown } from "lucide-react"
+import { useProductProfileCatalog } from "@/hooks/use-product-profile"
+import { useUserContext } from "@/context/UserContext"
+import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, ArrowDownRight, Eye, EyeOff, ShoppingBag, Package, Target, ChevronDown, ChevronLeft, ChevronRight, Search, MoreHorizontal, FolderUp, Info } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useState, useMemo } from "react"
 import { formatCurrency, formatCurrencyWithCents, formatNumber, cn } from "@/lib/utils"
-import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Area, AreaChart } from 'recharts'
-import { subDays, startOfMonth, endOfMonth, isSameDay, format } from "date-fns"
+import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Area, AreaChart, PieChart, Pie, Cell, LineChart, Line } from 'recharts'
+import { subDays, startOfMonth, endOfMonth, startOfWeek, subMonths, startOfYear, endOfYear, subYears, isSameDay, format, formatDistanceToNow, differenceInCalendarDays } from "date-fns"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { ptBR } from "date-fns/locale"
 import { DateRange } from "react-day-picker"
 import { ProductChannelBreakdown } from "@/components/modules/sales/ProductChannelBreakdown"
 import { Fragment } from "react"
+import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuCheckboxItem,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu"
 import * as htmlToImage from "html-to-image"
 import { Download, Image as ImageIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
+const DATE_PRESETS = [
+    { label: 'Hoje', key: 'hoje' },
+    { label: 'Ontem', key: 'ontem' },
+    { label: 'Esta Semana', key: 'semana' },
+    { label: 'Últimos 7 dias', key: '7dias' },
+    { label: 'Últimos 28 dias', key: '28dias' },
+    { label: 'Últimos 30 dias', key: '30dias' },
+    { label: 'Este Mês', key: 'mes' },
+    { label: 'Mês Passado', key: 'mes_passado' },
+    { label: 'Este Ano', key: 'ano' },
+] as const
+
+type DatePresetKey = typeof DATE_PRESETS[number]['key'] | 'data'
+
+function GrowthBadge({ growth, comparisonLabel }: { growth: { isPositive: boolean, formatted: string, isZero: boolean }, comparisonLabel: string }) {
+    if (growth.isZero) {
+        return (
+            <span 
+                className="inline-flex items-center text-[10px] font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-md border border-border"
+                title={`Comparado ao período anterior (${comparisonLabel})`}
+            >
+                0.0%
+            </span>
+        )
+    }
+
+    if (growth.isPositive) {
+        return (
+            <span 
+                className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40"
+                title={`Crescimento de ${growth.formatted} ${comparisonLabel}`}
+            >
+                <ArrowUpRight className="w-3 h-3" />
+                {growth.formatted}
+            </span>
+        )
+    }
+
+    return (
+        <span 
+            className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded-md border border-rose-200/60 dark:border-rose-800/40"
+            title={`Queda de ${growth.formatted} ${comparisonLabel}`}
+        >
+            <ArrowDownRight className="w-3 h-3" />
+            {growth.formatted}
+        </span>
+    )
+}
+
 export default function SalesPage() {
-    const [dateFilter, setDateFilter] = useState<'hoje' | 'ontem' | 'mes' | '30dias' | 'ano' | 'data'>('hoje')
+    const { currentUser } = useUserContext()
+    const { chartPalette } = useThemeCustomizer()
+    const firstName = currentUser?.nickname || currentUser?.name?.split(' ')[0] || 'Guilherme'
+    const [dateFilter, setDateFilter] = useState<DatePresetKey>('hoje')
     const [customRange, setCustomRange] = useState<DateRange | undefined>(undefined)
+    const [calendarOpen, setCalendarOpen] = useState(false)
+    const [productSearch, setProductSearch] = useState("")
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
     const [viewLocation, setViewLocation] = useState<'cidades' | 'estados'>('cidades')
-    const [viewChannel, setViewChannel] = useState<'faturamento' | 'pedidos' | 'margem'>('faturamento')
+    const [viewChannel, setViewChannel] = useState<'faturamento' | 'pedidos'>('faturamento')
     const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>({ key: 'total_revenue', direction: 'desc' })
-    const [showMiddleSection, setShowMiddleSection] = useState(true)
+    const [visibleCharts, setVisibleCharts] = useState({
+        trend: true,
+        channels: true,
+        location: true,
+    })
 
     // Determine the date range based on the local filter
     const { startDate, endDate } = useMemo(() => {
         const todayDate = new Date()
         if (dateFilter === 'hoje') {
-            const start = new Date(todayDate.setHours(0,0,0,0))
-            const end = new Date(todayDate.setHours(23,59,59,999))
+            const start = new Date(todayDate)
+            start.setHours(0,0,0,0)
+            const end = new Date(todayDate)
+            end.setHours(23,59,59,999)
             return { startDate: start, endDate: end }
         }
         if (dateFilter === 'ontem') {
             const yesterday = subDays(new Date(), 1)
-            const start = new Date(yesterday.setHours(0,0,0,0))
-            const end = new Date(yesterday.setHours(23,59,59,999))
+            const start = new Date(yesterday)
+            start.setHours(0,0,0,0)
+            const end = new Date(yesterday)
+            end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
+        if (dateFilter === 'semana') {
+            const start = startOfWeek(new Date(), { weekStartsOn: 0 })
+            start.setHours(0,0,0,0)
+            const end = new Date(todayDate)
+            end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
+        if (dateFilter === '7dias') {
+            const start = subDays(new Date(), 7)
+            start.setHours(0,0,0,0)
+            const end = new Date(todayDate)
+            end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
+        if (dateFilter === '28dias') {
+            const start = subDays(new Date(), 28)
+            start.setHours(0,0,0,0)
+            const end = new Date(todayDate)
+            end.setHours(23,59,59,999)
             return { startDate: start, endDate: end }
         }
         if (dateFilter === 'mes') {
-            return { 
-                startDate: startOfMonth(new Date()), 
-                endDate: endOfMonth(new Date()) 
-            }
-        }
-        if (dateFilter === '30dias') {
-            const start = subDays(new Date(), 30)
+            const start = startOfMonth(new Date())
             start.setHours(0,0,0,0)
-            const end = new Date()
+            const end = endOfMonth(new Date())
+            end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
+        if (dateFilter === 'mes_passado') {
+            const prevMonth = subMonths(new Date(), 1)
+            const start = startOfMonth(prevMonth)
+            start.setHours(0,0,0,0)
+            const end = endOfMonth(prevMonth)
             end.setHours(23,59,59,999)
             return { startDate: start, endDate: end }
         }
         if (dateFilter === 'ano') {
-            const start = subDays(new Date(), 365)
+            const start = startOfYear(new Date())
             start.setHours(0,0,0,0)
-            const end = new Date()
+            const end = new Date(todayDate)
             end.setHours(23,59,59,999)
             return { startDate: start, endDate: end }
         }
@@ -77,8 +169,10 @@ export default function SalesPage() {
             return { startDate: start, endDate: end }
         }
         // Fallback to today
-        const start = new Date(todayDate.setHours(0,0,0,0))
-        const end = new Date(todayDate.setHours(23,59,59,999))
+        const start = new Date(todayDate)
+        start.setHours(0,0,0,0)
+        const end = new Date(todayDate)
+        end.setHours(23,59,59,999)
         return { startDate: start, endDate: end }
     }, [dateFilter, customRange])
 
@@ -90,11 +184,12 @@ export default function SalesPage() {
     }
 
     const currentFilterLabel = useMemo(() => {
-        if (dateFilter === 'hoje') return 'HOJE'
-        if (dateFilter === 'ontem') return 'ONTEM'
-        if (dateFilter === 'mes') return 'ESTE MÊS'
-        if (dateFilter === '30dias') return 'ÚLTIMOS 30 DIAS'
-        if (dateFilter === 'ano') return 'ÚLTIMO ANO'
+        const filterStr = String(dateFilter);
+        if (filterStr === 'hoje') return 'HOJE'
+        if (filterStr === 'ontem') return 'ONTEM'
+        if (filterStr === 'mes') return 'ESTE MÊS'
+        if (filterStr === '30dias') return 'ÚLTIMOS 30 DIAS'
+        if (filterStr === 'ano') return 'ÚLTIMO ANO'
         if (customRange?.from) {
             const formatDay = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })
             if (customRange.to && !isSameDay(customRange.from, customRange.to)) {
@@ -105,24 +200,181 @@ export default function SalesPage() {
         return 'PERSONALIZADO'
     }, [dateFilter, customRange])
 
-    const customRangeLabel = useMemo(() => {
-        if (dateFilter === 'data' && customRange?.from) {
-            const formatDay = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-            if (customRange.to && !isSameDay(customRange.from, customRange.to)) {
-                return `${formatDay(customRange.from)} - ${formatDay(customRange.to)}`
-            }
-            return formatDay(customRange.from)
+    const formattedDateRange = useMemo(() => {
+        if (!startDate || !endDate) return "Personalizar"
+        const formatPart = (d: Date) => {
+            const str = format(d, "dd MMM yyyy", { locale: ptBR })
+            return str.replace('.', '').replace(/\b[a-z]/g, (c) => c.toUpperCase())
         }
-        return "Data"
-    }, [dateFilter, customRange])
+        if (isSameDay(startDate, endDate)) {
+            return formatPart(startDate)
+        }
+        return `${formatPart(startDate)} - ${formatPart(endDate)}`
+    }, [startDate, endDate])
+
+    const { prevStartDate, prevEndDate, comparisonLabel } = useMemo(() => {
+        const todayDate = new Date()
+        
+        if (dateFilter === 'hoje') {
+            const yesterday = subDays(todayDate, 1)
+            const start = new Date(yesterday)
+            start.setHours(0, 0, 0, 0)
+            const end = new Date(yesterday)
+            end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. ontem' }
+        }
+        
+        if (dateFilter === 'ontem') {
+            const dayBefore = subDays(todayDate, 2)
+            const start = new Date(dayBefore)
+            start.setHours(0, 0, 0, 0)
+            const end = new Date(dayBefore)
+            end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. dia anterior' }
+        }
+        
+        if (dateFilter === 'semana') {
+            const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 0 })
+            const prevWeekStart = subDays(currentWeekStart, 7)
+            const start = new Date(prevWeekStart)
+            start.setHours(0, 0, 0, 0)
+            const end = subDays(todayDate, 7)
+            end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. semana anterior' }
+        }
+        
+        if (dateFilter === '7dias') {
+            const start = subDays(todayDate, 14)
+            start.setHours(0, 0, 0, 0)
+            const end = subDays(todayDate, 7)
+            end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 7 dias anteriores' }
+        }
+        
+        if (dateFilter === '28dias') {
+            const start = subDays(todayDate, 56)
+            start.setHours(0, 0, 0, 0)
+            const end = subDays(todayDate, 28)
+            end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 28 dias anteriores' }
+        }
+        
+        if (dateFilter === '30dias') {
+            const start = subDays(todayDate, 60)
+            start.setHours(0, 0, 0, 0)
+            const end = subDays(todayDate, 30)
+            end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 30 dias anteriores' }
+        }
+        
+        if (dateFilter === 'mes') {
+            const prevMonthDate = subMonths(todayDate, 1)
+            const start = startOfMonth(prevMonthDate)
+            start.setHours(0, 0, 0, 0)
+            const end = endOfMonth(prevMonthDate)
+            end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. mês anterior' }
+        }
+        
+        if (dateFilter === 'mes_passado') {
+            const twoMonthsAgo = subMonths(todayDate, 2)
+            const start = startOfMonth(twoMonthsAgo)
+            start.setHours(0, 0, 0, 0)
+            const end = endOfMonth(twoMonthsAgo)
+            end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. mês retrasado' }
+        }
+        
+        if (dateFilter === 'ano') {
+            const lastYear = subYears(todayDate, 1)
+            const start = startOfYear(lastYear)
+            start.setHours(0, 0, 0, 0)
+            const end = endOfYear(lastYear)
+            end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. ano anterior' }
+        }
+        
+        if (startDate && endDate) {
+            const diffDays = Math.max(1, differenceInCalendarDays(endDate, startDate) + 1)
+            const end = subDays(startDate, 1)
+            end.setHours(23, 59, 59, 999)
+            const start = subDays(end, diffDays - 1)
+            start.setHours(0, 0, 0, 0)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. período anterior' }
+        }
+        
+        const yesterday = subDays(todayDate, 1)
+        const start = new Date(yesterday)
+        start.setHours(0, 0, 0, 0)
+        const end = new Date(yesterday)
+        end.setHours(23, 59, 59, 999)
+        return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. período anterior' }
+    }, [dateFilter, startDate, endDate])
+
+    const currentMonthRange = useMemo(() => {
+        const todayDate = new Date()
+        const start = startOfMonth(todayDate)
+        start.setHours(0, 0, 0, 0)
+        const end = new Date(todayDate)
+        end.setHours(23, 59, 59, 999)
+        return { startDate: start, endDate: end }
+    }, [])
 
     const { data, isLoading, error } = useSalesDashboard({ startDate, endDate })
+    const { data: prevData } = useSalesDashboard({ startDate: prevStartDate, endDate: prevEndDate })
+    const { data: monthData } = useSalesDashboard(dateFilter === 'mes' ? undefined : currentMonthRange)
+    const { data: syncData } = useSyncStatus()
     const { data: adsDashboard } = useAdsDashboard({
         start_date: toLocalDateString(startDate),
         end_date: toLocalDateString(endDate),
     })
     const { data: difalData } = useDifalByState(startDate, endDate)
     const totalDifal = difalData?.reduce((acc, curr) => acc + curr.total_difal, 0) || 0
+
+    const lastSyncInfo = useMemo(() => {
+        if (!syncData?.last_sync) {
+            return {
+                text: "Atualizado recentemente",
+                tooltip: "Sincronização com SQL Server ativa"
+            }
+        }
+        try {
+            const d = new Date(syncData.last_sync)
+            if (isNaN(d.getTime())) {
+                return {
+                    text: "Atualizado recentemente",
+                    tooltip: "Sincronização com SQL Server ativa"
+                }
+            }
+
+            const timeAgo = formatDistanceToNow(d, { addSuffix: true, locale: ptBR })
+            const exactDate = format(d, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
+
+            return {
+                text: `Atualizado ${timeAgo}`,
+                tooltip: `Última sincronização com SQL Server: ${exactDate}`
+            }
+        } catch {
+            return {
+                text: "Atualizado recentemente",
+                tooltip: "Sincronização com SQL Server ativa"
+            }
+        }
+    }, [syncData?.last_sync])
+
+    const { data: catalogItems } = useProductProfileCatalog('', true)
+    const imageMap = useMemo(() => {
+        const skuMap = new Map<string, string>()
+        const nameMap = new Map<string, string>()
+        catalogItems?.forEach(item => {
+            if (item.image_url) {
+                if (item.product_sku) skuMap.set(item.product_sku.trim(), item.image_url)
+                if (item.erp_name) nameMap.set(item.erp_name.trim().toLowerCase(), item.image_url)
+                if (item.display_name) nameMap.set(item.display_name.trim().toLowerCase(), item.image_url)
+            }
+        })
+        return { skuMap, nameMap }
+    }, [catalogItems])
 
     const handleExportImage = async () => {
         const element = document.getElementById('dashboard-content')
@@ -208,29 +460,316 @@ export default function SalesPage() {
         window.URL.revokeObjectURL(url)
     }
 
+    const BRAZIL_STATES_MAP: Record<string, string> = {
+        'AC': 'Acre',
+        'AL': 'Alagoas',
+        'AP': 'Amapá',
+        'AM': 'Amazonas',
+        'BA': 'Bahia',
+        'CE': 'Ceará',
+        'DF': 'Distrito Federal',
+        'ES': 'Espírito Santo',
+        'GO': 'Goiás',
+        'MA': 'Maranhão',
+        'MT': 'Mato Grosso',
+        'MS': 'Mato Grosso do Sul',
+        'MG': 'Minas Gerais',
+        'PA': 'Pará',
+        'PB': 'Paraíba',
+        'PR': 'Paraná',
+        'PE': 'Pernambuco',
+        'PI': 'Piauí',
+        'RJ': 'Rio de Janeiro',
+        'RN': 'Rio Grande do Norte',
+        'RS': 'Rio Grande do Sul',
+        'RO': 'Rondônia',
+        'RR': 'Roraima',
+        'SC': 'Santa Catarina',
+        'SP': 'São Paulo',
+        'SE': 'Sergipe',
+        'TO': 'Tocantins',
+    }
+
     const state_performance = useMemo(() => {
         if (!data?.city_performance) return []
-        const states: Record<string, number> = {}
+        const states: Record<string, { revenue: number, orders_count: number }> = {}
         data.city_performance.forEach((c: any) => {
             const parts = (c.city_name || '').split(',')
-            const st = parts.length > 1 ? parts[parts.length - 1].trim() : 'OUTROS'
-            states[st] = (states[st] || 0) + c.revenue
+            const rawSt = parts.length > 1 ? parts[parts.length - 1].trim().toUpperCase() : 'OUTROS'
+            const fullName = BRAZIL_STATES_MAP[rawSt] || rawSt
+            if (!states[fullName]) states[fullName] = { revenue: 0, orders_count: 0 }
+            states[fullName].revenue += (c.revenue || 0)
+            states[fullName].orders_count += (c.orders_count || 0)
         })
         return Object.entries(states)
-            .map(([state_name, revenue]) => ({ state_name, revenue }))
+            .map(([state_name, s]) => ({ state_name, revenue: s.revenue, orders_count: s.orders_count }))
             .sort((a, b) => b.revenue - a.revenue)
     }, [data?.city_performance])
+
+    const locationList = useMemo(() => {
+        if (viewLocation === 'cidades') {
+            return (data?.city_performance || []).map((c: any) => ({
+                name: c.city_name,
+                revenue: c.revenue,
+                orders_count: c.orders_count,
+            }))
+        }
+        return state_performance.map((s: any) => ({
+            name: s.state_name,
+            revenue: s.revenue,
+            orders_count: s.orders_count,
+        }))
+    }, [viewLocation, data?.city_performance, state_performance])
 
     const sortedChannels = useMemo(() => {
         if (!data?.channel_performance) return []
         if (viewChannel === 'pedidos') {
             return [...data.channel_performance].sort((a: any, b: any) => b.volume - a.volume)
         }
-        if (viewChannel === 'margem') {
-            return [...data.channel_performance].sort((a: any, b: any) => (b.margin_percent || 0) - (a.margin_percent || 0))
-        }
         return [...data.channel_performance].sort((a: any, b: any) => b.revenue - a.revenue)
     }, [data?.channel_performance, viewChannel])
+
+    const kpis = data?.kpis;
+    const top_products = data?.top_products;
+    const channel_performance = data?.channel_performance;
+    const kpi_series = data?.kpi_series;
+    const city_performance = data?.city_performance;
+
+    const filteredAndSortedProducts = useMemo(() => {
+        let list = [...(top_products || [])]
+        if (productSearch.trim()) {
+            const query = productSearch.toLowerCase().trim()
+            list = list.filter((p: any) => 
+                p.product_name?.toLowerCase().includes(query) ||
+                p.product_sku?.toLowerCase().includes(query)
+            )
+        }
+        
+        return list.sort((a: any, b: any) => {
+            if (!sortConfig) return (b.total_revenue || 0) - (a.total_revenue || 0);
+            
+            let aValue = a[sortConfig.key];
+            let bValue = b[sortConfig.key];
+            
+            if (sortConfig.key === 'items') {
+                aValue = a.items_sold || a.orders_count || 0;
+                bValue = b.items_sold || b.orders_count || 0;
+            }
+            
+            if (typeof aValue === 'string') {
+                return sortConfig.direction === 'asc' 
+                    ? aValue.localeCompare(bValue || '')
+                    : (bValue || '').localeCompare(aValue)
+            }
+
+            if ((aValue ?? 0) < (bValue ?? 0)) return sortConfig.direction === 'asc' ? -1 : 1;
+            if ((aValue ?? 0) > (bValue ?? 0)) return sortConfig.direction === 'asc' ? 1 : -1;
+            return 0;
+        })
+    }, [top_products, productSearch, sortConfig])
+
+    const [currentPage, setCurrentPage] = useState(1)
+    const [pageSize, setPageSize] = useState(10)
+
+    const totalPages = Math.max(1, Math.ceil(filteredAndSortedProducts.length / pageSize))
+    const startIndex = (currentPage - 1) * pageSize
+    const endIndex = Math.min(startIndex + pageSize, filteredAndSortedProducts.length)
+    const paginatedProducts = useMemo(() => {
+        return filteredAndSortedProducts.slice(startIndex, endIndex)
+    }, [filteredAndSortedProducts, startIndex, endIndex])
+    
+    const handleSort = (key: string) => {
+        let direction: 'asc' | 'desc' = 'asc';
+        if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+            direction = 'desc';
+        }
+        setSortConfig({ key, direction });
+        setCurrentPage(1);
+    };
+
+    const getSortIcon = (key: string) => {
+        if (!sortConfig || sortConfig.key !== key) {
+            return <ArrowUpDown className="ml-1 h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />;
+        }
+        return sortConfig.direction === 'asc' ? 
+            <ArrowUp className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" /> : 
+            <ArrowDown className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" />;
+    };
+
+    const chartSeries = useMemo(() => {
+        const revPoints = kpi_series?.total_revenue || []
+        const ordPoints = kpi_series?.total_orders || []
+
+        const dateMap = new Map<string, { date: string, revenue: number, orders: number, formattedDate: string }>()
+
+        revPoints.forEach((p: any) => {
+            const d = new Date(p.date)
+            const formattedDate = isNaN(d.getTime()) 
+                ? p.date 
+                : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+            dateMap.set(p.date, {
+                date: p.date,
+                formattedDate,
+                revenue: Number(p.value) || 0,
+                orders: 0
+            })
+        })
+
+        ordPoints.forEach((p: any) => {
+            const existing = dateMap.get(p.date)
+            if (existing) {
+                existing.orders = Number(p.value) || 0
+            } else {
+                const d = new Date(p.date)
+                const formattedDate = isNaN(d.getTime()) 
+                    ? p.date 
+                    : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+                dateMap.set(p.date, {
+                    date: p.date,
+                    formattedDate,
+                    revenue: 0,
+                    orders: Number(p.value) || 0
+                })
+            }
+        })
+
+        return Array.from(dateMap.values())
+    }, [kpi_series])
+
+    const daysInPeriod = useMemo(() => {
+        if (!startDate || !endDate) return 1
+        const diffTime = Math.abs(endDate.getTime() - startDate.getTime())
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+        return Math.max(1, diffDays)
+    }, [startDate, endDate])
+
+    const avgOrdersPerDay = useMemo(() => {
+        const todayDate = new Date()
+        
+        // Se estiver filtrando "Mês Passado", calcula a média diária do mês passado completo
+        if (dateFilter === 'mes_passado') {
+            const prevMonthDate = subMonths(todayDate, 1)
+            const totalDaysInPrevMonth = endOfMonth(prevMonthDate).getDate()
+            const ord = kpis?.total_orders || kpis?.total_items || 0
+            return Math.round(ord / totalDaysInPrevMonth)
+        }
+
+        // Para os demais períodos (Hoje, Ontem, 7 dias, Este Mês, etc.), calcula a média diária do mês atual
+        const daysElapsed = Math.max(1, todayDate.getDate())
+        const monthOrders = (dateFilter === 'mes' ? kpis?.total_orders : monthData?.kpis?.total_orders) || (dateFilter === 'mes' ? kpis?.total_items : monthData?.kpis?.total_items) || 0
+        return Math.round(monthOrders / daysElapsed)
+    }, [dateFilter, kpis?.total_orders, kpis?.total_items, monthData?.kpis?.total_orders, monthData?.kpis?.total_items])
+
+    const netProfitCalc = useMemo(() => {
+        const rev = kpis?.total_revenue || 0
+        const margin = kpis?.gross_margin_percent || 0
+        return rev * (margin / 100)
+    }, [kpis?.total_revenue, kpis?.gross_margin_percent])
+
+    const monthRevenue = useMemo(() => {
+        if (dateFilter === 'mes' || dateFilter === 'mes_passado') {
+            return kpis?.total_revenue || 0
+        }
+        return monthData?.kpis?.total_revenue || 0
+    }, [dateFilter, kpis?.total_revenue, monthData?.kpis?.total_revenue])
+
+    const CustomLineTooltip = ({ active, payload, label }: any) => {
+        if (active && payload && payload.length) {
+            const rev = payload.find((p: any) => p.dataKey === 'revenue')?.value ?? 0
+            const ord = payload.find((p: any) => p.dataKey === 'orders')?.value ?? 0
+            const primaryColor = chartPalette?.[0] || "var(--chart-1)"
+
+            return (
+                <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-md text-xs min-w-[180px]">
+                    <p className="text-muted-foreground text-[11px] font-mono mb-1">{label}</p>
+                    <p className="font-bold text-sm" style={{ color: primaryColor }}>
+                        Faturamento: {formatCurrency(rev)}
+                    </p>
+                    <p className="text-muted-foreground mt-0.5 font-medium">
+                        Pedidos: {ord} un.
+                    </p>
+                </div>
+            )
+        }
+        return null
+    }
+
+    const prevKpis = prevData?.kpis
+
+    // Helper to calculate percentage growth / variation
+    const calcGrowth = (current: number, previous: number) => {
+        if (!previous || previous <= 0) {
+            if (current > 0) return { percent: 100, isPositive: true, formatted: '+100%', isZero: false }
+            return { percent: 0, isPositive: true, formatted: '0.0%', isZero: true }
+        }
+        const diff = ((current - previous) / previous) * 100
+        const isPositive = diff >= 0
+        const formatted = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`
+        return { percent: diff, isPositive, formatted, isZero: Math.abs(diff) < 0.05 }
+    }
+
+    // 1. Faturamento Total
+    const revenueGrowth = useMemo(() => {
+        return calcGrowth(kpis?.total_revenue || 0, prevKpis?.total_revenue || 0)
+    }, [kpis?.total_revenue, prevKpis?.total_revenue])
+
+    // 2. Pedidos Consolidados
+    const currentOrders = kpis?.total_orders || kpis?.total_items || 0
+    const prevOrders = prevKpis?.total_orders || prevKpis?.total_items || 0
+    const ordersGrowth = useMemo(() => {
+        return calcGrowth(currentOrders, prevOrders)
+    }, [currentOrders, prevOrders])
+
+    // 3. Ticket Médio
+    const avgTicket = kpis?.average_ticket || (currentOrders > 0 ? (kpis?.total_revenue || 0) / currentOrders : 0)
+    const prevAvgTicket = prevKpis?.average_ticket || (prevOrders > 0 ? (prevKpis?.total_revenue || 0) / prevOrders : 0)
+    const ticketGrowth = useMemo(() => {
+        return calcGrowth(avgTicket, prevAvgTicket)
+    }, [avgTicket, prevAvgTicket])
+
+    // 4. Margem Líquida
+    const currentMargin = kpis?.gross_margin_percent || 0
+    const prevMargin = prevKpis?.gross_margin_percent || 0
+    const marginGrowth = useMemo(() => {
+        const diffPoints = currentMargin - prevMargin
+        const isPositive = diffPoints >= 0
+        const formatted = `${diffPoints >= 0 ? '+' : ''}${diffPoints.toFixed(1)}%`
+        return { percent: diffPoints, isPositive, formatted, isZero: Math.abs(diffPoints) < 0.05 }
+    }, [currentMargin, prevMargin])
+
+    const channelPipelineData = useMemo(() => {
+        if (!data?.channel_performance || data.channel_performance.length === 0) return []
+        const totalRevenue = data.channel_performance.reduce((acc: number, c: any) => acc + (c.revenue || 0), 0) || 1
+        
+        // Sort descending by revenue
+        const sorted = [...data.channel_performance].sort((a: any, b: any) => (b.revenue || 0) - (a.revenue || 0))
+        const palette = chartPalette && chartPalette.length > 0 ? chartPalette : ['#d4d4d8', '#a1a1aa', '#71717a', '#52525b', '#3f3f46', '#18181b']
+
+        return sorted.map((c: any, index: number) => {
+            const rawName = c.channel_name || 'Outros'
+            const cleanName = rawName
+                .toLowerCase()
+                .split(' ')
+                .map((w: string) => w.charAt(0).toUpperCase() + w.slice(1))
+                .join(' ')
+
+            const rev = c.revenue || 0
+            const orders = c.volume || 0
+            const share = Math.max(0, (rev / totalRevenue) * 100)
+            const color = palette[index % palette.length]
+
+            return {
+                name: cleanName,
+                rawName,
+                revenue: rev,
+                orders,
+                share,
+                color
+            }
+        }).filter((item: any) => item.revenue > 0 || item.orders > 0)
+    }, [data?.channel_performance, chartPalette])
+
+    const today = new Date().toLocaleDateString('pt-BR')
 
     if (isLoading) {
         return (
@@ -254,73 +793,6 @@ export default function SalesPage() {
         )
     }
 
-    const { kpis, top_products, channel_performance, kpi_series, city_performance } = data;
-    const topByRevenue = [...(top_products || [])].sort((a: any, b: any) => {
-        if (!sortConfig) return b.total_revenue - a.total_revenue;
-        
-        let aValue = a[sortConfig.key];
-        let bValue = b[sortConfig.key];
-        
-        if (sortConfig.key === 'items') {
-            aValue = a.items_sold || a.orders_count;
-            bValue = b.items_sold || b.orders_count;
-        }
-        
-        if (aValue < bValue) {
-            return sortConfig.direction === 'asc' ? -1 : 1;
-        }
-        if (aValue > bValue) {
-            return sortConfig.direction === 'asc' ? 1 : -1;
-        }
-        return 0;
-    })
-    
-    const handleSort = (key: string) => {
-        let direction: 'asc' | 'desc' = 'asc';
-        if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
-            direction = 'desc';
-        }
-        setSortConfig({ key, direction });
-    };
-
-    const getSortIcon = (key: string) => {
-        if (!sortConfig || sortConfig.key !== key) {
-            return <ArrowUpDown className="ml-1 h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />;
-        }
-        return sortConfig.direction === 'asc' ? 
-            <ArrowUp className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" /> : 
-            <ArrowDown className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" />;
-    };
-
-    const revenueSeries = (kpi_series?.total_revenue || []).map((point: any) => {
-        const d = new Date(point.date)
-        return {
-            ...point,
-            formattedDate: isNaN(d.getTime()) 
-                ? point.date 
-                : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-        }
-    })
-
-    const CustomTooltip = ({ active, payload, label }: any) => {
-        if (active && payload && payload.length) {
-            return (
-                <div className="bg-background shadow-border border-none rounded-lg p-3 shadow-vercel">
-                    <p className="text-muted-foreground text-[10px] font-mono mb-1">{label}</p>
-                    <p className="text-foreground font-mono text-sm font-bold tabular-nums">
-                        {formatCurrencyWithCents(payload[0].value)}
-                    </p>
-                </div>
-            )
-        }
-        return null
-    }
-
-    const today = new Date().toLocaleDateString('pt-BR')
-    
-    // Fallback calculation for Ticket se não vier da API direto (ex: dados mockados)
-    const avgTicket = kpis?.average_ticket || (kpis?.total_orders > 0 ? kpis.total_revenue / kpis.total_orders : 0)
-
     return (
         <div className="relative overflow-hidden transition-colors">
             {/* Efeito de luz ambiente espelhado do Sandbox */}
@@ -328,362 +800,719 @@ export default function SalesPage() {
             
             <div id="dashboard-content" className="relative z-10 text-foreground animate-in fade-in duration-700 bg-transparent rounded-xl min-w-0 w-full mx-auto">
             
-                {/* 1. Date Filter Bar at the top of the wrapper with generous bottom margin */}
-                <div className="flex items-center justify-between gap-2 flex-wrap mb-12">
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className={cn(dateFilter === 'hoje' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
-                            onClick={() => setDateFilter('hoje')}
-                        >Hoje</Button>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className={cn(dateFilter === 'mes' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
-                            onClick={() => setDateFilter('mes')}
-                        >Esse Mês</Button>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className={cn(dateFilter === '30dias' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
-                            onClick={() => setDateFilter('30dias')}
-                        >Últimos 30 dias</Button>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className={cn(dateFilter === 'ano' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
-                            onClick={() => setDateFilter('ano')}
-                        >Último Ano</Button>
+                {/* 1. Date Filter Bar & Title */}
+                <div className="flex items-center justify-between gap-4 flex-wrap mb-6">
+                    <div>
+                        <h1 className="text-xl font-bold tracking-tight text-foreground">
+                            E-Commerce Dashboard
+                        </h1>
+                    </div>
 
-                        <Popover>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                             <PopoverTrigger asChild>
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    className={cn(dateFilter === 'data' && "!bg-neutral-900 !text-white dark:!bg-white dark:!text-black font-semibold shadow-sm")}
-                                    onClick={() => setDateFilter('data')}
+                                    className="h-8 gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg"
                                 >
-                                    <CalendarIcon className="w-4 h-4 mr-2" />
-                                    Personalizar
+                                    <CalendarIcon className="w-3.5 h-3.5 text-foreground/80" />
+                                    {formattedDateRange}
                                 </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-4 bg-background border border-border rounded-2xl shadow-xl" align="start">
-                                <Calendar
-                                    mode="range"
-                                    numberOfMonths={2}
-                                    selected={customRange}
-                                    onSelect={(range) => {
-                                        if (range?.from && range?.to) {
-                                            const fromDate = new Date(range.from)
-                                            fromDate.setHours(0,0,0,0)
-                                            const toDate = new Date(range.to)
-                                            toDate.setHours(23,59,59,999)
-                                            setCustomRange({ from: fromDate, to: toDate })
-                                            setDateFilter('data')
-                                        } else if (range?.from) {
-                                            const fromDate = new Date(range.from)
-                                            fromDate.setHours(0,0,0,0)
-                                            setCustomRange({ from: fromDate, to: undefined })
-                                        } else {
-                                            setCustomRange(undefined)
-                                        }
-                                    }}
-                                />
+                            <PopoverContent className="w-auto p-0 bg-card border border-border rounded-xl shadow-xl overflow-hidden" align="end">
+                                <div className="flex flex-col sm:flex-row">
+                                    {/* Left sidebar: Preset Options */}
+                                    <div className="w-full sm:w-[155px] p-2 border-b sm:border-b-0 sm:border-r border-border bg-muted/30 flex flex-col gap-0.5 shrink-0">
+                                        {DATE_PRESETS.map((preset) => {
+                                            const isSelected = dateFilter === preset.key
+                                            return (
+                                                <button
+                                                    key={preset.key}
+                                                    onClick={() => {
+                                                        setDateFilter(preset.key)
+                                                        setCustomRange(undefined)
+                                                        setCalendarOpen(false)
+                                                    }}
+                                                    className={cn(
+                                                        "w-full text-left px-3 py-1.5 text-xs rounded-md transition-all cursor-pointer select-none",
+                                                        isSelected
+                                                            ? "bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-border font-semibold"
+                                                            : "text-muted-foreground hover:text-foreground font-medium"
+                                                    )}
+                                                >
+                                                    {preset.label}
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+
+                                    {/* Right: Interactive 2-month Calendar */}
+                                    <div className="p-2.5 bg-card">
+                                        <Calendar
+                                            mode="range"
+                                            numberOfMonths={2}
+                                            selected={customRange || { from: startDate, to: endDate }}
+                                            onSelect={(range) => {
+                                                if (range?.from && range?.to) {
+                                                    const fromDate = new Date(range.from)
+                                                    fromDate.setHours(0,0,0,0)
+                                                    const toDate = new Date(range.to)
+                                                    toDate.setHours(23,59,59,999)
+                                                    setCustomRange({ from: fromDate, to: toDate })
+                                                    setDateFilter('data')
+                                                } else if (range?.from) {
+                                                    const fromDate = new Date(range.from)
+                                                    fromDate.setHours(0,0,0,0)
+                                                    setCustomRange({ from: fromDate, to: undefined })
+                                                } else {
+                                                    setCustomRange(undefined)
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                </div>
                             </PopoverContent>
                         </Popover>
-                    </div>
 
-                    <button 
-                        onClick={() => setShowMiddleSection(!showMiddleSection)}
-                        className="flex items-center gap-1.5 text-[10px] uppercase font-mono text-muted-foreground hover:text-foreground dark:hover:text-white transition-colors py-1.5 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800"
-                    >
-                        {showMiddleSection ? (
-                            <><EyeOff className="w-3.5 h-3.5" /> Ocultar Gráficos</>
-                        ) : (
-                            <><Eye className="w-3.5 h-3.5" /> Mostrar Gráficos</>
-                        )}
-                    </button>
-                </div>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button 
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 gap-1.5 px-3 text-xs font-medium text-muted-foreground hover:text-foreground bg-card border border-border"
+                                >
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                    Ocultar Gráficos
+                                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56 p-1.5 bg-card border border-border rounded-xl shadow-xl">
+                                <div className="px-2 py-1.5 text-xs font-semibold text-foreground">
+                                    Exibição de Gráficos
+                                </div>
+                                <DropdownMenuSeparator className="my-1" />
+                                <DropdownMenuCheckboxItem
+                                    checked={visibleCharts.trend}
+                                    onCheckedChange={(checked) => setVisibleCharts(prev => ({ ...prev, trend: !!checked }))}
+                                    className="text-xs font-medium cursor-pointer"
+                                >
+                                    Desempenho de Vendas
+                                </DropdownMenuCheckboxItem>
+                                <DropdownMenuCheckboxItem
+                                    checked={visibleCharts.channels}
+                                    onCheckedChange={(checked) => setVisibleCharts(prev => ({ ...prev, channels: !!checked }))}
+                                    className="text-xs font-medium cursor-pointer"
+                                >
+                                    Canais
+                                </DropdownMenuCheckboxItem>
+                                <DropdownMenuCheckboxItem
+                                    checked={visibleCharts.location}
+                                    onCheckedChange={(checked) => setVisibleCharts(prev => ({ ...prev, location: !!checked }))}
+                                    className="text-xs font-medium cursor-pointer"
+                                >
+                                    Localização
+                                </DropdownMenuCheckboxItem>
+                                <DropdownMenuSeparator className="my-1" />
+                                <div className="flex items-center justify-between px-1 pt-1 pb-0.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisibleCharts({ trend: true, channels: true, location: true })}
+                                        className="text-[11px] text-muted-foreground hover:text-foreground font-medium px-2 py-1 rounded hover:bg-muted transition-colors cursor-pointer"
+                                    >
+                                        Mostrar todos
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisibleCharts({ trend: false, channels: false, location: false })}
+                                        className="text-[11px] text-muted-foreground hover:text-destructive font-medium px-2 py-1 rounded hover:bg-muted transition-colors cursor-pointer"
+                                    >
+                                        Ocultar todos
+                                    </button>
+                                </div>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
 
-                {/* 2. Hero Protagonist KPIs (Faturamento & Margem Líquida) + Secondary KPIs Row */}
-                <div className="space-y-4">
-                    {/* Top Row: Hero Protagonists with explicit vertical line element */}
-                    <div className="min-w-0 w-full pt-0 pb-2">
-                        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                            {/* Protagonista 1: Faturamento */}
-                            <div className="flex-1 space-y-3">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400 font-mono">Faturamento</span>
-                                    {kpis?.coverage_pct > 0 && (
-                                        <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] px-2 py-0.5 rounded-full font-mono font-medium">
-                                            {kpis.coverage_pct.toFixed(0)}% Consolidado
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="text-3xl lg:text-4xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums">
-                                    {formatCurrencyWithCents(kpis?.total_revenue || 0)}
-                                </div>
-                            </div>
-
-                            {/* Divisor Vertical */}
-                            <div className="hidden md:block shrink-0 self-stretch my-1" style={{ width: '1px', backgroundColor: '#cbd5e1' }} />
-
-                            {/* Protagonista 2: Margem Líquida */}
-                            <div className="flex-1 space-y-3 md:pl-6">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400 font-mono">Margem Líquida</span>
-                                </div>
-                                <div className="text-3xl lg:text-4xl font-extrabold tracking-tight text-amber-600 dark:text-amber-400 tabular-nums">
-                                    {kpis?.gross_margin_percent?.toFixed(2) || '0.00'}%
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Bottom Row: Secondary KPIs Card with explicit inline border */}
-                    <div className="rounded-2xl bg-white dark:bg-neutral-900 p-5 md:px-8 shadow-sm min-w-0 w-full" style={{ border: '1px solid #cbd5e1' }}>
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 md:gap-4 items-center">
-                            <div className="space-y-1.5">
-                                <div className="text-muted-foreground text-[11px] font-medium">
-                                    <span>Ticket Médio</span>
-                                </div>
-                                <p className="text-xl md:text-2xl font-bold tabular-nums tracking-tight text-foreground">
-                                    {formatCurrencyWithCents(avgTicket)}
-                                </p>
-                            </div>
-                            <div className="space-y-1.5">
-                                <div className="text-muted-foreground text-[11px] font-medium">
-                                    <span>Itens Vendidos</span>
-                                </div>
-                                <p className="text-xl md:text-2xl font-bold tabular-nums tracking-tight text-foreground">
-                                    {formatNumber(kpis?.total_items || 0)} <span className="text-muted-foreground text-xs font-normal">UN</span>
-                                </p>
-                            </div>
-                            <div className="space-y-1.5">
-                                <div className="text-muted-foreground text-[11px] font-medium">
-                                    <span>ACOS / TACOS</span>
-                                </div>
-                                <p className="text-xl md:text-2xl font-bold tabular-nums tracking-tight text-blue-600 dark:text-blue-400">
-                                    {adsDashboard?.acos?.toFixed(1) || '0.0'} <span className="text-slate-300 dark:text-white/30 text-sm font-light">/</span> {adsDashboard?.tacos?.toFixed(1) || '0.0'}
-                                </p>
-                            </div>
-                            <div className="space-y-1.5">
-                                <div className="text-muted-foreground text-[11px] font-medium">
-                                    <span>Total DIFAL Devido</span>
-                                </div>
-                                <p className="text-xl md:text-2xl font-bold tabular-nums tracking-tight text-red-600 dark:text-red-400">
-                                    {formatCurrencyWithCents(totalDifal)}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-
-
-            {/* 3. Middle Section: Chart + (Channels & Cities) */}
-            {showMiddleSection && (
-            <div className="grid grid-cols-5 lg:grid-cols-3 shadow-border border-none rounded-xl bg-background shadow-vercel overflow-hidden min-w-0 w-full">
-                
-                {/* Chart (2/3 width) */}
-                <div className="col-span-3 lg:col-span-2 p-1.5 md:p-6 border-r border-border bg-card min-w-0 w-full">
-                    <div className="flex items-center justify-between mb-2 md:mb-4">
-                        <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest">Tendência de Receita</h3>
-                    </div>
-                    <div 
-                        className="h-[120px] md:h-[150px] w-full"
-                        style={{
-                            '--chart-line': '#059669',
-                            '--chart-axis': 'rgba(15,23,42,0.6)',
-                            '--chart-grid': 'rgba(15,23,42,0.06)',
-                            '--chart-dot-bg': '#ffffff'
-                        } as React.CSSProperties}
-                        // We use a small hack for dark mode CSS variables without adding tailwind plugins
-                    >
-                        <style>{`
-                            .dark .chart-wrapper {
-                                --chart-line: #34d399 !important;
-                                --chart-axis: rgba(255,255,255,0.5) !important;
-                                --chart-grid: rgba(255,255,255,0.08) !important;
-                                --chart-dot-bg: #0a0a0a !important;
-                            }
-                        `}</style>
-                        <div className="chart-wrapper w-full h-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={revenueSeries} margin={{ top: 0, left: 0, right: 0, bottom: 0 }}>
-                                <defs>
-                                    <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="var(--chart-line)" stopOpacity={0.15}/>
-                                        <stop offset="95%" stopColor="var(--chart-line)" stopOpacity={0}/>
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-                                <XAxis dataKey="formattedDate" axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-axis)', fontSize: 10, fontFamily: 'monospace' }} dy={8} />
-                                <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-axis)', fontSize: 10, fontFamily: 'monospace' }} tickFormatter={(v) => `${v >= 1000 ? (v/1000).toFixed(0) + 'k' : v}`} dx={-10} />
-                                <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'var(--chart-grid)' }} />
-                                <Area type="monotone" dataKey="value" stroke="var(--chart-line)" strokeWidth={1.5} fillOpacity={1} fill="url(#colorRev)" activeDot={{ r: 3, fill: 'var(--chart-dot-bg)', stroke: 'var(--chart-line)', strokeWidth: 2 }} />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                        </div>
+                        {/* Export Dropdown */}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button 
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg"
+                                >
+                                    <FolderUp className="w-3.5 h-3.5 text-primary" />
+                                    Exportar Relatório
+                                    <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48 p-1 bg-card border border-border rounded-xl shadow-xl">
+                                <DropdownMenuItem 
+                                    onClick={handleExportExcel}
+                                    className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+                                >
+                                    <Download className="w-3.5 h-3.5 opacity-70" />
+                                    Planilha Excel (.xls)
+                                </DropdownMenuItem>
+                                <DropdownMenuItem 
+                                    onClick={handleExportImage}
+                                    className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+                                >
+                                    <ImageIcon className="w-3.5 h-3.5 opacity-70" />
+                                    Capturar Imagem (.png)
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </div>
                 </div>
 
-                {/* Meta Info (1/3 width): Split into two stacked blocks */}
-                <div className="col-span-2 lg:col-span-1 flex flex-col bg-background min-w-0">
-                    <div className="p-1.5 md:p-6 border-b border-border flex-1 flex flex-col justify-center min-w-0">
-                        <div className="flex items-center justify-between mb-1 md:mb-4">
-                            <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest truncate">Canais Principais</h3>
-                            <Tabs value={viewChannel} onValueChange={(v) => setViewChannel(v as any)} className="shrink-0">
-                                <TabsList>
-                                    <TabsTrigger value="faturamento">Faturamento</TabsTrigger>
-                                    <TabsTrigger value="pedidos">Pedidos</TabsTrigger>
-                                    <TabsTrigger value="margem">Margem</TabsTrigger>
-                                </TabsList>
-                            </Tabs>
+                {/* 2. Standardized 4-Card Hero Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full items-stretch mb-6">
+                    {/* Card 1: Faturamento Total */}
+                    <div className="flex flex-col justify-between bg-card border border-border rounded-xl overflow-hidden shadow-2xs">
+                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                            <span className="text-xs font-medium text-muted-foreground">
+                                Faturamento Total
+                            </span>
+                            <GrowthBadge growth={revenueGrowth} comparisonLabel={comparisonLabel} />
                         </div>
-                        <div className="space-y-1 md:space-y-3">
-                            {sortedChannels.slice(0, 3).map((c: any) => {
-                                const share = viewChannel === 'faturamento' 
-                                    ? ((c.revenue / (kpis?.total_revenue || 1)) * 100).toFixed(1)
-                                    : viewChannel === 'pedidos'
-                                        ? ((c.volume / (kpis?.total_orders || 1)) * 100).toFixed(1)
-                                        : (c.margin_percent || 0).toFixed(1)
-                                
-                                const displayValue = viewChannel === 'faturamento'
-                                    ? formatCurrencyWithCents(c.revenue)
-                                    : viewChannel === 'pedidos'
-                                        ? c.volume
-                                        : `${(c.margin_percent || 0).toFixed(1)}%`
 
-                                return (
-                                    <div key={c.channel_name} className="flex items-center justify-between gap-1 md:gap-0">
-                                        <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-foreground uppercase truncate flex-1 min-w-0">{c.channel_name}</span>
-                                        <div className="flex items-center gap-1 md:gap-3 justify-end shrink-0">
-                                            <div className="w-8 md:w-16 h-1 bg-muted rounded-full overflow-hidden shrink-0">
-                                                <div className="h-full bg-slate-800" style={{ width: `${share}%` }} />
-                                            </div>
-                                            <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-muted-foreground tabular-nums text-right shrink-0">{displayValue}</span>
-                                        </div>
-                                    </div>
-                                )
-                            })}
+                        <div className="p-4 flex-1 flex flex-col justify-between">
+                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                {formatCurrencyWithCents(kpis?.total_revenue || 0)}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                Faturamento do mês: {formatCurrency(monthRevenue)}
+                            </p>
                         </div>
                     </div>
-                    <div className="p-1.5 md:p-6 flex-1 flex flex-col justify-center min-w-0 relative">
-                        <div className="flex items-center justify-between mb-1 md:mb-4">
-                            <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest truncate">
-                                Top {viewLocation === 'cidades' ? 'Cidades' : 'Estados'}
-                            </h3>
-                            <Tabs value={viewLocation} onValueChange={(v) => setViewLocation(v as any)} className="shrink-0">
-                                <TabsList>
-                                    <TabsTrigger value="cidades">Cidades</TabsTrigger>
-                                    <TabsTrigger value="estados">Estados</TabsTrigger>
-                                </TabsList>
-                            </Tabs>
+
+                    {/* Card 2: Pedidos Consolidados */}
+                    <div className="flex flex-col justify-between bg-card border border-border rounded-xl overflow-hidden shadow-2xs">
+                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                            <span className="text-xs font-medium text-muted-foreground">
+                                Pedidos Consolidados
+                            </span>
+                            <GrowthBadge growth={ordersGrowth} comparisonLabel={comparisonLabel} />
                         </div>
-                        <div className="space-y-1 md:space-y-3">
-                            {viewLocation === 'cidades' && (city_performance || []).slice(0, 3).map((city) => (
-                                <div key={city.city_name} className="flex items-center justify-between gap-1 md:gap-0">
-                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-foreground uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{city.city_name}</span>
-                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-muted-foreground tabular-nums shrink-0">{formatCurrencyWithCents(city.revenue)}</span>
-                                </div>
-                            ))}
-                            {viewLocation === 'estados' && state_performance.slice(0, 3).map((state) => (
-                                <div key={state.state_name} className="flex items-center justify-between gap-1 md:gap-0">
-                                    <span className="text-[7px] md:text-[9px] lg:text-xs font-bold text-foreground uppercase truncate flex-1 min-w-0 pr-1 md:pr-2">{state.state_name}</span>
-                                    <span className="text-[7px] md:text-[9px] lg:text-[10px] font-mono text-muted-foreground tabular-nums shrink-0">{formatCurrencyWithCents(state.revenue)}</span>
-                                </div>
-                            ))}
+                        <div className="p-4 flex-1 flex flex-col justify-between">
+                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                {formatNumber(kpis?.total_orders || kpis?.total_items || 0)} <span className="text-sm font-normal text-muted-foreground">ped.</span>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                Média: {avgOrdersPerDay || 0} ped./dia
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Card 3: Ticket Médio */}
+                    <div className="flex flex-col justify-between bg-card border border-border rounded-xl overflow-hidden shadow-2xs">
+                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                            <span className="text-xs font-medium text-muted-foreground">
+                                Ticket Médio
+                            </span>
+                            <GrowthBadge growth={ticketGrowth} comparisonLabel={comparisonLabel} />
+                        </div>
+                        <div className="p-4 flex-1 flex flex-col justify-between">
+                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                {formatCurrencyWithCents(avgTicket)}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">Por pedido pago</p>
+                        </div>
+                    </div>
+
+                    {/* Card 4: Margem Líquida */}
+                    <div className="flex flex-col justify-between bg-card border border-border rounded-xl overflow-hidden shadow-2xs">
+                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                            <span className="text-xs font-medium text-muted-foreground">
+                                Margem Líquida
+                            </span>
+                            <GrowthBadge growth={marginGrowth} comparisonLabel={comparisonLabel} />
+                        </div>
+                        <div className="p-4 flex-1 flex flex-col justify-between">
+                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                {kpis?.gross_margin_percent?.toFixed(1) || '0.0'}%
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                Lucro líq: {formatCurrency(netProfitCalc)}
+                            </p>
                         </div>
                     </div>
                 </div>
-            </div>
+
+
+
+            {/* 3. Line Chart on Top: Desempenho de Vendas (Full Width) */}
+            {visibleCharts.trend && (
+                <div className="flex flex-col justify-between border border-border rounded-xl bg-card overflow-hidden shadow-2xs min-w-0 w-full mb-6">
+                    {/* Header Bar */}
+                    <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20 flex-wrap">
+                        <div>
+                            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
+                                Curva de Faturamento & Volume
+                            </span>
+                            <div className="flex items-center gap-2 mt-0.5">
+                                <span className="text-xl font-bold tracking-tight text-foreground font-display">
+                                    Evolução Diária
+                                </span>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-4 text-xs font-medium">
+                            <div className="flex items-center gap-1.5 text-foreground">
+                                <span 
+                                    className="w-2.5 h-2.5 rounded-full shrink-0" 
+                                    style={{ backgroundColor: chartPalette?.[0] || "var(--chart-1)" }} 
+                                />
+                                <span>Faturamento (BRL)</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-muted-foreground">
+                                <span 
+                                    className="w-2.5 h-2.5 rounded-full shrink-0" 
+                                    style={{ backgroundColor: chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)" }} 
+                                />
+                                <span>Volume de Pedidos</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {/* Multi-Line Chart */}
+                    <div className="p-6 flex-1 flex flex-col justify-center min-w-0">
+                        <div className="h-[240px] w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={chartSeries} margin={{ top: 10, left: 0, right: 0, bottom: 0 }}>
+                                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" opacity={0.6} />
+                                    <XAxis 
+                                        dataKey="formattedDate" 
+                                        axisLine={false} 
+                                        tickLine={false} 
+                                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11, fontFamily: 'monospace' }} 
+                                        dy={8} 
+                                    />
+                                    <YAxis 
+                                        yAxisId="revenue"
+                                        axisLine={false} 
+                                        tickLine={false} 
+                                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11, fontFamily: 'monospace' }} 
+                                        tickFormatter={(v) => `R$${v >= 1000 ? (v/1000).toFixed(0) + 'k' : v}`} 
+                                        dx={-8} 
+                                    />
+                                    <YAxis 
+                                        yAxisId="orders"
+                                        orientation="right"
+                                        hide
+                                    />
+                                    <Tooltip content={<CustomLineTooltip />} cursor={{ stroke: 'var(--border)', strokeWidth: 1 }} />
+                                    <Line 
+                                        yAxisId="revenue"
+                                        type="monotone" 
+                                        dataKey="revenue" 
+                                        name="Faturamento"
+                                        stroke={chartPalette?.[0] || "var(--chart-1)"} 
+                                        strokeWidth={2.5} 
+                                        dot={{ fill: chartPalette?.[0] || "var(--chart-1)", r: 3 }} 
+                                        activeDot={{ r: 5 }} 
+                                    />
+                                    <Line 
+                                        yAxisId="orders"
+                                        type="monotone" 
+                                        dataKey="orders" 
+                                        name="Pedidos"
+                                        stroke={chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)"} 
+                                        strokeWidth={2} 
+                                        strokeDasharray="4 4"
+                                        dot={false} 
+                                        activeDot={{ r: 4 }} 
+                                    />
+                                </LineChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+                </div>
             )}
 
-            {/* 5. The Wide Table (Bottom) */}
-            <div className="shadow-border border-none rounded-xl bg-background shadow-vercel overflow-hidden min-w-0 w-full">
-                <div className="px-2 py-1.5 md:px-6 md:py-4 border-b border-border flex flex-row items-center justify-between gap-2 md:gap-4 bg-background">
-                    <h3 className="text-[9px] md:text-[10px] font-mono text-muted-foreground uppercase tracking-widest whitespace-nowrap">Top Produtos</h3>
-                </div>
-                
-                <div className="w-full overflow-x-auto">
-                    <table className="w-full text-left border-collapse font-sans">
-                        <thead>
-                            <tr className="border-b border-border text-[8px] md:text-[10px] text-muted-foreground bg-card uppercase font-mono tracking-tighter md:tracking-widest">
-                                <th className="hidden md:table-cell px-6 py-3 font-normal w-10">#</th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group" onClick={() => handleSort('product_name')}>
-                                    <div className="flex items-center">
-                                        Produto {getSortIcon('product_name')}
+            {/* 4. Products Table + Side Cards (Canais & Sales by Location) */}
+            {(() => {
+                const hasSideCards = visibleCharts.channels || visibleCharts.location
+
+                return (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full mb-8 items-start">
+                        
+                        {/* Left: Produtos Vendidos Table */}
+                        <div className={cn(
+                            "flex flex-col min-w-0",
+                            hasSideCards ? "lg:col-span-8" : "lg:col-span-12"
+                        )}>
+                            <div id="products-table" className="border border-border rounded-xl bg-card overflow-hidden shadow-2xs min-w-0 w-full">
+                                {/* Header Bar */}
+                                <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20">
+                                    <h3 className="text-sm font-semibold text-foreground tracking-tight">Produtos Vendidos</h3>
+                                    <div 
+                                        className="flex items-center gap-2 text-xs text-muted-foreground font-medium cursor-help select-none"
+                                        title={lastSyncInfo.tooltip}
+                                    >
+                                        <span className={cn(
+                                            "w-1.5 h-1.5 rounded-full shrink-0",
+                                            syncData?.status === "offline" ? "bg-amber-500" : "bg-emerald-500"
+                                        )} />
+                                        <span>{lastSyncInfo.text}</span>
                                     </div>
-                                </th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('total_revenue')}>
-                                    <div className="flex items-center justify-end">
-                                        Faturam. {getSortIcon('total_revenue')}
+                                </div>
+
+                                {/* Filter / Search Bar */}
+                                <div className="p-4 border-b border-border bg-card flex items-center justify-between gap-4">
+                                    <div className="w-full max-w-xs sm:max-w-sm">
+                                        <Input
+                                            placeholder="Filtrar produtos..."
+                                            value={productSearch}
+                                            onChange={(e) => {
+                                                setProductSearch(e.target.value)
+                                                setCurrentPage(1)
+                                            }}
+                                            className="h-8 px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
+                                        />
                                     </div>
-                                </th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('items')}>
-                                    <div className="flex items-center justify-end">
-                                        Itens {getSortIcon('items')}
+                                </div>
+                                
+                                {/* Table Content */}
+                                <div className="w-full overflow-x-auto">
+                                    <table className="w-full text-left border-collapse font-sans">
+                                        <thead>
+                                            <tr className="border-b border-border text-xs font-semibold text-foreground bg-card">
+                                                <th className="px-6 py-3 font-semibold text-xs text-foreground cursor-pointer select-none text-left group" onClick={() => handleSort('product_name')}>
+                                                    <div className="flex items-center gap-1">
+                                                        Produto {getSortIcon('product_name')}
+                                                    </div>
+                                                </th>
+                                                <th className="px-4 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('total_revenue')}>
+                                                    <div className="flex items-center gap-1">
+                                                        Faturamento {getSortIcon('total_revenue')}
+                                                    </div>
+                                                </th>
+                                                <th className="px-4 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('items')}>
+                                                    <div className="flex items-center gap-1">
+                                                        Itens {getSortIcon('items')}
+                                                    </div>
+                                                </th>
+                                                <th className="px-4 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('acos')}>
+                                                    <div className="flex items-center gap-1">
+                                                        ACOS {getSortIcon('acos')}
+                                                    </div>
+                                                </th>
+                                                <th className="px-4 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('tacos')}>
+                                                    <div className="flex items-center gap-1">
+                                                        TACOS {getSortIcon('tacos')}
+                                                    </div>
+                                                </th>
+                                                <th className="px-6 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('margin_percent')}>
+                                                    <div className="flex items-center gap-1">
+                                                        Margem {getSortIcon('margin_percent')}
+                                                    </div>
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {filteredAndSortedProducts.length === 0 ? (
+                                                <tr>
+                                                    <td colSpan={6} className="px-6 py-10 text-center text-xs text-muted-foreground">
+                                                        Nenhum produto encontrado.
+                                                    </td>
+                                                </tr>
+                                            ) : (
+                                                paginatedProducts.map((p: any, i: number) => {
+                                                    const isExpanded = expandedSku === p.product_sku
+                                                    const margin = p.margin_percent || 0
+                                                    const skuKey = p.product_sku ? String(p.product_sku).trim() : ''
+                                                    const nameKey = p.product_name ? String(p.product_name).trim().toLowerCase() : ''
+                                                    const imageUrl = p.image_url || (skuKey ? imageMap.skuMap.get(skuKey) : null) || (nameKey ? imageMap.nameMap.get(nameKey) : null)
+
+                                                    return (
+                                                        <Fragment key={p.product_sku || i}>
+                                                            <tr 
+                                                                onClick={() => setExpandedSku(isExpanded ? null : p.product_sku)}
+                                                                className="border-b border-border/60 hover:bg-muted/40 transition-colors cursor-pointer group"
+                                                            >
+                                                                <td className="px-6 py-3.5 text-left">
+                                                                    <div className="flex items-center gap-3">
+                                                                        <div className="w-8 h-8 rounded-full bg-muted/60 border border-border flex items-center justify-center text-muted-foreground shrink-0 overflow-hidden">
+                                                                            {imageUrl ? (
+                                                                                <img src={imageUrl} alt={p.product_name} className="w-full h-full object-cover" />
+                                                                            ) : (
+                                                                                <Package className="w-4 h-4 text-muted-foreground/70" />
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="min-w-0 max-w-[280px]">
+                                                                            <p className="text-xs font-semibold text-foreground truncate">{p.product_name}</p>
+                                                                            <p className="text-[11px] font-mono text-muted-foreground">{p.product_sku || `SKU-${startIndex + i + 1}`}</p>
+                                                                        </div>
+                                                                    </div>
+                                                                </td>
+                                                                <td className="px-4 py-3.5 text-left font-bold text-xs text-foreground tabular-nums">
+                                                                    {formatCurrencyWithCents(p.total_revenue)}
+                                                                </td>
+                                                                <td className="px-4 py-3.5 text-left">
+                                                                    <p className="text-xs font-medium text-foreground tabular-nums">{formatNumber(p.items_sold || p.orders_count)}</p>
+                                                                    <p className="text-[10px] text-muted-foreground tabular-nums">{formatNumber(p.orders_count)} ped.</p>
+                                                                </td>
+                                                                <td className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
+                                                                    {p.acos ? `${p.acos.toFixed(1)}%` : '0.0%'}
+                                                                </td>
+                                                                <td className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
+                                                                    {p.tacos ? `${p.tacos.toFixed(1)}%` : '0.0%'}
+                                                                </td>
+                                                                <td className="px-6 py-3.5 text-left">
+                                                                    <span className={cn(
+                                                                        "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border",
+                                                                        margin >= 15
+                                                                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40"
+                                                                            : margin > 0
+                                                                                ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800/40"
+                                                                                : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800/40"
+                                                                    )}>
+                                                                        {margin.toFixed(1)}%
+                                                                    </span>
+                                                                </td>
+                                                            </tr>
+                                                            {isExpanded && (
+                                                                <ProductChannelBreakdown
+                                                                    sku={p.product_sku || ""}
+                                                                    productName={p.product_name}
+                                                                    startDate={startDate}
+                                                                    endDate={endDate}
+                                                                />
+                                                            )}
+                                                        </Fragment>
+                                                    )
+                                                })
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                {/* Pagination Footer */}
+                                <div className="border-t border-border px-6 py-3 flex items-center justify-between flex-wrap gap-4 text-xs text-muted-foreground">
+                                    {/* Rows per page */}
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-muted-foreground">Rows per page</span>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <button
+                                                    type="button"
+                                                    className="h-[26px] px-2 bg-transparent border border-border rounded-md text-xs text-foreground flex items-center gap-1.5 hover:bg-muted/40 transition-colors cursor-pointer"
+                                                >
+                                                    <span>{pageSize}</span>
+                                                    <ChevronDown className="w-3 h-3 text-muted-foreground" />
+                                                </button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="start" className="min-w-[65px] p-1 bg-popover border border-border rounded-md shadow-md">
+                                                {[10, 20, 50, 100].map((size) => (
+                                                    <DropdownMenuItem
+                                                        key={size}
+                                                        onClick={() => {
+                                                            setPageSize(size)
+                                                            setCurrentPage(1)
+                                                        }}
+                                                        className={cn(
+                                                            "text-xs px-2.5 py-1 rounded cursor-pointer justify-center",
+                                                            pageSize === size ? "bg-muted text-foreground font-semibold" : "text-muted-foreground"
+                                                        )}
+                                                    >
+                                                        {size}
+                                                    </DropdownMenuItem>
+                                                ))}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                     </div>
-                                </th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('acos')}>
-                                    <div className="flex items-center justify-end">
-                                        Acos {getSortIcon('acos')}
+
+                                    {/* Range and Page Navigation */}
+                                    <div className="flex items-center gap-4">
+                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                            {filteredAndSortedProducts.length === 0 ? '0 of 0' : `${startIndex + 1} - ${endIndex} of ${filteredAndSortedProducts.length}`}
+                                        </span>
+                                        <div className="flex items-center gap-1.5">
+                                            {/* Previous */}
+                                            <button
+                                                type="button"
+                                                disabled={currentPage <= 1}
+                                                onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                                                className="w-[26px] h-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
+                                            >
+                                                <ChevronLeft className="w-3 h-3" />
+                                            </button>
+
+                                            {/* Pages */}
+                                            {Array.from({ length: totalPages }, (_, i) => i + 1)
+                                                .filter(page => {
+                                                    return page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1
+                                                })
+                                                .map((page, idx, arr) => {
+                                                    const prevPage = arr[idx - 1]
+                                                    const showEllipsis = prevPage && page - prevPage > 1
+
+                                                    return (
+                                                        <Fragment key={page}>
+                                                            {showEllipsis && <span className="px-1 text-xs text-muted-foreground">...</span>}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setCurrentPage(page)}
+                                                                className={cn(
+                                                                    "w-[26px] h-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer",
+                                                                    currentPage === page 
+                                                                        ? "border border-border bg-transparent text-foreground font-bold" 
+                                                                        : "text-muted-foreground hover:text-foreground font-normal"
+                                                                )}
+                                                            >
+                                                                {page}
+                                                            </button>
+                                                        </Fragment>
+                                                    )
+                                                })}
+
+                                            {/* Next */}
+                                            <button
+                                                type="button"
+                                                disabled={currentPage >= totalPages}
+                                                onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                                                className="w-[26px] h-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
+                                            >
+                                                <ChevronRight className="w-3 h-3" />
+                                            </button>
+                                        </div>
                                     </div>
-                                </th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('tacos')}>
-                                    <div className="flex items-center justify-end">
-                                        Tacos {getSortIcon('tacos')}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Right: Side Cards (Canais & Localização) */}
+                        {hasSideCards && (
+                            <div className="lg:col-span-4 flex flex-col gap-6 min-w-0">
+                                {/* Card 1: Canais (Pipeline Distribution) */}
+                                {visibleCharts.channels && (
+                                    <div className="flex flex-col border border-border rounded-xl bg-card overflow-hidden shadow-2xs min-w-0">
+                                        {/* Header Bar */}
+                                        <div className="px-6 py-4 flex items-center justify-between border-b border-border bg-muted/20">
+                                            <h3 className="text-sm font-semibold text-foreground tracking-tight">Canais</h3>
+                                        </div>
+
+                                        {/* Content */}
+                                        <div className="p-6 flex-1 flex flex-col justify-center min-w-0">
+                                            {channelPipelineData.length === 0 ? (
+                                                <div className="text-center py-10 text-xs text-muted-foreground">
+                                                    Sem vendas por canal no período.
+                                                </div>
+                                            ) : (
+                                                <div className="flex flex-col w-full">
+                                                    {/* Top Multi-Segment Stacked Progress Bar */}
+                                                    <div className="w-full h-2.5 bg-muted/40 rounded-full overflow-hidden flex mb-6">
+                                                        {channelPipelineData.map((c: any) => (
+                                                            <div 
+                                                                key={c.name}
+                                                                className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
+                                                                style={{ 
+                                                                    width: `${c.share}%`, 
+                                                                    backgroundColor: c.color 
+                                                                }}
+                                                                title={`${c.name}: ${c.orders} ped. · ${formatCurrency(c.revenue)} (${c.share.toFixed(0)}%)`}
+                                                            />
+                                                        ))}
+                                                    </div>
+
+                                                    {/* Channels List */}
+                                                    <div className="space-y-4">
+                                                        {channelPipelineData.map((item: any) => (
+                                                            <div key={item.name} className="flex items-center justify-between gap-4">
+                                                                {/* Left: Indicator dot, Name and Subtitle (pedidos · faturamento) */}
+                                                                <div className="flex items-center gap-3 min-w-0">
+                                                                    <span 
+                                                                        className="w-2.5 h-2.5 rounded-full shrink-0" 
+                                                                        style={{ backgroundColor: item.color }} 
+                                                                    />
+                                                                    <div className="min-w-0">
+                                                                        <p className="text-xs font-semibold text-foreground truncate">
+                                                                            {item.name}
+                                                                        </p>
+                                                                        <p className="text-[11px] text-muted-foreground font-normal mt-0.5">
+                                                                            {item.orders} {item.orders === 1 ? 'pedido' : 'pedidos'} · {formatCurrency(item.revenue)}
+                                                                        </p>
+                                                                    </div>
+                                                                </div>
+
+                                                                {/* Right: Mini progress bar and Percentage */}
+                                                                <div className="flex items-center gap-3 shrink-0">
+                                                                    <div className="w-14 sm:w-16 h-1.5 bg-muted/60 rounded-full overflow-hidden">
+                                                                        <div 
+                                                                            className="h-full rounded-full transition-all duration-500"
+                                                                            style={{ 
+                                                                                width: `${Math.max(item.share, 4)}%`, 
+                                                                                backgroundColor: item.color 
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                    <span className="text-xs font-mono font-medium text-muted-foreground tabular-nums w-8 text-right">
+                                                                        {item.share.toFixed(0)}%
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
-                                </th>
-                                <th className="px-0.5 md:px-4 py-2 md:py-3 font-normal cursor-pointer group text-right" onClick={() => handleSort('margin_percent')}>
-                                    <div className="flex items-center justify-end">
-                                        Margem {getSortIcon('margin_percent')}
+                                )}
+
+                                {/* Card 2: Localização (Ranking de Cidades e Estados) */}
+                                {visibleCharts.location && (
+                                    <div className="flex flex-col justify-between border border-border rounded-xl bg-card overflow-hidden shadow-2xs min-w-0">
+                                        {/* Header Bar */}
+                                        <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20">
+                                            <h3 className="text-sm font-semibold text-foreground tracking-tight">Localização</h3>
+                                            <Tabs value={viewLocation} onValueChange={(v) => setViewLocation(v as any)} className="shrink-0">
+                                                <TabsList className="h-7 p-0.5">
+                                                    <TabsTrigger value="cidades" className="text-xs px-2.5 py-1">Cidades</TabsTrigger>
+                                                    <TabsTrigger value="estados" className="text-xs px-2.5 py-1">Estados</TabsTrigger>
+                                                </TabsList>
+                                            </Tabs>
+                                        </div>
+
+                                        {/* Locations List with Progress Bars */}
+                                        <div className="p-6 flex-1 flex flex-col justify-center space-y-3.5">
+                                            {locationList.length === 0 ? (
+                                                <div className="text-center py-6 text-xs text-muted-foreground">
+                                                    Nenhuma localização registrada no período.
+                                                </div>
+                                            ) : (
+                                                locationList.slice(0, 6).map((item: any, idx: number) => {
+                                                    const maxRev = locationList[0]?.revenue || 1
+                                                    const barWidth = Math.max((item.revenue / maxRev) * 100, 6)
+                                                    const shareOfTotal = ((item.revenue / (kpis?.total_revenue || 1)) * 100).toFixed(0)
+                                                    
+                                                    return (
+                                                        <div key={item.name} className="space-y-1.5">
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span className="text-xs font-semibold text-foreground truncate">{item.name}</span>
+                                                                <span className="text-xs font-bold text-foreground font-mono tabular-nums shrink-0">
+                                                                    {shareOfTotal}%
+                                                                </span>
+                                                            </div>
+                                                            {/* Progress Bar Underneath */}
+                                                            <div className="w-full h-1 bg-muted/60 rounded-full overflow-hidden">
+                                                                <div 
+                                                                    className="h-full bg-foreground rounded-full transition-all duration-500" 
+                                                                    style={{ width: `${barWidth}%` }} 
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    )
+                                                })
+                                            )}
+                                        </div>
                                     </div>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {topByRevenue.map((p: any, i: number) => {
-                                const isExpanded = expandedSku === p.product_sku
-                                return (
-                                    <Fragment key={i}>
-                                        <tr 
-                                            onClick={() => setExpandedSku(isExpanded ? null : p.product_sku)}
-                                            className="border-b border-slate-100 dark:border-white/[0.04] hover:bg-card transition-colors cursor-pointer"
-                                        >
-                                            <td className="hidden md:table-cell px-6 py-3.5 text-[10px] font-mono text-muted-foreground">{String(i+1).padStart(2,'0')}</td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5">
-                                                <p className="text-[9px] md:text-sm font-bold text-foreground line-clamp-2 md:line-clamp-1 max-w-[90px] min-w-[70px] md:min-w-0 md:max-w-[400px] md:truncate leading-tight">{p.product_name}</p>
-                                                <p className="text-[7px] md:text-[10px] font-mono text-muted-foreground mt-0.5">{p.product_sku || `SKU-00${i}`}</p>
-                                            </td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono font-bold text-foreground tabular-nums">{formatCurrencyWithCents(p.total_revenue)}</td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right">
-                                                <p className="text-[9px] md:text-sm font-mono text-muted-foreground tabular-nums leading-tight">{formatNumber(p.items_sold || p.orders_count)}</p>
-                                                <p className="text-[7px] md:text-[10px] font-mono text-muted-foreground tabular-nums mt-0.5">{formatNumber(p.orders_count)} ped.</p>
-                                            </td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-muted-foreground tabular-nums">{p.acos?.toFixed(1) || '0.0'}%</td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono text-muted-foreground tabular-nums">{p.tacos?.toFixed(1) || '0.0'}%</td>
-                                            <td className="px-0.5 md:px-4 py-2 md:py-3.5 text-right text-[9px] md:text-sm font-mono tabular-nums">
-                                                <span className={(p.margin_percent || 0) >= 15 ? 'text-emerald-600 font-medium' : 'text-amber-600 font-medium'}>{(p.margin_percent || 0).toFixed(1)}%</span>
-                                            </td>
-                                        </tr>
-                                        {isExpanded && (
-                                            <ProductChannelBreakdown
-                                                sku={p.product_sku || ""}
-                                                productName={p.product_name}
-                                                startDate={startDate}
-                                                endDate={endDate}
-                                            />
-                                        )}
-                                    </Fragment>
-                                )
-                            })}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )
+            })()}
         </div>
         </div>
     )

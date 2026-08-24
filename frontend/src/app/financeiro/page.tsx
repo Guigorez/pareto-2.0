@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { usePostings } from "@/hooks/use-finance";
 import { useInventory } from "@/hooks/use-inventory";
 import { useQuery } from "@tanstack/react-query";
 import { getOperations, ImportOperation } from "@/api/purchase";
-import { Eye, EyeOff, ArrowDownRight, ArrowUpRight, MoreHorizontal, Plus, Edit2, DollarSign, Trash2 } from "lucide-react";
+import { Eye, EyeOff, ArrowDownRight, ArrowUpRight, MoreHorizontal, Plus, Edit2, DollarSign, Trash2, Pencil, RotateCcw } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, PieChart, Pie, Cell } from "recharts";
 import { format, parseISO, startOfMonth, subMonths, isBefore } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -115,6 +115,14 @@ interface BankAccount {
   description?: string;
 }
 
+interface MetricOverrides {
+  bankBalance?: number | null;
+  futureReceivables?: number | null;
+  overdueReceivables?: number | null;
+  stock?: number | null;
+  containers?: number | null;
+}
+
 const AVAILABLE_BANKS = [
     { id: 'santander', name: 'Santander', color: '#ec0000', logo: 'S', logoUrl: '/logos/santander.png' },
     { id: 'caixa', name: 'Caixa Econômica', color: '#005ca9', logo: 'CEF', logoUrl: '/logos/caixa.png' },
@@ -157,8 +165,9 @@ export default function FinanceDashboardPage() {
             }, 0);
     }, [importOperations]);
 
-    // --- Bank Accounts State ---
+    // --- Bank Accounts & Metric Overrides State ---
     const [accounts, setAccounts] = useState<BankAccount[]>(INITIAL_BANK_ACCOUNTS);
+    const [metricOverrides, setMetricOverrides] = useState<MetricOverrides>({});
     const [openMenuId, setOpenMenuId] = useState<number | null>(null);
     
     // Dialog States
@@ -166,10 +175,48 @@ export default function FinanceDashboardPage() {
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isAdjustOpen, setIsAdjustOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    const [isEditMetricsOpen, setIsEditMetricsOpen] = useState(false);
     const [selectedAccount, setSelectedAccount] = useState<BankAccount | null>(null);
 
     // Form States
     const [formData, setFormData] = useState<Partial<BankAccount>>({});
+    const [metricsForm, setMetricsForm] = useState({
+        bankBalance: '',
+        futureReceivables: '',
+        overdueReceivables: '',
+        stock: '',
+        containers: '',
+    });
+
+    // Load persisted data
+    useEffect(() => {
+        try {
+            const savedOverrides = localStorage.getItem("financeiro_metric_overrides");
+            if (savedOverrides) {
+                setMetricOverrides(JSON.parse(savedOverrides));
+            }
+            const savedAccounts = localStorage.getItem("financeiro_bank_accounts");
+            if (savedAccounts) {
+                setAccounts(JSON.parse(savedAccounts));
+            }
+        } catch (e) {
+            console.error("Failed to load saved finance data:", e);
+        }
+    }, []);
+
+    const updateAccountsAndPersist = (newAccounts: BankAccount[]) => {
+        setAccounts(newAccounts);
+        try {
+            localStorage.setItem("financeiro_bank_accounts", JSON.stringify(newAccounts));
+        } catch (e) {}
+    };
+
+    const updateOverridesAndPersist = (newOverrides: MetricOverrides) => {
+        setMetricOverrides(newOverrides);
+        try {
+            localStorage.setItem("financeiro_metric_overrides", JSON.stringify(newOverrides));
+        } catch (e) {}
+    };
 
     const handleAddAccount = () => {
         const selectedBank = AVAILABLE_BANKS.find(b => b.id === formData.bankId);
@@ -187,7 +234,11 @@ export default function FinanceDashboardPage() {
             brand: 'Outro',
             description: formData.description,
         };
-        setAccounts([...accounts, newAccount]);
+        const updated = [...accounts, newAccount];
+        updateAccountsAndPersist(updated);
+        if (metricOverrides.bankBalance !== undefined && metricOverrides.bankBalance !== null) {
+            updateOverridesAndPersist({ ...metricOverrides, bankBalance: null });
+        }
         setIsAddOpen(false);
         setFormData({});
     };
@@ -206,21 +257,35 @@ export default function FinanceDashboardPage() {
             } : {}),
             accountNumber: formData.accountNumber || selectedAccount.accountNumber || '•••• 0000',
             description: formData.description,
+            ...(formData.balance !== undefined && !isNaN(Number(formData.balance)) ? { balance: Number(formData.balance) } : {}),
         };
 
-        setAccounts(accounts.map(acc => acc.id === selectedAccount.id ? { ...acc, ...updatedData } : acc));
+        const updated = accounts.map(acc => acc.id === selectedAccount.id ? { ...acc, ...updatedData } : acc);
+        updateAccountsAndPersist(updated);
+        if (metricOverrides.bankBalance !== undefined && metricOverrides.bankBalance !== null) {
+            updateOverridesAndPersist({ ...metricOverrides, bankBalance: null });
+        }
         setIsEditOpen(false);
     };
 
     const handleAdjustBalance = () => {
         if (!selectedAccount) return;
-        setAccounts(accounts.map(acc => acc.id === selectedAccount.id ? { ...acc, balance: Number(formData.balance) || 0 } : acc));
+        const newBal = formData.balance !== undefined && !isNaN(Number(formData.balance)) ? Number(formData.balance) : 0;
+        const updated = accounts.map(acc => acc.id === selectedAccount.id ? { ...acc, balance: newBal } : acc);
+        updateAccountsAndPersist(updated);
+        if (metricOverrides.bankBalance !== undefined && metricOverrides.bankBalance !== null) {
+            updateOverridesAndPersist({ ...metricOverrides, bankBalance: null });
+        }
         setIsAdjustOpen(false);
     };
 
     const handleDeleteAccount = () => {
         if (!selectedAccount) return;
-        setAccounts(accounts.filter(acc => acc.id !== selectedAccount.id));
+        const updated = accounts.filter(acc => acc.id !== selectedAccount.id);
+        updateAccountsAndPersist(updated);
+        if (metricOverrides.bankBalance !== undefined && metricOverrides.bankBalance !== null) {
+            updateOverridesAndPersist({ ...metricOverrides, bankBalance: null });
+        }
         setIsDeleteOpen(false);
     };
 
@@ -329,14 +394,75 @@ export default function FinanceDashboardPage() {
     }
 
     const { totalFutureReceivables, totalOverdueReceivables, cashFlowData, recentTransactions } = stats;
-    const liquidCash = currentBankBalance + totalFutureReceivables + totalOverdueReceivables;
+
+    const openEditMetrics = () => {
+        setMetricsForm({
+            bankBalance: metricOverrides.bankBalance !== undefined && metricOverrides.bankBalance !== null 
+                ? String(metricOverrides.bankBalance) 
+                : String(currentBankBalance),
+            futureReceivables: metricOverrides.futureReceivables !== undefined && metricOverrides.futureReceivables !== null 
+                ? String(metricOverrides.futureReceivables) 
+                : String(totalFutureReceivables),
+            overdueReceivables: metricOverrides.overdueReceivables !== undefined && metricOverrides.overdueReceivables !== null 
+                ? String(metricOverrides.overdueReceivables) 
+                : String(totalOverdueReceivables),
+            stock: metricOverrides.stock !== undefined && metricOverrides.stock !== null 
+                ? String(metricOverrides.stock) 
+                : String(totalStockValue),
+            containers: metricOverrides.containers !== undefined && metricOverrides.containers !== null 
+                ? String(metricOverrides.containers) 
+                : String(totalContainersValue),
+        });
+        setIsEditMetricsOpen(true);
+    };
+
+    const handleSaveMetrics = () => {
+        const newOverrides: MetricOverrides = {
+            bankBalance: metricsForm.bankBalance !== '' ? Number(metricsForm.bankBalance) : null,
+            futureReceivables: metricsForm.futureReceivables !== '' ? Number(metricsForm.futureReceivables) : null,
+            overdueReceivables: metricsForm.overdueReceivables !== '' ? Number(metricsForm.overdueReceivables) : null,
+            stock: metricsForm.stock !== '' ? Number(metricsForm.stock) : null,
+            containers: metricsForm.containers !== '' ? Number(metricsForm.containers) : null,
+        };
+        updateOverridesAndPersist(newOverrides);
+        setIsEditMetricsOpen(false);
+    };
+
+    const handleResetMetrics = () => {
+        updateOverridesAndPersist({});
+        setIsEditMetricsOpen(false);
+    };
+
+    const finalBankBalance = metricOverrides.bankBalance !== undefined && metricOverrides.bankBalance !== null 
+        ? metricOverrides.bankBalance 
+        : currentBankBalance;
+
+    const finalFutureReceivables = metricOverrides.futureReceivables !== undefined && metricOverrides.futureReceivables !== null 
+        ? metricOverrides.futureReceivables 
+        : totalFutureReceivables;
+
+    const finalOverdueReceivables = metricOverrides.overdueReceivables !== undefined && metricOverrides.overdueReceivables !== null 
+        ? metricOverrides.overdueReceivables 
+        : totalOverdueReceivables;
+
+    const finalStockValue = metricOverrides.stock !== undefined && metricOverrides.stock !== null 
+        ? metricOverrides.stock 
+        : totalStockValue;
+
+    const finalContainersValue = metricOverrides.containers !== undefined && metricOverrides.containers !== null 
+        ? metricOverrides.containers 
+        : totalContainersValue;
+
+    const capitalLiquido = finalBankBalance;
+    const capitalFuturo = finalBankBalance + finalFutureReceivables + finalOverdueReceivables;
+    const patrimonioTotal = finalBankBalance + finalFutureReceivables + finalOverdueReceivables + finalStockValue + finalContainersValue;
 
     const pieData = [
-        { name: 'Saldo Bancário', value: currentBankBalance, color: '#000000' },
-        { name: 'A Receber', value: totalFutureReceivables, color: '#22c55e' },
-        { name: 'A Receber Vencido', value: totalOverdueReceivables, color: '#f43f5e' },
-        { name: 'Estoque', value: totalStockValue, color: '#f5a623' },
-        { name: 'Containers', value: totalContainersValue, color: '#0070f3' },
+        { name: 'Saldo Bancário', value: finalBankBalance, color: '#000000' },
+        { name: 'A Receber', value: finalFutureReceivables, color: '#22c55e' },
+        { name: 'Futuro Aporte do Sócio', value: finalOverdueReceivables, color: '#f43f5e' },
+        { name: 'Estoque', value: finalStockValue, color: '#f5a623' },
+        { name: 'Containers', value: finalContainersValue, color: '#0070f3' },
     ];
 
     const activePieData = pieData.filter(item => item.value > 0);
@@ -348,9 +474,17 @@ export default function FinanceDashboardPage() {
                 
                 {/* HEADER */}
                 <div className="relative">
-                    <div className="absolute -top-10 right-0 z-20">
-                        <button onClick={() => setShowBalances(!showBalances)} className="text-slate-400 hover:text-slate-700 text-sm flex items-center gap-2 transition-colors font-medium">
-                            {showBalances ? <EyeOff size={16} /> : <Eye size={16} />}
+                    <div className="absolute -top-10 right-0 z-20 flex items-center gap-3">
+                        <button 
+                            onClick={openEditMetrics} 
+                            className="text-slate-400 hover:text-slate-700 text-sm flex items-center gap-1.5 transition-colors font-medium"
+                        >
+                            <Pencil size={14} />
+                            Editar Valores
+                        </button>
+                        <span className="text-slate-300">|</span>
+                        <button onClick={() => setShowBalances(!showBalances)} className="text-slate-400 hover:text-slate-700 text-sm flex items-center gap-1.5 transition-colors font-medium">
+                            {showBalances ? <EyeOff size={15} /> : <Eye size={15} />}
                             {showBalances ? 'Ocultar Valores' : 'Exibir Valores'}
                         </button>
                     </div>
@@ -363,12 +497,18 @@ export default function FinanceDashboardPage() {
                             <div className="flex flex-col mb-8">
                                 <div className="flex items-baseline gap-4">
                                     <p className="text-5xl md:text-7xl font-semibold tracking-tighter text-black">
-                                        {showBalances ? formatCurrency(liquidCash) : 'R$ ••••••'}
+                                        {showBalances ? formatCurrency(capitalLiquido) : 'R$ ••••••'}
                                     </p>
                                 </div>
-                                <span className="text-slate-400 text-xs md:text-sm font-medium mt-1">
-                                    Caixa Total: {showBalances ? formatCurrency(currentBankBalance) : 'R$ ••••••'}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2">
+                                    <span className="text-slate-500 text-xs md:text-sm font-medium">
+                                        Capital Futuro: <span className="font-semibold text-slate-800">{showBalances ? formatCurrency(capitalFuturo) : 'R$ ••••••'}</span>
+                                    </span>
+                                    <span className="text-slate-300 text-xs">•</span>
+                                    <span className="text-slate-500 text-xs md:text-sm font-medium">
+                                        Patrimônio Total: <span className="font-semibold text-slate-900">{showBalances ? formatCurrency(patrimonioTotal) : 'R$ ••••••'}</span>
+                                    </span>
+                                </div>
                             </div>
 
                             <div className="flex flex-wrap gap-x-5 gap-y-4 border-t border-slate-100 pt-6 justify-between">
@@ -377,35 +517,35 @@ export default function FinanceDashboardPage() {
                                         <div className="w-2.5 h-2.5 rounded-sm bg-black shrink-0" />
                                         <span className="text-slate-500 text-[9px] font-semibold uppercase tracking-wider truncate">Saldo Bancário</span>
                                     </div>
-                                    <p className="text-sm font-semibold text-black leading-none tabular-nums">{showBalances ? formatCurrency(currentBankBalance) : '••••'}</p>
+                                    <p className="text-sm font-semibold text-black leading-none tabular-nums">{showBalances ? formatCurrency(finalBankBalance) : '••••'}</p>
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-1.5 mb-1">
                                         <div className="w-2.5 h-2.5 rounded-sm bg-green-500 shrink-0" />
                                         <span className="text-slate-500 text-[9px] font-semibold uppercase tracking-wider truncate">A Receber</span>
                                     </div>
-                                    <p className="text-sm font-semibold text-green-600 leading-none tabular-nums">{showBalances ? formatCurrency(totalFutureReceivables) : '••••'}</p>
+                                    <p className="text-sm font-semibold text-green-600 leading-none tabular-nums">{showBalances ? formatCurrency(finalFutureReceivables) : '••••'}</p>
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-1.5 mb-1">
                                         <div className="w-2.5 h-2.5 rounded-sm bg-rose-500 shrink-0" />
-                                        <span className="text-slate-500 text-[9px] font-semibold uppercase tracking-wider truncate">A Receber Vencido</span>
+                                        <span className="text-slate-500 text-[9px] font-semibold uppercase tracking-wider truncate">Futuro Aporte do Sócio</span>
                                     </div>
-                                    <p className="text-sm font-semibold text-rose-600 leading-none tabular-nums">{showBalances ? formatCurrency(totalOverdueReceivables) : '••••'}</p>
+                                    <p className="text-sm font-semibold text-rose-600 leading-none tabular-nums">{showBalances ? formatCurrency(finalOverdueReceivables) : '••••'}</p>
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-1.5 mb-1">
                                         <div className="w-2.5 h-2.5 rounded-sm bg-[#f5a623] shrink-0" />
                                         <span className="text-slate-500 text-[9px] font-semibold uppercase tracking-wider truncate">Estoque</span>
                                     </div>
-                                    <p className="text-sm font-semibold text-black leading-none tabular-nums">{showBalances ? formatCurrency(totalStockValue) : '••••'}</p>
+                                    <p className="text-sm font-semibold text-black leading-none tabular-nums">{showBalances ? formatCurrency(finalStockValue) : '••••'}</p>
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-1.5 mb-1">
                                         <div className="w-2.5 h-2.5 rounded-sm bg-[#0070f3] shrink-0" />
                                         <span className="text-slate-500 text-[9px] font-semibold uppercase tracking-wider truncate">Containers</span>
                                     </div>
-                                    <p className="text-sm font-semibold text-black leading-none tabular-nums">{showBalances ? formatCurrency(totalContainersValue) : '••••'}</p>
+                                    <p className="text-sm font-semibold text-black leading-none tabular-nums">{showBalances ? formatCurrency(finalContainersValue) : '••••'}</p>
                                 </div>
                             </div>
                         </div>
@@ -437,15 +577,16 @@ export default function FinanceDashboardPage() {
                                         )}
                                     </PieChart>
                                 </ResponsiveContainer>
-                                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                    <span className="text-slate-400 text-xs uppercase tracking-widest font-medium">Global</span>
+                                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
+                                    <span className="text-slate-400 text-[10px] uppercase tracking-widest font-medium">Patrimônio Global</span>
+                                    <span className="text-slate-900 text-xs font-semibold mt-0.5">{showBalances ? formatCurrency(patrimonioTotal) : '••••'}</span>
                                 </div>
                             </div>
                             
                             <div className="flex flex-col gap-4 ml-8">
                                 <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-black" /> <span className="text-slate-500 text-xs font-medium">Saldo Bancário</span></div>
                                 <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-green-500" /> <span className="text-slate-500 text-xs font-medium">A Receber</span></div>
-                                <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-rose-500" /> <span className="text-slate-500 text-xs font-medium">A Receber Vencido</span></div>
+                                <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-rose-500" /> <span className="text-slate-500 text-xs font-medium">Futuro Aporte do Sócio</span></div>
                                 <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-[#f5a623]" /> <span className="text-slate-500 text-xs font-medium">Estoque</span></div>
                                 <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-[#0070f3]" /> <span className="text-slate-500 text-xs font-medium">Containers</span></div>
                             </div>
@@ -515,50 +656,58 @@ export default function FinanceDashboardPage() {
                                             </div>
                                         </div>
                                         
-                                        <div className="relative">
-                                            <button 
-                                                onClick={() => setOpenMenuId(openMenuId === account.id ? null : account.id)}
-                                                className={`flex items-center justify-center w-6 h-6 rounded-full transition-colors outline-none focus:ring-0 ${isDark ? 'text-white/60 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'}`}
-                                            >
-                                                <MoreHorizontal size={16} />
-                                            </button>
-                                            
-                                            {openMenuId === account.id && (
-                                                <>
-                                                    <div className="fixed inset-0 z-40" onClick={() => setOpenMenuId(null)} />
-                                                    <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 shadow-lg rounded-xl p-1 z-50 animate-in fade-in slide-in-from-top-1 duration-100 origin-top-right">
-                                                        <button 
-                                                            onClick={() => { openEdit(account); setOpenMenuId(null); }} 
-                                                            className="w-full flex items-center px-3 py-2 text-sm text-slate-600 hover:text-black hover:bg-slate-50 rounded-lg transition-colors text-left"
-                                                        >
-                                                            <Edit2 className="mr-2 h-4 w-4 text-slate-400" /> <span className="font-normal text-slate-600">Editar Conta</span>
-                                                        </button>
-                                                        <button 
-                                                            onClick={() => { openAdjust(account); setOpenMenuId(null); }} 
-                                                            className="w-full flex items-center px-3 py-2 text-sm text-slate-600 hover:text-black hover:bg-slate-50 rounded-lg transition-colors text-left"
-                                                        >
-                                                            <DollarSign className="mr-2 h-4 w-4 text-slate-400" /> <span className="font-normal text-slate-600">Ajustar Valor</span>
-                                                        </button>
-                                                        <div className="h-px bg-slate-100 my-1" />
-                                                        <button 
-                                                            onClick={() => { openDelete(account); setOpenMenuId(null); }} 
-                                                            className="w-full flex items-center px-3 py-2 text-sm text-red-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors text-left"
-                                                        >
-                                                            <Trash2 className="mr-2 h-4 w-4 text-red-400" /> <span className="font-normal text-red-500">Excluir Conta</span>
-                                                        </button>
-                                                    </div>
-                                                </>
-                                            )}
+                                        <div>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <button 
+                                                        type="button"
+                                                        className={`flex items-center justify-center w-7 h-7 rounded-full transition-colors outline-none cursor-pointer ${isDark ? 'text-white/70 hover:text-white hover:bg-white/20' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}
+                                                    >
+                                                        <MoreHorizontal size={16} />
+                                                    </button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end" className="w-48 bg-white border border-slate-200 shadow-xl rounded-xl p-1 z-50">
+                                                    <DropdownMenuItem 
+                                                        className="cursor-pointer flex items-center px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-lg"
+                                                        onSelect={() => openEdit(account)}
+                                                    >
+                                                        <Edit2 className="mr-2 h-4 w-4 text-slate-400" />
+                                                        <span>Editar Conta</span>
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem 
+                                                        className="cursor-pointer flex items-center px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-lg"
+                                                        onSelect={() => openAdjust(account)}
+                                                    >
+                                                        <DollarSign className="mr-2 h-4 w-4 text-slate-400" />
+                                                        <span>Ajustar Valor</span>
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuSeparator className="bg-slate-100 my-1" />
+                                                    <DropdownMenuItem 
+                                                        className="cursor-pointer flex items-center px-3 py-2 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700 rounded-lg"
+                                                        onSelect={() => openDelete(account)}
+                                                    >
+                                                        <Trash2 className="mr-2 h-4 w-4 text-rose-500" />
+                                                        <span>Excluir Conta</span>
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         </div>
                                     </div>
 
-                                    <div className="z-10 mt-4">
+                                    <div 
+                                        className="z-10 mt-4 cursor-pointer group/balance"
+                                        onClick={() => openAdjust(account)}
+                                        title="Clique para ajustar o saldo desta conta"
+                                    >
                                         <div className={`font-mono text-[11px] tracking-[0.2em] mb-2 ${isDark ? 'text-white/50' : 'text-slate-400'}`}>
                                             {account.accountNumber}
                                         </div>
                                         <div>
                                             <p className={`text-[8px] uppercase tracking-wider mb-0.5 font-medium ${isDark ? 'text-white/40' : 'text-slate-400'}`}>Atual</p>
-                                            <p className={`font-semibold text-lg ${isDark ? 'text-white' : 'text-black'}`}>{showBalances ? formatCurrency(account.balance) : '••••'}</p>
+                                            <div className="flex items-center gap-1.5">
+                                                <p className={`font-semibold text-lg ${isDark ? 'text-white' : 'text-black'}`}>{showBalances ? formatCurrency(account.balance) : '••••'}</p>
+                                                <Pencil size={12} className={`opacity-0 group-hover/balance:opacity-100 transition-opacity ${isDark ? 'text-white/60' : 'text-slate-400'}`} />
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -734,7 +883,15 @@ export default function FinanceDashboardPage() {
                     <div className="grid gap-4 py-4">
                         <div className="space-y-2">
                             <Label htmlFor="adjust-balance" className="text-slate-600 text-xs uppercase tracking-wider font-medium">Novo Saldo (R$)</Label>
-                            <Input id="adjust-balance" type="number" placeholder="0.00" className="border-slate-200 rounded-lg shadow-sm text-2xl font-semibold py-6" value={formData.balance || ''} onChange={(e) => setFormData({...formData, balance: e.target.value as any})} />
+                            <Input 
+                                id="adjust-balance" 
+                                type="number" 
+                                step="0.01"
+                                placeholder="0.00" 
+                                className="border-slate-200 rounded-lg shadow-sm text-2xl font-semibold py-6" 
+                                value={formData.balance ?? ''} 
+                                onChange={(e) => setFormData({...formData, balance: e.target.value as any})} 
+                            />
                         </div>
                     </div>
                     <DialogFooter>
@@ -754,6 +911,184 @@ export default function FinanceDashboardPage() {
                     <DialogFooter className="mt-4">
                         <Button variant="outline" className="border-slate-200 hover:bg-slate-50 text-slate-600 rounded-lg" onClick={() => setIsDeleteOpen(false)}>Cancelar</Button>
                         <Button className="bg-red-500 hover:bg-red-600 text-white rounded-lg" onClick={handleDeleteAccount}>Sim, excluir conta</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal Editar Valores dos Indicadores */}
+            <Dialog open={isEditMetricsOpen} onOpenChange={setIsEditMetricsOpen}>
+                <DialogContent className="bg-white border-slate-200 rounded-2xl shadow-lg sm:max-w-[500px]">
+                    <DialogHeader>
+                        <DialogTitle className="text-slate-900 text-xl font-semibold flex items-center gap-2">
+                            <Pencil className="w-5 h-5 text-slate-500" />
+                            Editar Valores Consolidados
+                        </DialogTitle>
+                        <p className="text-sm text-slate-500">
+                            Ajuste manualmente os valores dos indicadores exibidos no card de Capital Líquido.
+                        </p>
+                    </DialogHeader>
+
+                    <div className="grid gap-3.5 py-4 max-h-[60vh] overflow-y-auto pr-1">
+                        {/* Saldo Bancário */}
+                        <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                            <div className="flex justify-between items-center">
+                                <Label htmlFor="metric-bankBalance" className="text-slate-800 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                                    <div className="w-2.5 h-2.5 rounded-sm bg-black shrink-0" />
+                                    Saldo Bancário (R$)
+                                </Label>
+                                <button
+                                    type="button"
+                                    onClick={() => setMetricsForm(prev => ({ ...prev, bankBalance: String(currentBankBalance) }))}
+                                    className="text-[11px] text-slate-400 hover:text-slate-700 flex items-center gap-1 transition-colors font-medium"
+                                    title="Restaurar valor calculado das contas bancárias"
+                                >
+                                    <RotateCcw size={11} /> Auto ({formatCurrency(currentBankBalance)})
+                                </button>
+                            </div>
+                            <Input
+                                id="metric-bankBalance"
+                                type="number"
+                                step="0.01"
+                                placeholder="0.00"
+                                className="border-slate-200 bg-white rounded-lg shadow-sm font-semibold text-slate-900"
+                                value={metricsForm.bankBalance}
+                                onChange={(e) => setMetricsForm({ ...metricsForm, bankBalance: e.target.value })}
+                            />
+                        </div>
+
+                        {/* A Receber */}
+                        <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                            <div className="flex justify-between items-center">
+                                <Label htmlFor="metric-futureReceivables" className="text-slate-800 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                                    <div className="w-2.5 h-2.5 rounded-sm bg-green-500 shrink-0" />
+                                    A Receber (R$)
+                                </Label>
+                                <button
+                                    type="button"
+                                    onClick={() => setMetricsForm(prev => ({ ...prev, futureReceivables: String(totalFutureReceivables) }))}
+                                    className="text-[11px] text-slate-400 hover:text-slate-700 flex items-center gap-1 transition-colors font-medium"
+                                    title="Restaurar valor calculado dos lançamentos"
+                                >
+                                    <RotateCcw size={11} /> Auto ({formatCurrency(totalFutureReceivables)})
+                                </button>
+                            </div>
+                            <Input
+                                id="metric-futureReceivables"
+                                type="number"
+                                step="0.01"
+                                placeholder="0.00"
+                                className="border-slate-200 bg-white rounded-lg shadow-sm font-semibold text-slate-900"
+                                value={metricsForm.futureReceivables}
+                                onChange={(e) => setMetricsForm({ ...metricsForm, futureReceivables: e.target.value })}
+                            />
+                        </div>
+
+                        {/* Futuro Aporte do Sócio */}
+                        <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                            <div className="flex justify-between items-center">
+                                <Label htmlFor="metric-overdueReceivables" className="text-slate-800 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                                    <div className="w-2.5 h-2.5 rounded-sm bg-rose-500 shrink-0" />
+                                    Futuro Aporte do Sócio (R$)
+                                </Label>
+                                <button
+                                    type="button"
+                                    onClick={() => setMetricsForm(prev => ({ ...prev, overdueReceivables: String(totalOverdueReceivables) }))}
+                                    className="text-[11px] text-slate-400 hover:text-slate-700 flex items-center gap-1 transition-colors font-medium"
+                                    title="Restaurar valor do sistema"
+                                >
+                                    <RotateCcw size={11} /> Auto ({formatCurrency(totalOverdueReceivables)})
+                                </button>
+                            </div>
+                            <Input
+                                id="metric-overdueReceivables"
+                                type="number"
+                                step="0.01"
+                                placeholder="0.00"
+                                className="border-slate-200 bg-white rounded-lg shadow-sm font-semibold text-slate-900"
+                                value={metricsForm.overdueReceivables}
+                                onChange={(e) => setMetricsForm({ ...metricsForm, overdueReceivables: e.target.value })}
+                            />
+                        </div>
+
+                        {/* Estoque */}
+                        <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                            <div className="flex justify-between items-center">
+                                <Label htmlFor="metric-stock" className="text-slate-800 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                                    <div className="w-2.5 h-2.5 rounded-sm bg-[#f5a623] shrink-0" />
+                                    Estoque (R$)
+                                </Label>
+                                <button
+                                    type="button"
+                                    onClick={() => setMetricsForm(prev => ({ ...prev, stock: String(totalStockValue) }))}
+                                    className="text-[11px] text-slate-400 hover:text-slate-700 flex items-center gap-1 transition-colors font-medium"
+                                    title="Restaurar valor calculado do inventário"
+                                >
+                                    <RotateCcw size={11} /> Auto ({formatCurrency(totalStockValue)})
+                                </button>
+                            </div>
+                            <Input
+                                id="metric-stock"
+                                type="number"
+                                step="0.01"
+                                placeholder="0.00"
+                                className="border-slate-200 bg-white rounded-lg shadow-sm font-semibold text-slate-900"
+                                value={metricsForm.stock}
+                                onChange={(e) => setMetricsForm({ ...metricsForm, stock: e.target.value })}
+                            />
+                        </div>
+
+                        {/* Containers */}
+                        <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                            <div className="flex justify-between items-center">
+                                <Label htmlFor="metric-containers" className="text-slate-800 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                                    <div className="w-2.5 h-2.5 rounded-sm bg-[#0070f3] shrink-0" />
+                                    Containers em Trânsito (R$)
+                                </Label>
+                                <button
+                                    type="button"
+                                    onClick={() => setMetricsForm(prev => ({ ...prev, containers: String(totalContainersValue) }))}
+                                    className="text-[11px] text-slate-400 hover:text-slate-700 flex items-center gap-1 transition-colors font-medium"
+                                    title="Restaurar valor calculado das importações"
+                                >
+                                    <RotateCcw size={11} /> Auto ({formatCurrency(totalContainersValue)})
+                                </button>
+                            </div>
+                            <Input
+                                id="metric-containers"
+                                type="number"
+                                step="0.01"
+                                placeholder="0.00"
+                                className="border-slate-200 bg-white rounded-lg shadow-sm font-semibold text-slate-900"
+                                value={metricsForm.containers}
+                                onChange={(e) => setMetricsForm({ ...metricsForm, containers: e.target.value })}
+                            />
+                        </div>
+                    </div>
+
+                    <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-between items-center gap-2 pt-2 border-t border-slate-100">
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="text-slate-400 hover:text-slate-700 text-xs w-full sm:w-auto"
+                            onClick={handleResetMetrics}
+                        >
+                            Restaurar Automáticos
+                        </Button>
+                        <div className="flex gap-2 w-full sm:w-auto justify-end">
+                            <Button 
+                                variant="outline" 
+                                className="border-slate-200 hover:bg-slate-50 text-slate-600 rounded-lg text-xs" 
+                                onClick={() => setIsEditMetricsOpen(false)}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button 
+                                className="bg-black hover:bg-slate-800 text-white rounded-lg text-xs px-4" 
+                                onClick={handleSaveMetrics}
+                            >
+                                Salvar Valores
+                            </Button>
+                        </div>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
