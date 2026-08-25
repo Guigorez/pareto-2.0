@@ -31,6 +31,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useInventoryHistory, useProductDetail, useUpsertProductProfile } from '@/hooks/use-product-profile'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+import { ProductDescriptionEditor } from '@/components/modules/inventory/ProductDescriptionEditor'
 import { toast } from 'sonner'
 
 const parseNum = (val: any) => parseFloat(String(val).replace(',', '.')) || 0
@@ -485,13 +486,25 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                         {/* Divisor */}
                         <div className="border-t border-border my-4" />
 
-                        {/* Bottom: Descrição */}
-                        <div className="flex-1 flex flex-col justify-start">
-                            <h4 className="text-xs font-semibold text-foreground mb-1.5">Descrição</h4>
-                            <p className="text-xs leading-relaxed text-muted-foreground whitespace-pre-line">
-                                {formData.notes || realProfile?.notes || 'Nenhuma descrição informada.'}
-                            </p>
-                        </div>
+                        {/* Bottom: Descrição com Editor Tiptap e Botão Lápis */}
+                        <ProductDescriptionEditor
+                            initialContent={formData.notes || realProfile?.notes || ''}
+                            onSave={(newNotes) => {
+                                setFormData(prev => ({ ...prev, notes: newNotes }))
+                                upsertProfile({
+                                    productSku: sku,
+                                    payload: { notes: newNotes }
+                                }, {
+                                    onSuccess: () => {
+                                        toast.success('Descrição atualizada com sucesso!')
+                                    },
+                                    onError: () => {
+                                        toast.error('Erro ao salvar descrição.')
+                                    }
+                                })
+                            }}
+                            isSaving={isSavingProfile}
+                        />
                     </div>
 
                 </div>

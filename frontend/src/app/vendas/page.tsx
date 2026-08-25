@@ -1060,27 +1060,55 @@ export default function SalesPage() {
 
     const daysInPeriod = useMemo(() => {
         if (!startDate || !endDate) return 1
-        const diffTime = Math.abs(endDate.getTime() - startDate.getTime())
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-        return Math.max(1, diffDays)
+        return Math.max(1, differenceInCalendarDays(endDate, startDate) + 1)
     }, [startDate, endDate])
 
     const avgOrdersPerDay = useMemo(() => {
         const todayDate = new Date()
+        const currentOrders = kpis?.total_orders || kpis?.total_items || 0
         
-        // Se estiver filtrando "Mês Passado", calcula a média diária do mês passado completo
+        // 1. Hoje / Ontem: Mostra a média diária do mês atual (ex: 51 ped./dia)
+        if (dateFilter === 'hoje' || dateFilter === 'ontem') {
+            const daysElapsed = Math.max(1, todayDate.getDate())
+            const monthOrders = monthData?.kpis?.total_orders || monthData?.kpis?.total_items || currentOrders
+            return Math.round(monthOrders / daysElapsed)
+        }
+
+        // 2. Este Mês: Divide pedidos do mês pelos dias já decorridos
+        if (dateFilter === 'mes') {
+            const daysElapsed = Math.max(1, todayDate.getDate())
+            return Math.round(currentOrders / daysElapsed)
+        }
+
+        // 3. Mês Passado: Divide pelos dias totais do mês passado (28, 30 ou 31)
         if (dateFilter === 'mes_passado') {
             const prevMonthDate = subMonths(todayDate, 1)
             const totalDaysInPrevMonth = endOfMonth(prevMonthDate).getDate()
-            const ord = kpis?.total_orders || kpis?.total_items || 0
-            return Math.round(ord / totalDaysInPrevMonth)
+            return Math.round(currentOrders / totalDaysInPrevMonth)
         }
 
-        // Para os demais períodos (Hoje, Ontem, 7 dias, Este Mês, etc.), calcula a média diária do mês atual
-        const daysElapsed = Math.max(1, todayDate.getDate())
-        const monthOrders = (dateFilter === 'mes' ? kpis?.total_orders : monthData?.kpis?.total_orders) || (dateFilter === 'mes' ? kpis?.total_items : monthData?.kpis?.total_items) || 0
-        return Math.round(monthOrders / daysElapsed)
-    }, [dateFilter, kpis?.total_orders, kpis?.total_items, monthData?.kpis?.total_orders, monthData?.kpis?.total_items])
+        // 4. Este Ano: Divide pelos dias decorridos no ano até hoje
+        if (dateFilter === 'ano') {
+            const startYear = startOfYear(todayDate)
+            const daysElapsedInYear = Math.max(1, differenceInCalendarDays(todayDate, startYear) + 1)
+            return Math.round(currentOrders / daysElapsedInYear)
+        }
+
+        // 5. Ano Passado: Divide pelos 365/366 dias do ano passado
+        if (dateFilter === 'ano_passado') {
+            const prevYear = subYears(todayDate, 1)
+            const startYear = startOfYear(prevYear)
+            const endYear = endOfYear(prevYear)
+            const daysInPrevYear = Math.max(1, differenceInCalendarDays(endYear, startYear) + 1)
+            return Math.round(currentOrders / daysInPrevYear)
+        }
+
+        // 6. Demais períodos (7 dias, 14 dias, 30 dias, semana, customizado):
+        const diff = Math.max(1, differenceInCalendarDays(endDate, startDate) + 1)
+        return Math.round(currentOrders / diff)
+    }, [dateFilter, kpis?.total_orders, kpis?.total_items, monthData?.kpis?.total_orders, monthData?.kpis?.total_items, startDate, endDate])
+
+    const prevKpis = prevData?.kpis
 
     const netProfitCalc = useMemo(() => {
         const rev = kpis?.total_revenue || 0
@@ -1153,8 +1181,6 @@ export default function SalesPage() {
         }
         return null
     }
-
-    const prevKpis = prevData?.kpis
 
     // Helper to calculate percentage growth / variation
     const calcGrowth = (current: number, previous: number) => {
@@ -1675,7 +1701,8 @@ export default function SalesPage() {
                                 </p>
                             ) : (
                                 <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    Média: {avgOrdersPerDay || 0} ped./dia
+                                    {dateFilter === 'hoje' || dateFilter === 'ontem' ? 'Média do mês: ' : 'Média: '}
+                                    {avgOrdersPerDay || 0} ped./dia
                                 </p>
                             )}
                         </div>
