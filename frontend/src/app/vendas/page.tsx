@@ -45,15 +45,9 @@ export interface DatePresetItem {
 const BASE_DATE_PRESETS: DatePresetItem[] = [
     { label: 'Hoje', key: 'hoje' },
     { label: 'Ontem', key: 'ontem' },
-    { label: 'Esta semana', key: 'semana' },
-    { label: 'Semana passada', key: 'semana_passada' },
-    { label: 'Últimos 7 dias', key: '7dias' },
-    { label: 'Últimos 14 dias', key: '14dias' },
-    { label: 'Últimos 30 dias', key: '30dias' },
-    { label: 'Este mês', key: 'mes' },
-    { label: 'Mês passado', key: 'mes_passado' },
-    { label: 'Este ano', key: 'ano' },
-    { label: 'Ano passado', key: 'ano_passado' },
+    { label: 'Semana atual', key: 'semana' },
+    { label: 'Mês atual', key: 'mes' },
+    { label: 'Ano atual', key: 'ano' },
 ]
 
 type DatePresetKey = string
@@ -499,15 +493,15 @@ export default function SalesPage() {
         const filterStr = String(dateFilter);
         if (filterStr === 'hoje') return 'HOJE'
         if (filterStr === 'ontem') return 'ONTEM'
-        if (filterStr === 'semana') return 'ESTA SEMANA'
+        if (filterStr === 'semana') return 'SEMANA ATUAL'
         if (filterStr === 'semana_passada') return 'SEMANA PASSADA'
         if (filterStr === '7dias') return 'ÚLTIMOS 7 DIAS'
         if (filterStr === '14dias') return 'ÚLTIMOS 14 DIAS'
         if (filterStr === '28dias') return 'ÚLTIMOS 28 DIAS'
         if (filterStr === '30dias') return 'ÚLTIMOS 30 DIAS'
-        if (filterStr === 'mes') return 'ESTE MÊS'
+        if (filterStr === 'mes') return 'MÊS ATUAL'
         if (filterStr === 'mes_passado') return 'MÊS PASSADO'
-        if (filterStr === 'ano') return 'ESTE ANO'
+        if (filterStr === 'ano') return 'ANO ATUAL'
         if (filterStr === 'ano_passado') return 'ANO PASSADO'
         if (customRange?.from) {
             const formatDay = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })
