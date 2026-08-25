@@ -90,6 +90,17 @@ function normalizeSearchText(text: string): string {
         .trim()
 }
 
+function formatLocationCityName(raw: string): string {
+    if (!raw) return 'Outros'
+    const parts = raw.split(',')
+    if (parts.length === 2) {
+        const city = parts[0].trim().toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+        const uf = parts[1].trim().toUpperCase()
+        return `${city}, ${uf}`
+    }
+    return raw.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+}
+
 function GrowthBadge({ growth, comparisonLabel }: { growth: { isPositive: boolean, formatted: string, isZero: boolean }, comparisonLabel: string }) {
     if (growth.isZero) {
         return (
@@ -1304,6 +1315,65 @@ export default function SalesPage() {
         }).filter((item: any) => item.revenue > 0 || item.orders > 0)
     }, [data?.channel_performance, chartPalette])
 
+    const locationPipelineData = useMemo(() => {
+        if (!data?.city_performance || data.city_performance.length === 0) {
+            return { stateSegments: [], cityItems: [] }
+        }
+
+        const totalRevenue = data.city_performance.reduce((acc: number, c: any) => acc + (c.revenue || 0), 0) || 1
+        const palette = chartPalette && chartPalette.length > 0 ? chartPalette : ['#18181b', '#3f3f46', '#52525b', '#71717a', '#a1a1aa', '#d4d4d8']
+
+        // 1. Group and calculate State segments for the multi-segment bar
+        const stateMap = new Map<string, { name: string, uf: string, revenue: number, orders: number }>()
+        data.city_performance.forEach((c: any) => {
+            const parts = (c.city_name || '').split(',')
+            const rawUf = parts.length > 1 ? parts[1].trim().toUpperCase() : 'OUTROS'
+            const fullName = BRAZIL_STATES_MAP[rawUf] || rawUf
+            
+            const existing = stateMap.get(rawUf) || { name: fullName, uf: rawUf, revenue: 0, orders: 0 }
+            existing.revenue += (c.revenue || 0)
+            existing.orders += (c.orders_count || 0)
+            stateMap.set(rawUf, existing)
+        })
+
+        const sortedStates = Array.from(stateMap.values()).sort((a, b) => b.revenue - a.revenue)
+        const stateColorMap = new Map<string, string>()
+
+        const stateSegments = sortedStates.map((st, index) => {
+            const color = palette[index % palette.length]
+            stateColorMap.set(st.uf, color)
+            stateColorMap.set(st.name.toUpperCase(), color)
+            const share = Math.max(0, (st.revenue / totalRevenue) * 100)
+            return {
+                ...st,
+                share,
+                color
+            }
+        })
+
+        // 2. Format Top Cities (top 5 by revenue)
+        const sortedCities = [...data.city_performance].sort((a: any, b: any) => (b.revenue || 0) - (a.revenue || 0))
+        const cityItems = sortedCities.slice(0, 5).map((c: any, index: number) => {
+            const parts = (c.city_name || '').split(',')
+            const rawUf = parts.length > 1 ? parts[1].trim().toUpperCase() : 'OUTROS'
+            const formattedName = formatLocationCityName(c.city_name)
+            const color = stateColorMap.get(rawUf) || palette[index % palette.length]
+            const share = Math.max(0, ((c.revenue || 0) / totalRevenue) * 100)
+
+            return {
+                name: formattedName,
+                rawName: c.city_name,
+                revenue: c.revenue || 0,
+                orders: c.orders_count || 0,
+                share,
+                color,
+                uf: rawUf
+            }
+        })
+
+        return { stateSegments, cityItems }
+    }, [data?.city_performance, chartPalette])
+
     const today = new Date().toLocaleDateString('pt-BR')
 
     if (isLoading || scenario === 'skeleton') {
@@ -2223,50 +2293,76 @@ export default function SalesPage() {
                                     </div>
                                 )}
 
-                                {/* Card 2: Localização (Ranking de Cidades e Estados) */}
+                                {/* Card 2: Localização (Pipeline Distribution: Estados no Topo + Cidades na Lista) */}
                                 {visibleCharts.location && (
-                                    <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0">
+                                    <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0">
                                         {/* Header Bar */}
-                                        <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20">
+                                        <div className="px-6 py-4 flex items-center justify-between border-b border-border bg-muted/20">
                                             <h3 className="text-sm font-semibold text-foreground tracking-tight">Localização</h3>
-                                            <Tabs value={viewLocation} onValueChange={(v) => setViewLocation(v as any)} className="shrink-0">
-                                                <TabsList className="h-7 p-0.5">
-                                                    <TabsTrigger value="cidades" className="text-xs px-2.5 py-1">Cidades</TabsTrigger>
-                                                    <TabsTrigger value="estados" className="text-xs px-2.5 py-1">Estados</TabsTrigger>
-                                                </TabsList>
-                                            </Tabs>
                                         </div>
 
-                                        {/* Locations List with Progress Bars */}
-                                        <div className="p-6 flex-1 flex flex-col justify-center space-y-3.5">
-                                            {locationList.length === 0 ? (
-                                                <div className="text-center py-6 text-xs text-muted-foreground">
+                                        {/* Content */}
+                                        <div className="p-6 flex-1 flex flex-col justify-center min-w-0">
+                                            {locationPipelineData.cityItems.length === 0 ? (
+                                                <div className="text-center py-10 text-xs text-muted-foreground">
                                                     Nenhuma localização registrada no período.
                                                 </div>
                                             ) : (
-                                                locationList.slice(0, 6).map((item: any, idx: number) => {
-                                                    const maxRev = locationList[0]?.revenue || 1
-                                                    const barWidth = Math.max((item.revenue / maxRev) * 100, 6)
-                                                    const shareOfTotal = ((item.revenue / (kpis?.total_revenue || 1)) * 100).toFixed(0)
-                                                    
-                                                    return (
-                                                        <div key={item.name} className="space-y-1.5">
-                                                            <div className="flex items-center justify-between gap-2">
-                                                                <span className="text-xs font-semibold text-foreground truncate">{item.name}</span>
-                                                                <span className="text-xs font-bold text-foreground tabular-nums shrink-0">
-                                                                    {formatCurrency(item.revenue)}
-                                                                </span>
+                                                <div className="flex flex-col w-full">
+                                                    {/* Top Multi-Segment Stacked Progress Bar (Estados) */}
+                                                    <div className="w-full h-2.5 bg-muted/40 rounded-full overflow-hidden flex mb-6">
+                                                        {locationPipelineData.stateSegments.map((st: any) => (
+                                                            <div 
+                                                                key={st.uf}
+                                                                className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
+                                                                style={{ 
+                                                                    width: `${st.share}%`, 
+                                                                    backgroundColor: st.color 
+                                                                }}
+                                                                title={`${st.name} (${st.uf}): ${st.orders} ped. · ${formatCurrency(st.revenue)} (${st.share.toFixed(0)}%)`}
+                                                            />
+                                                        ))}
+                                                    </div>
+
+                                                    {/* Cities List */}
+                                                    <div className="space-y-4">
+                                                        {locationPipelineData.cityItems.map((item: any) => (
+                                                            <div key={item.rawName} className="flex items-center justify-between gap-4">
+                                                                {/* Left: Indicator dot, City Name and Subtitle (pedidos · faturamento) */}
+                                                                <div className="flex items-center gap-3 min-w-0">
+                                                                    <span 
+                                                                        className="w-2.5 h-2.5 rounded-full shrink-0" 
+                                                                        style={{ backgroundColor: item.color }} 
+                                                                    />
+                                                                    <div className="min-w-0">
+                                                                        <p className="text-xs font-semibold text-foreground truncate">
+                                                                            {item.name}
+                                                                        </p>
+                                                                        <p className="text-[11px] text-muted-foreground font-normal mt-0.5">
+                                                                            {item.orders} {item.orders === 1 ? 'pedido' : 'pedidos'} · {formatCurrency(item.revenue)}
+                                                                        </p>
+                                                                    </div>
+                                                                </div>
+
+                                                                {/* Right: Mini progress bar and Percentage */}
+                                                                <div className="flex items-center gap-3 shrink-0">
+                                                                    <div className="w-14 sm:w-16 h-1.5 bg-muted/60 rounded-full overflow-hidden">
+                                                                        <div 
+                                                                            className="h-full rounded-full transition-all duration-500"
+                                                                            style={{ 
+                                                                                width: `${Math.max(item.share, 4)}%`, 
+                                                                                backgroundColor: item.color 
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                    <span className="text-xs font-mono font-medium text-muted-foreground tabular-nums w-8 text-right">
+                                                                        {item.share.toFixed(0)}%
+                                                                    </span>
+                                                                </div>
                                                             </div>
-                                                            {/* Progress Bar Underneath */}
-                                                            <div className="w-full h-1 bg-muted/60 rounded-full overflow-hidden">
-                                                                <div 
-                                                                    className="h-full bg-foreground rounded-full transition-all duration-500" 
-                                                                    style={{ width: `${barWidth}%` }} 
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    )
-                                                })
+                                                        ))}
+                                                    </div>
+                                                </div>
                                             )}
                                         </div>
                                     </div>
