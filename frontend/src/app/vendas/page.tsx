@@ -1175,7 +1175,7 @@ export default function SalesPage() {
 
                                         <Calendar
                                             mode="range"
-                                            numberOfMonths={1}
+                                            numberOfMonths={2}
                                             selected={
                                                 isComparing && comparisonType === 'custom' && activeCalendarTab === 'compare'
                                                     ? (customCompareRange || { from: prevStartDate, to: prevEndDate })
