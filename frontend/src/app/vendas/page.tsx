@@ -35,17 +35,60 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Switch } from "@/components/ui/switch"
 
-const BASE_DATE_PRESETS = [
+export interface DatePresetItem {
+    label: string
+    key: string
+    from?: Date
+    to?: Date
+}
+
+const BASE_DATE_PRESETS: DatePresetItem[] = [
     { label: 'Hoje', key: 'hoje' },
     { label: 'Ontem', key: 'ontem' },
+    { label: 'Esta semana', key: 'semana' },
+    { label: 'Semana passada', key: 'semana_passada' },
     { label: 'Últimos 7 dias', key: '7dias' },
+    { label: 'Últimos 14 dias', key: '14dias' },
     { label: 'Últimos 30 dias', key: '30dias' },
     { label: 'Este mês', key: 'mes' },
     { label: 'Mês passado', key: 'mes_passado' },
     { label: 'Este ano', key: 'ano' },
-] as const
+    { label: 'Ano passado', key: 'ano_passado' },
+]
 
-type DatePresetKey = typeof BASE_DATE_PRESETS[number]['key'] | 'data' | string
+type DatePresetKey = string
+
+const NUMBER_WORDS: Record<string, number> = {
+    'um': 1, 'uma': 1, 'dois': 2, 'duas': 2, 'tres': 3, 'três': 3, 'quatro': 4, 'cinco': 5,
+    'seis': 6, 'sete': 7, 'oito': 8, 'nove': 9, 'dez': 10, 'quinze': 15,
+    'vinte': 20, 'trinta': 30, 'quarenta': 40, 'cinquenta': 50, 'sessenta': 60,
+    'noventa': 90, 'cem': 100, 'cento': 100
+}
+
+const MONTH_DEFINITIONS = [
+    { name: 'Janeiro', aliases: ['janeiro', 'jan'], index: 0 },
+    { name: 'Fevereiro', aliases: ['fevereiro', 'fev'], index: 1 },
+    { name: 'Março', aliases: ['marco', 'março', 'mar'], index: 2 },
+    { name: 'Abril', aliases: ['abril', 'abr'], index: 3 },
+    { name: 'Maio', aliases: ['maio', 'mai'], index: 4 },
+    { name: 'Junho', aliases: ['junho', 'jun'], index: 5 },
+    { name: 'Julho', aliases: ['julho', 'jul'], index: 6 },
+    { name: 'Agosto', aliases: ['agosto', 'ago'], index: 7 },
+    { name: 'Setembro', aliases: ['setembro', 'set'], index: 8 },
+    { name: 'Outubro', aliases: ['outubro', 'out'], index: 9 },
+    { name: 'Novembro', aliases: ['novembro', 'nov'], index: 10 },
+    { name: 'Dezembro', aliases: ['dezembro', 'dez'], index: 11 },
+]
+
+function normalizeSearchText(text: string): string {
+    return text
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+}
 
 function GrowthBadge({ growth, comparisonLabel }: { growth: { isPositive: boolean, formatted: string, isZero: boolean }, comparisonLabel: string }) {
     if (growth.isZero) {
@@ -97,72 +140,223 @@ export default function SalesPage() {
     const [presetSearchTerm, setPresetSearchTerm] = useState("")
 
     const filteredPresets = useMemo(() => {
-        const term = presetSearchTerm.trim().toLowerCase()
-        if (!term) return BASE_DATE_PRESETS
+        const rawTerm = presetSearchTerm.trim()
+        if (!rawTerm) return BASE_DATE_PRESETS
 
-        const matched = BASE_DATE_PRESETS.filter(p => p.label.toLowerCase().includes(term))
+        const norm = normalizeSearchText(rawTerm)
+        const todayDate = new Date()
 
-        const daysMatch = term.match(/^(\d+)\s*(dias?|d)?$/i)
-        const monthsMatch = term.match(/^(\d+)\s*(m[eê]s|meses|m)?$/i)
-        const yearsMatch = term.match(/^(\d+)\s*(ano|anos|a|y)?$/i)
+        const parseNum = (str: string): number | null => {
+            if (!str) return null
+            if (/^\d+$/.test(str)) return parseInt(str, 10)
+            return NUMBER_WORDS[str] || null
+        }
 
-        const dynamicList: Array<{ label: string, key: string, customDays?: number, customMonths?: number, customYears?: number }> = [...matched]
+        const list: DatePresetItem[] = []
+        const addedKeys = new Set<string>()
 
-        if (daysMatch) {
-            const num = parseInt(daysMatch[1], 10)
-            if (num > 0 && num <= 3650) {
-                const label = num === 1 ? 'Último 1 dia' : `Últimos ${num} dias`
-                if (!dynamicList.some(p => p.label.toLowerCase() === label.toLowerCase())) {
-                    dynamicList.unshift({ label, key: `dynamic_days_${num}`, customDays: num })
-                }
+        const addPreset = (item: DatePresetItem) => {
+            const keyTag = item.key.toLowerCase()
+            const labelTag = item.label.toLowerCase()
+            if (!addedKeys.has(keyTag) && !addedKeys.has(labelTag)) {
+                addedKeys.add(keyTag)
+                addedKeys.add(labelTag)
+                list.push(item)
             }
-        } else if (monthsMatch) {
-            const num = parseInt(monthsMatch[1], 10)
-            if (num > 0 && num <= 120) {
-                const label = num === 1 ? 'Último 1 mês' : `Últimos ${num} meses`
-                if (!dynamicList.some(p => p.label.toLowerCase() === label.toLowerCase())) {
-                    dynamicList.unshift({ label, key: `dynamic_months_${num}`, customMonths: num })
-                }
+        }
+
+        // 1. Context Matchers
+        // A) Hoje / Dia atual
+        if (['hoje', 'today', 'dia atual', 'dia presente', 'atual'].some(s => norm.includes(s)) && !norm.includes('mes') && !norm.includes('ano') && !norm.includes('semana')) {
+            addPreset({ label: 'Hoje', key: 'hoje' })
+        }
+
+        // B) Ontem / Dia anterior
+        if (['ontem', 'yesterday', 'dia anterior', 'ultimo dia'].some(s => norm.includes(s))) {
+            addPreset({ label: 'Ontem', key: 'ontem' })
+        }
+
+        // C) Anteontem / 2 dias atrás
+        if (['anteontem', 'antes de ontem', 'dois dias atras', '2 dias atras'].some(s => norm.includes(s))) {
+            const ante = subDays(todayDate, 2)
+            const s = new Date(ante); s.setHours(0,0,0,0)
+            const e = new Date(ante); e.setHours(23,59,59,999)
+            addPreset({ label: 'Anteontem', key: 'anteontem', from: s, to: e })
+        }
+
+        // D) Semanas: Semana Atual / Esta Semana / Semana Passada / Fim de Semana
+        if (['semana atual', 'esta semana', 'essa semana', 'semana presente', 'semana corrente', 'semana'].some(s => norm.includes(s)) && !norm.includes('passada') && !norm.includes('anterior')) {
+            addPreset({ label: 'Esta semana', key: 'semana' })
+        }
+
+        if (['semana passada', 'ultima semana', 'semana anterior'].some(s => norm.includes(s))) {
+            addPreset({ label: 'Semana passada', key: 'semana_passada' })
+        }
+
+        if (['fds', 'fim de semana', 'final de semana', 'ultimo fim de semana'].some(s => norm.includes(s))) {
+            const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 1 })
+            const sat = subDays(currentWeekStart, 2); sat.setHours(0,0,0,0)
+            const sun = subDays(currentWeekStart, 1); sun.setHours(23,59,59,999)
+            addPreset({ label: 'Último fim de semana', key: 'fds', from: sat, to: sun })
+        }
+
+        // E) Meses: Este Mês / Mês Atual / Mês Passado / Mês Retrasado
+        if (['mes atual', 'este mes', 'esse mes', 'mes presente', 'mes corrente', 'mes'].some(s => norm.includes(s)) && !norm.includes('passado') && !norm.includes('anterior') && !norm.includes('retrasado')) {
+            addPreset({ label: 'Este mês', key: 'mes' })
+        }
+
+        if (['mes passado', 'ultimo mes', 'mes anterior'].some(s => norm.includes(s))) {
+            addPreset({ label: 'Mês passado', key: 'mes_passado' })
+        }
+
+        if (['mes retrasado', 'dois meses atras', '2 meses atras', 'retrasado'].some(s => norm.includes(s))) {
+            const twoMonthsAgo = subMonths(todayDate, 2)
+            const s = startOfMonth(twoMonthsAgo); s.setHours(0,0,0,0)
+            const e = endOfMonth(twoMonthsAgo); e.setHours(23,59,59,999)
+            addPreset({ label: 'Mês retrasado', key: 'mes_retrasado', from: s, to: e })
+        }
+
+        // F) Anos: Este Ano / Ano Atual / Ano Passado / Ano Retrasado
+        if (['ano atual', 'este ano', 'esse ano', 'ano presente', 'ano corrente', 'ano'].some(s => norm.includes(s)) && !norm.includes('passado') && !norm.includes('anterior') && !norm.includes('retrasado')) {
+            addPreset({ label: 'Este ano', key: 'ano' })
+        }
+
+        if (['ano passado', 'ultimo ano', 'ano anterior'].some(s => norm.includes(s))) {
+            addPreset({ label: 'Ano passado', key: 'ano_passado' })
+        }
+
+        if (['ano retrasado', 'dois anos atras', '2 anos atras'].some(s => norm.includes(s))) {
+            const twoYearsAgo = subYears(todayDate, 2)
+            const s = startOfYear(twoYearsAgo); s.setHours(0,0,0,0)
+            const e = endOfYear(twoYearsAgo); e.setHours(23,59,59,999)
+            addPreset({ label: 'Ano retrasado', key: 'ano_retrasado', from: s, to: e })
+        }
+
+        // G) Trimestres & Semestres
+        if (['1 trimestre', 'primeiro trimestre', '1t', 'q1'].some(s => norm.includes(s))) {
+            const y = todayDate.getFullYear()
+            const s = new Date(y, 0, 1, 0, 0, 0, 0)
+            const e = new Date(y, 2, 31, 23, 59, 59, 999)
+            addPreset({ label: `1º Trimestre ${y}`, key: `q1_${y}`, from: s, to: e })
+        }
+        if (['2 trimestre', 'segundo trimestre', '2t', 'q2'].some(s => norm.includes(s))) {
+            const y = todayDate.getFullYear()
+            const s = new Date(y, 3, 1, 0, 0, 0, 0)
+            const e = new Date(y, 5, 30, 23, 59, 59, 999)
+            addPreset({ label: `2º Trimestre ${y}`, key: `q2_${y}`, from: s, to: e })
+        }
+        if (['3 trimestre', 'terceiro trimestre', '3t', 'q3'].some(s => norm.includes(s))) {
+            const y = todayDate.getFullYear()
+            const s = new Date(y, 6, 1, 0, 0, 0, 0)
+            const e = new Date(y, 8, 30, 23, 59, 59, 999)
+            addPreset({ label: `3º Trimestre ${y}`, key: `q3_${y}`, from: s, to: e })
+        }
+        if (['4 trimestre', 'quarto trimestre', '4t', 'q4'].some(s => norm.includes(s))) {
+            const y = todayDate.getFullYear()
+            const s = new Date(y, 9, 1, 0, 0, 0, 0)
+            const e = new Date(y, 11, 31, 23, 59, 59, 999)
+            addPreset({ label: `4º Trimestre ${y}`, key: `q4_${y}`, from: s, to: e })
+        }
+
+        if (['1 semestre', 'primeiro semestre', '1s'].some(s => norm.includes(s))) {
+            const y = todayDate.getFullYear()
+            const s = new Date(y, 0, 1, 0, 0, 0, 0)
+            const e = new Date(y, 5, 30, 23, 59, 59, 999)
+            addPreset({ label: `1º Semestre ${y}`, key: `s1_${y}`, from: s, to: e })
+        }
+        if (['2 semestre', 'segundo semestre', '2s'].some(s => norm.includes(s))) {
+            const y = todayDate.getFullYear()
+            const s = new Date(y, 6, 1, 0, 0, 0, 0)
+            const e = new Date(y, 11, 31, 23, 59, 59, 999)
+            addPreset({ label: `2º Semestre ${y}`, key: `s2_${y}`, from: s, to: e })
+        }
+
+        // H) Specific Month Names (ex: 'julho', 'agosto 2026', 'marco')
+        for (const m of MONTH_DEFINITIONS) {
+            if (m.aliases.some(a => norm.includes(a))) {
+                const yearMatch = norm.match(/\b(20\d\d)\b/)
+                const targetYear = yearMatch ? parseInt(yearMatch[1], 10) : todayDate.getFullYear()
+                const mDate = new Date(targetYear, m.index, 1)
+                const s = startOfMonth(mDate); s.setHours(0,0,0,0)
+                const e = endOfMonth(mDate); e.setHours(23,59,59,999)
+                addPreset({
+                    label: `${m.name} de ${targetYear}`,
+                    key: `month_${targetYear}_${m.index}`,
+                    from: s,
+                    to: e
+                })
             }
-        } else if (yearsMatch) {
-            const num = parseInt(yearsMatch[1], 10)
-            if (num > 0 && num <= 10) {
-                const label = num === 1 ? 'Último 1 ano' : `Últimos ${num} anos`
-                if (!dynamicList.some(p => p.label.toLowerCase() === label.toLowerCase())) {
-                    dynamicList.unshift({ label, key: `dynamic_years_${num}`, customYears: num })
+        }
+
+        // I) Specific 4-digit Year (ex: '2025', '2024')
+        const singleYearMatch = norm.match(/^20\d\d$/)
+        if (singleYearMatch) {
+            const y = parseInt(singleYearMatch[0], 10)
+            const s = new Date(y, 0, 1, 0, 0, 0, 0)
+            const e = new Date(y, 11, 31, 23, 59, 59, 999)
+            addPreset({ label: `Ano ${y}`, key: `year_${y}`, from: s, to: e })
+        }
+
+        // J) Dynamic Quantities (e.g. '15 dias', '45d', '3 semanas', '6 meses', '2 anos')
+        const flexMatch = norm.match(/^(?:ultimos?\s+)?(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa|cem)\s*(dias?|d|semanas?|sem|s|mes|meses|m|anos?|a|y)?$/i)
+        if (flexMatch) {
+            const num = parseNum(flexMatch[1])
+            const unit = flexMatch[2] || 'd'
+            if (num && num > 0) {
+                if (/^(dias?|d)$/i.test(unit) && num <= 3650) {
+                    const start = subDays(todayDate, num - 1); start.setHours(0,0,0,0)
+                    const end = new Date(todayDate); end.setHours(23,59,59,999)
+                    addPreset({
+                        label: num === 1 ? 'Último 1 dia' : `Últimos ${num} dias`,
+                        key: `dynamic_days_${num}`,
+                        from: start,
+                        to: end
+                    })
+                } else if (/^(semanas?|sem|s)$/i.test(unit) && num <= 200) {
+                    const start = subDays(todayDate, (num * 7) - 1); start.setHours(0,0,0,0)
+                    const end = new Date(todayDate); end.setHours(23,59,59,999)
+                    addPreset({
+                        label: num === 1 ? 'Última 1 semana' : `Últimas ${num} semanas`,
+                        key: `dynamic_weeks_${num}`,
+                        from: start,
+                        to: end
+                    })
+                } else if (/^(mes|meses|m)$/i.test(unit) && num <= 120) {
+                    const start = subMonths(todayDate, num); start.setHours(0,0,0,0)
+                    const end = new Date(todayDate); end.setHours(23,59,59,999)
+                    addPreset({
+                        label: num === 1 ? 'Último 1 mês' : `Últimos ${num} meses`,
+                        key: `dynamic_months_${num}`,
+                        from: start,
+                        to: end
+                    })
+                } else if (/^(anos?|a|y)$/i.test(unit) && num <= 10) {
+                    const start = subYears(todayDate, num); start.setHours(0,0,0,0)
+                    const end = new Date(todayDate); end.setHours(23,59,59,999)
+                    addPreset({
+                        label: num === 1 ? 'Último 1 ano' : `Últimos ${num} anos`,
+                        key: `dynamic_years_${num}`,
+                        from: start,
+                        to: end
+                    })
                 }
             }
         }
 
-        return dynamicList
+        // K) Fallback substring match across base presets
+        BASE_DATE_PRESETS.forEach(p => {
+            const normP = normalizeSearchText(p.label)
+            if (normP.includes(norm) || norm.includes(normP)) {
+                addPreset(p)
+            }
+        })
+
+        return list
     }, [presetSearchTerm])
 
-    const handleSelectPreset = (preset: any) => {
-        const todayDate = new Date()
-        if (preset.customDays) {
-            const start = subDays(todayDate, preset.customDays - 1)
-            start.setHours(0,0,0,0)
-            const end = new Date(todayDate)
-            end.setHours(23,59,59,999)
-            setCustomRange({ from: start, to: end })
-            setDateFilter(preset.key)
-            return
-        }
-        if (preset.customMonths) {
-            const start = subMonths(todayDate, preset.customMonths)
-            start.setHours(0,0,0,0)
-            const end = new Date(todayDate)
-            end.setHours(23,59,59,999)
-            setCustomRange({ from: start, to: end })
-            setDateFilter(preset.key)
-            return
-        }
-        if (preset.customYears) {
-            const start = subYears(todayDate, preset.customYears)
-            start.setHours(0,0,0,0)
-            const end = new Date(todayDate)
-            end.setHours(23,59,59,999)
-            setCustomRange({ from: start, to: end })
+    const handleSelectPreset = (preset: DatePresetItem) => {
+        if (preset.from && preset.to) {
+            setCustomRange({ from: preset.from, to: preset.to })
             setDateFilter(preset.key)
             return
         }
@@ -207,6 +401,12 @@ export default function SalesPage() {
             end.setHours(23,59,59,999)
             return { startDate: start, endDate: end }
         }
+        if (dateFilter === 'semana_passada') {
+            const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 0 })
+            const start = subDays(currentWeekStart, 7); start.setHours(0,0,0,0)
+            const end = subDays(currentWeekStart, 1); end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
         if (dateFilter === '7dias') {
             const start = subDays(new Date(), 7)
             start.setHours(0,0,0,0)
@@ -214,8 +414,20 @@ export default function SalesPage() {
             end.setHours(23,59,59,999)
             return { startDate: start, endDate: end }
         }
+        if (dateFilter === '14dias') {
+            const start = subDays(todayDate, 14); start.setHours(0,0,0,0)
+            const end = new Date(todayDate); end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
         if (dateFilter === '28dias') {
             const start = subDays(new Date(), 28)
+            start.setHours(0,0,0,0)
+            const end = new Date(todayDate)
+            end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
+        if (dateFilter === '30dias') {
+            const start = subDays(todayDate, 30)
             start.setHours(0,0,0,0)
             const end = new Date(todayDate)
             end.setHours(23,59,59,999)
@@ -243,7 +455,13 @@ export default function SalesPage() {
             end.setHours(23,59,59,999)
             return { startDate: start, endDate: end }
         }
-        // dateFilter === 'data'
+        if (dateFilter === 'ano_passado') {
+            const lastYear = subYears(todayDate, 1)
+            const start = startOfYear(lastYear); start.setHours(0,0,0,0)
+            const end = endOfYear(lastYear); end.setHours(23,59,59,999)
+            return { startDate: start, endDate: end }
+        }
+        // Custom or Dynamic Range
         if (customRange?.from) {
             const start = new Date(customRange.from.getTime())
             start.setHours(0,0,0,0)
@@ -270,9 +488,16 @@ export default function SalesPage() {
         const filterStr = String(dateFilter);
         if (filterStr === 'hoje') return 'HOJE'
         if (filterStr === 'ontem') return 'ONTEM'
-        if (filterStr === 'mes') return 'ESTE MÊS'
+        if (filterStr === 'semana') return 'ESTA SEMANA'
+        if (filterStr === 'semana_passada') return 'SEMANA PASSADA'
+        if (filterStr === '7dias') return 'ÚLTIMOS 7 DIAS'
+        if (filterStr === '14dias') return 'ÚLTIMOS 14 DIAS'
+        if (filterStr === '28dias') return 'ÚLTIMOS 28 DIAS'
         if (filterStr === '30dias') return 'ÚLTIMOS 30 DIAS'
-        if (filterStr === 'ano') return 'ÚLTIMO ANO'
+        if (filterStr === 'mes') return 'ESTE MÊS'
+        if (filterStr === 'mes_passado') return 'MÊS PASSADO'
+        if (filterStr === 'ano') return 'ESTE ANO'
+        if (filterStr === 'ano_passado') return 'ANO PASSADO'
         if (customRange?.from) {
             const formatDay = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })
             if (customRange.to && !isSameDay(customRange.from, customRange.to)) {
@@ -365,11 +590,24 @@ export default function SalesPage() {
             const end = subDays(todayDate, 7); end.setHours(23, 59, 59, 999)
             return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. semana anterior', formattedCompareDateRange: 'Semana anterior' }
         }
+
+        if (dateFilter === 'semana_passada') {
+            const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 0 })
+            const start = subDays(currentWeekStart, 14); start.setHours(0, 0, 0, 0)
+            const end = subDays(currentWeekStart, 8); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. semana retrasada', formattedCompareDateRange: 'Semana retrasada' }
+        }
         
         if (dateFilter === '7dias') {
             const start = subDays(todayDate, 14); start.setHours(0, 0, 0, 0)
             const end = subDays(todayDate, 7); end.setHours(23, 59, 59, 999)
             return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 7 dias anteriores', formattedCompareDateRange: '7d anteriores' }
+        }
+
+        if (dateFilter === '14dias') {
+            const start = subDays(todayDate, 28); start.setHours(0, 0, 0, 0)
+            const end = subDays(todayDate, 14); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 14 dias anteriores', formattedCompareDateRange: '14d anteriores' }
         }
         
         if (dateFilter === '28dias') {
@@ -403,6 +641,13 @@ export default function SalesPage() {
             const start = startOfYear(lastYear); start.setHours(0, 0, 0, 0)
             const end = endOfYear(lastYear); end.setHours(23, 59, 59, 999)
             return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. ano anterior', formattedCompareDateRange: 'Ano anterior' }
+        }
+
+        if (dateFilter === 'ano_passado') {
+            const twoYearsAgo = subYears(todayDate, 2)
+            const start = startOfYear(twoYearsAgo); start.setHours(0, 0, 0, 0)
+            const end = endOfYear(twoYearsAgo); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 2 anos atrás', formattedCompareDateRange: '2 anos atrás' }
         }
         
         if (startDate && endDate) {
