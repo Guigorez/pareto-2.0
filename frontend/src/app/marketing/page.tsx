@@ -161,106 +161,166 @@ export default function MarketingPage() {
   const valueOrLoading = (value: string) => (isMarketingLoading ? "—" : value);
 
   return (
-    <div className="w-full bg-white">
-      <div className="flex flex-col gap-6 w-full">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric
-            icon={Briefcase}
-            title="Investimento em Ads"
-            value={valueOrLoading(formatCurrency(kpis.spend))}
-          />
-          <Metric
-            icon={CircleDollarSign}
-            title="Pedidos com Ads"
-            value={valueOrLoading(kpis.orders.toLocaleString("pt-BR"))}
-          />
-          <Metric
-            icon={Target}
-            title="ACOS médio"
-            value={valueOrLoading(`${kpis.acos.toFixed(1).replace(".", ",")}%`)}
-          />
-          <Metric
-            icon={Percent}
-            title="TACOS médio"
-            value={valueOrLoading(
-              `${kpis.tacos.toFixed(1).replace(".", ",")}%`,
-            )}
-          />
+    <div className="w-full min-h-screen bg-background text-foreground pb-12">
+      {/* Top Action Bar */}
+      <div className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border/40 py-3 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-semibold tracking-tight text-foreground font-display">
+                Marketing & Ads
+              </h1>
+              <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Tempo Real
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Gestão de investimento, campanhas, funil e performance de Ads
+            </p>
+          </div>
         </div>
+      </div>
+
+      <div className="flex flex-col gap-6 w-full">
+        {/* KPI Cards Grid */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Card 1: Investimento em Ads */}
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+              <span className="text-xs font-medium text-muted-foreground">Investimento em Ads</span>
+              <Briefcase className="h-3.5 w-3.5 text-muted-foreground" />
+            </div>
+            <div className="p-4 flex-1 flex flex-col justify-between">
+              <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                {valueOrLoading(formatCurrency(kpis.spend))}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                Fat. Ads: {valueOrLoading(formatCurrency(kpis.adsRevenue))}
+              </p>
+            </div>
+          </div>
+
+          {/* Card 2: Pedidos com Ads */}
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+              <span className="text-xs font-medium text-muted-foreground">Pedidos com Ads</span>
+              <CircleDollarSign className="h-3.5 w-3.5 text-muted-foreground" />
+            </div>
+            <div className="p-4 flex-1 flex flex-col justify-between">
+              <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                {valueOrLoading(kpis.orders.toLocaleString("pt-BR"))} <span className="text-sm font-normal text-muted-foreground">ped.</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                Ticket Médio Ads: {valueOrLoading(formatCurrency(kpis.orders > 0 ? kpis.adsRevenue / kpis.orders : 0))}
+              </p>
+            </div>
+          </div>
+
+          {/* Card 3: ACOS Médio */}
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+              <span className="text-xs font-medium text-muted-foreground">ACOS Médio</span>
+              <Target className="h-3.5 w-3.5 text-muted-foreground" />
+            </div>
+            <div className="p-4 flex-1 flex flex-col justify-between">
+              <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                {valueOrLoading(`${kpis.acos.toFixed(1).replace(".", ",")}%`)}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                Custo/Ped: {valueOrLoading(formatCurrency(kpis.orders > 0 ? kpis.spend / kpis.orders : 0))}
+              </p>
+            </div>
+          </div>
+
+          {/* Card 4: TACOS Médio */}
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+              <span className="text-xs font-medium text-muted-foreground">TACOS Médio</span>
+              <Percent className="h-3.5 w-3.5 text-muted-foreground" />
+            </div>
+            <div className="p-4 flex-1 flex flex-col justify-between">
+              <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                {valueOrLoading(`${kpis.tacos.toFixed(1).replace(".", ",")}%`)}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                Faturamento Total: {valueOrLoading(formatCurrency(kpis.totalRevenue))}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Middle Row: Performance de Campanhas & Calendário */}
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="h-full space-y-6 min-w-0">
-            <Card className="p-5 h-full">
-              <div className="flex flex-col gap-5">
-                <div className="flex flex-row items-start justify-between">
-                  <div className="flex flex-col gap-1">
-                    <p className="text-base font-bold">
-                      Performance de campanhas
-                    </p>
-                    <p className="text-sm text-slate-500">
-                      Funil consolidado dos produtos: impressões, cliques,
-                      carrinhos e pedidos gerados por Ads.
-                    </p>
-                  </div>
-                  <div className="flex flex-row items-center gap-2">
-                    <ToggleGroup
-                      type="single"
-                      value={performancePeriod || ""}
-                      onValueChange={(val) => { if (val) setPerformancePeriod(val); }}
-                      size="sm"
-                      aria-label="Período de performance"
-                    >
-                      <ToggleGroupItem value="period">Período Atual</ToggleGroupItem>
-                      <ToggleGroupItem value="month">Mês Atual</ToggleGroupItem>
-                      <ToggleGroupItem value="year">Ano Atual</ToggleGroupItem>
-                      <ToggleGroupItem value="custom">Personalizar</ToggleGroupItem>
-                    </ToggleGroup>
-                    {performancePeriod === "custom" && (
-                      <div className="flex items-center gap-2">
-                        <Input
-                          type="date"
-                          value={customPerformanceRange?.start || ""}
-                          onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: e.target.value, end: prev?.end || "" }))}
-                          max={formatDate(currentMonth)}
-                        />
-                        <Input
-                          type="date"
-                          value={customPerformanceRange?.end || ""}
-                          onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: prev?.start || "", end: e.target.value }))}
-                          max={formatDate(currentMonth)}
-                        />
-                      </div>
-                    )}
-                  </div>
+          <div className="h-full min-w-0">
+            <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs h-full flex flex-col">
+              {/* Header Bar */}
+              <div className="px-6 py-4 border-b border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground tracking-tight">
+                    Performance de Campanhas
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Evolução de investimento diário e pedidos gerados por Ads
+                  </p>
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ToggleGroup
+                    type="single"
+                    value={performancePeriod || ""}
+                    onValueChange={(val) => { if (val) setPerformancePeriod(val); }}
+                    className="bg-muted/60 p-0.5 rounded-lg border border-border/40"
+                  >
+                    <ToggleGroupItem value="period" className="text-xs px-2.5 py-1 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">Período Atual</ToggleGroupItem>
+                    <ToggleGroupItem value="month" className="text-xs px-2.5 py-1 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">Mês Atual</ToggleGroupItem>
+                    <ToggleGroupItem value="year" className="text-xs px-2.5 py-1 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">Ano Atual</ToggleGroupItem>
+                    <ToggleGroupItem value="custom" className="text-xs px-2.5 py-1 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">Personalizar</ToggleGroupItem>
+                  </ToggleGroup>
+                  {performancePeriod === "custom" && (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="date"
+                        className="h-8 text-xs bg-background"
+                        value={customPerformanceRange?.start || ""}
+                        onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: e.target.value, end: prev?.end || "" }))}
+                        max={formatDate(currentMonth)}
+                      />
+                      <Input
+                        type="date"
+                        className="h-8 text-xs bg-background"
+                        value={customPerformanceRange?.end || ""}
+                        onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: prev?.start || "", end: e.target.value }))}
+                        max={formatDate(currentMonth)}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Chart Content */}
+              <div className="p-6 flex-1 flex flex-col justify-center">
                 <CampaignPerformanceChart
                   grid={performanceGrid}
                   range={performanceRange}
                   isLoading={isPerformanceLoading}
                 />
-                <div className="hidden flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
-                  <Sparkles className="h-4 w-4 text-indigo-600" />
-                  <p className="text-base">
-                    <strong>Insight:</strong> Operação Inverno está acima da
-                    meta de ROAS.
-                    <a href="#" className="ml-2 font-medium text-indigo-600">
-                      Ver análise
-                    </a>
-                  </p>
-                </div>
               </div>
-            </Card>
+            </div>
           </div>
-          <div className="relative h-full min-h-[250px]">
+
+          <div className="relative h-full min-h-[320px]">
             <div className="absolute inset-0">
               <MarketplaceCalendar className="h-full" />
             </div>
           </div>
         </div>
+
+        {/* Bottom Row: Planejamento / Tabela de Campanhas & Chat IA */}
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
             <CampaignTable />
           </div>
-          <div className="relative h-full min-h-[400px]">
+          <div className="relative h-full min-h-[440px]">
             <div className="absolute inset-0">
               <GuilherminaChat />
             </div>
@@ -319,13 +379,13 @@ function CampaignPerformanceChart({
   const xAxisInterval = Math.max(0, Math.ceil(chartData.length / 9) - 1);
 
   return (
-    <div className="h-44 rounded-xl border border-slate-100 bg-white px-2 py-2">
+    <div className="h-56 w-full">
       {isLoading ? (
-        <div className="flex h-full items-center justify-center text-xs text-slate-400">
+        <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
           Carregando desempenho...
         </div>
       ) : chartData.length === 0 ? (
-        <div className="flex h-full items-center justify-center text-xs text-slate-400">
+        <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
           Sem dados de desempenho para o período.
         </div>
       ) : (
@@ -334,7 +394,7 @@ function CampaignPerformanceChart({
             data={chartData}
             margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
           >
-            <CartesianGrid stroke="#eef2f7" vertical={false} />
+            <CartesianGrid stroke="#e4e4e7" strokeDasharray="3 3" vertical={false} opacity={0.6} />
             <XAxis
               dataKey="label"
               axisLine={false}
@@ -342,31 +402,34 @@ function CampaignPerformanceChart({
               interval={xAxisInterval}
               minTickGap={16}
               tickMargin={8}
-              tick={{ fill: "#94a3b8", fontSize: 10 }}
+              tick={{ fill: "#71717a", fontSize: 11 }}
             />
             <YAxis yAxisId="spend" hide />
             <YAxis yAxisId="orders" orientation="right" hide />
             <Tooltip
               isAnimationActive={false}
-              cursor={{ fill: "#f8fafc" }}
+              cursor={{ fill: "rgba(0,0,0,0.03)" }}
               contentStyle={{
-                border: "1px solid #e2e8f0",
+                backgroundColor: "var(--card, #ffffff)",
+                border: "1px solid var(--border, #e4e4e7)",
                 borderRadius: 8,
-                fontSize: 11,
+                fontSize: 12,
+                boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+                color: "var(--foreground, #18181b)",
               }}
               formatter={(value, name) => {
                 if (name === "Investimento") {
                   return [formatCurrency(Number(value)), name];
                 }
-                return [Number(value).toLocaleString("pt-BR"), name];
+                return [`${Number(value).toLocaleString("pt-BR")} ped.`, name];
               }}
             />
             <Bar
               yAxisId="spend"
               dataKey="spent"
               name="Investimento"
-              fill="#c7d2fe"
-              radius={[6, 6, 0, 0]}
+              fill="#18181b"
+              radius={[4, 4, 0, 0]}
               barSize={barSize}
               isAnimationActive={false}
             />
@@ -375,13 +438,13 @@ function CampaignPerformanceChart({
               type="monotone"
               dataKey="orders"
               name="Pedidos por Ads"
-              stroke="#4f46e5"
-              strokeWidth={2.5}
+              stroke="#10b981"
+              strokeWidth={2}
               isAnimationActive={false}
               dot={
                 isDenseSeries
                   ? false
-                  : { r: 3, fill: "#4f46e5", strokeWidth: 0 }
+                  : { r: 3, fill: "#10b981", strokeWidth: 0 }
               }
             />
           </ComposedChart>

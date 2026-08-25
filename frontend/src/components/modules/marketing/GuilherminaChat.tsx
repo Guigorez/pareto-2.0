@@ -530,7 +530,24 @@ export function GuilherminaChat() {
   }, []);
 
   return (
-    <Card className="flex flex-col h-full w-full overflow-hidden border">
+    <div className="flex flex-col h-full w-full overflow-hidden border border-border rounded-lg bg-card shadow-2xs">
+      {/* Header */}
+      <div className="px-6 py-3.5 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2.5">
+          <Avatar className="h-7 w-7 border border-border">
+            <AvatarImage src="/guilhermina-avatar.png" alt="Guilhermina" />
+            <AvatarFallback className="text-xs font-bold bg-muted text-foreground">G</AvatarFallback>
+          </Avatar>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-foreground">Guilhermina AI</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            </div>
+            <p className="text-[10px] text-muted-foreground">Assistente de Ads e Otimizações</p>
+          </div>
+        </div>
+      </div>
+
       <div className="flex flex-col flex-1 min-h-0 bg-background relative [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         
         {/* Chat Messages */}
@@ -538,9 +555,9 @@ export function GuilherminaChat() {
           {messages.map((msg) => (
             <div key={msg.id} className={`flex gap-3 ${msg.role === "user" ? "justify-end" : ""}`}>
               {msg.role === "assistant" && (
-                <Avatar className="h-8 w-8 mt-0.5 shrink-0">
+                <Avatar className="h-8 w-8 mt-0.5 shrink-0 border border-border">
                   <AvatarImage src="/guilhermina-avatar.png" alt="Guilhermina" />
-                  <AvatarFallback>G</AvatarFallback>
+                  <AvatarFallback className="text-xs font-bold bg-muted text-foreground">G</AvatarFallback>
                 </Avatar>
               )}
               
@@ -730,6 +747,6 @@ export function GuilherminaChat() {
           </div>
         </DialogContent>
       </Dialog>
-    </Card>
+    </div>
   );
 }

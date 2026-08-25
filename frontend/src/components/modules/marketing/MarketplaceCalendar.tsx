@@ -4,11 +4,11 @@ import { CalendarDays } from "lucide-react";
 import { marketplaceEvents } from "@/data/marketplace-calendar";
 
 const colors: Record<string, string> = {
-  Shopee: "bg-orange-50 text-orange-700",
-  Magalu: "bg-blue-50 text-blue-700",
-  "Mercado Livre": "bg-yellow-50 text-yellow-700",
-  Amazon: "bg-slate-100 text-slate-700",
-  Todos: "bg-violet-50 text-violet-700",
+  Shopee: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20",
+  Magalu: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+  "Mercado Livre": "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20",
+  Amazon: "bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 border-zinc-500/20",
+  Todos: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
 };
 
 export function MarketplaceCalendar({
@@ -32,46 +32,54 @@ export function MarketplaceCalendar({
 
   return (
     <div
-      className={`rounded-xl border border-border bg-card p-5 h-full max-h-[352px] overflow-hidden ${className}`}
+      className={`border border-border rounded-lg bg-card overflow-hidden shadow-2xs flex flex-col h-full ${className}`}
     >
-      <div className="flex flex-col gap-5 h-full">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50">
-              <CalendarDays className="h-4 w-4 text-indigo-600" />
-            </div>
-            <span className="text-sm font-bold">
-              Calendário de eventos
-            </span>
-          </div>
+      {/* Header Bar */}
+      <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2">
+          <CalendarDays className="h-4 w-4 text-muted-foreground" />
+          <h3 className="text-sm font-semibold text-foreground tracking-tight">
+            Calendário de Eventos
+          </h3>
         </div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-          {upcoming.map(([dateKey, events]) => {
+        <span className="text-[11px] font-mono text-muted-foreground">
+          {upcoming.length} próximos
+        </span>
+      </div>
+
+      {/* Events List */}
+      <div className="p-5 min-h-0 flex-1 space-y-3.5 overflow-y-auto">
+        {upcoming.length === 0 ? (
+          <div className="flex h-full items-center justify-center text-xs text-muted-foreground py-8">
+            Nenhum evento próximo.
+          </div>
+        ) : (
+          upcoming.map(([dateKey, events]) => {
             const date = new Date(`${dateKey}T00:00:00`);
             const marketplaces = Array.from(
               new Set(events.flatMap((event) => event.marketplaces)),
             );
             return (
-              <div key={dateKey} className="flex items-start gap-3">
-                <div className="w-10 shrink-0 text-center">
-                  <div className="text-[10px] font-semibold uppercase text-slate-400">
+              <div key={dateKey} className="flex items-start gap-3 group">
+                <div className="w-10 shrink-0 text-center py-1 px-1 rounded-md bg-muted/30 border border-border/60">
+                  <div className="text-[9px] font-mono font-bold uppercase text-muted-foreground">
                     {date
                       .toLocaleDateString("pt-BR", { month: "short" })
                       .replace(".", "")}
                   </div>
-                  <div className="text-lg font-semibold leading-5 text-slate-800">
+                  <div className="text-base font-bold leading-tight font-display tabular-nums text-foreground">
                     {date.getDate()}
                   </div>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className="text-xs font-medium">
+                  <p className="text-xs font-semibold text-foreground truncate">
                     {events.map((event) => event.title).join(" · ")}
-                  </span>
+                  </p>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {marketplaces.map((marketplace) => (
                       <span
                         key={marketplace}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${colors[marketplace]}`}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium border ${colors[marketplace] || "bg-muted text-muted-foreground border-border"}`}
                       >
                         {marketplace}
                       </span>
@@ -80,8 +88,8 @@ export function MarketplaceCalendar({
                 </div>
               </div>
             );
-          })}
-        </div>
+          })
+        )}
       </div>
     </div>
   );

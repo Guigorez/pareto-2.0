@@ -217,20 +217,16 @@ export default function AdsTableAstryx({
   }, [filteredData, collapsedGroups]);
 
   return (
-    <Card
-      className="font-sans text-slate-900"
-      style={{
-        padding: "16px",
-        overflow: "hidden",
-        fontFamily: "var(--font-geist), ui-sans-serif, system-ui, sans-serif",
-      }}
+    <div
+      className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs text-foreground font-sans"
     >
-      <div className="flex items-center justify-between w-full pb-4 border-b border-slate-200 mb-4">
+      <div className="px-6 py-3.5 border-b border-border bg-muted/20 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-row gap-4 items-center">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost">
+              <Button variant="outline" size="sm" className="h-8 text-xs font-semibold bg-background border-border shadow-2xs">
                 {`${currentMonday.toLocaleDateString("pt-BR")} - ${weekEnd.toLocaleDateString("pt-BR")}`}
+                <ChevronDown className="ml-1.5 h-3.5 w-3.5 text-muted-foreground" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
@@ -668,6 +664,6 @@ export default function AdsTableAstryx({
         open={isDecisionsModalOpen}
         onOpenChange={setIsDecisionsModalOpen}
       />
-    </Card>
+    </div>
   );
 }
