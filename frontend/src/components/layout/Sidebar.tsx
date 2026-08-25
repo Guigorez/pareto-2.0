@@ -24,10 +24,8 @@ import {
   Presentation,
   Store,
   Settings,
-  HelpCircle,
   FlaskConical,
   BarChart3,
-  PackageSearch,
   SlidersHorizontal,
   CalendarRange,
   Truck,
@@ -39,8 +37,6 @@ import {
   Landmark,
   PiggyBank,
   Receipt,
-  FileSpreadsheet,
-  PieChart,
   Menu,
   ChevronDown,
   ChevronsUpDown,
@@ -82,7 +78,6 @@ const baseNavGroups = [
         permission: PERMISSIONS.PAGE_SALES_DASHBOARD,
         children: [
           { label: "Dashboard de Vendas", href: "/vendas", icon: BarChart3, permission: PERMISSIONS.PAGE_SALES_DASHBOARD },
-          { label: "Raio-X do Produto", href: "/vendas/painel-produto", icon: PackageSearch, permission: PERMISSIONS.PAGE_SALES_PRODUCT_PANEL },
           { label: "Estoque Físico", href: "/vendas/inventario", icon: Package, permission: PERMISSIONS.PAGE_SALES_INVENTORY },
           { label: "Luneta", href: "/vendas/luneta", icon: SlidersHorizontal, permission: PERMISSIONS.PAGE_SALES_GOALS },
           { label: "Viabilidade de Margem", href: "/vendas/viabilidade-margem", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
@@ -123,8 +118,6 @@ const baseNavGroups = [
         children: [
           { label: "Posição Consolidada", href: "/financeiro", icon: PiggyBank, permission: PERMISSIONS.PAGE_FINANCE_DASHBOARD },
           { label: "Lançamentos", href: "/financeiro/lancamentos", icon: Receipt, permission: PERMISSIONS.PAGE_FINANCE_POSTINGS },
-          { label: "DRE Analítico", href: "/financeiro/dre", icon: FileSpreadsheet, permission: PERMISSIONS.PAGE_FINANCE_DRE },
-          { label: "DRE Gráfico", href: "/reuniao", icon: PieChart, permission: PERMISSIONS.PAGE_FINANCE_MEETING },
           { label: "Conciliação de Marketplaces", href: "/financeiro/marketplaces", icon: Store, permission: PERMISSIONS.PAGE_FINANCE_MARKETPLACE },
         ],
       },
@@ -134,7 +127,6 @@ const baseNavGroups = [
         permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
         children: [
           { label: "Configuração", href: "/configuracoes", icon: Settings, permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS },
-          { label: "Suporte", href: "/suporte", icon: HelpCircle, permission: PERMISSIONS.PAGE_SYSTEM_SUPPORT },
         ],
       },
     ],
@@ -143,10 +135,10 @@ const baseNavGroups = [
 
 const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
 const BETA_ALLOWED_ROUTES = [
-  "/home", "/vendas", "/vendas/produtos", "/vendas/painel-produto", "/vendas/estrategia", "/vendas/luneta",
+  "/home", "/vendas", "/vendas/estrategia", "/vendas/luneta",
   "/vendas/viabilidade-margem", "/vendas/inventario", "/financeiro", "/financeiro/relatorios",
-  "/financeiro/dre", "/financeiro/lancamentos", "/financeiro/marketplaces",
-  "/vendas/lisalog", "/reuniao", "/tarefas", "/configuracoes", "/suporte",
+  "/financeiro/lancamentos", "/financeiro/marketplaces",
+  "/vendas/lisalog", "/tarefas", "/configuracoes",
   "/marketing", "/compras", "/compras/gestao",
   "/compras/pesquisa-importacao", "/compras/fabricas", "/vendas/planejamento",
   "/vendas/assistencia",
@@ -320,7 +312,7 @@ export function Sidebar() {
     if (href === "/home") return pathname === "/" || pathname === "/home";
 
     if (href === "/vendas") {
-      const siblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/produtos", "/vendas/inventario", "/vendas/planejamento", "/vendas/painel-produto", "/vendas/lisalog", "/vendas/assistencia"];
+      const siblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog", "/vendas/assistencia"];
       return pathname === "/vendas" || (pathname.startsWith("/vendas") && !siblings.some(s => pathname.startsWith(s)));
     }
 
@@ -334,7 +326,7 @@ export function Sidebar() {
     }
 
     if (href === "/financeiro") {
-      const siblings = ["/financeiro/dre", "/financeiro/lancamentos", "/financeiro/marketplaces"];
+      const siblings = ["/financeiro/lancamentos", "/financeiro/marketplaces"];
       return pathname === "/financeiro" || (pathname.startsWith("/financeiro") && !siblings.some(s => pathname.startsWith(s)));
     }
 
@@ -425,4 +417,3 @@ export function Sidebar() {
     </aside>
   );
 }
-

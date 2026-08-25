@@ -1,15 +1,16 @@
-import React, { useEffect, useState, Fragment } from "react"
+import React, { useState, Fragment } from "react"
 import { ProductChannelStats } from "@/types/dashboard"
-import api from "@/services/api"
 import { Loader2, ChevronDown, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useMarketplaceConfigs, useFinancialConfigs } from "@/hooks/use-app-config"
 import { resolveMarketplaceCommission, type MarketplaceConfig } from "@/lib/marketplace-rules"
-import { useProductProfileCatalog } from "@/hooks/use-product-profile"
+import { useProductChannelStats } from "@/hooks/use-sales"
+import Image from "next/image"
 
 interface ProductChannelBreakdownProps {
     sku: string
     productName?: string
+    imageUrl?: string | null
     startDate?: Date
     endDate?: Date
 }
@@ -23,10 +24,9 @@ interface ChannelV1Props {
     imageUrl?: string | null
     marketplaceConfigs: Record<string, MarketplaceConfig>
     globalConfigs: { tax_percent: number, commission_percent: number, ads_percent: number, logistics_fixed_per_order: number, logistics_fixed_per_item: number, freight_percent: number, isLoading: boolean }
-    catalogTaxCredit: number
 }
 
-function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName, imageUrl, marketplaceConfigs, globalConfigs, catalogTaxCredit }: ChannelV1Props) {
+function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName, imageUrl, marketplaceConfigs, globalConfigs }: ChannelV1Props) {
     const rawNameRaw = channel.channel.split(' ')[0].toUpperCase()
     const nameMap: Record<string, string> = {
         'MERCADO': 'ML',
@@ -45,11 +45,8 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
     const commRate = resolvedComm.commissionPercent
     const displayCommission = Math.max(0, (channel.commission_amount || 0) - pixSubsidyAmount)
 
-    const freightRate = mkpConfig.freight ?? globalConfigs.freight_percent
     const taxRate = globalConfigs.tax_percent
-    const logisticsRate = (globalConfigs.logistics_fixed_per_order || 0) + (globalConfigs.logistics_fixed_per_item || 0)
-    
-    const taxCreditValue = catalogTaxCredit * ((channel as any).quantity || channel.orders_count || 1)
+    const taxCreditValue = channel.tax_credit || 0
     
     const profit = (channel.total_revenue || 0) - 
                    (channel.commission_amount || 0) - 
@@ -223,9 +220,11 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
                         {imageUrl ? (
                             <>
                                 <div className="absolute inset-0 z-0 opacity-100 dark:opacity-20 [mask-image:linear-gradient(to_bottom,white_0%,white_40%,transparent_80%)] dark:[mask-image:none]">
-                                    <img 
-                                        src={imageUrl} 
-                                        alt={productName || 'Produto'} 
+                                    <Image
+                                        src={imageUrl}
+                                        alt={productName || 'Produto'}
+                                        fill
+                                        sizes="(min-width: 768px) 40vw, 100vw"
                                         className="w-full h-full object-cover mix-blend-multiply dark:mix-blend-normal"
                                     />
                                 </div>
@@ -298,56 +297,16 @@ function ChannelV1({ channel, grandTotal, isExpanded, toggleExpand, productName,
     )
 }
 
-export function ProductChannelBreakdown({ sku, productName, startDate, endDate }: ProductChannelBreakdownProps) {
-    const [data, setData] = useState<ProductChannelStats[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState(false)
+export function ProductChannelBreakdown({ sku, productName, imageUrl, startDate, endDate }: ProductChannelBreakdownProps) {
     const [expandedChannel, setExpandedChannel] = useState<string | null>(null)
 
     const { marketplaceConfigs } = useMarketplaceConfigs()
     const globalConfigs = useFinancialConfigs()
-    
-    // Buscar perfil do produto no inventário usando o SKU exato para garantir correspondência 1:1
-    const { data: catalogData } = useProductProfileCatalog(sku, true)
-    
-    const catalogItem = catalogData && catalogData.length > 0 ? catalogData[0] : null
-    const imageUrl = catalogItem?.image_url || null
-    const catalogTaxCredit = catalogItem?.tax_credit || 0
-
-    useEffect(() => {
-        const fetchData = async () => {
-            if (!sku || sku === "undefined") {
-                setLoading(false)
-                return
-            }
-
-            setLoading(true)
-            try {
-                const params = new URLSearchParams()
-                if (startDate) params.append("start_date", startDate.toISOString().split('T')[0])
-                if (endDate) params.append("end_date", endDate.toISOString().split('T')[0])
-
-                const response = await api.get<ProductChannelStats[]>(`/sales/analytics/product/${sku}/channels?${params.toString()}`)
-                setData(response.data)
-                
-                // Auto-expand first channel if only one
-                if (response.data.length === 1) {
-                    setExpandedChannel(response.data[0].channel)
-                }
-            } catch (err) {
-                console.error(err)
-                setError(true)
-            } finally {
-                setLoading(false)
-            }
-        }
-
-        fetchData()
-    }, [sku, startDate, endDate])
+    const { data = [], isLoading, isError } = useProductChannelStats(sku, startDate, endDate)
 
     if (!sku || sku === "undefined") return <tr><td colSpan={6} className="py-8 text-center text-muted-foreground text-xs font-medium">Nenhum canal encontrado.</td></tr>
 
-    if (loading) return (
+    if (isLoading) return (
         <tr>
             <td colSpan={6} className="py-10">
                 <div className="flex flex-col items-center justify-center gap-3 py-4">
@@ -358,7 +317,7 @@ export function ProductChannelBreakdown({ sku, productName, startDate, endDate }
         </tr>
     )
 
-    if (error) return <tr><td colSpan={6} className="py-8 text-center text-rose-500 text-xs font-medium">Erro ao carregar dados dos canais.</td></tr>
+    if (isError) return <tr><td colSpan={6} className="py-8 text-center text-rose-500 text-xs font-medium">Erro ao carregar dados dos canais.</td></tr>
 
     if (!data.length) return <tr><td colSpan={6} className="py-8 text-center text-muted-foreground text-xs font-medium">Nenhum canal com vendas no período.</td></tr>
 
@@ -375,7 +334,6 @@ export function ProductChannelBreakdown({ sku, productName, startDate, endDate }
                     toggleExpand={() => setExpandedChannel(expandedChannel === channel.channel ? null : channel.channel)}
                     productName={productName}
                     imageUrl={imageUrl}
-                    catalogTaxCredit={catalogTaxCredit}
                     marketplaceConfigs={marketplaceConfigs}
                     globalConfigs={globalConfigs}
                 />

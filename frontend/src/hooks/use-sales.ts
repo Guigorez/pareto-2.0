@@ -1,6 +1,6 @@
 import { useQuery, keepPreviousData } from "@tanstack/react-query"
 import api from "@/services/api"
-import { DashboardResponse, Sale, ProductPerformance, BuyerProfileMetrics, ProductTrendItem, ElasticityResponse, ProductChannelStats, StateDifalItem } from "@/types/dashboard"
+import { DashboardResponse, ProductChannelStats } from "@/types/dashboard"
 import { format } from "date-fns"
 import { useSandbox } from "@/providers/SandboxProvider"
 import { getSandboxDashboard, getSandboxSync } from "@/data/sandbox-data"
@@ -52,7 +52,7 @@ export function useSalesDashboard(params?: UseSalesParams) {
         queryKey: ['sales-dashboard', scenario !== 'off' ? `sandbox-${scenario}` : params],
         enabled: params?.enabled ?? true,
         placeholderData: scenario === 'skeleton' ? undefined : keepPreviousData,
-        staleTime: scenario !== 'off' ? Infinity : undefined,
+        staleTime: scenario !== 'off' ? Infinity : 60 * 1000,
         queryFn: async () => {
             if (scenario === 'skeleton') {
                 // Modo esqueleto: Promise que nunca resolve mantém o status de loading puro
@@ -73,51 +73,6 @@ export function useSalesDashboard(params?: UseSalesParams) {
     })
 }
 
-export function useSalesList(params?: UseSalesParams) {
-    return useQuery<Sale[]>({
-        queryKey: ['sales-list', params],
-        queryFn: async () => {
-            const queryParams = new URLSearchParams()
-            if (params?.startDate) queryParams.append('start_date', format(params.startDate, 'yyyy-MM-dd'))
-            if (params?.endDate) queryParams.append('end_date', format(params.endDate, 'yyyy-MM-dd'))
-
-            const response = await api.get(`/sales/?${queryParams.toString()}`)
-            return response.data
-        }
-    })
-}
-
-export function useSalesTopProducts(params?: UseSalesParams) {
-    return useQuery<ProductPerformance[]>({
-        queryKey: ['sales-top-products', params],
-        queryFn: async () => {
-            const queryParams = new URLSearchParams()
-            if (params?.startDate) queryParams.append('start_date', format(params.startDate, 'yyyy-MM-dd'))
-            if (params?.endDate) queryParams.append('end_date', format(params.endDate, 'yyyy-MM-dd'))
-
-            // Add Top N parameter if needed, defaulting to 10 for now
-            queryParams.append('top_n', '10')
-
-            const response = await api.get(`/sales/analytics/top-products?${queryParams.toString()}`)
-            return response.data
-        }
-    })
-}
-
-export function useDifalByState(startDate?: Date, endDate?: Date) {
-    return useQuery<StateDifalItem[]>({
-        queryKey: ['difal-by-state', startDate, endDate],
-        queryFn: async () => {
-            const queryParams = new URLSearchParams()
-            if (startDate) queryParams.append('start_date', format(startDate, 'yyyy-MM-dd'))
-            if (endDate) queryParams.append('end_date', format(endDate, 'yyyy-MM-dd'))
-
-            const response = await api.get(`/sales/analytics/difal-by-state?${queryParams.toString()}`)
-            return response.data
-        }
-    })
-}
-
 // --- GOALS HOOKS ---
 
 export function useGoalPeriods(period: string) {
@@ -129,20 +84,6 @@ export function useGoalPeriods(period: string) {
         staleTime: 1000 * 60 * 5, // 5 minutes
         queryFn: async () => {
             const response = await api.get(`/sales/goals/periods/${year}/${month}`)
-            return response.data
-        }
-    })
-}
-
-export function useGoalProgress(period: string) {
-    const [year, month] = (period || "").split("-")
-
-    return useQuery({
-        queryKey: ['goal-progress', period],
-        enabled: !!period,
-        staleTime: 1000 * 60 * 5, // 5 minutes
-        queryFn: async () => {
-            const response = await api.get(`/sales/goals/progress/${year}/${month}`)
             return response.data
         }
     })
@@ -202,7 +143,7 @@ export function useGoalPerformance(period: string) {
     })
 }
 
-export async function saveGoal(period: string, products: any[], status: string = "draft") {
+export async function saveGoal(period: string, products: unknown[], status: string = "draft") {
     const [year, month] = (period || "").split("-")
     const response = await api.post(`/sales/goals/${year}/${month}`, {
         products,
@@ -217,58 +158,17 @@ export async function deleteGoal(period: string) {
     return response.data
 }
 
-export function useBuyerProfile(startDate?: Date, endDate?: Date) {
-    return useQuery<BuyerProfileMetrics>({
-        queryKey: ['buyer-profile', startDate, endDate],
-        queryFn: async () => {
-            const queryParams = new URLSearchParams()
-            if (startDate) queryParams.append('start_date', format(startDate, 'yyyy-MM-dd'))
-            if (endDate) queryParams.append('end_date', format(endDate, 'yyyy-MM-dd'))
-
-            const response = await api.get(`/sales/analytics/buyer-profile?${queryParams.toString()}`)
-            return response.data
-        }
-    })
-}
-
-export function useSalesElasticity(endDate?: Date, weeks: number = 8) {
-    return useQuery<ElasticityResponse>({
-        queryKey: ['sales-elasticity', endDate, weeks],
-        queryFn: async () => {
-            const queryParams = new URLSearchParams()
-            if (endDate) queryParams.append('end_date', format(endDate, 'yyyy-MM-dd'))
-            queryParams.append('weeks', weeks.toString())
-
-            const response = await api.get(`/sales/analytics/elasticity?${queryParams.toString()}`)
-            return response.data
-        }
-    })
-}
-
-export function useProductTrends(params: { endDate?: Date, top_n?: number }) {
-    return useQuery<ProductTrendItem[]>({
-        queryKey: ['product-trends', params],
-        queryFn: async () => {
-            const queryParams = new URLSearchParams()
-            if (params.endDate) queryParams.append('end_date', format(params.endDate, 'yyyy-MM-dd'))
-            if (params.top_n) queryParams.append('top_n', params.top_n.toString())
-
-            const response = await api.get(`/sales/analytics/product-trends?${queryParams.toString()}`)
-            return response.data
-        }
-    })
-}
-
 export function useProductChannelStats(sku?: string, startDate?: Date, endDate?: Date) {
     return useQuery<ProductChannelStats[]>({
         queryKey: ['product-channel-stats', sku, startDate, endDate],
-        enabled: !!sku,
+        enabled: Boolean(sku && sku !== 'undefined'),
+        staleTime: 5 * 60 * 1000,
         queryFn: async () => {
             const queryParams = new URLSearchParams()
             if (startDate) queryParams.append('start_date', format(startDate, 'yyyy-MM-dd'))
             if (endDate) queryParams.append('end_date', format(endDate, 'yyyy-MM-dd'))
 
-            const response = await api.get(`/sales/analytics/product/${sku}/channels?${queryParams.toString()}`)
+            const response = await api.get(`/sales/analytics/product/${encodeURIComponent(sku || '')}/channels?${queryParams.toString()}`)
             return response.data
         }
     })

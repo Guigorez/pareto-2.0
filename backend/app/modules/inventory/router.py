@@ -1,5 +1,5 @@
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -15,6 +15,8 @@ from app.modules.inventory.product_profile_service import (
 )
 from app.modules.inventory.schemas import (
     GlobalKPI,
+    InventoryMovementCreate,
+    InventoryMovementResponse,
     InventoryAnalytics,
     InventoryItem,
     ProductProfileCatalogItem,
@@ -114,6 +116,91 @@ def get_inventory_history(
     ).all()
     
     return [h.model_dump() for h in history]
+
+
+@router.post(
+    "/product-profiles/{product_sku}/movements",
+    response_model=InventoryMovementResponse,
+)
+def create_inventory_entry(
+    request: Request,
+    product_sku: str,
+    payload: InventoryMovementCreate,
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """Registers a manual stock entry and updates the current weighted cost."""
+    company_id = request.state.company["id"]
+    clean_sku = product_sku.strip()
+
+    inv_query = select(Inventory).where(Inventory.company_id == company_id)
+    if clean_sku.isdigit():
+        inv_query = inv_query.where(
+            (func.trim(Inventory.sku) == clean_sku)
+            | (Inventory.material_id == int(clean_sku))
+        )
+    else:
+        inv_query = inv_query.where(func.trim(Inventory.sku) == clean_sku)
+
+    item = session.exec(inv_query).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Produto não encontrado no inventário")
+
+    old_quantity = item.quantity or 0.0
+    old_cost = item.cost_price or 0.0
+    new_quantity = old_quantity + payload.quantity
+    new_cost = (
+        ((old_quantity * old_cost) + (payload.quantity * payload.unit_cost)) / new_quantity
+        if new_quantity > 0
+        else payload.unit_cost
+    )
+
+    item.quantity = new_quantity
+    item.cost_price = new_cost
+    item.synced_at = datetime.utcnow()
+    session.add(item)
+
+    profile_sku = (item.sku or clean_sku).strip()
+    profile = ProductProfileService.get_profile(session, company_id, profile_sku)
+    if profile:
+        profile.cost_price = new_cost
+        profile.updated_at = datetime.utcnow()
+        session.add(profile)
+
+    today = date.today()
+    snapshot = session.exec(
+        select(InventoryItemHistory).where(
+            InventoryItemHistory.company_id == company_id,
+            InventoryItemHistory.material_id == item.material_id,
+            InventoryItemHistory.snapshot_date == today,
+        )
+    ).first()
+    if snapshot:
+        snapshot.quantity = new_quantity
+        snapshot.reserved = item.reserved
+        snapshot.cost_price = new_cost
+        snapshot.synced_at = datetime.utcnow()
+        session.add(snapshot)
+    else:
+        session.add(
+            InventoryItemHistory(
+                company_id=company_id,
+                material_id=item.material_id,
+                snapshot_date=today,
+                quantity=new_quantity,
+                reserved=item.reserved,
+                cost_price=new_cost,
+                synced_at=datetime.utcnow(),
+            )
+        )
+
+    session.commit()
+
+    return InventoryMovementResponse(
+        product_sku=(item.sku or clean_sku).strip(),
+        quantity_added=payload.quantity,
+        quantity=new_quantity,
+        cost_price=new_cost,
+    )
 
 @router.put("/product-profiles/{product_sku}", response_model=ProductProfileResponse)
 def upsert_product_profile(
@@ -371,7 +458,8 @@ def get_inventory_analytics(request: Request, session: Session = Depends(get_ten
         sell_through_rate=GlobalKPI(value=round(sell_through_val, 1), unit="%", status=sell_through_status),
         opportunity_cost=round(opportunity_cost, 2),
         aging_breakdown={k: round(v, 2) for k, v in aging_breakdown.items()},
-        total_invested=round(total_stock_cost, 2)
+        total_invested=round(total_stock_cost, 2),
+        stock_coverage=round(global_coverage, 2),
     )
 
     AnalyticsService._set_cached(cache_key, result)
@@ -382,7 +470,7 @@ def get_inventory_analytics(request: Request, session: Session = Depends(get_ten
 def get_inventory(
     request: Request,
     limit: int = Query(
-        default=100, ge=1, le=1000, description="Limite de registros a retornar"
+        default=100, ge=1, le=2000, description="Limite de registros a retornar"
     ),
     session: Session = Depends(get_tenant_db_sync),
 ):
@@ -391,14 +479,18 @@ def get_inventory(
     Retorna o estoque atual lido do CACHE LOCAL (Sincronizado).
     Filtra automaticamente produtos marcados como ocultos.
     
-    - **limit**: Quantidade máxima de itens (1-1000)
+    - **limit**: Quantidade máxima de itens (1-2000)
     
-    Retorna lista de produtos em estoque ordenados por quantidade (maior primeiro).
+    Retorna produtos do inventário ordenados por quantidade (maior primeiro),
+    incluindo itens zerados para permitir identificar rupturas.
     """
     company_id = request.state.company["id"]
     hidden_skus = get_hidden_skus(session, company_id)
     # Query local database instead of ERP
-    query = select(Inventory).where(Inventory.company_id == company_id, Inventory.quantity > 0).order_by(Inventory.quantity.desc()).limit(limit)
+    query = select(Inventory).where(Inventory.company_id == company_id)
+    if hidden_skus:
+        query = query.where(func.trim(Inventory.sku).not_in(list(hidden_skus)))
+    query = query.order_by(Inventory.quantity.desc()).limit(limit)
     results = session.exec(query).all()
 
     # Load product profiles for these items to override cost_price if manually set
@@ -408,7 +500,7 @@ def get_inventory(
         profiles = session.exec(
             select(ProductProfile).where(
                 ProductProfile.company_id == company_id,
-                ProductProfile.product_sku.in_(skus)
+                func.trim(ProductProfile.product_sku).in_(skus)
             )
         ).all()
     profiles_by_sku = {p.product_sku.strip(): p for p in profiles}

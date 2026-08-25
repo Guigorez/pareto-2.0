@@ -97,28 +97,17 @@ export type ProductProfileUpsert = {
     tags?: string | null
 }
 
-export function useProductProfileCatalog(search?: string, includeHidden: boolean = true) {
+export function useProductProfileCatalog(search?: string, includeHidden: boolean = true, limit = 2000) {
     const params = new URLSearchParams()
     if (search?.trim()) params.append('search', search.trim())
-    params.append('limit', '500')
+    params.append('limit', String(limit))
     if (includeHidden) params.append('include_hidden', 'true')
 
     return useQuery({
-        queryKey: ['product-profile-catalog', search, includeHidden],
+        queryKey: ['product-profile-catalog', search, includeHidden, limit],
         staleTime: 10 * 60 * 1000,
         queryFn: async () => {
             const { data } = await api.get<ProductProfileCatalogItem[]>(`/inventory/product-profiles/catalog?${params.toString()}`)
-            return data
-        },
-    })
-}
-
-export function useProductProfile(sku: string) {
-    return useQuery({
-        queryKey: ['product-profile', sku],
-        enabled: Boolean(sku),
-        queryFn: async () => {
-            const { data } = await api.get<ProductProfileCatalogItem>(`/inventory/product-profiles/${sku}`)
             return data
         },
     })
@@ -130,7 +119,7 @@ export function useProductDetail(sku: string) {
         enabled: Boolean(sku),
         staleTime: 2 * 60 * 1000,
         queryFn: async () => {
-            const { data } = await api.get<ProductProfileCatalogItem>(`/inventory/product-profiles/${sku}/detail`)
+            const { data } = await api.get<ProductProfileCatalogItem>(`/inventory/product-profiles/${encodeURIComponent(sku)}/detail`)
             return data
         },
     })
@@ -152,7 +141,7 @@ export function useInventoryHistory(sku: string) {
         queryKey: ['inventory-history', sku],
         enabled: Boolean(sku),
         queryFn: async () => {
-            const { data } = await api.get<InventoryHistorySnapshot[]>(`/inventory/product-profiles/${sku}/history`)
+            const { data } = await api.get<InventoryHistorySnapshot[]>(`/inventory/product-profiles/${encodeURIComponent(sku)}/history`)
             return data
         },
     })
@@ -184,12 +173,33 @@ export function useUpsertProductProfile() {
 
     return useMutation({
         mutationFn: async (params: { productSku: string; payload: ProductProfilePayload }) => {
-            const { data } = await api.put(`/inventory/product-profiles/${params.productSku}`, params.payload)
+            const { data } = await api.put(`/inventory/product-profiles/${encodeURIComponent(params.productSku)}`, params.payload)
             return data
         },
-        onSuccess: (data, variables) => {
+        onSuccess: (_data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
-            queryClient.invalidateQueries({ queryKey: ['product-profile', variables.productSku] })
+            queryClient.invalidateQueries({ queryKey: ['product-detail', variables.productSku] })
+            queryClient.invalidateQueries({ queryKey: ['inventory'] })
+        },
+    })
+}
+
+export function useCreateInventoryEntry() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (params: { productSku: string; quantity: number; unitCost: number }) => {
+            const { data } = await api.post(
+                `/inventory/product-profiles/${encodeURIComponent(params.productSku)}/movements`,
+                { quantity: params.quantity, unit_cost: params.unitCost },
+            )
+            return data
+        },
+        onSuccess: (_data, variables) => {
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+            queryClient.invalidateQueries({ queryKey: ['product-detail', variables.productSku] })
+            queryClient.invalidateQueries({ queryKey: ['inventory'] })
+            queryClient.invalidateQueries({ queryKey: ['inventory-history', variables.productSku] })
         },
     })
 }
@@ -233,7 +243,7 @@ export function useUpdateProductGroup() {
             const { data } = await api.patch<ProductGroup>(`/ads/groups/${groupId}`, payload)
             return data
         },
-        onSuccess: (data) => {
+        onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['product-groups'] })
         },
     })
@@ -275,30 +285,14 @@ export function useToggleProductVisibility() {
 
     return useMutation({
         mutationFn: async (params: { productSku: string; isHidden: boolean }) => {
-            const { data } = await api.put(`/inventory/product-profiles/${params.productSku}`, {
+            const { data } = await api.put(`/inventory/product-profiles/${encodeURIComponent(params.productSku)}`, {
                 is_hidden: params.isHidden,
             })
             return data
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
-        },
-    })
-}
-
-export function useBulkToggleVisibility() {
-    const queryClient = useQueryClient()
-
-    return useMutation({
-        mutationFn: async (params: { skus: string[]; isHidden: boolean }) => {
-            const { data } = await api.post('/inventory/product-profiles/bulk-visibility', {
-                skus: params.skus,
-                is_hidden: params.isHidden,
-            })
-            return data
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+            queryClient.invalidateQueries({ queryKey: ['product-detail'] })
         },
     })
 }

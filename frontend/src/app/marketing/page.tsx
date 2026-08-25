@@ -15,17 +15,30 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-export type DateRange = { start: string; end: string };
 import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  ArrowDown,
   ArrowUpRight,
-  Briefcase,
+  Calendar as CalendarIcon,
+  Check,
   ChevronDown,
   CircleDollarSign,
+  Eye,
   Filter,
   MoreHorizontal,
-  Percent,
+  MousePointerClick,
+  PackageCheck,
+  Search,
+  ShoppingBag,
+  ShoppingCart,
   Sparkles,
-  Target,
+  TrendingDown,
 } from "lucide-react";
 import {
   useAdsMonthlyGrid,
@@ -41,82 +54,498 @@ import {
   getMonday,
 } from "@/components/modules/sales/ads-utils";
 import { MarketplaceCalendar } from "@/components/modules/marketing/MarketplaceCalendar";
-import { GuilherminaChat } from "@/components/modules/marketing/GuilherminaChat";
+import { GuilherminaExecutiveInsights } from "@/components/modules/marketing/GuilherminaExecutiveInsights";
+import { AiDecisionSuggestionsModal } from "@/components/modules/marketing/AiDecisionSuggestionsModal";
 import { AdsWeeklyPlanner } from "@/components/modules/sales/AdsWeeklyPlanner";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { Switch } from "@/components/ui/switch";
+import { DateRange as DayPickerDateRange } from "react-day-picker";
+import {
+  subDays,
+  startOfMonth,
+  endOfMonth,
+  startOfWeek,
+  subMonths,
+  startOfYear,
+  endOfYear,
+  subYears,
+  isSameDay,
+  format,
+  differenceInCalendarDays,
+} from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { cn } from "@/lib/utils";
 
-const RIBBON_LABEL_X = [200, 400, 600, 800] as const;
-const RIBBON_COLORS = [
-  "#c8c2fa",
-  "#aea6f2",
-  "#9086eb",
-  "#7165e2",
-  "#5548d5",
-] as const;
+export type DateRange = { start: string; end: string };
 
-function createRibbonPath(
-  index: number,
-  startHeight: number,
-  endHeight: number,
-) {
-  const startX = index * 200;
-  const endX = startX + 200;
-  const topStart = 80 - startHeight / 2;
-  const topEnd = 80 - endHeight / 2;
-  const bottomStart = 80 + startHeight / 2;
-  const bottomEnd = 80 + endHeight / 2;
+export interface DatePresetItem {
+  label: string;
+  key: string;
+  from?: Date;
+  to?: Date;
+}
 
-  return `M${startX} ${topStart} C${startX + 55} ${topStart - 14} ${endX - 75} ${topEnd + 14} ${endX} ${topEnd} L${endX} ${bottomEnd} C${endX - 75} ${bottomEnd - 14} ${startX + 55} ${bottomStart + 14} ${startX} ${bottomStart} Z`;
+const BASE_DATE_PRESETS: DatePresetItem[] = [
+  { label: "Hoje", key: "hoje" },
+  { label: "Ontem", key: "ontem" },
+  { label: "Semana atual", key: "semana" },
+  { label: "Mês atual", key: "mes" },
+  { label: "Ano atual", key: "ano" },
+];
+
+const NUMBER_WORDS: Record<string, number> = {
+  um: 1,
+  uma: 1,
+  dois: 2,
+  duas: 2,
+  tres: 3,
+  três: 3,
+  quatro: 4,
+  cinco: 5,
+  seis: 6,
+  sete: 7,
+  oito: 8,
+  nove: 9,
+  dez: 10,
+  quinze: 15,
+  vinte: 20,
+  trinta: 30,
+  quarenta: 40,
+  cinquenta: 50,
+  sessenta: 60,
+  noventa: 90,
+  cem: 100,
+  cento: 100,
+};
+
+const MONTH_DEFINITIONS = [
+  { name: "Janeiro", aliases: ["janeiro", "jan"], index: 0 },
+  { name: "Fevereiro", aliases: ["fevereiro", "fev"], index: 1 },
+  { name: "Março", aliases: ["marco", "março", "mar"], index: 2 },
+  { name: "Abril", aliases: ["abril", "abr"], index: 3 },
+  { name: "Maio", aliases: ["maio", "mai"], index: 4 },
+  { name: "Junho", aliases: ["junho", "jun"], index: 5 },
+  { name: "Julho", aliases: ["julho", "jul"], index: 6 },
+  { name: "Agosto", aliases: ["agosto", "ago"], index: 7 },
+  { name: "Setembro", aliases: ["setembro", "set"], index: 8 },
+  { name: "Outubro", aliases: ["outubro", "out"], index: 9 },
+  { name: "Novembro", aliases: ["novembro", "nov"], index: 10 },
+  { name: "Dezembro", aliases: ["dezembro", "dez"], index: 11 },
+];
+
+function normalizeSearchText(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export default function MarketingPage() {
-  const [performancePeriod, setPerformancePeriod] = useState<string | null>(
-    "month",
+  const [dateFilter, setDateFilter] = useState<string>("mes");
+  const [customRange, setCustomRange] = useState<DayPickerDateRange | undefined>(
+    undefined,
   );
-  const currentMonth = useMemo(() => new Date(), []);
-  const [customPerformanceRange, setCustomPerformanceRange] =
-    useState<DateRange | null>(null);
-  const monthKey = useMemo(
-    () => formatDate(currentMonth).slice(0, 7),
-    [currentMonth],
-  );
-  const monthlyQueries = useAdsMonthlyGrid(currentMonth);
-  const marketingGrid = useMemo(
-    () => monthlyQueries.flatMap((query) => query.data ?? []),
-    [monthlyQueries],
-  );
-  const isMarketingLoading = monthlyQueries.some((query) => query.isLoading);
-  const performanceRange = useMemo(() => {
-    const currentDate = new Date(currentMonth);
-    const formatRangeDate = (date: Date): DateRange["start"] =>
-      formatDate(date) as DateRange["start"];
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [isComparing, setIsComparing] = useState(false);
+  const [comparisonType, setComparisonType] = useState<
+    "previous_period" | "same_period_last_year" | "custom"
+  >("previous_period");
+  const [customCompareRange, setCustomCompareRange] = useState<
+    DayPickerDateRange | undefined
+  >(undefined);
+  const [activeCalendarTab, setActiveCalendarTab] = useState<
+    "primary" | "compare"
+  >("primary");
+  const [presetSearchTerm, setPresetSearchTerm] = useState("");
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
 
-    if (performancePeriod === "period") {
-      const start = getMonday(currentDate);
-      const end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      return { start: formatRangeDate(start), end: formatRangeDate(end) };
+  const filteredPresets = useMemo(() => {
+    const rawTerm = presetSearchTerm.trim();
+    if (!rawTerm) return BASE_DATE_PRESETS;
+
+    const norm = normalizeSearchText(rawTerm);
+    const todayDate = new Date();
+
+    const list: DatePresetItem[] = [];
+    const addedKeys = new Set<string>();
+
+    const addPreset = (item: DatePresetItem) => {
+      const keyTag = item.key.toLowerCase();
+      const labelTag = item.label.toLowerCase();
+      if (!addedKeys.has(keyTag) && !addedKeys.has(labelTag)) {
+        addedKeys.add(keyTag);
+        addedKeys.add(labelTag);
+        list.push(item);
+      }
+    };
+
+    if (
+      [
+        "hoje",
+        "today",
+        "dia atual",
+        "dia presente",
+        "atual",
+      ].some((s) => norm.includes(s)) &&
+      !norm.includes("mes") &&
+      !norm.includes("ano") &&
+      !norm.includes("semana")
+    ) {
+      addPreset({ label: "Hoje", key: "hoje" });
+    }
+    if (
+      [
+        "ontem",
+        "yesterday",
+        "dia anterior",
+        "ultimo dia",
+      ].some((s) => norm.includes(s))
+    ) {
+      addPreset({ label: "Ontem", key: "ontem" });
+    }
+    if (
+      [
+        "semana atual",
+        "esta semana",
+        "essa semana",
+        "semana presente",
+        "semana corrente",
+        "semana",
+      ].some((s) => norm.includes(s)) &&
+      !norm.includes("passada") &&
+      !norm.includes("anterior")
+    ) {
+      addPreset({ label: "Esta semana", key: "semana" });
+    }
+    if (
+      [
+        "semana passada",
+        "ultima semana",
+        "semana anterior",
+      ].some((s) => norm.includes(s))
+    ) {
+      addPreset({ label: "Semana passada", key: "semana_passada" });
+    }
+    if (
+      [
+        "mes atual",
+        "este mes",
+        "esse mes",
+        "mes presente",
+        "mes corrente",
+        "mes",
+      ].some((s) => norm.includes(s)) &&
+      !norm.includes("passado") &&
+      !norm.includes("anterior") &&
+      !norm.includes("retrasado")
+    ) {
+      addPreset({ label: "Este mês", key: "mes" });
+    }
+    if (
+      [
+        "mes passado",
+        "ultimo mes",
+        "mes anterior",
+      ].some((s) => norm.includes(s))
+    ) {
+      addPreset({ label: "Mês passado", key: "mes_passado" });
+    }
+    if (
+      [
+        "ano atual",
+        "este ano",
+        "esse ano",
+        "ano presente",
+        "ano corrente",
+        "ano",
+      ].some((s) => norm.includes(s)) &&
+      !norm.includes("passado") &&
+      !norm.includes("anterior") &&
+      !norm.includes("retrasado")
+    ) {
+      addPreset({ label: "Este ano", key: "ano" });
+    }
+    if (
+      [
+        "ano passado",
+        "ultimo ano",
+        "ano anterior",
+      ].some((s) => norm.includes(s))
+    ) {
+      addPreset({ label: "Ano passado", key: "ano_passado" });
     }
 
-    if (performancePeriod === "year") {
+    for (const m of MONTH_DEFINITIONS) {
+      if (m.aliases.some((a) => norm.includes(a))) {
+        const yearMatch = norm.match(/\b(20\d\d)\b/);
+        const targetYear = yearMatch
+          ? parseInt(yearMatch[1], 10)
+          : todayDate.getFullYear();
+        const mDate = new Date(targetYear, m.index, 1);
+        const s = startOfMonth(mDate);
+        s.setHours(0, 0, 0, 0);
+        const e = endOfMonth(mDate);
+        e.setHours(23, 59, 59, 999);
+        addPreset({
+          label: `${m.name} de ${targetYear}`,
+          key: `month_${targetYear}_${m.index}`,
+          from: s,
+          to: e,
+        });
+      }
+    }
+
+    BASE_DATE_PRESETS.forEach((p) => {
+      const normP = normalizeSearchText(p.label);
+      if (normP.includes(norm) || norm.includes(normP)) {
+        addPreset(p);
+      }
+    });
+
+    return list;
+  }, [presetSearchTerm]);
+
+  const handleSelectPreset = (preset: DatePresetItem) => {
+    if (preset.from && preset.to) {
+      setCustomRange({ from: preset.from, to: preset.to });
+      setDateFilter(preset.key);
+      return;
+    }
+    setDateFilter(preset.key);
+    setCustomRange(undefined);
+  };
+
+  const { startDate, endDate } = useMemo(() => {
+    const todayDate = new Date();
+    if (dateFilter === "hoje") {
+      const start = new Date(todayDate);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(todayDate);
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    if (dateFilter === "ontem") {
+      const yesterday = subDays(new Date(), 1);
+      const start = new Date(yesterday);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(yesterday);
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    if (dateFilter === "semana") {
+      const start = startOfWeek(new Date(), { weekStartsOn: 0 });
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(todayDate);
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    if (dateFilter === "semana_passada") {
+      const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 0 });
+      const start = subDays(currentWeekStart, 7);
+      start.setHours(0, 0, 0, 0);
+      const end = subDays(currentWeekStart, 1);
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    if (dateFilter === "mes") {
+      const start = startOfMonth(new Date());
+      start.setHours(0, 0, 0, 0);
+      const end = endOfMonth(new Date());
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    if (dateFilter === "mes_passado") {
+      const prevMonth = subMonths(new Date(), 1);
+      const start = startOfMonth(prevMonth);
+      start.setHours(0, 0, 0, 0);
+      const end = endOfMonth(prevMonth);
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    if (dateFilter === "ano") {
+      const start = startOfYear(new Date());
+      start.setHours(0, 0, 0, 0);
+      const end = endOfYear(new Date());
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    if (dateFilter === "ano_passado") {
+      const prevYear = subYears(new Date(), 1);
+      const start = startOfYear(prevYear);
+      start.setHours(0, 0, 0, 0);
+      const end = endOfYear(prevYear);
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    if (customRange?.from) {
+      const start = new Date(customRange.from);
+      start.setHours(0, 0, 0, 0);
+      const end = customRange.to
+        ? new Date(customRange.to)
+        : new Date(customRange.from);
+      end.setHours(23, 59, 59, 999);
+      return { startDate: start, endDate: end };
+    }
+    const start = startOfMonth(new Date());
+    start.setHours(0, 0, 0, 0);
+    const end = endOfMonth(new Date());
+    end.setHours(23, 59, 59, 999);
+    return { startDate: start, endDate: end };
+  }, [dateFilter, customRange]);
+
+  const formattedDateRange = useMemo(() => {
+    if (!startDate || !endDate) return "Personalizar";
+    const formatPart = (d: Date) => {
+      const str = format(d, "dd MMM yyyy", { locale: ptBR });
+      return str.replace(".", "").replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    };
+    if (isSameDay(startDate, endDate)) {
+      return formatPart(startDate);
+    }
+    return `${formatPart(startDate)} - ${formatPart(endDate)}`;
+  }, [startDate, endDate]);
+
+  const {
+    prevStartDate,
+    prevEndDate,
+    comparisonLabel,
+    formattedCompareDateRange,
+  } = useMemo(() => {
+    const todayDate = new Date();
+    const formatPart = (d: Date) => {
+      const str = format(d, "dd MMM yyyy", { locale: ptBR });
+      return str.replace(".", "").replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    };
+    const formatRange = (s: Date, e: Date) => {
+      if (isSameDay(s, e)) return formatPart(s);
+      return `${formatPart(s)} - ${formatPart(e)}`;
+    };
+
+    if (isComparing) {
+      if (comparisonType === "same_period_last_year") {
+        const start = subYears(startDate, 1);
+        start.setHours(0, 0, 0, 0);
+        const end = subYears(endDate, 1);
+        end.setHours(23, 59, 59, 999);
+        return {
+          prevStartDate: start,
+          prevEndDate: end,
+          comparisonLabel: "vs. ano anterior",
+          formattedCompareDateRange: formatRange(start, end),
+        };
+      }
+
+      if (comparisonType === "custom" && customCompareRange?.from) {
+        const start = new Date(customCompareRange.from);
+        start.setHours(0, 0, 0, 0);
+        const end = customCompareRange.to
+          ? new Date(customCompareRange.to)
+          : new Date(customCompareRange.from);
+        end.setHours(23, 59, 59, 999);
+        return {
+          prevStartDate: start,
+          prevEndDate: end,
+          comparisonLabel: "vs. personalizado",
+          formattedCompareDateRange: formatRange(start, end),
+        };
+      }
+
+      const diffDays = Math.max(
+        1,
+        differenceInCalendarDays(endDate, startDate) + 1,
+      );
+      const end = subDays(startDate, 1);
+      end.setHours(23, 59, 59, 999);
+      const start = subDays(end, diffDays - 1);
+      start.setHours(0, 0, 0, 0);
       return {
-        start: formatRangeDate(new Date(currentDate.getFullYear(), 0, 1)),
-        end: formatRangeDate(new Date(currentDate.getFullYear(), 11, 31)),
+        prevStartDate: start,
+        prevEndDate: end,
+        comparisonLabel: "vs. período anterior",
+        formattedCompareDateRange: formatRange(start, end),
       };
     }
 
-    if (performancePeriod === "custom" && customPerformanceRange) {
-      return customPerformanceRange;
+    if (dateFilter === "hoje") {
+      const yesterday = subDays(todayDate, 1);
+      const start = new Date(yesterday);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(yesterday);
+      end.setHours(23, 59, 59, 999);
+      return {
+        prevStartDate: start,
+        prevEndDate: end,
+        comparisonLabel: "vs. ontem",
+        formattedCompareDateRange: "Ontem",
+      };
     }
 
+    if (dateFilter === "ontem") {
+      const dayBefore = subDays(todayDate, 2);
+      const start = new Date(dayBefore);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(dayBefore);
+      end.setHours(23, 59, 59, 999);
+      return {
+        prevStartDate: start,
+        prevEndDate: end,
+        comparisonLabel: "vs. dia anterior",
+        formattedCompareDateRange: "Anteontem",
+      };
+    }
+
+    if (dateFilter === "semana") {
+      const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 0 });
+      const prevWeekStart = subDays(currentWeekStart, 7);
+      const start = new Date(prevWeekStart);
+      start.setHours(0, 0, 0, 0);
+      const end = subDays(todayDate, 7);
+      end.setHours(23, 59, 59, 999);
+      return {
+        prevStartDate: start,
+        prevEndDate: end,
+        comparisonLabel: "vs. semana anterior",
+        formattedCompareDateRange: "Semana anterior",
+      };
+    }
+
+    const start = startOfMonth(subMonths(todayDate, 1));
+    start.setHours(0, 0, 0, 0);
+    const end = endOfMonth(subMonths(todayDate, 1));
+    end.setHours(23, 59, 59, 999);
     return {
-      start: formatRangeDate(
-        new Date(currentDate.getFullYear(), currentDate.getMonth(), 1),
-      ),
-      end: formatRangeDate(
-        new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0),
-      ),
+      prevStartDate: start,
+      prevEndDate: end,
+      comparisonLabel: "vs. mês anterior",
+      formattedCompareDateRange: "Mês anterior",
     };
-  }, [currentMonth, customPerformanceRange, performancePeriod]);
+  }, [
+    isComparing,
+    comparisonType,
+    customCompareRange,
+    dateFilter,
+    startDate,
+    endDate,
+  ]);
+
+  const triggerDateDisplay = useMemo(() => {
+    if (!isComparing) {
+      return formattedDateRange;
+    }
+    return `${formattedDateRange} vs. ${formattedCompareDateRange}`;
+  }, [isComparing, formattedDateRange, formattedCompareDateRange]);
+
+  const performanceRange = useMemo(() => {
+    return {
+      start: format(startDate, "yyyy-MM-dd"),
+      end: format(endDate, "yyyy-MM-dd"),
+    };
+  }, [startDate, endDate]);
+
   const performanceQueries = useAdsRangeGrid(
     performanceRange.start,
     performanceRange.end,
@@ -128,12 +557,24 @@ export default function MarketingPage() {
   const isPerformanceLoading = performanceQueries.some(
     (query) => query.isLoading,
   );
+
+  const monthlyQueries = useAdsMonthlyGrid(startDate);
+  const marketingGrid = useMemo(
+    () => monthlyQueries.flatMap((query) => query.data ?? []),
+    [monthlyQueries],
+  );
+  const isMarketingLoading = monthlyQueries.some((query) => query.isLoading);
+
   const kpis = useMemo(() => {
     const totals = { spend: 0, orders: 0, adsRevenue: 0, totalRevenue: 0 };
+    const startStr = format(startDate, "yyyy-MM-dd");
+    const endStr = format(endDate, "yyyy-MM-dd");
 
-    marketingGrid.forEach((row) => {
+    const sourceGrid = performanceGrid.length > 0 ? performanceGrid : marketingGrid;
+
+    sourceGrid.forEach((row) => {
       row.days
-        .filter((day) => day.date.startsWith(monthKey))
+        .filter((day) => day.date >= startStr && day.date <= endStr)
         .forEach((day) => {
           const spent = day.spent || 0;
           totals.spend += spent;
@@ -157,8 +598,8 @@ export default function MarketingPage() {
           ? (totals.spend / totals.totalRevenue) * 100
           : 0,
     };
-  }, [marketingGrid, monthKey]);
-  const valueOrLoading = (value: string) => (isMarketingLoading ? "—" : value);
+  }, [performanceGrid, marketingGrid, startDate, endDate]);
+  const valueOrLoading = (value: string) => (isMarketingLoading || isPerformanceLoading ? "—" : value);
 
   return (
     <div className="w-full min-h-screen bg-white text-foreground pb-12">
@@ -179,6 +620,264 @@ export default function MarketingPage() {
               Gestão de investimento, campanhas, funil e performance de Ads
             </p>
           </div>
+
+          {/* Top Right Date Filter Popover identical to Vendas */}
+          <div className="flex items-center gap-2.5">
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={cn(
+                    "h-8 gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
+                    isComparing && "border-primary/50 ring-1 ring-primary/20 bg-primary/[0.03]",
+                  )}
+                >
+                  <CalendarIcon className="w-3.5 h-3.5 text-foreground/80" />
+                  {triggerDateDisplay}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                className="w-auto p-0 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+                align="end"
+              >
+                <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-border/80">
+                  {/* Left sidebar: Search Input + Presets List + Compare Toggle */}
+                  <div className="w-full sm:w-[195px] flex flex-col justify-between shrink-0 bg-muted/10">
+                    <div>
+                      {/* Search Input Bar */}
+                      <div className="p-2.5 pb-2 border-b border-border/80 bg-muted/20">
+                        <div className="relative">
+                          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/70" />
+                          <input
+                            type="text"
+                            placeholder="Buscar período..."
+                            value={presetSearchTerm}
+                            onChange={(e) =>
+                              setPresetSearchTerm(e.target.value)
+                            }
+                            className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-background border border-border rounded-lg outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all placeholder:text-muted-foreground/70"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Presets List */}
+                      <div className="p-2 flex flex-col gap-0.5 max-h-[250px] overflow-y-auto">
+                        {filteredPresets.map((preset) => {
+                          const isSelected = dateFilter === preset.key;
+                          return (
+                            <button
+                              key={preset.key}
+                              type="button"
+                              onClick={() => handleSelectPreset(preset)}
+                              className={cn(
+                                "w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg transition-all cursor-pointer select-none text-left",
+                                isSelected
+                                  ? "bg-primary/10 text-primary font-semibold"
+                                  : "text-foreground/80 hover:bg-muted/50 hover:text-foreground font-normal",
+                              )}
+                            >
+                              <span>{preset.label}</span>
+                              {isSelected && (
+                                <Check className="w-4 h-4 text-primary stroke-[2.5]" />
+                              )}
+                            </button>
+                          );
+                        })}
+                        {filteredPresets.length === 0 && (
+                          <div className="p-4 text-center text-xs text-muted-foreground">
+                            Nenhum período encontrado
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Comparative Mode Toggle */}
+                    <div className="p-2.5 pt-2 border-t border-border/80 bg-muted/20 flex flex-col gap-2">
+                      <div className="flex items-center justify-between px-1">
+                        <span className="text-xs font-semibold text-foreground">
+                          Comparar
+                        </span>
+                        <Switch
+                          checked={isComparing}
+                          onCheckedChange={(checked) => setIsComparing(checked)}
+                        />
+                      </div>
+
+                      {isComparing && (
+                        <div className="flex flex-col gap-1 bg-card/60 p-1 rounded-md border border-border/80">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setComparisonType("previous_period")
+                            }
+                            className={cn(
+                              "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
+                              comparisonType === "previous_period"
+                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            Período anterior
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setComparisonType("same_period_last_year")
+                            }
+                            className={cn(
+                              "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
+                              comparisonType === "same_period_last_year"
+                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            Ano anterior (YoY)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setComparisonType("custom");
+                              setActiveCalendarTab("compare");
+                            }}
+                            className={cn(
+                              "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
+                              comparisonType === "custom"
+                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            Personalizado
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Calendar */}
+                  <div className="p-3 bg-card flex flex-col justify-between">
+                    {isComparing && comparisonType === "custom" && (
+                      <div className="flex items-center gap-2 mb-3 pb-2 border-b border-border">
+                        <button
+                          type="button"
+                          onClick={() => setActiveCalendarTab("primary")}
+                          className={cn(
+                            "flex-1 text-center py-1.5 px-2 text-xs font-semibold rounded-md transition-all border cursor-pointer",
+                            activeCalendarTab === "primary"
+                              ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                              : "bg-muted/40 text-muted-foreground border-border hover:text-foreground",
+                          )}
+                        >
+                          Período Principal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveCalendarTab("compare")}
+                          className={cn(
+                            "flex-1 text-center py-1.5 px-2 text-xs font-semibold rounded-md transition-all border cursor-pointer",
+                            activeCalendarTab === "compare"
+                              ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                              : "bg-muted/40 text-muted-foreground border-border hover:text-foreground",
+                          )}
+                        >
+                          Período Comparado
+                        </button>
+                      </div>
+                    )}
+
+                    <Calendar
+                      mode="range"
+                      numberOfMonths={2}
+                      selected={
+                        isComparing &&
+                        comparisonType === "custom" &&
+                        activeCalendarTab === "compare"
+                          ? customCompareRange || {
+                              from: prevStartDate,
+                              to: prevEndDate,
+                            }
+                          : customRange || { from: startDate, to: endDate }
+                      }
+                      onSelect={(range) => {
+                        if (
+                          isComparing &&
+                          comparisonType === "custom" &&
+                          activeCalendarTab === "compare"
+                        ) {
+                          if (range?.from && range?.to) {
+                            const fromDate = new Date(range.from);
+                            fromDate.setHours(0, 0, 0, 0);
+                            const toDate = new Date(range.to);
+                            toDate.setHours(23, 59, 59, 999);
+                            setCustomCompareRange({
+                              from: fromDate,
+                              to: toDate,
+                            });
+                          } else if (range?.from) {
+                            const fromDate = new Date(range.from);
+                            fromDate.setHours(0, 0, 0, 0);
+                            setCustomCompareRange({
+                              from: fromDate,
+                              to: undefined,
+                            });
+                          } else {
+                            setCustomCompareRange(undefined);
+                          }
+                          return;
+                        }
+
+                        if (range?.from && range?.to) {
+                          const fromDate = new Date(range.from);
+                          fromDate.setHours(0, 0, 0, 0);
+                          const toDate = new Date(range.to);
+                          toDate.setHours(23, 59, 59, 999);
+                          setCustomRange({ from: fromDate, to: toDate });
+                          setDateFilter("data");
+                        } else if (range?.from) {
+                          const fromDate = new Date(range.from);
+                          fromDate.setHours(0, 0, 0, 0);
+                          setCustomRange({ from: fromDate, to: undefined });
+                        } else {
+                          setCustomRange(undefined);
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Bottom Footer Bar */}
+                <div className="flex items-center justify-between px-4 py-2.5 border-t border-border/80 bg-card">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFilter("hoje");
+                      setCustomRange(undefined);
+                      setCalendarOpen(false);
+                    }}
+                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    Hoje
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCalendarOpen(false)}
+                      className="px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <Button
+                      size="sm"
+                      className="h-8 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg shadow-sm"
+                      onClick={() => setCalendarOpen(false)}
+                    >
+                      Aplicar
+                    </Button>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
       </div>
 
@@ -186,10 +885,9 @@ export default function MarketingPage() {
         {/* KPI Cards Grid */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {/* Card 1: Investimento em Ads */}
-          <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-white border-b border-border flex items-center justify-between shrink-0">
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-muted-foreground">Investimento em Ads</span>
-              <Briefcase className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
             <div className="p-4 flex-1 flex flex-col justify-between">
               <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
@@ -202,10 +900,9 @@ export default function MarketingPage() {
           </div>
 
           {/* Card 2: Pedidos com Ads */}
-          <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-white border-b border-border flex items-center justify-between shrink-0">
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-muted-foreground">Pedidos com Ads</span>
-              <CircleDollarSign className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
             <div className="p-4 flex-1 flex flex-col justify-between">
               <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
@@ -218,10 +915,9 @@ export default function MarketingPage() {
           </div>
 
           {/* Card 3: ACOS Médio */}
-          <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-white border-b border-border flex items-center justify-between shrink-0">
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-muted-foreground">ACOS Médio</span>
-              <Target className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
             <div className="p-4 flex-1 flex flex-col justify-between">
               <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
@@ -234,10 +930,9 @@ export default function MarketingPage() {
           </div>
 
           {/* Card 4: TACOS Médio */}
-          <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-white border-b border-border flex items-center justify-between shrink-0">
+          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-muted-foreground">TACOS Médio</span>
-              <Percent className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
             <div className="p-4 flex-1 flex flex-col justify-between">
               <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
@@ -250,88 +945,461 @@ export default function MarketingPage() {
           </div>
         </div>
 
-        {/* Middle Row: Performance de Campanhas & Calendário */}
+        {/* AI Executive Insights Banner */}
+        <GuilherminaExecutiveInsights
+          kpis={kpis}
+          grid={performanceGrid.length > 0 ? performanceGrid : marketingGrid}
+          periodLabel={triggerDateDisplay}
+          onOpenAiModal={() => setIsAiModalOpen(true)}
+        />
+
+        {/* Middle Row: Performance de Campanhas & Funil de Conversão */}
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="h-full min-w-0">
-            <div className="border border-border rounded-lg bg-white overflow-hidden shadow-2xs h-full flex flex-col">
-              {/* Header Bar */}
-              <div className="px-6 py-4 border-b border-border bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-                <div>
-                  <h3 className="text-sm font-semibold text-foreground tracking-tight">
-                    Performance de Campanhas
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Evolução de investimento diário e pedidos gerados por Ads
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <ToggleGroup
-                    type="single"
-                    value={performancePeriod || ""}
-                    onValueChange={(val) => { if (val) setPerformancePeriod(val); }}
-                    className="bg-slate-100 p-0.5 rounded-lg border border-border/40"
-                  >
-                    <ToggleGroupItem value="period" className="text-xs px-2.5 py-1 data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-xs">Período Atual</ToggleGroupItem>
-                    <ToggleGroupItem value="month" className="text-xs px-2.5 py-1 data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-xs">Mês Atual</ToggleGroupItem>
-                    <ToggleGroupItem value="year" className="text-xs px-2.5 py-1 data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-xs">Ano Atual</ToggleGroupItem>
-                    <ToggleGroupItem value="custom" className="text-xs px-2.5 py-1 data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-xs">Personalizar</ToggleGroupItem>
-                  </ToggleGroup>
-                  {performancePeriod === "custom" && (
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="date"
-                        className="h-8 text-xs bg-white"
-                        value={customPerformanceRange?.start || ""}
-                        onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: e.target.value, end: prev?.end || "" }))}
-                        max={formatDate(currentMonth)}
-                      />
-                      <Input
-                        type="date"
-                        className="h-8 text-xs bg-white"
-                        value={customPerformanceRange?.end || ""}
-                        onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: prev?.start || "", end: e.target.value }))}
-                        max={formatDate(currentMonth)}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Chart Content */}
-              <div className="p-6 flex-1 flex flex-col justify-center">
-                <CampaignPerformanceChart
-                  grid={performanceGrid}
-                  range={performanceRange}
-                  isLoading={isPerformanceLoading}
-                />
-              </div>
-            </div>
+            <CampaignPerformanceCard
+              grid={performanceGrid}
+              range={performanceRange}
+              isLoading={isPerformanceLoading}
+            />
           </div>
 
-          <div className="relative h-full min-h-[320px]">
-            <div className="absolute inset-0">
-              <MarketplaceCalendar className="h-full" />
-            </div>
+          <div className="h-full min-h-[320px]">
+            <MarketingFunnelCard
+              grid={performanceGrid.length > 0 ? performanceGrid : marketingGrid}
+              range={performanceRange}
+              isLoading={isPerformanceLoading}
+            />
           </div>
         </div>
 
-        {/* Bottom Row: Planejamento / Tabela de Campanhas & Chat IA */}
+        {/* Bottom Row: Planejamento / Tabela de Campanhas & Calendário de Eventos */}
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
             <CampaignTable />
           </div>
           <div className="relative h-full min-h-[440px]">
             <div className="absolute inset-0">
-              <GuilherminaChat />
+              <MarketplaceCalendar className="h-full" />
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* AI Decision Suggestions Modal */}
+      <AiDecisionSuggestionsModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        grid={performanceGrid.length > 0 ? performanceGrid : marketingGrid}
+      />
+    </div>
+  );
+}
+
+// ── Comparative Performance Chart Card ────────────────────
+
+export type AdsMetricKey =
+  | "spent"
+  | "revenue"
+  | "orders_with_ads"
+  | "total_orders"
+  | "impressions"
+  | "clicks"
+  | "acos"
+  | "roas"
+  | "ctr"
+  | "cvr"
+  | "cpc"
+  | "cpa";
+
+interface MetricDefinition {
+  key: AdsMetricKey;
+  label: string;
+  shortLabel: string;
+  group: "volume" | "efficiency";
+  format: (value: number) => string;
+  calculate: (d: DayAccumulator) => number;
+}
+
+interface DayAccumulator {
+  date: string;
+  spent: number;
+  revenue: number;
+  orders_with_ads: number;
+  total_orders: number;
+  impressions: number;
+  clicks: number;
+  items_sold: number;
+  add_to_cart: number;
+}
+
+const ADS_METRICS_LIST: MetricDefinition[] = [
+  {
+    key: "spent",
+    label: "Investimento",
+    shortLabel: "Invest.",
+    group: "volume",
+    format: (v) => formatCurrency(v),
+    calculate: (d) => d.spent,
+  },
+  {
+    key: "revenue",
+    label: "Receita Ads",
+    shortLabel: "Receita",
+    group: "volume",
+    format: (v) => formatCurrency(v),
+    calculate: (d) => d.revenue,
+  },
+  {
+    key: "orders_with_ads",
+    label: "Pedidos por Ads",
+    shortLabel: "Ped. Ads",
+    group: "volume",
+    format: (v) => `${Number(v).toLocaleString("pt-BR")} ped.`,
+    calculate: (d) => d.orders_with_ads,
+  },
+  {
+    key: "total_orders",
+    label: "Total de Pedidos",
+    shortLabel: "Total Ped.",
+    group: "volume",
+    format: (v) => `${Number(v).toLocaleString("pt-BR")} ped.`,
+    calculate: (d) => d.total_orders,
+  },
+  {
+    key: "impressions",
+    label: "Impressões",
+    shortLabel: "Impr.",
+    group: "volume",
+    format: (v) => `${Number(v).toLocaleString("pt-BR")} imp.`,
+    calculate: (d) => d.impressions,
+  },
+  {
+    key: "clicks",
+    label: "Cliques",
+    shortLabel: "Cliques",
+    group: "volume",
+    format: (v) => `${Number(v).toLocaleString("pt-BR")} cliq.`,
+    calculate: (d) => d.clicks,
+  },
+  {
+    key: "acos",
+    label: "ACOS",
+    shortLabel: "ACOS",
+    group: "efficiency",
+    format: (v) => `${v.toFixed(1).replace(".", ",")}%`,
+    calculate: (d) => (d.revenue > 0 ? (d.spent / d.revenue) * 100 : 0),
+  },
+  {
+    key: "roas",
+    label: "ROAS",
+    shortLabel: "ROAS",
+    group: "efficiency",
+    format: (v) => `${v.toFixed(2).replace(".", ",")}x`,
+    calculate: (d) => (d.spent > 0 ? d.revenue / d.spent : 0),
+  },
+  {
+    key: "ctr",
+    label: "CTR",
+    shortLabel: "CTR",
+    group: "efficiency",
+    format: (v) => `${v.toFixed(2).replace(".", ",")}%`,
+    calculate: (d) => (d.impressions > 0 ? (d.clicks / d.impressions) * 100 : 0),
+  },
+  {
+    key: "cvr",
+    label: "Taxa de Conversão (CVR)",
+    shortLabel: "CVR",
+    group: "efficiency",
+    format: (v) => `${v.toFixed(2).replace(".", ",")}%`,
+    calculate: (d) => (d.clicks > 0 ? (d.orders_with_ads / d.clicks) * 100 : 0),
+  },
+  {
+    key: "cpc",
+    label: "CPC Médio",
+    shortLabel: "CPC",
+    group: "efficiency",
+    format: (v) => formatCurrency(v),
+    calculate: (d) => (d.clicks > 0 ? d.spent / d.clicks : 0),
+  },
+  {
+    key: "cpa",
+    label: "CPA Médio",
+    shortLabel: "CPA",
+    group: "efficiency",
+    format: (v) => formatCurrency(v),
+    calculate: (d) => (d.orders_with_ads > 0 ? d.spent / d.orders_with_ads : 0),
+  },
+];
+
+const METRICS_MAP = new Map<AdsMetricKey, MetricDefinition>(
+  ADS_METRICS_LIST.map((m) => [m.key, m])
+);
+
+function CampaignPerformanceCard({
+  grid,
+  range,
+  isLoading,
+}: {
+  grid: ReturnType<typeof useAdsWeeklyGrid>["data"];
+  range: DateRange;
+  isLoading: boolean;
+}) {
+  const [primaryMetric, setPrimaryMetric] = useState<AdsMetricKey>("spent");
+  const [secondaryMetric, setSecondaryMetric] = useState<AdsMetricKey>("orders_with_ads");
+
+  const primaryConfig = METRICS_MAP.get(primaryMetric) ?? ADS_METRICS_LIST[0];
+  const secondaryConfig = METRICS_MAP.get(secondaryMetric) ?? ADS_METRICS_LIST[2];
+
+  const safeGrid = grid ?? [];
+  const chartData = useMemo(() => {
+    const byDay = new Map<string, DayAccumulator>();
+
+    safeGrid.forEach((row) => {
+      row.days
+        .filter((day) => day.date >= range.start && day.date <= range.end)
+        .forEach((day) => {
+          const current = byDay.get(day.date) ?? {
+            date: day.date,
+            spent: 0,
+            revenue: 0,
+            orders_with_ads: 0,
+            total_orders: 0,
+            impressions: 0,
+            clicks: 0,
+            items_sold: 0,
+            add_to_cart: 0,
+          };
+          current.spent += day.spent || 0;
+          current.revenue += day.revenue || 0;
+          current.orders_with_ads += day.orders_with_ads || 0;
+          current.total_orders += day.total_orders || 0;
+          current.impressions += day.impressions || 0;
+          current.clicks += day.clicks || 0;
+          current.items_sold += day.items_sold || 0;
+          current.add_to_cart += day.add_to_cart || 0;
+          byDay.set(day.date, current);
+        });
+    });
+
+    return Array.from(byDay.values())
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((day) => {
+        const primaryVal = primaryConfig.calculate(day);
+        const secondaryVal = secondaryConfig.calculate(day);
+        return {
+          ...day,
+          primaryVal,
+          secondaryVal,
+          label: new Intl.DateTimeFormat("pt-BR", {
+            day: "2-digit",
+            month: "short",
+          }).format(new Date(`${day.date}T12:00:00`)),
+        };
+      });
+  }, [range, safeGrid, primaryConfig, secondaryConfig]);
+
+  const isDenseSeries = chartData.length > 31;
+  const barSize = chartData.length > 90 ? 3 : chartData.length > 31 ? 6 : 22;
+  const xAxisInterval = Math.max(0, Math.ceil(chartData.length / 9) - 1);
+
+  return (
+    <div className="border border-border rounded-lg bg-white overflow-hidden shadow-2xs h-full flex flex-col">
+      {/* Header Bar */}
+      <div className="px-6 py-4 border-b border-border bg-white flex flex-col xl:flex-row xl:items-center justify-between gap-3 shrink-0">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground tracking-tight">
+            Performance de Campanhas
+          </h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Comparativo de {primaryConfig.label.toLowerCase()} (barras) e {secondaryConfig.label.toLowerCase()} (linha)
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Primary Metric Dropdown (Bar) */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg cursor-pointer"
+              >
+                <div className="w-2.5 h-2.5 rounded-xs bg-[#18181b] shrink-0" />
+                <span>{primaryConfig.label}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 p-1.5 bg-card border border-border rounded-lg shadow-xl">
+              <div className="px-2 py-1.5 text-xs font-semibold text-foreground">
+                Métrica das Barras
+              </div>
+              <DropdownMenuSeparator className="my-1" />
+              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Volume & Faturamento
+              </div>
+              {ADS_METRICS_LIST.filter((m) => m.group === "volume").map((m) => (
+                <DropdownMenuCheckboxItem
+                  key={m.key}
+                  checked={primaryMetric === m.key}
+                  onCheckedChange={() => setPrimaryMetric(m.key)}
+                  className="text-xs font-medium cursor-pointer"
+                >
+                  {m.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+              <DropdownMenuSeparator className="my-1" />
+              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Eficiência & Ratios
+              </div>
+              {ADS_METRICS_LIST.filter((m) => m.group === "efficiency").map((m) => (
+                <DropdownMenuCheckboxItem
+                  key={m.key}
+                  checked={primaryMetric === m.key}
+                  onCheckedChange={() => setPrimaryMetric(m.key)}
+                  className="text-xs font-medium cursor-pointer"
+                >
+                  {m.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <span className="text-xs font-medium text-muted-foreground">vs</span>
+
+          {/* Secondary Metric Dropdown (Line) */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs font-medium text-foreground bg-card border border-border hover:bg-muted/40 shadow-2xs rounded-lg cursor-pointer"
+              >
+                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium">{secondaryConfig.label}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 p-1.5 bg-card border border-border rounded-lg shadow-xl">
+              <div className="px-2 py-1.5 text-xs font-semibold text-foreground">
+                Métrica da Linha
+              </div>
+              <DropdownMenuSeparator className="my-1" />
+              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Volume & Faturamento
+              </div>
+              {ADS_METRICS_LIST.filter((m) => m.group === "volume").map((m) => (
+                <DropdownMenuCheckboxItem
+                  key={m.key}
+                  checked={secondaryMetric === m.key}
+                  onCheckedChange={() => setSecondaryMetric(m.key)}
+                  className="text-xs font-medium cursor-pointer"
+                >
+                  {m.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+              <DropdownMenuSeparator className="my-1" />
+              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Eficiência & Ratios
+              </div>
+              {ADS_METRICS_LIST.filter((m) => m.group === "efficiency").map((m) => (
+                <DropdownMenuCheckboxItem
+                  key={m.key}
+                  checked={secondaryMetric === m.key}
+                  onCheckedChange={() => setSecondaryMetric(m.key)}
+                  className="text-xs font-medium cursor-pointer"
+                >
+                  {m.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      {/* Chart Content */}
+      <div className="px-6 pt-4 pb-2 flex-1 flex flex-col justify-end">
+        <div className="h-72 w-full">
+          {isLoading ? (
+            <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+              Carregando desempenho...
+            </div>
+          ) : chartData.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+              Sem dados de desempenho para o período.
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart
+                data={chartData}
+                margin={{ top: 12, right: 8, left: 4, bottom: 4 }}
+              >
+                <CartesianGrid stroke="#e4e4e7" strokeDasharray="3 3" vertical={false} opacity={0.6} />
+                <XAxis
+                  dataKey="label"
+                  axisLine={false}
+                  tickLine={false}
+                  interval={xAxisInterval}
+                  minTickGap={16}
+                  tickMargin={8}
+                  tick={{ fill: "#71717a", fontSize: 11 }}
+                />
+                <YAxis yAxisId="primary" hide domain={['auto', 'auto']} />
+                <YAxis yAxisId="secondary" orientation="right" hide domain={['auto', 'auto']} />
+                <Tooltip
+                  isAnimationActive={false}
+                  cursor={{ fill: "rgba(0,0,0,0.03)" }}
+                  contentStyle={{
+                    backgroundColor: "var(--card, #ffffff)",
+                    border: "1px solid var(--border, #e4e4e7)",
+                    borderRadius: 8,
+                    fontSize: 12,
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+                    color: "var(--foreground, #18181b)",
+                  }}
+                  formatter={(value: any, name: any) => {
+                    const num = Number(value) || 0;
+                    if (name === primaryConfig.label) {
+                      return [primaryConfig.format(num), name];
+                    }
+                    if (name === secondaryConfig.label) {
+                      return [secondaryConfig.format(num), name];
+                    }
+                    return [num.toString(), name];
+                  }}
+                />
+                <Bar
+                  yAxisId="primary"
+                  dataKey="primaryVal"
+                  name={primaryConfig.label}
+                  fill="#18181b"
+                  radius={[4, 4, 0, 0]}
+                  barSize={barSize}
+                  isAnimationActive={false}
+                />
+                <Line
+                  yAxisId="secondary"
+                  type="monotone"
+                  dataKey="secondaryVal"
+                  name={secondaryConfig.label}
+                  stroke="#10b981"
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                  dot={
+                    isDenseSeries
+                      ? false
+                      : { r: 3, fill: "#10b981", strokeWidth: 0 }
+                  }
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function CampaignPerformanceChart({
+function MarketingFunnelCard({
   grid,
   range,
   isLoading,
@@ -341,273 +1409,270 @@ function CampaignPerformanceChart({
   isLoading: boolean;
 }) {
   const safeGrid = grid ?? [];
-  const chartData = useMemo(() => {
-    const byDay = new Map<
-      string,
-      { date: string; spent: number; orders: number; impressions: number }
-    >();
+
+  const funnelData = useMemo(() => {
+    let impressions = 0;
+    let clicks = 0;
+    let carts = 0;
+    let orders = 0;
+    let items = 0;
 
     safeGrid.forEach((row) => {
       row.days
-        .filter((day) => day.date >= range.start && day.date <= range.end)
-        .forEach((day) => {
-          const current = byDay.get(day.date) ?? {
-            date: day.date,
-            spent: 0,
-            orders: 0,
-            impressions: 0,
-          };
-          current.spent += day.spent || 0;
-          current.orders += day.orders_with_ads || 0;
-          current.impressions += day.impressions || 0;
-          byDay.set(day.date, current);
+        .filter((d) => d.date >= range.start && d.date <= range.end)
+        .forEach((d) => {
+          impressions += d.impressions || 0;
+          clicks += d.clicks || 0;
+          carts += d.add_to_cart || 0;
+          orders += d.orders_with_ads || 0;
+          items += d.items_sold || 0;
         });
     });
 
-    return Array.from(byDay.values())
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .map((day) => ({
-        ...day,
-        label: new Intl.DateTimeFormat("pt-BR", {
-          day: "2-digit",
-          month: "short",
-        }).format(new Date(`${day.date}T12:00:00`)),
-      }));
-  }, [range, safeGrid]);
-  const isDenseSeries = chartData.length > 31;
-  const barSize = chartData.length > 90 ? 3 : chartData.length > 31 ? 6 : 22;
-  const xAxisInterval = Math.max(0, Math.ceil(chartData.length / 9) - 1);
+    const ctr = impressions > 0 ? (clicks / impressions) * 100 : 0;
+    const cartRate = clicks > 0 ? (carts / clicks) * 100 : 0;
+    const checkoutRate = carts > 0 ? (orders / carts) * 100 : 0;
+    const cvr = clicks > 0 ? (orders / clicks) * 100 : 0;
+    const itemsPerOrder = orders > 0 ? items / orders : 1;
 
-  return (
-    <div className="h-56 w-full">
-      {isLoading ? (
-        <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-          Carregando desempenho...
-        </div>
-      ) : chartData.length === 0 ? (
-        <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-          Sem dados de desempenho para o período.
-        </div>
-      ) : (
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={chartData}
-            margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
-          >
-            <CartesianGrid stroke="#e4e4e7" strokeDasharray="3 3" vertical={false} opacity={0.6} />
-            <XAxis
-              dataKey="label"
-              axisLine={false}
-              tickLine={false}
-              interval={xAxisInterval}
-              minTickGap={16}
-              tickMargin={8}
-              tick={{ fill: "#71717a", fontSize: 11 }}
-            />
-            <YAxis yAxisId="spend" hide />
-            <YAxis yAxisId="orders" orientation="right" hide />
-            <Tooltip
-              isAnimationActive={false}
-              cursor={{ fill: "rgba(0,0,0,0.03)" }}
-              contentStyle={{
-                backgroundColor: "var(--card, #ffffff)",
-                border: "1px solid var(--border, #e4e4e7)",
-                borderRadius: 8,
-                fontSize: 12,
-                boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
-                color: "var(--foreground, #18181b)",
-              }}
-              formatter={(value, name) => {
-                if (name === "Investimento") {
-                  return [formatCurrency(Number(value)), name];
-                }
-                return [`${Number(value).toLocaleString("pt-BR")} ped.`, name];
-              }}
-            />
-            <Bar
-              yAxisId="spend"
-              dataKey="spent"
-              name="Investimento"
-              fill="#18181b"
-              radius={[4, 4, 0, 0]}
-              barSize={barSize}
-              isAnimationActive={false}
-            />
-            <Line
-              yAxisId="orders"
-              type="monotone"
-              dataKey="orders"
-              name="Pedidos por Ads"
-              stroke="#10b981"
-              strokeWidth={2}
-              isAnimationActive={false}
-              dot={
-                isDenseSeries
-                  ? false
-                  : { r: 3, fill: "#10b981", strokeWidth: 0 }
-              }
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
-      )}
-    </div>
-  );
-}
-
-function CampaignFunnel({
-  grid,
-  isLoading,
-}: {
-  grid: ReturnType<typeof useAdsWeeklyGrid>["data"];
-  isLoading: boolean;
-}) {
-  const safeGrid = grid ?? [];
-  const funnel = useMemo(() => {
-    const totals = safeGrid.reduce(
-      (summary, row) => {
-        summary.impressions += row.weekly_impressions || 0;
-        summary.clicks += row.weekly_clicks || 0;
-        summary.carts += row.days.reduce(
-          (total, day) => total + (day.add_to_cart || 0),
-          0,
-        );
-        summary.orders += row.total_orders_with_ads || 0;
-        summary.items += row.weekly_items_sold || 0;
-        return summary;
-      },
-      { impressions: 0, clicks: 0, carts: 0, orders: 0, items: 0 },
-    );
-
-    return [
+    const stages = [
       {
-        label: "Impressões",
-        raw: totals.impressions,
+        id: 0,
+        name: "Impressões",
+        icon: Eye,
+        rate: "100%",
+        rateLabel: "Alcance total",
+        raw: impressions,
+        formatted: Number(impressions).toLocaleString("pt-BR"),
+        widthPct: 100,
+        color: "from-blue-500 to-blue-600",
+        barColor: "bg-blue-600",
+        badgeBg: "bg-blue-50 text-blue-700 border-blue-200",
+        dropOff: null,
+        description: "Visualizações totais geradas pelos anúncios",
       },
       {
-        label: "Cliques",
-        raw: totals.clicks,
+        id: 1,
+        name: "Cliques",
+        icon: MousePointerClick,
+        rate: `${ctr.toFixed(1).replace(".", ",")}%`,
+        rateLabel: "CTR",
+        raw: clicks,
+        formatted: Number(clicks).toLocaleString("pt-BR"),
+        widthPct: Math.max(18, Math.min(84, 20 + Math.log10(clicks + 1) * 16)),
+        color: "from-teal-500 to-teal-600",
+        barColor: "bg-teal-600",
+        badgeBg: "bg-teal-50 text-teal-700 border-teal-200",
+        dropOff: impressions > 0 ? `${(100 - ctr).toFixed(1).replace(".", ",")}% abandono` : null,
+        description: "Acessos diretos à página do produto",
       },
       {
-        label: "Carrinhos",
-        raw: totals.carts,
+        id: 2,
+        name: "Carrinhos",
+        icon: ShoppingCart,
+        rate: `${cartRate.toFixed(1).replace(".", ",")}%`,
+        rateLabel: "Cart Rate",
+        raw: carts,
+        formatted: Number(carts).toLocaleString("pt-BR"),
+        widthPct: Math.max(14, Math.min(68, 16 + Math.log10(carts + 1) * 14)),
+        color: "from-amber-500 to-orange-500",
+        barColor: "bg-orange-500",
+        badgeBg: "bg-orange-50 text-orange-700 border-orange-200",
+        dropOff: clicks > 0 ? `${(100 - cartRate).toFixed(1).replace(".", ",")}% abandono` : null,
+        description: "Itens adicionados com intenção de compra",
       },
       {
-        label: "Pedidos por Ads",
-        raw: totals.orders,
+        id: 3,
+        name: "Pedidos Ads",
+        icon: ShoppingBag,
+        rate: `${cvr.toFixed(1).replace(".", ",")}%`,
+        rateLabel: "CVR",
+        raw: orders,
+        formatted: Number(orders).toLocaleString("pt-BR"),
+        widthPct: Math.max(10, Math.min(52, 12 + Math.log10(orders + 1) * 12)),
+        color: "from-purple-600 to-violet-600",
+        barColor: "bg-purple-600",
+        badgeBg: "bg-purple-50 text-purple-700 border-purple-200",
+        dropOff: carts > 0 ? `${(100 - checkoutRate).toFixed(1).replace(".", ",")}% abandono` : null,
+        description: "Pedidos finalizados e atribuídos aos anúncios",
       },
       {
-        label: "Itens vendidos",
-        raw: totals.items,
+        id: 4,
+        name: "Itens Vendidos",
+        icon: PackageCheck,
+        rate: `${itemsPerOrder.toFixed(1).replace(".", ",")} un/ped`,
+        rateLabel: "Média/pedido",
+        raw: items,
+        formatted: Number(items).toLocaleString("pt-BR"),
+        widthPct: Math.max(8, Math.min(42, 10 + Math.log10(items + 1) * 10)),
+        color: "from-pink-500 to-rose-600",
+        barColor: "bg-pink-600",
+        badgeBg: "bg-pink-50 text-pink-700 border-pink-200",
+        dropOff: null,
+        description: `Média de ${itemsPerOrder.toFixed(2).replace(".", ",")} unidades por pedido faturado`,
       },
     ];
-  }, [safeGrid]);
 
-  const hasData = funnel.some((stage) => stage.raw > 0);
-  const flowLabels = useMemo(() => {
-    const ctr = (funnel[1].raw / Math.max(funnel[0].raw, 1)) * 100;
-    const cartRate = (funnel[2].raw / Math.max(funnel[1].raw, 1)) * 100;
-    const conversion = (funnel[3].raw / Math.max(funnel[2].raw, 1)) * 100;
-    const itemsPerOrder = funnel[4].raw / Math.max(funnel[3].raw, 1);
-    return [
-      `CTR ${ctr.toFixed(1).replace(".", ",")}%`,
-      `Carrinho ${cartRate.toFixed(1).replace(".", ",")}%`,
-      `CVR ${conversion.toFixed(1).replace(".", ",")}%`,
-      `${itemsPerOrder.toFixed(1).replace(".", ",")} itens/pedido`,
-    ];
-  }, [funnel]);
-  const ribbonSegments = useMemo(() => {
-    const maximum = Math.max(...funnel.map((stage) => stage.raw), 1);
-    const maximumLog = Math.log10(maximum + 1);
-    const stageHeights = funnel.map((stage) => {
-      const relativeSize = Math.log10(stage.raw + 1) / maximumLog;
-
-      // A escala logarítmica mantém legíveis as etapas finais do funil,
-      // mesmo quando a diferença entre impressões e pedidos é grande.
-      return 30 + relativeSize * 70;
-    });
-
-    return RIBBON_COLORS.map((color, index) => ({
-      color,
-      path: createRibbonPath(
-        index,
-        stageHeights[index],
-        stageHeights[index + 1] ?? stageHeights[index],
-      ),
-    }));
-  }, [funnel]);
+    return {
+      impressions,
+      clicks,
+      carts,
+      orders,
+      items,
+      ctr,
+      cartRate,
+      checkoutRate,
+      cvr,
+      stages,
+      hasData: impressions > 0 || clicks > 0 || orders > 0,
+    };
+  }, [safeGrid, range]);
 
   return (
-    <div className="h-36 rounded-xl border border-slate-100 bg-white px-3 py-2">
-      {isLoading ? (
-        <div className="flex h-full items-center justify-center text-xs text-slate-400">
-          Carregando desempenho...
+    <div className="border border-border rounded-lg bg-white overflow-hidden shadow-2xs h-full flex flex-col">
+      {/* Header Bar */}
+      <div className="px-4 py-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 className="text-xs font-semibold text-foreground tracking-tight">
+            Funil de Conversão
+          </h3>
+          <p className="text-[11px] text-muted-foreground">
+            Eficiência e jornada de Ads
+          </p>
         </div>
-      ) : !hasData ? (
-        <div className="flex h-full items-center justify-center text-xs text-slate-400">
-          Sem dados de desempenho para o perÃ­odo.
-        </div>
-      ) : (
-        <div className="flex h-full flex-col justify-between">
-          <div className="h-32 w-full">
-            <svg
-              viewBox="0 0 1000 160"
-              className="h-full w-full"
-              role="img"
-              aria-label="Funil de performance de campanhas"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <pattern
-                  id="ribbonGrid"
-                  width="16"
-                  height="16"
-                  patternUnits="userSpaceOnUse"
-                >
-                  <path
-                    d="M 16 0 L 0 0 0 16"
-                    fill="none"
-                    stroke="white"
-                    strokeOpacity="0.17"
-                    strokeWidth="1"
-                  />
-                </pattern>
-              </defs>
-              {ribbonSegments.map((segment) => (
-                <g key={segment.color}>
-                  <path d={segment.path} fill={segment.color} />
-                  <path d={segment.path} fill="url(#ribbonGrid)" />
-                </g>
-              ))}
-              {flowLabels.map((label, index) => {
-                const x = RIBBON_LABEL_X[index];
-                const width = Math.max(54, label.length * 6 + 16);
+        <span className="text-[11px] font-mono text-muted-foreground font-semibold">
+          CVR {funnelData.cvr.toFixed(1).replace(".", ",")}%
+        </span>
+      </div>
+
+      {/* Funnel Content */}
+      <div className="p-4 flex-1 flex flex-col justify-between">
+        {isLoading ? (
+          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+            Carregando funil...
+          </div>
+        ) : !funnelData.hasData ? (
+          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+            Sem dados de conversão para o período.
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {/* Top Score Headline */}
+            <div className="flex items-baseline justify-between border-b border-border/50 pb-2.5">
+              <div>
+                <span className="text-xl font-bold tracking-tight text-foreground">
+                  {funnelData.orders.toLocaleString("pt-BR")}
+                </span>
+                <span className="text-xs font-medium text-muted-foreground ml-1.5">
+                  pedidos Ads
+                </span>
+              </div>
+              <span className="text-[11px] text-muted-foreground font-medium">
+                {funnelData.impressions.toLocaleString("pt-BR")} imp. ➔ {funnelData.clicks.toLocaleString("pt-BR")} cliq.
+              </span>
+            </div>
+
+            {/* Dynamic Interactive Stages */}
+            <div className="flex flex-col gap-1.5">
+              {funnelData.stages.map((stage, idx) => {
+                const Icon = stage.icon;
+
                 return (
-                  <g key={label}>
-                    <rect
-                      x={x - width / 2}
-                      y="68"
-                      width={width}
-                      height="24"
-                      rx="12"
-                      fill="white"
-                    />
-                    <text
-                      x={x}
-                      y="84"
-                      textAnchor="middle"
-                      fontSize="9"
-                      fontWeight="600"
-                      fill="#64748b"
+                  <div key={stage.id} className="flex flex-col">
+                    <div
+                      className="group p-2.5 rounded-lg border border-border/70 bg-muted/15 hover:bg-card hover:border-primary/40 hover:shadow-xs transition-all duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] relative overflow-hidden flex flex-col cursor-pointer"
                     >
-                      {label}
-                    </text>
-                  </g>
+                      {/* Background Dynamic Progress Bar */}
+                      <div
+                        className={cn(
+                          "absolute left-0 top-0 bottom-0 opacity-15 pointer-events-none transition-all duration-700 ease-out",
+                          stage.barColor
+                        )}
+                        style={{ width: `${stage.widthPct}%` }}
+                      />
+
+                      {/* Main Row: Icon + Name + Count + Rate Pill */}
+                      <div className="relative z-10 flex items-center justify-between gap-2">
+                        {/* Left: Icon + Name */}
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className={cn(
+                              "w-5 h-5 rounded flex items-center justify-center shrink-0 border transition-transform duration-300 group-hover:scale-105",
+                              stage.badgeBg
+                            )}
+                          >
+                            <Icon className="w-3 h-3" />
+                          </div>
+                          <span className="text-xs font-semibold text-foreground truncate">
+                            {stage.name}
+                          </span>
+                        </div>
+
+                        {/* Right: Count + Metric Pill */}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs font-bold text-foreground tabular-nums">
+                            {stage.formatted}
+                          </span>
+                          <span
+                            className={cn(
+                              "text-[10px] font-bold px-1.5 py-0.5 rounded border tracking-tight tabular-nums transition-colors duration-200",
+                              stage.badgeBg
+                            )}
+                          >
+                            {stage.rate}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Smooth Expand/Collapse Details (Pure CSS Grid) */}
+                      <div className="relative z-10 grid grid-rows-[0fr] group-hover:grid-rows-[1fr] transition-all duration-300 ease-[cubic-bezier(0.25,1,0.5,1)]">
+                        <div className="overflow-hidden opacity-0 group-hover:opacity-100 transition-opacity duration-250 delay-75">
+                          <div className="pt-2 mt-1.5 border-t border-border/50 text-[11px] text-muted-foreground flex items-center justify-between">
+                            <span className="truncate pr-2">{stage.description}</span>
+                            {stage.dropOff && (
+                              <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-0.5 shrink-0 tabular-nums">
+                                <TrendingDown className="w-3 h-3" />
+                                {stage.dropOff}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Drop-off connector line between steps */}
+                    {idx < funnelData.stages.length - 1 && (
+                      <div className="flex items-center justify-center py-0.5">
+                        <div className="w-px h-1 bg-border/80" />
+                      </div>
+                    )}
+                  </div>
                 );
               })}
-            </svg>
+            </div>
+
+            {/* Metrics Breakdown Grid */}
+            <div className="grid grid-cols-2 gap-4 pt-2.5 border-t border-border/60">
+              <div className="flex flex-col">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Taxa de Cliques (CTR)
+                </span>
+                <span className="text-xs font-bold text-foreground mt-0.5 tabular-nums">
+                  {funnelData.ctr.toFixed(2).replace(".", ",")}%
+                </span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Taxa de Carrinho
+                </span>
+                <span className="text-xs font-bold text-foreground mt-0.5 tabular-nums">
+                  {funnelData.cartRate.toFixed(1).replace(".", ",")}%
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

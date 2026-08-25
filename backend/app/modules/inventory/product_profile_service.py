@@ -31,7 +31,6 @@ class ProductProfileService:
             select(Inventory)
             .where(Inventory.company_id == company_id)
             .order_by(Inventory.product_name.asc())
-            .limit(limit)
         ).scalars().all()
 
         profiles = session.execute(
@@ -116,6 +115,9 @@ class ProductProfileService:
                     tags=profile.tags if profile else "[]",
                 )
             )
+
+            if len(catalog) >= limit:
+                break
 
         return catalog
 
@@ -220,37 +222,55 @@ class ProductProfileService:
         if not profile:
             profile = ProductProfile(company_id=company_id, product_sku=clean_sku)
 
-        profile.display_name = payload.display_name.strip() if payload.display_name else None
-        profile.image_url = payload.image_url.strip() if payload.image_url else None
-        profile.weight_kg = payload.weight_kg
-        profile.height_cm = payload.height_cm
-        profile.width_cm = payload.width_cm
-        profile.length_cm = payload.length_cm
-        
-        profile.storage_cost_m2 = payload.storage_cost_m2
-        profile.units_per_pallet = payload.units_per_pallet
-        profile.supplier_name = payload.supplier_name.strip() if payload.supplier_name else None
-        profile.supplier_moq = payload.supplier_moq
-        profile.supplier_lead_time = payload.supplier_lead_time
-        profile.ncm = payload.ncm.strip() if payload.ncm else None
-        profile.ean = payload.ean.strip() if payload.ean else None
-        profile.qc_score = payload.qc_score
-        profile.qc_problems = payload.qc_problems.strip() if payload.qc_problems else None
+        fields_set = payload.model_fields_set
 
-        profile.notes = payload.notes.strip() if payload.notes else None
-        profile.cost_price = payload.cost_price
-        profile.tax_credit = payload.tax_credit if payload.tax_credit is not None else 0.0
-        profile.shopee_product_id = payload.shopee_product_id.strip() if payload.shopee_product_id else None
+        if "display_name" in fields_set:
+            profile.display_name = payload.display_name.strip() if payload.display_name else None
+        if "image_url" in fields_set:
+            profile.image_url = payload.image_url.strip() if payload.image_url else None
+        if "weight_kg" in fields_set:
+            profile.weight_kg = payload.weight_kg
+        if "height_cm" in fields_set:
+            profile.height_cm = payload.height_cm
+        if "width_cm" in fields_set:
+            profile.width_cm = payload.width_cm
+        if "length_cm" in fields_set:
+            profile.length_cm = payload.length_cm
+        if "storage_cost_m2" in fields_set:
+            profile.storage_cost_m2 = payload.storage_cost_m2
+        if "units_per_pallet" in fields_set:
+            profile.units_per_pallet = payload.units_per_pallet
+        if "supplier_name" in fields_set:
+            profile.supplier_name = payload.supplier_name.strip() if payload.supplier_name else None
+        if "supplier_moq" in fields_set:
+            profile.supplier_moq = payload.supplier_moq
+        if "supplier_lead_time" in fields_set:
+            profile.supplier_lead_time = payload.supplier_lead_time
+        if "ncm" in fields_set:
+            profile.ncm = payload.ncm.strip() if payload.ncm else None
+        if "ean" in fields_set:
+            profile.ean = payload.ean.strip() if payload.ean else None
+        if "qc_score" in fields_set:
+            profile.qc_score = payload.qc_score
+        if "qc_problems" in fields_set:
+            profile.qc_problems = payload.qc_problems.strip() if payload.qc_problems else None
+        if "notes" in fields_set:
+            profile.notes = payload.notes.strip() if payload.notes else None
+        if "cost_price" in fields_set:
+            profile.cost_price = payload.cost_price
+        if "tax_credit" in fields_set:
+            profile.tax_credit = payload.tax_credit if payload.tax_credit is not None else 0.0
+        if "shopee_product_id" in fields_set:
+            profile.shopee_product_id = payload.shopee_product_id.strip() if payload.shopee_product_id else None
         if payload.is_hidden is not None:
             profile.is_hidden = payload.is_hidden
-        
-        if payload.tags is not None:
-            profile.tags = payload.tags
+        if "tags" in fields_set:
+            profile.tags = payload.tags if payload.tags is not None else "[]"
 
         profile.updated_at = datetime.utcnow()
 
         # Update cost_price in Inventory table if it exists
-        if payload.cost_price is not None:
+        if "cost_price" in fields_set and payload.cost_price is not None:
             inv_item = session.execute(
                 select(Inventory).where(
                     Inventory.company_id == company_id,

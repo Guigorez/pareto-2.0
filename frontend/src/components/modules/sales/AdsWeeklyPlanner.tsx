@@ -139,6 +139,38 @@ export function AdsWeeklyPlanner() {
           categoryLabel = adsGroups.find(g => g.id === groupId)?.name || `Campanha ${groupId}`;
         }
       }
+
+      const findCatalogImage = (sku: string) => {
+        if (!sku) return null;
+        const exact = catalogMap.get(sku);
+        if (exact?.image_url) return exact.image_url;
+        const trimmed = catalogMap.get(sku.trim());
+        if (trimmed?.image_url) return trimmed.image_url;
+        for (const [catSku, item] of catalogMap.entries()) {
+          if (catSku.toLowerCase().trim() === sku.toLowerCase().trim() && item.image_url) {
+            return item.image_url;
+          }
+        }
+        return null;
+      };
+
+      let rawImageUrl = findCatalogImage(gp.product_sku);
+      if (!rawImageUrl && gp.member_skus?.length > 0) {
+        for (const mSku of gp.member_skus) {
+          const mImg = findCatalogImage(mSku);
+          if (mImg) {
+            rawImageUrl = mImg;
+            break;
+          }
+        }
+      }
+
+      let imageUrl: string | null = null;
+      if (rawImageUrl) {
+        const firstImg = rawImageUrl.split(',')[0].trim();
+        imageUrl = firstImg.length > 0 ? firstImg : null;
+      }
+
       const rowId = gp.id;
       const isExpanded = expandedProducts.has(rowId);
       const rows: AdsItem[] = [];
@@ -147,7 +179,8 @@ export function AdsWeeklyPlanner() {
           id: rowId,
           category: categoryLabel,
           product: gp.product_name,
-          sku: gp.member_skus.length > 0 ? `${gp.marketplaces.length} MKTPS | ` + gp.member_skus.map(sku => catalogMap.get(sku)?.erp_name || sku).join(' / ') : gp.product_sku,
+          sku: gp.product_sku,
+          image_url: imageUrl,
           decision: 'Manter',
           budget: gp.weekly_budget || 0,
           spent: gp.weekly_spent || 0,
@@ -157,6 +190,7 @@ export function AdsWeeklyPlanner() {
           acos_week: gp.weekly_acos || 0,
           tacos_week: gp.weekly_tacos || 0,
           isExpanded,
+          originalRow: gp,
       });
 
       if (isExpanded) {
@@ -165,6 +199,7 @@ export function AdsWeeklyPlanner() {
             category: categoryLabel,
             product: '',
             sku: '', 
+            image_url: imageUrl,
             decision: '',
             budget: 0,
             spent: 0,

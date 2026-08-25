@@ -1,6 +1,5 @@
 "use client";
 
-import { CalendarDays } from "lucide-react";
 import { marketplaceEvents } from "@/data/marketplace-calendar";
 
 const colors: Record<string, string> = {
@@ -36,12 +35,9 @@ export function MarketplaceCalendar({
     >
       {/* Header Bar */}
       <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold text-foreground tracking-tight">
-            Calendário de Eventos
-          </h3>
-        </div>
+        <h3 className="text-sm font-semibold text-foreground tracking-tight">
+          Calendário de Eventos
+        </h3>
         <span className="text-[11px] font-mono text-muted-foreground">
           {upcoming.length} próximos
         </span>

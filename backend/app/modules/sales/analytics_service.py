@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any, Dict, List, Tuple, Optional
 
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlmodel import Session, select
 
 from app.modules.config.models import AppConfig
@@ -30,6 +30,19 @@ CHANNEL_CONFIG_MAP: Dict[str, str] = {
     "MERCADO": "ML",
     "MERCADOLIVRE": "ML",
 }
+
+EXCLUDED_SALE_STATUSES = (
+    "REFUNDED",
+    "CANCELED",
+    "CANCELLED",
+    "RETURNED",
+    "NOTFOUND",
+    "TO_CONFIRM",
+)
+
+
+def _is_valid_sale_status():
+    return func.upper(func.coalesce(Sale.status, "")).notin_(EXCLUDED_SALE_STATUSES)
 
 def _normalize_channel_for_config(raw_channel: str) -> str:
     """Return the config-key version of a channel name.
@@ -328,7 +341,9 @@ class AnalyticsService:
         """
         query = select(Sale).where(
             Sale.company_id == company_id,
-            Sale.issue_date >= start_date, Sale.issue_date <= end_date
+            Sale.issue_date >= start_date,
+            Sale.issue_date <= end_date,
+            _is_valid_sale_status(),
         )
 
         return session.execute(query).scalars().all()
@@ -356,6 +371,7 @@ class AnalyticsService:
         company_id: int,
         top_n: int = 10,
         exclude_air_fryer: bool = False,
+        sales_data: Optional[List[Sale]] = None,
     ) -> Tuple[List[ProductPerformance], float, float, dict]:
 
         """
@@ -477,11 +493,16 @@ class AnalyticsService:
 
         
         # 1. Fetch Sales within period
-        query = select(Sale).where(
-            Sale.company_id == company_id,
-            Sale.issue_date >= start_date, Sale.issue_date <= end_date
-        )
-        sales = session.execute(query).scalars().all()
+        if sales_data is None:
+            query = select(Sale).where(
+                Sale.company_id == company_id,
+                Sale.issue_date >= start_date,
+                Sale.issue_date <= end_date,
+                _is_valid_sale_status(),
+            )
+            sales = session.execute(query).scalars().all()
+        else:
+            sales = sales_data
 
         # Bulk-fetch SaleItem rows for all sales (one query)
         sale_ids = [s.id for s in sales if s.id is not None]
@@ -741,7 +762,9 @@ class AnalyticsService:
 
         query = select(Sale).where(
             Sale.company_id == company_id,
-            Sale.issue_date >= start_date, Sale.issue_date <= end_date
+            Sale.issue_date >= start_date,
+            Sale.issue_date <= end_date,
+            _is_valid_sale_status(),
         )
 
         sales = session.execute(query).scalars().all()

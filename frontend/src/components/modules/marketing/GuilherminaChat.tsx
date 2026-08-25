@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Badge } from "@/components/ui/badge";
 import api from "@/services/api";
 import { toast } from "sonner";
+import { exportGuilherminaNativePdf } from "@/lib/guilhermina-pdf";
 
 // ── Types ─────────────────────────────────────────────────
 
@@ -198,7 +199,7 @@ function ReportCard({ report, date }: { report: GuilherminaReport; date?: string
         <h3 className="text-xl font-semibold tracking-tight">Produtos</h3>
 
         {report.analise_individual.map((item, idx) => (
-          <div key={idx} className="flex flex-col gap-3 pb-6 border-b border-border last:border-0 last:pb-0">
+          <div key={idx} className="flex flex-col gap-3 pb-6 border-b border-border last:border-0 last:pb-0" style={{ pageBreakInside: "avoid", breakInside: "avoid" }}>
             <h4 className="text-base font-semibold">{item.produto}</h4>
 
             {item.metricas && (
@@ -442,37 +443,14 @@ export function GuilherminaChat() {
   const downloadPdf = async (msgId: string) => {
     const msg = messages.find((m) => m.id === msgId);
     if (!msg?.report) return;
-    const toastId = toast.loading("Gerando PDF...");
+    const toastId = toast.loading("Gerando PDF nativo...");
     try {
-      const reportEl = document.getElementById(`report-print-${msgId}`);
-      if (reportEl) {
-        const htmlToImage = await import("html-to-image");
-        const { jsPDF } = await import("jspdf/dist/jspdf.es.min.js" as any);
-        const imgData = await htmlToImage.toPng(reportEl, {
-          quality: 1,
-          pixelRatio: 2,
-          backgroundColor: "#ffffff",
-        });
-        const pdf = new jsPDF({
-          orientation: "portrait",
-          unit: "px",
-          format: [reportEl.offsetWidth * 2, reportEl.offsetHeight * 2],
-        });
-        pdf.addImage(
-          imgData,
-          "PNG",
-          0,
-          0,
-          reportEl.offsetWidth * 2,
-          reportEl.offsetHeight * 2
-        );
-        pdf.save(
-          `Guilhermina_Analise_${msg.date ?? "report"}.pdf`
-        );
-        toast.success("PDF baixado!", { id: toastId });
-      } else {
-        toast.error("Relatório não encontrado na tela.", { id: toastId });
-      }
+      await exportGuilherminaNativePdf(
+        msg.report,
+        msg.date,
+        `Guilhermina_Analise_${msg.date ?? "report"}.pdf`
+      );
+      toast.success("PDF baixado!", { id: toastId });
     } catch (err) {
       console.error(err);
       toast.error("Erro ao gerar PDF.", { id: toastId });
@@ -649,7 +627,7 @@ export function GuilherminaChat() {
 
                 {/* Hidden print container */}
                 {msg.report && (
-                  <div style={{ position: "absolute", top: "-9999px", left: "-9999px" }}>
+                  <div style={{ position: "fixed", top: 0, left: 0, zIndex: -9999, pointerEvents: "none" }}>
                     <div id={`report-print-${msg.id}`} style={{ width: 800, padding: 32, background: "white", color: "black" }}>
                       <ReportCard report={msg.report} date={msg.date} />
                     </div>

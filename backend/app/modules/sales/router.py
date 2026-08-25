@@ -1,18 +1,15 @@
 import json
 from datetime import date, datetime, timedelta
-from types import SimpleNamespace
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
+from pydantic import BaseModel
 
 from sqlmodel import Session, desc, select
 
 from app.core.dependencies import get_tenant_db_sync
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.goals_service import GoalsService
-from app.modules.sales.integrations.erp_repository import (
-    get_product_channel_performance,
-)
 from app.modules.sales.models import Sale
 from app.modules.sales.product_filters import (
     filter_items_excluding_products,
@@ -33,16 +30,12 @@ from app.modules.sales.schemas import (
     StateDifalItem,
 )
 from app.modules.sales.services import SalesAnalyticsService
-from app.modules.sales.sync_service import SyncService
 
 from app.modules.sales.sop_router import router as sop_router
 from app.modules.sales.ads_agent.agent_service import run_daily_analysis
 
 router = APIRouter()
 router.include_router(sop_router)
-
-from typing import Optional, Dict, Any
-from pydantic import BaseModel
 
 class AdsAgentRequest(BaseModel):
     date: Optional[str] = None
@@ -198,7 +191,7 @@ def get_sales_dashboard(
 ):
     """
     Retorna KPIs e métricas do Dashboard de Vendas com DADOS REAIS.
-    Se datas não fornecidas, assume últimos 30 dias.
+    Se datas não forem fornecidas, assume a data atual.
     """
     if not end_date:
         end_date = date.today()
@@ -216,8 +209,12 @@ def get_sales_dashboard(
         sales_data = AnalyticsService.get_sales_by_period(
             session, start_date, end_date, company_id
         )
-        series_sales_data = AnalyticsService.get_sales_by_period(
-            session, series_start, end_date, company_id
+        series_sales_data = (
+            sales_data
+            if series_start == start_date
+            else AnalyticsService.get_sales_by_period(
+                session, series_start, end_date, company_id
+            )
         )
 
         inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
@@ -235,6 +232,7 @@ def get_sales_dashboard(
             company_id=company_id,
             top_n=1000,
             exclude_air_fryer=False,
+            sales_data=sales_data,
         )
 
         top_products_dicts = [p.model_dump() if hasattr(p, 'model_dump') else p for p in top_products_data]

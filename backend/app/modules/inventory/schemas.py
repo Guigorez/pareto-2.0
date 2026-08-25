@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class InventoryItem(BaseModel):
@@ -37,6 +37,7 @@ class InventoryAnalytics(BaseModel):
     opportunity_cost: float
     aging_breakdown: dict[str, float]
     total_invested: float
+    stock_coverage: float = 0.0
 
 
 class ProductProfileBase(BaseModel):
@@ -65,7 +66,23 @@ class ProductProfileBase(BaseModel):
 
 
 class ProductProfileUpsert(ProductProfileBase):
+    # This endpoint is also used for partial updates (photo, notes, cost,
+    # visibility). Keep omitted fields distinguishable from explicit nulls.
+    tax_credit: Optional[float] = None
+    tags: Optional[str] = None
     is_hidden: Optional[bool] = None
+
+
+class InventoryMovementCreate(BaseModel):
+    quantity: float = Field(gt=0)
+    unit_cost: float = Field(ge=0)
+
+
+class InventoryMovementResponse(BaseModel):
+    product_sku: str
+    quantity_added: float
+    quantity: float
+    cost_price: float
 
 
 class ProductProfileResponse(ProductProfileBase):

@@ -147,10 +147,16 @@ class SalesAnalyticsService:
         average_ticket = total_revenue / total_orders if total_orders > 0 else 0
         average_cost = total_cost / total_orders if total_orders > 0 else 0
 
+        gross_profit = total_revenue - total_cost
+        total_difal = sum(float(getattr(sale, "difal_amount", 0.0) or 0.0) for sale in sales_data)
+        net_profit = gross_profit - total_difal
+
         if total_revenue > 0:
-            gross_margin = ((total_revenue - total_cost) / total_revenue) * 100
+            gross_margin = (gross_profit / total_revenue) * 100
+            net_margin = (net_profit / total_revenue) * 100
         else:
             gross_margin = 0.0
+            net_margin = 0.0
 
         consolidated_revenue = sum(sale.total_value for sale in sales_data if getattr(sale, "consolidated_at", None) is not None)
         coverage_pct = (consolidated_revenue / total_revenue * 100) if total_revenue > 0 else 0.0
@@ -162,6 +168,9 @@ class SalesAnalyticsService:
             average_ticket=round(average_ticket, 2),
             average_cost=round(average_cost, 2),
             gross_margin_percent=round(gross_margin, 2),
+            total_difal=round(total_difal, 2),
+            net_profit=round(net_profit, 2),
+            net_margin_percent=round(net_margin, 2),
             consolidated_revenue=round(consolidated_revenue, 2),
             coverage_pct=round(coverage_pct, 2),
         )

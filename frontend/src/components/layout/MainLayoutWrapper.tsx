@@ -50,11 +50,9 @@ export default function MainLayoutWrapper({
 
   // Páginas que precisam de largura total
   const isFullWidth =
-    pathname === "/financeiro/dre" ||
     pathname.startsWith("/financeiro/lancamentos") ||
     pathname.startsWith("/configuracoes") ||
     pathname.startsWith("/vendas/inventario") ||
-    pathname === "/sandbox" ||
     pathname === "/vendas/assistencia";
 
   const { contentLayout, sidebarVariant, sidebarCollapse } = config;

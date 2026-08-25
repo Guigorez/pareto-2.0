@@ -2,18 +2,15 @@
 
 import React, { useState, useMemo } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { 
-    Search, 
     Loader2, 
-    AlertTriangle, 
     AlertCircle, 
     Eye, 
     EyeOff, 
     FolderTree, 
     Package, 
-    ListFilter, 
     Columns3, 
-    Star, 
     ChevronsUpDown, 
     MoreHorizontal, 
     ChevronLeft, 
@@ -21,30 +18,22 @@ import {
     Check
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { useSearchParams, useRouter } from "next/navigation"
 
 import { useInventory } from "@/hooks/use-inventory"
-import { useProductProfileCatalog, useProductGroups, useToggleProductVisibility } from "@/hooks/use-product-profile"
-import { ProductQuickView } from "@/components/modules/inventory/ProductQuickView"
+import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { ManageGroupsDrawer } from "@/components/modules/inventory/ManageGroupsDrawer"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
 export default function InventoryPage() {
-    const searchParams = useSearchParams()
-    const router = useRouter()
-    
-    const { data: inventoryItems, isLoading: isInvLoading, error: invError } = useInventory(500)
+    const { data: inventoryItems, isLoading: isInvLoading, error: invError } = useInventory(2000)
     const { data: catalogItems, isLoading: isCatLoading, error: catError } = useProductProfileCatalog('', true)
-    const { data: groups } = useProductGroups()
-    const toggleVisibilityMutation = useToggleProductVisibility()
 
     const isLoading = isInvLoading || isCatLoading
     const error = invError || catError
 
     // Filters & UI State
     const [searchTerm, setSearchTerm] = useState<string>("")
-    const [selectedProduct, setSelectedProduct] = useState<any>(null)
     const [showHidden, setShowHidden] = useState(false)
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
@@ -70,21 +59,25 @@ export default function InventoryPage() {
     const [currentPage, setCurrentPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
     const [isPageSizeDropdownOpen, setIsPageSizeDropdownOpen] = useState(false)
-    const [selectedSkus, setSelectedSkus] = useState<string[]>([])
-    const [sortField, setSortField] = useState<string>('name')
+    type SortField = 'name' | 'group' | 'stock' | 'cost' | 'cmv' | 'status'
+    const [sortField, setSortField] = useState<SortField>('name')
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
 
     // Transformation & Logic
     const PRODUCTS_SORTED = useMemo(() => {
         if (!catalogItems) return []
+
+        const inventoryBySku = new Map(
+            (inventoryItems ?? []).map((item) => [item.sku?.trim(), item]),
+        )
         
         return catalogItems.map((catItem) => {
-            const invItem = inventoryItems?.find(i => i.sku === catItem.product_sku)
+            const invItem = inventoryBySku.get(catItem.product_sku.trim())
             
             const salesPeriod30d = invItem?.sales_period || 0
             const stock = catItem.quantity || 0
             const dailySales = salesPeriod30d / 30
-            const leadTime = invItem?.leadTime || 45
+            const leadTime = catItem.supplier_lead_time || 45
             const coverage = dailySales > 0 ? stock / dailySales : (stock === 0 ? 0 : 999)
             const isOutOfStock = stock === 0
             const isRisk = stock > 0 && (coverage < leadTime || stock < (dailySales * 15))
@@ -112,11 +105,10 @@ export default function InventoryPage() {
                 status: healthStatus,
                 abc: invItem?.abc || 'C',
                 cost: catItem.cost_price || 0,
+                cmv: (catItem.cost_price || 0) * stock,
                 group: catItem.product_group_name || 'Individual',
                 isHidden: catItem.is_hidden,
                 imageUrl: catItem.image_url,
-                qcScore: catItem.qc_score != null ? String(catItem.qc_score) : '4.8',
-                transitQty: invItem?.transit_qty || 0
             }
         })
     }, [inventoryItems, catalogItems])
@@ -138,8 +130,8 @@ export default function InventoryPage() {
     // Sorted & Paginated products
     const sortedProducts = useMemo(() => {
         return [...filteredProducts].sort((a, b) => {
-            let valA = a[sortField as keyof typeof a]
-            let valB = b[sortField as keyof typeof b]
+            const valA = a[sortField]
+            const valB = b[sortField]
             if (typeof valA === 'string') {
                 return sortDirection === 'asc' 
                     ? (valA as string).localeCompare(valB as string) 
@@ -150,10 +142,11 @@ export default function InventoryPage() {
     }, [filteredProducts, sortField, sortDirection])
 
     const totalPages = Math.ceil(sortedProducts.length / pageSize) || 1
-    const startIndex = (currentPage - 1) * pageSize
+    const pageForDisplay = Math.min(currentPage, totalPages)
+    const startIndex = (pageForDisplay - 1) * pageSize
     const paginatedProducts = sortedProducts.slice(startIndex, startIndex + pageSize)
 
-    const handleSort = (field: string) => {
+    const handleSort = (field: SortField) => {
         if (sortField === field) {
             setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc')
         } else {
@@ -161,22 +154,6 @@ export default function InventoryPage() {
             setSortDirection('asc')
         }
     }
-
-    const toggleSelectAll = () => {
-        if (selectedSkus.length === paginatedProducts.length) {
-            setSelectedSkus([])
-        } else {
-            setSelectedSkus(paginatedProducts.map(p => p.sku))
-        }
-    }
-
-    const toggleSelectRow = (sku: string) => {
-        setSelectedSkus(prev => 
-            prev.includes(sku) ? prev.filter(s => s !== sku) : [...prev, sku]
-        )
-    }
-
-    const isAllSelected = paginatedProducts.length > 0 && paginatedProducts.every(p => selectedSkus.includes(p.sku))
 
     const totalSkus = PRODUCTS_SORTED.filter(p => !p.isHidden).length
     const totalStockUnits = PRODUCTS_SORTED.filter(p => !p.isHidden).reduce((acc, p) => acc + p.stock, 0)
@@ -291,7 +268,10 @@ export default function InventoryPage() {
                         {/* PRODUTOS OCULTOS - TOGGLE */}
                         <label className="flex items-center gap-2 cursor-pointer group ml-1">
                             <div className="relative">
-                                <input type="checkbox" className="sr-only" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
+                                <input type="checkbox" className="sr-only" checked={showHidden} onChange={(e) => {
+                                    setShowHidden(e.target.checked)
+                                    setCurrentPage(1)
+                                }} />
                                 <div className={`block w-8 h-4.5 rounded-full transition-colors ${showHidden ? 'bg-primary' : 'bg-muted'}`}></div>
                                 <div className={`absolute left-0.5 top-0.5 bg-background w-3.5 h-3.5 rounded-full transition-transform ${showHidden ? 'translate-x-3.5' : 'translate-x-0'}`}></div>
                             </div>
@@ -420,17 +400,10 @@ export default function InventoryPage() {
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                             {paginatedProducts.map((p) => {
-                                const isSelected = selectedSkus.includes(p.sku)
-                                const isExpanded = selectedProduct?.sku === p.sku
-                                const activeColCount = 1 + Object.values(visibleColumns).filter(Boolean).length
-                                
                                 return (
-                                    <React.Fragment key={p.sku}>
-                                        <tr 
+                                    <tr key={p.sku}
                                             className={cn(
                                                 "transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.02]",
-                                                isSelected && "bg-slate-50/60 dark:bg-white/[0.03]",
-                                                isExpanded && "bg-slate-50 dark:bg-white/[0.04]",
                                                 p.isHidden && "opacity-50"
                                             )}
                                         >
@@ -440,13 +413,15 @@ export default function InventoryPage() {
                                                     <div className="flex items-center gap-3">
                                                         {/* Square Product Thumbnail */}
                                                         <Link 
-                                                            href={`/vendas/inventario/${p.sku}`}
-                                                            className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 shrink-0 flex items-center justify-center group"
+                                                            href={`/vendas/inventario/${encodeURIComponent(p.sku)}`}
+                                                            className="relative w-10 h-10 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 shrink-0 flex items-center justify-center group"
                                                         >
                                                             {p.imageUrl ? (
-                                                                <img 
+                                                                <Image
                                                                     src={p.imageUrl} 
                                                                     alt={p.name} 
+                                                                    fill
+                                                                    sizes="40px"
                                                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" 
                                                                 />
                                                             ) : (
@@ -457,7 +432,7 @@ export default function InventoryPage() {
                                                         {/* Name and SKU */}
                                                         <div className="min-w-0 max-w-[220px] sm:max-w-[320px]">
                                                             <Link 
-                                                                href={`/vendas/inventario/${p.sku}`}
+                                                                href={`/vendas/inventario/${encodeURIComponent(p.sku)}`}
                                                                 className="text-xs md:text-sm font-semibold text-slate-900 dark:text-white truncate block hover:underline"
                                                             >
                                                                 {p.name}
@@ -528,7 +503,7 @@ export default function InventoryPage() {
                                             <td className="px-4 py-3.5 text-center">
                                                 <div className="flex items-center justify-center gap-1">
                                                     <Link
-                                                        href={`/vendas/inventario/${p.sku}`}
+                                                        href={`/vendas/inventario/${encodeURIComponent(p.sku)}`}
                                                         className="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg transition-colors"
                                                         title="Ver Detalhes"
                                                     >
@@ -538,14 +513,7 @@ export default function InventoryPage() {
                                             </td>
                                         </tr>
 
-                                        {isExpanded && (
-                                            <tr className="border-b border-slate-100 dark:border-white/5">
-                                                <td colSpan={activeColCount} className="p-0">
-                                                    <ProductQuickView product={p} />
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </React.Fragment>
+                                    </tr>
                                 )
                             })}
 
@@ -624,7 +592,7 @@ export default function InventoryPage() {
                             {/* Prev button */}
                             <button
                                 onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                                disabled={currentPage === 1}
+                                disabled={pageForDisplay === 1}
                                 className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                 aria-label="Página anterior"
                             >
@@ -633,7 +601,7 @@ export default function InventoryPage() {
 
                             {/* Page numbers */}
                             {Array.from({ length: totalPages }, (_, i) => i + 1)
-                                .filter(page => page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1)
+                                .filter(page => page === 1 || page === totalPages || Math.abs(page - pageForDisplay) <= 1)
                                 .map((page, idx, arr) => {
                                     const prev = arr[idx - 1]
                                     const showEllipsis = prev && page - prev > 1
@@ -645,7 +613,7 @@ export default function InventoryPage() {
                                                 onClick={() => setCurrentPage(page)}
                                                 className={cn(
                                                     "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors",
-                                                    currentPage === page
+                                                    pageForDisplay === page
                                                         ? "border border-slate-300 dark:border-white/30 bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white font-bold"
                                                         : "border border-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-slate-400"
                                                 )}
@@ -659,7 +627,7 @@ export default function InventoryPage() {
                             {/* Next button */}
                             <button
                                 onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                                disabled={currentPage >= totalPages}
+                                disabled={pageForDisplay >= totalPages}
                                 className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                 aria-label="Próxima página"
                             >
@@ -672,7 +640,9 @@ export default function InventoryPage() {
             </div>
 
             {/* DRAWER / SLIDE-OUT PANEL PARA GRUPOS COMERCIAIS */}
-            <ManageGroupsDrawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen} />
+            {isDrawerOpen && (
+                <ManageGroupsDrawer open={true} onOpenChange={setIsDrawerOpen} />
+            )}
         </div>
     )
 }

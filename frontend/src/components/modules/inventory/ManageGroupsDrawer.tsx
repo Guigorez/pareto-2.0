@@ -1,9 +1,8 @@
 'use client'
 
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo } from 'react'
 import { FolderTree, Settings2, Plus, X, Trash2, Star, ChevronLeft, Pencil } from 'lucide-react'
 import { useProductGroups, useCreateProductGroup, useProductGroupItems, useUpdateProductGroup, useUpdateProductGroupItem, useDeleteProductGroupItem, useAddProductGroupItem, useProductProfileCatalog, useDeleteProductGroup } from '@/hooks/use-product-profile'
-import { cn } from '@/lib/utils'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
@@ -26,15 +25,6 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
     
     const [isEditingName, setIsEditingName] = useState(false)
     const [editName, setEditName] = useState('')
-
-    // Reset selection when drawer opens
-    useEffect(() => {
-        if (open) setSelectedGroupId(null)
-    }, [open])
-
-    useEffect(() => {
-        setIsEditingName(false)
-    }, [selectedGroupId])
 
     const createGroupMutation = useCreateProductGroup()
     const updateGroupMutation = useUpdateProductGroup()
@@ -110,6 +100,7 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
         if (!selectedGroupId) return
         if (!confirm('Tem certeza que deseja excluir este grupo?')) return
         await deleteGroupMutation.mutateAsync(selectedGroupId)
+        setIsEditingName(false)
         setSelectedGroupId(null)
         toast.success('Grupo excluído com sucesso')
     }
@@ -139,7 +130,7 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                 <div className="p-6 border-b border-slate-200 dark:border-white/5 flex items-center justify-between bg-slate-50 dark:bg-[#0a0a0a]">
                     {selectedGroupId ? (
                         <div className="flex items-center gap-3 flex-1 min-w-0 pr-4">
-                            <button onClick={() => setSelectedGroupId(null)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-white/10 transition-colors shrink-0">
+                            <button onClick={() => { setIsEditingName(false); setSelectedGroupId(null) }} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-white/10 transition-colors shrink-0">
                                 <ChevronLeft className="w-5 h-5" />
                             </button>
                             {isEditingName ? (
@@ -204,7 +195,7 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                     <div 
                                         key={g.id} 
                                         className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-white/10 hover:border-blue-500/30 transition-colors cursor-pointer group bg-white dark:bg-[#050505] shadow-sm"
-                                        onClick={() => setSelectedGroupId(g.id)}
+                                        onClick={() => { setIsEditingName(false); setSelectedGroupId(g.id) }}
                                     >
                                         <div className="flex items-center gap-3">
                                             <div className="w-10 h-10 bg-slate-50 dark:bg-white/5 rounded flex items-center justify-center">

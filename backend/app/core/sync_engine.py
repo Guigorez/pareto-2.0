@@ -727,7 +727,10 @@ async def get_sync_status(company_id: Optional[int] = None) -> dict:
             last_sync = result.scalar()
 
             if not last_sync:
-                result = await db.execute(text("SELECT MAX(synced_at) FROM daily_summary"))
+                summary_query = "SELECT MAX(synced_at) FROM daily_summary"
+                if company_id:
+                    summary_query += " WHERE company_id = :company_id"
+                result = await db.execute(text(summary_query), params)
                 last_sync = result.scalar()
             
             # Get total cached records
@@ -736,10 +739,24 @@ async def get_sync_status(company_id: Optional[int] = None) -> dict:
                 count_query += " WHERE company_id = :company_id"
             result = await db.execute(text(count_query), params)
             total_cached = result.scalar() or 0
+
+            last_sync_iso = None
+            if last_sync:
+                if hasattr(last_sync, 'tzinfo') and last_sync.tzinfo is not None:
+                    last_sync_iso = last_sync.isoformat()
+                else:
+                    last_sync_iso = last_sync.isoformat() + "Z"
+
+            next_sync_iso = None
+            if next_sync:
+                if hasattr(next_sync, 'tzinfo') and next_sync.tzinfo is not None:
+                    next_sync_iso = next_sync.isoformat()
+                else:
+                    next_sync_iso = next_sync.isoformat() + "Z"
             
             return {
-                "last_sync": last_sync.isoformat() if last_sync else None,
-                "next_sync": next_sync.isoformat() if next_sync else None,
+                "last_sync": last_sync_iso,
+                "next_sync": next_sync_iso,
                 "total_cached_sales": total_cached,
                 "status": "healthy"
             }
@@ -747,7 +764,7 @@ async def get_sync_status(company_id: Optional[int] = None) -> dict:
             # Tables might not exist yet
             return {
                 "last_sync": None,
-                "next_sync": next_sync.isoformat() if next_sync else None,
+                "next_sync": next_sync.isoformat() + "Z" if next_sync else None,
                 "total_cached_sales": 0,
                 "status": "no_data"
             }

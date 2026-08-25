@@ -1,22 +1,18 @@
 'use client'
 
-import { useSalesDashboard, useDifalByState, useSyncStatus } from "@/hooks/use-sales"
-import { useAdsDashboard } from "@/hooks/use-ads"
-import { useProductProfileCatalog } from "@/hooks/use-product-profile"
-import { useUserContext } from "@/context/UserContext"
+import { useSalesDashboard, useSyncStatus } from "@/hooks/use-sales"
 import { SalesDashboardSkeleton } from "@/components/skeletons/SalesDashboardSkeleton"
-import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, ArrowDownRight, Eye, EyeOff, ShoppingBag, Package, Target, ChevronDown, ChevronLeft, ChevronRight, Search, MoreHorizontal, FolderUp, Info, Check } from "lucide-react"
+import { AlertCircle, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, ArrowUpRight, ArrowDownRight, EyeOff, Package, ChevronDown, ChevronLeft, ChevronRight, Search, FolderUp, Check, Download, Image as ImageIcon } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { useState, useMemo } from "react"
+import { Fragment, useState, useMemo, useEffect } from "react"
 import { formatCurrency, formatCurrencyWithCents, formatNumber, cn } from "@/lib/utils"
-import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Area, AreaChart, PieChart, Pie, Cell, LineChart, Line } from 'recharts'
-import { subDays, startOfMonth, endOfMonth, startOfWeek, subMonths, startOfYear, endOfYear, subYears, isSameDay, format, formatDistanceToNow, differenceInCalendarDays } from "date-fns"
+import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, LineChart, Line } from 'recharts'
+import { subDays, startOfMonth, endOfMonth, startOfWeek, subMonths, startOfYear, endOfYear, subYears, isSameDay, format, differenceInCalendarDays } from "date-fns"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { ptBR } from "date-fns/locale"
 import { DateRange } from "react-day-picker"
 import { ProductChannelBreakdown } from "@/components/modules/sales/ProductChannelBreakdown"
-import { Fragment } from "react"
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
 import { useSandbox } from "@/providers/SandboxProvider"
 import {
@@ -26,14 +22,12 @@ import {
   DropdownMenuTrigger,
   DropdownMenuCheckboxItem,
   DropdownMenuSeparator,
-  DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu"
-import * as htmlToImage from "html-to-image"
-import { Download, Image as ImageIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Switch } from "@/components/ui/switch"
+import type { ProductPerformance } from "@/types/dashboard"
+import Image from "next/image"
 
 export interface DatePresetItem {
     label: string
@@ -51,6 +45,7 @@ const BASE_DATE_PRESETS: DatePresetItem[] = [
 ]
 
 type DatePresetKey = string
+type ProductSortKey = 'product_name' | 'total_revenue' | 'items' | 'acos' | 'tacos' | 'margin_percent'
 
 const NUMBER_WORDS: Record<string, number> = {
     'um': 1, 'uma': 1, 'dois': 2, 'duas': 2, 'tres': 3, 'três': 3, 'quatro': 4, 'cinco': 5,
@@ -73,6 +68,15 @@ const MONTH_DEFINITIONS = [
     { name: 'Novembro', aliases: ['novembro', 'nov'], index: 10 },
     { name: 'Dezembro', aliases: ['dezembro', 'dez'], index: 11 },
 ]
+
+const BRAZIL_STATES_MAP: Record<string, string> = {
+    AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará',
+    DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso',
+    MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná',
+    PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte',
+    RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina',
+    SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
+}
 
 function normalizeSearchText(text: string): string {
     return text
@@ -130,11 +134,158 @@ function GrowthBadge({ growth, comparisonLabel }: { growth: { isPositive: boolea
     )
 }
 
+function calcGrowth(current: number, previous: number) {
+    if (!previous || previous <= 0) {
+        if (current > 0) return { percent: 100, isPositive: true, formatted: '+100%', isZero: false }
+        return { percent: 0, isPositive: true, formatted: '0.0%', isZero: true }
+    }
+    const diff = ((current - previous) / previous) * 100
+    return {
+        percent: diff,
+        isPositive: diff >= 0,
+        formatted: `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`,
+        isZero: Math.abs(diff) < 0.05,
+    }
+}
+
+function getProductSortValue(product: ProductPerformance, key: ProductSortKey): string | number {
+    if (key === 'items') return product.items_sold || product.orders_count || 0
+    return product[key] ?? 0
+}
+
+interface SalesChartPoint {
+    revenue?: number
+    orders?: number
+    compareRevenue?: number
+    compareOrders?: number
+    currDateLabel?: string
+    prevDateLabel?: string
+}
+
+interface SalesTooltipPayload {
+    dataKey?: string
+    value?: number | string
+    payload?: SalesChartPoint
+}
+
+function CustomLineTooltip({
+    active,
+    payload,
+    label,
+    isComparing,
+    primaryColor,
+}: {
+    active?: boolean
+    payload?: SalesTooltipPayload[]
+    label?: string | number
+    isComparing: boolean
+    primaryColor: string
+}) {
+    if (!active || !payload?.length) return null
+
+    if (isComparing) {
+        const dataPoint = payload[0]?.payload
+        const revenue = dataPoint?.revenue ?? 0
+        const orders = dataPoint?.orders ?? 0
+        const comparedRevenue = dataPoint?.compareRevenue ?? 0
+        const comparedOrders = dataPoint?.compareOrders ?? 0
+        const differencePercent = comparedRevenue > 0
+            ? ((revenue - comparedRevenue) / comparedRevenue) * 100
+            : (revenue > 0 ? 100 : 0)
+        const isPositive = differencePercent >= 0
+
+        return (
+            <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-xl text-xs min-w-[230px]">
+                <div className="flex items-center justify-between pb-1.5 border-b border-border mb-2">
+                    <span className="text-muted-foreground text-[11px] font-mono">{label}</span>
+                    <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", isPositive ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400")}>
+                        {differencePercent >= 0 ? '+' : ''}{differencePercent.toFixed(1)}%
+                    </span>
+                </div>
+                <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                        <span className="text-foreground font-medium flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: primaryColor }} />
+                            Atual ({dataPoint?.currDateLabel}):
+                        </span>
+                        <span className="font-bold tabular-nums">{formatCurrency(revenue)} <span className="text-[10px] text-muted-foreground font-normal">({orders} ped.)</span></span>
+                    </div>
+                    <div className="flex items-center justify-between text-muted-foreground">
+                        <span className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full inline-block border border-dashed border-muted-foreground" />
+                            Comparado ({dataPoint?.prevDateLabel}):
+                        </span>
+                        <span className="font-semibold tabular-nums text-foreground">{formatCurrency(comparedRevenue)} <span className="text-[10px] text-muted-foreground font-normal">({comparedOrders} ped.)</span></span>
+                    </div>
+                </div>
+            </div>
+        )
+    }
+
+    const revenue = Number(payload.find(item => item.dataKey === 'revenue')?.value ?? 0)
+    const orders = Number(payload.find(item => item.dataKey === 'orders')?.value ?? 0)
+
+    return (
+        <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-md text-xs min-w-[180px]">
+            <p className="text-muted-foreground text-[11px] font-mono mb-1">{label}</p>
+            <p className="font-bold text-sm" style={{ color: primaryColor }}>
+                Faturamento: {formatCurrency(revenue)}
+            </p>
+            <p className="text-muted-foreground mt-0.5 font-medium">Pedidos: {orders} un.</p>
+        </div>
+    )
+}
+
+function LastSyncBadge({ dataUpdatedAt }: { dataUpdatedAt: number }) {
+    const { data: syncData } = useSyncStatus()
+    const [nowTick, setNowTick] = useState(() => Date.now())
+
+    useEffect(() => {
+        const interval = setInterval(() => setNowTick(Date.now()), 30_000)
+        return () => clearInterval(interval)
+    }, [])
+
+    const syncInfo = useMemo(() => {
+        let syncDate: Date | null = null
+        if (syncData?.last_sync) {
+            let value = syncData.last_sync.trim()
+            if (value.includes('T') && !value.endsWith('Z') && !/[+-]\d{2}(:\d{2})?$/.test(value)) value += 'Z'
+            const parsedDate = new Date(value)
+            if (!Number.isNaN(parsedDate.getTime())) syncDate = parsedDate
+        }
+        if (!syncDate && dataUpdatedAt) syncDate = new Date(dataUpdatedAt)
+        if (!syncDate) return { text: 'Sincronizando...', tooltip: 'Obtendo dados de vendas do servidor...' }
+
+        const elapsedMinutes = Math.floor(Math.max(0, nowTick - syncDate.getTime()) / 60_000)
+        const elapsedHours = Math.floor(elapsedMinutes / 60)
+        const elapsedDays = Math.floor(elapsedHours / 24)
+        let elapsedText: string
+        if (elapsedMinutes < 1) elapsedText = 'há menos de 1 min'
+        else if (elapsedMinutes < 60) elapsedText = `há ${elapsedMinutes} min`
+        else if (elapsedHours < 24) {
+            const remainingMinutes = elapsedMinutes % 60
+            elapsedText = elapsedHours < 4 && remainingMinutes > 0
+                ? `há ${elapsedHours}h ${remainingMinutes}min`
+                : `há ${elapsedHours} ${elapsedHours === 1 ? 'hora' : 'horas'}`
+        } else elapsedText = `há ${elapsedDays} ${elapsedDays === 1 ? 'dia' : 'dias'}`
+
+        return {
+            text: `Atualizado ${elapsedText} (${format(syncDate, 'HH:mm', { locale: ptBR })})`,
+            tooltip: `Última sincronização com SQL Server: ${format(syncDate, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`,
+        }
+    }, [syncData, dataUpdatedAt, nowTick])
+
+    return (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium cursor-help select-none" title={syncInfo.tooltip}>
+            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", syncData?.status === 'offline' ? 'bg-amber-500' : 'bg-emerald-500')} />
+            <span>{syncInfo.text}</span>
+        </div>
+    )
+}
+
 export default function SalesPage() {
-    const { currentUser } = useUserContext()
     const { chartPalette } = useThemeCustomizer()
     const { scenario } = useSandbox()
-    const firstName = currentUser?.nickname || currentUser?.name?.split(' ')[0] || 'Guilherme'
     const [dateFilter, setDateFilter] = useState<DatePresetKey>('hoje')
     const [customRange, setCustomRange] = useState<DateRange | undefined>(undefined)
     const [calendarOpen, setCalendarOpen] = useState(false)
@@ -372,9 +523,7 @@ export default function SalesPage() {
 
     const [productSearch, setProductSearch] = useState("")
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
-    const [viewLocation, setViewLocation] = useState<'cidades' | 'estados'>('cidades')
-    const [viewChannel, setViewChannel] = useState<'faturamento' | 'pedidos'>('faturamento')
-    const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>({ key: 'total_revenue', direction: 'desc' })
+    const [sortConfig, setSortConfig] = useState<{ key: ProductSortKey, direction: 'asc' | 'desc' } | null>({ key: 'total_revenue', direction: 'desc' })
     const [visibleCharts, setVisibleCharts] = useState({
         trend: true,
         channels: true,
@@ -684,67 +833,17 @@ export default function SalesPage() {
         return { startDate: start, endDate: end }
     }, [])
 
-    const { data, isLoading, error } = useSalesDashboard({ startDate, endDate })
+    const { data, dataUpdatedAt, isLoading, error } = useSalesDashboard({ startDate, endDate })
     const { data: prevData } = useSalesDashboard({ startDate: prevStartDate, endDate: prevEndDate })
-    const { data: monthData } = useSalesDashboard(dateFilter === 'mes' ? undefined : currentMonthRange)
-    const { data: syncData } = useSyncStatus()
-    const { data: adsDashboard } = useAdsDashboard({
-        start_date: toLocalDateString(startDate),
-        end_date: toLocalDateString(endDate),
-    })
-    const { data: difalData } = useDifalByState(startDate, endDate)
-    const totalDifal = difalData?.reduce((acc, curr) => acc + curr.total_difal, 0) || 0
-
-    const lastSyncInfo = useMemo(() => {
-        if (!syncData?.last_sync) {
-            return {
-                text: "Atualizado recentemente",
-                tooltip: "Sincronização com SQL Server ativa"
-            }
-        }
-        try {
-            const d = new Date(syncData.last_sync)
-            if (isNaN(d.getTime())) {
-                return {
-                    text: "Atualizado recentemente",
-                    tooltip: "Sincronização com SQL Server ativa"
-                }
-            }
-
-            const timeAgo = formatDistanceToNow(d, { addSuffix: true, locale: ptBR })
-            const exactDate = format(d, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
-
-            return {
-                text: `Atualizado ${timeAgo}`,
-                tooltip: `Última sincronização com SQL Server: ${exactDate}`
-            }
-        } catch {
-            return {
-                text: "Atualizado recentemente",
-                tooltip: "Sincronização com SQL Server ativa"
-            }
-        }
-    }, [syncData?.last_sync])
-
-    const { data: catalogItems } = useProductProfileCatalog('', true)
-    const imageMap = useMemo(() => {
-        const skuMap = new Map<string, string>()
-        const nameMap = new Map<string, string>()
-        catalogItems?.forEach(item => {
-            if (item.image_url) {
-                if (item.product_sku) skuMap.set(item.product_sku.trim(), item.image_url)
-                if (item.erp_name) nameMap.set(item.erp_name.trim().toLowerCase(), item.image_url)
-                if (item.display_name) nameMap.set(item.display_name.trim().toLowerCase(), item.image_url)
-            }
-        })
-        return { skuMap, nameMap }
-    }, [catalogItems])
+    const shouldFetchMonthData = dateFilter !== 'mes' && dateFilter !== 'mes_passado'
+    const { data: monthData } = useSalesDashboard({ ...currentMonthRange, enabled: shouldFetchMonthData })
 
     const handleExportImage = async () => {
         const element = document.getElementById('dashboard-content')
         if (!element) return
         
         try {
+            const htmlToImage = await import('html-to-image')
             const dataUrl = await htmlToImage.toPng(element, { 
                 pixelRatio: 2,
                 backgroundColor: '#ffffff'
@@ -775,11 +874,11 @@ export default function SalesPage() {
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Itens Vendidos</strong></td>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;">${data.kpis.total_items}</td>
                 <td style="border:1px solid #cbd5e1;padding:8px 10px;"><strong>Margem Líquida</strong></td>
-                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${data.kpis.gross_margin_percent?.toFixed(2) || '0.00'}%</td>
+                <td style="border:1px solid #cbd5e1;padding:8px 10px;">${(data.kpis.net_margin_percent ?? data.kpis.gross_margin_percent)?.toFixed(2) || '0.00'}%</td>
             </tr>
         </table>`
 
-        const topByRevenue = [...data.top_products].sort((a: any, b: any) => b.total_revenue - a.total_revenue)
+        const topByRevenue = [...data.top_products].sort((a, b) => b.total_revenue - a.total_revenue)
         
         const productsRows = topByRevenue.map(p => {
             return `<tr>
@@ -824,110 +923,36 @@ export default function SalesPage() {
         window.URL.revokeObjectURL(url)
     }
 
-    const BRAZIL_STATES_MAP: Record<string, string> = {
-        'AC': 'Acre',
-        'AL': 'Alagoas',
-        'AP': 'Amapá',
-        'AM': 'Amazonas',
-        'BA': 'Bahia',
-        'CE': 'Ceará',
-        'DF': 'Distrito Federal',
-        'ES': 'Espírito Santo',
-        'GO': 'Goiás',
-        'MA': 'Maranhão',
-        'MT': 'Mato Grosso',
-        'MS': 'Mato Grosso do Sul',
-        'MG': 'Minas Gerais',
-        'PA': 'Pará',
-        'PB': 'Paraíba',
-        'PR': 'Paraná',
-        'PE': 'Pernambuco',
-        'PI': 'Piauí',
-        'RJ': 'Rio de Janeiro',
-        'RN': 'Rio Grande do Norte',
-        'RS': 'Rio Grande do Sul',
-        'RO': 'Rondônia',
-        'RR': 'Roraima',
-        'SC': 'Santa Catarina',
-        'SP': 'São Paulo',
-        'SE': 'Sergipe',
-        'TO': 'Tocantins',
-    }
-
-    const state_performance = useMemo(() => {
-        if (!data?.city_performance) return []
-        const states: Record<string, { revenue: number, orders_count: number }> = {}
-        data.city_performance.forEach((c: any) => {
-            const parts = (c.city_name || '').split(',')
-            const rawSt = parts.length > 1 ? parts[parts.length - 1].trim().toUpperCase() : 'OUTROS'
-            const fullName = BRAZIL_STATES_MAP[rawSt] || rawSt
-            if (!states[fullName]) states[fullName] = { revenue: 0, orders_count: 0 }
-            states[fullName].revenue += (c.revenue || 0)
-            states[fullName].orders_count += (c.orders_count || 0)
-        })
-        return Object.entries(states)
-            .map(([state_name, s]) => ({ state_name, revenue: s.revenue, orders_count: s.orders_count }))
-            .sort((a, b) => b.revenue - a.revenue)
-    }, [data?.city_performance])
-
-    const locationList = useMemo(() => {
-        if (viewLocation === 'cidades') {
-            return (data?.city_performance || []).map((c: any) => ({
-                name: c.city_name,
-                revenue: c.revenue,
-                orders_count: c.orders_count,
-            }))
-        }
-        return state_performance.map((s: any) => ({
-            name: s.state_name,
-            revenue: s.revenue,
-            orders_count: s.orders_count,
-        }))
-    }, [viewLocation, data?.city_performance, state_performance])
-
-    const sortedChannels = useMemo(() => {
-        if (!data?.channel_performance) return []
-        if (viewChannel === 'pedidos') {
-            return [...data.channel_performance].sort((a: any, b: any) => b.volume - a.volume)
-        }
-        return [...data.channel_performance].sort((a: any, b: any) => b.revenue - a.revenue)
-    }, [data?.channel_performance, viewChannel])
-
     const kpis = data?.kpis;
     const top_products = data?.top_products;
-    const channel_performance = data?.channel_performance;
     const kpi_series = data?.kpi_series;
-    const city_performance = data?.city_performance;
 
     const filteredAndSortedProducts = useMemo(() => {
         let list = [...(top_products || [])]
         if (productSearch.trim()) {
             const query = productSearch.toLowerCase().trim()
-            list = list.filter((p: any) => 
+            list = list.filter((p) =>
                 p.product_name?.toLowerCase().includes(query) ||
                 p.product_sku?.toLowerCase().includes(query)
             )
         }
         
-        return list.sort((a: any, b: any) => {
+        return list.sort((a, b) => {
             if (!sortConfig) return (b.total_revenue || 0) - (a.total_revenue || 0);
+
+            const aValue = getProductSortValue(a, sortConfig.key)
+            const bValue = getProductSortValue(b, sortConfig.key)
             
-            let aValue = a[sortConfig.key];
-            let bValue = b[sortConfig.key];
-            
-            if (sortConfig.key === 'items') {
-                aValue = a.items_sold || a.orders_count || 0;
-                bValue = b.items_sold || b.orders_count || 0;
-            }
-            
-            if (typeof aValue === 'string') {
+            if (typeof aValue === 'string' || typeof bValue === 'string') {
+                const aText = String(aValue)
+                const bText = String(bValue)
                 return sortConfig.direction === 'asc' 
-                    ? aValue.localeCompare(bValue || '')
-                    : (bValue || '').localeCompare(aValue)
+                    ? aText.localeCompare(bText)
+                    : bText.localeCompare(aText)
             }
 
-            if ((aValue ?? 0) < (bValue ?? 0)) return sortConfig.direction === 'asc' ? -1 : 1;
-            if ((aValue ?? 0) > (bValue ?? 0)) return sortConfig.direction === 'asc' ? 1 : -1;
+            if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
             return 0;
         })
     }, [top_products, productSearch, sortConfig])
@@ -942,7 +967,7 @@ export default function SalesPage() {
         return filteredAndSortedProducts.slice(startIndex, endIndex)
     }, [filteredAndSortedProducts, startIndex, endIndex])
     
-    const handleSort = (key: string) => {
+    const handleSort = (key: ProductSortKey) => {
         let direction: 'asc' | 'desc' = 'asc';
         if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
             direction = 'desc';
@@ -951,7 +976,7 @@ export default function SalesPage() {
         setCurrentPage(1);
     };
 
-    const getSortIcon = (key: string) => {
+    const getSortIcon = (key: ProductSortKey) => {
         if (!sortConfig || sortConfig.key !== key) {
             return <ArrowUpDown className="ml-1 h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />;
         }
@@ -966,7 +991,7 @@ export default function SalesPage() {
 
         const currMap = new Map<string, { date: string, revenue: number, orders: number, formattedDate: string }>()
 
-        revPoints.forEach((p: any) => {
+        revPoints.forEach((p) => {
             const d = new Date(p.date)
             const formattedDate = isNaN(d.getTime()) 
                 ? p.date 
@@ -979,7 +1004,7 @@ export default function SalesPage() {
             })
         })
 
-        ordPoints.forEach((p: any) => {
+        ordPoints.forEach((p) => {
             const existing = currMap.get(p.date)
             if (existing) {
                 existing.orders = Number(p.value) || 0
@@ -1008,7 +1033,7 @@ export default function SalesPage() {
         const prevOrdPoints = prevData?.kpi_series?.total_orders || []
         const prevMap = new Map<string, { date: string, revenue: number, orders: number, formattedDate: string }>()
 
-        prevRevPoints.forEach((p: any) => {
+        prevRevPoints.forEach((p) => {
             const d = new Date(p.date)
             const formattedDate = isNaN(d.getTime()) 
                 ? p.date 
@@ -1021,7 +1046,7 @@ export default function SalesPage() {
             })
         })
 
-        prevOrdPoints.forEach((p: any) => {
+        prevOrdPoints.forEach((p) => {
             const existing = prevMap.get(p.date)
             if (existing) {
                 existing.orders = Number(p.value) || 0
@@ -1062,11 +1087,6 @@ export default function SalesPage() {
 
         return combined
     }, [kpi_series, prevData?.kpi_series, isComparing])
-
-    const daysInPeriod = useMemo(() => {
-        if (!startDate || !endDate) return 1
-        return Math.max(1, differenceInCalendarDays(endDate, startDate) + 1)
-    }, [startDate, endDate])
 
     const avgOrdersPerDay = useMemo(() => {
         const todayDate = new Date()
@@ -1115,11 +1135,9 @@ export default function SalesPage() {
 
     const prevKpis = prevData?.kpis
 
-    const netProfitCalc = useMemo(() => {
-        const rev = kpis?.total_revenue || 0
-        const margin = kpis?.gross_margin_percent || 0
-        return rev * (margin / 100)
-    }, [kpis?.total_revenue, kpis?.gross_margin_percent])
+    const revenue = kpis?.total_revenue || 0
+    const netProfitCalc = kpis?.net_profit
+        ?? (revenue * ((kpis?.gross_margin_percent || 0) / 100) - (kpis?.total_difal || 0))
 
     const monthRevenue = useMemo(() => {
         if (dateFilter === 'mes' || dateFilter === 'mes_passado') {
@@ -1127,77 +1145,6 @@ export default function SalesPage() {
         }
         return monthData?.kpis?.total_revenue || 0
     }, [dateFilter, kpis?.total_revenue, monthData?.kpis?.total_revenue])
-
-    const CustomLineTooltip = ({ active, payload, label }: any) => {
-        if (active && payload && payload.length) {
-            const primaryColor = chartPalette?.[0] || "var(--chart-1)"
-            
-            if (isComparing) {
-                const dataPoint = payload[0]?.payload
-                const rev = dataPoint?.revenue ?? 0
-                const ord = dataPoint?.orders ?? 0
-                const compRev = dataPoint?.compareRevenue ?? 0
-                const compOrd = dataPoint?.compareOrders ?? 0
-                const diffPct = compRev > 0 ? ((rev - compRev) / compRev) * 100 : (rev > 0 ? 100 : 0)
-                const isPos = diffPct >= 0
-
-                return (
-                    <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-xl text-xs min-w-[230px]">
-                        <div className="flex items-center justify-between pb-1.5 border-b border-border mb-2">
-                            <span className="text-muted-foreground text-[11px] font-mono">{label}</span>
-                            <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", isPos ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400")}>
-                                {diffPct >= 0 ? '+' : ''}{diffPct.toFixed(1)}%
-                            </span>
-                        </div>
-                        <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                                <span className="text-foreground font-medium flex items-center gap-1.5">
-                                    <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: primaryColor }} />
-                                    Atual ({dataPoint?.currDateLabel}):
-                                </span>
-                                <span className="font-bold tabular-nums">{formatCurrency(rev)} <span className="text-[10px] text-muted-foreground font-normal">({ord} ped.)</span></span>
-                            </div>
-                            <div className="flex items-center justify-between text-muted-foreground">
-                                <span className="flex items-center gap-1.5">
-                                    <span className="w-2 h-2 rounded-full inline-block border border-dashed border-muted-foreground" />
-                                    Comparado ({dataPoint?.prevDateLabel}):
-                                </span>
-                                <span className="font-semibold tabular-nums text-foreground">{formatCurrency(compRev)} <span className="text-[10px] text-muted-foreground font-normal">({compOrd} ped.)</span></span>
-                            </div>
-                        </div>
-                    </div>
-                )
-            }
-
-            const rev = payload.find((p: any) => p.dataKey === 'revenue')?.value ?? 0
-            const ord = payload.find((p: any) => p.dataKey === 'orders')?.value ?? 0
-
-            return (
-                <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-md text-xs min-w-[180px]">
-                    <p className="text-muted-foreground text-[11px] font-mono mb-1">{label}</p>
-                    <p className="font-bold text-sm" style={{ color: primaryColor }}>
-                        Faturamento: {formatCurrency(rev)}
-                    </p>
-                    <p className="text-muted-foreground mt-0.5 font-medium">
-                        Pedidos: {ord} un.
-                    </p>
-                </div>
-            )
-        }
-        return null
-    }
-
-    // Helper to calculate percentage growth / variation
-    const calcGrowth = (current: number, previous: number) => {
-        if (!previous || previous <= 0) {
-            if (current > 0) return { percent: 100, isPositive: true, formatted: '+100%', isZero: false }
-            return { percent: 0, isPositive: true, formatted: '0.0%', isZero: true }
-        }
-        const diff = ((current - previous) / previous) * 100
-        const isPositive = diff >= 0
-        const formatted = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`
-        return { percent: diff, isPositive, formatted, isZero: Math.abs(diff) < 0.05 }
-    }
 
     // 1. Faturamento Total
     const revenueGrowth = useMemo(() => {
@@ -1219,8 +1166,13 @@ export default function SalesPage() {
     }, [avgTicket, prevAvgTicket])
 
     // 4. Margem Líquida
-    const currentMargin = kpis?.gross_margin_percent || 0
-    const prevMargin = prevKpis?.gross_margin_percent || 0
+    const currentMargin = kpis?.net_margin_percent
+        ?? (revenue > 0 ? (netProfitCalc / revenue) * 100 : 0)
+    const previousRevenue = prevKpis?.total_revenue || 0
+    const previousNetProfit = prevKpis?.net_profit
+        ?? (previousRevenue * ((prevKpis?.gross_margin_percent || 0) / 100) - (prevKpis?.total_difal || 0))
+    const prevMargin = prevKpis?.net_margin_percent
+        ?? (previousRevenue > 0 ? (previousNetProfit / previousRevenue) * 100 : 0)
     const marginGrowth = useMemo(() => {
         const diffPoints = currentMargin - prevMargin
         const isPositive = diffPoints >= 0
@@ -1279,13 +1231,13 @@ export default function SalesPage() {
 
     const channelPipelineData = useMemo(() => {
         if (!data?.channel_performance || data.channel_performance.length === 0) return []
-        const totalRevenue = data.channel_performance.reduce((acc: number, c: any) => acc + (c.revenue || 0), 0) || 1
+        const totalRevenue = data.channel_performance.reduce((acc, channel) => acc + (channel.revenue || 0), 0) || 1
         
         // Sort descending by revenue
-        const sorted = [...data.channel_performance].sort((a: any, b: any) => (b.revenue || 0) - (a.revenue || 0))
+        const sorted = [...data.channel_performance].sort((a, b) => (b.revenue || 0) - (a.revenue || 0))
         const palette = chartPalette && chartPalette.length > 0 ? chartPalette : ['#d4d4d8', '#a1a1aa', '#71717a', '#52525b', '#3f3f46', '#18181b']
 
-        return sorted.map((c: any, index: number) => {
+        return sorted.map((c, index) => {
             const rawName = c.channel_name || 'Outros'
             const cleanName = rawName
                 .toLowerCase()
@@ -1306,7 +1258,7 @@ export default function SalesPage() {
                 share,
                 color
             }
-        }).filter((item: any) => item.revenue > 0 || item.orders > 0)
+        }).filter((item) => item.revenue > 0 || item.orders > 0)
     }, [data?.channel_performance, chartPalette])
 
     const locationPipelineData = useMemo(() => {
@@ -1314,12 +1266,12 @@ export default function SalesPage() {
             return { stateSegments: [], cityItems: [] }
         }
 
-        const totalRevenue = data.city_performance.reduce((acc: number, c: any) => acc + (c.revenue || 0), 0) || 1
+        const totalRevenue = data.city_performance.reduce((acc, city) => acc + (city.revenue || 0), 0) || 1
         const palette = chartPalette && chartPalette.length > 0 ? chartPalette : ['#18181b', '#3f3f46', '#52525b', '#71717a', '#a1a1aa', '#d4d4d8']
 
         // 1. Group and calculate State segments for the multi-segment bar
         const stateMap = new Map<string, { name: string, uf: string, revenue: number, orders: number }>()
-        data.city_performance.forEach((c: any) => {
+        data.city_performance.forEach((c) => {
             const parts = (c.city_name || '').split(',')
             const rawUf = parts.length > 1 ? parts[1].trim().toUpperCase() : 'OUTROS'
             const fullName = BRAZIL_STATES_MAP[rawUf] || rawUf
@@ -1346,8 +1298,8 @@ export default function SalesPage() {
         })
 
         // 2. Format Top Cities (top 5 by revenue)
-        const sortedCities = [...data.city_performance].sort((a: any, b: any) => (b.revenue || 0) - (a.revenue || 0))
-        const cityItems = sortedCities.slice(0, 5).map((c: any, index: number) => {
+        const sortedCities = [...data.city_performance].sort((a, b) => (b.revenue || 0) - (a.revenue || 0))
+        const cityItems = sortedCities.slice(0, 5).map((c, index) => {
             const parts = (c.city_name || '').split(',')
             const rawUf = parts.length > 1 ? parts[1].trim().toUpperCase() : 'OUTROS'
             const formattedName = formatLocationCityName(c.city_name)
@@ -1367,8 +1319,6 @@ export default function SalesPage() {
 
         return { stateSegments, cityItems }
     }, [data?.city_performance, chartPalette])
-
-    const today = new Date().toLocaleDateString('pt-BR')
 
     if (isLoading || scenario === 'skeleton') {
         return <SalesDashboardSkeleton />
@@ -1804,7 +1754,7 @@ export default function SalesPage() {
                         </div>
                         <div className="p-4 flex-1 flex flex-col justify-between">
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                {kpis?.gross_margin_percent?.toFixed(1) || '0.0'}%
+                                {currentMargin.toFixed(1)}%
                             </div>
                             {isComparing ? (
                                 <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
@@ -1900,7 +1850,15 @@ export default function SalesPage() {
                                         orientation="right"
                                         hide
                                     />
-                                    <Tooltip content={<CustomLineTooltip />} cursor={{ stroke: 'var(--border)', strokeWidth: 1 }} />
+                                    <Tooltip
+                                        content={(
+                                            <CustomLineTooltip
+                                                isComparing={isComparing}
+                                                primaryColor={chartPalette?.[0] || "var(--chart-1)"}
+                                            />
+                                        )}
+                                        cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
+                                    />
                                     {isComparing ? (
                                         <>
                                             <Line 
@@ -1973,16 +1931,7 @@ export default function SalesPage() {
                                 {/* Header Bar */}
                                 <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20">
                                     <h3 className="text-sm font-semibold text-foreground tracking-tight">Produtos Vendidos</h3>
-                                    <div 
-                                        className="flex items-center gap-2 text-xs text-muted-foreground font-medium cursor-help select-none"
-                                        title={lastSyncInfo.tooltip}
-                                    >
-                                        <span className={cn(
-                                            "w-1.5 h-1.5 rounded-full shrink-0",
-                                            syncData?.status === "offline" ? "bg-amber-500" : "bg-emerald-500"
-                                        )} />
-                                        <span>{lastSyncInfo.text}</span>
-                                    </div>
+                                    <LastSyncBadge dataUpdatedAt={dataUpdatedAt} />
                                 </div>
 
                                 {/* Filter / Search Bar */}
@@ -2045,24 +1994,22 @@ export default function SalesPage() {
                                                     </td>
                                                 </tr>
                                             ) : (
-                                                paginatedProducts.map((p: any, i: number) => {
+                                                paginatedProducts.map((p, i) => {
                                                     const isExpanded = expandedSku === p.product_sku
                                                     const margin = p.margin_percent || 0
-                                                    const skuKey = p.product_sku ? String(p.product_sku).trim() : ''
-                                                    const nameKey = p.product_name ? String(p.product_name).trim().toLowerCase() : ''
-                                                    const imageUrl = p.image_url || (skuKey ? imageMap.skuMap.get(skuKey) : null) || (nameKey ? imageMap.nameMap.get(nameKey) : null)
+                                                    const imageUrl = p.image_url || null
 
                                                     return (
                                                         <Fragment key={p.product_sku || i}>
                                                             <tr 
-                                                                onClick={() => setExpandedSku(isExpanded ? null : p.product_sku)}
+                                                                onClick={() => setExpandedSku(isExpanded ? null : (p.product_sku || null))}
                                                                 className="border-b border-border/60 hover:bg-muted/40 transition-colors cursor-pointer group"
                                                             >
                                                                 <td className="px-6 py-3.5 text-left">
                                                                     <div className="flex items-center gap-3">
                                                                         <div className="w-8 h-8 rounded-full bg-muted/60 border border-border flex items-center justify-center text-muted-foreground shrink-0 overflow-hidden">
                                                                             {imageUrl ? (
-                                                                                <img src={imageUrl} alt={p.product_name} className="w-full h-full object-cover" />
+                                                                                <Image src={imageUrl} alt={p.product_name} width={32} height={32} className="w-full h-full object-cover" />
                                                                             ) : (
                                                                                 <Package className="w-4 h-4 text-muted-foreground/70" />
                                                                             )}
@@ -2103,6 +2050,7 @@ export default function SalesPage() {
                                                                 <ProductChannelBreakdown
                                                                     sku={p.product_sku || ""}
                                                                     productName={p.product_name}
+                                                                    imageUrl={imageUrl}
                                                                     startDate={startDate}
                                                                     endDate={endDate}
                                                                 />
@@ -2230,7 +2178,7 @@ export default function SalesPage() {
                                                 <div className="flex flex-col w-full">
                                                     {/* Top Multi-Segment Stacked Progress Bar */}
                                                     <div className="w-full h-2.5 bg-muted/40 rounded-full overflow-hidden flex mb-6">
-                                                        {channelPipelineData.map((c: any) => (
+                                                        {channelPipelineData.map((c) => (
                                                             <div 
                                                                 key={c.name}
                                                                 className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
@@ -2245,7 +2193,7 @@ export default function SalesPage() {
 
                                                     {/* Channels List */}
                                                     <div className="space-y-4">
-                                                        {channelPipelineData.map((item: any) => (
+                                                        {channelPipelineData.map((item) => (
                                                             <div key={item.name} className="flex items-center justify-between gap-4">
                                                                 {/* Left: Indicator dot, Name and Subtitle (pedidos · faturamento) */}
                                                                 <div className="flex items-center gap-3 min-w-0">
@@ -2306,7 +2254,7 @@ export default function SalesPage() {
                                                     {/* Top Multi-Segment Stacked Progress Bar (Estados) perfectly aligned with labels */}
                                                     <div className="flex flex-col gap-2 mb-6">
                                                         <div className="w-full h-2.5 bg-muted/40 rounded-full overflow-hidden flex">
-                                                            {locationPipelineData.stateSegments.map((st: any) => (
+                                                            {locationPipelineData.stateSegments.map((st) => (
                                                                 <div 
                                                                     key={st.uf}
                                                                     className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
@@ -2321,7 +2269,7 @@ export default function SalesPage() {
 
                                                         {/* Aligned State Acronyms & Percentages */}
                                                         <div className="w-full flex">
-                                                            {locationPipelineData.stateSegments.map((st: any) => (
+                                                            {locationPipelineData.stateSegments.map((st) => (
                                                                 <div 
                                                                     key={st.uf} 
                                                                     className="flex items-center justify-center gap-1 text-center overflow-hidden px-0.5" 
@@ -2339,7 +2287,7 @@ export default function SalesPage() {
 
                                                     {/* Cities List */}
                                                     <div className="space-y-4">
-                                                        {locationPipelineData.cityItems.map((item: any) => (
+                                                        {locationPipelineData.cityItems.map((item) => (
                                                             <div key={item.rawName} className="flex items-center justify-between gap-4">
                                                                 {/* Left: Indicator dot, City Name and Subtitle (pedidos · faturamento) */}
                                                                 <div className="flex items-center gap-3 min-w-0">

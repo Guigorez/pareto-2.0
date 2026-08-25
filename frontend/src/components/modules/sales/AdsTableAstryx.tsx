@@ -26,10 +26,12 @@ import {
   Package,
   Plus,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ManageDecisionsModal } from "@/components/modules/sales/ManageDecisionsModal";
+import { AiDecisionSuggestionsModal } from "@/components/modules/marketing/AiDecisionSuggestionsModal";
 import { useDecisionTags } from "@/hooks/use-decision-tags";
 import { DecisionTagSelector } from "@/components/modules/sales/DecisionTagSelector";
 import { getMonday } from "./ads-utils";
@@ -39,6 +41,7 @@ export interface AdsItem extends Record<string, unknown> {
   category: string;
   product: string;
   sku: string;
+  image_url?: string | null;
   decision: "Escalar" | "Aumentar" | "Manter" | "Reduzir" | "Pausar" | string;
   budget: number;
   spent: number;
@@ -93,9 +96,6 @@ export interface AdsTableAstryxProps {
   onToggleDeleteMode?: () => void;
 }
 
-// Marker to identify group-header rows
-const IS_GROUP_HEADER = "__isGroupHeader";
-
 export default function AdsTableAstryx({
   data,
   currentMonday,
@@ -113,11 +113,9 @@ export default function AdsTableAstryx({
   onToggleDeleteMode,
 }: AdsTableAstryxProps) {
   const [filters, setFilters] = useState<Record<string, any>>({});
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
-    new Set(),
-  );
   const [isPlanMenuOpen, setIsPlanMenuOpen] = useState(false);
   const [isDecisionsModalOpen, setIsDecisionsModalOpen] = useState(false);
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
 
   // Pagination & selection state
   const [currentPage, setCurrentPage] = useState(1);
@@ -159,69 +157,10 @@ export default function AdsTableAstryx({
     });
   }, [data, filters]);
 
-  // Pre-compute totals per group and inject group-header rows
-  const dataWithGroupHeaders = useMemo(() => {
-    const groups = new Map<string, AdsItem[]>();
-    for (const item of filteredData) {
-      const bucket = groups.get(item.category);
-      if (bucket) bucket.push(item);
-      else groups.set(item.category, [item]);
-    }
-
-    const rows: AdsItem[] = [];
-    for (const [groupKey, items] of groups) {
-      const budget = items.reduce((acc, i) => acc + i.budget, 0);
-      const spent = items.reduce((acc, i) => acc + i.spent, 0);
-      const ads = items.reduce((acc, i) => acc + i.ads, 0);
-      const total = items.reduce((acc, i) => acc + i.total, 0);
-      const usage = budget > 0 ? (spent / budget) * 100 : 0;
-
-      const totalAdsRevenue = items.reduce((acc, i) => {
-        const rev =
-          i.acos_week && i.acos_week > 0 ? i.spent / (i.acos_week / 100) : 0;
-        return acc + rev;
-      }, 0);
-
-      const totalGrossRevenue = items.reduce((acc, i) => {
-        const rev =
-          i.tacos_week && i.tacos_week > 0 ? i.spent / (i.tacos_week / 100) : 0;
-        return acc + rev;
-      }, 0);
-
-      const acos = totalAdsRevenue > 0 ? (spent / totalAdsRevenue) * 100 : 0;
-      const tacos =
-        totalGrossRevenue > 0 ? (spent / totalGrossRevenue) * 100 : 0;
-
-      // Group header row
-      const headerRow: AdsItem = {
-        id: `__group_${groupKey}`,
-        [IS_GROUP_HEADER]: true,
-        __count: items.length,
-        category: groupKey,
-        product: groupKey,
-        sku: "",
-        decision: "",
-        budget,
-        spent,
-        usage,
-        ads,
-        total,
-        acos_week: acos,
-        tacos_week: tacos,
-      };
-
-      rows.push(headerRow);
-      if (!collapsedGroups.has(groupKey)) {
-        rows.push(...items);
-      }
-    }
-    return rows;
-  }, [filteredData, collapsedGroups]);
-
-  const totalItems = dataWithGroupHeaders.length;
+  const totalItems = filteredData.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const startIndex = (currentPage - 1) * pageSize;
-  const paginatedRows = dataWithGroupHeaders.slice(
+  const paginatedRows = filteredData.slice(
     startIndex,
     startIndex + pageSize,
   );
@@ -398,6 +337,15 @@ export default function AdsTableAstryx({
           <Button
             size="sm"
             variant="outline"
+            onClick={() => setIsAiModalOpen(true)}
+            className="h-8 gap-1.5 px-3 text-xs font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs rounded-lg cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+            Análise
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
             onClick={() => setIsDecisionsModalOpen(true)}
             className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
@@ -442,13 +390,19 @@ export default function AdsTableAstryx({
             <tr className="border-b border-border text-slate-600 font-medium">
               <th className="px-4 py-3.5 select-none">
                 <div className="flex items-center gap-1">
-                  <span>Produto / Campanha</span>
+                  <span>Produto / SKU</span>
                   <ChevronsUpDown className="w-3 h-3 text-slate-400" />
                 </div>
               </th>
               <th className="px-4 py-3.5 select-none text-center">
                 <div className="flex items-center justify-center gap-1">
                   <span>Decisão</span>
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th className="px-4 py-3.5 select-none text-center">
+                <div className="flex items-center justify-center gap-1">
+                  <span>Campanha</span>
                   <ChevronsUpDown className="w-3 h-3 text-slate-400" />
                 </div>
               </th>
@@ -496,68 +450,9 @@ export default function AdsTableAstryx({
               if (item.isDailyRowContainer && renderExpandedRow) {
                 return (
                   <tr key={item.id || idx}>
-                    <td colSpan={9} className="p-0">
+                    <td colSpan={10} className="p-0">
                       {renderExpandedRow(item)}
                     </td>
-                  </tr>
-                );
-              }
-
-              if (item[IS_GROUP_HEADER]) {
-                const isCollapsed = collapsedGroups.has(
-                  item.category as string,
-                );
-                return (
-                  <tr
-                    key={item.id}
-                    onClick={() => {
-                      setCollapsedGroups((prev) => {
-                        const next = new Set(prev);
-                        next.has(item.category as string)
-                          ? next.delete(item.category as string)
-                          : next.add(item.category as string);
-                        return next;
-                      });
-                    }}
-                    className="cursor-pointer bg-slate-50/60 hover:bg-slate-100/70 transition-colors font-medium"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex flex-row gap-2 items-center">
-                        {isCollapsed ? (
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                        )}
-                        <span className="font-semibold text-xs text-slate-900">
-                          {item.category as string}
-                        </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-mono font-medium border border-slate-200">
-                          {String(item.__count ?? "")}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-center" />
-                    <td className="px-4 py-3 font-medium text-slate-900 text-xs font-mono text-right">
-                      <span className="text-slate-400 font-normal mr-1">R$</span>
-                      {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.budget as number)}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-slate-900 text-xs font-mono text-right">
-                      <span className="text-slate-400 font-normal mr-1">R$</span>
-                      {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.spent as number)}
-                    </td>
-                    <td className="px-4 py-3 font-bold text-slate-900 text-xs font-mono text-right">
-                      {item.ads as number}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-slate-700 text-xs font-mono text-right">
-                      {item.total as number}
-                    </td>
-                    <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-blue-600">
-                      {formatPct(item.acos_week as number)}
-                    </td>
-                    <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-emerald-600">
-                      {formatPct(item.tacos_week as number)}
-                    </td>
-                    <td className="px-4 py-3 text-center"></td>
                   </tr>
                 );
               }
@@ -596,12 +491,38 @@ export default function AdsTableAstryx({
                           )}
                         </button>
 
-                        {/* Square Product Thumbnail */}
-                        <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 shrink-0 flex items-center justify-center">
-                          <Package className="w-4 h-4 text-slate-400" />
+                        {/* Product Thumbnail with Hover Preview */}
+                        <div className="relative group/thumb shrink-0">
+                          <div className="w-11 h-11 rounded-lg overflow-hidden bg-white border border-slate-200 shadow-2xs flex items-center justify-center cursor-pointer transition-all hover:border-slate-400">
+                            {item.image_url ? (
+                              <img
+                                src={item.image_url as string}
+                                alt={item.product as string}
+                                className="w-full h-full object-contain p-0.5 transition-transform duration-200 group-hover/thumb:scale-110"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLElement).style.display = "none";
+                                }}
+                              />
+                            ) : (
+                              <Package className="w-5 h-5 text-slate-400" />
+                            )}
+                          </div>
+
+                          {/* Magnified Hover Card */}
+                          {item.image_url && (
+                            <div className="absolute left-14 top-1/2 -translate-y-1/2 z-50 pointer-events-none opacity-0 scale-90 group-hover/thumb:opacity-100 group-hover/thumb:scale-100 transition-all duration-150 ease-out origin-left">
+                              <div className="w-48 h-48 rounded-xl bg-white border border-slate-200/90 shadow-2xl p-2.5 flex flex-col items-center justify-center">
+                                <img
+                                  src={item.image_url as string}
+                                  alt={item.product as string}
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                            </div>
+                          )}
                         </div>
 
-                        {/* Name and SKU */}
+                        {/* Name */}
                         <div className="min-w-0 max-w-[240px] sm:max-w-[340px]">
                           <span 
                             onClick={() => onToggleExpand?.(item.id)}
@@ -609,9 +530,6 @@ export default function AdsTableAstryx({
                           >
                             {item.product as string}
                           </span>
-                          <p className="text-[11px] font-mono text-slate-400 truncate">
-                            {item.sku || "SKU não informado"}
-                          </p>
                         </div>
                       </div>
                     )}
@@ -636,6 +554,15 @@ export default function AdsTableAstryx({
                           ] ?? "neutral")
                         }
                       />
+                    )}
+                  </td>
+
+                  {/* Campanha */}
+                  <td className="px-4 py-3.5 text-center">
+                    {!item.isDailyRow && (
+                      <span className="text-xs font-normal text-slate-600 truncate block">
+                        {item.category as string}
+                      </span>
                     )}
                   </td>
 
@@ -823,10 +750,15 @@ export default function AdsTableAstryx({
         </div>
       </div>
 
-      {/* Modal */}
+      {/* Modals */}
       <ManageDecisionsModal
         open={isDecisionsModalOpen}
         onOpenChange={setIsDecisionsModalOpen}
+      />
+      <AiDecisionSuggestionsModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        grid={data}
       />
     </div>
   );

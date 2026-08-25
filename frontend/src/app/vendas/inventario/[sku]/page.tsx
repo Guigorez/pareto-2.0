@@ -1,15 +1,9 @@
 "use client"
 
-import React, { useState, useEffect, useMemo } from 'react'
-import Link from 'next/link'
+import React, { useState, useMemo } from 'react'
+import Image from 'next/image'
 import { 
-    ArrowLeft, 
     Pencil, 
-    Trash2, 
-    DollarSign, 
-    Package, 
-    Layers, 
-    Coins, 
     ChevronLeft, 
     ChevronRight, 
     PlusCircle, 
@@ -21,29 +15,113 @@ import {
     CheckCircle2,
     X,
     TrendingUp,
-    ShieldAlert,
-    Clock,
-    Barcode,
-    FolderTree,
     Save,
-    Plus
+    Plus,
+    Loader2,
+    AlertCircle
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useInventoryHistory, useProductDetail, useUpsertProductProfile } from '@/hooks/use-product-profile'
+import {
+    InventoryHistorySnapshot,
+    ProductProfileCatalogItem,
+    useCreateInventoryEntry,
+    useInventoryHistory,
+    useProductDetail,
+    useUpsertProductProfile,
+} from '@/hooks/use-product-profile'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { ProductDescriptionEditor } from '@/components/modules/inventory/ProductDescriptionEditor'
 import { toast } from 'sonner'
 
-const parseNum = (val: any) => parseFloat(String(val).replace(',', '.')) || 0
+const parseNum = (val: string | number | null | undefined) => parseFloat(String(val ?? '').replace(',', '.')) || 0
+const parseFormNum = (value: string, fallback: number) => value.trim() === '' ? fallback : parseNum(value)
+
+interface ProductFormData {
+    displayName: string
+    imageUrl: string
+    supplierName: string
+    supplierLeadTime: string
+    ncm: string
+    ean: string
+    taxCredit: string
+    costPrice: string
+    lengthCm: string
+    widthCm: string
+    heightCm: string
+    weightKg: string
+    qcScore: string
+    qcProblems: string
+    storageRate: string
+    unitsPerPallet: string
+    notes: string
+}
+
+interface KardexRow {
+    id: string
+    date: string
+    type: 'IN' | 'OUT'
+    doc: string
+    qty: number
+    balance: number
+}
+
+const profileToFormData = (profile: ProductProfileCatalogItem): ProductFormData => ({
+    displayName: profile.display_name || profile.erp_name || '',
+    imageUrl: profile.image_url || '',
+    supplierName: profile.supplier_name || '',
+    supplierLeadTime: profile.supplier_lead_time != null ? String(profile.supplier_lead_time) : '',
+    ncm: profile.ncm || '',
+    ean: profile.ean || '',
+    taxCredit: profile.tax_credit != null ? String(profile.tax_credit) : '0.00',
+    costPrice: profile.cost_price != null ? String(profile.cost_price) : '0.00',
+    lengthCm: profile.length_cm != null ? String(profile.length_cm) : '',
+    widthCm: profile.width_cm != null ? String(profile.width_cm) : '',
+    heightCm: profile.height_cm != null ? String(profile.height_cm) : '',
+    weightKg: profile.weight_kg != null ? String(profile.weight_kg) : '',
+    qcScore: profile.qc_score != null ? String(profile.qc_score) : '',
+    qcProblems: profile.qc_problems || '',
+    storageRate: profile.storage_cost_m2 != null ? String(profile.storage_cost_m2) : '',
+    unitsPerPallet: profile.units_per_pallet != null ? String(profile.units_per_pallet) : '',
+    notes: profile.notes || '',
+})
 
 export default function ProductDetailPage({ params }: { params: Promise<{ sku: string }> }) {
     const { sku } = React.use(params)
-    
-    const { data: realProfile, isLoading: isLoadingProfile } = useProductDetail(sku)
+
+    const { data: realProfile, dataUpdatedAt, isLoading: isLoadingProfile, isError } = useProductDetail(sku)
+
+    if (isLoadingProfile) {
+        return (
+            <div className="flex h-64 flex-col items-center justify-center gap-3 text-muted-foreground">
+                <Loader2 className="h-7 w-7 animate-spin" />
+                <span className="text-sm">Carregando ficha do produto...</span>
+            </div>
+        )
+    }
+
+    if (isError || !realProfile) {
+        return (
+            <div className="flex h-64 flex-col items-center justify-center gap-3 text-rose-500">
+                <AlertCircle className="h-7 w-7" />
+                <span className="text-sm">Não foi possível carregar este produto.</span>
+            </div>
+        )
+    }
+
+    return <ProductDetailContent key={`${sku}:${dataUpdatedAt}`} sku={sku} realProfile={realProfile} />
+}
+
+function ProductDetailContent({
+    sku,
+    realProfile,
+}: {
+    sku: string
+    realProfile: ProductProfileCatalogItem
+}) {
     const { mutate: upsertProfile, isPending: isSavingProfile } = useUpsertProductProfile()
+    const { mutate: createInventoryEntry, isPending: isCreatingInventoryEntry } = useCreateInventoryEntry()
     const { data: historyData } = useInventoryHistory(sku)
 
-    const [kardexList, setKardexList] = useState<any[]>([])
     const [kardexPage, setKardexPage] = useState(1)
     const [kardexPageSize, setKardexPageSize] = useState(10)
     const [isKardexPageSizeOpen, setIsKardexPageSizeOpen] = useState(false)
@@ -56,79 +134,33 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
     const [newPhotoUrl, setNewPhotoUrl] = useState('')
 
     // Form edit states
-    const [formData, setFormData] = useState({
-        displayName: '',
-        imageUrl: '',
-        supplierName: '',
-        supplierLeadTime: '',
-        ncm: '',
-        ean: '',
-        taxCredit: '0.00',
-        costPrice: '0.00',
-        lengthCm: '',
-        widthCm: '',
-        heightCm: '',
-        weightKg: '',
-        qcScore: '',
-        qcProblems: '',
-        storageRate: '',
-        unitsPerPallet: '',
-        notes: ''
-    })
-
-    useEffect(() => {
-        if (realProfile) {
-            setFormData({
-                displayName: realProfile.display_name || realProfile.erp_name || '',
-                imageUrl: realProfile.image_url || '',
-                supplierName: realProfile.supplier_name || '',
-                supplierLeadTime: realProfile.supplier_lead_time != null ? String(realProfile.supplier_lead_time) : '',
-                ncm: realProfile.ncm || '',
-                ean: realProfile.ean || '',
-                taxCredit: realProfile.tax_credit != null ? String(realProfile.tax_credit) : '0.00',
-                costPrice: realProfile.cost_price != null ? String(realProfile.cost_price) : '0.00',
-                lengthCm: realProfile.length_cm != null ? String(realProfile.length_cm) : '',
-                widthCm: realProfile.width_cm != null ? String(realProfile.width_cm) : '',
-                heightCm: realProfile.height_cm != null ? String(realProfile.height_cm) : '',
-                weightKg: realProfile.weight_kg != null ? String(realProfile.weight_kg) : '',
-                qcScore: realProfile.qc_score != null ? String(realProfile.qc_score) : '',
-                qcProblems: realProfile.qc_problems || '',
-                storageRate: realProfile.storage_cost_m2 != null ? String(realProfile.storage_cost_m2) : '',
-                unitsPerPallet: realProfile.units_per_pallet != null ? String(realProfile.units_per_pallet) : '',
-                notes: realProfile.notes || ''
-            })
-        }
-    }, [realProfile])
+    const [formData, setFormData] = useState<ProductFormData>(() => profileToFormData(realProfile))
 
     // Transform snapshots into real Kardex movements
-    useEffect(() => {
+    const kardexList = useMemo<KardexRow[]>(() => {
         if (!historyData || historyData.length === 0) {
-            if (realProfile?.quantity != null) {
-                setKardexList([
-                    {
-                        id: 'init-real',
-                        date: new Date().toLocaleDateString('pt-BR'),
-                        doc: 'Saldo Atual Consolidado',
-                        type: 'IN',
-                        qty: realProfile.quantity,
-                        balance: realProfile.quantity
-                    }
-                ])
-            } else {
-                setKardexList([])
-            }
-            return
+            return realProfile.quantity != null
+                ? [{
+                    id: 'init-real',
+                    date: new Date().toLocaleDateString('pt-BR'),
+                    doc: 'Saldo Atual Consolidado',
+                    type: 'IN',
+                    qty: realProfile.quantity,
+                    balance: realProfile.quantity,
+                }]
+                : []
         }
 
-        const sorted = [...historyData].sort((a, b) => new Date(a.snapshot_date).getTime() - new Date(b.snapshot_date).getTime())
-        
-        let processedRows: any[] = []
+        const sorted = [...historyData].sort(
+            (a, b) => new Date(a.snapshot_date).getTime() - new Date(b.snapshot_date).getTime(),
+        )
+        const processedRows: KardexRow[] = []
         let prevQty: number | null = null
 
-        sorted.forEach((snap, i) => {
-            const formattedDate = new Date(snap.snapshot_date + 'T12:00:00').toLocaleDateString('pt-BR')
-            
-            if (i === 0) {
+        sorted.forEach((snap: InventoryHistorySnapshot, index) => {
+            const formattedDate = new Date(`${snap.snapshot_date}T12:00:00`).toLocaleDateString('pt-BR')
+
+            if (index === 0) {
                 prevQty = snap.quantity
                 processedRows.push({
                     id: `init-${snap.id}`,
@@ -136,13 +168,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                     type: 'IN',
                     doc: 'Saldo Inicial Consolidado',
                     qty: snap.quantity,
-                    balance: snap.quantity
+                    balance: snap.quantity,
                 })
                 return
             }
 
             const diff = snap.quantity - (prevQty ?? snap.quantity)
-            
             if (diff > 0) {
                 processedRows.push({
                     id: `in-${snap.id}`,
@@ -150,7 +181,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                     type: 'IN',
                     doc: 'Entrada / Reposição de Estoque',
                     qty: diff,
-                    balance: snap.quantity
+                    balance: snap.quantity,
                 })
             } else if (diff < 0) {
                 processedRows.push({
@@ -159,17 +190,15 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                     type: 'OUT',
                     doc: 'Saída de Vendas / Baixa',
                     qty: diff,
-                    balance: snap.quantity
+                    balance: snap.quantity,
                 })
             }
-            
+
             prevQty = snap.quantity
         })
 
-        // Most recent movements first
-        processedRows.reverse()
-        setKardexList(processedRows)
-    }, [historyData, realProfile])
+        return processedRows.reverse()
+    }, [historyData, realProfile.quantity])
 
     // Kardex Pagination
     const totalKardexPages = Math.ceil(kardexList.length / kardexPageSize) || 1
@@ -180,15 +209,15 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
 
     // Calculations
     const currentStock = realProfile?.quantity != null ? realProfile.quantity : (kardexList[0]?.balance || 0)
-    const costPriceNum = parseNum(formData.costPrice) || (realProfile?.cost_price || 0)
-    const taxCreditNum = parseNum(formData.taxCredit) || (realProfile?.tax_credit || 0)
-    const lengthNum = parseNum(formData.lengthCm) || (realProfile?.length_cm || 0)
-    const widthNum = parseNum(formData.widthCm) || (realProfile?.width_cm || 0)
-    const heightNum = parseNum(formData.heightCm) || (realProfile?.height_cm || 0)
-    const weightNum = parseNum(formData.weightKg) || (realProfile?.weight_kg || 0)
+    const costPriceNum = parseFormNum(formData.costPrice, realProfile?.cost_price || 0)
+    const taxCreditNum = parseFormNum(formData.taxCredit, realProfile?.tax_credit || 0)
+    const lengthNum = parseFormNum(formData.lengthCm, realProfile?.length_cm || 0)
+    const widthNum = parseFormNum(formData.widthCm, realProfile?.width_cm || 0)
+    const heightNum = parseFormNum(formData.heightCm, realProfile?.height_cm || 0)
+    const weightNum = parseFormNum(formData.weightKg, realProfile?.weight_kg || 0)
     const volumeM3 = ((lengthNum * widthNum * heightNum) / 1000000).toFixed(4)
-    const storageRateNum = parseNum(formData.storageRate) || (realProfile?.storage_cost_m2 || 0)
-    const palletUnitsNum = parseNum(formData.unitsPerPallet) || (realProfile?.units_per_pallet || 1)
+    const storageRateNum = parseFormNum(formData.storageRate, realProfile?.storage_cost_m2 || 0)
+    const palletUnitsNum = parseFormNum(formData.unitsPerPallet, realProfile?.units_per_pallet || 1)
     const estimatedMonthlyStorageCost = palletUnitsNum > 0 ? (storageRateNum / palletUnitsNum).toFixed(2) : '0.00'
 
     // Gallery images — dynamic list with max 4 photos
@@ -198,9 +227,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
         try {
             if (raw.startsWith('[') && raw.endsWith(']')) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed)) return parsed.map((s: any) => String(s).trim()).filter(Boolean)
+                if (Array.isArray(parsed)) return parsed.map((s: unknown) => String(s).trim()).filter(Boolean)
             }
-        } catch (_) {}
+        } catch {}
         if (raw.includes(',')) {
             return raw.split(',').map(s => s.trim()).filter(Boolean)
         }
@@ -297,33 +326,37 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
     // CMV Simulation
     const oldStock = currentStock
     const oldCost = costPriceNum
-    const newStock = 500
+    const [newStockStr, setNewStockStr] = useState('500')
     const [newCostStr, setNewCostStr] = useState(String(costPriceNum))
-    const newCost = parseNum(newCostStr) || costPriceNum
-    const newCMV = ((oldStock * oldCost) + (newStock * newCost)) / (oldStock + newStock)
+    const newStock = parseNum(newStockStr)
+    const newCost = newCostStr.trim() === '' ? oldCost : parseNum(newCostStr)
+    const newCMV = newStock > 0
+        ? ((oldStock * oldCost) + (newStock * newCost)) / (oldStock + newStock)
+        : oldCost
     const diff = newCMV - oldCost
 
     const fmtMoney = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n)
     const fmt = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
 
     const handleSaveNewEntry = () => {
-        const newEntry = {
-            id: `entry-${Date.now()}`,
-            date: new Date().toLocaleDateString('pt-BR'),
-            type: 'IN',
-            doc: 'PO-2024-NOVA',
-            qty: newStock,
-            balance: oldStock + newStock
+        if (newStock <= 0) {
+            toast.error('Informe uma quantidade maior que zero.')
+            return
         }
-        setKardexList([newEntry, ...kardexList])
-        
-        // Update cost price
-        upsertProfile({
+
+        createInventoryEntry({
             productSku: sku,
-            payload: { cost_price: newCMV }
+            quantity: newStock,
+            unitCost: newCost,
+        }, {
+            onSuccess: () => {
+                toast.success('Entrada de estoque registrada com sucesso!')
+                setModalStep(3)
+            },
+            onError: () => {
+                toast.error('Erro ao registrar entrada de estoque.')
+            },
         })
-        
-        setModalStep(3)
     }
 
     return (
@@ -369,9 +402,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                 {/* Left: Main Active Image with Navigation Arrows */}
                 <div className="lg:col-span-5">
                     <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-900 border border-slate-200/80 dark:border-white/10 group shadow-sm h-full flex items-center justify-center">
-                        <img 
+                        <Image
                             src={activePhoto} 
                             alt={formData.displayName || `Produto ${sku}`}
+                            fill
+                            sizes="(max-width: 1024px) 100vw, 42vw"
                             className="w-full h-full object-cover transition-transform duration-300"
                         />
                         
@@ -527,9 +562,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                         : "border border-slate-200 dark:border-white/15 opacity-75 hover:opacity-100"
                                 )}
                             >
-                                <img 
+                                <Image
                                     src={url} 
                                     alt={`Foto ${idx + 1}`} 
+                                    fill
+                                    sizes="(max-width: 1024px) 25vw, 10vw"
                                     className="w-full h-full object-cover rounded-lg"
                                 />
                                 {/* Remove photo button on hover */}
@@ -905,13 +942,16 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-slate-400 font-mono"
                             />
                         </div>
-                        {newPhotoUrl.trim() && (
+                        {/^https?:\/\//i.test(newPhotoUrl.trim()) && (
                             <div className="flex justify-center p-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg">
-                                <img 
+                                <Image
                                     src={newPhotoUrl.trim()} 
                                     alt="Pré-visualização" 
+                                    width={320}
+                                    height={144}
+                                    unoptimized
                                     className="max-h-36 rounded-md object-contain"
-                                    onError={(e) => { (e.target as any).style.display = 'none' }}
+                                    onError={(e) => { e.currentTarget.style.display = 'none' }}
                                 />
                             </div>
                         )}
@@ -972,12 +1012,21 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-xs font-medium text-slate-700 dark:text-white/60 mb-2">Documento Referência</label>
-                                        <input type="text" defaultValue="PO-2024-NOVA" readOnly className="w-full bg-white dark:bg-black border border-slate-300 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
+                                        <label className="block text-xs font-medium text-slate-700 dark:text-white/60 mb-2">Origem</label>
+                                        <div className="bg-white dark:bg-black border border-slate-300 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-slate-900 dark:text-white">
+                                            Entrada manual
+                                        </div>
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 dark:text-white/60 mb-2">Quantidade Recebida</label>
-                                        <input type="text" defaultValue={newStock} readOnly className="w-full bg-white dark:bg-black border border-slate-300 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            step="1"
+                                            value={newStockStr}
+                                            onChange={(e) => setNewStockStr(e.target.value)}
+                                            className="w-full bg-white dark:bg-black border border-slate-300 dark:border-white/10 rounded-lg px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none"
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -985,7 +1034,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                             <div className="p-4 bg-slate-50 dark:bg-black border-t border-slate-200 dark:border-white/5 flex justify-end">
                                 <button 
                                     onClick={() => setModalStep(2)}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2.5 rounded-lg text-sm font-medium transition-colors shadow-sm flex items-center gap-2"
+                                    disabled={newStock <= 0}
+                                    className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2.5 rounded-lg text-sm font-medium transition-colors shadow-sm flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     Salvar Movimentação <ArrowDownRight className="w-4 h-4 rotate-[-90deg]" />
                                 </button>
@@ -1026,7 +1076,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                         <div className="relative">
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">R$</span>
                                             <input 
-                                                type="text" 
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
                                                 value={newCostStr}
                                                 onChange={e => setNewCostStr(e.target.value)}
                                                 className="w-full bg-white dark:bg-black border border-blue-300 dark:border-blue-500/50 rounded-md py-1.5 pl-8 pr-2 text-base text-slate-900 dark:text-white font-mono text-center focus:outline-none focus:ring-2 focus:ring-blue-500/50"
@@ -1056,7 +1108,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                 </button>
                                 <button 
                                     onClick={handleSaveNewEntry}
-                                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg text-sm font-medium transition-colors shadow-sm flex items-center justify-center gap-2"
+                                    disabled={isCreatingInventoryEntry || newStock <= 0}
+                                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg text-sm font-medium transition-colors shadow-sm flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     <CheckCircle2 className="w-4 h-4" /> Aprovar e Salvar Tudo
                                 </button>

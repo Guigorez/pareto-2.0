@@ -54,6 +54,9 @@ class DashboardKPIs(BaseModel):
     average_ticket: float
     average_cost: float
     gross_margin_percent: float
+    total_difal: float = 0.0
+    net_profit: float = 0.0
+    net_margin_percent: float = 0.0
     consolidated_revenue: float = 0.0
     coverage_pct: float = 0.0
 
@@ -83,6 +86,7 @@ class ProductChannelStats(BaseModel):
     logistics_amount: float = 0.0
     ads_spend: float = 0.0
     tax_credit: float = 0.0
+    difal: float = 0.0
     cost: float = 0.0
     top_cities: List[str] = []
 

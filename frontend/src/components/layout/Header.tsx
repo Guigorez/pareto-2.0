@@ -16,7 +16,6 @@ import {
   User, 
   LogOut, 
   Settings, 
-  LifeBuoy,
   Laptop,
   Check
 } from "lucide-react"
@@ -141,12 +140,6 @@ export function Header() {
               <Link href="/configuracoes" className="flex items-center gap-2 cursor-pointer">
                 <Settings className="h-4 w-4" />
                 <span>Configurações</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/suporte" className="flex items-center gap-2 cursor-pointer">
-                <LifeBuoy className="h-4 w-4" />
-                <span>Suporte</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

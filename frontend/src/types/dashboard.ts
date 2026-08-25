@@ -5,6 +5,9 @@ export interface DashboardKPIs {
     average_ticket: number
     average_cost: number
     gross_margin_percent: number
+    total_difal?: number
+    net_profit?: number
+    net_margin_percent?: number
     consolidated_revenue: number
     coverage_pct: number
 }
@@ -55,6 +58,7 @@ export interface ProductPerformance {
     margin_percent: number
     acos: number
     tacos: number
+    image_url?: string | null
 }
 
 export interface ProductTrendPoint {
