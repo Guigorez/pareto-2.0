@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,27 +16,20 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Card } from "@/components/ui/card";
-import { ChevronRight, ChevronLeft, ChevronDown, Trash2 } from "lucide-react";
-import { DailyMetricsPopover } from "@/components/modules/sales/DailyMetricsPopover";
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ManageDecisionsModal } from "@/components/modules/sales/ManageDecisionsModal";
 import { useDecisionTags } from "@/hooks/use-decision-tags";
 import { DecisionTagSelector } from "@/components/modules/sales/DecisionTagSelector";
-import {
-  DAYS_SHORT,
-  formatCurrency,
-  formatDateLabel,
-  getMonday,
-} from "./ads-utils";
-import type { AdSpendWeeklyGrid, AdSpendDailyGrid } from "@/hooks/use-ads";
+import { getMonday } from "./ads-utils";
 
 export interface AdsItem extends Record<string, unknown> {
   id: string;
@@ -123,6 +116,12 @@ export default function AdsTableAstryx({
   const [isPlanMenuOpen, setIsPlanMenuOpen] = useState(false);
   const [isDecisionsModalOpen, setIsDecisionsModalOpen] = useState(false);
 
+  // Pagination & selection state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [isPageSizeDropdownOpen, setIsPageSizeDropdownOpen] = useState(false);
+  const [selectedRows, setSelectedRows] = useState<string[]>([]);
+
   const { tags } = useDecisionTags();
 
   const weekEnd = useMemo(() => {
@@ -190,7 +189,7 @@ export default function AdsTableAstryx({
       const tacos =
         totalGrossRevenue > 0 ? (spent / totalGrossRevenue) * 100 : 0;
 
-      // Group header row — same shape as AdsItem so renderCell sees it
+      // Group header row
       const headerRow: AdsItem = {
         id: `__group_${groupKey}`,
         [IS_GROUP_HEADER]: true,
@@ -216,17 +215,57 @@ export default function AdsTableAstryx({
     return rows;
   }, [filteredData, collapsedGroups]);
 
+  const totalItems = dataWithGroupHeaders.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const startIndex = (currentPage - 1) * pageSize;
+  const paginatedRows = dataWithGroupHeaders.slice(
+    startIndex,
+    startIndex + pageSize,
+  );
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedRows((prev) =>
+      prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id],
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedRows.length === paginatedRows.length) {
+      setSelectedRows([]);
+    } else {
+      setSelectedRows(paginatedRows.map((r) => r.id));
+    }
+  };
+
   return (
-    <div
-      className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs text-foreground font-sans"
-    >
-      <div className="px-6 py-3.5 border-b border-border bg-muted/20 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-row gap-4 items-center">
+    <div className="bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+      {/* Top Toolbar */}
+      <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5 bg-white">
+        {/* Left: Search input & Week Dropdown */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-64 sm:w-80">
+            <Input
+              placeholder="Filtrar campanhas ou produtos..."
+              value={filters["product"] || ""}
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, product: e.target.value }));
+                setCurrentPage(1);
+              }}
+              className="h-8 px-3 text-xs bg-white border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
+            />
+          </div>
+
+          {/* Week selector */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 text-xs font-semibold bg-background border-border shadow-2xs">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                 {`${currentMonday.toLocaleDateString("pt-BR")} - ${weekEnd.toLocaleDateString("pt-BR")}`}
-                <ChevronDown className="ml-1.5 h-3.5 w-3.5 text-muted-foreground" />
+                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
@@ -254,13 +293,15 @@ export default function AdsTableAstryx({
                     ),
                 );
 
-                const groupedHistory: Record<number, Record<string, Date[]>> = {};
+                const groupedHistory: Record<number, Record<string, Date[]>> =
+                  {};
                 historyDates.forEach((date) => {
                   const year = date.getFullYear();
                   const month = date.toLocaleDateString("pt-BR", {
                     month: "long",
                   });
-                  const monthCap = month.charAt(0).toUpperCase() + month.slice(1);
+                  const monthCap =
+                    month.charAt(0).toUpperCase() + month.slice(1);
 
                   if (!groupedHistory[year]) groupedHistory[year] = {};
                   if (!groupedHistory[year][monthCap])
@@ -292,44 +333,53 @@ export default function AdsTableAstryx({
                       <DropdownMenuSubTrigger>Histórico</DropdownMenuSubTrigger>
                       <DropdownMenuPortal>
                         <DropdownMenuSubContent>
-                          {Object.entries(groupedHistory).map(([year, months]) => (
-                            <DropdownMenuSub key={year}>
-                              <DropdownMenuSubTrigger>{year}</DropdownMenuSubTrigger>
-                              <DropdownMenuPortal>
-                                <DropdownMenuSubContent>
-                                  {Object.entries(months).map(([month, monthDates]) => (
-                                    <DropdownMenuSub key={month}>
-                                      <DropdownMenuSubTrigger>{month}</DropdownMenuSubTrigger>
-                                      <DropdownMenuPortal>
-                                        <DropdownMenuSubContent>
-                                          {monthDates.map((date, idx) => (
-                                            <DropdownMenuItem
-                                              key={idx}
-                                              onClick={() =>
-                                                onSelectWeek && onSelectWeek(date)
-                                              }
-                                            >
-                                              <span
-                                                style={{
-                                                  fontWeight:
-                                                    currentMonday.getTime() ===
-                                                    date.getTime()
-                                                      ? "bold"
-                                                      : "normal",
-                                                }}
-                                              >
-                                                {formatRange(date)}
-                                              </span>
-                                            </DropdownMenuItem>
-                                          ))}
-                                        </DropdownMenuSubContent>
-                                      </DropdownMenuPortal>
-                                    </DropdownMenuSub>
-                                  ))}
-                                </DropdownMenuSubContent>
-                              </DropdownMenuPortal>
-                            </DropdownMenuSub>
-                          ))}
+                          {Object.entries(groupedHistory).map(
+                            ([year, months]) => (
+                              <DropdownMenuSub key={year}>
+                                <DropdownMenuSubTrigger>
+                                  {year}
+                                </DropdownMenuSubTrigger>
+                                <DropdownMenuPortal>
+                                  <DropdownMenuSubContent>
+                                    {Object.entries(months).map(
+                                      ([month, monthDates]) => (
+                                        <DropdownMenuSub key={month}>
+                                          <DropdownMenuSubTrigger>
+                                            {month}
+                                          </DropdownMenuSubTrigger>
+                                          <DropdownMenuPortal>
+                                            <DropdownMenuSubContent>
+                                              {monthDates.map((date, idx) => (
+                                                <DropdownMenuItem
+                                                  key={idx}
+                                                  onClick={() =>
+                                                    onSelectWeek &&
+                                                    onSelectWeek(date)
+                                                  }
+                                                >
+                                                  <span
+                                                    style={{
+                                                      fontWeight:
+                                                        currentMonday.getTime() ===
+                                                        date.getTime()
+                                                          ? "bold"
+                                                          : "normal",
+                                                    }}
+                                                  >
+                                                    {formatRange(date)}
+                                                  </span>
+                                                </DropdownMenuItem>
+                                              ))}
+                                            </DropdownMenuSubContent>
+                                          </DropdownMenuPortal>
+                                        </DropdownMenuSub>
+                                      ),
+                                    )}
+                                  </DropdownMenuSubContent>
+                                </DropdownMenuPortal>
+                              </DropdownMenuSub>
+                            ),
+                          )}
                         </DropdownMenuSubContent>
                       </DropdownMenuPortal>
                     </DropdownMenuSub>
@@ -340,149 +390,83 @@ export default function AdsTableAstryx({
           </DropdownMenu>
         </div>
 
-        <div className="flex flex-row gap-2 items-center">
-          <div className="flex items-center [&>button]:rounded-none [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md">
-            <Button
-              onClick={() => setIsDecisionsModalOpen(true)}
-              variant="secondary"
-              className="font-normal"
-            >
-              Decisão
-            </Button>
-            <Button
-              onClick={onImportCsv}
-              variant="secondary"
-              className="font-normal border-l border-slate-300"
-            >
-              Importar Planilha
-            </Button>
-            <Button
-              onClick={onExportExcel}
-              variant="secondary"
-              className="font-normal border-l border-slate-300"
-            >
-              Exportar Planilha
-            </Button>
-          </div>
+        {/* Right Actions */}
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setIsDecisionsModalOpen(true)}
+            className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+          >
+            Decisão
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onImportCsv}
+            className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+          >
+            Importar
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onExportExcel}
+            className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+          >
+            Exportar
+          </Button>
 
-          <div style={{ position: "relative" }}>
-            <div className="flex items-center [&>button]:rounded-none [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md">
+          <div className="relative">
+            <div className="flex items-center">
               <Button
+                size="sm"
                 onClick={onNewPlan}
-                style={{
-                  backgroundColor: "#18181b",
-                  color: "#ffffff",
-                  borderColor: "#18181b",
-                  fontWeight: "normal",
-                  borderRight: "1px solid rgba(255, 255, 255, 0.2)",
-                }}
+                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
               >
-                Novo planejamento
-              </Button>
-              <Button
-                style={{
-                  backgroundColor: "#18181b",
-                  color: "#ffffff",
-                  borderColor: "#18181b",
-                }}
-                size="icon"
-                onClick={() => setIsPlanMenuOpen((prev) => !prev)}
-              >
-                <ChevronDown className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" />
+                Novo Planejamento
               </Button>
             </div>
-
-            {isPlanMenuOpen && (
-              <div
-                style={{
-                  position: "absolute",
-                  top: "calc(100% + 4px)",
-                  right: 0,
-                  backgroundColor: "#ffffff",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: "6px",
-                  boxShadow:
-                    "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
-                  zIndex: 100,
-                  minWidth: "130px",
-                  padding: "4px 0",
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPlanMenuOpen(false);
-                    if (onToggleDeleteMode) {
-                      onToggleDeleteMode();
-                    } else {
-                      onBatchDelete();
-                    }
-                  }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    width: "100%",
-                    padding: "8px 12px",
-                    fontSize: "13px",
-                    fontWeight: 400,
-                    color: "#ef4444",
-                    backgroundColor: "transparent",
-                    border: "none",
-                    cursor: "pointer",
-                    textAlign: "left",
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.backgroundColor = "#fef2f2")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.backgroundColor = "transparent")
-                  }
-                >
-                  <Trash2 style={{ width: 14, height: 14 }} />
-                  {isDeleting ? "Concluir Exclusão" : "Excluir"}
-                </button>
-              </div>
-            )}
           </div>
         </div>
       </div>
 
-      {/* Search Input Filter for "product" */}
-      <div className="mb-4 flex items-center gap-2">
-        <Input
-          placeholder="Filtrar por produto ou sku..."
-          value={filters["product"] || ""}
-          onChange={(e) =>
-            setFilters((prev) => ({ ...prev, product: e.target.value }))
-          }
-          className="max-w-sm"
-        />
-      </div>
-
       {/* Main Table */}
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-full">Produto</TableHead>
-              <TableHead className="w-[110px]">Decisão</TableHead>
-              <TableHead className="w-[130px]">Orçamento</TableHead>
-              <TableHead className="w-[80px]">Ads</TableHead>
-              <TableHead className="w-[80px]">Total</TableHead>
-              <TableHead className="w-[120px]">ACOS Médio</TableHead>
-              <TableHead className="w-[120px]">TACOS Médio</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {dataWithGroupHeaders.map((item, idx) => {
+      <div className="w-full overflow-x-auto">
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="border-b border-border text-muted-foreground font-medium">
+              <th className="px-4 py-3.5 w-10 text-center">
+                <input
+                  type="checkbox"
+                  checked={
+                    paginatedRows.length > 0 &&
+                    selectedRows.length === paginatedRows.length
+                  }
+                  onChange={toggleSelectAll}
+                  className="rounded border-border text-foreground focus:ring-0 cursor-pointer"
+                />
+              </th>
+              <th className="px-4 py-3.5">Produto / Campanha</th>
+              <th className="px-4 py-3.5 text-center">Decisão</th>
+              <th className="px-4 py-3.5 text-right">Orçamento</th>
+              <th className="px-4 py-3.5 text-right">Gasto Ads</th>
+              <th className="px-4 py-3.5 text-right">Pedidos Ads</th>
+              <th className="px-4 py-3.5 text-right">Total Ped.</th>
+              <th className="px-4 py-3.5 text-center">ACOS Médio</th>
+              <th className="px-4 py-3.5 text-center">TACOS Médio</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/40">
+            {paginatedRows.map((item, idx) => {
               if (item.isDailyRowContainer && renderExpandedRow) {
                 return (
-                  <TableRow key={item.id || idx}>
-                    <TableCell colSpan={7} className="p-0">
+                  <tr key={item.id || idx}>
+                    <td colSpan={9} className="p-0">
                       {renderExpandedRow(item)}
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                  </tr>
                 );
               }
 
@@ -491,7 +475,7 @@ export default function AdsTableAstryx({
                   item.category as string,
                 );
                 return (
-                  <TableRow
+                  <tr
                     key={item.id}
                     onClick={() => {
                       setCollapsedGroups((prev) => {
@@ -502,59 +486,75 @@ export default function AdsTableAstryx({
                         return next;
                       });
                     }}
-                    className="cursor-pointer bg-slate-50 hover:bg-slate-100"
+                    className="cursor-pointer bg-slate-50/70 hover:bg-slate-100/80 transition-colors font-medium"
                   >
-                    <TableCell>
+                    <td className="px-4 py-3 text-center"></td>
+                    <td className="px-4 py-3">
                       <div className="flex flex-row gap-2 items-center">
                         {isCollapsed ? (
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
                         ) : (
-                          <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
                         )}
-                        <span className="font-bold text-sm">
+                        <span className="font-bold text-xs text-foreground">
                           {item.category as string}
                         </span>
-                        <Badge variant="secondary">
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] h-5 px-1.5 bg-muted text-muted-foreground font-mono"
+                        >
                           {String(item.__count ?? "")}
                         </Badge>
                       </div>
-                    </TableCell>
-                    <TableCell />
-                    <TableCell>
-                      <span className="text-sm text-slate-500">
-                        {formatBRL(item.budget as number)}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-sm font-bold">
-                        {item.ads as number}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-sm text-slate-900">
-                        {item.total as number}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-sm font-bold text-blue-500">
-                        {formatPct(item.acos_week as number)}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-sm font-bold text-green-500">
-                        {formatPct(item.tacos_week as number)}
-                      </span>
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                    <td className="px-4 py-3 text-center" />
+                    <td className="px-4 py-3 text-right font-mono text-xs text-muted-foreground">
+                      {formatBRL(item.budget as number)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-foreground">
+                      {formatBRL(item.spent as number)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-xs font-bold text-foreground">
+                      {item.ads as number}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-xs text-muted-foreground">
+                      {item.total as number}
+                    </td>
+                    <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-blue-600">
+                      {formatPct(item.acos_week as number)}
+                    </td>
+                    <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-emerald-600">
+                      {formatPct(item.tacos_week as number)}
+                    </td>
+                  </tr>
                 );
               }
 
+              const isSelected = selectedRows.includes(item.id);
+
               return (
-                <TableRow key={item.id} className="group">
-                  <TableCell>
+                <tr
+                  key={item.id}
+                  className={cn(
+                    "transition-colors hover:bg-slate-50/70 group",
+                    isSelected && "bg-slate-50/60",
+                  )}
+                >
+                  {/* Checkbox */}
+                  <td className="px-4 py-3.5 text-center">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelectRow(item.id)}
+                      className="rounded border-border text-foreground focus:ring-0 cursor-pointer"
+                    />
+                  </td>
+
+                  {/* Produto / SKU */}
+                  <td className="px-4 py-3.5">
                     {item.isDailyRow ? (
                       <div className="pl-7">
-                        <span className="text-sm font-bold text-slate-500">
+                        <span className="text-xs font-semibold text-muted-foreground">
                           {item.product as string}
                         </span>
                       </div>
@@ -565,18 +565,23 @@ export default function AdsTableAstryx({
                             e.stopPropagation();
                             onToggleExpand?.(item.id);
                           }}
-                          className="bg-transparent border-none cursor-pointer flex items-center p-0"
+                          className="bg-transparent border-none cursor-pointer flex items-center p-0 text-muted-foreground hover:text-foreground"
                         >
                           {item.isExpanded ? (
-                            <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                            <ChevronDown className="w-3.5 h-3.5" />
                           ) : (
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                            <ChevronRight className="w-3.5 h-3.5" />
                           )}
                         </button>
-                        <div className="flex flex-col gap-0 flex-1 min-w-0">
-                          <span className="text-sm font-bold">
+                        <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                          <span className="text-xs font-semibold text-foreground tracking-tight truncate">
                             {item.product as string}
                           </span>
+                          {item.sku && (
+                            <span className="text-[10px] font-mono text-muted-foreground">
+                              {item.sku}
+                            </span>
+                          )}
                         </div>
                         {onDeleteProduct && (
                           <button
@@ -585,7 +590,7 @@ export default function AdsTableAstryx({
                               e.stopPropagation();
                               onDeleteProduct(item);
                             }}
-                            className="opacity-0 group-hover:opacity-100 p-1.5 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-all cursor-pointer shrink-0"
+                            className="opacity-0 group-hover:opacity-100 p-1 rounded-md hover:bg-rose-50 text-muted-foreground hover:text-rose-600 transition-all cursor-pointer shrink-0"
                             title="Excluir produto da tabela"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -593,70 +598,183 @@ export default function AdsTableAstryx({
                         )}
                       </div>
                     )}
-                  </TableCell>
-                  <TableCell>
+                  </td>
+
+                  {/* Decisão */}
+                  <td className="px-4 py-3.5 text-center">
                     {!item.isDailyRow && (
                       <DecisionTagSelector
                         productId={item.id as string}
-                        defaultDecision={
-                          (item.decision as string) || "Manter"
-                        }
+                        defaultDecision={(item.decision as string) || "Manter"}
                         defaultVariant={
                           tags.find(
                             (t) =>
                               t.label.toLowerCase() ===
-                              ((item.decision as string) || "Manter").toLowerCase(),
+                              (
+                                (item.decision as string) || "Manter"
+                              ).toLowerCase(),
                           )?.variant ??
                           (decisionVariant[
                             (item.decision as string) || "Manter"
-                          ] ??
-                            "neutral")
+                          ] ?? "neutral")
                         }
                       />
                     )}
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-sm text-slate-500">
-                      {formatBRL(item.budget as number)}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-sm font-bold">
-                      {item.ads as number}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    {item.isDailyRow ? (
-                      <span className="text-sm text-slate-500">-</span>
-                    ) : (
-                      <span className="text-sm text-slate-900">
-                        {item.total as number}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {item.isDailyRow ? (
-                      <span className="text-sm text-slate-500">-</span>
-                    ) : (
-                      <span className="text-sm font-bold text-blue-500">
-                        {formatPct(item.acos_week as number)}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {item.isDailyRow ? (
-                      <span className="text-sm text-slate-500">-</span>
-                    ) : (
-                      <span className="text-sm font-bold text-green-500">
-                        {formatPct(item.tacos_week as number)}
-                      </span>
-                    )}
-                  </TableCell>
-                </TableRow>
+                  </td>
+
+                  {/* Orçamento */}
+                  <td className="px-4 py-3.5 text-right font-mono text-xs text-muted-foreground">
+                    {formatBRL(item.budget as number)}
+                  </td>
+
+                  {/* Gasto Ads */}
+                  <td className="px-4 py-3.5 text-right font-mono text-xs font-semibold text-foreground">
+                    {formatBRL(item.spent as number)}
+                  </td>
+
+                  {/* Pedidos Ads */}
+                  <td className="px-4 py-3.5 text-right font-mono text-xs font-bold text-foreground">
+                    {item.ads as number}
+                  </td>
+
+                  {/* Total Pedidos */}
+                  <td className="px-4 py-3.5 text-right font-mono text-xs text-muted-foreground">
+                    {item.isDailyRow ? "-" : (item.total as number)}
+                  </td>
+
+                  {/* ACOS Médio */}
+                  <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-blue-600">
+                    {item.isDailyRow
+                      ? "-"
+                      : formatPct(item.acos_week as number)}
+                  </td>
+
+                  {/* TACOS Médio */}
+                  <td className="px-4 py-3.5 text-center font-mono text-xs font-semibold text-emerald-600">
+                    {item.isDailyRow
+                      ? "-"
+                      : formatPct(item.tacos_week as number)}
+                  </td>
+                </tr>
               );
             })}
-          </TableBody>
-        </Table>
+          </tbody>
+        </table>
+      </div>
+
+      {/* Bottom Pagination Toolbar (Matching Inventory Table) */}
+      <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground bg-white">
+        {/* Rows per page */}
+        <div className="flex items-center gap-2">
+          <span>Rows per page</span>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIsPageSizeDropdownOpen(!isPageSizeDropdownOpen)}
+              className={cn(
+                "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
+                isPageSizeDropdownOpen
+                  ? "border-foreground/40 bg-muted text-foreground"
+                  : "border-border bg-white text-foreground hover:bg-muted/50",
+              )}
+            >
+              <span>{pageSize}</span>
+            </button>
+
+            {isPageSizeDropdownOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setIsPageSizeDropdownOpen(false)}
+                />
+                <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-popover border border-border rounded-lg shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
+                  {[5, 10, 25, 50].map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => {
+                        setPageSize(size);
+                        setCurrentPage(1);
+                        setIsPageSizeDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
+                    >
+                      <span>{size}</span>
+                      {pageSize === size && (
+                        <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Pagination info and buttons */}
+        <div className="flex items-center gap-3">
+          <span>
+            {totalItems > 0
+              ? `${startIndex + 1} - ${Math.min(startIndex + pageSize, totalItems)} of ${totalItems}`
+              : "0 of 0"}
+          </span>
+
+          <div className="flex items-center gap-1">
+            {/* Prev button */}
+            <button
+              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1}
+              className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              aria-label="Página anterior"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Page numbers */}
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+              .filter(
+                (page) =>
+                  page === 1 ||
+                  page === totalPages ||
+                  Math.abs(page - currentPage) <= 1,
+              )
+              .map((page, idx, arr) => {
+                const prev = arr[idx - 1];
+                const showEllipsis = prev && page - prev > 1;
+
+                return (
+                  <React.Fragment key={page}>
+                    {showEllipsis && (
+                      <span className="px-1 text-muted-foreground">...</span>
+                    )}
+                    <button
+                      onClick={() => setCurrentPage(page)}
+                      className={cn(
+                        "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors",
+                        currentPage === page
+                          ? "border border-border bg-slate-100 text-foreground font-bold"
+                          : "border border-transparent hover:bg-muted/50 text-muted-foreground",
+                      )}
+                    >
+                      {page}
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+
+            {/* Next button */}
+            <button
+              onClick={() =>
+                setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+              }
+              disabled={currentPage >= totalPages}
+              className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              aria-label="Próxima página"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Modal */}

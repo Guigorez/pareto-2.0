@@ -161,9 +161,9 @@ export default function MarketingPage() {
   const valueOrLoading = (value: string) => (isMarketingLoading ? "—" : value);
 
   return (
-    <div className="w-full min-h-screen bg-background text-foreground pb-12">
+    <div className="w-full min-h-screen bg-white text-foreground pb-12">
       {/* Top Action Bar */}
-      <div className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border/40 py-3 mb-6">
+      <div className="sticky top-0 z-30 bg-white border-b border-border py-3 mb-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -186,8 +186,8 @@ export default function MarketingPage() {
         {/* KPI Cards Grid */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {/* Card 1: Investimento em Ads */}
-          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+          <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-white border-b border-border flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-muted-foreground">Investimento em Ads</span>
               <Briefcase className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
@@ -202,8 +202,8 @@ export default function MarketingPage() {
           </div>
 
           {/* Card 2: Pedidos com Ads */}
-          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+          <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-white border-b border-border flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-muted-foreground">Pedidos com Ads</span>
               <CircleDollarSign className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
@@ -218,8 +218,8 @@ export default function MarketingPage() {
           </div>
 
           {/* Card 3: ACOS Médio */}
-          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+          <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-white border-b border-border flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-muted-foreground">ACOS Médio</span>
               <Target className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
@@ -234,8 +234,8 @@ export default function MarketingPage() {
           </div>
 
           {/* Card 4: TACOS Médio */}
-          <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+          <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+            <div className="px-4 py-2.5 bg-white border-b border-border flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-muted-foreground">TACOS Médio</span>
               <Percent className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
@@ -253,9 +253,9 @@ export default function MarketingPage() {
         {/* Middle Row: Performance de Campanhas & Calendário */}
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="h-full min-w-0">
-            <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs h-full flex flex-col">
+            <div className="border border-border rounded-lg bg-white overflow-hidden shadow-2xs h-full flex flex-col">
               {/* Header Bar */}
-              <div className="px-6 py-4 border-b border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+              <div className="px-6 py-4 border-b border-border bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
                 <div>
                   <h3 className="text-sm font-semibold text-foreground tracking-tight">
                     Performance de Campanhas
@@ -269,25 +269,25 @@ export default function MarketingPage() {
                     type="single"
                     value={performancePeriod || ""}
                     onValueChange={(val) => { if (val) setPerformancePeriod(val); }}
-                    className="bg-muted/60 p-0.5 rounded-lg border border-border/40"
+                    className="bg-slate-100 p-0.5 rounded-lg border border-border/40"
                   >
-                    <ToggleGroupItem value="period" className="text-xs px-2.5 py-1 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">Período Atual</ToggleGroupItem>
-                    <ToggleGroupItem value="month" className="text-xs px-2.5 py-1 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">Mês Atual</ToggleGroupItem>
-                    <ToggleGroupItem value="year" className="text-xs px-2.5 py-1 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">Ano Atual</ToggleGroupItem>
-                    <ToggleGroupItem value="custom" className="text-xs px-2.5 py-1 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs">Personalizar</ToggleGroupItem>
+                    <ToggleGroupItem value="period" className="text-xs px-2.5 py-1 data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-xs">Período Atual</ToggleGroupItem>
+                    <ToggleGroupItem value="month" className="text-xs px-2.5 py-1 data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-xs">Mês Atual</ToggleGroupItem>
+                    <ToggleGroupItem value="year" className="text-xs px-2.5 py-1 data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-xs">Ano Atual</ToggleGroupItem>
+                    <ToggleGroupItem value="custom" className="text-xs px-2.5 py-1 data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-xs">Personalizar</ToggleGroupItem>
                   </ToggleGroup>
                   {performancePeriod === "custom" && (
                     <div className="flex items-center gap-2">
                       <Input
                         type="date"
-                        className="h-8 text-xs bg-background"
+                        className="h-8 text-xs bg-white"
                         value={customPerformanceRange?.start || ""}
                         onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: e.target.value, end: prev?.end || "" }))}
                         max={formatDate(currentMonth)}
                       />
                       <Input
                         type="date"
-                        className="h-8 text-xs bg-background"
+                        className="h-8 text-xs bg-white"
                         value={customPerformanceRange?.end || ""}
                         onChange={(e) => setCustomPerformanceRange(prev => ({ ...prev, start: prev?.start || "", end: e.target.value }))}
                         max={formatDate(currentMonth)}
