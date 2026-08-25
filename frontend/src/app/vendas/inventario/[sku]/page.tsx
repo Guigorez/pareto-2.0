@@ -753,52 +753,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
                             />
                         </div>
-                        <div className="col-span-2">
-                            <label className="font-semibold block mb-1">URL da Foto Principal</label>
-                            <input 
-                                type="text" 
-                                value={formData.imageUrl} 
-                                onChange={e => setFormData({ ...formData, imageUrl: e.target.value })}
-                                placeholder="https://..."
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
-                            />
-                        </div>
-                        <div>
-                            <label className="font-semibold block mb-1">Fabricante / Fornecedor</label>
-                            <input 
-                                type="text" 
-                                value={formData.supplierName} 
-                                onChange={e => setFormData({ ...formData, supplierName: e.target.value })}
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
-                            />
-                        </div>
-                        <div>
-                            <label className="font-semibold block mb-1">Lead Time (dias)</label>
-                            <input 
-                                type="number" 
-                                value={formData.supplierLeadTime} 
-                                onChange={e => setFormData({ ...formData, supplierLeadTime: e.target.value })}
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
-                            />
-                        </div>
-                        <div>
-                            <label className="font-semibold block mb-1">NCM</label>
-                            <input 
-                                type="text" 
-                                value={formData.ncm} 
-                                onChange={e => setFormData({ ...formData, ncm: e.target.value })}
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
-                            />
-                        </div>
-                        <div>
-                            <label className="font-semibold block mb-1">EAN / Código de Barras</label>
-                            <input 
-                                type="text" 
-                                value={formData.ean} 
-                                onChange={e => setFormData({ ...formData, ean: e.target.value })}
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
-                            />
-                        </div>
+
                         <div>
                             <label className="font-semibold block mb-1">Custo de Importação / CMV (R$)</label>
                             <input 
@@ -809,6 +764,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
                             />
                         </div>
+
                         <div>
                             <label className="font-semibold block mb-1">Crédito de ICMS (R$)</label>
                             <input 
@@ -819,6 +775,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
                             />
                         </div>
+
                         <div>
                             <label className="font-semibold block mb-1">Dimensões (Comp x Larg x Alt cm)</label>
                             <div className="grid grid-cols-3 gap-1">
@@ -845,6 +802,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                 />
                             </div>
                         </div>
+
                         <div>
                             <label className="font-semibold block mb-1">Peso (kg)</label>
                             <input 
@@ -855,12 +813,26 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
                             />
                         </div>
-                        <div className="col-span-2">
-                            <label className="font-semibold block mb-1">Descrição / Notas</label>
-                            <textarea 
-                                rows={2}
-                                value={formData.notes} 
-                                onChange={e => setFormData({ ...formData, notes: e.target.value })}
+
+                        <div>
+                            <label className="font-semibold block mb-1">Taxa de Armazenagem m² (R$)</label>
+                            <input 
+                                type="number" 
+                                step="0.01"
+                                value={formData.storageRate} 
+                                onChange={e => setFormData({ ...formData, storageRate: e.target.value })}
+                                placeholder="Ex: 50.00"
+                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="font-semibold block mb-1">Unidades por Palete</label>
+                            <input 
+                                type="number" 
+                                value={formData.unitsPerPallet} 
+                                onChange={e => setFormData({ ...formData, unitsPerPallet: e.target.value })}
+                                placeholder="Ex: 100"
                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
                             />
                         </div>

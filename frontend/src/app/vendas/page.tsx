@@ -5,7 +5,7 @@ import { useAdsDashboard } from "@/hooks/use-ads"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { useUserContext } from "@/context/UserContext"
 import { SalesDashboardSkeleton } from "@/components/skeletons/SalesDashboardSkeleton"
-import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, ArrowDownRight, Eye, EyeOff, ShoppingBag, Package, Target, ChevronDown, ChevronLeft, ChevronRight, Search, MoreHorizontal, FolderUp, Info } from "lucide-react"
+import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, ArrowDownRight, Eye, EyeOff, ShoppingBag, Package, Target, ChevronDown, ChevronLeft, ChevronRight, Search, MoreHorizontal, FolderUp, Info, Check } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useState, useMemo } from "react"
 import { formatCurrency, formatCurrencyWithCents, formatNumber, cn } from "@/lib/utils"
@@ -35,19 +35,17 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Switch } from "@/components/ui/switch"
 
-const DATE_PRESETS = [
+const BASE_DATE_PRESETS = [
     { label: 'Hoje', key: 'hoje' },
     { label: 'Ontem', key: 'ontem' },
-    { label: 'Esta Semana', key: 'semana' },
     { label: 'Últimos 7 dias', key: '7dias' },
-    { label: 'Últimos 28 dias', key: '28dias' },
     { label: 'Últimos 30 dias', key: '30dias' },
-    { label: 'Este Mês', key: 'mes' },
-    { label: 'Mês Passado', key: 'mes_passado' },
-    { label: 'Este Ano', key: 'ano' },
+    { label: 'Este mês', key: 'mes' },
+    { label: 'Mês passado', key: 'mes_passado' },
+    { label: 'Este ano', key: 'ano' },
 ] as const
 
-type DatePresetKey = typeof DATE_PRESETS[number]['key'] | 'data'
+type DatePresetKey = typeof BASE_DATE_PRESETS[number]['key'] | 'data' | string
 
 function GrowthBadge({ growth, comparisonLabel }: { growth: { isPositive: boolean, formatted: string, isZero: boolean }, comparisonLabel: string }) {
     if (growth.isZero) {
@@ -96,6 +94,83 @@ export default function SalesPage() {
     const [comparisonType, setComparisonType] = useState<'previous_period' | 'same_period_last_year' | 'custom'>('previous_period')
     const [customCompareRange, setCustomCompareRange] = useState<DateRange | undefined>(undefined)
     const [activeCalendarTab, setActiveCalendarTab] = useState<'primary' | 'compare'>('primary')
+    const [presetSearchTerm, setPresetSearchTerm] = useState("")
+
+    const filteredPresets = useMemo(() => {
+        const term = presetSearchTerm.trim().toLowerCase()
+        if (!term) return BASE_DATE_PRESETS
+
+        const matched = BASE_DATE_PRESETS.filter(p => p.label.toLowerCase().includes(term))
+
+        const daysMatch = term.match(/^(\d+)\s*(dias?|d)?$/i)
+        const monthsMatch = term.match(/^(\d+)\s*(m[eê]s|meses|m)?$/i)
+        const yearsMatch = term.match(/^(\d+)\s*(ano|anos|a|y)?$/i)
+
+        const dynamicList: Array<{ label: string, key: string, customDays?: number, customMonths?: number, customYears?: number }> = [...matched]
+
+        if (daysMatch) {
+            const num = parseInt(daysMatch[1], 10)
+            if (num > 0 && num <= 3650) {
+                const label = num === 1 ? 'Último 1 dia' : `Últimos ${num} dias`
+                if (!dynamicList.some(p => p.label.toLowerCase() === label.toLowerCase())) {
+                    dynamicList.unshift({ label, key: `dynamic_days_${num}`, customDays: num })
+                }
+            }
+        } else if (monthsMatch) {
+            const num = parseInt(monthsMatch[1], 10)
+            if (num > 0 && num <= 120) {
+                const label = num === 1 ? 'Último 1 mês' : `Últimos ${num} meses`
+                if (!dynamicList.some(p => p.label.toLowerCase() === label.toLowerCase())) {
+                    dynamicList.unshift({ label, key: `dynamic_months_${num}`, customMonths: num })
+                }
+            }
+        } else if (yearsMatch) {
+            const num = parseInt(yearsMatch[1], 10)
+            if (num > 0 && num <= 10) {
+                const label = num === 1 ? 'Último 1 ano' : `Últimos ${num} anos`
+                if (!dynamicList.some(p => p.label.toLowerCase() === label.toLowerCase())) {
+                    dynamicList.unshift({ label, key: `dynamic_years_${num}`, customYears: num })
+                }
+            }
+        }
+
+        return dynamicList
+    }, [presetSearchTerm])
+
+    const handleSelectPreset = (preset: any) => {
+        const todayDate = new Date()
+        if (preset.customDays) {
+            const start = subDays(todayDate, preset.customDays - 1)
+            start.setHours(0,0,0,0)
+            const end = new Date(todayDate)
+            end.setHours(23,59,59,999)
+            setCustomRange({ from: start, to: end })
+            setDateFilter(preset.key)
+            return
+        }
+        if (preset.customMonths) {
+            const start = subMonths(todayDate, preset.customMonths)
+            start.setHours(0,0,0,0)
+            const end = new Date(todayDate)
+            end.setHours(23,59,59,999)
+            setCustomRange({ from: start, to: end })
+            setDateFilter(preset.key)
+            return
+        }
+        if (preset.customYears) {
+            const start = subYears(todayDate, preset.customYears)
+            start.setHours(0,0,0,0)
+            const end = new Date(todayDate)
+            end.setHours(23,59,59,999)
+            setCustomRange({ from: start, to: end })
+            setDateFilter(preset.key)
+            return
+        }
+
+        setDateFilter(preset.key)
+        setCustomRange(undefined)
+    }
+
     const [productSearch, setProductSearch] = useState("")
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
     const [viewLocation, setViewLocation] = useState<'cidades' | 'estados'>('cidades')
@@ -959,41 +1034,56 @@ export default function SalesPage() {
                                     {triggerDateDisplay}
                                 </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0 bg-card border border-border rounded-lg shadow-xl overflow-hidden" align="end">
-                                <div className="flex flex-col sm:flex-row">
-                                    {/* Left sidebar: Preset Options & Compare Toggle */}
-                                    <div className="w-full sm:w-[170px] p-2.5 border-b sm:border-b-0 sm:border-r border-border bg-muted/30 flex flex-col justify-between shrink-0">
-                                        <div className="flex flex-col gap-0.5">
-                                            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-2 py-1 block">
-                                                Período Principal
-                                            </span>
-                                            {DATE_PRESETS.map((preset) => {
-                                                const isSelected = dateFilter === preset.key
-                                                return (
-                                                    <button
-                                                        key={preset.key}
-                                                        onClick={() => {
-                                                            setDateFilter(preset.key)
-                                                            setCustomRange(undefined)
-                                                            if (!isComparing) {
-                                                                setCalendarOpen(false)
-                                                            }
-                                                        }}
-                                                        className={cn(
-                                                            "w-full text-left px-2.5 py-1.5 text-xs rounded-md transition-all cursor-pointer select-none",
-                                                            isSelected
-                                                                ? "bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-border font-semibold"
-                                                                : "text-muted-foreground hover:text-foreground font-medium"
-                                                        )}
-                                                    >
-                                                        {preset.label}
-                                                    </button>
-                                                )
-                                            })}
+                            <PopoverContent className="w-auto p-0 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden" align="end">
+                                <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-border/80">
+                                    {/* Left sidebar: Search Input + Dynamic Presets List + Compare Toggle */}
+                                    <div className="w-full sm:w-[195px] flex flex-col justify-between shrink-0 bg-muted/10">
+                                        <div>
+                                            {/* Search Input Bar */}
+                                            <div className="p-2.5 pb-2 border-b border-border/80 bg-muted/20">
+                                                <div className="relative">
+                                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/70" />
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Buscar período..."
+                                                        value={presetSearchTerm}
+                                                        onChange={(e) => setPresetSearchTerm(e.target.value)}
+                                                        className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-background border border-border rounded-lg outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all placeholder:text-muted-foreground/70"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            {/* Presets List */}
+                                            <div className="p-2 flex flex-col gap-0.5 max-h-[250px] overflow-y-auto">
+                                                {filteredPresets.map((preset) => {
+                                                    const isSelected = dateFilter === preset.key
+                                                    return (
+                                                        <button
+                                                            key={preset.key}
+                                                            type="button"
+                                                            onClick={() => handleSelectPreset(preset)}
+                                                            className={cn(
+                                                                "w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg transition-all cursor-pointer select-none text-left",
+                                                                isSelected
+                                                                    ? "bg-primary/10 text-primary font-semibold"
+                                                                    : "text-foreground/80 hover:bg-muted/50 hover:text-foreground font-normal"
+                                                            )}
+                                                        >
+                                                            <span>{preset.label}</span>
+                                                            {isSelected && <Check className="w-4 h-4 text-primary stroke-[2.5]" />}
+                                                        </button>
+                                                    )
+                                                })}
+                                                {filteredPresets.length === 0 && (
+                                                    <div className="p-4 text-center text-xs text-muted-foreground">
+                                                        Nenhum período encontrado
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
 
                                         {/* Comparative Mode Toggle & Options */}
-                                        <div className="pt-2.5 mt-2 border-t border-border flex flex-col gap-2">
+                                        <div className="p-2.5 pt-2 border-t border-border/80 bg-muted/20 flex flex-col gap-2">
                                             <div className="flex items-center justify-between px-1">
                                                 <span className="text-xs font-semibold text-foreground">
                                                     Comparar
@@ -1052,7 +1142,7 @@ export default function SalesPage() {
                                         </div>
                                     </div>
 
-                                    {/* Right: Interactive 2-month Calendar */}
+                                    {/* Right: Interactive Calendar */}
                                     <div className="p-3 bg-card flex flex-col justify-between">
                                         {isComparing && comparisonType === 'custom' && (
                                             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-border">
@@ -1085,7 +1175,7 @@ export default function SalesPage() {
 
                                         <Calendar
                                             mode="range"
-                                            numberOfMonths={2}
+                                            numberOfMonths={1}
                                             selected={
                                                 isComparing && comparisonType === 'custom' && activeCalendarTab === 'compare'
                                                     ? (customCompareRange || { from: prevStartDate, to: prevEndDate })
@@ -1125,23 +1215,37 @@ export default function SalesPage() {
                                                 }
                                             }}
                                         />
+                                    </div>
+                                </div>
 
-                                        <div className="flex items-center justify-between pt-3 mt-2 border-t border-border">
-                                            <div className="text-[11px] text-muted-foreground font-mono">
-                                                {isComparing ? (
-                                                    <span>{formattedDateRange} <span className="font-semibold text-foreground">vs.</span> {formattedCompareDateRange}</span>
-                                                ) : (
-                                                    <span>{formattedDateRange}</span>
-                                                )}
-                                            </div>
-                                            <Button 
-                                                size="sm" 
-                                                className="h-7 text-xs px-3"
-                                                onClick={() => setCalendarOpen(false)}
-                                            >
-                                                Aplicar
-                                            </Button>
-                                        </div>
+                                {/* Bottom Full-Width Footer Bar */}
+                                <div className="flex items-center justify-between px-4 py-2.5 border-t border-border/80 bg-card">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setDateFilter('hoje')
+                                            setCustomRange(undefined)
+                                            setCalendarOpen(false)
+                                        }}
+                                        className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                                    >
+                                        Hoje
+                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setCalendarOpen(false)}
+                                            className="px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 rounded-lg transition-colors cursor-pointer"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <Button 
+                                            size="sm" 
+                                            className="h-8 px-4 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg shadow-sm"
+                                            onClick={() => setCalendarOpen(false)}
+                                        >
+                                            Aplicar
+                                        </Button>
                                     </div>
                                 </div>
                             </PopoverContent>
