@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo } from "react"
+import { Fragment, useState, useMemo } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { 
@@ -511,8 +511,6 @@ export default function InventoryPage() {
                                                     </Link>
                                                 </div>
                                             </td>
-                                        </tr>
-
                                     </tr>
                                 )
                             })}
@@ -607,7 +605,7 @@ export default function InventoryPage() {
                                     const showEllipsis = prev && page - prev > 1
 
                                     return (
-                                        <React.Fragment key={page}>
+                                        <Fragment key={page}>
                                             {showEllipsis && <span className="px-1 text-slate-400">...</span>}
                                             <button
                                                 onClick={() => setCurrentPage(page)}
@@ -620,7 +618,7 @@ export default function InventoryPage() {
                                             >
                                                 {page}
                                             </button>
-                                        </React.Fragment>
+                                        </Fragment>
                                     )
                                 })}
 
