@@ -2309,42 +2309,35 @@ export default function SalesPage() {
                                                 </div>
                                             ) : (
                                                 <div className="flex flex-col w-full">
-                                                    {/* Top Multi-Segment Stacked Progress Bar (Estados) with Acronyms */}
+                                                    {/* Top Multi-Segment Stacked Progress Bar (Estados) perfectly aligned with labels */}
                                                     <div className="flex flex-col gap-2 mb-6">
-                                                        <div className="w-full h-3.5 bg-muted/40 rounded-full overflow-hidden flex shadow-inner">
+                                                        <div className="w-full h-2.5 bg-muted/40 rounded-full overflow-hidden flex">
                                                             {locationPipelineData.stateSegments.map((st: any) => (
                                                                 <div 
                                                                     key={st.uf}
-                                                                    className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full relative flex items-center justify-center overflow-hidden"
+                                                                    className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
                                                                     style={{ 
                                                                         width: `${st.share}%`, 
                                                                         backgroundColor: st.color 
                                                                     }}
-                                                                    title={`${st.name} (${st.uf}): ${st.orders} ped. · ${formatCurrency(st.revenue)} (${st.share.toFixed(0)}%)`}
-                                                                >
-                                                                    {st.share >= 8 && (
-                                                                        <span className="text-[9px] font-bold text-white/90 font-mono tracking-tight select-none">
-                                                                            {st.uf}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
+                                                                    title={`${st.name} (${st.uf}): ${st.orders} ped. · ${formatCurrency(st.revenue)} (${st.share.toFixed(1)}%)`}
+                                                                />
                                                             ))}
                                                         </div>
 
-                                                        {/* State Acronyms Legend */}
-                                                        <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap pt-0.5">
-                                                            {locationPipelineData.stateSegments.slice(0, 6).map((st: any) => (
+                                                        {/* Aligned State Acronyms & Percentages */}
+                                                        <div className="w-full flex">
+                                                            {locationPipelineData.stateSegments.map((st: any) => (
                                                                 <div 
                                                                     key={st.uf} 
-                                                                    className="flex items-center gap-1.5 text-[11px] cursor-default" 
+                                                                    className="flex items-center justify-center gap-1 text-center overflow-hidden px-0.5" 
+                                                                    style={{ width: `${st.share}%` }}
                                                                     title={`${st.name}: ${st.orders} ped. · ${formatCurrency(st.revenue)} (${st.share.toFixed(1)}%)`}
                                                                 >
-                                                                    <span 
-                                                                        className="w-2 h-2 rounded-full shrink-0" 
-                                                                        style={{ backgroundColor: st.color }} 
-                                                                    />
-                                                                    <span className="font-semibold text-foreground">{st.uf}</span>
-                                                                    <span className="text-muted-foreground font-mono text-[10px]">{st.share.toFixed(0)}%</span>
+                                                                    <span className="font-bold text-[11px] text-foreground font-mono truncate">{st.uf}</span>
+                                                                    {st.share >= 8 && (
+                                                                        <span className="text-[10px] text-muted-foreground font-mono shrink-0">{st.share.toFixed(0)}%</span>
+                                                                    )}
                                                                 </div>
                                                             ))}
                                                         </div>

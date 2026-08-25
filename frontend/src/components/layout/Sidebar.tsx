@@ -421,27 +421,7 @@ export function Sidebar() {
         ))}
       </div>
 
-      {/* Footer */}
-      <div className="p-3 flex flex-col gap-1 border-t border-border/40 mt-auto bg-transparent">
-        {/* User */}
-        <button
-          onClick={logout}
-          className={cn(
-            "flex items-center gap-2 rounded-md hover:bg-muted text-left transition-colors w-full h-8 cursor-pointer",
-            effectiveCollapsed ? "p-2 justify-center" : "px-3"
-          )}
-        >
-          <Avatar className={cn("shrink-0", effectiveCollapsed ? "w-7 h-7" : "w-5 h-5")}>
-            <AvatarImage src={currentUser?.avatar} />
-            <AvatarFallback className="text-[10px]">{currentUser?.name?.charAt(0) || 'U'}</AvatarFallback>
-          </Avatar>
-          {!effectiveCollapsed && (
-            <span className="text-[13px] font-medium truncate text-foreground flex-1">
-              {currentUser?.nickname || currentUser?.name?.split(' ')[0] || 'Usuário'}
-            </span>
-          )}
-        </button>
-      </div>
+
     </aside>
   );
 }
