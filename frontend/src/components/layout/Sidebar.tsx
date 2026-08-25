@@ -60,7 +60,6 @@ import { useCommandPalette } from "@/providers/CommandPaletteProvider";
 import { CommandPalette } from "@/components/CommandPalette";
 import { useRBAC } from "@/hooks/useRBAC";
 import { PERMISSIONS } from "@/config/permissions";
-import { useSandbox } from "@/providers/SandboxProvider";
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider";
 
 // ---------------------------------------------------------------------------
@@ -267,7 +266,6 @@ export function Sidebar() {
   const { isCollapsed, toggleSidebar } = useSidebar();
   const { currentUser, logout, companies, activeCompany, handleCompanySwitch } = useUserContext();
   const { hasPermission } = useRBAC();
-  const { isSandbox, toggleSandbox } = useSandbox();
   const { config } = useThemeCustomizer();
 
   const effectiveCollapsed =
@@ -425,53 +423,11 @@ export function Sidebar() {
 
       {/* Footer */}
       <div className="p-3 flex flex-col gap-1 border-t border-border/40 mt-auto bg-transparent">
-        {/* Sandbox Toggle */}
-        <button
-          onClick={toggleSandbox}
-          className={cn(
-            "flex items-center gap-2 rounded-md hover:bg-muted text-left transition-colors duration-200 group h-8",
-            effectiveCollapsed ? "p-2 justify-center" : "px-3"
-          )}
-          title="Modo Teste (Sandbox)"
-        >
-          <div className="relative inline-flex">
-            <FlaskConical
-              className={cn("w-4 h-4 transition-colors duration-200", isSandbox ? "text-green-600" : "text-muted-foreground group-hover:text-foreground")}
-            />
-            {isSandbox && (
-              <div className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-green-500 border-2 border-background" />
-            )}
-          </div>
-          {!effectiveCollapsed && (
-            <div className="flex items-center gap-2 flex-1 min-w-0">
-              <span className={cn(
-                "text-[13px] font-medium whitespace-nowrap transition-colors duration-200",
-                isSandbox ? "text-green-600" : "text-muted-foreground group-hover:text-foreground"
-              )}>
-                Modo Teste
-              </span>
-              <div
-                className={cn(
-                  "w-7 h-3.5 rounded-full relative transition-colors duration-200 shrink-0 ml-auto flex items-center",
-                  isSandbox ? "bg-green-500" : "bg-muted-foreground/30"
-                )}
-              >
-                <div
-                  className={cn(
-                    "w-2.5 h-2.5 rounded-full bg-white absolute transition-all duration-200 shadow-sm",
-                    isSandbox ? "left-[16px]" : "left-[2px]"
-                  )}
-                />
-              </div>
-            </div>
-          )}
-        </button>
-
         {/* User */}
         <button
           onClick={logout}
           className={cn(
-            "flex items-center gap-2 rounded-md hover:bg-muted text-left transition-colors w-full h-8",
+            "flex items-center gap-2 rounded-md hover:bg-muted text-left transition-colors w-full h-8 cursor-pointer",
             effectiveCollapsed ? "p-2 justify-center" : "px-3"
           )}
         >

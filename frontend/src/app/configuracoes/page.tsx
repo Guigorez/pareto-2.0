@@ -82,7 +82,7 @@ export default function SettingsPage() {
                       key={item.id}
                       href={`/configuracoes?tab=${item.id}`}
                       className={cn(
-                        "block px-3 py-2 rounded-[8px] text-[13px] font-medium transition-all duration-200",
+                        "block px-3 py-2 rounded-md text-[13px] font-medium transition-all duration-200",
                     isActive 
                       ? "bg-white dark:bg-white/[0.04] text-slate-900 dark:text-[#ededed] shadow-sm border border-[#ececf1] dark:border-white/[0.08]" 
                       : "text-slate-600 dark:text-white/60 hover:bg-slate-100/60 dark:hover:bg-[#0a0a0a] hover:text-slate-900 dark:hover:text-[#ededed] border border-transparent"

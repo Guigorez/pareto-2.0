@@ -217,48 +217,48 @@ export default function InventoryPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 
                 {/* 1. Catálogo Ativo */}
-                <div className="bg-white dark:bg-[#121214] border border-slate-200/90 dark:border-white/10 rounded-[18px] overflow-hidden shadow-xs">
-                    <div className="px-5 pt-4 pb-3.5 bg-slate-50/90 dark:bg-white/[0.04] border-b border-slate-200/70 dark:border-white/10">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Catálogo Ativo</h3>
+                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-5 pt-4 pb-3.5 bg-muted/20 border-b border-border">
+                        <h3 className="text-sm font-semibold text-card-foreground">Catálogo Ativo</h3>
                     </div>
-                    <div className="px-5 py-4 flex items-center bg-white dark:bg-[#121214]">
-                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-slate-950 dark:text-white leading-none">
+                    <div className="px-5 py-4 flex items-center bg-card">
+                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-card-foreground leading-none">
                             {fmt(totalSkus)}
                         </span>
                     </div>
                 </div>
 
                 {/* 2. Volume Físico */}
-                <div className="bg-white dark:bg-[#121214] border border-slate-200/90 dark:border-white/10 rounded-[18px] overflow-hidden shadow-xs">
-                    <div className="px-5 pt-4 pb-3.5 bg-slate-50/90 dark:bg-white/[0.04] border-b border-slate-200/70 dark:border-white/10">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Volume Físico</h3>
+                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-5 pt-4 pb-3.5 bg-muted/20 border-b border-border">
+                        <h3 className="text-sm font-semibold text-card-foreground">Volume Físico</h3>
                     </div>
-                    <div className="px-5 py-4 flex items-center bg-white dark:bg-[#121214]">
-                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-slate-950 dark:text-white leading-none">
+                    <div className="px-5 py-4 flex items-center bg-card">
+                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-card-foreground leading-none">
                             {fmt(totalStockUnits)}
                         </span>
                     </div>
                 </div>
 
                 {/* 3. CMV */}
-                <div className="bg-white dark:bg-[#121214] border border-slate-200/90 dark:border-white/10 rounded-[18px] overflow-hidden shadow-xs">
-                    <div className="px-5 pt-4 pb-3.5 bg-slate-50/90 dark:bg-white/[0.04] border-b border-slate-200/70 dark:border-white/10">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">CMV</h3>
+                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-5 pt-4 pb-3.5 bg-muted/20 border-b border-border">
+                        <h3 className="text-sm font-semibold text-card-foreground">CMV</h3>
                     </div>
-                    <div className="px-5 py-4 flex items-center bg-white dark:bg-[#121214]">
-                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-slate-950 dark:text-white leading-none">
+                    <div className="px-5 py-4 flex items-center bg-card">
+                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-card-foreground leading-none">
                             {fmtMoney(totalStockValue)}
                         </span>
                     </div>
                 </div>
 
                 {/* 4. Vendas (30 dias) */}
-                <div className="bg-white dark:bg-[#121214] border border-slate-200/90 dark:border-white/10 rounded-[18px] overflow-hidden shadow-xs">
-                    <div className="px-5 pt-4 pb-3.5 bg-slate-50/90 dark:bg-white/[0.04] border-b border-slate-200/70 dark:border-white/10">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Vendas (30 dias)</h3>
+                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-5 pt-4 pb-3.5 bg-muted/20 border-b border-border">
+                        <h3 className="text-sm font-semibold text-card-foreground">Vendas (30 dias)</h3>
                     </div>
-                    <div className="px-5 py-4 flex items-center bg-white dark:bg-[#121214]">
-                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-slate-950 dark:text-white leading-none">
+                    <div className="px-5 py-4 flex items-center bg-card">
+                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-card-foreground leading-none">
                             {totalSalesRevenue > 0 ? fmtMoney(totalSalesRevenue) : `${fmt(totalSales30d)} un`}
                         </span>
                     </div>
@@ -267,15 +267,15 @@ export default function InventoryPage() {
             </div>
 
             {/* Table Container (Separated & Styled per Reference) */}
-            <div className="bg-white dark:bg-[#121214] border border-slate-200/90 dark:border-white/10 rounded-[18px] overflow-hidden shadow-xs">
+            <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                 
                 {/* Top Toolbar */}
-                <div className="px-5 py-4 border-b border-slate-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-3.5">
+                <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5">
                     
                     {/* Left Actions & Search */}
                     <div className="flex flex-wrap items-center gap-3">
                         <div className="relative w-64 sm:w-80">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                             <input
                                 type="text"
                                 placeholder="Buscar por nome ou SKU..."
@@ -284,7 +284,7 @@ export default function InventoryPage() {
                                     setSearchTerm(e.target.value)
                                     setCurrentPage(1)
                                 }}
-                                className="w-full bg-slate-50/80 dark:bg-slate-900/80 border border-slate-200/90 dark:border-white/10 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-slate-300 dark:focus:border-white/20 transition-colors font-mono"
+                                className="w-full bg-muted/40 border border-border rounded-md pl-9 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-ring transition-colors font-mono"
                             />
                         </div>
 
@@ -292,10 +292,10 @@ export default function InventoryPage() {
                         <label className="flex items-center gap-2 cursor-pointer group ml-1">
                             <div className="relative">
                                 <input type="checkbox" className="sr-only" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
-                                <div className={`block w-8 h-4.5 rounded-full transition-colors ${showHidden ? 'bg-black dark:bg-white' : 'bg-slate-200 dark:bg-white/20'}`}></div>
-                                <div className={`absolute left-0.5 top-0.5 bg-white dark:bg-black w-3.5 h-3.5 rounded-full transition-transform ${showHidden ? 'translate-x-3.5' : 'translate-x-0'}`}></div>
+                                <div className={`block w-8 h-4.5 rounded-full transition-colors ${showHidden ? 'bg-primary' : 'bg-muted'}`}></div>
+                                <div className={`absolute left-0.5 top-0.5 bg-background w-3.5 h-3.5 rounded-full transition-transform ${showHidden ? 'translate-x-3.5' : 'translate-x-0'}`}></div>
                             </div>
-                            <span className="text-xs text-slate-600 dark:text-white/60 group-hover:text-slate-900 dark:group-hover:text-white transition-colors flex items-center gap-1">
+                            <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-1">
                                 {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                                 Ocultos
                             </span>
@@ -306,9 +306,9 @@ export default function InventoryPage() {
                     <div className="flex items-center gap-2.5">
                         <button 
                             onClick={() => setIsDrawerOpen(true)}
-                            className="border border-slate-200/90 dark:border-white/15 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 shadow-2xs transition-colors"
+                            className="border border-border px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 text-foreground hover:bg-muted/50 shadow-2xs transition-colors cursor-pointer"
                         >
-                            <FolderTree className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                            <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
                             Gerenciar Grupos
                         </button>
 
@@ -317,13 +317,13 @@ export default function InventoryPage() {
                             <button 
                                 onClick={() => setIsColumnsDropdownOpen(!isColumnsDropdownOpen)}
                                 className={cn(
-                                    "border px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs",
+                                    "border px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
                                     isColumnsDropdownOpen 
-                                        ? "border-slate-400 dark:border-white/40 bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white" 
-                                        : "border-slate-200/90 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5"
+                                        ? "border-primary/40 bg-muted text-foreground" 
+                                        : "border-border text-foreground hover:bg-muted/50"
                                 )}
                             >
-                                <Columns3 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                                <Columns3 className="w-3.5 h-3.5 text-muted-foreground" />
                                 Colunas
                             </button>
 
@@ -333,7 +333,7 @@ export default function InventoryPage() {
                                         className="fixed inset-0 z-20" 
                                         onClick={() => setIsColumnsDropdownOpen(false)} 
                                     />
-                                    <div className="absolute right-0 mt-1.5 w-44 bg-white dark:bg-[#18181b] border border-slate-200/90 dark:border-white/10 rounded-2xl shadow-xl p-1.5 z-30 animate-in fade-in zoom-in-95 duration-150">
+                                    <div className="absolute right-0 mt-1.5 w-44 bg-popover border border-border rounded-lg shadow-xl p-1.5 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
                                         {[
                                             { key: 'product', label: 'Produto / SKU' },
                                             { key: 'group', label: 'Grupo' },
@@ -345,11 +345,11 @@ export default function InventoryPage() {
                                             <button
                                                 key={col.key}
                                                 onClick={() => toggleColumn(col.key)}
-                                                className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 rounded-xl transition-colors select-none"
+                                                className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
                                             >
                                                 <span>{col.label}</span>
                                                 {visibleColumns[col.key] && (
-                                                    <Check className="w-3.5 h-3.5 text-slate-900 dark:text-white stroke-[2.5]" />
+                                                    <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
                                                 )}
                                             </button>
                                         ))}
@@ -587,10 +587,10 @@ export default function InventoryPage() {
                                 type="button"
                                 onClick={() => setIsPageSizeDropdownOpen(!isPageSizeDropdownOpen)}
                                 className={cn(
-                                    "border px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs",
+                                    "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
                                     isPageSizeDropdownOpen 
-                                        ? "border-slate-400 dark:border-white/40 bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white" 
-                                        : "border-slate-200/90 dark:border-white/15 bg-white dark:bg-[#18181b] text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5"
+                                        ? "border-primary/40 bg-muted text-foreground" 
+                                        : "border-border bg-card text-foreground hover:bg-muted/50"
                                 )}
                             >
                                 <span>{pageSize}</span>
@@ -602,7 +602,7 @@ export default function InventoryPage() {
                                         className="fixed inset-0 z-20" 
                                         onClick={() => setIsPageSizeDropdownOpen(false)} 
                                     />
-                                    <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-white dark:bg-[#18181b] border border-slate-200/90 dark:border-white/10 rounded-2xl shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150">
+                                    <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-popover border border-border rounded-lg shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
                                         {[5, 10, 25, 50].map((size) => (
                                             <button
                                                 key={size}
@@ -612,11 +612,11 @@ export default function InventoryPage() {
                                                     setCurrentPage(1)
                                                     setIsPageSizeDropdownOpen(false)
                                                 }}
-                                                className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 rounded-xl transition-colors select-none"
+                                                className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
                                             >
                                                 <span>{size}</span>
                                                 {pageSize === size && (
-                                                    <Check className="w-3.5 h-3.5 text-slate-900 dark:text-white stroke-[2.5]" />
+                                                    <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
                                                 )}
                                             </button>
                                         ))}

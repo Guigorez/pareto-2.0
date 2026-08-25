@@ -39,13 +39,13 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-xl: calc(var(--radius) * 1.33);
+  --radius-2xl: calc(var(--radius) * 1.66);
+  --radius-3xl: calc(var(--radius) * 2);
+  --radius-4xl: calc(var(--radius) * 2.5);
 }
 
 @layer base {
@@ -55,8 +55,12 @@
   html.dark, html.dark * {
     color-scheme: dark !important;
   }
-  html.sepia, html.sepia * {
+  html.sepia {
     color-scheme: light !important;
+    filter: none !important;
+  }
+  html.sepia * {
+    filter: none !important;
   }
   :root, .light {
     /* App-specific tokens (Tailwind/shadcn) — these do NOT conflict with Astryx */
@@ -295,7 +299,7 @@
   .font-montserrat, body.font-montserrat, body.font-montserrat * { font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; }
   .font-ptsans, body.font-ptsans, body.font-ptsans * { font-family: 'PT Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; }
   .font-overpassmono, body.font-overpassmono, body.font-overpassmono * { font-family: 'Overpass Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
-  .font-sepia, body.font-sepia, body.font-sepia * { font-family: Georgia, 'Times New Roman', serif !important; }
+  .font-sepia, body.font-sepia, body.font-sepia *:not(.font-mono):not([class*="font-mono"]):not(code):not(pre) { font-family: Georgia, 'Times New Roman', serif !important; }
 
   /* Display Font Utilities */
   .font-display-default,

@@ -35,8 +35,8 @@ export function PurchasesExplorer({
     const [editingOperation, setEditingOperation] = useState<ImportOperation | null>(null)
     const [deletedIds, setDeletedIds] = useState<Set<number>>(new Set())
 
-    const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v)
-    const fmtUsd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(v)
+    const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)
+    const fmtUsd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)
     const fmtCompact = (v: number) => {
         if (v >= 1000000) return `R$ ${(v / 1000000).toFixed(1)}M`
         if (v >= 1000) return `R$ ${(v / 1000).toFixed(0)}K`

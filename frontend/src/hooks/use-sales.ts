@@ -3,7 +3,7 @@ import api from "@/services/api"
 import { DashboardResponse, Sale, ProductPerformance, BuyerProfileMetrics, ProductTrendItem, ElasticityResponse, ProductChannelStats, StateDifalItem } from "@/types/dashboard"
 import { format } from "date-fns"
 import { useSandbox } from "@/providers/SandboxProvider"
-import { SANDBOX_DASHBOARD } from "@/data/sandbox-data"
+import { getSandboxDashboard, getSandboxSync } from "@/data/sandbox-data"
 
 interface UseSalesParams {
     startDate?: Date
@@ -19,20 +19,15 @@ export interface SyncStatus {
 }
 
 export function useSyncStatus() {
-    const { isSandbox } = useSandbox()
+    const { scenario } = useSandbox()
 
     return useQuery<SyncStatus>({
-        queryKey: ['sales-sync-status', isSandbox],
+        queryKey: ['sales-sync-status', scenario],
         staleTime: 1000 * 60 * 2, // 2 minutes
         refetchInterval: 1000 * 60 * 2, // Auto refresh every 2 min
         queryFn: async () => {
-            if (isSandbox) {
-                return {
-                    last_sync: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
-                    next_sync: new Date(Date.now() + 1000 * 60 * 48).toISOString(),
-                    total_cached_sales: 5420,
-                    status: "healthy"
-                }
+            if (scenario !== 'off') {
+                return getSandboxSync(scenario)
             }
 
             try {
@@ -51,15 +46,22 @@ export function useSyncStatus() {
 }
 
 export function useSalesDashboard(params?: UseSalesParams) {
-    const { isSandbox } = useSandbox()
+    const { scenario } = useSandbox()
 
     return useQuery<DashboardResponse>({
-        queryKey: ['sales-dashboard', isSandbox ? 'sandbox' : params],
+        queryKey: ['sales-dashboard', scenario !== 'off' ? `sandbox-${scenario}` : params],
         enabled: params?.enabled ?? true,
-        placeholderData: keepPreviousData,
-        staleTime: isSandbox ? Infinity : undefined,
+        placeholderData: scenario === 'skeleton' ? undefined : keepPreviousData,
+        staleTime: scenario !== 'off' ? Infinity : undefined,
         queryFn: async () => {
-            if (isSandbox) return SANDBOX_DASHBOARD
+            if (scenario === 'skeleton') {
+                // Modo esqueleto: Promise que nunca resolve mantém o status de loading puro
+                return new Promise<DashboardResponse>(() => {})
+            }
+
+            if (scenario !== 'off') {
+                return getSandboxDashboard(scenario)
+            }
 
             const queryParams = new URLSearchParams()
             if (params?.startDate) queryParams.append('start_date', format(params.startDate, 'yyyy-MM-dd'))

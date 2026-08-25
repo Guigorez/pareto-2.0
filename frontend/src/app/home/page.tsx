@@ -11,6 +11,7 @@ import { fetchHomeHub, HomeHubData } from "@/api/home"
 import { Loader2, Activity, AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react"
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts"
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
+import { formatCurrency } from "@/lib/utils"
 
 export default function Home() {
     const { currentUser } = useUserContext()
@@ -151,12 +152,12 @@ export default function Home() {
 
                         {/* Expanding Lens: Sales */}
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'sales' ? 'max-h-[500px] opacity-100 mt-8 mb-12' : 'max-h-0 opacity-0 m-0'}`}>
-                            <div className="p-6 bg-slate-50 border border-slate-200 shadow-vercel rounded-2xl text-left">
+                            <div className="p-6 bg-card border border-border shadow-2xs rounded-xl text-left">
                                 <div className="flex justify-between items-end mb-6">
                                     <div>
                                         <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest">Faturamento MTD</p>
                                         <p className="text-3xl font-medium font-mono mt-1 tabular-nums" style={{ color: primaryChartColor }}>
-                                            {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(salesData?.kpis?.total_revenue || 0)}
+                                            {formatCurrency(salesData?.kpis?.total_revenue || 0)}
                                         </p>
                                     </div>
                                     <div className="text-right">
@@ -177,7 +178,7 @@ export default function Home() {
                                             <XAxis dataKey="date" hide axisLine={false} tickLine={false} />
                                             <YAxis hide domain={['dataMin - 1000', 'dataMax + 1000']} axisLine={false} tickLine={false} />
                                             <Tooltip 
-                                                contentStyle={{ backgroundColor: '#fff', color: '#000', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
+                                                contentStyle={{ backgroundColor: 'var(--card)', color: 'var(--card-foreground)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
                                                 itemStyle={{ color: primaryChartColor, fontFamily: 'monospace' }}
                                                 labelStyle={{ display: 'none' }}
                                             />
@@ -213,12 +214,12 @@ export default function Home() {
 
                         {/* Expanding Lens: Alerts */}
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'alerts' ? 'max-h-[500px] opacity-100 mt-8 mb-12' : 'max-h-0 opacity-0 m-0'}`}>
-                            <div className={`p-6 border shadow-vercel rounded-2xl text-left ${stockAlerts.length > 0 ? 'bg-rose-50/50 border-rose-100' : 'bg-slate-50 border-slate-200'}`}>
+                            <div className={`p-6 border shadow-2xs rounded-xl text-left ${stockAlerts.length > 0 ? 'bg-rose-50/50 border-rose-200 dark:bg-rose-950/20 dark:border-rose-900/40' : 'bg-card border-border'}`}>
                                 <div className="space-y-3">
                                     {stockAlerts.slice(0, 3).map((item: any, i: number) => (
                                         <div key={i} className="flex justify-between items-center text-sm group">
                                             <span className="font-medium text-foreground">{item.name || item.product_name}</span>
-                                            <button className="text-rose-600 border border-rose-200 px-3 py-1 rounded-md hover:bg-rose-50 transition-colors text-xs font-mono uppercase">Repor</button>
+                                            <button className="text-rose-600 border border-rose-200 dark:border-rose-800 px-3 py-1 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors text-xs font-mono uppercase">Repor</button>
                                         </div>
                                     ))}
                                     {stockAlerts.length === 0 && (
@@ -252,7 +253,7 @@ export default function Home() {
 
                         {/* Expanding Lens: Tasks */}
                         <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'tasks' ? 'max-h-[500px] opacity-100 mt-8' : 'max-h-0 opacity-0 m-0'}`}>
-                            <div className="p-6 bg-slate-50 border border-slate-200 shadow-vercel rounded-2xl text-left">
+                            <div className="p-6 bg-card border border-border shadow-2xs rounded-xl text-left">
                                 <div className="space-y-3">
                                     {urgentTasks.map((task, i) => (
                                         <div key={i} className="flex items-center gap-4 group cursor-pointer p-3 -mx-3 rounded-lg hover:bg-background transition-colors border border-transparent hover:border-slate-200">

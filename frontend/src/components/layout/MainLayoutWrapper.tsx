@@ -20,7 +20,7 @@ export default function MainLayoutWrapper({
   const { isLoading } = useUserContext();
   const pathname = usePathname();
   const { isCollapsed: manualCollapsed } = useSidebar();
-  const { isSandbox, toggleSandbox } = useSandbox();
+  const { isSandbox, scenario, setScenario, toggleSandbox, currentScenarioMeta } = useSandbox();
   const { config } = useThemeCustomizer();
   const [mounted, setMounted] = useState(false);
 
@@ -108,19 +108,25 @@ export default function MainLayoutWrapper({
 
         {/* Sandbox Mode Banner */}
         {isSandbox && (
-          <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-2.5">
+          <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-2 text-foreground">
             <div className="flex items-center gap-2.5 min-w-0">
-              <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span className="text-sm font-medium text-amber-800 dark:text-amber-300 truncate">
-                🧪 Modo Teste — Dados de demonstração
+              <div
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: currentScenarioMeta.dotColor || '#f59e0b' }}
+              />
+              <span className="text-xs font-semibold text-amber-900 dark:text-amber-300">
+                Modo Teste: {currentScenarioMeta.label}
+              </span>
+              <span className="text-[11px] text-amber-700/80 dark:text-amber-400/80 hidden sm:inline truncate">
+                — {currentScenarioMeta.description}
               </span>
             </div>
             <button
-              onClick={toggleSandbox}
-              className="flex items-center gap-1.5 shrink-0 rounded-md border border-amber-300 dark:border-amber-700 bg-white dark:bg-amber-900/40 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300 transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/60"
+              onClick={() => setScenario('off')}
+              className="flex items-center gap-1.5 shrink-0 rounded-md border border-amber-300 dark:border-amber-700 bg-card hover:bg-amber-100 dark:hover:bg-amber-900/50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300 transition-colors cursor-pointer"
             >
               <X className="h-3 w-3" />
-              Desativar
+              <span>Desativar</span>
             </button>
           </div>
         )}

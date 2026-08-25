@@ -19,7 +19,7 @@ export function MeetingChartCard({
   return (
     <div
       className={cn(
-        "flex flex-col overflow-hidden rounded-[16px] bg-white ring-1 ring-slate-200 shadow-sm dark:bg-[#0a0a0a] dark:ring-white/5",
+        "flex flex-col overflow-hidden rounded-xl bg-card border border-border shadow-2xs",
         className
       )}
     >

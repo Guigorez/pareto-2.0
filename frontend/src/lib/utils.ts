@@ -57,19 +57,14 @@ export const formatCurrency = (value: number) =>
   new Intl.NumberFormat('pt-BR', { 
     style: 'currency', 
     currency: 'BRL', 
-    maximumFractionDigits: 0 
-  }).format(value)
-
-export const formatCurrencyWithCents = (value: number) =>
-  new Intl.NumberFormat('pt-BR', { 
-    style: 'currency', 
-    currency: 'BRL', 
     minimumFractionDigits: 2,
     maximumFractionDigits: 2 
-  }).format(value)
+  }).format(value ?? 0)
+
+export const formatCurrencyWithCents = formatCurrency
 
 export const formatNumber = (value: number) =>
-  new Intl.NumberFormat('pt-BR').format(value)
+  new Intl.NumberFormat('pt-BR').format(value ?? 0)
 
 export const formatPercent = (value: number) =>
   new Intl.NumberFormat('pt-BR', {

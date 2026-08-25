@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -16,7 +17,6 @@ import { useSidebar } from "@/providers/SidebarProvider";
 import { useCommandPalette } from "@/providers/CommandPaletteProvider";
 import { useTranslation } from "@/hooks/use-translation";
 import { PERMISSIONS } from "@/config/permissions";
-import { useSandbox } from "@/providers/SandboxProvider";
 import {
   Sheet,
   SheetContent,
@@ -195,7 +195,6 @@ export function MobileSidebar() {
   const { open: openCommandPalette } = useCommandPalette();
   const { currentUser, logout, companies, activeCompany, activeCompanySlug, handleCompanySwitch } = useUserContext();
   const { theme, setTheme } = useTheme();
-  const { isSandbox, toggleSandbox } = useSandbox();
 
   // Filter items based on RBAC permissions
   const permittedGroups = navGroups.map(group => {
@@ -365,26 +364,8 @@ export function MobileSidebar() {
           </nav>
         </div>
 
-        {/* Sandbox Toggle & User Footer */}
-        <div className="mt-auto border-t border-slate-100 p-4 space-y-3">
-          {/* Sandbox Toggle */}
-          <div
-            className="flex items-center justify-between rounded-lg px-2 py-2 transition-colors hover:bg-slate-50 cursor-pointer"
-            onClick={toggleSandbox}
-          >
-            <div className="flex items-center gap-3">
-              <FlaskConical className={cn("h-4 w-4 transition-colors", isSandbox ? "text-green-600" : "text-slate-400")} />
-              <span className={cn("text-sm font-medium transition-colors", isSandbox ? "text-green-600" : "text-slate-500")}>
-                Modo Teste (Sandbox)
-              </span>
-            </div>
-            <Switch
-              className="scale-75 origin-right"
-              checked={isSandbox}
-              onCheckedChange={toggleSandbox}
-              onClick={(e) => e.stopPropagation()}
-            />
-          </div>
+        {/* User Footer */}
+        <div className="mt-auto border-t border-slate-100 dark:border-border/40 p-4 space-y-3">
           <Popover>
             <PopoverTrigger asChild>
               <button

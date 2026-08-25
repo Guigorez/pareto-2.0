@@ -89,7 +89,7 @@ export function KPICards({ data, series, comparison, comparisonLabel, adsMetrics
     const mc = getMarginColors(marginIndex)
 
     return (
-        <div className="bg-white dark:bg-[#0a0a0a] rounded-[16px] shadow-sm ring-1 ring-slate-200 dark:ring-white/5 py-8 md:py-10 px-6 md:px-12 overflow-hidden relative w-full">
+        <div className="bg-card rounded-xl shadow-2xs border border-border py-8 md:py-10 px-6 md:px-12 overflow-hidden relative w-full">
             {/* Subtle Top Accent Line */}
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-slate-300 dark:via-slate-700 to-transparent opacity-50" />
             

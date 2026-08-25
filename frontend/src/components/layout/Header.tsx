@@ -21,6 +21,7 @@ import {
   Check
 } from "lucide-react"
 import { NotificationMenu } from "./NotificationMenu"
+import { SandboxMenu } from "./SandboxMenu"
 import { ThemeCustomizer } from "./ThemeCustomizer"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -97,8 +98,11 @@ export function Header() {
         </button>
       </div>
 
-      {/* Right side: Actions + Notifications + Theme Customizer + User */}
+      {/* Right side: Actions + Sandbox Mode + Notifications + Theme Customizer + User */}
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Sandbox Test Mode Trigger */}
+        <SandboxMenu />
+
         {/* Notifications */}
         <NotificationMenu />
 

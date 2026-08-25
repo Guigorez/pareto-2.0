@@ -686,6 +686,7 @@ class AnalyticsService:
                     "_ads_total": ads_total,
                     "_cost": cost,
                     "_deductions": deductions,
+                    "_tax_credit": tax_credit_total,
                 }
             )
 
@@ -697,7 +698,7 @@ class AnalyticsService:
             channel_totals[ch_name_clean]["ads_total"] += spent
 
         total_revenue_overall = sum(r["total_revenue"] for r in results)
-        total_cost_overall = sum(r["_cost"] + r["_deductions"] for r in results) + sum(ads_lookup.values())
+        total_cost_overall = sum(r["_cost"] + r["_deductions"] - r["_tax_credit"] for r in results) + sum(ads_lookup.values())
 
         AnalyticsService._set_cached(cache_key, (results[:top_n], float(total_revenue_overall), float(total_cost_overall), dict(channel_totals)))
         return [ProductPerformance(**p) for p in results[:top_n]], float(total_revenue_overall), float(total_cost_overall), dict(channel_totals)

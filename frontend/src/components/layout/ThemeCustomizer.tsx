@@ -68,10 +68,10 @@ function SegmentedControl<T extends string>({
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              "flex items-center justify-center h-8 px-2 text-xs rounded-lg transition-colors cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0",
+              "flex items-center justify-center h-8 px-2 text-xs rounded-md transition-colors cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0",
               isSelected
-                ? "bg-white dark:bg-zinc-900 text-foreground border border-neutral-300 dark:border-neutral-700 font-semibold"
-                : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-neutral-100/60 dark:hover:bg-neutral-800/40 border border-transparent font-medium"
+                ? "bg-card text-foreground border border-border shadow-xs font-semibold"
+                : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-transparent font-medium"
             )}
           >
             {opt.label}
@@ -147,7 +147,7 @@ export function ThemeCustomizer() {
             value={config.themeColor}
             onValueChange={(val) => setThemeColor(val as ThemeColor)}
           >
-            <SelectTrigger className="w-full justify-between h-9 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-2xs rounded-lg px-3">
+            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border shadow-2xs rounded-md px-3">
               <div className="flex items-center gap-2">
                 <span
                   className="w-3 h-3 rounded-full shrink-0 shadow-xs"
@@ -157,7 +157,7 @@ export function ThemeCustomizer() {
               </div>
               <ChevronDown className="w-3.5 h-3.5 opacity-50 shrink-0" />
             </SelectTrigger>
-            <SelectContent position="item-aligned">
+            <SelectContent position="popper">
               {THEME_COLOR_OPTIONS.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
                   <div className="flex items-center gap-2">
@@ -182,7 +182,7 @@ export function ThemeCustomizer() {
             value={config.chartColors}
             onValueChange={(val) => setChartColors(val as ChartColorPalette)}
           >
-            <SelectTrigger className="w-full justify-between h-9 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-2xs rounded-lg px-3">
+            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border shadow-2xs rounded-md px-3">
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1">
                   {selectedChartPalette.colors.map((c, i) => (
@@ -199,7 +199,7 @@ export function ThemeCustomizer() {
               </div>
               <ChevronDown className="w-3.5 h-3.5 opacity-50 shrink-0" />
             </SelectTrigger>
-            <SelectContent position="item-aligned">
+            <SelectContent position="popper">
               {CHART_PALETTES.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   <div className="flex items-center gap-2">
@@ -229,13 +229,13 @@ export function ThemeCustomizer() {
             value={config.font}
             onValueChange={(val) => setFont(val as FontFamily)}
           >
-            <SelectTrigger className="w-full justify-between h-9 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-2xs rounded-lg px-3">
+            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border shadow-2xs rounded-md px-3">
               <span className={cn("text-xs font-medium", FONT_OPTIONS.find(f => f.id === config.font)?.fontClass)}>
                 {FONT_OPTIONS.find(f => f.id === config.font)?.name || "Padrão"}
               </span>
               <ChevronDown className="w-3.5 h-3.5 opacity-50 shrink-0" />
             </SelectTrigger>
-            <SelectContent position="item-aligned">
+            <SelectContent position="popper">
               {FONT_OPTIONS.map((f) => (
                 <SelectItem key={f.id} value={f.id}>
                   <span className={cn("text-xs", f.fontClass)}>
@@ -256,13 +256,13 @@ export function ThemeCustomizer() {
             value={config.displayFont}
             onValueChange={(val) => setDisplayFont(val as DisplayFont)}
           >
-            <SelectTrigger className="w-full justify-between h-9 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-2xs rounded-lg px-3">
+            <SelectTrigger className="w-full justify-between h-9 bg-card hover:bg-muted/40 border border-border shadow-2xs rounded-md px-3">
               <span className={cn("text-xs font-medium", DISPLAY_FONT_OPTIONS.find(f => f.id === config.displayFont)?.fontClass)}>
                 {DISPLAY_FONT_OPTIONS.find(f => f.id === config.displayFont)?.name || "Padrão"}
               </span>
               <ChevronDown className="w-3.5 h-3.5 opacity-50 shrink-0" />
             </SelectTrigger>
-            <SelectContent position="item-aligned">
+            <SelectContent position="popper">
               {DISPLAY_FONT_OPTIONS.map((df) => (
                 <SelectItem key={df.id} value={df.id}>
                   <span className={cn("text-xs", df.fontClass)}>
@@ -409,7 +409,7 @@ export function ThemeCustomizer() {
           <button
             type="button"
             onClick={randomize}
-            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-foreground transition-all cursor-pointer shadow-2xs active:scale-[0.98] outline-none"
+            className="flex-1 inline-flex items-center justify-center gap-2 h-9 px-3 text-xs font-semibold rounded-md border border-border bg-card hover:bg-muted/40 text-foreground transition-all cursor-pointer shadow-2xs active:scale-[0.98] outline-none"
           >
             <Shuffle className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Aleatório</span>

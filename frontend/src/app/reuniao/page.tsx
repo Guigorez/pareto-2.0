@@ -84,10 +84,10 @@ export default function ReuniaoPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-            <SelectTrigger className="h-10 w-[140px] rounded-[12px] ring-1 ring-slate-200 border-0 shadow-sm text-[11px] font-extrabold uppercase dark:bg-[#0a0a0a] dark:ring-white/5">
+            <SelectTrigger className="h-10 w-[140px] rounded-md border border-border bg-card shadow-2xs text-[11px] font-bold uppercase text-foreground">
               <SelectValue placeholder="Mês" />
             </SelectTrigger>
-            <SelectContent className="rounded-xl">
+            <SelectContent className="rounded-lg">
               {monthOptions.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value} className="text-xs font-semibold">
                   {opt.label}
@@ -97,10 +97,10 @@ export default function ReuniaoPage() {
           </Select>
 
           <Select value={genderChannelFilter} onValueChange={setGenderChannelFilter}>
-            <SelectTrigger className="h-10 w-[160px] rounded-[12px] ring-1 ring-slate-200 border-0 shadow-sm text-[11px] font-extrabold uppercase dark:bg-[#0a0a0a] dark:ring-white/5">
+            <SelectTrigger className="h-10 w-[160px] rounded-md border border-border bg-card shadow-2xs text-[11px] font-bold uppercase text-foreground">
               <SelectValue placeholder="Marketplace" />
             </SelectTrigger>
-            <SelectContent className="rounded-xl">
+            <SelectContent className="rounded-lg">
               <SelectItem value="all" className="text-xs font-semibold">Todos</SelectItem>
               {hookData.genderChannelOptions.map((opt: string) => (
                 <SelectItem key={opt} value={opt} className="text-xs font-semibold">{opt}</SelectItem>
@@ -109,10 +109,10 @@ export default function ReuniaoPage() {
           </Select>
 
           <Select value={genderProductFilter} onValueChange={setGenderProductFilter}>
-            <SelectTrigger className="h-10 w-[200px] rounded-[12px] ring-1 ring-slate-200 border-0 shadow-sm text-[11px] font-extrabold uppercase dark:bg-[#0a0a0a] dark:ring-white/5">
+            <SelectTrigger className="h-10 w-[200px] rounded-md border border-border bg-card shadow-2xs text-[11px] font-bold uppercase text-foreground">
               <SelectValue placeholder="Produto" />
             </SelectTrigger>
-            <SelectContent className="rounded-xl max-h-[300px]">
+            <SelectContent className="rounded-lg max-h-[300px]">
               <SelectItem value="all" className="text-xs font-semibold">Todos</SelectItem>
               {hookData.genderProductOptions.map((opt: string) => (
                 <SelectItem key={opt} value={opt} className="text-xs font-semibold">{opt}</SelectItem>
@@ -126,34 +126,34 @@ export default function ReuniaoPage() {
       <Tabs defaultValue="executive" className="w-full">
         {/* Style Pílula/Inativo vs Ativo para a TabsList */}
         <div className="mb-6 overflow-x-auto pb-2">
-          <TabsList className="inline-flex h-11 items-center justify-start rounded-[14px] bg-slate-100 p-1 dark:bg-white/5">
+          <TabsList className="inline-flex h-11 items-center justify-start rounded-lg bg-muted/60 p-1 border border-border">
             <TabsTrigger 
               value="executive" 
-              className="rounded-[10px] px-4 py-2 text-[11px] font-extrabold uppercase text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#0a0a0a] dark:data-[state=active]:text-white transition-all"
+              className="rounded-md px-4 py-2 text-[11px] font-bold uppercase text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-2xs transition-all"
             >
               Visão Executiva
             </TabsTrigger>
             <TabsTrigger 
               value="products" 
-              className="rounded-[10px] px-4 py-2 text-[11px] font-extrabold uppercase text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#0a0a0a] dark:data-[state=active]:text-white transition-all"
+              className="rounded-md px-4 py-2 text-[11px] font-bold uppercase text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-2xs transition-all"
             >
               Produtos & Margem
             </TabsTrigger>
             <TabsTrigger 
               value="marketplaces" 
-              className="rounded-[10px] px-4 py-2 text-[11px] font-extrabold uppercase text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#0a0a0a] dark:data-[state=active]:text-white transition-all"
+              className="rounded-md px-4 py-2 text-[11px] font-bold uppercase text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-2xs transition-all"
             >
               Marketplaces
             </TabsTrigger>
             <TabsTrigger 
               value="freight" 
-              className="rounded-[10px] px-4 py-2 text-[11px] font-extrabold uppercase text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#0a0a0a] dark:data-[state=active]:text-white transition-all"
+              className="rounded-md px-4 py-2 text-[11px] font-bold uppercase text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-2xs transition-all"
             >
               Frete & Geografia
             </TabsTrigger>
             <TabsTrigger 
               value="deepdive" 
-              className="rounded-[10px] px-4 py-2 text-[11px] font-extrabold uppercase text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm dark:data-[state=active]:bg-[#0a0a0a] dark:data-[state=active]:text-white transition-all"
+              className="rounded-md px-4 py-2 text-[11px] font-bold uppercase text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-2xs transition-all"
             >
               Deep Dive
             </TabsTrigger>

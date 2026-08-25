@@ -411,52 +411,52 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 shrink-0">
                         
                         {/* 1. Custo de Importação */}
-                        <div className="bg-[#f7f6f6] dark:bg-[#141416] border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3.5">
-                            <div className="w-8 h-8 rounded-full border border-slate-300/80 dark:border-white/20 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0 bg-white dark:bg-[#1a1a1e]">
+                        <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3.5 shadow-2xs">
+                            <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground shrink-0 bg-muted/40">
                                 <DollarSign className="w-4 h-4" />
                             </div>
                             <div className="flex flex-col min-w-0">
-                                <span className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-tight truncate">Custo de Importação</span>
-                                <span className="text-lg md:text-xl font-bold tracking-tight text-slate-950 dark:text-white leading-tight mt-1 font-mono">
+                                <span className="text-xs text-muted-foreground font-normal leading-tight truncate">Custo de Importação</span>
+                                <span className="text-lg md:text-xl font-bold tracking-tight text-card-foreground leading-tight mt-1 font-mono">
                                     {fmtMoney(costPriceNum)}
                                 </span>
                             </div>
                         </div>
 
                         {/* 2. Estoque */}
-                        <div className="bg-[#f7f6f6] dark:bg-[#141416] border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3.5">
-                            <div className="w-8 h-8 rounded-full border border-slate-300/80 dark:border-white/20 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0 bg-white dark:bg-[#1a1a1e]">
+                        <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3.5 shadow-2xs">
+                            <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground shrink-0 bg-muted/40">
                                 <Package className="w-4 h-4" />
                             </div>
                             <div className="flex flex-col min-w-0">
-                                <span className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-tight truncate">Estoque</span>
-                                <span className="text-lg md:text-xl font-bold tracking-tight text-slate-950 dark:text-white leading-tight mt-1 font-mono">
-                                    {fmt(currentStock)} <span className="text-xs font-normal text-slate-400">un</span>
+                                <span className="text-xs text-muted-foreground font-normal leading-tight truncate">Estoque</span>
+                                <span className="text-lg md:text-xl font-bold tracking-tight text-card-foreground leading-tight mt-1 font-mono">
+                                    {fmt(currentStock)} <span className="text-xs font-normal text-muted-foreground">un</span>
                                 </span>
                             </div>
                         </div>
 
                         {/* 3. CMV */}
-                        <div className="bg-[#f7f6f6] dark:bg-[#141416] border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3.5">
-                            <div className="w-8 h-8 rounded-full border border-slate-300/80 dark:border-white/20 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0 bg-white dark:bg-[#1a1a1e]">
+                        <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3.5 shadow-2xs">
+                            <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground shrink-0 bg-muted/40">
                                 <Layers className="w-4 h-4" />
                             </div>
                             <div className="flex flex-col min-w-0">
-                                <span className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-tight truncate">CMV</span>
-                                <span className="text-lg md:text-xl font-bold tracking-tight text-slate-950 dark:text-white leading-tight mt-1 font-mono">
+                                <span className="text-xs text-muted-foreground font-normal leading-tight truncate">CMV</span>
+                                <span className="text-lg md:text-xl font-bold tracking-tight text-card-foreground leading-tight mt-1 font-mono">
                                     {fmtMoney(costPriceNum)}
                                 </span>
                             </div>
                         </div>
 
                         {/* 4. Crédito de ICMS */}
-                        <div className="bg-[#f7f6f6] dark:bg-[#141416] border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 flex items-center gap-3.5">
-                            <div className="w-8 h-8 rounded-full border border-slate-300/80 dark:border-white/20 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0 bg-white dark:bg-[#1a1a1e]">
+                        <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3.5 shadow-2xs">
+                            <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground shrink-0 bg-muted/40">
                                 <Coins className="w-4 h-4" />
                             </div>
                             <div className="flex flex-col min-w-0">
-                                <span className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-tight truncate">Crédito de ICMS</span>
-                                <span className="text-lg md:text-xl font-bold tracking-tight text-slate-950 dark:text-white leading-tight mt-1 font-mono">
+                                <span className="text-xs text-muted-foreground font-normal leading-tight truncate">Crédito de ICMS</span>
+                                <span className="text-lg md:text-xl font-bold tracking-tight text-card-foreground leading-tight mt-1 font-mono">
                                     {fmtMoney(taxCreditNum)}
                                 </span>
                             </div>
@@ -465,7 +465,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                     </div>
 
                     {/* Product Specs & Options Box - Stretches full height to match Main Photo */}
-                    <div className="bg-white dark:bg-[#121214] border border-slate-200/80 dark:border-white/10 rounded-2xl p-6 shadow-sm flex-1 flex flex-col justify-start">
+                    <div className="bg-card border border-border rounded-lg p-6 shadow-2xs flex-1 flex flex-col justify-start">
                         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start w-full">
                             
                             {/* Inner Left: Description & Key Features (6 cols) */}
@@ -589,19 +589,19 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
             </div>
 
             {/* Kardex (Extrato de Movimentação) Card - Enters after, spanning full width */}
-            <div className="bg-white dark:bg-[#121214] border border-slate-200/80 dark:border-white/10 rounded-2xl overflow-hidden shadow-sm w-full">
+            <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs w-full">
                 
                 {/* Header Row */}
-                <div className="p-5 flex items-center justify-between border-b border-slate-100 dark:border-white/5">
+                <div className="p-5 flex items-center justify-between border-b border-border bg-muted/20">
                     <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                        <h2 className="text-sm font-bold text-slate-950 dark:text-white">
+                        <FileText className="w-4 h-4 text-muted-foreground" />
+                        <h2 className="text-sm font-bold text-card-foreground">
                             Kardex (Extrato de Movimentação)
                         </h2>
                     </div>
                     <button 
                         onClick={() => setModalStep(1)}
-                        className="border border-slate-200 dark:border-white/15 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-800 dark:text-slate-200 text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 shadow-sm transition-colors"
+                        className="border border-border hover:bg-muted/50 text-foreground text-xs font-semibold px-3.5 py-1.5 rounded-md flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                     >
                         <PlusCircle className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
                         Nova Entrada

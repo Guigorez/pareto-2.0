@@ -4,6 +4,7 @@ import { useSalesDashboard, useDifalByState, useSyncStatus } from "@/hooks/use-s
 import { useAdsDashboard } from "@/hooks/use-ads"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { useUserContext } from "@/context/UserContext"
+import { SalesDashboardSkeleton } from "@/components/skeletons/SalesDashboardSkeleton"
 import { Loader2, AlertCircle, Camera, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, ArrowDownRight, Eye, EyeOff, ShoppingBag, Package, Target, ChevronDown, ChevronLeft, ChevronRight, Search, MoreHorizontal, FolderUp, Info } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useState, useMemo } from "react"
@@ -17,6 +18,7 @@ import { DateRange } from "react-day-picker"
 import { ProductChannelBreakdown } from "@/components/modules/sales/ProductChannelBreakdown"
 import { Fragment } from "react"
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
+import { useSandbox } from "@/providers/SandboxProvider"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -84,6 +86,7 @@ function GrowthBadge({ growth, comparisonLabel }: { growth: { isPositive: boolea
 export default function SalesPage() {
     const { currentUser } = useUserContext()
     const { chartPalette } = useThemeCustomizer()
+    const { scenario } = useSandbox()
     const firstName = currentUser?.nickname || currentUser?.name?.split(' ')[0] || 'Guilherme'
     const [dateFilter, setDateFilter] = useState<DatePresetKey>('hoje')
     const [customRange, setCustomRange] = useState<DateRange | undefined>(undefined)
@@ -771,12 +774,8 @@ export default function SalesPage() {
 
     const today = new Date().toLocaleDateString('pt-BR')
 
-    if (isLoading) {
-        return (
-            <div className="flex h-[80vh] items-center justify-center bg-background rounded-xl shadow-border border-none">
-                <Loader2 className="h-8 w-8 text-foreground animate-spin" />
-            </div>
-        )
+    if (isLoading || scenario === 'skeleton') {
+        return <SalesDashboardSkeleton />
     }
 
     if (error || !data) {
@@ -820,7 +819,7 @@ export default function SalesPage() {
                                     {formattedDateRange}
                                 </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0 bg-card border border-border rounded-xl shadow-xl overflow-hidden" align="end">
+                            <PopoverContent className="w-auto p-0 bg-card border border-border rounded-lg shadow-xl overflow-hidden" align="end">
                                 <div className="flex flex-col sm:flex-row">
                                     {/* Left sidebar: Preset Options */}
                                     <div className="w-full sm:w-[155px] p-2 border-b sm:border-b-0 sm:border-r border-border bg-muted/30 flex flex-col gap-0.5 shrink-0">
@@ -887,7 +886,7 @@ export default function SalesPage() {
                                     <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56 p-1.5 bg-card border border-border rounded-xl shadow-xl">
+                            <DropdownMenuContent align="end" className="w-56 p-1.5 bg-card border border-border rounded-lg shadow-xl">
                                 <div className="px-2 py-1.5 text-xs font-semibold text-foreground">
                                     Exibição de Gráficos
                                 </div>
@@ -946,7 +945,7 @@ export default function SalesPage() {
                                     <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48 p-1 bg-card border border-border rounded-xl shadow-xl">
+                            <DropdownMenuContent align="end" className="w-48 p-1 bg-card border border-border rounded-lg shadow-xl">
                                 <DropdownMenuItem 
                                     onClick={handleExportExcel}
                                     className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium cursor-pointer"
@@ -969,7 +968,7 @@ export default function SalesPage() {
                 {/* 2. Standardized 4-Card Hero Row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full items-stretch mb-6">
                     {/* Card 1: Faturamento Total */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-xl overflow-hidden shadow-2xs">
+                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                         <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                             <span className="text-xs font-medium text-muted-foreground">
                                 Faturamento Total
@@ -988,7 +987,7 @@ export default function SalesPage() {
                     </div>
 
                     {/* Card 2: Pedidos Consolidados */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-xl overflow-hidden shadow-2xs">
+                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                         <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                             <span className="text-xs font-medium text-muted-foreground">
                                 Pedidos Consolidados
@@ -1006,7 +1005,7 @@ export default function SalesPage() {
                     </div>
 
                     {/* Card 3: Ticket Médio */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-xl overflow-hidden shadow-2xs">
+                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                         <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                             <span className="text-xs font-medium text-muted-foreground">
                                 Ticket Médio
@@ -1022,7 +1021,7 @@ export default function SalesPage() {
                     </div>
 
                     {/* Card 4: Margem Líquida */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-xl overflow-hidden shadow-2xs">
+                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
                         <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
                             <span className="text-xs font-medium text-muted-foreground">
                                 Margem Líquida
@@ -1044,7 +1043,7 @@ export default function SalesPage() {
 
             {/* 3. Line Chart on Top: Desempenho de Vendas (Full Width) */}
             {visibleCharts.trend && (
-                <div className="flex flex-col justify-between border border-border rounded-xl bg-card overflow-hidden shadow-2xs min-w-0 w-full mb-6">
+                <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full mb-6">
                     {/* Header Bar */}
                     <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20 flex-wrap">
                         <div>
@@ -1142,7 +1141,7 @@ export default function SalesPage() {
                             "flex flex-col min-w-0",
                             hasSideCards ? "lg:col-span-8" : "lg:col-span-12"
                         )}>
-                            <div id="products-table" className="border border-border rounded-xl bg-card overflow-hidden shadow-2xs min-w-0 w-full">
+                            <div id="products-table" className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full">
                                 {/* Header Bar */}
                                 <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20">
                                     <h3 className="text-sm font-semibold text-foreground tracking-tight">Produtos Vendidos</h3>
@@ -1387,7 +1386,7 @@ export default function SalesPage() {
                             <div className="lg:col-span-4 flex flex-col gap-6 min-w-0">
                                 {/* Card 1: Canais (Pipeline Distribution) */}
                                 {visibleCharts.channels && (
-                                    <div className="flex flex-col border border-border rounded-xl bg-card overflow-hidden shadow-2xs min-w-0">
+                                    <div className="flex flex-col border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0">
                                         {/* Header Bar */}
                                         <div className="px-6 py-4 flex items-center justify-between border-b border-border bg-muted/20">
                                             <h3 className="text-sm font-semibold text-foreground tracking-tight">Canais</h3>
@@ -1462,7 +1461,7 @@ export default function SalesPage() {
 
                                 {/* Card 2: Localização (Ranking de Cidades e Estados) */}
                                 {visibleCharts.location && (
-                                    <div className="flex flex-col justify-between border border-border rounded-xl bg-card overflow-hidden shadow-2xs min-w-0">
+                                    <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0">
                                         {/* Header Bar */}
                                         <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20">
                                             <h3 className="text-sm font-semibold text-foreground tracking-tight">Localização</h3>
