@@ -367,14 +367,6 @@ export default function InventoryPage() {
                     <table className="w-full text-left border-collapse text-xs">
                         <thead>
                             <tr className="border-b border-slate-100 dark:border-white/5 text-slate-600 dark:text-slate-400 font-medium">
-                                <th className="px-4 py-3.5 w-10 text-center">
-                                    <input 
-                                        type="checkbox" 
-                                        checked={isAllSelected}
-                                        onChange={toggleSelectAll}
-                                        className="rounded border-slate-300 dark:border-white/20 text-black focus:ring-0 cursor-pointer"
-                                    />
-                                </th>
                                 {visibleColumns.product && (
                                     <th className="px-4 py-3.5 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white" onClick={() => handleSort('name')}>
                                         <div className="flex items-center gap-1">
@@ -430,7 +422,7 @@ export default function InventoryPage() {
                             {paginatedProducts.map((p) => {
                                 const isSelected = selectedSkus.includes(p.sku)
                                 const isExpanded = selectedProduct?.sku === p.sku
-                                const activeColCount = 2 + Object.values(visibleColumns).filter(Boolean).length
+                                const activeColCount = 1 + Object.values(visibleColumns).filter(Boolean).length
                                 
                                 return (
                                     <React.Fragment key={p.sku}>
@@ -442,16 +434,6 @@ export default function InventoryPage() {
                                                 p.isHidden && "opacity-50"
                                             )}
                                         >
-                                            {/* Checkbox */}
-                                            <td className="px-4 py-3.5 text-center">
-                                                <input 
-                                                    type="checkbox" 
-                                                    checked={isSelected}
-                                                    onChange={() => toggleSelectRow(p.sku)}
-                                                    className="rounded border-slate-300 dark:border-white/20 text-black focus:ring-0 cursor-pointer"
-                                                />
-                                            </td>
-
                                             {/* Product Column (Thumbnail + Name + SKU) */}
                                             {visibleColumns.product && (
                                                 <td className="px-4 py-3.5">
@@ -569,7 +551,7 @@ export default function InventoryPage() {
 
                             {filteredProducts.length === 0 && (
                                 <tr>
-                                    <td colSpan={2 + Object.values(visibleColumns).filter(Boolean).length} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400 text-xs font-mono">
+                                    <td colSpan={1 + Object.values(visibleColumns).filter(Boolean).length} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400 text-xs font-mono">
                                         Nenhum produto encontrado.
                                     </td>
                                 </tr>

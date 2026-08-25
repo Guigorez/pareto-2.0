@@ -440,17 +440,6 @@ export default function AdsTableAstryx({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-border text-slate-600 font-medium">
-              <th className="px-4 py-3.5 w-10 text-center">
-                <input
-                  type="checkbox"
-                  checked={
-                    paginatedRows.length > 0 &&
-                    selectedRows.length === paginatedRows.length
-                  }
-                  onChange={toggleSelectAll}
-                  className="rounded border-slate-300 text-black focus:ring-0 cursor-pointer"
-                />
-              </th>
               <th className="px-4 py-3.5 select-none">
                 <div className="flex items-center gap-1">
                   <span>Produto / Campanha</span>
@@ -507,7 +496,7 @@ export default function AdsTableAstryx({
               if (item.isDailyRowContainer && renderExpandedRow) {
                 return (
                   <tr key={item.id || idx}>
-                    <td colSpan={10} className="p-0">
+                    <td colSpan={9} className="p-0">
                       {renderExpandedRow(item)}
                     </td>
                   </tr>
@@ -532,7 +521,6 @@ export default function AdsTableAstryx({
                     }}
                     className="cursor-pointer bg-slate-50/60 hover:bg-slate-100/70 transition-colors font-medium"
                   >
-                    <td className="px-4 py-3 text-center"></td>
                     <td className="px-4 py-3">
                       <div className="flex flex-row gap-2 items-center">
                         {isCollapsed ? (
@@ -584,16 +572,6 @@ export default function AdsTableAstryx({
                     isSelected && "bg-slate-50/60",
                   )}
                 >
-                  {/* Checkbox */}
-                  <td className="px-4 py-3.5 text-center">
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => toggleSelectRow(item.id)}
-                      className="rounded border-slate-300 text-black focus:ring-0 cursor-pointer"
-                    />
-                  </td>
-
                   {/* Produto / SKU */}
                   <td className="px-4 py-3.5">
                     {item.isDailyRow ? (
