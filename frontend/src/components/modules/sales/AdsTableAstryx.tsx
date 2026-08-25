@@ -21,6 +21,9 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronsUpDown,
+  MoreHorizontal,
+  Package,
   Plus,
   Search,
   Trash2,
@@ -436,7 +439,7 @@ export default function AdsTableAstryx({
       <div className="w-full overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-border text-muted-foreground font-medium">
+            <tr className="border-b border-border text-slate-600 font-medium">
               <th className="px-4 py-3.5 w-10 text-center">
                 <input
                   type="checkbox"
@@ -445,25 +448,66 @@ export default function AdsTableAstryx({
                     selectedRows.length === paginatedRows.length
                   }
                   onChange={toggleSelectAll}
-                  className="rounded border-border text-foreground focus:ring-0 cursor-pointer"
+                  className="rounded border-slate-300 text-black focus:ring-0 cursor-pointer"
                 />
               </th>
-              <th className="px-4 py-3.5">Produto / Campanha</th>
-              <th className="px-4 py-3.5 text-center">Decisão</th>
-              <th className="px-4 py-3.5 text-right">Orçamento</th>
-              <th className="px-4 py-3.5 text-right">Gasto Ads</th>
-              <th className="px-4 py-3.5 text-right">Pedidos Ads</th>
-              <th className="px-4 py-3.5 text-right">Total Ped.</th>
-              <th className="px-4 py-3.5 text-center">ACOS Médio</th>
-              <th className="px-4 py-3.5 text-center">TACOS Médio</th>
+              <th className="px-4 py-3.5 select-none">
+                <div className="flex items-center gap-1">
+                  <span>Produto / Campanha</span>
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th className="px-4 py-3.5 select-none text-center">
+                <div className="flex items-center justify-center gap-1">
+                  <span>Decisão</span>
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th className="px-4 py-3.5 select-none text-right">
+                <div className="flex items-center justify-end gap-1">
+                  <span>Orçamento</span>
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th className="px-4 py-3.5 select-none text-right">
+                <div className="flex items-center justify-end gap-1">
+                  <span>Gasto Ads</span>
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th className="px-4 py-3.5 select-none text-right">
+                <div className="flex items-center justify-end gap-1">
+                  <span>Pedidos Ads</span>
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th className="px-4 py-3.5 select-none text-right">
+                <div className="flex items-center justify-end gap-1">
+                  <span>Total Ped.</span>
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th className="px-4 py-3.5 select-none text-center">
+                <div className="flex items-center justify-center gap-1">
+                  <span>ACOS Médio</span>
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th className="px-4 py-3.5 select-none text-center">
+                <div className="flex items-center justify-center gap-1">
+                  <span>TACOS Médio</span>
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                </div>
+              </th>
+              <th className="px-4 py-3.5 w-12 text-center"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/40">
+          <tbody className="divide-y divide-slate-100">
             {paginatedRows.map((item, idx) => {
               if (item.isDailyRowContainer && renderExpandedRow) {
                 return (
                   <tr key={item.id || idx}>
-                    <td colSpan={9} className="p-0">
+                    <td colSpan={10} className="p-0">
                       {renderExpandedRow(item)}
                     </td>
                   </tr>
@@ -486,38 +530,37 @@ export default function AdsTableAstryx({
                         return next;
                       });
                     }}
-                    className="cursor-pointer bg-slate-50/70 hover:bg-slate-100/80 transition-colors font-medium"
+                    className="cursor-pointer bg-slate-50/60 hover:bg-slate-100/70 transition-colors font-medium"
                   >
                     <td className="px-4 py-3 text-center"></td>
                     <td className="px-4 py-3">
                       <div className="flex flex-row gap-2 items-center">
                         {isCollapsed ? (
-                          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
+                          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                         ) : (
-                          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
                         )}
-                        <span className="font-bold text-xs text-foreground">
+                        <span className="font-semibold text-xs text-slate-900">
                           {item.category as string}
                         </span>
-                        <Badge
-                          variant="secondary"
-                          className="text-[10px] h-5 px-1.5 bg-muted text-muted-foreground font-mono"
-                        >
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-mono font-medium border border-slate-200">
                           {String(item.__count ?? "")}
-                        </Badge>
+                        </span>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-center" />
-                    <td className="px-4 py-3 text-right font-mono text-xs text-muted-foreground">
-                      {formatBRL(item.budget as number)}
+                    <td className="px-4 py-3 font-medium text-slate-900 text-xs font-mono text-right">
+                      <span className="text-slate-400 font-normal mr-1">R$</span>
+                      {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.budget as number)}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-foreground">
-                      {formatBRL(item.spent as number)}
+                    <td className="px-4 py-3 font-semibold text-slate-900 text-xs font-mono text-right">
+                      <span className="text-slate-400 font-normal mr-1">R$</span>
+                      {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.spent as number)}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-xs font-bold text-foreground">
+                    <td className="px-4 py-3 font-bold text-slate-900 text-xs font-mono text-right">
                       {item.ads as number}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-xs text-muted-foreground">
+                    <td className="px-4 py-3 font-medium text-slate-700 text-xs font-mono text-right">
                       {item.total as number}
                     </td>
                     <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-blue-600">
@@ -526,6 +569,7 @@ export default function AdsTableAstryx({
                     <td className="px-4 py-3 text-center font-mono text-xs font-semibold text-emerald-600">
                       {formatPct(item.tacos_week as number)}
                     </td>
+                    <td className="px-4 py-3 text-center"></td>
                   </tr>
                 );
               }
@@ -546,7 +590,7 @@ export default function AdsTableAstryx({
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => toggleSelectRow(item.id)}
-                      className="rounded border-border text-foreground focus:ring-0 cursor-pointer"
+                      className="rounded border-slate-300 text-black focus:ring-0 cursor-pointer"
                     />
                   </td>
 
@@ -554,18 +598,18 @@ export default function AdsTableAstryx({
                   <td className="px-4 py-3.5">
                     {item.isDailyRow ? (
                       <div className="pl-7">
-                        <span className="text-xs font-semibold text-muted-foreground">
+                        <span className="text-xs font-semibold text-slate-500">
                           {item.product as string}
                         </span>
                       </div>
                     ) : (
-                      <div className="flex flex-row gap-2 items-center w-full">
+                      <div className="flex items-center gap-3">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             onToggleExpand?.(item.id);
                           }}
-                          className="bg-transparent border-none cursor-pointer flex items-center p-0 text-muted-foreground hover:text-foreground"
+                          className="bg-transparent border-none cursor-pointer flex items-center p-0 text-slate-400 hover:text-slate-900"
                         >
                           {item.isExpanded ? (
                             <ChevronDown className="w-3.5 h-3.5" />
@@ -573,29 +617,24 @@ export default function AdsTableAstryx({
                             <ChevronRight className="w-3.5 h-3.5" />
                           )}
                         </button>
-                        <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                          <span className="text-xs font-semibold text-foreground tracking-tight truncate">
+
+                        {/* Square Product Thumbnail */}
+                        <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 shrink-0 flex items-center justify-center">
+                          <Package className="w-4 h-4 text-slate-400" />
+                        </div>
+
+                        {/* Name and SKU */}
+                        <div className="min-w-0 max-w-[240px] sm:max-w-[340px]">
+                          <span 
+                            onClick={() => onToggleExpand?.(item.id)}
+                            className="text-xs md:text-sm font-semibold text-slate-900 truncate block hover:underline cursor-pointer"
+                          >
                             {item.product as string}
                           </span>
-                          {item.sku && (
-                            <span className="text-[10px] font-mono text-muted-foreground">
-                              {item.sku}
-                            </span>
-                          )}
+                          <p className="text-[11px] font-mono text-slate-400 truncate">
+                            {item.sku || "SKU não informado"}
+                          </p>
                         </div>
-                        {onDeleteProduct && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDeleteProduct(item);
-                            }}
-                            className="opacity-0 group-hover:opacity-100 p-1 rounded-md hover:bg-rose-50 text-muted-foreground hover:text-rose-600 transition-all cursor-pointer shrink-0"
-                            title="Excluir produto da tabela"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
                       </div>
                     )}
                   </td>
@@ -623,22 +662,24 @@ export default function AdsTableAstryx({
                   </td>
 
                   {/* Orçamento */}
-                  <td className="px-4 py-3.5 text-right font-mono text-xs text-muted-foreground">
-                    {formatBRL(item.budget as number)}
+                  <td className="px-4 py-3.5 font-medium text-slate-900 text-xs font-mono text-right">
+                    <span className="text-slate-400 font-normal mr-1">R$</span>
+                    {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.budget as number)}
                   </td>
 
                   {/* Gasto Ads */}
-                  <td className="px-4 py-3.5 text-right font-mono text-xs font-semibold text-foreground">
-                    {formatBRL(item.spent as number)}
+                  <td className="px-4 py-3.5 font-semibold text-slate-900 text-xs font-mono text-right">
+                    <span className="text-slate-400 font-normal mr-1">R$</span>
+                    {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(item.spent as number)}
                   </td>
 
                   {/* Pedidos Ads */}
-                  <td className="px-4 py-3.5 text-right font-mono text-xs font-bold text-foreground">
+                  <td className="px-4 py-3.5 font-bold text-slate-900 text-xs font-mono text-right">
                     {item.ads as number}
                   </td>
 
                   {/* Total Pedidos */}
-                  <td className="px-4 py-3.5 text-right font-mono text-xs text-muted-foreground">
+                  <td className="px-4 py-3.5 font-medium text-slate-700 text-xs font-mono text-right">
                     {item.isDailyRow ? "-" : (item.total as number)}
                   </td>
 
@@ -654,6 +695,33 @@ export default function AdsTableAstryx({
                     {item.isDailyRow
                       ? "-"
                       : formatPct(item.tacos_week as number)}
+                  </td>
+
+                  {/* Action Menu ··· */}
+                  <td className="px-4 py-3.5 text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      {onDeleteProduct ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteProduct(item);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                          title="Excluir produto da tabela"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                          title="Opções"
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );
