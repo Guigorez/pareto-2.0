@@ -27,6 +27,8 @@ import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog, useProductGroups, useToggleProductVisibility } from "@/hooks/use-product-profile"
 import { ProductQuickView } from "@/components/modules/inventory/ProductQuickView"
 import { ManageGroupsDrawer } from "@/components/modules/inventory/ManageGroupsDrawer"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 export default function InventoryPage() {
     const searchParams = useSearchParams()
@@ -213,54 +215,54 @@ export default function InventoryPage() {
                 </div>
             </div>
 
-            {/* 4 Separated KPI Cards - Clean without trend badges */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* 4 Standardized KPI Cards - Matching Vendas standard */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full items-stretch">
                 
                 {/* 1. Catálogo Ativo */}
-                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-5 pt-4 pb-3.5 bg-muted/20 border-b border-border">
-                        <h3 className="text-sm font-semibold text-card-foreground">Catálogo Ativo</h3>
+                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                        <span className="text-xs font-medium text-muted-foreground">Catálogo Ativo</span>
                     </div>
-                    <div className="px-5 py-4 flex items-center bg-card">
-                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-card-foreground leading-none">
+                    <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                             {fmt(totalSkus)}
-                        </span>
+                        </div>
                     </div>
                 </div>
 
                 {/* 2. Volume Físico */}
-                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-5 pt-4 pb-3.5 bg-muted/20 border-b border-border">
-                        <h3 className="text-sm font-semibold text-card-foreground">Volume Físico</h3>
+                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                        <span className="text-xs font-medium text-muted-foreground">Volume Físico</span>
                     </div>
-                    <div className="px-5 py-4 flex items-center bg-card">
-                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-card-foreground leading-none">
+                    <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                             {fmt(totalStockUnits)}
-                        </span>
+                        </div>
                     </div>
                 </div>
 
                 {/* 3. CMV */}
-                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-5 pt-4 pb-3.5 bg-muted/20 border-b border-border">
-                        <h3 className="text-sm font-semibold text-card-foreground">CMV</h3>
+                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                        <span className="text-xs font-medium text-muted-foreground">CMV</span>
                     </div>
-                    <div className="px-5 py-4 flex items-center bg-card">
-                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-card-foreground leading-none">
+                    <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                             {fmtMoney(totalStockValue)}
-                        </span>
+                        </div>
                     </div>
                 </div>
 
                 {/* 4. Vendas (30 dias) */}
-                <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                    <div className="px-5 pt-4 pb-3.5 bg-muted/20 border-b border-border">
-                        <h3 className="text-sm font-semibold text-card-foreground">Vendas (30 dias)</h3>
+                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                        <span className="text-xs font-medium text-muted-foreground">Vendas (30 dias)</span>
                     </div>
-                    <div className="px-5 py-4 flex items-center bg-card">
-                        <span className="text-[26px] md:text-[28px] font-bold tracking-tight text-card-foreground leading-none">
+                    <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                             {totalSalesRevenue > 0 ? fmtMoney(totalSalesRevenue) : `${fmt(totalSales30d)} un`}
-                        </span>
+                        </div>
                     </div>
                 </div>
 
@@ -274,17 +276,15 @@ export default function InventoryPage() {
                     
                     {/* Left Actions & Search */}
                     <div className="flex flex-wrap items-center gap-3">
-                        <div className="relative w-64 sm:w-80">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                            <input
-                                type="text"
-                                placeholder="Buscar por nome ou SKU..."
+                        <div className="w-64 sm:w-80">
+                            <Input
+                                placeholder="Filtrar produtos..."
                                 value={searchTerm}
                                 onChange={(e) => {
                                     setSearchTerm(e.target.value)
                                     setCurrentPage(1)
                                 }}
-                                className="w-full bg-muted/40 border border-border rounded-md pl-9 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-ring transition-colors font-mono"
+                                className="h-8 px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
                             />
                         </div>
 
@@ -304,28 +304,30 @@ export default function InventoryPage() {
 
                     {/* Right Actions */}
                     <div className="flex items-center gap-2.5">
-                        <button 
+                        <Button 
+                            size="sm"
+                            variant="outline"
                             onClick={() => setIsDrawerOpen(true)}
-                            className="border border-border px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 text-foreground hover:bg-muted/50 shadow-2xs transition-colors cursor-pointer"
+                            className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
                         >
                             <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
                             Gerenciar Grupos
-                        </button>
+                        </Button>
 
                         {/* COLUNAS SELECTOR DROPDOWN */}
                         <div className="relative">
-                            <button 
+                            <Button 
+                                size="sm"
+                                variant="outline"
                                 onClick={() => setIsColumnsDropdownOpen(!isColumnsDropdownOpen)}
                                 className={cn(
-                                    "border px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
-                                    isColumnsDropdownOpen 
-                                        ? "border-primary/40 bg-muted text-foreground" 
-                                        : "border-border text-foreground hover:bg-muted/50"
+                                    "h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer",
+                                    isColumnsDropdownOpen && "bg-muted/60"
                                 )}
                             >
                                 <Columns3 className="w-3.5 h-3.5 text-muted-foreground" />
                                 Colunas
-                            </button>
+                            </Button>
 
                             {isColumnsDropdownOpen && (
                                 <>

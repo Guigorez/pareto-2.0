@@ -33,6 +33,7 @@ import { Download, Image as ImageIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Switch } from "@/components/ui/switch"
 
 const DATE_PRESETS = [
     { label: 'Hoje', key: 'hoje' },
@@ -91,6 +92,10 @@ export default function SalesPage() {
     const [dateFilter, setDateFilter] = useState<DatePresetKey>('hoje')
     const [customRange, setCustomRange] = useState<DateRange | undefined>(undefined)
     const [calendarOpen, setCalendarOpen] = useState(false)
+    const [isComparing, setIsComparing] = useState(false)
+    const [comparisonType, setComparisonType] = useState<'previous_period' | 'same_period_last_year' | 'custom'>('previous_period')
+    const [customCompareRange, setCustomCompareRange] = useState<DateRange | undefined>(undefined)
+    const [activeCalendarTab, setActiveCalendarTab] = useState<'primary' | 'compare'>('primary')
     const [productSearch, setProductSearch] = useState("")
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
     const [viewLocation, setViewLocation] = useState<'cidades' | 'estados'>('cidades')
@@ -215,104 +220,135 @@ export default function SalesPage() {
         return `${formatPart(startDate)} - ${formatPart(endDate)}`
     }, [startDate, endDate])
 
-    const { prevStartDate, prevEndDate, comparisonLabel } = useMemo(() => {
+    const { prevStartDate, prevEndDate, comparisonLabel, formattedCompareDateRange } = useMemo(() => {
         const todayDate = new Date()
         
+        const formatPart = (d: Date) => {
+            const str = format(d, "dd MMM yyyy", { locale: ptBR })
+            return str.replace('.', '').replace(/\b[a-z]/g, (c) => c.toUpperCase())
+        }
+        const formatRange = (s: Date, e: Date) => {
+            if (isSameDay(s, e)) return formatPart(s)
+            return `${formatPart(s)} - ${formatPart(e)}`
+        }
+
+        if (isComparing) {
+            if (comparisonType === 'same_period_last_year') {
+                const start = subYears(startDate, 1); start.setHours(0, 0, 0, 0)
+                const end = subYears(endDate, 1); end.setHours(23, 59, 59, 999)
+                return { 
+                    prevStartDate: start, 
+                    prevEndDate: end, 
+                    comparisonLabel: 'vs. ano anterior',
+                    formattedCompareDateRange: formatRange(start, end)
+                }
+            }
+
+            if (comparisonType === 'custom' && customCompareRange?.from) {
+                const start = new Date(customCompareRange.from); start.setHours(0, 0, 0, 0)
+                const end = customCompareRange.to ? new Date(customCompareRange.to) : new Date(customCompareRange.from)
+                end.setHours(23, 59, 59, 999)
+                return { 
+                    prevStartDate: start, 
+                    prevEndDate: end, 
+                    comparisonLabel: 'vs. personalizado',
+                    formattedCompareDateRange: formatRange(start, end)
+                }
+            }
+
+            // comparisonType === 'previous_period'
+            const diffDays = Math.max(1, differenceInCalendarDays(endDate, startDate) + 1)
+            const end = subDays(startDate, 1); end.setHours(23, 59, 59, 999)
+            const start = subDays(end, diffDays - 1); start.setHours(0, 0, 0, 0)
+            return { 
+                prevStartDate: start, 
+                prevEndDate: end, 
+                comparisonLabel: 'vs. período anterior',
+                formattedCompareDateRange: formatRange(start, end)
+            }
+        }
+
+        // Normal auto-delta logic when not in full comparative mode
         if (dateFilter === 'hoje') {
             const yesterday = subDays(todayDate, 1)
-            const start = new Date(yesterday)
-            start.setHours(0, 0, 0, 0)
-            const end = new Date(yesterday)
-            end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. ontem' }
+            const start = new Date(yesterday); start.setHours(0, 0, 0, 0)
+            const end = new Date(yesterday); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. ontem', formattedCompareDateRange: 'Ontem' }
         }
         
         if (dateFilter === 'ontem') {
             const dayBefore = subDays(todayDate, 2)
-            const start = new Date(dayBefore)
-            start.setHours(0, 0, 0, 0)
-            const end = new Date(dayBefore)
-            end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. dia anterior' }
+            const start = new Date(dayBefore); start.setHours(0, 0, 0, 0)
+            const end = new Date(dayBefore); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. dia anterior', formattedCompareDateRange: 'Anteontem' }
         }
         
         if (dateFilter === 'semana') {
             const currentWeekStart = startOfWeek(todayDate, { weekStartsOn: 0 })
             const prevWeekStart = subDays(currentWeekStart, 7)
-            const start = new Date(prevWeekStart)
-            start.setHours(0, 0, 0, 0)
-            const end = subDays(todayDate, 7)
-            end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. semana anterior' }
+            const start = new Date(prevWeekStart); start.setHours(0, 0, 0, 0)
+            const end = subDays(todayDate, 7); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. semana anterior', formattedCompareDateRange: 'Semana anterior' }
         }
         
         if (dateFilter === '7dias') {
-            const start = subDays(todayDate, 14)
-            start.setHours(0, 0, 0, 0)
-            const end = subDays(todayDate, 7)
-            end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 7 dias anteriores' }
+            const start = subDays(todayDate, 14); start.setHours(0, 0, 0, 0)
+            const end = subDays(todayDate, 7); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 7 dias anteriores', formattedCompareDateRange: '7d anteriores' }
         }
         
         if (dateFilter === '28dias') {
-            const start = subDays(todayDate, 56)
-            start.setHours(0, 0, 0, 0)
-            const end = subDays(todayDate, 28)
-            end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 28 dias anteriores' }
+            const start = subDays(todayDate, 56); start.setHours(0, 0, 0, 0)
+            const end = subDays(todayDate, 28); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 28 dias anteriores', formattedCompareDateRange: '28d anteriores' }
         }
         
         if (dateFilter === '30dias') {
-            const start = subDays(todayDate, 60)
-            start.setHours(0, 0, 0, 0)
-            const end = subDays(todayDate, 30)
-            end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 30 dias anteriores' }
+            const start = subDays(todayDate, 60); start.setHours(0, 0, 0, 0)
+            const end = subDays(todayDate, 30); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 30 dias anteriores', formattedCompareDateRange: '30d anteriores' }
         }
         
         if (dateFilter === 'mes') {
             const prevMonthDate = subMonths(todayDate, 1)
-            const start = startOfMonth(prevMonthDate)
-            start.setHours(0, 0, 0, 0)
-            const end = endOfMonth(prevMonthDate)
-            end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. mês anterior' }
+            const start = startOfMonth(prevMonthDate); start.setHours(0, 0, 0, 0)
+            const end = endOfMonth(prevMonthDate); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. mês anterior', formattedCompareDateRange: 'Mês anterior' }
         }
         
         if (dateFilter === 'mes_passado') {
             const twoMonthsAgo = subMonths(todayDate, 2)
-            const start = startOfMonth(twoMonthsAgo)
-            start.setHours(0, 0, 0, 0)
-            const end = endOfMonth(twoMonthsAgo)
-            end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. mês retrasado' }
+            const start = startOfMonth(twoMonthsAgo); start.setHours(0, 0, 0, 0)
+            const end = endOfMonth(twoMonthsAgo); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. mês retrasado', formattedCompareDateRange: 'Mês retrasado' }
         }
         
         if (dateFilter === 'ano') {
             const lastYear = subYears(todayDate, 1)
-            const start = startOfYear(lastYear)
-            start.setHours(0, 0, 0, 0)
-            const end = endOfYear(lastYear)
-            end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. ano anterior' }
+            const start = startOfYear(lastYear); start.setHours(0, 0, 0, 0)
+            const end = endOfYear(lastYear); end.setHours(23, 59, 59, 999)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. ano anterior', formattedCompareDateRange: 'Ano anterior' }
         }
         
         if (startDate && endDate) {
             const diffDays = Math.max(1, differenceInCalendarDays(endDate, startDate) + 1)
-            const end = subDays(startDate, 1)
-            end.setHours(23, 59, 59, 999)
-            const start = subDays(end, diffDays - 1)
-            start.setHours(0, 0, 0, 0)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. período anterior' }
+            const end = subDays(startDate, 1); end.setHours(23, 59, 59, 999)
+            const start = subDays(end, diffDays - 1); start.setHours(0, 0, 0, 0)
+            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. período anterior', formattedCompareDateRange: formatRange(start, end) }
         }
         
         const yesterday = subDays(todayDate, 1)
-        const start = new Date(yesterday)
-        start.setHours(0, 0, 0, 0)
-        const end = new Date(yesterday)
-        end.setHours(23, 59, 59, 999)
-        return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. período anterior' }
-    }, [dateFilter, startDate, endDate])
+        const start = new Date(yesterday); start.setHours(0, 0, 0, 0)
+        const end = new Date(yesterday); end.setHours(23, 59, 59, 999)
+        return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. período anterior', formattedCompareDateRange: 'Período anterior' }
+    }, [isComparing, comparisonType, customCompareRange, dateFilter, startDate, endDate])
+
+    const triggerDateDisplay = useMemo(() => {
+        if (!isComparing) {
+            return formattedDateRange
+        }
+        return `${formattedDateRange} vs. ${formattedCompareDateRange}`
+    }, [isComparing, formattedDateRange, formattedCompareDateRange])
 
     const currentMonthRange = useMemo(() => {
         const todayDate = new Date()
@@ -603,14 +639,14 @@ export default function SalesPage() {
         const revPoints = kpi_series?.total_revenue || []
         const ordPoints = kpi_series?.total_orders || []
 
-        const dateMap = new Map<string, { date: string, revenue: number, orders: number, formattedDate: string }>()
+        const currMap = new Map<string, { date: string, revenue: number, orders: number, formattedDate: string }>()
 
         revPoints.forEach((p: any) => {
             const d = new Date(p.date)
             const formattedDate = isNaN(d.getTime()) 
                 ? p.date 
                 : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-            dateMap.set(p.date, {
+            currMap.set(p.date, {
                 date: p.date,
                 formattedDate,
                 revenue: Number(p.value) || 0,
@@ -619,7 +655,7 @@ export default function SalesPage() {
         })
 
         ordPoints.forEach((p: any) => {
-            const existing = dateMap.get(p.date)
+            const existing = currMap.get(p.date)
             if (existing) {
                 existing.orders = Number(p.value) || 0
             } else {
@@ -627,7 +663,7 @@ export default function SalesPage() {
                 const formattedDate = isNaN(d.getTime()) 
                     ? p.date 
                     : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-                dateMap.set(p.date, {
+                currMap.set(p.date, {
                     date: p.date,
                     formattedDate,
                     revenue: 0,
@@ -636,8 +672,71 @@ export default function SalesPage() {
             }
         })
 
-        return Array.from(dateMap.values())
-    }, [kpi_series])
+        const currList = Array.from(currMap.values())
+
+        if (!isComparing) {
+            return currList
+        }
+
+        // Build compare list
+        const prevRevPoints = prevData?.kpi_series?.total_revenue || []
+        const prevOrdPoints = prevData?.kpi_series?.total_orders || []
+        const prevMap = new Map<string, { date: string, revenue: number, orders: number, formattedDate: string }>()
+
+        prevRevPoints.forEach((p: any) => {
+            const d = new Date(p.date)
+            const formattedDate = isNaN(d.getTime()) 
+                ? p.date 
+                : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+            prevMap.set(p.date, {
+                date: p.date,
+                formattedDate,
+                revenue: Number(p.value) || 0,
+                orders: 0
+            })
+        })
+
+        prevOrdPoints.forEach((p: any) => {
+            const existing = prevMap.get(p.date)
+            if (existing) {
+                existing.orders = Number(p.value) || 0
+            } else {
+                const d = new Date(p.date)
+                const formattedDate = isNaN(d.getTime()) 
+                    ? p.date 
+                    : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+                prevMap.set(p.date, {
+                    date: p.date,
+                    formattedDate,
+                    revenue: 0,
+                    orders: Number(p.value) || 0
+                })
+            }
+        })
+
+        const prevList = Array.from(prevMap.values())
+        const maxLen = Math.max(currList.length, prevList.length, 1)
+        const combined = []
+
+        for (let i = 0; i < maxLen; i++) {
+            const c = currList[i]
+            const p = prevList[i]
+            const pointLabel = c?.formattedDate ? c.formattedDate : `D${i + 1}`
+
+            combined.push({
+                date: c?.date || `idx-${i}`,
+                formattedDate: pointLabel,
+                currDateLabel: c?.formattedDate || '-',
+                prevDateLabel: p?.formattedDate || '-',
+                revenue: c?.revenue ?? 0,
+                orders: c?.orders ?? 0,
+                compareRevenue: p?.revenue ?? 0,
+                compareOrders: p?.orders ?? 0,
+            })
+        }
+
+        return combined
+    }, [kpi_series, prevData?.kpi_series, isComparing])
 
     const daysInPeriod = useMemo(() => {
         if (!startDate || !endDate) return 1
@@ -678,9 +777,47 @@ export default function SalesPage() {
 
     const CustomLineTooltip = ({ active, payload, label }: any) => {
         if (active && payload && payload.length) {
+            const primaryColor = chartPalette?.[0] || "var(--chart-1)"
+            
+            if (isComparing) {
+                const dataPoint = payload[0]?.payload
+                const rev = dataPoint?.revenue ?? 0
+                const ord = dataPoint?.orders ?? 0
+                const compRev = dataPoint?.compareRevenue ?? 0
+                const compOrd = dataPoint?.compareOrders ?? 0
+                const diffPct = compRev > 0 ? ((rev - compRev) / compRev) * 100 : (rev > 0 ? 100 : 0)
+                const isPos = diffPct >= 0
+
+                return (
+                    <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-xl text-xs min-w-[230px]">
+                        <div className="flex items-center justify-between pb-1.5 border-b border-border mb-2">
+                            <span className="text-muted-foreground text-[11px] font-mono">{label}</span>
+                            <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", isPos ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400")}>
+                                {diffPct >= 0 ? '+' : ''}{diffPct.toFixed(1)}%
+                            </span>
+                        </div>
+                        <div className="space-y-1.5">
+                            <div className="flex items-center justify-between">
+                                <span className="text-foreground font-medium flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: primaryColor }} />
+                                    Atual ({dataPoint?.currDateLabel}):
+                                </span>
+                                <span className="font-bold tabular-nums">{formatCurrency(rev)} <span className="text-[10px] text-muted-foreground font-normal">({ord} ped.)</span></span>
+                            </div>
+                            <div className="flex items-center justify-between text-muted-foreground">
+                                <span className="flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full inline-block border border-dashed border-muted-foreground" />
+                                    Comparado ({dataPoint?.prevDateLabel}):
+                                </span>
+                                <span className="font-semibold tabular-nums text-foreground">{formatCurrency(compRev)} <span className="text-[10px] text-muted-foreground font-normal">({compOrd} ped.)</span></span>
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
+
             const rev = payload.find((p: any) => p.dataKey === 'revenue')?.value ?? 0
             const ord = payload.find((p: any) => p.dataKey === 'orders')?.value ?? 0
-            const primaryColor = chartPalette?.[0] || "var(--chart-1)"
 
             return (
                 <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-md text-xs min-w-[180px]">
@@ -813,46 +950,165 @@ export default function SalesPage() {
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    className="h-8 gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg"
+                                    className={cn(
+                                        "h-8 gap-2 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg",
+                                        isComparing && "border-primary/50 ring-1 ring-primary/20 bg-primary/[0.03]"
+                                    )}
                                 >
                                     <CalendarIcon className="w-3.5 h-3.5 text-foreground/80" />
-                                    {formattedDateRange}
+                                    {triggerDateDisplay}
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0 bg-card border border-border rounded-lg shadow-xl overflow-hidden" align="end">
                                 <div className="flex flex-col sm:flex-row">
-                                    {/* Left sidebar: Preset Options */}
-                                    <div className="w-full sm:w-[155px] p-2 border-b sm:border-b-0 sm:border-r border-border bg-muted/30 flex flex-col gap-0.5 shrink-0">
-                                        {DATE_PRESETS.map((preset) => {
-                                            const isSelected = dateFilter === preset.key
-                                            return (
-                                                <button
-                                                    key={preset.key}
-                                                    onClick={() => {
-                                                        setDateFilter(preset.key)
-                                                        setCustomRange(undefined)
-                                                        setCalendarOpen(false)
+                                    {/* Left sidebar: Preset Options & Compare Toggle */}
+                                    <div className="w-full sm:w-[170px] p-2.5 border-b sm:border-b-0 sm:border-r border-border bg-muted/30 flex flex-col justify-between shrink-0">
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-2 py-1 block">
+                                                Período Principal
+                                            </span>
+                                            {DATE_PRESETS.map((preset) => {
+                                                const isSelected = dateFilter === preset.key
+                                                return (
+                                                    <button
+                                                        key={preset.key}
+                                                        onClick={() => {
+                                                            setDateFilter(preset.key)
+                                                            setCustomRange(undefined)
+                                                            if (!isComparing) {
+                                                                setCalendarOpen(false)
+                                                            }
+                                                        }}
+                                                        className={cn(
+                                                            "w-full text-left px-2.5 py-1.5 text-xs rounded-md transition-all cursor-pointer select-none",
+                                                            isSelected
+                                                                ? "bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-border font-semibold"
+                                                                : "text-muted-foreground hover:text-foreground font-medium"
+                                                        )}
+                                                    >
+                                                        {preset.label}
+                                                    </button>
+                                                )
+                                            })}
+                                        </div>
+
+                                        {/* Comparative Mode Toggle & Options */}
+                                        <div className="pt-2.5 mt-2 border-t border-border flex flex-col gap-2">
+                                            <div className="flex items-center justify-between px-1">
+                                                <span className="text-xs font-semibold text-foreground">
+                                                    Comparar
+                                                </span>
+                                                <Switch 
+                                                    checked={isComparing} 
+                                                    onCheckedChange={(checked) => {
+                                                        setIsComparing(checked)
                                                     }}
-                                                    className={cn(
-                                                        "w-full text-left px-3 py-1.5 text-xs rounded-md transition-all cursor-pointer select-none",
-                                                        isSelected
-                                                            ? "bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-border font-semibold"
-                                                            : "text-muted-foreground hover:text-foreground font-medium"
-                                                    )}
-                                                >
-                                                    {preset.label}
-                                                </button>
-                                            )
-                                        })}
+                                                />
+                                            </div>
+
+                                            {isComparing && (
+                                                <div className="flex flex-col gap-1 bg-card/60 p-1 rounded-md border border-border/80">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setComparisonType('previous_period')}
+                                                        className={cn(
+                                                            "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
+                                                            comparisonType === 'previous_period'
+                                                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                                                : "text-muted-foreground hover:text-foreground"
+                                                        )}
+                                                    >
+                                                        Período anterior
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setComparisonType('same_period_last_year')}
+                                                        className={cn(
+                                                            "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
+                                                            comparisonType === 'same_period_last_year'
+                                                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                                                : "text-muted-foreground hover:text-foreground"
+                                                        )}
+                                                    >
+                                                        Ano anterior (YoY)
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setComparisonType('custom')
+                                                            setActiveCalendarTab('compare')
+                                                        }}
+                                                        className={cn(
+                                                            "w-full text-left px-2 py-1 text-[11px] rounded transition-all cursor-pointer",
+                                                            comparisonType === 'custom'
+                                                                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                                                : "text-muted-foreground hover:text-foreground"
+                                                        )}
+                                                    >
+                                                        Personalizado
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
 
                                     {/* Right: Interactive 2-month Calendar */}
-                                    <div className="p-2.5 bg-card">
+                                    <div className="p-3 bg-card flex flex-col justify-between">
+                                        {isComparing && comparisonType === 'custom' && (
+                                            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-border">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveCalendarTab('primary')}
+                                                    className={cn(
+                                                        "flex-1 text-center py-1.5 px-2 text-xs font-semibold rounded-md transition-all border cursor-pointer",
+                                                        activeCalendarTab === 'primary'
+                                                            ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                                                            : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                                                    )}
+                                                >
+                                                    Período Principal
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveCalendarTab('compare')}
+                                                    className={cn(
+                                                        "flex-1 text-center py-1.5 px-2 text-xs font-semibold rounded-md transition-all border cursor-pointer",
+                                                        activeCalendarTab === 'compare'
+                                                            ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                                                            : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                                                    )}
+                                                >
+                                                    Período Comparado
+                                                </button>
+                                            </div>
+                                        )}
+
                                         <Calendar
                                             mode="range"
                                             numberOfMonths={2}
-                                            selected={customRange || { from: startDate, to: endDate }}
+                                            selected={
+                                                isComparing && comparisonType === 'custom' && activeCalendarTab === 'compare'
+                                                    ? (customCompareRange || { from: prevStartDate, to: prevEndDate })
+                                                    : (customRange || { from: startDate, to: endDate })
+                                            }
                                             onSelect={(range) => {
+                                                if (isComparing && comparisonType === 'custom' && activeCalendarTab === 'compare') {
+                                                    if (range?.from && range?.to) {
+                                                        const fromDate = new Date(range.from)
+                                                        fromDate.setHours(0,0,0,0)
+                                                        const toDate = new Date(range.to)
+                                                        toDate.setHours(23,59,59,999)
+                                                        setCustomCompareRange({ from: fromDate, to: toDate })
+                                                    } else if (range?.from) {
+                                                        const fromDate = new Date(range.from)
+                                                        fromDate.setHours(0,0,0,0)
+                                                        setCustomCompareRange({ from: fromDate, to: undefined })
+                                                    } else {
+                                                        setCustomCompareRange(undefined)
+                                                    }
+                                                    return
+                                                }
+
                                                 if (range?.from && range?.to) {
                                                     const fromDate = new Date(range.from)
                                                     fromDate.setHours(0,0,0,0)
@@ -869,6 +1125,23 @@ export default function SalesPage() {
                                                 }
                                             }}
                                         />
+
+                                        <div className="flex items-center justify-between pt-3 mt-2 border-t border-border">
+                                            <div className="text-[11px] text-muted-foreground font-mono">
+                                                {isComparing ? (
+                                                    <span>{formattedDateRange} <span className="font-semibold text-foreground">vs.</span> {formattedCompareDateRange}</span>
+                                                ) : (
+                                                    <span>{formattedDateRange}</span>
+                                                )}
+                                            </div>
+                                            <Button 
+                                                size="sm" 
+                                                className="h-7 text-xs px-3"
+                                                onClick={() => setCalendarOpen(false)}
+                                            >
+                                                Aplicar
+                                            </Button>
+                                        </div>
                                     </div>
                                 </div>
                             </PopoverContent>
@@ -980,9 +1253,15 @@ export default function SalesPage() {
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                 {formatCurrencyWithCents(kpis?.total_revenue || 0)}
                             </div>
-                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                Faturamento do mês: {formatCurrency(monthRevenue)}
-                            </p>
+                            {isComparing ? (
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    vs. {formatCurrency(prevKpis?.total_revenue || 0)} ({comparisonLabel})
+                                </p>
+                            ) : (
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    Faturamento do mês: {formatCurrency(monthRevenue)}
+                                </p>
+                            )}
                         </div>
                     </div>
 
@@ -998,9 +1277,15 @@ export default function SalesPage() {
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                 {formatNumber(kpis?.total_orders || kpis?.total_items || 0)} <span className="text-sm font-normal text-muted-foreground">ped.</span>
                             </div>
-                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                Média: {avgOrdersPerDay || 0} ped./dia
-                            </p>
+                            {isComparing ? (
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    vs. {formatNumber(prevKpis?.total_orders || prevKpis?.total_items || 0)} ped. ({comparisonLabel})
+                                </p>
+                            ) : (
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    Média: {avgOrdersPerDay || 0} ped./dia
+                                </p>
+                            )}
                         </div>
                     </div>
 
@@ -1016,7 +1301,13 @@ export default function SalesPage() {
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                 {formatCurrencyWithCents(avgTicket)}
                             </div>
-                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">Por pedido pago</p>
+                            {isComparing ? (
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    vs. {formatCurrency(prevAvgTicket)} ({comparisonLabel})
+                                </p>
+                            ) : (
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">Por pedido pago</p>
+                            )}
                         </div>
                     </div>
 
@@ -1032,9 +1323,15 @@ export default function SalesPage() {
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                 {kpis?.gross_margin_percent?.toFixed(1) || '0.0'}%
                             </div>
-                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                Lucro líq: {formatCurrency(netProfitCalc)}
-                            </p>
+                            {isComparing ? (
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    vs. {prevMargin.toFixed(1)}% ({comparisonLabel})
+                                </p>
+                            ) : (
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    Lucro líq: {formatCurrency(netProfitCalc)}
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -1048,29 +1345,49 @@ export default function SalesPage() {
                     <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20 flex-wrap">
                         <div>
                             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                                Curva de Faturamento & Volume
+                                {isComparing ? 'Comparativo de Faturamento' : 'Curva de Faturamento & Volume'}
                             </span>
                             <div className="flex items-center gap-2 mt-0.5">
                                 <span className="text-xl font-bold tracking-tight text-foreground font-display">
-                                    Evolução Diária
+                                    {isComparing ? 'Evolução Comparativa' : 'Evolução Diária'}
                                 </span>
                             </div>
                         </div>
                         <div className="flex items-center gap-4 text-xs font-medium">
-                            <div className="flex items-center gap-1.5 text-foreground">
-                                <span 
-                                    className="w-2.5 h-2.5 rounded-full shrink-0" 
-                                    style={{ backgroundColor: chartPalette?.[0] || "var(--chart-1)" }} 
-                                />
-                                <span>Faturamento (BRL)</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-muted-foreground">
-                                <span 
-                                    className="w-2.5 h-2.5 rounded-full shrink-0" 
-                                    style={{ backgroundColor: chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)" }} 
-                                />
-                                <span>Volume de Pedidos</span>
-                            </div>
+                            {isComparing ? (
+                                <>
+                                    <div className="flex items-center gap-1.5 text-foreground">
+                                        <span 
+                                            className="w-2.5 h-2.5 rounded-full shrink-0" 
+                                            style={{ backgroundColor: chartPalette?.[0] || "var(--chart-1)" }} 
+                                        />
+                                        <span>Atual ({formattedDateRange})</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 text-muted-foreground">
+                                        <span 
+                                            className="w-2.5 h-2.5 rounded-full shrink-0 border border-dashed border-muted-foreground" 
+                                        />
+                                        <span>Comparado ({formattedCompareDateRange})</span>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="flex items-center gap-1.5 text-foreground">
+                                        <span 
+                                            className="w-2.5 h-2.5 rounded-full shrink-0" 
+                                            style={{ backgroundColor: chartPalette?.[0] || "var(--chart-1)" }} 
+                                        />
+                                        <span>Faturamento (BRL)</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 text-muted-foreground">
+                                        <span 
+                                            className="w-2.5 h-2.5 rounded-full shrink-0" 
+                                            style={{ backgroundColor: chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)" }} 
+                                        />
+                                        <span>Volume de Pedidos</span>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </div>
                     
@@ -1101,27 +1418,55 @@ export default function SalesPage() {
                                         hide
                                     />
                                     <Tooltip content={<CustomLineTooltip />} cursor={{ stroke: 'var(--border)', strokeWidth: 1 }} />
-                                    <Line 
-                                        yAxisId="revenue"
-                                        type="monotone" 
-                                        dataKey="revenue" 
-                                        name="Faturamento"
-                                        stroke={chartPalette?.[0] || "var(--chart-1)"} 
-                                        strokeWidth={2.5} 
-                                        dot={{ fill: chartPalette?.[0] || "var(--chart-1)", r: 3 }} 
-                                        activeDot={{ r: 5 }} 
-                                    />
-                                    <Line 
-                                        yAxisId="orders"
-                                        type="monotone" 
-                                        dataKey="orders" 
-                                        name="Pedidos"
-                                        stroke={chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)"} 
-                                        strokeWidth={2} 
-                                        strokeDasharray="4 4"
-                                        dot={false} 
-                                        activeDot={{ r: 4 }} 
-                                    />
+                                    {isComparing ? (
+                                        <>
+                                            <Line 
+                                                yAxisId="revenue"
+                                                type="monotone" 
+                                                dataKey="revenue" 
+                                                name="Faturamento Atual"
+                                                stroke={chartPalette?.[0] || "var(--chart-1)"} 
+                                                strokeWidth={2.5} 
+                                                dot={{ fill: chartPalette?.[0] || "var(--chart-1)", r: 3 }} 
+                                                activeDot={{ r: 5 }} 
+                                            />
+                                            <Line 
+                                                yAxisId="revenue"
+                                                type="monotone" 
+                                                dataKey="compareRevenue" 
+                                                name="Faturamento Comparado"
+                                                stroke="#a1a1aa" 
+                                                strokeWidth={2} 
+                                                strokeDasharray="4 4"
+                                                dot={{ fill: "#a1a1aa", r: 2.5 }} 
+                                                activeDot={{ r: 4 }} 
+                                            />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Line 
+                                                yAxisId="revenue"
+                                                type="monotone" 
+                                                dataKey="revenue" 
+                                                name="Faturamento"
+                                                stroke={chartPalette?.[0] || "var(--chart-1)"} 
+                                                strokeWidth={2.5} 
+                                                dot={{ fill: chartPalette?.[0] || "var(--chart-1)", r: 3 }} 
+                                                activeDot={{ r: 5 }} 
+                                            />
+                                            <Line 
+                                                yAxisId="orders"
+                                                type="monotone" 
+                                                dataKey="orders" 
+                                                name="Pedidos"
+                                                stroke={chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)"} 
+                                                strokeWidth={2} 
+                                                strokeDasharray="4 4"
+                                                dot={false} 
+                                                activeDot={{ r: 4 }} 
+                                            />
+                                        </>
+                                    )}
                                 </LineChart>
                             </ResponsiveContainer>
                         </div>
@@ -1489,8 +1834,8 @@ export default function SalesPage() {
                                                         <div key={item.name} className="space-y-1.5">
                                                             <div className="flex items-center justify-between gap-2">
                                                                 <span className="text-xs font-semibold text-foreground truncate">{item.name}</span>
-                                                                <span className="text-xs font-bold text-foreground font-mono tabular-nums shrink-0">
-                                                                    {shareOfTotal}%
+                                                                <span className="text-xs font-bold text-foreground tabular-nums shrink-0">
+                                                                    {formatCurrency(item.revenue)}
                                                                 </span>
                                                             </div>
                                                             {/* Progress Bar Underneath */}

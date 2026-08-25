@@ -162,7 +162,7 @@ export function SalesDashboardSkeleton({ className }: { className?: string }) {
                                     <div key={loc} className="space-y-1.5">
                                         <div className="flex items-center justify-between">
                                             <div className="h-3 w-24 bg-muted/60 rounded" />
-                                            <div className="h-3 w-12 bg-muted/50 rounded" />
+                                            <div className="h-3 w-20 bg-muted/50 rounded" />
                                         </div>
                                         <div className="h-1.5 w-full bg-muted/30 rounded-full overflow-hidden">
                                             <div className="h-full bg-muted/50 rounded-full" style={{ width: `${80 - loc * 12}%` }} />

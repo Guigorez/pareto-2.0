@@ -407,58 +407,54 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                 {/* Right Column: Top 4 KPI Cards + Specs Card (Matches Main Photo Height) */}
                 <div className="lg:col-span-7 flex flex-col justify-between gap-4 h-full">
                     
-                    {/* 4 Stat / KPI Cards */}
+                    {/* 4 Stat / KPI Cards - Standardized */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 shrink-0">
                         
                         {/* 1. Custo de Importação */}
-                        <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3.5 shadow-2xs">
-                            <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground shrink-0 bg-muted/40">
-                                <DollarSign className="w-4 h-4" />
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground truncate">Custo Importação</span>
                             </div>
-                            <div className="flex flex-col min-w-0">
-                                <span className="text-xs text-muted-foreground font-normal leading-tight truncate">Custo de Importação</span>
-                                <span className="text-lg md:text-xl font-bold tracking-tight text-card-foreground leading-tight mt-1 font-mono">
+                            <div className="p-3.5 flex-1 flex flex-col justify-center">
+                                <div className="text-xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                     {fmtMoney(costPriceNum)}
-                                </span>
+                                </div>
                             </div>
                         </div>
 
                         {/* 2. Estoque */}
-                        <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3.5 shadow-2xs">
-                            <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground shrink-0 bg-muted/40">
-                                <Package className="w-4 h-4" />
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground truncate">Estoque</span>
                             </div>
-                            <div className="flex flex-col min-w-0">
-                                <span className="text-xs text-muted-foreground font-normal leading-tight truncate">Estoque</span>
-                                <span className="text-lg md:text-xl font-bold tracking-tight text-card-foreground leading-tight mt-1 font-mono">
+                            <div className="p-3.5 flex-1 flex flex-col justify-center">
+                                <div className="text-xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                     {fmt(currentStock)} <span className="text-xs font-normal text-muted-foreground">un</span>
-                                </span>
+                                </div>
                             </div>
                         </div>
 
                         {/* 3. CMV */}
-                        <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3.5 shadow-2xs">
-                            <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground shrink-0 bg-muted/40">
-                                <Layers className="w-4 h-4" />
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground truncate">CMV</span>
                             </div>
-                            <div className="flex flex-col min-w-0">
-                                <span className="text-xs text-muted-foreground font-normal leading-tight truncate">CMV</span>
-                                <span className="text-lg md:text-xl font-bold tracking-tight text-card-foreground leading-tight mt-1 font-mono">
+                            <div className="p-3.5 flex-1 flex flex-col justify-center">
+                                <div className="text-xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                     {fmtMoney(costPriceNum)}
-                                </span>
+                                </div>
                             </div>
                         </div>
 
                         {/* 4. Crédito de ICMS */}
-                        <div className="bg-card border border-border rounded-lg p-4 flex items-center gap-3.5 shadow-2xs">
-                            <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground shrink-0 bg-muted/40">
-                                <Coins className="w-4 h-4" />
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground truncate">Crédito de ICMS</span>
                             </div>
-                            <div className="flex flex-col min-w-0">
-                                <span className="text-xs text-muted-foreground font-normal leading-tight truncate">Crédito de ICMS</span>
-                                <span className="text-lg md:text-xl font-bold tracking-tight text-card-foreground leading-tight mt-1 font-mono">
+                            <div className="p-3.5 flex-1 flex flex-col justify-center">
+                                <div className="text-xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                     {fmtMoney(taxCreditNum)}
-                                </span>
+                                </div>
                             </div>
                         </div>
 
@@ -468,45 +464,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                     <div className="bg-card border border-border rounded-lg p-6 shadow-2xs flex-1 flex flex-col justify-start">
                         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start w-full">
                             
-                            {/* Inner Left: Description & Key Features (6 cols) */}
-                            <div className="md:col-span-6 space-y-4">
-                                
-                                {/* Description */}
-                                <div>
-                                    <h3 className="text-xs font-bold text-slate-900 dark:text-white mb-1">
-                                        Description:
-                                    </h3>
-                                    <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                                        {formData.notes}
-                                    </p>
-                                </div>
-
-                                {/* Key Features */}
-                                <div>
-                                    <h3 className="text-xs font-bold text-slate-900 dark:text-white mb-1.5">
-                                        Key Features:
-                                    </h3>
-                                    <ul className="space-y-2 text-xs text-slate-500 dark:text-slate-400">
-                                        <li className="flex items-center gap-2">
-                                            <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                            <span>Lead Time de Produção: <strong className="text-slate-700 dark:text-slate-300">{formData.supplierLeadTime} dias</strong></span>
-                                        </li>
-                                        <li className="flex items-center gap-2">
-                                            <ShieldAlert className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                                            <span>Índice de Qualidade (QC): <strong className="text-emerald-600 dark:text-emerald-400">{formData.qcScore}%</strong> ({formData.qcProblems})</span>
-                                        </li>
-                                        <li className="flex items-center gap-2">
-                                            <Barcode className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                            <span>EAN / Código: <span className="font-mono text-slate-700 dark:text-slate-300">{formData.ean}</span></span>
-                                        </li>
-                                        <li className="flex items-center gap-2">
-                                            <FolderTree className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                            <span>Grupo Comercial: <span className="text-slate-700 dark:text-slate-300">{realProfile?.product_group_name || 'Individual'}</span></span>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                            </div>
+                            {/* Inner Left: Empty space */}
+                            <div className="md:col-span-6" />
 
                             {/* Inner Right: Specifications Table (6 cols) */}
                             <div className="md:col-span-6 w-full">

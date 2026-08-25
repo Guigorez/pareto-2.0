@@ -376,9 +376,9 @@ export default function DemoSepiaPage() {
                             <div className="space-y-3">
                                 {locations.map((loc) => (
                                     <div key={loc.name} className="space-y-1">
-                                        <div className="flex items-center justify-between text-xs">
+                                        <div className="flex items-center justify-between gap-2">
                                             <span className="font-medium text-[#262320]">{loc.name}</span>
-                                            <span className="font-bold text-[#9a3412] font-mono">{loc.share}%</span>
+                                            <span className="font-bold text-[#9a3412] tabular-nums">{formatCurrency(loc.revenue)}</span>
                                         </div>
                                         <div className="w-full h-1.5 bg-[#eaddc7] rounded-full overflow-hidden">
                                             <div
