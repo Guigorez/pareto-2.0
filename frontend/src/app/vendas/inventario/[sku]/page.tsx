@@ -460,35 +460,37 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
 
                     </div>
 
-                    {/* Product Specs & Options Box - Stretches full height to match Main Photo */}
-                    <div className="bg-card border border-border rounded-lg p-6 shadow-2xs flex-1 flex flex-col justify-start">
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start w-full">
-                            
-                            {/* Inner Left: Empty space */}
-                            <div className="md:col-span-6" />
-
-                            {/* Inner Right: Specifications Table (6 cols) */}
-                            <div className="md:col-span-6 w-full">
-                                <div className="border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden divide-y divide-slate-200 dark:divide-white/10 text-xs w-full shadow-xs">
-                                    <div className="flex items-center justify-between p-3 bg-white dark:bg-[#121214]">
-                                        <span className="font-semibold text-slate-900 dark:text-white">Custo Estimado por Unidade (Mês)</span>
-                                        <span className="text-slate-600 dark:text-slate-400 font-mono font-medium">R$ {estimatedMonthlyStorageCost}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between p-3 bg-white dark:bg-[#121214]">
-                                        <span className="font-semibold text-slate-900 dark:text-white">Dimensões</span>
-                                        <span className="text-slate-600 dark:text-slate-400 font-mono">{lengthNum} x {widthNum} x {heightNum} cm</span>
-                                    </div>
-                                    <div className="flex items-center justify-between p-3 bg-white dark:bg-[#121214]">
-                                        <span className="font-semibold text-slate-900 dark:text-white">Peso</span>
-                                        <span className="text-slate-600 dark:text-slate-400 font-mono">{weightNum} kg</span>
-                                    </div>
-                                    <div className="flex items-center justify-between p-3 bg-white dark:bg-[#121214]">
-                                        <span className="font-semibold text-slate-900 dark:text-white">Volume Espacial</span>
-                                        <span className="text-slate-600 dark:text-slate-400 font-mono">{volumeM3} m³</span>
-                                    </div>
-                                </div>
+                    {/* Product Specs & Description Box */}
+                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs flex-1 flex flex-col justify-between">
+                        {/* Top: 4 Horizontal Specs Columns */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-start w-full">
+                            <div className="flex flex-col">
+                                <span className="text-[11px] font-medium text-muted-foreground">Custo Estimado por Unidade (Mês)</span>
+                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono mt-1">R$ {estimatedMonthlyStorageCost}</span>
                             </div>
+                            <div className="flex flex-col">
+                                <span className="text-[11px] font-medium text-muted-foreground">Dimensões</span>
+                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono mt-1">{lengthNum} x {widthNum} x {heightNum} cm</span>
+                            </div>
+                            <div className="flex flex-col">
+                                <span className="text-[11px] font-medium text-muted-foreground">Peso</span>
+                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono mt-1">{weightNum} kg</span>
+                            </div>
+                            <div className="flex flex-col">
+                                <span className="text-[11px] font-medium text-muted-foreground">Volume Espacial</span>
+                                <span className="text-xs sm:text-sm font-semibold text-foreground font-mono mt-1">{volumeM3} m³</span>
+                            </div>
+                        </div>
 
+                        {/* Divisor */}
+                        <div className="border-t border-border my-4" />
+
+                        {/* Bottom: Descrição */}
+                        <div className="flex-1 flex flex-col justify-start">
+                            <h4 className="text-xs font-semibold text-foreground mb-1.5">Descrição</h4>
+                            <p className="text-xs leading-relaxed text-muted-foreground whitespace-pre-line">
+                                {formData.notes || realProfile?.notes || 'Nenhuma descrição informada.'}
+                            </p>
                         </div>
                     </div>
 
@@ -833,6 +835,17 @@ export default function ProductDetailPage({ params }: { params: Promise<{ sku: s
                                 value={formData.unitsPerPallet} 
                                 onChange={e => setFormData({ ...formData, unitsPerPallet: e.target.value })}
                                 placeholder="Ex: 100"
+                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
+                            />
+                        </div>
+
+                        <div className="col-span-2">
+                            <label className="font-semibold block mb-1">Descrição</label>
+                            <textarea 
+                                rows={3}
+                                value={formData.notes} 
+                                onChange={e => setFormData({ ...formData, notes: e.target.value })}
+                                placeholder="Descrição detalhada do produto..."
                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
                             />
                         </div>

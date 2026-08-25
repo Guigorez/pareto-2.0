@@ -1197,6 +1197,55 @@ export default function SalesPage() {
         return { percent: diffPoints, isPositive, formatted, isZero: Math.abs(diffPoints) < 0.05 }
     }, [currentMargin, prevMargin])
 
+    const firstCardSubtitle = useMemo(() => {
+        if (isComparing) {
+            return `vs. ${formatCurrency(prevKpis?.total_revenue || 0)} (${comparisonLabel})`
+        }
+
+        if (dateFilter === 'ano') {
+            return `Faturamento do ano passado: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === 'ano_passado') {
+            return `Faturamento de 2 anos atrás: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === 'mes') {
+            return `Faturamento do mês anterior: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === 'mes_passado') {
+            return `Faturamento do mês retrasado: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === 'semana') {
+            return `Faturamento da semana anterior: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === 'semana_passada') {
+            return `Faturamento da semana retrasada: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === '7dias') {
+            return `7 dias anteriores: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === '14dias') {
+            return `14 dias anteriores: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === '28dias') {
+            return `28 dias anteriores: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === '30dias') {
+            return `30 dias anteriores: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === 'ontem') {
+            return `Faturamento de anteontem: ${formatCurrency(prevKpis?.total_revenue || 0)}`
+        }
+        if (dateFilter === 'hoje') {
+            return `Faturamento do mês: ${formatCurrency(monthRevenue)}`
+        }
+
+        if (prevKpis?.total_revenue !== undefined && prevKpis.total_revenue > 0) {
+            return `Período anterior: ${formatCurrency(prevKpis.total_revenue)}`
+        }
+
+        return `Faturamento do mês: ${formatCurrency(monthRevenue)}`
+    }, [isComparing, dateFilter, prevKpis?.total_revenue, comparisonLabel, monthRevenue])
+
     const channelPipelineData = useMemo(() => {
         if (!data?.channel_performance || data.channel_performance.length === 0) return []
         const totalRevenue = data.channel_performance.reduce((acc: number, c: any) => acc + (c.revenue || 0), 0) || 1
@@ -1602,15 +1651,9 @@ export default function SalesPage() {
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                 {formatCurrencyWithCents(kpis?.total_revenue || 0)}
                             </div>
-                            {isComparing ? (
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    vs. {formatCurrency(prevKpis?.total_revenue || 0)} ({comparisonLabel})
-                                </p>
-                            ) : (
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    Faturamento do mês: {formatCurrency(monthRevenue)}
-                                </p>
-                            )}
+                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                {firstCardSubtitle}
+                            </p>
                         </div>
                     </div>
 
