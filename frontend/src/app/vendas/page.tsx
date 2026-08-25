@@ -2309,19 +2309,45 @@ export default function SalesPage() {
                                                 </div>
                                             ) : (
                                                 <div className="flex flex-col w-full">
-                                                    {/* Top Multi-Segment Stacked Progress Bar (Estados) */}
-                                                    <div className="w-full h-2.5 bg-muted/40 rounded-full overflow-hidden flex mb-6">
-                                                        {locationPipelineData.stateSegments.map((st: any) => (
-                                                            <div 
-                                                                key={st.uf}
-                                                                className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
-                                                                style={{ 
-                                                                    width: `${st.share}%`, 
-                                                                    backgroundColor: st.color 
-                                                                }}
-                                                                title={`${st.name} (${st.uf}): ${st.orders} ped. · ${formatCurrency(st.revenue)} (${st.share.toFixed(0)}%)`}
-                                                            />
-                                                        ))}
+                                                    {/* Top Multi-Segment Stacked Progress Bar (Estados) with Acronyms */}
+                                                    <div className="flex flex-col gap-2 mb-6">
+                                                        <div className="w-full h-3.5 bg-muted/40 rounded-full overflow-hidden flex shadow-inner">
+                                                            {locationPipelineData.stateSegments.map((st: any) => (
+                                                                <div 
+                                                                    key={st.uf}
+                                                                    className="h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full relative flex items-center justify-center overflow-hidden"
+                                                                    style={{ 
+                                                                        width: `${st.share}%`, 
+                                                                        backgroundColor: st.color 
+                                                                    }}
+                                                                    title={`${st.name} (${st.uf}): ${st.orders} ped. · ${formatCurrency(st.revenue)} (${st.share.toFixed(0)}%)`}
+                                                                >
+                                                                    {st.share >= 8 && (
+                                                                        <span className="text-[9px] font-bold text-white/90 font-mono tracking-tight select-none">
+                                                                            {st.uf}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+
+                                                        {/* State Acronyms Legend */}
+                                                        <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap pt-0.5">
+                                                            {locationPipelineData.stateSegments.slice(0, 6).map((st: any) => (
+                                                                <div 
+                                                                    key={st.uf} 
+                                                                    className="flex items-center gap-1.5 text-[11px] cursor-default" 
+                                                                    title={`${st.name}: ${st.orders} ped. · ${formatCurrency(st.revenue)} (${st.share.toFixed(1)}%)`}
+                                                                >
+                                                                    <span 
+                                                                        className="w-2 h-2 rounded-full shrink-0" 
+                                                                        style={{ backgroundColor: st.color }} 
+                                                                    />
+                                                                    <span className="font-semibold text-foreground">{st.uf}</span>
+                                                                    <span className="text-muted-foreground font-mono text-[10px]">{st.share.toFixed(0)}%</span>
+                                                                </div>
+                                                            ))}
+                                                        </div>
                                                     </div>
 
                                                     {/* Cities List */}
