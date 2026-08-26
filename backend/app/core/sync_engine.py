@@ -418,9 +418,6 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
 
     # Convert to list of dicts
     records = df.to_dicts()
-    if records:
-        print(f"DEBUG: Record keys found: {list(records[0].keys())}")
-        print(f"DEBUG: Sample record marketplace_order_id: {records[0].get('marketplace_order_id')}")
     now = datetime.utcnow()
 
     params_list = []
@@ -505,10 +502,6 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
             batch_params = params_list[i:i + BATCH_SIZE]
             
             # Use SQLite/Postgres compatible upsert
-            print(f"DEBUG: Executing sales upsert batch {i//BATCH_SIZE} with {len(batch_params)} records...")
-            if len(batch_params) >= 2:
-                print(f"DEBUG: P0 marketplace_order_id: {batch_params[0].get('marketplace_order_id')}")
-                print(f"DEBUG: P1 marketplace_order_id: {batch_params[1].get('marketplace_order_id')}")
             await db.execute(
                 text("""
                     INSERT INTO sales (company_id, erp_order_id, issue_date, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, difal_amount, marketplace_order_id, synced_at)
@@ -532,7 +525,6 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
 
             # Fetch the sale IDs just upserted so we can upsert sale_items
             erp_ids = [p["erp_order_id"] for p in batch_params]
-            print(f"DEBUG: Fetching {len(erp_ids)} sale IDs for items upsert...")
             
             from sqlalchemy import bindparam
             
@@ -558,7 +550,6 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
             sale_id_map = {row[1]: row[0] for row in id_rows}
             # Gather items for this batch
             batch_items_by_order = {erp_id: items_by_order[erp_id] for erp_id in erp_ids}
-            print(f"DEBUG: Upserting items for {len(batch_items_by_order)} orders...")
             await _upsert_sale_items(db, company_id, sale_id_map, batch_items_by_order, now)
             
             total_upserted += len(batch_params)

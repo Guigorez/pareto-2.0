@@ -265,10 +265,10 @@ export function AdsWeeklyPlanner() {
   const resetPlanForm = () => { setNewPlan({ product_sku: '', ads_group_id: null, channel: 'GLOBAL', marketplace: 'SHOPEE', week_start_date: weekStartStr, ads_category: 'DIARIO', orders_with_ads: 0, total_orders: 0 }); setNewGroupSkus([]); setNewGroupIds([]); setIsAdding(false); setIsEditing(false) }
   const toggleProduct = useCallback((id: string) => {
       setExpandedProducts(prev => {
-          const next = new Set(prev)
-          if (next.has(id)) next.delete(id)
-          else next.add(id)
-          return next
+          if (prev.has(id)) {
+            return new Set();
+          }
+          return new Set([id]);
       })
   }, [])
   const selectMarketplace = useCallback((groupId: string, mktId: string) => {

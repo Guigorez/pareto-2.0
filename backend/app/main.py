@@ -134,7 +134,6 @@ async def add_process_time_header(request: Request, call_next):
 
 # --- ROUTERS ---
 
-from app.modules.assistant.router import router as assistant_router
 from app.modules.auth.router_roles import router as roles_router
 from app.modules.config.router import router as config_router
 from app.modules.finance.marketplace.router import router as marketplace_router
@@ -145,7 +144,6 @@ from app.modules.inventory.abc_xyz_router import router as abc_xyz_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.inventory.sync_router import router as inventory_sync_router
 from app.modules.notifications.router import router as notifications_router
-from app.modules.purchase.repurchase_router import router as repurchase_router
 from app.modules.purchase.router import router as purchase_router
 from app.modules.purchase.router_operation import router as operation_router
 from app.modules.purchase.router_simulation import router as simulation_router
@@ -161,6 +159,8 @@ from app.modules.tasks.router import router as tasks_router
 from app.modules.cron.router import router as cron_router
 from app.modules.mercado_livre.router import router as mercado_livre_router
 from app.modules.rma.router import router as rma_router
+from app.modules.guilhermina.router import router as guilhermina_router
+from app.modules.nala.router import router as nala_router
 
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
 app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])
@@ -189,15 +189,15 @@ from app.modules.admin.router_companies import router as admin_companies_router
 app.include_router(admin_companies_router, prefix=f"{settings.API_V1_STR}/admin/companies", tags=["Admin Companies"])
 app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
 app.include_router(search_router, prefix=f"{settings.API_V1_STR}/search", tags=["Search"])
-app.include_router(assistant_router, prefix=f"{settings.API_V1_STR}/assistant", tags=["Assistant"])
 app.include_router(reports_router, prefix=f"{settings.API_V1_STR}/reports", tags=["Reports"])
 app.include_router(notifications_router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
 app.include_router(home_router, prefix=f"{settings.API_V1_STR}/home", tags=["Home Dashboard"])
 app.include_router(ads_router, prefix=f"{settings.API_V1_STR}/ads", tags=["ADS / Marketing"])
-app.include_router(repurchase_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Repurchase suggestions"])
 app.include_router(cron_router, prefix=f"{settings.API_V1_STR}/cron", tags=["Cron Jobs"])
 app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory Analytics"])
 app.include_router(mercado_livre_router, prefix=f"{settings.API_V1_STR}/ml", tags=["Mercado Livre"])
+app.include_router(guilhermina_router, prefix=f"{settings.API_V1_STR}", tags=["Guilhermina Megatron AI"])
+app.include_router(nala_router, prefix=f"{settings.API_V1_STR}", tags=["Nala AI - Compras & COMEX"])
 
 # Force reload to apply router changes
 @app.get("/")

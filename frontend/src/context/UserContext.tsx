@@ -1,14 +1,45 @@
 'use client'
 
-import { createContext, useContext, useMemo, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useEffect, useRef, useState } from 'react'
 import { User } from '@/components/modules/tasks/types'
 import { useUser, useClerk, useAuth } from '@clerk/nextjs'
 import { toast } from 'sonner'
-// @ts-ignore
 import Cookies from 'js-cookie'
 import api from '@/services/api'
 
 type UserRole = 'admin' | 'supervisor' | 'user' | 'gerente'
+
+interface UserPermission {
+  resource: string
+  can_view?: boolean
+  can_edit?: boolean
+  can_delete?: boolean
+}
+
+interface Company {
+  id?: string | number
+  slug: string
+  name?: string
+  trading_name?: string
+  is_default?: boolean
+  [key: string]: unknown
+}
+
+interface DbUser {
+  id?: string
+  is_superuser?: boolean
+  permissions?: UserPermission[]
+}
+
+interface ProfileUpdate {
+  name?: string
+  nickname?: string
+  language?: string
+  currency?: string
+  timezone?: string
+  favoritePages?: string[]
+  avatar?: string
+}
 
 export interface AppUser extends User {
   nickname: string
@@ -18,7 +49,7 @@ export interface AppUser extends User {
   timezone?: string
   favoritePages?: string[]
   is_superuser?: boolean
-  permissions?: any[]
+  permissions?: UserPermission[]
   db_id?: string
 }
 
@@ -26,9 +57,9 @@ interface UserContextValue {
   currentUser: AppUser | null
   isLoading: boolean
   logout: () => Promise<void>
-  updateProfile?: (id: string, data: any) => Promise<void>
-  companies: any[]
-  activeCompany: any | null
+  updateProfile: (id: string, data: ProfileUpdate) => Promise<void>
+  companies: Company[]
+  activeCompany: Company | null
   activeCompanySlug: string
   handleCompanySwitch: (slug: string) => void
 }
@@ -39,9 +70,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const { user, isLoaded: isClerkLoaded } = useUser();
   const clerk = useClerk();
   const { getToken } = useAuth();
+  const getTokenRef = useRef(getToken);
+  getTokenRef.current = getToken;
   const { signOut } = clerk;
   
-  const [dbUser, setDbUser] = useState<any>(null);
+  const [dbUser, setDbUser] = useState<DbUser | null>(null);
 
   const isLoading = !isClerkLoaded;
 
@@ -86,15 +119,14 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     } as AppUser
   }, [user, dbUser])
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await signOut();
     window.location.href = '/login'
-  }
+  }, [signOut])
 
-  const updateProfile = async (id: string, data: any) => {
+  const updateProfile = useCallback(async (id: string, data: ProfileUpdate) => {
     if (!user) return;
     try {
-      const updates: any = {};
       if ((data.name && data.name !== currentUser?.name) || 
           (data.nickname && data.nickname !== currentUser?.nickname) ||
           (data.language && data.language !== currentUser?.language) ||
@@ -104,7 +136,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         try {
           const newMetadata = {
             ...user.unsafeMetadata,
-          };
+          } as Record<string, unknown>;
           if (data.name) newMetadata.name = data.name;
           if (data.nickname) newMetadata.nickname = data.nickname;
           if (data.language) newMetadata.language = data.language;
@@ -149,24 +181,34 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       console.error("Error updating profile", error);
       toast.error("Erro ao atualizar o perfil no servidor.");
     }
-  }
+  }, [currentUser, getToken, user])
 
-  const [companies, setCompanies] = useState<any[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [activeCompanySlug, setActiveCompanySlug] = useState<string>("");
+  const clerkUserId = user?.id;
+  const userEmail = user?.primaryEmailAddress?.emailAddress;
 
   useEffect(() => {
-    if (!user) return;
+    if (!clerkUserId) {
+      setCompanies([]);
+      setDbUser(null);
+      setActiveCompanySlug("");
+      return;
+    }
+
+    let cancelled = false;
 
     const fetchCompanies = async () => {
       try {
         const response = await api.get("/auth/me/companies");
         const fetchedCompanies = response.data;
+        if (cancelled) return;
         setCompanies(fetchedCompanies);
 
         let currentSlug = Cookies.get("pareto_company_slug");
         if (!currentSlug && fetchedCompanies.length > 0) {
           const defaultCompany =
-            fetchedCompanies.find((company: any) => company.is_default) || fetchedCompanies[0];
+            fetchedCompanies.find((company: Company) => company.is_default) || fetchedCompanies[0];
           currentSlug = defaultCompany.slug;
           if (currentSlug) {
             Cookies.set("pareto_company_slug", currentSlug);
@@ -179,30 +221,33 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         
         // Fetch User Permissions from DB
         try {
-          const token = await getToken();
+          const token = await getTokenRef.current();
           const userRes = await api.get("/members/me", {
             headers: {
               Authorization: `Bearer ${token}`,
-              "X-User-Email": user?.primaryEmailAddress?.emailAddress
+              "X-User-Email": userEmail
             }
           });
-          setDbUser(userRes.data);
+          if (!cancelled) setDbUser(userRes.data);
         } catch (err) {
-          console.error("Failed to fetch user permissions", err);
+          if (!cancelled) console.error("Failed to fetch user permissions", err);
         }
       } catch (error) {
-        console.error("Failed to fetch companies", error);
+        if (!cancelled) console.error("Failed to fetch companies", error);
       }
     };
 
-    fetchCompanies();
-  }, [user?.id]);
+    void fetchCompanies();
+    return () => {
+      cancelled = true;
+    };
+  }, [clerkUserId, userEmail]);
 
-  const handleCompanySwitch = (slug: string) => {
+  const handleCompanySwitch = useCallback((slug: string) => {
     Cookies.set("pareto_company_slug", slug);
     setActiveCompanySlug(slug);
     window.location.reload();
-  };
+  }, []);
 
   const activeCompany = useMemo(() => {
     return companies.find((company) => company.slug === activeCompanySlug) || null;
@@ -217,7 +262,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     activeCompany,
     activeCompanySlug,
     handleCompanySwitch
-  }), [currentUser, isLoading, companies, activeCompany, activeCompanySlug])
+  }), [currentUser, isLoading, logout, updateProfile, companies, activeCompany, activeCompanySlug, handleCompanySwitch])
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>
 }

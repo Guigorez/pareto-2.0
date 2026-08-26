@@ -658,14 +658,277 @@ def save_goal_by_month(
 def delete_goal_by_month(
     request: Request,
     year: int,
+    exclude_air_fryer: bool = Query(False),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna distribuicao de genero por produto e marketplace.
+    """
+    if not start_date or not end_date:
+        start, end = get_default_date_range()
+        if not start_date:
+            start_date = start
+        if not end_date:
+            end_date = end
+
+    company_id = request.state.company["id"]
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
+    return AnalyticsService.get_gender_by_product_marketplace(
+        session=session,
+        start_date=start_date,
+        end_date=end_date,
+        company_id=company_id,
+        top_n=top_n,
+        exclude_air_fryer=apply_exclusion,
+    )
+
+
+@router.get("/analytics/category-monthly", response_model=List[CategoryMonthlyRow])
+def get_category_monthly(
+    request: Request,
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    exclude_air_fryer: bool = Query(False),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna serie mensal por categoria de produto (receita, quantidade e margem).
+    """
+    if not start_date or not end_date:
+        start, end = get_default_date_range()
+        if not start_date:
+            start_date = start
+        if not end_date:
+            end_date = end
+
+    company_id = request.state.company["id"]
+    apply_exclusion = exclude_air_fryer and is_animoshop_company(request.state.company)
+    return AnalyticsService.get_category_monthly_summary(
+        session=session,
+        start_date=start_date,
+        end_date=end_date,
+        company_id=company_id,
+        exclude_air_fryer=apply_exclusion,
+    )
+
+
+@router.get("/analytics/difal-by-state", response_model=List[StateDifalItem])
+def get_difal_by_state(
+    request: Request,
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """
+    Retorna o valor total de DIFAL acumulado por estado (UF).
+    """
+    company_id = request.state.company["id"]
+    return AnalyticsService.get_difal_by_state(
+        session=session,
+        company_id=company_id,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+
+# --- GOALS ENDPOINTS ---
+
+@router.get("/goals/cycles")
+def get_goal_cycles(request: Request, session: Session = Depends(get_tenant_db_sync)):
+    """Retorna lista de meses com metas definidas."""
+    company_id = request.state.company["id"]
+    return GoalsService.get_all_cycles(session, company_id)
+
+
+@router.get("/goals/periods/{year}/{month}")
+def get_periods_for_month(
+    year: int,
+    month: int
+):
+    """Retorna os períodos (7 dias) que compõem um mês."""
+    from app.modules.sales.period_utils import get_current_period, get_periods_for_month
+    periods = get_periods_for_month(year, month)
+    current = get_current_period()
+    return {
+        "periods": periods,
+        "current_period": current
+    }
+
+
+@router.get("/goals/context/{year}/{month}", response_model=GoalContextResponse)
+def get_goal_context_data(
+    request: Request,
+    year: int,
+    month: int,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """Retorna dados de contexto (vendas do mes passado) para o planejamento de metas."""
+    company_id = request.state.company["id"]
+    return GoalsService.get_goal_context(session, year, month, company_id)
+
+
+@router.get("/goals/progress/{year}/{month}")
+def get_goal_progress_data(
+    request: Request,
+    year: int,
+    month: int,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """Retorna o progresso atual das metas cruzando com as vendas reais."""
+    company_id = request.state.company["id"]
+    return GoalsService.get_goal_progress(session, year, month, company_id)
+
+
+@router.get("/goals/performance/{year}/{month}")
+def get_goal_performance_data(
+    request: Request,
+    year: int,
+    month: int,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """Retorna o detalhamento do desempenho das metas por produto e período."""
+    company_id = request.state.company["id"]
+    return GoalsService.get_goal_performance_detail(session, year, month, company_id)
+
+
+
+
+@router.get("/goals/{year}/{month}")
+def get_goal_by_month(
+    request: Request,
+    year: int,
+    month: int,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """Retorna meta global e produtos de um mês específico."""
+    company_id = request.state.company["id"]
+    goal = GoalsService.get_goal_by_period(session, year, month, company_id)
+
+    if not goal or goal.id is None:
+        return {"goal": None, "products": []}
+    
+    products = GoalsService.get_goal_products(session, goal.id)
+    
+    # Parse weekly_config strings to objects
+    processed_products = []
+    for p in products:
+        p_dict = p.model_dump()
+        try:
+            p_dict["weekly_config"] = json.loads(p.weekly_config)
+        except:
+            p_dict["weekly_config"] = []
+        processed_products.append(p_dict)
+        
+    return {
+        "goal": goal,
+        "products": processed_products
+    }
+
+
+@router.post("/goals/{year}/{month}")
+def save_goal_by_month(
+    request: Request,
+    year: int,
+    month: int,
+    data: dict,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """Salva ou atualiza metas para um mês."""
+    company_id = request.state.company["id"]
+    products_data = data.get("products", [])
+    status = data.get("status", "draft")
+    
+    goal = GoalsService.save_goal(
+        session=session,
+        year=year,
+        month=month,
+        company_id=company_id,
+        products_data=products_data,
+        status=status
+    )
+
+    return {"message": "Meta salva com sucesso", "goal_id": goal.id}
+
+@router.delete("/goals/{year}/{month}")
+def delete_goal_by_month(
+    request: Request,
+    year: int,
     month: int,
     session: Session = Depends(get_tenant_db_sync)
 ):
     """Remove metas de um mês específico."""
     company_id = request.state.company["id"]
     success = GoalsService.delete_goal(session, year, month, company_id)
-
     from fastapi import HTTPException
     if not success:
         raise HTTPException(status_code=404, detail="Meta não encontrada")
     return {"message": "Meta removida com sucesso"}
+
+
+@router.get("/goals/logs/{year}/{month}")
+def get_goal_activity_logs(
+    request: Request,
+    year: int,
+    month: int,
+    sku: Optional[str] = None,
+    limit: int = 50,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """Retorna logs de atividade e histórico de alterações de preços/metas."""
+    company_id = request.state.company["id"]
+    period = f"{year:04d}-{month:02d}"
+    return GoalsService.get_activity_logs(
+        session=session,
+        company_id=company_id,
+        period=period,
+        sku=sku,
+        limit=limit
+    )
+
+
+@router.post("/goals/logs/{year}/{month}")
+def create_goal_activity_log(
+    request: Request,
+    year: int,
+    month: int,
+    data: dict,
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """Cria um registro manual ou nota no log de atividades de metas."""
+    company_id = request.state.company["id"]
+    period = f"{year:04d}-{month:02d}"
+    
+    return GoalsService.create_activity_log(
+        session=session,
+        company_id=company_id,
+        period=period,
+        sku=data.get("sku"),
+        product_name=data.get("product_name"),
+        week_number=data.get("week_number"),
+        action_type=data.get("action_type", "price_change"),
+        old_value=data.get("old_value"),
+        new_value=data.get("new_value"),
+        author=data.get("author", "Matheus"),
+        description=data.get("description")
+    )
+
+
+@router.get("/goals/ai-analysis/{year}/{month}")
+async def get_luneta_ai_insights_endpoint(
+    request: Request,
+    year: int,
+    month: int,
+    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.7 Flash"),
+    session: Session = Depends(get_tenant_db_sync)
+):
+    """Gera ou recupera do cache o diagnóstico tático da Luneta via GuilherminaService."""
+    company_id = request.state.company["id"]
+    from app.modules.guilhermina.service import GuilherminaService
+    return await GuilherminaService.get_or_generate_luneta_report(
+        session=session,
+        company_id=company_id,
+        year=year,
+        month=month,
+        force_refresh=force_refresh,
+        generated_by="manual_user" if force_refresh else "cache"
+    )

@@ -1,5 +1,4 @@
-import { startOfYear, addDays, getMonth, format, startOfWeek, addWeeks, isSameMonth } from "date-fns"
-import { ptBR } from "date-fns/locale"
+import { addDays, getMonth, format } from "date-fns"
 
 interface Period {
     number: number
@@ -95,8 +94,6 @@ export function getPeriodsForMonth(monthKey: string): Period[] {
 export function getCurrentPeriod(): number {
     const now = new Date()
     // Calculate difference in weeks from Anchor Date
-    const diffTime = Math.abs(now.getTime() - ANCHOR_DATE.getTime())
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
     // This is rough, let's use difference in Calendar Weeks or just 7-day chunks.
 
     // Anchor: Jan 7, 2026 (Wed)

@@ -1,14 +1,11 @@
 from datetime import date
 from typing import List, Optional
-import json
-from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File
-from sqlmodel import Session, select, and_
+from sqlmodel import Session
 
 from app.core.dependencies import get_tenant_db_sync
 from app.modules.sales.schemas import (
-    AdSpendCreate,
     AdSpendBatchCreate,
     AdSpendWeeklyCreate,
     AdSpendResponse,
@@ -29,8 +26,6 @@ from app.modules.sales.ads_group_service import AdsGroupService
 from app.modules.sales.ads_snapshot_service import AdsSnapshotService
 from app.modules.sales.ads_safety_service import AdsSafetyService
 from app.modules.sales.ads_upload_service import AdsUploadService
-from app.modules.sales.models import SaleItem
-
 router = APIRouter(tags=["ADS / Marketing"])
 
 
@@ -47,10 +42,8 @@ async def upload_shopee_csv(
 
 
 def get_default_date_range(start: Optional[date] = None, end: Optional[date] = None):
-    if start and end:
-        return start, end
     today = date.today()
-    return today.replace(day=1), today
+    return start or today.replace(day=1), end or today
 
 
 @router.get("/groups", response_model=List[AdsProductGroupResponse])

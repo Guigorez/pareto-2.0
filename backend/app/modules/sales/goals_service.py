@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from sqlmodel import Session, desc, select
 
-from app.modules.sales.models import GoalProduct, SmartGoal
+from app.modules.sales.models import GoalActivityLog, GoalProduct, SmartGoal
 
 
 class GoalsService:
@@ -26,39 +26,60 @@ class GoalsService:
         month: int, 
         company_id: int,
         products_data: List[Dict],
-        status: str = "draft"
+        status: str = "draft",
+        author: str = "Matheus"
     ) -> SmartGoal:
 
         # 1. Get or Create Goal
         goal = GoalsService.get_goal_by_period(session, year, month, company_id)
+        period_str = f"{year:04d}-{month:02d}"
+        
+        # Keep map of old product configs to calculate delta logs
+        old_products_map: Dict[str, Dict] = {}
+        if goal and goal.id is not None:
+            existing_products = GoalsService.get_goal_products(session, goal.id)
+            for p in existing_products:
+                try:
+                    cfg = json.loads(p.weekly_config) if p.weekly_config else []
+                except Exception:
+                    cfg = []
+                old_products_map[p.product_code.strip()] = {
+                    "product_name": p.product_name,
+                    "target_volume": p.target_volume,
+                    "weekly_config": cfg
+                }
+                session.delete(p)
+
         if not goal:
             goal = SmartGoal(year=year, month=month, company_id=company_id, status=status)
             session.add(goal)
             session.commit()
             session.refresh(goal)
-
+            
+            # Log goal creation
+            log_entry = GoalActivityLog(
+                company_id=company_id,
+                goal_id=goal.id,
+                period=period_str,
+                action_type="goal_created",
+                author=author,
+                description=f"Meta de {period_str} criada com {len(products_data)} produtos."
+            )
+            session.add(log_entry)
         else:
             goal.status = status
             goal.updated_at = datetime.utcnow()
             session.add(goal)
 
-        # 2. Update Products
-        # For simplicity in this version, we delete and recreate product goals for the month
-        # In a production environment, we'd do a more careful upsert
-        if goal.id is not None:
-            existing_products = GoalsService.get_goal_products(session, goal.id)
-            for p in existing_products:
-                session.delete(p)
-        
         total_revenue = 0.0
         total_items = 0
         
         if goal.id is not None:
             for p_data in products_data:
-                # Calculate total volume and revenue for this product
+                product_code = p_data["product_code"].strip()
+                product_name = p_data.get("product_name", product_code)
                 weekly_config = p_data.get("weekly_config", [])
                 
-                # Use weekly config sum if it exists, otherwise use the target_volume passed from the frontend (monthly step)
                 if weekly_config:
                     p_volume = sum(w.get("volume", 0) for w in weekly_config)
                 else:
@@ -69,15 +90,58 @@ class GoalsService:
                 total_items += p_volume
                 total_revenue += p_revenue
                 
+                # Check for changes and log them
+                old_p = old_products_map.get(product_code)
+                if old_p:
+                    # Check volume change
+                    if old_p["target_volume"] != p_volume:
+                        session.add(GoalActivityLog(
+                            company_id=company_id,
+                            goal_id=goal.id,
+                            period=period_str,
+                            sku=product_code,
+                            product_name=product_name,
+                            action_type="volume_change",
+                            old_value=str(old_p["target_volume"]),
+                            new_value=str(p_volume),
+                            author=author,
+                            description=f"Meta de volume alterada de {old_p['target_volume']} para {p_volume} un."
+                        ))
+                    
+                    # Check weekly price/margin changes
+                    old_cfg = old_p.get("weekly_config", [])
+                    old_cfg_map = {w.get("week") or w.get("period"): w for w in old_cfg if isinstance(w, dict)}
+                    for w in weekly_config:
+                        w_num = w.get("week") or w.get("period")
+                        if not w_num:
+                            continue
+                        old_w = old_cfg_map.get(w_num)
+                        if old_w:
+                            old_price = old_w.get("price", 0.0)
+                            new_price = w.get("price", 0.0)
+                            if abs(old_price - new_price) > 0.01 and old_price > 0:
+                                session.add(GoalActivityLog(
+                                    company_id=company_id,
+                                    goal_id=goal.id,
+                                    period=period_str,
+                                    sku=product_code,
+                                    product_name=product_name,
+                                    week_number=w_num,
+                                    action_type="price_change",
+                                    old_value=f"R$ {old_price:.2f}",
+                                    new_value=f"R$ {new_price:.2f}",
+                                    author=author,
+                                    description=f"Preço no P{w_num} alterado de R$ {old_price:.2f} para R$ {new_price:.2f}."
+                                ))
+                
                 new_p = GoalProduct(
                     goal_id=goal.id,
                     company_id=company_id,
-                    product_code=p_data["product_code"],
-                    product_name=p_data["product_name"],
+                    product_code=product_code,
+                    product_name=product_name,
                     target_volume=p_volume,
                     weekly_config=json.dumps(weekly_config)
                 )
-
                 session.add(new_p)
         
         # 3. Update Global Goal Totals
@@ -632,3 +696,168 @@ class GoalsService:
             "goal_status": goal.status,
             "products": product_list
         }
+
+    @staticmethod
+    def get_activity_logs(
+        session: Session,
+        company_id: int,
+        period: str,
+        sku: Optional[str] = None,
+        limit: int = 50
+    ) -> List[GoalActivityLog]:
+        statement = select(GoalActivityLog).where(
+            GoalActivityLog.company_id == company_id,
+            GoalActivityLog.period == period
+        )
+        if sku:
+            statement = statement.where(GoalActivityLog.sku == sku)
+        statement = statement.order_by(desc(GoalActivityLog.created_at)).limit(limit)
+        return list(session.exec(statement).all())
+
+    @staticmethod
+    def create_activity_log(
+        session: Session,
+        company_id: int,
+        period: str,
+        sku: Optional[str] = None,
+        product_name: Optional[str] = None,
+        week_number: Optional[int] = None,
+        action_type: str = "price_change",
+        old_value: Optional[str] = None,
+        new_value: Optional[str] = None,
+        author: str = "Matheus",
+        description: Optional[str] = None
+    ) -> GoalActivityLog:
+        log = GoalActivityLog(
+            company_id=company_id,
+            period=period,
+            sku=sku,
+            product_name=product_name,
+            week_number=week_number,
+            action_type=action_type,
+            old_value=old_value,
+            new_value=new_value,
+            author=author,
+            description=description
+        )
+        session.add(log)
+        session.commit()
+        session.refresh(log)
+        return log
+
+    @staticmethod
+    def get_luneta_ai_insights(
+        session: Session,
+        year: int,
+        month: int,
+        company_id: int
+    ) -> Dict[str, Any]:
+        """
+        Generates macro and micro AI insights for the goal cycle using performance data.
+        """
+        perf = GoalsService.get_goal_performance_detail(session, year, month, company_id)
+        if not perf or not perf.get("products"):
+            return {
+                "macro": {
+                    "headline": "Sem dados de metas consolidadas para este ciclo.",
+                    "summary": "Configure as metas e volumes semanais para que a IA gere recomendações táticas de pricing e estoque.",
+                    "health_score": 0,
+                    "top_opportunities": [],
+                    "alerts": []
+                },
+                "micro": {}
+            }
+
+        products = perf["products"]
+        total_target_vol = sum(p.get("target_volume", 0) for p in products)
+        total_real_vol = 0
+        total_revenue = 0.0
+        
+        sku_insights: Dict[str, Any] = {}
+        top_gainers = []
+        underperformers = []
+
+        for p in products:
+            sku = p.get("product_code", "").strip()
+            name = p.get("product_name", sku)
+            periods = p.get("periods", [])
+            
+            p_target_vol = p.get("target_volume", 0)
+            p_real_vol = sum(w.get("real_vol", 0) for w in periods)
+            total_real_vol += p_real_vol
+            
+            p_revenue = sum((w.get("real_vol", 0) * (w.get("real_price") or w.get("plan_price") or 0)) for w in periods)
+            total_revenue += p_revenue
+            
+            # Pacing calculation
+            pct = (p_real_vol / p_target_vol * 100) if p_target_vol > 0 else 0
+            
+            # Find current/active period
+            latest_period = next((w for w in reversed(periods) if w.get("real_vol", 0) > 0), periods[0] if periods else None)
+            latest_price = latest_period.get("real_price") or latest_period.get("plan_price") if latest_period else None
+
+            # Generate micro tactical recommendation
+            if pct >= 110:
+                rec_action = "Aumentar Margem / Subir Preço"
+                rec_detail = f"Ritmo acima do planejado ({pct:.0f}% atingido). Recomendado subir preço em +3% a +5% no próximo período para capturar margem sem perder tração."
+                rec_badge = "Oportunidade de Margem"
+                rec_type = "positive"
+                top_gainers.append({"sku": sku, "name": name, "pct": round(pct, 1)})
+            elif pct >= 80:
+                rec_action = "Manter Estratégia Atual"
+                rec_detail = f"Desempenho em linha com a meta ({pct:.0f}% atingido). Mantenha o equilíbrio de preços nos canais principais."
+                rec_badge = "No Alvo"
+                rec_type = "neutral"
+            elif pct >= 40:
+                rec_action = "Acelerar Volume / Conceder Desconto"
+                rec_detail = f"Ritmo ligeiramente abaixo do ritmo ideal ({pct:.0f}% atingido). Avalie usar margem de spend para cupons ou baixar levemente o preço no Marketplace mais elástico."
+                rec_badge = "Atenção"
+                rec_type = "warning"
+                underperformers.append({"sku": sku, "name": name, "pct": round(pct, 1)})
+            else:
+                rec_action = "Revisão Tática Urgente"
+                rec_detail = f"Baixa conversão ({pct:.0f}% atingido). Verifique competitividade de BuyBox, frete e considere ação promocional ou ajuste de meta no S&OP."
+                rec_badge = "Risco de Meta"
+                rec_type = "danger"
+                underperformers.append({"sku": sku, "name": name, "pct": round(pct, 1)})
+
+            sku_insights[sku] = {
+                "sku": sku,
+                "product_name": name,
+                "progress_pct": round(pct, 1),
+                "real_volume": p_real_vol,
+                "target_volume": p_target_vol,
+                "latest_price": latest_price,
+                "recommendation_action": rec_action,
+                "recommendation_detail": rec_detail,
+                "recommendation_badge": rec_badge,
+                "recommendation_type": rec_type,
+            }
+
+        global_pct = (total_real_vol / total_target_vol * 100) if total_target_vol > 0 else 0
+        
+        # Macro Health Score (0-100)
+        health_score = min(100, max(0, int(global_pct)))
+
+        headline = f"Desempenho Geral em {global_pct:.1f}% do Volume Planejado"
+        if global_pct >= 90:
+            summary = f"Excelente ritmo operacional! {len(top_gainers)} produtos estão com tração acima do alvo. O foco atual deve ser otimização de margem média e rentabilidade."
+        elif global_pct >= 60:
+            summary = f"Ritmo moderado. {len(underperformers)} SKUs exigem atenção tática em precificação e ativação de Ads para fechar o gap da meta mensal."
+        else:
+            summary = f"Ritmo abaixo do planejado. Recomendamos revisão das metas de volume ou aplicação de estímulos de preço nos canais de maior conversão."
+
+        return {
+            "macro": {
+                "headline": headline,
+                "summary": summary,
+                "health_score": health_score,
+                "global_progress_pct": round(global_pct, 1),
+                "total_target_vol": total_target_vol,
+                "total_real_vol": total_real_vol,
+                "top_opportunities": top_gainers[:3],
+                "alerts": underperformers[:3]
+            },
+            "micro": sku_insights
+        }
+

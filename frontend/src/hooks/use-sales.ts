@@ -173,3 +173,94 @@ export function useProductChannelStats(sku?: string, startDate?: Date, endDate?:
         }
     })
 }
+
+export interface GoalActivityLogItem {
+    id: number
+    company_id: number
+    goal_id?: number
+    period: string
+    sku?: string
+    product_name?: string
+    week_number?: number
+    action_type: string
+    old_value?: string
+    new_value?: string
+    author: string
+    description?: string
+    created_at: string
+}
+
+export function useGoalActivityLogs(period: string, sku?: string) {
+    const [year, month] = (period || "").split("-")
+    const skuParam = sku ? `?sku=${encodeURIComponent(sku)}` : ""
+
+    return useQuery<GoalActivityLogItem[]>({
+        queryKey: ['goal-activity-logs', period, sku],
+        enabled: !!period && !!year && !!month,
+        staleTime: 1000 * 30, // 30 seconds
+        queryFn: async () => {
+            const response = await api.get(`/sales/goals/logs/${year}/${month}${skuParam}`)
+            return response.data
+        }
+    })
+}
+
+export interface GoalAiInsightsData {
+    macro: {
+        headline: string
+        summary: string
+        health_score: number
+        global_progress_pct?: number
+        total_target_vol?: number
+        total_real_vol?: number
+        top_opportunities: Array<{ sku: string; name: string; pct?: number; action?: string; detail?: string }>
+        alerts: Array<{ sku: string; name: string; pct?: number; risk?: string; detail?: string }>
+    }
+    micro: Record<string, {
+        sku: string
+        product_name: string
+        progress_pct: number
+        real_volume: number
+        target_volume: number
+        latest_price?: number
+        recommendation_action: string
+        recommendation_detail: string
+        recommendation_badge: string
+        recommendation_type: "positive" | "neutral" | "warning" | "danger"
+        supply_status?: string
+        spend_margin_action?: string
+    }>
+    metadata?: {
+        is_cached: boolean
+        generated_at: string
+        generated_by: string
+    }
+}
+
+export function useGoalAiInsights(period: string) {
+    const [year, month] = (period || "").split("-")
+
+    return useQuery<GoalAiInsightsData>({
+        queryKey: ['goal-ai-insights', period],
+        enabled: !!period && !!year && !!month,
+        staleTime: 1000 * 60 * 30, // 30 minutes in browser cache
+        queryFn: async () => {
+            const response = await api.get(`/sales/goals/ai-analysis/${year}/${month}`)
+            return response.data
+        }
+    })
+}
+
+export async function generateFreshGoalAiInsights(period: string): Promise<GoalAiInsightsData> {
+    const [year, month] = (period || "").split("-")
+    const response = await api.get(`/sales/goals/ai-analysis/${year}/${month}`, {
+        params: { force_refresh: true }
+    })
+    return response.data
+}
+
+export async function createGoalActivityLog(period: string, data: Partial<GoalActivityLogItem>) {
+    const [year, month] = (period || "").split("-")
+    const response = await api.post(`/sales/goals/logs/${year}/${month}`, data)
+    return response.data
+}

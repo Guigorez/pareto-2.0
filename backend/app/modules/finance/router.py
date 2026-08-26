@@ -224,13 +224,9 @@ async def update_category(
     session: AsyncSession = Depends(get_async_session)
 ):
     company_id = request.state.company["id"]
-    print(f"[DEBUG] PUT /categories/{category_id} | company_id={company_id}")
     category = await CategoryService.get_category(session, category_id, company_id)
     if not category:
-        print(f"[DEBUG] Category {category_id} not found for company {company_id}")
         raise HTTPException(status_code=404, detail="Category not found")
-    
-    print(f"[DEBUG] Updating category {category_id} with: {category_in}")
     return await CategoryService.update_category(session, category, category_in)
 
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Bar,
   CartesianGrid,
@@ -11,10 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -23,40 +21,24 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  ArrowDown,
-  ArrowUpRight,
   Calendar as CalendarIcon,
   Check,
   ChevronDown,
-  CircleDollarSign,
   Eye,
-  Filter,
-  MoreHorizontal,
   MousePointerClick,
   PackageCheck,
   Search,
   ShoppingBag,
   ShoppingCart,
-  Sparkles,
   TrendingDown,
 } from "lucide-react";
 import {
-  useAdsMonthlyGrid,
   useAdsRangeGrid,
-  useAdsWeeklyGrid,
   type AdSpendWeeklyGrid,
 } from "@/hooks/use-ads";
-import {
-  formatCurrency,
-  formatDate,
-  formatMarketplaceLabel,
-  formatPct,
-  getMonday,
-} from "@/components/modules/sales/ads-utils";
+import { formatCurrency } from "@/components/modules/sales/ads-utils";
 import { MarketplaceCalendar } from "@/components/modules/marketing/MarketplaceCalendar";
 import { GuilherminaExecutiveInsights } from "@/components/modules/marketing/GuilherminaExecutiveInsights";
-import { AiDecisionSuggestionsModal } from "@/components/modules/marketing/AiDecisionSuggestionsModal";
-import { AdsWeeklyPlanner } from "@/components/modules/sales/AdsWeeklyPlanner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Switch } from "@/components/ui/switch";
@@ -77,7 +59,28 @@ import {
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 
+const AiDecisionSuggestionsModal = dynamic(
+  () => import("@/components/modules/marketing/AiDecisionSuggestionsModal").then((module) => module.AiDecisionSuggestionsModal),
+  { ssr: false },
+);
+const AdsWeeklyPlanner = dynamic(
+  () => import("@/components/modules/sales/AdsWeeklyPlanner").then((module) => module.AdsWeeklyPlanner),
+  {
+    ssr: false,
+    loading: () => <div className="h-96 animate-pulse rounded-lg border border-border bg-muted/20" />,
+  },
+);
+
 export type DateRange = { start: string; end: string };
+
+interface MarketingKpis {
+  spend: number;
+  orders: number;
+  adsRevenue: number;
+  totalRevenue: number;
+  acos: number;
+  tacos: number;
+}
 
 export interface DatePresetItem {
   label: string;
@@ -93,31 +96,6 @@ const BASE_DATE_PRESETS: DatePresetItem[] = [
   { label: "Mês atual", key: "mes" },
   { label: "Ano atual", key: "ano" },
 ];
-
-const NUMBER_WORDS: Record<string, number> = {
-  um: 1,
-  uma: 1,
-  dois: 2,
-  duas: 2,
-  tres: 3,
-  três: 3,
-  quatro: 4,
-  cinco: 5,
-  seis: 6,
-  sete: 7,
-  oito: 8,
-  nove: 9,
-  dez: 10,
-  quinze: 15,
-  vinte: 20,
-  trinta: 30,
-  quarenta: 40,
-  cinquenta: 50,
-  sessenta: 60,
-  noventa: 90,
-  cem: 100,
-  cento: 100,
-};
 
 const MONTH_DEFINITIONS = [
   { name: "Janeiro", aliases: ["janeiro", "jan"], index: 0 },
@@ -142,6 +120,51 @@ function normalizeSearchText(text: string): string {
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function calculateMarketingKpis(
+  grid: AdSpendWeeklyGrid[],
+  range: DateRange,
+): MarketingKpis {
+  const totals = { spend: 0, orders: 0, adsRevenue: 0, totalRevenue: 0 };
+
+  for (const row of grid) {
+    for (const day of row.days) {
+      if (day.date < range.start || day.date > range.end) continue;
+
+      const spent = day.spent || 0;
+      totals.spend += spent;
+      totals.orders += day.orders_with_ads || 0;
+
+      if (day.acos && day.acos > 0) {
+        totals.adsRevenue += spent / (day.acos / 100);
+      }
+      if (day.tacos && day.tacos > 0) {
+        totals.totalRevenue += spent / (day.tacos / 100);
+      }
+    }
+  }
+
+  return {
+    ...totals,
+    acos: totals.adsRevenue > 0 ? (totals.spend / totals.adsRevenue) * 100 : 0,
+    tacos: totals.totalRevenue > 0 ? (totals.spend / totals.totalRevenue) * 100 : 0,
+  };
+}
+
+function formatComparisonDelta(
+  current: number,
+  previous: number,
+  percentagePoints = false,
+): string {
+  if (percentagePoints) {
+    const delta = current - previous;
+    return `${delta >= 0 ? "+" : ""}${delta.toFixed(1).replace(".", ",")} p.p.`;
+  }
+
+  if (previous === 0) return current === 0 ? "0%" : "novo";
+  const delta = ((current - previous) / Math.abs(previous)) * 100;
+  return `${delta >= 0 ? "+" : ""}${delta.toFixed(1).replace(".", ",")}%`;
 }
 
 export default function MarketingPage() {
@@ -558,48 +581,44 @@ export default function MarketingPage() {
     (query) => query.isLoading,
   );
 
-  const monthlyQueries = useAdsMonthlyGrid(startDate);
-  const marketingGrid = useMemo(
-    () => monthlyQueries.flatMap((query) => query.data ?? []),
-    [monthlyQueries],
+  const comparisonRange = useMemo(
+    () => ({
+      start: format(prevStartDate, "yyyy-MM-dd"),
+      end: format(prevEndDate, "yyyy-MM-dd"),
+    }),
+    [prevStartDate, prevEndDate],
   );
-  const isMarketingLoading = monthlyQueries.some((query) => query.isLoading);
+  const comparisonQueries = useAdsRangeGrid(
+    comparisonRange.start,
+    comparisonRange.end,
+    { enabled: isComparing },
+  );
+  const comparisonGrid = useMemo(
+    () => comparisonQueries.flatMap((query) => query.data ?? []),
+    [comparisonQueries],
+  );
+  const isComparisonLoading = isComparing && comparisonQueries.some(
+    (query) => query.isLoading,
+  );
 
-  const kpis = useMemo(() => {
-    const totals = { spend: 0, orders: 0, adsRevenue: 0, totalRevenue: 0 };
-    const startStr = format(startDate, "yyyy-MM-dd");
-    const endStr = format(endDate, "yyyy-MM-dd");
-
-    const sourceGrid = performanceGrid.length > 0 ? performanceGrid : marketingGrid;
-
-    sourceGrid.forEach((row) => {
-      row.days
-        .filter((day) => day.date >= startStr && day.date <= endStr)
-        .forEach((day) => {
-          const spent = day.spent || 0;
-          totals.spend += spent;
-          totals.orders += day.orders_with_ads || 0;
-
-          if (day.acos && day.acos > 0) {
-            totals.adsRevenue += spent / (day.acos / 100);
-          }
-          if (day.tacos && day.tacos > 0) {
-            totals.totalRevenue += spent / (day.tacos / 100);
-          }
-        });
-    });
-
-    return {
-      ...totals,
-      acos:
-        totals.adsRevenue > 0 ? (totals.spend / totals.adsRevenue) * 100 : 0,
-      tacos:
-        totals.totalRevenue > 0
-          ? (totals.spend / totals.totalRevenue) * 100
-          : 0,
-    };
-  }, [performanceGrid, marketingGrid, startDate, endDate]);
-  const valueOrLoading = (value: string) => (isMarketingLoading || isPerformanceLoading ? "—" : value);
+  const kpis = useMemo(
+    () => calculateMarketingKpis(performanceGrid, performanceRange),
+    [performanceGrid, performanceRange],
+  );
+  const comparisonKpis = useMemo(
+    () => calculateMarketingKpis(comparisonGrid, comparisonRange),
+    [comparisonGrid, comparisonRange],
+  );
+  const valueOrLoading = (value: string) => (isPerformanceLoading ? "—" : value);
+  const comparisonValue = (
+    current: number,
+    previous: number,
+    percentagePoints = false,
+  ) => {
+    if (!isComparing) return null;
+    if (isComparisonLoading) return "Comparando…";
+    return `${comparisonLabel}: ${formatComparisonDelta(current, previous, percentagePoints)}`;
+  };
 
   return (
     <div className="w-full min-h-screen bg-white text-foreground pb-12">
@@ -837,6 +856,7 @@ export default function MarketingPage() {
                           const fromDate = new Date(range.from);
                           fromDate.setHours(0, 0, 0, 0);
                           setCustomRange({ from: fromDate, to: undefined });
+                          setDateFilter("data");
                         } else {
                           setCustomRange(undefined);
                         }
@@ -893,6 +913,11 @@ export default function MarketingPage() {
               <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                 {valueOrLoading(formatCurrency(kpis.spend))}
               </div>
+              {isComparing && (
+                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                  {comparisonValue(kpis.spend, comparisonKpis.spend)}
+                </p>
+              )}
               <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
                 Fat. Ads: {valueOrLoading(formatCurrency(kpis.adsRevenue))}
               </p>
@@ -908,6 +933,11 @@ export default function MarketingPage() {
               <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                 {valueOrLoading(kpis.orders.toLocaleString("pt-BR"))} <span className="text-sm font-normal text-muted-foreground">ped.</span>
               </div>
+              {isComparing && (
+                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                  {comparisonValue(kpis.orders, comparisonKpis.orders)}
+                </p>
+              )}
               <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
                 Ticket Médio Ads: {valueOrLoading(formatCurrency(kpis.orders > 0 ? kpis.adsRevenue / kpis.orders : 0))}
               </p>
@@ -923,6 +953,11 @@ export default function MarketingPage() {
               <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                 {valueOrLoading(`${kpis.acos.toFixed(1).replace(".", ",")}%`)}
               </div>
+              {isComparing && (
+                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                  {comparisonValue(kpis.acos, comparisonKpis.acos, true)}
+                </p>
+              )}
               <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
                 Custo/Ped: {valueOrLoading(formatCurrency(kpis.orders > 0 ? kpis.spend / kpis.orders : 0))}
               </p>
@@ -938,8 +973,13 @@ export default function MarketingPage() {
               <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                 {valueOrLoading(`${kpis.tacos.toFixed(1).replace(".", ",")}%`)}
               </div>
-              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                Faturamento Total: {valueOrLoading(formatCurrency(kpis.totalRevenue))}
+              {isComparing && (
+                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                  {comparisonValue(kpis.tacos, comparisonKpis.tacos, true)}
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono" title="Faturamento total (Ads + Orgânico) no período selecionado apenas dos produtos que estão anunciados em Ads">
+                Fat. Produtos com Ads: {valueOrLoading(formatCurrency(kpis.totalRevenue))}
               </p>
             </div>
           </div>
@@ -948,7 +988,8 @@ export default function MarketingPage() {
         {/* AI Executive Insights Banner */}
         <GuilherminaExecutiveInsights
           kpis={kpis}
-          grid={performanceGrid.length > 0 ? performanceGrid : marketingGrid}
+          grid={performanceGrid}
+          range={performanceRange}
           periodLabel={triggerDateDisplay}
           onOpenAiModal={() => setIsAiModalOpen(true)}
         />
@@ -965,7 +1006,7 @@ export default function MarketingPage() {
 
           <div className="h-full min-h-[320px]">
             <MarketingFunnelCard
-              grid={performanceGrid.length > 0 ? performanceGrid : marketingGrid}
+              grid={performanceGrid}
               range={performanceRange}
               isLoading={isPerformanceLoading}
             />
@@ -989,7 +1030,7 @@ export default function MarketingPage() {
       <AiDecisionSuggestionsModal
         isOpen={isAiModalOpen}
         onClose={() => setIsAiModalOpen(false)}
-        grid={performanceGrid.length > 0 ? performanceGrid : marketingGrid}
+        grid={performanceGrid}
       />
     </div>
   );
@@ -1000,11 +1041,15 @@ export default function MarketingPage() {
 export type AdsMetricKey =
   | "spent"
   | "revenue"
+  | "total_revenue"
+  | "organic_revenue"
   | "orders_with_ads"
   | "total_orders"
+  | "organic_orders"
   | "impressions"
   | "clicks"
   | "acos"
+  | "tacos"
   | "roas"
   | "ctr"
   | "cvr"
@@ -1024,8 +1069,11 @@ interface DayAccumulator {
   date: string;
   spent: number;
   revenue: number;
+  total_revenue: number;
+  organic_revenue: number;
   orders_with_ads: number;
   total_orders: number;
+  organic_orders: number;
   impressions: number;
   clicks: number;
   items_sold: number;
@@ -1035,7 +1083,7 @@ interface DayAccumulator {
 const ADS_METRICS_LIST: MetricDefinition[] = [
   {
     key: "spent",
-    label: "Investimento",
+    label: "Investimento em Ads",
     shortLabel: "Invest.",
     group: "volume",
     format: (v) => formatCurrency(v),
@@ -1048,6 +1096,22 @@ const ADS_METRICS_LIST: MetricDefinition[] = [
     group: "volume",
     format: (v) => formatCurrency(v),
     calculate: (d) => d.revenue,
+  },
+  {
+    key: "total_revenue",
+    label: "Faturamento Total",
+    shortLabel: "Fat. Total",
+    group: "volume",
+    format: (v) => formatCurrency(v),
+    calculate: (d) => d.total_revenue,
+  },
+  {
+    key: "organic_revenue",
+    label: "Faturamento Orgânico",
+    shortLabel: "Fat. Orgânico",
+    group: "volume",
+    format: (v) => formatCurrency(v),
+    calculate: (d) => d.organic_revenue,
   },
   {
     key: "orders_with_ads",
@@ -1064,6 +1128,14 @@ const ADS_METRICS_LIST: MetricDefinition[] = [
     group: "volume",
     format: (v) => `${Number(v).toLocaleString("pt-BR")} ped.`,
     calculate: (d) => d.total_orders,
+  },
+  {
+    key: "organic_orders",
+    label: "Pedidos Orgânicos",
+    shortLabel: "Ped. Org.",
+    group: "volume",
+    format: (v) => `${Number(v).toLocaleString("pt-BR")} ped.`,
+    calculate: (d) => d.organic_orders,
   },
   {
     key: "impressions",
@@ -1088,6 +1160,14 @@ const ADS_METRICS_LIST: MetricDefinition[] = [
     group: "efficiency",
     format: (v) => `${v.toFixed(1).replace(".", ",")}%`,
     calculate: (d) => (d.revenue > 0 ? (d.spent / d.revenue) * 100 : 0),
+  },
+  {
+    key: "tacos",
+    label: "TACOS",
+    shortLabel: "TACOS",
+    group: "efficiency",
+    format: (v) => `${v.toFixed(1).replace(".", ",")}%`,
+    calculate: (d) => (d.total_revenue > 0 ? (d.spent / d.total_revenue) * 100 : 0),
   },
   {
     key: "roas",
@@ -1140,7 +1220,7 @@ function CampaignPerformanceCard({
   range,
   isLoading,
 }: {
-  grid: ReturnType<typeof useAdsWeeklyGrid>["data"];
+  grid: AdSpendWeeklyGrid[];
   range: DateRange;
   isLoading: boolean;
 }) {
@@ -1150,29 +1230,43 @@ function CampaignPerformanceCard({
   const primaryConfig = METRICS_MAP.get(primaryMetric) ?? ADS_METRICS_LIST[0];
   const secondaryConfig = METRICS_MAP.get(secondaryMetric) ?? ADS_METRICS_LIST[2];
 
-  const safeGrid = grid ?? [];
   const chartData = useMemo(() => {
     const byDay = new Map<string, DayAccumulator>();
+    const safeGrid = grid ?? [];
 
     safeGrid.forEach((row) => {
       row.days
         .filter((day) => day.date >= range.start && day.date <= range.end)
         .forEach((day) => {
+          const daySpent = day.spent || 0;
+          const dayAdsRevenue = day.revenue || 0;
+          const dayTotalRevenue = (day.tacos && day.tacos > 0)
+            ? daySpent / (day.tacos / 100)
+            : (row.weekly_tacos && row.weekly_tacos > 0)
+              ? daySpent / (row.weekly_tacos / 100)
+              : dayAdsRevenue;
+
           const current = byDay.get(day.date) ?? {
             date: day.date,
             spent: 0,
             revenue: 0,
+            total_revenue: 0,
+            organic_revenue: 0,
             orders_with_ads: 0,
             total_orders: 0,
+            organic_orders: 0,
             impressions: 0,
             clicks: 0,
             items_sold: 0,
             add_to_cart: 0,
           };
-          current.spent += day.spent || 0;
-          current.revenue += day.revenue || 0;
+          current.spent += daySpent;
+          current.revenue += dayAdsRevenue;
+          current.total_revenue += dayTotalRevenue;
           current.orders_with_ads += day.orders_with_ads || 0;
           current.total_orders += day.total_orders || 0;
+          current.organic_orders += Math.max(0, (day.total_orders || 0) - (day.orders_with_ads || 0));
+          current.organic_revenue += Math.max(0, dayTotalRevenue - dayAdsRevenue);
           current.impressions += day.impressions || 0;
           current.clicks += day.clicks || 0;
           current.items_sold += day.items_sold || 0;
@@ -1196,7 +1290,7 @@ function CampaignPerformanceCard({
           }).format(new Date(`${day.date}T12:00:00`)),
         };
       });
-  }, [range, safeGrid, primaryConfig, secondaryConfig]);
+  }, [range, grid, primaryConfig, secondaryConfig]);
 
   const isDenseSeries = chartData.length > 31;
   const barSize = chartData.length > 90 ? 3 : chartData.length > 31 ? 6 : 22;
@@ -1229,7 +1323,7 @@ function CampaignPerformanceCard({
                 <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 p-1.5 bg-card border border-border rounded-lg shadow-xl">
+            <DropdownMenuContent align="end" className="w-60 max-h-96 overflow-y-auto p-1.5 bg-card border border-border rounded-lg shadow-xl">
               <div className="px-2 py-1.5 text-xs font-semibold text-foreground">
                 Métrica das Barras
               </div>
@@ -1279,7 +1373,7 @@ function CampaignPerformanceCard({
                 <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 p-1.5 bg-card border border-border rounded-lg shadow-xl">
+            <DropdownMenuContent align="end" className="w-60 max-h-96 overflow-y-auto p-1.5 bg-card border border-border rounded-lg shadow-xl">
               <div className="px-2 py-1.5 text-xs font-semibold text-foreground">
                 Métrica da Linha
               </div>
@@ -1356,15 +1450,16 @@ function CampaignPerformanceCard({
                     boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
                     color: "var(--foreground, #18181b)",
                   }}
-                  formatter={(value: any, name: any) => {
+                  formatter={(value: unknown, name: unknown) => {
                     const num = Number(value) || 0;
-                    if (name === primaryConfig.label) {
-                      return [primaryConfig.format(num), name];
+                    const label = String(name ?? "");
+                    if (label === primaryConfig.label) {
+                      return [primaryConfig.format(num), label];
                     }
-                    if (name === secondaryConfig.label) {
-                      return [secondaryConfig.format(num), name];
+                    if (label === secondaryConfig.label) {
+                      return [secondaryConfig.format(num), label];
                     }
-                    return [num.toString(), name];
+                    return [num.toString(), label];
                   }}
                 />
                 <Bar
@@ -1404,13 +1499,12 @@ function MarketingFunnelCard({
   range,
   isLoading,
 }: {
-  grid: ReturnType<typeof useAdsWeeklyGrid>["data"];
+  grid: AdSpendWeeklyGrid[];
   range: DateRange;
   isLoading: boolean;
 }) {
-  const safeGrid = grid ?? [];
-
   const funnelData = useMemo(() => {
+    const safeGrid = grid ?? [];
     let impressions = 0;
     let clicks = 0;
     let carts = 0;
@@ -1526,7 +1620,7 @@ function MarketingFunnelCard({
       stages,
       hasData: impressions > 0 || clicks > 0 || orders > 0,
     };
-  }, [safeGrid, range]);
+  }, [grid, range]);
 
   return (
     <div className="border border-border rounded-lg bg-white overflow-hidden shadow-2xs h-full flex flex-col">
@@ -1677,443 +1771,6 @@ function MarketingFunnelCard({
   );
 }
 
-function CampaignProductDetails({
-  marketplaces,
-}: {
-  marketplaces: AdSpendWeeklyGrid[];
-}) {
-  const marketplaceNames = Array.from(
-    new Set(
-      marketplaces.map((row) =>
-        formatMarketplaceLabel(row.marketplace ?? row.channel),
-      ),
-    ),
-  );
-  const dailyMetrics = Array.from(
-    marketplaces
-      .flatMap((row) => row.days)
-      .reduce((byDate, day) => {
-        const current = byDate.get(day.date) ?? {
-          date: day.date,
-          spent: 0,
-          adsRevenue: 0,
-          totalRevenue: 0,
-        };
-        current.spent += day.spent || 0;
-        current.adsRevenue += day.acos ? day.spent / (day.acos / 100) : 0;
-        current.totalRevenue += day.tacos ? day.spent / (day.tacos / 100) : 0;
-        byDate.set(day.date, current);
-        return byDate;
-      }, new Map<string, { date: string; spent: number; adsRevenue: number; totalRevenue: number }>())
-      .values(),
-  )
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((day) => ({
-      ...day,
-      acos: day.adsRevenue > 0 ? (day.spent / day.adsRevenue) * 100 : null,
-      tacos: day.totalRevenue > 0 ? (day.spent / day.totalRevenue) * 100 : null,
-      label: new Intl.DateTimeFormat("pt-BR", {
-        weekday: "short",
-        day: "2-digit",
-      })
-        .format(new Date(`${day.date}T12:00:00`))
-        .replace(".", "")
-        .toUpperCase(),
-    }));
-
-  return (
-    <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-3 bg-slate-50/80 p-4">
-      <div className="space-y-3">
-        <p className="text-sm text-slate-500 text-xs">
-          Marketplaces
-        </p>
-        <div className="space-y-1.5">
-          {marketplaceNames.map((marketplace) => (
-            <div
-              key={marketplace}
-              className="rounded-lg bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-sm"
-            >
-              {marketplace}
-            </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="text-xs font-medium text-indigo-600"
-          onClick={() => {
-            window.location.href = "/marketing/ads";
-          }}
-        >
-          Gerenciar marketplaces
-        </button>
-      </div>
-      <div className="grid grid-cols-7 gap-2">
-        {dailyMetrics.map((day) => (
-          <button
-            key={day.date}
-            type="button"
-            className="min-w-0 rounded-xl border border-slate-200 bg-white px-2 py-3 text-left shadow-sm transition-colors hover:border-indigo-200"
-            onClick={() => {
-              window.location.href = "/marketing/ads";
-            }}
-          >
-            <p className="truncate text-center text-[10px] font-semibold text-slate-500">
-              {day.label}
-            </p>
-            <div className="my-2 border-t border-slate-100" />
-            <div className="grid grid-cols-2 gap-1 text-center">
-              <div>
-                <p className="text-[9px] text-slate-400">ACOS</p>
-                <p className="text-[10px] font-semibold text-blue-500">
-                  {day.acos === null ? "--" : formatPct(day.acos)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[9px] text-slate-400">TACOS</p>
-                <p className="text-[10px] font-semibold text-emerald-500">
-                  {day.tacos === null ? "--" : formatPct(day.tacos)}
-                </p>
-              </div>
-            </div>
-            <p className="mt-2 text-center text-[10px] font-medium text-slate-700">
-              Detalhamento
-            </p>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function CampaignTable() {
   return <AdsWeeklyPlanner />;
-}
-
-function LegacyCampaignTable() {
-  const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
-  const [showFilters, setShowFilters] = useState(false);
-  const [productFilter, setProductFilter] = useState("");
-  const [decisionFilter, setDecisionFilter] = useState("all");
-  const currentMonday = getMonday(new Date());
-  const weekEnd = new Date(currentMonday);
-  weekEnd.setDate(weekEnd.getDate() + 6);
-  const weekRange = `${currentMonday.toLocaleDateString("pt-BR")} - ${weekEnd.toLocaleDateString("pt-BR")}`;
-  const { data: grid = [], isLoading } = useAdsWeeklyGrid(
-    formatDate(currentMonday),
-  );
-  const products = Array.from(
-    grid
-      .reduce((map, row) => {
-        const key = row.product_sku.trim();
-        const current = map.get(key) ?? {
-          name: row.product_name || row.product_sku,
-          budget: 0,
-          spend: 0,
-          ordersWithAds: 0,
-          totalOrders: 0,
-          adsRevenue: 0,
-          totalRevenue: 0,
-          marketplaces: [] as AdSpendWeeklyGrid[],
-        };
-        current.budget += row.weekly_budget || 0;
-        current.spend += row.weekly_spent || 0;
-        current.ordersWithAds += row.total_orders_with_ads || 0;
-        current.totalOrders += row.total_orders || 0;
-        current.adsRevenue += row.weekly_acos
-          ? row.weekly_spent / (row.weekly_acos / 100)
-          : 0;
-        current.totalRevenue += row.weekly_tacos
-          ? row.weekly_spent / (row.weekly_tacos / 100)
-          : 0;
-        current.marketplaces.push(row);
-        map.set(key, current);
-        return map;
-      }, new Map<string, { name: string; budget: number; spend: number; ordersWithAds: number; totalOrders: number; adsRevenue: number; totalRevenue: number; marketplaces: AdSpendWeeklyGrid[] }>())
-      .values(),
-  ).slice(0, 4);
-  const filteredProducts = products.filter((product) => {
-    const matchesProduct = product.name
-      .toLocaleLowerCase("pt-BR")
-      .includes(productFilter.trim().toLocaleLowerCase("pt-BR"));
-    const matchesDecision =
-      decisionFilter === "all" || decisionFilter === "manter";
-
-    return matchesProduct && matchesDecision;
-  });
-
-  return (
-    <Card className="p-5">
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-row items-center justify-between">
-          <div className="flex flex-col gap-1">
-            <p className="text-base font-bold">
-              Campanhas em destaque
-            </p>
-            <p className="text-sm text-slate-500">
-              Acompanhe os produtos com maior impacto no período.
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-slate-200 py-3">
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800"
-            onClick={() => {
-              window.location.href = "/marketing/ads";
-            }}
-          >
-            {weekRange}
-            <ChevronDown className="h-4 w-4 text-slate-500" />
-          </button>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center [&>button]:rounded-none [&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md" aria-label="Ações da tabela">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  window.location.href = "/marketing/ads";
-                }}
-              >
-                Decisão
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  window.location.href = "/marketing/ads";
-                }}
-              >
-                Importar Planilha
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  window.location.href = "/marketing/ads";
-                }}
-              >
-                Exportar Planilha
-              </Button>
-            </div>
-            <Button
-              size="sm"
-              onClick={() => {
-                window.location.href = "/marketing/ads";
-              }}
-              style={{
-                backgroundColor: "#18181b",
-                borderColor: "#18181b",
-                color: "#ffffff",
-              }}
-            >
-              <ChevronDown className="h-4 w-4" /> Novo planejamento
-            </Button>
-          </div>
-        </div>
-        {showFilters ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2">
-            <input
-              value={productFilter}
-              onChange={(event) => setProductFilter(event.target.value)}
-              placeholder="Filtrar produto"
-              className="h-8 w-48 rounded-md border border-slate-200 bg-white px-2 text-xs outline-none placeholder:text-slate-400 focus:border-indigo-300"
-            />
-            <select
-              value={decisionFilter}
-              onChange={(event) => setDecisionFilter(event.target.value)}
-              className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-indigo-300"
-            >
-              <option value="all">Todas as decisões</option>
-              <option value="manter">Manter</option>
-            </select>
-          </div>
-        ) : null}
-        <div className="w-full">
-          <table className="w-full table-fixed text-left text-xs">
-            <colgroup>
-              <col className="w-[30%]" />
-              <col className="w-[13%]" />
-              <col className="w-[15%]" />
-              <col className="w-[8%]" />
-              <col className="w-[8%]" />
-              <col className="w-[13%]" />
-              <col className="w-[13%]" />
-            </colgroup>
-            <thead className="bg-slate-50/70 text-xs text-slate-500">
-              <tr>
-                <th className="px-3 py-3 font-medium">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1"
-                    onClick={() => setShowFilters((current) => !current)}
-                  >
-                    Produto
-                    <Filter className="h-3 w-3 text-slate-400" />
-                  </button>
-                </th>
-                <th className="whitespace-nowrap px-2 py-3 font-medium">
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1"
-                    onClick={() => setShowFilters((current) => !current)}
-                  >
-                    Decisão
-                    <Filter className="h-3 w-3 text-slate-400" />
-                  </button>
-                </th>
-                <th className="whitespace-nowrap px-2 py-3 font-medium">
-                  Orçamento
-                </th>
-                <th className="px-2 py-3 font-medium">Ads</th>
-                <th className="px-2 py-3 font-medium">Total</th>
-                <th className="whitespace-nowrap px-2 py-3 font-medium">
-                  ACOS Médio
-                </th>
-                <th className="whitespace-nowrap px-2 py-3 font-medium">
-                  TACOS Médio
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {isLoading ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-8 text-center text-sm text-slate-400"
-                  >
-                    Carregando produtos...
-                  </td>
-                </tr>
-              ) : filteredProducts.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-8 text-center text-sm text-slate-400"
-                  >
-                    Nenhum produto planejado para esta semana.
-                  </td>
-                </tr>
-              ) : (
-                filteredProducts.map((product) => {
-                  const acos =
-                    product.adsRevenue > 0
-                      ? (product.spend / product.adsRevenue) * 100
-                      : null;
-                  const tacos =
-                    product.totalRevenue > 0
-                      ? (product.spend / product.totalRevenue) * 100
-                      : null;
-                  const isExpanded = expandedProduct === product.name;
-                  return (
-                    <Fragment key={product.name}>
-                      <tr key={product.name} className="hover:bg-slate-50/60">
-                        <td className="px-3 py-3 font-medium text-slate-800">
-                          <button
-                            type="button"
-                            className="flex w-full items-center gap-1.5 text-left"
-                            title={product.name}
-                            onClick={() => {
-                              setExpandedProduct((current) =>
-                                current === product.name ? null : product.name,
-                              );
-                            }}
-                          >
-                            <ChevronDown
-                              className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${isExpanded ? "rotate-180" : "-rotate-90"}`}
-                            />
-                            <span className="truncate">{product.name}</span>
-                          </button>
-                        </td>
-                        <td className="px-2 py-3">
-                          <span className="rounded-full bg-purple-100 px-2 py-1 text-[10px] font-semibold text-purple-700">
-                            Manter
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-3 text-slate-500">
-                          {formatCurrency(product.budget)}
-                        </td>
-                        <td className="px-2 py-3 font-semibold text-slate-900">
-                          {product.ordersWithAds}
-                        </td>
-                        <td className="px-2 py-3 text-slate-700">
-                          {product.totalOrders}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-3">
-                          {acos === null ? (
-                            "—"
-                          ) : (
-                            <span className="font-semibold text-blue-500">
-                              {formatPct(acos)}
-                            </span>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-3">
-                          {tacos === null ? (
-                            "--"
-                          ) : (
-                            <span className="font-semibold text-emerald-500">
-                              {formatPct(tacos)}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                      {isExpanded ? (
-                        <tr key={`${product.name}-details`}>
-                          <td colSpan={7} className="p-0">
-                            <CampaignProductDetails
-                              marketplaces={product.marketplaces}
-                            />
-                          </td>
-                        </tr>
-                      ) : null}
-                    </Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-function Metric({
-  icon: Icon,
-  title,
-  value,
-  change,
-}: {
-  icon: typeof CircleDollarSign;
-  title: string;
-  value: string;
-  change?: string;
-}) {
-  return (
-    <Card className="p-5">
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-row justify-between">
-          <div className="flex flex-row items-center gap-2">
-            <Icon className="h-4 w-4 text-slate-500" />
-            <p className="text-sm font-medium text-slate-500">
-              {title}
-            </p>
-          </div>
-          <MoreHorizontal className="h-4 w-4 text-slate-400" />
-        </div>
-        <h1 className="text-3xl font-bold">
-          {value}
-        </h1>
-        <div className="hidden flex-row items-center gap-2">
-          <span className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-600">
-            <ArrowUpRight className="mr-0.5 h-3 w-3" />
-            {change ?? "—"}
-          </span>
-          <p className="text-sm text-slate-500">
-            este mês
-          </p>
-        </div>
-      </div>
-    </Card>
-  );
 }

@@ -146,6 +146,29 @@ class GoalProduct(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class GoalActivityLog(SQLModel, table=True):
+    """
+    Stores activity logs and pricing decision history for sales goals.
+    Tracks changes to weekly prices, target margins, spend margins, volumes and strategy tags.
+    """
+    __tablename__ = "goal_activity_logs"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(index=True)
+    goal_id: Optional[int] = Field(default=None, index=True)
+    period: str = Field(index=True)  # e.g., '2026-06'
+    sku: Optional[str] = Field(default=None, index=True)
+    product_name: Optional[str] = Field(default=None)
+    week_number: Optional[int] = Field(default=None)  # 1, 2, 3, 4, 5 or None for monthly
+    action_type: str = Field(default="price_change")  # price_change, margin_change, volume_change, tag_change, sop_import, ai_suggestion
+    old_value: Optional[str] = Field(default=None)
+    new_value: Optional[str] = Field(default=None)
+    author: str = Field(default="Matheus")  # e.g., 'Matheus', 'Guilhermina (IA)', 'S&OP'
+    description: Optional[str] = Field(default=None)
+    created_at: datetime = Field(default_factory=datetime.utcnow, index=True)
+
+
+
 class AdSpend(SQLModel, table=True):
     """
     Daily ad spend per product per marketplace.

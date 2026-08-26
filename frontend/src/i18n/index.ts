@@ -19,11 +19,11 @@ export function getTranslation(lang: string | undefined | null) {
 export function t(lang: string | undefined | null, key: string, params?: Record<string, string | number>) {
   const dictionary = getTranslation(lang);
   const keys = key.split('.');
-  let current: any = dictionary;
+  let current: unknown = dictionary;
 
   for (const k of keys) {
     if (current && typeof current === 'object' && k in current) {
-      current = current[k];
+      current = (current as Record<string, unknown>)[k];
     } else {
       return key; // return the key itself if not found
     }

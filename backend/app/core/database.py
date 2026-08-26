@@ -473,8 +473,7 @@ async def _migrate_sale_items_from_json():
                                 "price": float(item.get("price") or 0),
                                 "cost": get_cost_for_sku(code, float(item.get("cost") or item.get("cost_price") or 0)),
                                 "real_commission": None,
-                                "consolidated_at": None,
-                                "status": "active"
+                                "consolidated_at": None
                             })
                 except Exception:
                     continue
@@ -483,8 +482,8 @@ async def _migrate_sale_items_from_json():
                 for i in range(0, len(params), 1000):
                     await session.execute(
                         text("""
-                            INSERT INTO sale_items (sale_id, company_id, code, name, quantity, price, cost, real_commission, consolidated_at, status)
-                            VALUES (:sale_id, :company_id, :code, :name, :quantity, :price, :cost, :real_commission, :consolidated_at, :status)
+                            INSERT INTO sale_items (sale_id, company_id, code, name, quantity, price, cost, real_commission, consolidated_at)
+                            VALUES (:sale_id, :company_id, :code, :name, :quantity, :price, :cost, :real_commission, :consolidated_at)
                         """),
                         params[i:i+1000]
                     )

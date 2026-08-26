@@ -24,6 +24,7 @@ export interface ProductInsight {
 
 export interface GuilherminaReportData {
   status_conta?: "Critico" | "Atencao" | "Positivo" | "Neutro" | string;
+  status?: "Critico" | "Atencao" | "Positivo" | "Neutro" | string;
   analise_global?: string;
   analise_individual?: ProductInsight[];
 }
@@ -78,7 +79,7 @@ export async function exportGuilherminaNativePdf(
   };
 
   const displayDate = formatDisplayDate(dateStr);
-  const rawStatus = (report.status_conta || (report as any).status || "Neutro") as string;
+  const rawStatus = report.status_conta || report.status || "Neutro";
 
   // Status Color Palette
   const statusPalette: Record<

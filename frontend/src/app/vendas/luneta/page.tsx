@@ -3,8 +3,11 @@
 import { useState, useMemo, useEffect, useRef } from "react"
 import {
     Calendar, Plus, Target, TrendingUp,
-    Save, CheckCircle, Check, ChevronDown, History, Tag, Download
+    Save, CheckCircle, Check, ChevronDown, History, Tag, Download, Sparkles, Layers
 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
     Table, TableBody, TableCell, TableHead,
     TableHeader, TableRow
@@ -22,6 +25,8 @@ import { useInventory } from "@/hooks/use-inventory"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { cn } from "@/lib/utils"
 import { LunetaTable, CreateTagDialog, calcMarketplaceMargins, type LunetaProduct, type LunetaPeriod, suggestSpendMargin, getProductStrategy } from "@/components/modules/sales/goals/LunetaTable"
+import { LunetaPerformanceChart } from "@/components/modules/sales/goals/LunetaPerformanceChart"
+import { LunetaSidePanel } from "@/components/modules/sales/goals/LunetaSidePanel"
 import { calcMarketplacePrices } from "@/components/modules/sales/goals/goal-utils"
 import { AddProductDialog } from "@/components/modules/sales/goals/AddProductDialog"
 import { ImportSOPDialog } from "@/components/modules/sales/goals/ImportSOPDialog"
@@ -56,7 +61,7 @@ function distributeVolume(total: number, count: number): number[] {
 }
 
 /* ═══════════════════════════════════════════════════════
-   MONTH PICKER (Light Mode)
+   MONTH PICKER (Modernized Popover)
    ═══════════════════════════════════════════════════════ */
 
 function MonthPicker({ value, options, onChange }: {
@@ -65,57 +70,58 @@ function MonthPicker({ value, options, onChange }: {
     onChange: (v: string) => void
 }) {
     const [open, setOpen] = useState(false)
-    const ref = useRef<HTMLDivElement>(null)
-
-    useEffect(() => {
-        if (!open) return
-        const handler = (e: MouseEvent) => {
-            if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-        }
-        document.addEventListener('mousedown', handler)
-        return () => document.removeEventListener('mousedown', handler)
-    }, [open])
 
     const formatLabel = (m: string) => {
         const [y, mo] = m.split('-')
-        return new Date(parseInt(y), parseInt(mo) - 1)
-            .toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
-            .toUpperCase()
+        const formatted = new Date(parseInt(y), parseInt(mo) - 1)
+            .toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+        return formatted.charAt(0).toUpperCase() + formatted.slice(1)
     }
 
     return (
-        <div ref={ref} className="relative">
-            <button
-                onClick={() => setOpen(o => !o)}
-                className="flex items-center gap-2 border border-slate-200 dark:border-white/[0.08] px-3 py-2 rounded-lg bg-white dark:bg-[#0a0a0a] hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors text-slate-700 dark:text-white/80 text-[13px] min-w-[160px] shadow-sm"
-            >
-                <Calendar className="h-4 w-4 text-blue-600 dark:text-[#0070f3] shrink-0" />
-                <span className="flex-1 text-left truncate tracking-wide">{formatLabel(value)}</span>
-                <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open && "rotate-180")} />
-            </button>
-
-            {open && (
-                <div className="absolute left-0 top-full z-50 mt-2 w-48 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#000] p-1.5 shadow-xl animate-in fade-in-0 zoom-in-95">
-                    <div className="max-h-[280px] overflow-y-auto scrollbar-thin">
-                        {options.map(m => (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-2 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer min-w-[150px] justify-between"
+                >
+                    <div className="flex items-center gap-1.5 truncate">
+                        <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <span className="truncate">{formatLabel(value)}</span>
+                    </div>
+                    <ChevronDown className={cn("w-3.5 h-3.5 text-muted-foreground transition-transform shrink-0", open && "rotate-180")} />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-52 p-1.5 bg-card border border-border rounded-lg shadow-xl">
+                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Selecione o Mês
+                </div>
+                <div className="max-h-56 overflow-y-auto space-y-0.5 mt-1">
+                    {options.map(m => {
+                        const isSelected = m === value
+                        return (
                             <button
                                 key={m}
-                                onClick={() => { onChange(m); setOpen(false) }}
+                                onClick={() => {
+                                    onChange(m)
+                                    setOpen(false)
+                                }}
                                 className={cn(
-                                    "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[13px] cursor-default transition-colors",
-                                    m === value
-                                        ? "bg-blue-50 dark:bg-white/[0.04] text-blue-700 dark:text-[#ededed] font-medium"
-                                        : "text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-[#ededed] hover:bg-slate-50 dark:hover:bg-white/[0.02]"
+                                    "flex w-full items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-colors cursor-pointer text-left",
+                                    isSelected
+                                        ? "bg-muted text-foreground font-semibold"
+                                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                                 )}
                             >
-                                <Check className={cn("h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-[#0070f3]", m === value ? "opacity-100" : "opacity-0")} />
-                                {formatLabel(m)}
+                                <span>{formatLabel(m)}</span>
+                                {isSelected && <Check className="w-3.5 h-3.5 text-foreground" />}
                             </button>
-                        ))}
-                    </div>
+                        )
+                    })}
                 </div>
-            )}
-        </div>
+            </PopoverContent>
+        </Popover>
     )
 }
 
@@ -134,6 +140,7 @@ export default function GoalsPage() {
     })
 
     const [products, setProducts] = useState<LunetaProduct[]>([])
+    const [selectedSku, setSelectedSku] = useState<string | null>(null)
     const [hasChanges, setHasChanges] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
     const [addDialogOpen, setAddDialogOpen] = useState(false)
@@ -244,7 +251,7 @@ export default function GoalsPage() {
                 const stock = inv?.quantity || 0
                 const salesPeriod = inv?.sales_period || 0
                 const leadTime = leadTimeMap[sku] || 45
-                const coverageDays = salesPeriod > 0 ? (stock / (salesPeriod / 30)) : 999
+                const coverageDays = salesPeriod > 0 ? Math.round(stock / (salesPeriod / 30)) : 999
                 const strategy = getProductStrategy(tags)
 
                 return {
@@ -409,7 +416,7 @@ export default function GoalsPage() {
                 const stock = inv?.quantity || 0
                 const salesPeriod = inv?.sales_period || 0
                 const leadTime = leadTimeMap[sku] || 45
-                const coverageDays = salesPeriod > 0 ? (stock / (salesPeriod / 30)) : 999
+                const coverageDays = salesPeriod > 0 ? Math.round(stock / (salesPeriod / 30)) : 999
                 const strategy = getProductStrategy(tags)
 
                 newProducts.push({
@@ -454,7 +461,7 @@ export default function GoalsPage() {
         const stock = item.stock || item.quantity || 0
         const salesPeriod = inv?.sales_period || 0
         const leadTime = leadTimeMap[sku] || 45
-        const coverageDays = salesPeriod > 0 ? (stock / (salesPeriod / 30)) : 999
+        const coverageDays = salesPeriod > 0 ? Math.round(stock / (salesPeriod / 30)) : 999
         const strategy = getProductStrategy(tags)
         
         setProducts(prev => [...prev, {
@@ -543,85 +550,119 @@ export default function GoalsPage() {
         }
     }
 
+    const summaryKpis = useMemo(() => {
+        let totalTargetVolume = 0
+        let totalRealVolume = 0
+        let totalProjectedRevenue = 0
+        let totalActualRevenue = 0
+        let totalWeightedMargin = 0
+
+        products.forEach(p => {
+            totalTargetVolume += p.targetVolume || 0
+            const perf = (performanceData as any)?.products?.find((pr: any) => pr.product_code?.trim() === p.sku?.trim())
+            const realVol = perf?.periods?.reduce((sum: number, period: any) => sum + (period.real_vol || 0), 0) || 0
+            totalRealVolume += realVol
+
+            const avgMargin = p.weeklyTargetMargins?.length 
+                ? p.weeklyTargetMargins.reduce((sum, m) => sum + m, 0) / p.weeklyTargetMargins.length 
+                : 0
+            totalWeightedMargin += (avgMargin * (p.targetVolume || 0))
+
+            const avgPrice = p.weeklyTargetPrices?.length 
+                ? p.weeklyTargetPrices.reduce((sum, pr) => sum + pr, 0) / p.weeklyTargetPrices.length
+                : (p.cost ? p.cost * 1.5 : 0)
+            totalProjectedRevenue += (avgPrice * (p.targetVolume || 0))
+        })
+
+        const goalCycle = (cycles as GoalCycle[]).find(c => c.period === selectedPeriod)
+        if (goalCycle) {
+            if (goalCycle.target_revenue > 0) totalProjectedRevenue = goalCycle.target_revenue
+            if (goalCycle.actual_revenue > 0) totalActualRevenue = goalCycle.actual_revenue
+        }
+
+        const avgMarginPct = totalTargetVolume > 0 ? totalWeightedMargin / totalTargetVolume : 0
+        const volumeProgressPct = totalTargetVolume > 0 ? (totalRealVolume / totalTargetVolume) * 100 : 0
+
+        return {
+            totalProducts: products.length,
+            totalTargetVolume,
+            totalRealVolume,
+            volumeProgressPct,
+            totalProjectedRevenue,
+            totalActualRevenue,
+            avgMarginPct,
+        }
+    }, [products, performanceData, cycles, selectedPeriod])
+
     const isLoading = goalLoading || periodsLoading || !initialized
     const hasGoal = products.length > 0
     const goalStatus = savedGoal?.status || "none"
 
     return (
-        <div className="w-full min-h-[calc(100vh-64px)] bg-white dark:bg-[#000000] transition-colors relative overflow-hidden">
-            {/* Efeito de luz ambiente espelhado do Sandbox */}
-            <div className="hidden dark:block absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-white/[0.03] rounded-full blur-[120px] pointer-events-none" />
-            
-            <div className="max-w-[1200px] mx-auto py-8 px-4 sm:px-6 md:px-8 space-y-6 animate-in fade-in duration-700 relative z-10">
-            
-            {/* ── Header ── */}
-            <header className="flex flex-col lg:flex-row justify-between lg:items-end gap-6 mb-8">
-                <div>
-                    <div className="flex items-center gap-3 mb-3">
-                        <div>
-                            <h1 className="text-3xl font-bold text-slate-900 dark:text-[#ededed] tracking-tight">Metas de Vendas</h1>
-                            {goalStatus !== "none" && (
+        <div className="w-full min-h-screen bg-white text-foreground pb-12">
+            {/* ── Top Action Bar (Sticky) ── */}
+            <div className="sticky top-0 z-30 bg-white border-b border-border py-3 mb-6">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full">
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-lg font-semibold tracking-tight text-foreground font-display">
+                                Metas de Vendas (Luneta)
+                            </h1>
+                            <span className={cn(
+                                "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium border",
+                                goalStatus === "active"
+                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                            )}>
                                 <span className={cn(
-                                    "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider mt-1 inline-block",
-                                    goalStatus === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
-                                )}>
-                                    {goalStatus === "active" ? "Ativa" : "Rascunho"}
-                                </span>
-                            )}
+                                    "w-1.5 h-1.5 rounded-full",
+                                    goalStatus === "active" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
+                                )} />
+                                {goalStatus === "active" ? "Meta Ativa" : goalStatus === "draft" ? "Rascunho" : "Sem Meta"}
+                            </span>
                         </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                            Planejamento mensal de volume, margem e precificação dinâmica por marketplace
+                        </p>
                     </div>
-                    <div className="flex items-center gap-3 mt-4">
+
+                    <div className="flex flex-wrap items-center gap-2.5">
                         <MonthPicker
                             value={selectedPeriod}
                             options={monthOptions}
                             onChange={setSelectedPeriod}
                         />
-                    </div>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2 md:gap-3">
-                    <div className="flex items-center rounded-xl bg-[#e3e3e3] dark:bg-white/5 overflow-hidden">
-                        <button
-                            onClick={() => setCalculationMode(calculationMode === 'price' ? 'margin' : 'price')}
-                            className={`flex items-center gap-2 px-4 py-2 border-r-[1.5px] border-white dark:border-[#000000] transition-colors font-medium text-[14px] ${calculationMode === 'price' ? 'bg-[#262626] dark:bg-[#ededed] text-white dark:text-black' : 'text-[#515151] dark:text-white/70 hover:bg-[#d5d5d5] dark:hover:bg-white/5'}`}
-                        >
-                            Modo: Preço (R$)
-                        </button>
-                        <CreateTagDialog 
-                            products={products} 
-                            onTagUpdate={handleTagUpdate}
-                            trigger={
-                                <button className="flex items-center gap-2 px-4 py-2 border-r-[1.5px] border-white dark:border-[#000000] hover:bg-[#d5d5d5] dark:hover:bg-white/10 transition-colors text-[#515151] dark:text-white/90 font-medium text-[14px]">
-                                    <Tag className="w-4 h-4 dark:text-white/70" /> Nova Tag
-                                </button>
-                            }
-                        />
-
-                        {/* Histórico Dialog */}
+                        {/* History Dialog */}
                         {(cycles as GoalCycle[]).length > 0 && (
                             <Dialog>
                                 <DialogTrigger asChild>
-                                    <button className="flex items-center gap-2 px-4 py-2 border-r-[1.5px] border-white dark:border-[#000000] hover:bg-[#d5d5d5] dark:hover:bg-white/10 transition-colors text-[#515151] dark:text-white/90 font-medium text-[14px]">
-                                        <History className="w-4 h-4 dark:text-white/70" /> Histórico
-                                    </button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    >
+                                        <History className="w-3.5 h-3.5 text-muted-foreground" />
+                                        Histórico
+                                    </Button>
                                 </DialogTrigger>
-                                <DialogContent className="w-full max-w-xl max-h-[80vh] overflow-y-auto bg-white dark:bg-[#0a0a0a] border-slate-200 dark:border-white/[0.08]">
+                                <DialogContent className="w-full max-w-xl max-h-[80vh] overflow-y-auto bg-card border border-border rounded-xl shadow-xl">
                                     <DialogHeader className="mb-4">
-                                        <DialogTitle className="flex items-center gap-2 text-slate-900 dark:text-[#ededed]">
-                                            <TrendingUp className="h-5 w-5 text-blue-600 dark:text-[#0070f3]" />
+                                        <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
+                                            <TrendingUp className="h-4 w-4 text-primary" />
                                             Histórico de Metas
                                         </DialogTitle>
-                                        <DialogDescription className="text-slate-500 dark:text-white/50">
-                                            Visualize todos os meses configurados.
+                                        <DialogDescription className="text-xs text-muted-foreground">
+                                            Visualize e acesse todos os ciclos de metas configurados.
                                         </DialogDescription>
                                     </DialogHeader>
                                     <Table>
                                         <TableHeader>
-                                            <TableRow className="border-b border-slate-200 dark:border-white/[0.04] hover:bg-transparent dark:hover:bg-transparent">
-                                                <TableHead className="text-slate-500 dark:text-white/40">Período</TableHead>
-                                                <TableHead className="text-right text-slate-500 dark:text-white/40">Vol</TableHead>
-                                                <TableHead className="text-right text-slate-500 dark:text-white/40">Meta R$</TableHead>
-                                                <TableHead className="text-right text-slate-500 dark:text-white/40">Real R$</TableHead>
+                                            <TableRow className="border-b border-border hover:bg-transparent">
+                                                <TableHead className="text-xs font-semibold text-muted-foreground">Período</TableHead>
+                                                <TableHead className="text-right text-xs font-semibold text-muted-foreground">Vol</TableHead>
+                                                <TableHead className="text-right text-xs font-semibold text-muted-foreground">Meta R$</TableHead>
+                                                <TableHead className="text-right text-xs font-semibold text-muted-foreground">Real R$</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -629,19 +670,21 @@ export default function GoalsPage() {
                                                 <TableRow
                                                     key={cycle.id}
                                                     className={cn(
-                                                        "cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.02] border-b border-slate-100 dark:border-white/[0.02]",
-                                                        cycle.period === selectedPeriod ? "bg-blue-50/50 dark:bg-white/[0.04]" : ""
+                                                        "cursor-pointer transition-colors hover:bg-muted/40 border-b border-border/50",
+                                                        cycle.period === selectedPeriod ? "bg-muted/60" : ""
                                                     )}
                                                     onClick={() => setSelectedPeriod(cycle.period)}
                                                 >
-                                                    <TableCell className="font-semibold whitespace-nowrap text-slate-900 dark:text-[#ededed]">
+                                                    <TableCell className="font-semibold text-xs whitespace-nowrap text-foreground">
                                                         {cycle.month_name} {cycle.year}
                                                     </TableCell>
-                                                    <TableCell className="text-right font-medium text-slate-600 dark:text-white/70">{cycle.target_items}</TableCell>
-                                                    <TableCell className="text-right font-medium text-slate-500 dark:text-white/50">
+                                                    <TableCell className="text-right text-xs font-mono font-medium text-muted-foreground">
+                                                        {cycle.target_items}
+                                                    </TableCell>
+                                                    <TableCell className="text-right text-xs font-mono font-medium text-muted-foreground">
                                                         {fmt.format(cycle.target_revenue)}
                                                     </TableCell>
-                                                    <TableCell className="text-right font-bold text-emerald-600 dark:text-[#4ade80]">
+                                                    <TableCell className="text-right text-xs font-mono font-bold text-emerald-600">
                                                         {fmt.format(cycle.actual_revenue || 0)}
                                                     </TableCell>
                                                 </TableRow>
@@ -655,110 +698,250 @@ export default function GoalsPage() {
                         <ImportSOPDialog 
                             selectedPeriod={selectedPeriod} 
                             onImport={handleImportSOP}
+                            trigger={
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                >
+                                    <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                                    Puxar do S&OP
+                                </Button>
+                            }
                         />
 
-                        <button 
-                            onClick={() => setAddDialogOpen(true)} 
+                        <Button
+                            size="sm"
+                            onClick={() => setAddDialogOpen(true)}
                             disabled={isLoading || periods.length === 0}
-                            className="flex items-center gap-2 px-4 py-2 hover:bg-[#d5d5d5] dark:hover:bg-white/10 transition-colors text-[#515151] dark:text-white/90 font-medium text-[14px] disabled:opacity-50"
+                            className="h-8 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
                         >
-                            <Plus className="w-4 h-4 dark:text-white/70" /> Produto
-                        </button>
-                    </div>
+                            <Plus className="w-3.5 h-3.5" />
+                            Adicionar Produto
+                        </Button>
 
-                    {hasGoal && (
-                        <button 
-                            onClick={() => handleSave("active")} 
-                            disabled={!hasChanges || isSaving || products.length === 0}
-                            className="flex items-center gap-2 px-5 py-2 rounded-xl bg-[#262626] dark:bg-[#ededed] text-white dark:text-black font-medium text-[14px] hover:bg-[#1a1a1a] dark:hover:bg-white transition-colors disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:bg-white/5 dark:disabled:text-white/40 disabled:cursor-not-allowed shadow-sm"
-                        >
-                            {isSaving ? "Salvando..." : "Salvar Meta"}
-                        </button>
-                    )}
-                </div>
-            </header>
-
-            {/* ── Loading ── */}
-            {isLoading && (
-                <div className="flex items-center justify-center h-48 border border-slate-200 dark:border-white/10 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border-dashed">
-                    <div className="text-center space-y-3 text-slate-500 dark:text-white/50">
-                        <div className="rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-[#0070f3] animate-spin mx-auto" />
-                        <p className="text-sm font-medium">Carregando dados...</p>
+                        {hasGoal && (
+                            <Button
+                                size="sm"
+                                onClick={() => handleSave("active")}
+                                disabled={!hasChanges || isSaving || products.length === 0}
+                                className={cn(
+                                    "h-8 gap-1.5 px-4 text-xs font-semibold rounded-lg shadow-2xs cursor-pointer transition-all",
+                                    hasChanges
+                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
+                                        : "bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
+                                )}
+                            >
+                                <Save className="w-3.5 h-3.5" />
+                                {isSaving ? "Salvando..." : hasChanges ? "Salvar Alterações" : "Meta Salva"}
+                            </Button>
+                        )}
                     </div>
                 </div>
-            )}
+            </div>
 
-            {/* ── Content ── */}
-            {!isLoading && (
-                <>
-                    {!hasGoal && (
-                        <div className="text-center py-24 border-2 border-slate-200 dark:border-white/10 border-dashed rounded-2xl bg-slate-50 dark:bg-[#0a0a0a] transition-colors">
-                            <Target className="w-10 h-10 text-slate-400 dark:text-white/20 mx-auto mb-4" />
-                            <h3 className="text-slate-900 dark:text-[#ededed] font-bold mb-2">Nenhuma meta definida</h3>
-                            <p className="text-slate-500 dark:text-white/50 text-sm mb-6 max-w-sm mx-auto">Comece adicionando produtos para projetar seu volume e preço ao longo das semanas.</p>
-                            <div className="flex items-center justify-center gap-3">
-                                <ImportSOPDialog 
-                                    selectedPeriod={selectedPeriod} 
-                                    onImport={handleImportSOP}
-                                    trigger={
-                                        <button 
-                                            disabled={periods.length === 0}
-                                            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-[#0070f3] dark:hover:bg-[#0070f3]/90 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50 shadow-sm flex items-center"
-                                        >
-                                            <Download className="w-4 h-4 inline-block mr-2" /> Puxar do S&OP
-                                        </button>
-                                    }
-                                />
-                                <button 
-                                    onClick={() => setAddDialogOpen(true)}
-                                    disabled={periods.length === 0}
-                                    className="px-4 py-2 bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/[0.08] shadow-sm rounded-lg text-sm text-slate-700 dark:text-white/70 hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors disabled:opacity-50 font-medium flex items-center"
-                                >
-                                    <Plus className="w-4 h-4 inline-block mr-2" /> Adicionar Produto
-                                </button>
+            <div className="space-y-6 w-full">
+                {/* ── KPI Summary Cards ── */}
+                {hasGoal && (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        {/* Card 1: Faturamento Projetado */}
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground">Faturamento Projetado</span>
+                            </div>
+                            <div className="p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                    {fmt.format(summaryKpis.totalProjectedRevenue)}
+                                </div>
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    Real: {fmt.format(summaryKpis.totalActualRevenue)}
+                                </p>
                             </div>
                         </div>
-                    )}
 
-                    {hasGoal && (
-                        <LunetaTable 
-                            products={products}
-                            periods={periods}
-                            currentPeriodNumber={currentPeriodNumber}
-                            onVolumeChange={handleVolumeChange}
-                            onMarginChange={handleMarginChange}
-                            onSpendMarginChange={handleSpendMarginChange}
-                            onTargetPriceChange={handleTargetPriceChange}
-                            onRemoveProduct={handleRemoveProduct}
-                            performanceData={performanceData as any}
-                            calculationMode={calculationMode}
-                            onCalculationModeChange={setCalculationMode}
-                            onTagUpdate={handleTagUpdate}
-                            marketplaces={marketplaceConfigs || {}}
-                        />
-                    )}
-                </>
-            )}
+                        {/* Card 2: Volume de Vendas */}
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground">Volume de Vendas</span>
+                                <span className="text-[10px] font-semibold text-muted-foreground font-mono">
+                                    {summaryKpis.volumeProgressPct.toFixed(0)}%
+                                </span>
+                            </div>
+                            <div className="p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                    {summaryKpis.totalRealVolume.toLocaleString("pt-BR")}{" "}
+                                    <span className="text-xs font-normal text-muted-foreground font-sans">
+                                        / {summaryKpis.totalTargetVolume.toLocaleString("pt-BR")} un
+                                    </span>
+                                </div>
+                                <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden mt-3">
+                                    <div
+                                        className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                                        style={{ width: `${Math.min(summaryKpis.volumeProgressPct, 100)}%` }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
 
-            {/* ── Dialogs ── */}
-            <AddProductDialog
-                open={addDialogOpen}
-                onOpenChange={setAddDialogOpen}
-                inventory={inventory}
-                existingIds={products.map(p => p.materialId)}
-                onAdd={handleAddProduct}
-            />
+                        {/* Card 3: Margem Média Alvo */}
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground">Margem Média Alvo</span>
+                            </div>
+                            <div className="p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                    {summaryKpis.avgMarginPct.toFixed(1).replace(".", ",")}%
+                                </div>
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    Modo: {calculationMode === "price" ? "Preço Fixo (R$)" : "Margem Alvo (%)"}
+                                </p>
+                            </div>
+                        </div>
 
-            <ParetoDelete
-                open={deleteDialogOpen}
-                onOpenChange={setDeleteDialogOpen}
-                onConfirm={handleDelete}
-                severity="medium"
-                title="Excluir Meta"
-                itemName="toda a meta deste mês"
-                description="Tem certeza que deseja excluir toda a meta deste mês? Esta ação não pode ser desfeita."
-            />
-        </div>
+                        {/* Card 4: SKUs na Meta */}
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground">Produtos na Meta</span>
+                                <span className={cn(
+                                    "px-2 py-0.5 rounded-full text-[10px] font-medium border",
+                                    goalStatus === "active"
+                                        ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                        : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                )}>
+                                    {goalStatus === "active" ? "Ativa" : "Rascunho"}
+                                </span>
+                            </div>
+                            <div className="p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                                    {summaryKpis.totalProducts} <span className="text-xs font-normal text-muted-foreground font-sans">SKUs</span>
+                                </div>
+                                <p className="text-[11px] text-muted-foreground mt-1.5">
+                                    {periods.length} períodos semanais
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* ── Loading ── */}
+                {isLoading && (
+                    <div className="flex items-center justify-center h-48 border border-border rounded-lg bg-card border-dashed">
+                        <div className="text-center space-y-3 text-muted-foreground">
+                            <div className="rounded-full h-8 w-8 border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                            <p className="text-xs font-medium">Carregando metas de vendas...</p>
+                        </div>
+                    </div>
+                )}
+
+                {/* ── Content ── */}
+                {!isLoading && (
+                    <>
+                        {!hasGoal && (
+                            <div className="text-center py-20 border-2 border-border border-dashed rounded-lg bg-card">
+                                <div className="w-12 h-12 rounded-full bg-muted/50 border border-border flex items-center justify-center mx-auto mb-4 text-muted-foreground">
+                                    <Target className="w-6 h-6" />
+                                </div>
+                                <h3 className="text-base font-semibold text-foreground mb-1 font-display">
+                                    Nenhuma meta definida para este mês
+                                </h3>
+                                <p className="text-xs text-muted-foreground mb-6 max-w-sm mx-auto">
+                                    Comece puxando os volumes previstos do S&OP ou adicione produtos manualmente para projetar preços e margens semanais.
+                                </p>
+                                <div className="flex items-center justify-center gap-3">
+                                    <ImportSOPDialog 
+                                        selectedPeriod={selectedPeriod} 
+                                        onImport={handleImportSOP}
+                                        trigger={
+                                            <Button
+                                                disabled={periods.length === 0}
+                                                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
+                                            >
+                                                <Download className="w-3.5 h-3.5" /> Puxar do S&OP
+                                            </Button>
+                                        }
+                                    />
+                                    <Button
+                                        onClick={() => setAddDialogOpen(true)}
+                                        disabled={periods.length === 0}
+                                        variant="outline"
+                                        className="h-8 gap-1.5 px-3.5 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    >
+                                        <Plus className="w-3.5 h-3.5" /> Adicionar Produto
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
+                        {hasGoal && (
+                            <div className="space-y-6">
+                                {/* Weekly Performance Chart with Current Period Highlight */}
+                                <LunetaPerformanceChart
+                                    periods={periods}
+                                    products={products}
+                                    performanceData={performanceData as any}
+                                    currentPeriodNumber={currentPeriodNumber}
+                                />
+
+                                {/* Master-Detail Grid (Tabela 70% + Painel de Inteligência 30%) */}
+                                <div className="grid grid-cols-1 lg:grid-cols-10 gap-6 items-start">
+                                    {/* Left Column: Tabela de Metas & Canais (70%) */}
+                                    <div className="lg:col-span-7 min-w-0">
+                                        <LunetaTable 
+                                            products={products}
+                                            periods={periods}
+                                            currentPeriodNumber={currentPeriodNumber}
+                                            onVolumeChange={handleVolumeChange}
+                                            onMarginChange={handleMarginChange}
+                                            onSpendMarginChange={handleSpendMarginChange}
+                                            onTargetPriceChange={handleTargetPriceChange}
+                                            onRemoveProduct={handleRemoveProduct}
+                                            performanceData={performanceData as any}
+                                            calculationMode={calculationMode}
+                                            onCalculationModeChange={setCalculationMode}
+                                            onTagUpdate={handleTagUpdate}
+                                            marketplaces={marketplaceConfigs || {}}
+                                            selectedSku={selectedSku}
+                                            onSelectSku={setSelectedSku}
+                                        />
+                                    </div>
+
+                                    {/* Right Column: Painel de IA Executiva / Diagnóstico do SKU / Log de Atividades (30%) */}
+                                    <div className="lg:col-span-3 min-w-0 sticky top-20">
+                                        <LunetaSidePanel
+                                            selectedPeriod={selectedPeriod}
+                                            selectedSku={selectedSku}
+                                            onSelectSku={setSelectedSku}
+                                            products={products}
+                                            periods={periods}
+                                            currentPeriodNumber={currentPeriodNumber}
+                                            performanceData={performanceData as any}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </>
+                )}
+
+                {/* ── Dialogs ── */}
+                <AddProductDialog
+                    open={addDialogOpen}
+                    onOpenChange={setAddDialogOpen}
+                    inventory={inventory}
+                    existingIds={products.map(p => p.materialId)}
+                    onAdd={handleAddProduct}
+                />
+
+                <ParetoDelete
+                    open={deleteDialogOpen}
+                    onOpenChange={setDeleteDialogOpen}
+                    onConfirm={handleDelete}
+                    severity="medium"
+                    title="Excluir Meta"
+                    itemName="toda a meta deste mês"
+                    description="Tem certeza que deseja excluir toda a meta deste mês? Esta ação não pode ser desfeita."
+                />
+            </div>
         </div>
     )
 }

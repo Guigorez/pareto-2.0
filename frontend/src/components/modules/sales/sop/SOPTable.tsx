@@ -1,9 +1,29 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { Trash2, ArrowUp, ArrowDown, ArrowRightLeft, GripVertical, Plus } from "lucide-react";
+import { 
+  Trash2, 
+  ArrowRightLeft, 
+  GripVertical, 
+  Plus, 
+  AlertCircle, 
+  Package, 
+  ChevronDown, 
+  ChevronRight,
+  ChevronsUpDown,
+  Target,
+  ShoppingBag,
+  Boxes,
+  LayoutGrid,
+  TrendingUp,
+  CheckCircle2,
+  Calendar
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOPMatrixRow, SOPMonthData, SOPSheet } from "./types";
+import { Button } from "@/components/ui/button";
+
+type ViewMode = "all" | "sales" | "stock" | "purchases";
 
 interface SOPTableProps {
   rows: SOPMatrixRow[];
@@ -30,8 +50,36 @@ export function SOPTable({
   onAddMonth,
   onRemoveMonth
 }: SOPTableProps) {
+  const [viewMode, setViewMode] = useState<ViewMode>("all");
+  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set(rows.map(r => r.material_id)));
+  
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  const tableContainerRef = React.useRef<HTMLDivElement>(null);
+  const currentMonthRef = React.useRef<HTMLTableCellElement>(null);
+
+  const scrollToCurrentMonth = React.useCallback((smooth = true) => {
+    if (currentMonthRef.current && tableContainerRef.current) {
+      const container = tableContainerRef.current;
+      const element = currentMonthRef.current;
+      const stickyWidth = 320; // width of sticky product column
+      const elementLeft = element.offsetLeft;
+      
+      container.scrollTo({
+        left: Math.max(0, elementLeft - stickyWidth - 24),
+        behavior: smooth ? "smooth" : "auto"
+      });
+    }
+  }, []);
+
+  // Auto-scroll on initial load and when activeSheet / rows change
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      scrollToCurrentMonth(false);
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [activeSheetId, rows.length, scrollToCurrentMonth]);
 
   const filteredRows = useMemo(() => {
     if (!searchTerm.trim()) return rows;
@@ -41,6 +89,25 @@ export function SOPTable({
       r.product_sku.toLowerCase().includes(lower)
     );
   }, [rows, searchTerm]);
+
+  // Expand / Collapse all
+  const toggleAll = () => {
+    if (expandedRows.size === filteredRows.length) {
+      setExpandedRows(new Set());
+    } else {
+      setExpandedRows(new Set(filteredRows.map(r => r.material_id)));
+    }
+  };
+
+  const toggleRow = (materialId: number) => {
+    const next = new Set(expandedRows);
+    if (next.has(materialId)) {
+      next.delete(materialId);
+    } else {
+      next.add(materialId);
+    }
+    setExpandedRows(next);
+  };
 
   const handleDragStart = (e: React.DragEvent, index: number) => {
     setDraggedIndex(index);
@@ -77,50 +144,35 @@ export function SOPTable({
     setDragOverIndex(null);
   };
 
-  const handleMoveUp = (index: number) => {
-    if (index <= 0 || !onReorderProducts) return;
-    const newRows = [...rows];
-    const temp = newRows[index];
-    newRows[index] = newRows[index - 1];
-    newRows[index - 1] = temp;
-    onReorderProducts(newRows.map(r => r.material_id));
-  };
-
-  const handleMoveDown = (index: number) => {
-    if (index >= rows.length - 1 || !onReorderProducts) return;
-    const newRows = [...rows];
-    const temp = newRows[index];
-    newRows[index] = newRows[index + 1];
-    newRows[index + 1] = temp;
-    onReorderProducts(newRows.map(r => r.material_id));
-  };
-
   if (rows.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-white dark:bg-[#000000] p-12 text-center transition-colors">
-        <div className="text-[11px] font-mono text-slate-400 dark:text-white/50 uppercase tracking-widest transition-colors">
-          Nenhum produto adicionado a esta aba.
+      <div className="flex-1 flex flex-col items-center justify-center p-16 text-center bg-card">
+        <div className="w-12 h-12 rounded-full bg-muted/60 border border-border flex items-center justify-center mx-auto mb-3 text-muted-foreground">
+          <Package className="w-6 h-6" />
         </div>
+        <h4 className="text-sm font-semibold text-foreground mb-1 font-display">
+          Nenhum produto adicionado a esta família
+        </h4>
+        <p className="text-xs text-muted-foreground max-w-sm">
+          Clique no botão &quot;Adicionar Produto&quot; acima para incluir SKUs ao ciclo de planejamento.
+        </p>
       </div>
     );
   }
 
   if (filteredRows.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-white dark:bg-[#000000] p-12 text-center transition-colors">
-        <div className="text-[11px] font-mono text-slate-400 dark:text-white/50 uppercase tracking-widest transition-colors">
-          Nenhum produto encontrado para a busca "{searchTerm}".
+      <div className="flex-1 flex flex-col items-center justify-center p-16 text-center bg-card">
+        <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
+          Nenhum produto encontrado para a busca &quot;{searchTerm}&quot;.
         </div>
       </div>
     );
   }
 
   const months = rows[0].months;
-
-  const formatMonth = (y: number, m: number) => {
-    const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-    return `${monthNames[m - 1]} de ${y}`;
-  };
+  const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const monthShortNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
   const handleTargetChange = (materialId: number, year: number, month: number, value: string) => {
     const val = parseInt(value) || 0;
@@ -132,218 +184,444 @@ export function SOPTable({
     onUpdateMonth(materialId, year, month, { planned_purchase_qty: val });
   };
 
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth() + 1;
+
   return (
-    <div className="flex-1 overflow-x-auto overflow-y-hidden bg-white dark:bg-[#000000] relative w-full scroll-smooth transition-colors">
-      <table className="w-max min-w-full border-collapse text-[11px]">
-        <thead className="sticky top-0 bg-slate-50 dark:bg-[#111] shadow-sm z-20">
-          <tr>
-            <th className="sticky left-0 bg-slate-50 dark:bg-[#111] z-30 border-b border-r border-slate-200 dark:border-white/10 px-3 py-2 text-left font-semibold w-[280px] min-w-[280px]">
-              Produto
-            </th>
-            {months.map((m, i) => {
-              const isLast = i === months.length - 1;
-              const isEven = i % 2 === 0;
-              return (
-                <th 
-                  key={i} 
-                  className={cn(
-                    "border-b border-r-2 border-slate-300 dark:border-white/20 px-2 py-2 text-center text-slate-700 dark:text-slate-300 group/month relative font-semibold",
-                    isEven ? "bg-white dark:bg-[#111116]" : "bg-slate-100/70 dark:bg-[#181c27]"
-                  )} 
-                  colSpan={4}
-                >
-                  <div className="flex items-center justify-center gap-1">
-                    <span>{formatMonth(m.year, m.month)}</span>
-                    {isLast && onRemoveMonth && months.length > 1 && (
-                      <button
-                        onClick={(e) => { e.stopPropagation(); onRemoveMonth(); }}
-                        className="opacity-0 group-hover/month:opacity-100 p-0.5 text-slate-400 hover:text-rose-600 rounded transition-all absolute right-1"
-                        title="Excluir este último mês"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                </th>
-              );
-            })}
-            {onAddMonth && (
-              <th 
-                rowSpan={2} 
-                onClick={onAddMonth}
-                className="border-b border-r border-slate-200 dark:border-white/10 px-3 py-2 text-center text-xs font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors whitespace-nowrap align-middle"
-                title="Adicionar próximo mês ao planejamento"
-              >
-                <div className="flex items-center justify-center gap-1">
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Mês</span>
+    <div className="flex flex-col flex-1 bg-card">
+      {/* ── Table Top Toolbar / View Mode Switcher ── */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 py-2.5 border-b border-border bg-card gap-3">
+        {/* View Mode Segmented Control (Estilo Pareto) */}
+        <div className="flex items-center rounded-lg border border-border bg-muted/30 p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setViewMode("all")}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+              viewMode === "all"
+                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <LayoutGrid className="w-3.5 h-3.5 text-muted-foreground" />
+            Visão Completa
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("sales")}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+              viewMode === "sales"
+                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Target className="w-3.5 h-3.5 text-blue-600" />
+            Apenas Vendas
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("stock")}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+              viewMode === "stock"
+                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Boxes className="w-3.5 h-3.5 text-indigo-600" />
+            Apenas Estoque
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("purchases")}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+              viewMode === "purchases"
+                ? "bg-white dark:bg-zinc-800 text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
+            Apenas Compras
+          </button>
+        </div>
+
+        {/* Legend and Expand/Collapse actions */}
+        <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground">
+          <button
+            type="button"
+            onClick={() => scrollToCurrentMonth(true)}
+            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+            title="Rolar direto para o mês atual"
+          >
+            <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+            <span>Mês Atual</span>
+          </button>
+
+          {viewMode === "all" && (
+            <button
+              onClick={toggleAll}
+              className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+            >
+              <ChevronsUpDown className="w-3.5 h-3.5" />
+              {expandedRows.size === filteredRows.length ? "Recolher Todos" : "Expandir Todos"}
+            </button>
+          )}
+
+          <div className="hidden lg:flex items-center gap-3 border-l border-border pl-3">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" /> Saudável
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-rose-500" /> Ruptura Prevista
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Main High-Density Matrix (1 Column per Month) ── */}
+      <div ref={tableContainerRef} className="flex-1 overflow-x-auto relative w-full scroll-smooth">
+        <table className="w-max min-w-full border-collapse text-xs">
+          <thead className="sticky top-0 bg-card border-b border-border shadow-2xs z-20">
+            <tr>
+              {/* Product Column Header (Opaque Sticky) */}
+              <th className="sticky left-0 bg-white dark:bg-[#09090b] z-30 border-r border-border px-4 py-2.5 text-left font-semibold text-xs text-foreground w-[320px] min-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">
+                <div className="flex items-center justify-between">
+                  <span>Produto / SKU</span>
+                  <span className="text-[10px] font-mono text-muted-foreground font-normal">
+                    {filteredRows.length} itens
+                  </span>
                 </div>
               </th>
-            )}
-          </tr>
-          <tr>
-            <th className="sticky left-0 bg-slate-50 dark:bg-[#111] z-30 border-b border-r border-slate-200 dark:border-white/10 p-0"></th>
-            {months.map((m, i) => {
-              const today = new Date();
-              const isPast = (m.year < today.getFullYear()) || (m.year === today.getFullYear() && m.month < today.getMonth() + 1);
-              const isEven = i % 2 === 0;
-              const headerBg = isEven ? "bg-white dark:bg-[#111116]" : "bg-slate-100/70 dark:bg-[#181c27]";
-              return (
-                <React.Fragment key={`sub-${i}`}>
-                  <th className={cn("border-b border-r border-slate-200 dark:border-white/10 px-1 py-1 text-center text-[8.5px] text-slate-400 dark:text-slate-500 font-medium w-[70px] min-w-[70px] max-w-[70px]", headerBg)}>
-                    {isPast ? "Vendas" : "Meta"}
+
+              {/* One Clean Column per Month (Branco / Neutro) */}
+              {months.map((m, i) => {
+                const isLast = i === months.length - 1;
+                const isCurrent = m.year === currentYear && m.month === currentMonth;
+
+                return (
+                  <th 
+                    key={i} 
+                    ref={isCurrent ? currentMonthRef : undefined}
+                    className="border-r border-border px-3 py-2.5 text-center text-xs font-semibold text-foreground w-28 min-w-[110px] bg-card group/month relative"
+                  >
+                    <div className="flex items-center justify-center">
+                      <span className="font-semibold text-xs text-foreground">
+                        {monthShortNames[m.month - 1]} / {m.year}
+                      </span>
+
+                      {isLast && onRemoveMonth && months.length > 1 && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onRemoveMonth(); }}
+                          className="opacity-0 group-hover/month:opacity-100 p-1 text-muted-foreground hover:text-destructive rounded transition-all absolute top-1 right-1 cursor-pointer"
+                          title="Remover este último mês do planejamento"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
                   </th>
-                  <th className={cn("border-b border-r border-slate-200 dark:border-white/10 px-1 py-1 text-center text-[8.5px] text-slate-400 dark:text-slate-500 font-medium w-[70px] min-w-[70px] max-w-[70px]", headerBg)}>Projeção</th>
-                  <th className={cn("border-b border-r border-slate-200 dark:border-white/10 px-1 py-1 text-center text-[8.5px] text-slate-400 dark:text-slate-500 font-medium w-[70px] min-w-[70px] max-w-[70px]", headerBg)}>Estoque</th>
-                  <th className={cn("border-b border-r-2 border-slate-300 dark:border-white/20 px-1 py-1 text-center text-[8.5px] text-slate-400 dark:text-slate-500 font-medium w-[70px] min-w-[70px] max-w-[70px]", headerBg)}>Compras</th>
+                );
+              })}
+
+              {/* Add Month Column */}
+              {onAddMonth && (
+                <th 
+                  onClick={onAddMonth}
+                  className="border-b border-border px-3 py-2 text-center text-xs font-semibold text-primary hover:bg-primary/10 cursor-pointer transition-colors whitespace-nowrap align-middle w-20 min-w-[80px]"
+                  title="Adicionar próximo mês ao planejamento"
+                >
+                  <div className="flex items-center justify-center gap-1">
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Mês</span>
+                  </div>
+                </th>
+              )}
+            </tr>
+          </thead>
+
+          <tbody className="divide-y divide-border/60">
+            {filteredRows.map((row, index) => {
+              const isExpanded = expandedRows.has(row.material_id);
+
+              return (
+                <React.Fragment key={row.material_id}>
+                  {/* ═════════ Product Main Row ═════════ */}
+                  <tr 
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDrop={(e) => handleDrop(e, index)}
+                    onDragEnd={handleDragEnd}
+                    className={cn(
+                      "transition-colors group",
+                      viewMode === "all" ? "bg-muted/10 font-semibold" : "hover:bg-muted/30",
+                      draggedIndex === index && "opacity-30 bg-primary/10",
+                      dragOverIndex === index && draggedIndex !== index && "border-t-2 border-primary"
+                    )}
+                  >
+                    {/* Product Identity Column (Opaque Sticky) */}
+                    <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border px-4 py-2.5 max-w-[320px] min-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          {/* Reorder Grip */}
+                          {onReorderProducts && !searchTerm.trim() && (
+                            <div 
+                              draggable
+                              onDragStart={(e) => handleDragStart(e, index)}
+                              className="cursor-grab active:cursor-grabbing p-1 text-muted-foreground/40 group-hover:text-muted-foreground hover:bg-muted rounded transition-colors shrink-0"
+                              title="Arrastar para reordenar produto"
+                            >
+                              <GripVertical className="w-3.5 h-3.5" />
+                            </div>
+                          )}
+
+                          {/* Expand/Collapse Toggle (in 'all' mode) */}
+                          {viewMode === "all" && (
+                            <button
+                              onClick={() => toggleRow(row.material_id)}
+                              className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded transition-colors cursor-pointer shrink-0"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="w-4 h-4 text-foreground" />
+                              ) : (
+                                <ChevronRight className="w-4 h-4" />
+                              )}
+                            </button>
+                          )}
+
+                          {/* Product Name & SKU & Initial Stock */}
+                          <div className="flex flex-col overflow-hidden min-w-0 flex-1">
+                            <span className="text-foreground truncate text-xs font-semibold" title={row.product_name}>
+                              {row.product_name}
+                            </span>
+                            <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono mt-0.5">
+                              <span className="text-muted-foreground">{row.product_sku}</span>
+                              <span>•</span>
+                              <span className="bg-muted/40 px-1.5 py-0.2 rounded text-[10px] border border-border/50 text-foreground font-medium">
+                                Est. Inicial: {row.initial_stock} un
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Row Hover Actions */}
+                        <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
+                          {onMoveProductToSheet && sheets && sheets.length > 1 && (
+                            <div className="relative cursor-pointer">
+                              <select
+                                onChange={(e) => {
+                                  const targetId = parseInt(e.target.value);
+                                  if (targetId) onMoveProductToSheet(row.material_id, targetId);
+                                }}
+                                value=""
+                                className="opacity-0 absolute inset-0 w-full h-full cursor-pointer z-10 text-xs"
+                                title="Mover para outra família"
+                              >
+                                <option value="" disabled>Mover para família...</option>
+                                {sheets.filter(s => s.id !== activeSheetId).map(s => (
+                                  <option key={s.id} value={s.id}>{s.name}</option>
+                                ))}
+                              </select>
+                              <div className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-all">
+                                <ArrowRightLeft className="w-3.5 h-3.5" />
+                              </div>
+                            </div>
+                          )}
+
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); onRemoveProduct(row.material_id); }}
+                            className="p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded transition-all cursor-pointer"
+                            title="Remover produto desta família"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Single-view Mode Columns (Sales / Stock / Purchases) or Summary when in 'all' */}
+                    {row.months.map((m, i) => {
+                      const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
+                      const isCurrent = m.year === currentYear && m.month === currentMonth;
+                      const targetSales = isPast ? m.consolidated_qty : m.target_qty;
+                      const stock = m.physical_stock;
+                      const isRupture = (targetSales > 0 || stock !== 0) && stock < targetSales;
+
+                      if (viewMode === "sales") {
+                        return (
+                          <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
+                            {isPast ? (
+                              <span className="font-semibold text-muted-foreground">{m.consolidated_qty.toLocaleString('pt-BR')}</span>
+                            ) : (
+                              <input
+                                type="number"
+                                value={m.target_qty || ''}
+                                onChange={(e) => handleTargetChange(row.material_id, m.year, m.month, e.target.value)}
+                                className="w-full text-center bg-transparent border-0 py-1 text-xs font-mono font-medium text-foreground outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors placeholder:text-muted-foreground/30"
+                                placeholder="0"
+                              />
+                            )}
+                          </td>
+                        );
+                      }
+
+                      if (viewMode === "stock") {
+                        return (
+                          <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
+                            {isRupture ? (
+                              <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
+                                {m.projected_stock.toLocaleString('pt-BR')}
+                              </span>
+                            ) : (
+                              <span className="font-mono text-xs font-medium text-foreground">
+                                {m.projected_stock.toLocaleString('pt-BR')}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      }
+
+                      if (viewMode === "purchases") {
+                        return (
+                          <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
+                            {isPast ? (
+                              <span className="text-muted-foreground">{m.planned_purchase_qty > 0 ? m.planned_purchase_qty.toLocaleString('pt-BR') : '—'}</span>
+                            ) : (
+                              <input
+                                type="number"
+                                value={m.planned_purchase_qty || ''}
+                                onChange={(e) => handlePurchaseChange(row.material_id, m.year, m.month, e.target.value)}
+                                className={cn(
+                                  "w-full text-center bg-transparent border-0 py-1 text-xs font-mono outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors",
+                                  m.planned_purchase_qty > 0
+                                    ? "text-emerald-600 font-bold"
+                                    : "text-muted-foreground/60 placeholder:text-muted-foreground/30"
+                                )}
+                                placeholder="—"
+                              />
+                            )}
+                          </td>
+                        );
+                      }
+
+                      // Mode 'all': Header row shows compact summary
+                      return (
+                        <td key={i} className="border-r border-border/70 px-2 py-1.5 text-center font-mono text-xs tabular-nums text-muted-foreground">
+                          <span className="text-xs font-semibold text-foreground">
+                            {targetSales.toLocaleString('pt-BR')}
+                          </span>
+                        </td>
+                      );
+                    })}
+
+                    {onAddMonth && <td className="border-border bg-muted/5"></td>}
+                  </tr>
+
+                  {/* ═════════ Sub-rows in "All" View Mode ═════════ */}
+                  {viewMode === "all" && isExpanded && (
+                    <>
+                      {/* Sub-row 1: Meta de Vendas */}
+                      <tr className="hover:bg-muted/20 transition-colors border-b border-border/40">
+                        <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
+                          <span className="text-xs text-foreground font-medium">
+                            Meta de Vendas
+                          </span>
+                        </td>
+                        {row.months.map((m, i) => {
+                          const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
+
+                          return (
+                            <td key={i} className="border-r border-border/70 px-2 py-0.5 text-center font-mono text-xs tabular-nums text-foreground">
+                              {isPast ? (
+                                <span className="font-semibold text-muted-foreground">{m.consolidated_qty.toLocaleString('pt-BR')}</span>
+                              ) : (
+                                <input
+                                  type="number"
+                                  value={m.target_qty || ''}
+                                  onChange={(e) => handleTargetChange(row.material_id, m.year, m.month, e.target.value)}
+                                  className="w-full text-center bg-transparent border-0 py-1 text-xs font-mono font-medium text-foreground outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors placeholder:text-muted-foreground/30"
+                                  placeholder="0"
+                                />
+                              )}
+                            </td>
+                          );
+                        })}
+                        {onAddMonth && <td className="border-border bg-muted/5"></td>}
+                      </tr>
+
+                      {/* Sub-row 2: Estoque Projetado */}
+                      <tr className="hover:bg-muted/20 transition-colors border-b border-border/40">
+                        <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
+                          <span className="text-xs text-muted-foreground font-medium">
+                            Estoque Projetado
+                          </span>
+                        </td>
+                        {row.months.map((m, i) => {
+                          const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
+                          const targetSales = isPast ? m.consolidated_qty : m.target_qty;
+                          const stock = m.physical_stock;
+                          const isRupture = (targetSales > 0 || stock !== 0) && stock < targetSales;
+
+                          return (
+                            <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
+                              {isRupture ? (
+                                <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
+                                  {m.projected_stock.toLocaleString('pt-BR')}
+                                </span>
+                              ) : (
+                                <span className="font-mono text-xs font-medium text-foreground">
+                                  {m.projected_stock.toLocaleString('pt-BR')}
+                                </span>
+                              )}
+                            </td>
+                          );
+                        })}
+                        {onAddMonth && <td className="border-border bg-muted/5"></td>}
+                      </tr>
+
+                      {/* Sub-row 3: Compras Planejadas */}
+                      <tr className="hover:bg-muted/20 transition-colors border-b border-border/60">
+                        <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
+                          <span className="text-xs text-muted-foreground font-medium">
+                            Compras / Reposição
+                          </span>
+                        </td>
+                        {row.months.map((m, i) => {
+                          const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
+
+                          return (
+                            <td key={i} className="border-r border-border/70 px-2 py-0.5 text-center font-mono text-xs tabular-nums">
+                              {isPast ? (
+                                <span className="text-muted-foreground">{m.planned_purchase_qty > 0 ? m.planned_purchase_qty.toLocaleString('pt-BR') : '—'}</span>
+                              ) : (
+                                <input
+                                  type="number"
+                                  value={m.planned_purchase_qty || ''}
+                                  onChange={(e) => handlePurchaseChange(row.material_id, m.year, m.month, e.target.value)}
+                                  className={cn(
+                                    "w-full text-center bg-transparent border-0 py-1 text-xs font-mono outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors",
+                                    m.planned_purchase_qty > 0
+                                      ? "text-emerald-600 font-bold"
+                                      : "text-muted-foreground/60 placeholder:text-muted-foreground/30"
+                                  )}
+                                  placeholder="—"
+                                />
+                              )}
+                            </td>
+                          );
+                        })}
+                        {onAddMonth && <td className="border-border bg-muted/5"></td>}
+                      </tr>
+                    </>
+                  )}
                 </React.Fragment>
               );
             })}
-          </tr>
-        </thead>
-        <tbody>
-          {filteredRows.map((row, index) => (
-            <tr 
-              key={row.material_id} 
-              onDragOver={(e) => handleDragOver(e, index)}
-              onDrop={(e) => handleDrop(e, index)}
-              onDragEnd={handleDragEnd}
-              className={cn(
-                "hover:bg-blue-50/30 dark:hover:bg-white/5 transition-colors group",
-                draggedIndex === index && "opacity-30 bg-blue-50/50 dark:bg-blue-900/20",
-                dragOverIndex === index && draggedIndex !== index && "border-t-2 border-blue-500 dark:border-blue-400"
-              )}
-            >
-              <td className="sticky left-0 bg-white group-hover:bg-slate-50 dark:bg-[#0a0a0a] dark:group-hover:bg-[#111] z-10 border-b border-r border-slate-200 dark:border-white/10 pl-2 pr-2 py-1 font-medium max-w-[280px]">
-                <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                    {onReorderProducts && !searchTerm.trim() && (
-                      <div 
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, index)}
-                        className="cursor-grab active:cursor-grabbing p-1 text-slate-300 group-hover:text-slate-600 dark:text-white/20 dark:group-hover:text-white/70 hover:bg-slate-100 dark:hover:bg-white/10 rounded transition-colors shrink-0"
-                        title="Segure para arrastar e reordenar"
-                      >
-                        <GripVertical className="w-3.5 h-3.5" />
-                      </div>
-                    )}
-                    <div className="flex flex-col overflow-hidden min-w-0 flex-1">
-                      <span className="text-slate-800 dark:text-white truncate text-xs font-semibold" title={row.product_name}>{row.product_name}</span>
-                      <span className="text-[10px] text-slate-400 font-mono">{row.product_sku}</span>
-                    </div>
-                  </div>
-                  
-                  <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
-                    {onMoveProductToSheet && sheets && sheets.length > 1 && (
-                      <div className="relative cursor-pointer">
-                        <select
-                          onChange={(e) => {
-                            const targetId = parseInt(e.target.value);
-                            if (targetId) onMoveProductToSheet(row.material_id, targetId);
-                          }}
-                          value=""
-                          className="opacity-0 absolute inset-0 w-full h-full cursor-pointer z-10 text-xs"
-                          title="Mover para outra aba"
-                        >
-                          <option value="" disabled>Mover para aba...</option>
-                          {sheets.filter(s => s.id !== activeSheetId).map(s => (
-                            <option key={s.id} value={s.id}>{s.name}</option>
-                          ))}
-                        </select>
-                        <div className="p-1 text-blue-500 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded transition-all">
-                          <ArrowRightLeft className="w-3 h-3" />
-                        </div>
-                      </div>
-                    )}
-
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); onRemoveProduct(row.material_id); }}
-                      className="p-1 text-rose-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded transition-all"
-                      title="Remover da Aba"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              </td>
-              {row.months.map((m, i) => {
-                const today = new Date();
-                const isPast = (m.year < today.getFullYear()) || (m.year === today.getFullYear() && m.month < today.getMonth() + 1);
-                const targetSales = isPast ? m.consolidated_qty : m.target_qty;
-                const stock = m.physical_stock;
-
-                const isRupture = (targetSales > 0 || stock !== 0) && stock < targetSales;
-                const isEven = i % 2 === 0;
-                
-                const cellBg = isEven 
-                  ? "bg-white dark:bg-transparent" 
-                  : "bg-slate-50/70 dark:bg-white/[0.03]";
-
-                return (
-                  <React.Fragment key={i}>
-                    {/* META / VENDAS */}
-                    <td className={cn(
-                      "border-b border-r border-slate-200 dark:border-white/10 px-1 py-1 text-center font-bold focus-within:ring-1 focus-within:ring-slate-300 dark:focus-within:ring-white/30 w-[70px] min-w-[70px] max-w-[70px] text-slate-800 dark:text-slate-200",
-                      cellBg,
-                      isPast && "text-slate-600 dark:text-slate-400"
-                    )}>
-                      {isPast ? (
-                        <span className="font-bold">{m.consolidated_qty}</span>
-                      ) : (
-                        <input
-                          type="number"
-                          value={m.target_qty || ''}
-                          onChange={(e) => handleTargetChange(row.material_id, m.year, m.month, e.target.value)}
-                          className="w-full text-center bg-transparent outline-none font-bold text-slate-800 dark:text-slate-200"
-                          placeholder="0"
-                        />
-                      )}
-                    </td>
-                    
-                    {/* PROJECAO VENDA (readonly) */}
-                    <td className={cn(
-                      "border-b border-r border-slate-200 dark:border-white/10 px-1 py-1 text-center font-normal w-[70px] min-w-[70px] max-w-[70px] text-slate-400 dark:text-slate-500",
-                      cellBg
-                    )}>
-                      {m.forecast_qty > 0 ? m.forecast_qty : '-'}
-                    </td>
-                    
-                    {/* ESTOQUE (readonly - Saldo Calculado) */}
-                    <td className={cn(
-                      "border-b border-r border-slate-200 dark:border-white/10 px-1 py-1 text-center font-semibold w-[70px] min-w-[70px] max-w-[70px]",
-                      cellBg,
-                      isRupture ? "text-rose-600 dark:text-rose-400 font-bold" : "text-slate-700 dark:text-slate-300"
-                    )}>
-                      {m.projected_stock}
-                    </td>
-                    
-                    {/* COMPRAS */}
-                    <td className={cn(
-                      "border-b border-r-2 border-slate-300 dark:border-white/20 px-1 py-1 text-center font-normal focus-within:ring-1 focus-within:ring-slate-300 dark:focus-within:ring-white/30 w-[70px] min-w-[70px] max-w-[70px] text-slate-400 dark:text-slate-500",
-                      cellBg
-                    )}>
-                       {isPast ? (
-                         <span>{m.planned_purchase_qty > 0 ? m.planned_purchase_qty : '-'}</span>
-                       ) : (
-                        <input
-                          type="number"
-                          value={m.planned_purchase_qty || ''}
-                          onChange={(e) => handlePurchaseChange(row.material_id, m.year, m.month, e.target.value)}
-                          className="w-full text-center bg-transparent outline-none text-slate-400 dark:text-slate-500 placeholder:text-slate-300 dark:placeholder:text-slate-700"
-                          placeholder="-"
-                        />
-                       )}
-                    </td>
-                  </React.Fragment>
-                );
-              })}
-              {onAddMonth && (
-                <td className="border-b border-r border-slate-100 dark:border-white/5 bg-slate-50/30 dark:bg-white/[0.01]"></td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
+

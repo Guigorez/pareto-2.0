@@ -8,13 +8,16 @@ import {
   Package,
   ChevronDown,
   ChevronUp,
-  RefreshCw,
-  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatPct } from "@/components/modules/sales/ads-utils";
 import type { AdSpendWeeklyGrid } from "@/hooks/use-ads";
+
+interface InsightsRange {
+  start: string;
+  end: string;
+}
 
 interface GuilherminaExecutiveInsightsProps {
   kpis: {
@@ -26,6 +29,7 @@ interface GuilherminaExecutiveInsightsProps {
     tacos: number;
   };
   grid: AdSpendWeeklyGrid[];
+  range: InsightsRange;
   periodLabel: string;
   onOpenAiModal?: () => void;
 }
@@ -33,12 +37,11 @@ interface GuilherminaExecutiveInsightsProps {
 export function GuilherminaExecutiveInsights({
   kpis,
   grid,
+  range,
   periodLabel,
   onOpenAiModal,
 }: GuilherminaExecutiveInsightsProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
   // Compute dynamic insights based on active grid and KPIs
   const analysis = useMemo(() => {
     const tacos = kpis.tacos;
@@ -61,9 +64,10 @@ export function GuilherminaExecutiveInsights({
 
     // Identify product opportunities & alerts from grid
     const productsWithMetrics = grid.map((p, index) => {
-      const spend = p.days.reduce((acc, d) => acc + (d.spent || 0), 0);
-      const orders = p.days.reduce((acc, d) => acc + (d.orders_with_ads || 0), 0);
-      const adsRev = p.days.reduce((acc, d) => {
+      const days = p.days.filter((day) => day.date >= range.start && day.date <= range.end);
+      const spend = days.reduce((acc, d) => acc + (d.spent || 0), 0);
+      const orders = days.reduce((acc, d) => acc + (d.orders_with_ads || 0), 0);
+      const adsRev = days.reduce((acc, d) => {
         const s = d.spent || 0;
         return acc + (d.acos && d.acos > 0 ? s / (d.acos / 100) : 0);
       }, 0);
@@ -102,14 +106,7 @@ export function GuilherminaExecutiveInsights({
       alertCandidate,
       topDriver,
     };
-  }, [kpis, grid]);
-
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => {
-      setIsRefreshing(false);
-    }, 600);
-  };
+  }, [kpis, grid, range]);
 
   return (
     <div className="flex flex-col bg-card border border-border rounded-lg overflow-hidden shadow-2xs transition-all">
@@ -144,18 +141,6 @@ export function GuilherminaExecutiveInsights({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={handleRefresh}
-            className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
-            title="Recalcular diagnóstico"
-          >
-            <RefreshCw
-              className={cn("w-3.5 h-3.5", isRefreshing && "animate-spin")}
-            />
-          </Button>
-
           <Button
             size="sm"
             variant="ghost"
@@ -238,14 +223,14 @@ export function GuilherminaExecutiveInsights({
                   <p className="text-xs text-foreground/80 font-medium truncate mt-0.5">
                     {analysis.scaleCandidate
                       ? analysis.scaleCandidate.name
-                      : "Air Fryer 2.5L RA311M"}
+                      : "Nenhum produto elegível no período"}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     ACOS controlado em{" "}
                     <span className="font-semibold text-emerald-700">
                       {analysis.scaleCandidate
                         ? formatPct(analysis.scaleCandidate.acos)
-                        : "4.4%"}
+                        : "—"}
                     </span>{" "}
                     com potencial de tração.
                   </p>
@@ -269,14 +254,14 @@ export function GuilherminaExecutiveInsights({
                   <p className="text-xs text-foreground/80 font-medium truncate mt-0.5">
                     {analysis.alertCandidate
                       ? analysis.alertCandidate.name
-                      : "Air Fryer 12L RC008"}
+                      : "Nenhum alerta identificado no período"}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     ACOS em{" "}
                     <span className="font-semibold text-amber-700">
                       {analysis.alertCandidate
                         ? formatPct(analysis.alertCandidate.acos)
-                        : "6.4%"}
+                        : "—"}
                     </span>
                     . Ajustar palavras de baixa conversão.
                   </p>
@@ -300,7 +285,7 @@ export function GuilherminaExecutiveInsights({
                   <p className="text-xs text-foreground/80 font-medium truncate mt-0.5">
                     {analysis.topDriver
                       ? analysis.topDriver.name
-                      : "Air Fryer 4.5L Analógica"}
+                      : "Nenhum produto com receita no período"}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     Representa o maior volume orgânico + patrocinado do período.

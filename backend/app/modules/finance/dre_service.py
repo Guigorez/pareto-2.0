@@ -267,14 +267,12 @@ class DREService:
         fixed_defs = dynamic_subcategories["fixed"]
         financial_defs = dynamic_subcategories["financial"]
 
-        print(f"[DEBUG DRE] Company: {company_id}, Period: {first_day} to {last_day}")
         sales_stmt_full = select(Sale).where(
             Sale.company_id == company_id,
             Sale.issue_date >= first_day,
             Sale.issue_date <= last_day,
         )
         sales_period = (await session.execute(sales_stmt_full)).scalars().all()
-        print(f"[DEBUG DRE] Found {len(sales_period)} sales in DB for company {company_id}")
 
         prepared_sales: List[Dict] = []
         for sale in sales_period:
@@ -300,8 +298,6 @@ class DREService:
                     "total_value": float(total_value),
                 }
             )
-
-        print(f"[DEBUG DRE] Prepared {len(prepared_sales)} sales for calculation")
 
         gross_revenue = sum(item["total_value"] for item in prepared_sales)
 

@@ -9,7 +9,7 @@ export interface HomeHubData {
             priority: string;
         } | null;
         unread_notifications: number;
-        recent_mentions: any[];
+        recent_mentions: unknown[];
     };
     team: {
         active_imports: number;

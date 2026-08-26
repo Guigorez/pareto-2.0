@@ -1,6 +1,13 @@
 import { useUserContext } from '@/context/UserContext'
 import { type PermissionResource } from '@/config/permissions'
 
+interface UserPermission {
+  resource: PermissionResource
+  can_view?: boolean
+  can_edit?: boolean
+  can_delete?: boolean
+}
+
 export function useRBAC() {
   const { currentUser } = useUserContext()
 
@@ -12,8 +19,8 @@ export function useRBAC() {
     if (currentUser.is_superuser) return true
 
     // Checagem das permissões específicas cadastradas lá na página de Roles
-    const permissions = currentUser.permissions || []
-    const perm = permissions.find((p: any) => p.resource === resource)
+    const permissions = (currentUser.permissions || []) as UserPermission[]
+    const perm = permissions.find((p) => p.resource === resource)
     
     if (!perm) return false
     return !!perm[action]

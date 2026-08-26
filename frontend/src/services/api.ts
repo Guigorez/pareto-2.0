@@ -1,6 +1,12 @@
 import axios from 'axios';
-// @ts-ignore
 import Cookies from 'js-cookie';
+
+type ClerkWindow = Window & {
+    Clerk?: {
+        session?: { getToken: () => Promise<string | null> };
+        user?: { primaryEmailAddress?: { emailAddress?: string | null } | null } | null;
+    };
+};
 
 export function getApiUrl(): string {
     const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
@@ -32,7 +38,7 @@ api.interceptors.request.use(async (config) => {
     }
 
     if (typeof window !== 'undefined') {
-        const clerk = (window as any).Clerk;
+        const clerk = (window as ClerkWindow).Clerk;
         if (clerk && clerk.session) {
             try {
                 const token = await clerk.session.getToken();

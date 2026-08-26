@@ -109,9 +109,3 @@ def extract_import_costs_from_pdf(pdf_bytes: bytes) -> Dict[str, float]:
     if icms_match: data["icms_value"] = parse_brl_value(icms_match.group(1))
 
     return data
-
-if __name__ == "__main__":
-    pdf_path = r"C:\Users\MatheusSampaio\.gemini\antigravity\brain\ed93107a-c42b-4e9b-956e-7e20779f3ba6\.user_uploaded\media__1785265363359.pdf"
-    with open(pdf_path, 'rb') as f:
-        bts = f.read()
-    print(extract_import_costs_from_pdf(bts))

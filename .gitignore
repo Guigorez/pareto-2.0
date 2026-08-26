@@ -69,4 +69,6 @@ latest_files.txt
 frontend/build_output.txt
 backend/err.log
 frontend/err.log
+tmp/
+display-traduzido-pt-br.png
 

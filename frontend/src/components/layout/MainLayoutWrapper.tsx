@@ -53,7 +53,11 @@ export default function MainLayoutWrapper({
     pathname.startsWith("/financeiro/lancamentos") ||
     pathname.startsWith("/configuracoes") ||
     pathname.startsWith("/vendas/inventario") ||
-    pathname === "/vendas/assistencia";
+    pathname.startsWith("/vendas/luneta") ||
+    pathname.startsWith("/vendas/planejamento") ||
+    pathname.startsWith("/marketing") ||
+    pathname === "/vendas/assistencia" ||
+    pathname === "/vendas";
 
   const { contentLayout, sidebarVariant, sidebarCollapse } = config;
 

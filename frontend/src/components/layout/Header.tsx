@@ -61,8 +61,9 @@ export function Header() {
       <div className="flex items-center gap-2 sm:gap-3">
         {/* Toggle Button for Desktop */}
         <button
+          type="button"
           onClick={toggleSidebar}
-          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
           title={isCollapsed ? "Expandir menu lateral" : "Recolher menu lateral"}
           aria-label="Toggle Sidebar"
         >
@@ -75,8 +76,9 @@ export function Header() {
 
         {/* Toggle Button for Mobile */}
         <button
+          type="button"
           onClick={() => setMobileOpen(true)}
-          className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
           aria-label="Open Mobile Menu"
         >
           <PanelLeftOpen className="h-4 w-4" />

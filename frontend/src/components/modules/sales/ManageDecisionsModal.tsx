@@ -63,7 +63,7 @@ export function ManageDecisionsModal({ open, onOpenChange }: Props) {
       <DialogContent className="p-6 w-full max-w-md">
         <DialogHeader>
           <DialogTitle className="text-[18px] font-semibold text-slate-900">
-            Gerenciar Tags (Decisões)
+            Gerenciar Tags de Ação
           </DialogTitle>
           <DialogDescription className="hidden" />
         </DialogHeader>

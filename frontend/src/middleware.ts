@@ -1,8 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-const IS_BETA = false;
-
 const isPublicRoute = createRouteMatcher(["/login(.*)", "/api/webhooks(.*)"]);
 
 export default clerkMiddleware(async (auth, request) => {

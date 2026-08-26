@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useCallback } from "react";
 import api from "@/services/api";
 import { toast } from "sonner";
-import Link from "next/link";
-import { Loader2, Calendar, Plus, Download, Save, Sparkles } from "lucide-react";
+import { Loader2, Calendar, Plus, Download, Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { 
   SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData 
 } from "./types";
@@ -12,10 +13,12 @@ import { SOPTabBar } from "./SOPTabBar";
 import { SOPKPIStrip } from "./SOPKPIStrip";
 import { SOPTable } from "./SOPTable";
 import { AddProductDialog } from "./AddProductDialog";
+import { NalaPlanningDrawer, NalaPlanningTriggerButton } from "@/components/modules/purchases/NalaPlanningCopilot";
 
 export default function SOPExplorer() {
   const [sheets, setSheets] = useState<SOPSheet[]>([]);
   const [activeSheetId, setActiveSheetId] = useState<number | null>(null);
+  const [isNalaDrawerOpen, setIsNalaDrawerOpen] = useState(false);
   
   const [matrixData, setMatrixData] = useState<SOPMatrixResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -311,59 +314,65 @@ export default function SOPExplorer() {
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-64px)] w-full bg-white dark:bg-[#000000] font-sans transition-colors">
-      
-      {/* Global Header */}
-      <div className="flex items-center justify-between px-4 py-2 bg-white dark:bg-[#000000] shrink-0 sticky top-0 z-50 transition-colors border-b border-slate-100 dark:border-white/5">
-        <Link 
-          href="/vendas/planejamento/sandbox"
-          className="bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center transition-colors shadow-sm"
-        >
-          <Sparkles className="w-3.5 h-3.5 mr-1.5 text-blue-500" />
-          Testar 6 Variantes de Design (Sandbox)
-        </Link>
-
-        {activeSheet && (
-          <div className="flex items-center gap-2">
-            <button 
-              onClick={() => {}}
-              disabled={loading}
-              className="border border-slate-200 dark:border-white/10 px-3 py-1.5 rounded-md text-xs hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-white/80 flex items-center transition-colors disabled:opacity-50"
-            >
-              <Calendar className="w-3 h-3 mr-2 text-slate-400 dark:text-white/50" /> Selecionar Data
-            </button>
-            <button 
-              onClick={handleExport}
-              disabled={loading || isExporting}
-              className="bg-slate-900 dark:bg-white/10 px-3 py-1.5 rounded-md text-xs hover:bg-black dark:hover:bg-white/20 text-white flex items-center transition-colors disabled:opacity-50"
-            >
-              {isExporting ? <Loader2 className="w-3 h-3 animate-spin mr-2" /> : <Download className="w-3 h-3 mr-2 text-slate-300 dark:text-white/70" />}
-              Exportar Compras
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={pendingUpdates.size === 0 || isSaving}
-              className="bg-emerald-600 text-white px-4 py-1.5 rounded-md text-xs font-semibold hover:bg-emerald-700 transition-all disabled:opacity-50 flex items-center shadow-sm relative ml-1"
-            >
-              {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-2" /> : <Save className="w-3.5 h-3.5 mr-2" />}
-              Salvar
-              {pendingUpdates.size > 0 && !isSaving && (
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-slate-50 animate-pulse" />
-              )}
-            </button>
+    <div className="w-full min-h-screen bg-white text-foreground pb-12">
+      {/* ── Top Action Bar (Sticky) ── */}
+      <div className="sticky top-0 z-30 bg-white border-b border-border py-3 mb-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-semibold tracking-tight text-foreground font-display">
+                Planejamento S&OP
+              </h1>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Planejamento Mestre de Vendas, Projeções de Estoque e Compras por Família
+            </p>
           </div>
-        )}
+
+          {activeSheet && (
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {/* Nala AI Planning Copilot Trigger */}
+              <NalaPlanningTriggerButton onClick={() => setIsNalaDrawerOpen(true)} />
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExport}
+                disabled={loading || isExporting}
+                className="h-8 px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+              >
+                {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-muted-foreground" />}
+                Exportar Compras
+              </Button>
+
+              <Button
+                size="sm"
+                onClick={handleSave}
+                disabled={pendingUpdates.size === 0 || isSaving}
+                className={cn(
+                  "h-8 px-4 text-xs font-semibold gap-1.5 shadow-2xs rounded-lg cursor-pointer transition-all",
+                  pendingUpdates.size > 0
+                    ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md animate-pulse"
+                    : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
+                )}
+              >
+                {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>{isSaving ? "Salvando..." : pendingUpdates.size > 0 ? `Salvar (${pendingUpdates.size})` : "Salvar"}</span>
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="flex-1 flex flex-col px-2 pt-2 pb-2 gap-2">
-        
+      {/* Main Content Area */}
+      <div className="space-y-6 w-full">
         {loading ? (
-           <div className="flex-1 flex items-center justify-center">
-              <div className="flex flex-col items-center gap-2 text-slate-400 dark:text-white/50">
-                 <Loader2 className="w-6 h-6 animate-spin" />
-                 <span className="text-[11px] font-bold uppercase tracking-widest">Carregando matriz...</span>
-              </div>
-           </div>
+          <div className="flex items-center justify-center h-64 border border-border rounded-lg bg-card border-dashed">
+            <div className="text-center space-y-3 text-muted-foreground">
+              <div className="rounded-full h-8 w-8 border-2 border-primary border-t-transparent animate-spin mx-auto" />
+              <p className="text-xs font-medium">Carregando matriz de planejamento...</p>
+            </div>
+          </div>
         ) : matrixData && activeSheet ? (
           <>
             <SOPKPIStrip 
@@ -372,7 +381,7 @@ export default function SOPExplorer() {
               rows={matrixData.rows}
             />
             
-            <div className="shrink-0 border border-slate-200 dark:border-white/[0.08] rounded-md bg-white dark:bg-[#0a0a0a] shadow-sm flex flex-col transition-colors">
+            <div className="border border-border rounded-lg bg-card shadow-2xs overflow-hidden flex flex-col">
               <SOPTabBar 
                 sheets={sheets}
                 activeSheetId={activeSheetId}
@@ -400,8 +409,24 @@ export default function SOPExplorer() {
             </div>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-slate-400 dark:text-white/50 text-sm">
-            {sheets.length === 0 ? "Crie uma nova aba para começar" : "Selecione uma aba"}
+          <div className="flex-1 flex flex-col items-center justify-center p-20 border-2 border-border border-dashed rounded-lg bg-card text-center">
+            <div className="w-12 h-12 rounded-full bg-muted/60 border border-border flex items-center justify-center mx-auto mb-3 text-muted-foreground">
+              <Calendar className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-semibold text-foreground mb-1 font-display">
+              {sheets.length === 0 ? "Nenhuma família de produtos criada" : "Selecione uma família"}
+            </h3>
+            <p className="text-xs text-muted-foreground mb-4 max-w-sm mx-auto">
+              {sheets.length === 0 ? "Crie sua primeira família de produtos para começar a projetar vendas e estoque." : "Selecione uma das abas acima para visualizar e editar os números."}
+            </p>
+            {sheets.length === 0 && (
+              <Button 
+                onClick={() => handleCreateSheet("Air Fryer")}
+                className="h-8 gap-1.5 px-3.5 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg shadow-2xs cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Criar Primeira Família
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -414,6 +439,12 @@ export default function SOPExplorer() {
           onAdded={() => loadMatrix()}
         />
       )}
+
+      {/* Nala Planning & S&OP Side Drawer */}
+      <NalaPlanningDrawer 
+        open={isNalaDrawerOpen} 
+        onOpenChange={setIsNalaDrawerOpen} 
+      />
     </div>
   );
 }

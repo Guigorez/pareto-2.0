@@ -16,6 +16,7 @@ export function MarketplaceCalendar({
   className?: string;
 }) {
   const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const upcoming = Array.from(
     marketplaceEvents
       .reduce((groups, event) => {

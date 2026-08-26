@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, MoreVertical, Edit2, Trash2, Search, Save, Loader2 } from "lucide-react";
+import { Plus, MoreVertical, Edit2, Trash2, Search, X, FolderPlus, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SOPSheet } from "./types";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -57,115 +57,137 @@ export function SOPTabBar({
 
   return (
     <>
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#050505] pr-4 shrink-0 transition-colors">
+      <div className="flex flex-wrap items-center justify-between border-b border-border bg-card px-4 py-3 gap-3 shrink-0">
         
-        {/* Left Side: Tabs + New Tab + Add Product */}
-        <div className="flex items-center px-2 h-10 overflow-x-auto no-scrollbar">
-          {sheets.map((sheet) => {
-            const isActive = sheet.id === activeSheetId;
-            return (
-              <div
-                key={sheet.id}
-                className={cn(
-                  "h-full px-4 flex items-center cursor-pointer border-b-2 transition-colors shrink-0 group relative",
-                  isActive 
-                    ? "border-slate-900 text-slate-900 dark:border-[#ededed] dark:text-[#ededed]" 
-                    : "border-transparent text-slate-500 hover:text-slate-900 dark:text-white/50 dark:hover:text-white"
-                )}
-                onClick={() => onSelect(sheet.id)}
-                onDoubleClick={() => handleStartEdit(sheet)}
-              >
-                {editingId === sheet.id ? (
-                  <input
-                    autoFocus
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    onBlur={handleSaveEdit}
-                    onKeyDown={handleKeyDown}
-                    className="h-7 w-24 bg-white dark:bg-[#000] border border-slate-300 dark:border-white/10 rounded px-2 text-sm font-medium outline-none focus:border-slate-900 dark:focus:border-white/30 dark:text-white transition-colors"
-                  />
-                ) : (
-                  <span className="text-sm font-medium">{sheet.name}</span>
-                )}
+        {/* Left Side: Family Tabs (Standard Pareto Segmented Tabs) */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center rounded-lg border border-border bg-muted/30 p-0.5 text-xs gap-0.5">
+            {sheets.map((sheet) => {
+              const isActive = sheet.id === activeSheetId;
+              return (
+                <div
+                  key={sheet.id}
+                  className={cn(
+                    "group relative flex items-center px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer select-none",
+                    isActive
+                      ? "bg-white dark:bg-zinc-800 text-foreground font-semibold shadow-2xs border border-border/80"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-transparent"
+                  )}
+                  onClick={() => onSelect(sheet.id)}
+                  onDoubleClick={() => handleStartEdit(sheet)}
+                >
+                  {editingId === sheet.id ? (
+                    <input
+                      autoFocus
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onBlur={handleSaveEdit}
+                      onKeyDown={handleKeyDown}
+                      onClick={(e) => e.stopPropagation()}
+                      className="h-5 w-24 bg-background border border-primary rounded px-1.5 text-xs font-semibold outline-none text-foreground"
+                    />
+                  ) : (
+                    <span>{sheet.name}</span>
+                  )}
 
-                <div className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                      <button className="p-0.5 rounded hover:bg-slate-200 text-slate-400">
-                        <MoreVertical className="w-3.5 h-3.5" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-32 bg-white border-slate-200 shadow-xl">
-                      <DropdownMenuItem 
-                        onClick={(e) => { e.stopPropagation(); handleStartEdit(sheet); }}
-                        className="text-[11px] font-bold uppercase tracking-widest text-slate-600 focus:bg-slate-50 cursor-pointer"
-                      >
-                        <Edit2 className="w-3 h-3 mr-2" /> Renomear
-                      </DropdownMenuItem>
-                      <DropdownMenuItem 
-                        onClick={(e) => { e.stopPropagation(); onDelete(sheet.id); }}
-                        className="text-[11px] font-bold uppercase tracking-widest text-rose-600 focus:bg-rose-50 cursor-pointer focus:text-rose-700"
-                      >
-                        <Trash2 className="w-3 h-3 mr-2" /> Excluir Aba
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <div className="ml-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                        <button className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer">
+                          <MoreVertical className="w-3 h-3" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-36 bg-popover border-border shadow-lg">
+                        <DropdownMenuItem 
+                          onClick={(e) => { e.stopPropagation(); handleStartEdit(sheet); }}
+                          className="text-xs font-medium text-foreground focus:bg-muted cursor-pointer"
+                        >
+                          <Edit2 className="w-3 h-3 mr-2 text-muted-foreground" /> Renomear
+                        </DropdownMenuItem>
+                        <DropdownMenuItem 
+                          onClick={(e) => { e.stopPropagation(); onDelete(sheet.id); }}
+                          className="text-xs font-medium text-destructive focus:bg-destructive/10 cursor-pointer focus:text-destructive"
+                        >
+                          <Trash2 className="w-3 h-3 mr-2" /> Excluir Família
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
           
           <button
+            type="button"
             onClick={() => setIsCreateOpen(true)}
-            className="ml-2 h-7 px-2 flex items-center justify-center text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-900 hover:bg-slate-200 dark:text-white/70 dark:hover:text-white dark:hover:bg-white/5 transition-colors rounded-md whitespace-nowrap shrink-0"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-dashed border-border transition-colors cursor-pointer"
             title="Criar nova família (aba)"
           >
-            <Plus className="w-3 h-3 mr-1" /> Nova Aba
+            <Plus className="w-3.5 h-3.5" />
+            <span>Nova Família</span>
           </button>
         </div>
 
-        {/* Right Side: Search & Save */}
-        <div className="flex items-center gap-3 shrink-0 pl-4 border-l border-slate-200 dark:border-white/[0.08] transition-colors">
-          <button
-            onClick={onAddProduct}
-            disabled={!activeSheetId}
-            className="h-7 px-2 flex items-center justify-center text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-900 hover:bg-slate-200 dark:text-white/70 dark:hover:text-white dark:hover:bg-white/5 transition-colors rounded-md whitespace-nowrap shrink-0 disabled:opacity-50 disabled:hover:bg-transparent dark:disabled:hover:bg-transparent"
-          >
-            <Plus className="w-3 h-3 mr-1" /> Produto
-          </button>
-
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        {/* Right Side: Search & Add Product */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-60 sm:w-72 relative">
             <input 
-              placeholder="Buscar SKU..." 
+              placeholder="Filtrar por SKU ou nome..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="bg-white dark:bg-[#000] border border-slate-200 dark:border-white/10 rounded-lg pl-9 pr-3 py-1.5 text-sm outline-none focus:border-slate-900 dark:focus:border-white/30 text-slate-900 dark:text-white shadow-sm w-48 transition-colors" 
+              className="h-8 pl-3 pr-8 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all" 
             />
+            {searchTerm && (
+              <button 
+                onClick={() => setSearchTerm('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
+
+          <Button
+            size="sm"
+            onClick={onAddProduct}
+            disabled={!activeSheetId}
+            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Plus className="w-3.5 h-3.5" /> Adicionar Produto
+          </Button>
         </div>
       </div>
 
       {/* Create Dialog */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="max-w-md bg-white border-slate-100">
+        <DialogContent className="max-w-md bg-card border-border">
           <DialogHeader>
-            <DialogTitle className="text-slate-900 font-bold">Criar Nova Família</DialogTitle>
+            <DialogTitle className="text-foreground font-bold flex items-center gap-2 text-base">
+              <FolderPlus className="w-4 h-4 text-primary" />
+              Criar Nova Família de Produtos
+            </DialogTitle>
           </DialogHeader>
-          <div className="py-4">
+          <div className="py-3">
+            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Nome da Família / Linha</label>
             <Input
-              placeholder="Nome da Família (ex: Air Fryer)"
+              placeholder="Ex: Air Fryers, Liquidificadores, Panelas..."
               value={newSheetName}
               onChange={(e) => setNewSheetName(e.target.value)}
-              className="bg-slate-50 border-slate-200"
+              className="bg-background border-border text-sm h-9"
+              autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleCreate();
               }}
             />
           </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
-            <Button size="sm" onClick={handleCreate} className="bg-slate-900 text-white hover:bg-black">Criar</Button>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" size="sm" onClick={() => setIsCreateOpen(false)} className="text-xs cursor-pointer">
+              Cancelar
+            </Button>
+            <Button size="sm" onClick={handleCreate} className="text-xs bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer">
+              Criar Família
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

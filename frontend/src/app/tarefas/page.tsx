@@ -2,13 +2,11 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Button } from "@/components/ui/button"
-import { MoreHorizontal, Calendar as CalendarIcon } from "lucide-react"
 import { toast } from "sonner"
+import { MoreHorizontal, Calendar as CalendarIcon } from "lucide-react"
 import { TimelineView } from "@/components/modules/tasks/TimelineView"
 import { BoardView } from "@/components/modules/tasks/BoardView"
 import { CalendarView } from "@/components/modules/tasks/CalendarView"
-import { TaskDayView } from "@/components/modules/tasks/TaskDayView"
 import { ChecklistView } from "@/components/modules/tasks/ChecklistView"
 import TeamSchedule from "@/components/modules/tasks/TeamSchedule"
 import { CalendarEventModal } from "@/components/modules/tasks/CalendarEventModal"
@@ -18,9 +16,7 @@ import { Task, TaskStatus, CalendarEvent, CalendarViewMode, TaskScope } from "@/
 import { useRoles } from "@/hooks/use-roles"
 import { useUserContext } from "@/context/UserContext"
 import { BoardColumnResponse } from "@/api/tasks"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import * as tasksApi from "@/api/tasks"
-import { cn } from "@/lib/utils"
 
 export default function TasksPage() {
     const searchParams = useSearchParams()
@@ -39,7 +35,6 @@ export default function TasksPage() {
 
     // Lista de tarefas
     const [tasks, setTasks] = useState<Task[]>([])
-    const [isLoading, setIsLoading] = useState(true)
 
     // Calendar state
     const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([])
@@ -120,8 +115,6 @@ export default function TasksPage() {
                 setColumns(apiColumns)
             } catch (error) {
                 console.error('Failed to load tasks:', error)
-            } finally {
-                setIsLoading(false)
             }
         }
         loadData()
@@ -200,7 +193,7 @@ export default function TasksPage() {
             }
             if (editingTask) {
                 // Atualizando tarefa existente
-                const updated = await tasksApi.updateTask(Number(editingTask.id), {
+                await tasksApi.updateTask(Number(editingTask.id), {
                     title: newTask.title,
                     description: newTask.description,
                     status: newTask.status,

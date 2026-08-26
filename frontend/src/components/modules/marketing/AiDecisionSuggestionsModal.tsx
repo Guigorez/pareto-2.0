@@ -27,7 +27,6 @@ import {
   TrendingUp,
   Target,
   CheckCircle2,
-  Download,
   RotateCcw,
   Check,
   Zap,
@@ -40,7 +39,6 @@ import {
   ChevronDown,
   ShieldCheck,
   Search,
-  Play,
   Clock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -55,7 +53,41 @@ import { exportGuilherminaNativePdf } from "@/lib/guilhermina-pdf";
 interface AiDecisionSuggestionsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  grid: any[];
+  grid: AiGridItem[];
+}
+
+interface AiGridDay {
+  date: string;
+  spent?: number | null;
+  orders_with_ads?: number | null;
+  total_orders?: number | null;
+  budget?: number | null;
+  impressions?: number | null;
+  clicks?: number | null;
+  revenue?: number | null;
+  items_sold?: number | null;
+  add_to_cart?: number | null;
+}
+
+interface AiGridItem {
+  id?: string;
+  product?: string;
+  product_name?: string;
+  name?: string;
+  sku?: string;
+  product_sku?: string;
+  decision?: string;
+  spent?: number | null;
+  ads?: number | null;
+  orders?: number | null;
+  total?: number | null;
+  budget?: number | null;
+  date?: string;
+  __isGroupHeader?: boolean;
+  isDailyRowContainer?: boolean;
+  days?: AiGridDay[];
+  marketplaces?: Array<{ days?: AiGridDay[] }>;
+  originalRow?: { marketplaces?: Array<{ days?: AiGridDay[] }> };
 }
 
 interface ProductInsight {
@@ -187,13 +219,6 @@ const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> =
   Neutro: { bg: "bg-muted/40", text: "text-muted-foreground", dot: "bg-muted-foreground/60" },
 };
 
-const STATUS_COLORS: Record<string, "rose" | "amber" | "emerald" | "slate"> = {
-  Critico: "rose",
-  Atencao: "amber",
-  Positivo: "emerald",
-  Neutro: "slate",
-};
-
 // ── Helpers ───────────────────────────────────────────────
 
 function toApiDate(d: Date): string {
@@ -221,8 +246,48 @@ function inferDecisionFromAction(acao: string): "Escalar" | "Aumentar" | "Manter
 function parseNumericStr(val: string | number | undefined | null): number {
   if (val == null) return 0;
   if (typeof val === "number") return val;
-  const cleaned = val.replace(/[^\d.,\-]/g, "").replace(",", ".");
+  const cleanedValue = val.replace(/[^\d.,\-]/g, "");
+  const lastComma = cleanedValue.lastIndexOf(",");
+  const lastDot = cleanedValue.lastIndexOf(".");
+  const cleaned = lastComma > lastDot
+    ? cleanedValue.replace(/\./g, "").replace(",", ".")
+    : cleanedValue.replace(/,/g, "");
   return parseFloat(cleaned) || 0;
+}
+
+function getGridDaysForDate(item: AiGridItem, selectedDate: string): AiGridDay[] {
+  const nestedMarketplaces = item.originalRow?.marketplaces ?? item.marketplaces;
+  if (nestedMarketplaces) {
+    return nestedMarketplaces.flatMap((marketplace) => marketplace.days ?? [])
+      .filter((day) => day.date === selectedDate);
+  }
+  if (item.days) {
+    return item.days.filter((day) => day.date === selectedDate);
+  }
+  if (item.date === selectedDate) {
+    return [{
+      date: selectedDate,
+      spent: item.spent,
+      orders_with_ads: item.ads ?? item.orders,
+      total_orders: item.total,
+      budget: item.budget,
+    }];
+  }
+  return [];
+}
+
+function hasDayActivity(day: AiGridDay): boolean {
+  return [
+    day.spent,
+    day.orders_with_ads,
+    day.total_orders,
+    day.budget,
+    day.impressions,
+    day.clicks,
+    day.revenue,
+    day.items_sold,
+    day.add_to_cart,
+  ].some((value) => (value ?? 0) > 0);
 }
 
 // ── Main Component ────────────────────────────────────────
@@ -232,7 +297,7 @@ export function AiDecisionSuggestionsModal({
   onClose,
   grid,
 }: AiDecisionSuggestionsModalProps) {
-  const { decisions, setProductDecision } = useProductDecisions();
+  const { decisions } = useProductDecisions();
   const [activeTab, setActiveTab] = useState<"suggestions" | "summary" | "logs">("suggestions");
   const [searchFilter, setSearchFilter] = useState("");
   const [decisionFilter, setDecisionFilter] = useState<string>("all");
@@ -311,18 +376,18 @@ export function AiDecisionSuggestionsModal({
           const name = (p.product || p.product_name || p.name || "").toLowerCase();
           const sku = (p.sku || p.product_sku || "").toLowerCase();
           const insightLower = prodName.toLowerCase();
-          return (
-            insightLower.includes(name) ||
-            name.includes(insightLower) ||
-            insightLower.includes(sku) ||
-            sku.includes(insightLower)
+          return Boolean(
+            insightLower && (
+              (name && (insightLower.includes(name) || name.includes(insightLower))) ||
+              (sku && (insightLower.includes(sku) || sku.includes(insightLower)))
+            ),
           );
         });
 
-        const id = matched?.id || `ai-${idx}`;
+        const id = matched?.id || matched?.product_sku || matched?.sku || `ai-${idx}`;
         const sku = matched?.sku || matched?.product_sku || "";
         const currentDecision = matched
-          ? decisions[matched.id] || matched.decision || "Manter"
+          ? decisions[id] || matched.decision || "Manter"
           : "Manter";
 
         const suggestedDecision = inferDecisionFromAction(insight.acao_sugerida);
@@ -367,94 +432,9 @@ export function AiDecisionSuggestionsModal({
     let spend = 0;
 
     validProducts.forEach((p) => {
-      let hasData = false;
-
-      // 1. Check originalRow marketplaces (Astryx table structure)
-      if (p.originalRow?.marketplaces && Array.isArray(p.originalRow.marketplaces)) {
-        p.originalRow.marketplaces.forEach((m: any) => {
-          if (m.days && Array.isArray(m.days)) {
-            const d = m.days.find((day: any) => day.date === selectedDate);
-            if (d) {
-              const itemSpent = d.spent || 0;
-              spend += itemSpent;
-              if (
-                itemSpent > 0 ||
-                (d.orders_with_ads || 0) > 0 ||
-                (d.total_orders || 0) > 0 ||
-                (d.budget || 0) > 0 ||
-                (d.impressions || 0) > 0 ||
-                (d.clicks || 0) > 0 ||
-                (d.revenue || 0) > 0 ||
-                (d.items_sold || 0) > 0 ||
-                (d.add_to_cart || 0) > 0
-              ) {
-                hasData = true;
-              }
-            }
-          }
-        });
-      }
-      // 2. Check direct days array on product (standard weekly grid)
-      else if (p.days && Array.isArray(p.days)) {
-        const d = p.days.find((day: any) => day.date === selectedDate);
-        if (d) {
-          const itemSpent = d.spent || 0;
-          spend += itemSpent;
-          if (
-            itemSpent > 0 ||
-            (d.orders_with_ads || 0) > 0 ||
-            (d.total_orders || 0) > 0 ||
-            (d.budget || 0) > 0 ||
-            (d.impressions || 0) > 0 ||
-            (d.clicks || 0) > 0 ||
-            (d.revenue || 0) > 0 ||
-            (d.items_sold || 0) > 0 ||
-            (d.add_to_cart || 0) > 0
-          ) {
-            hasData = true;
-          }
-        }
-      }
-      // 3. Check direct marketplaces array on product
-      else if (p.marketplaces && Array.isArray(p.marketplaces)) {
-        p.marketplaces.forEach((m: any) => {
-          if (m.days && Array.isArray(m.days)) {
-            const d = m.days.find((day: any) => day.date === selectedDate);
-            if (d) {
-              const itemSpent = d.spent || 0;
-              spend += itemSpent;
-              if (
-                itemSpent > 0 ||
-                (d.orders_with_ads || 0) > 0 ||
-                (d.total_orders || 0) > 0 ||
-                (d.budget || 0) > 0 ||
-                (d.impressions || 0) > 0 ||
-                (d.clicks || 0) > 0 ||
-                (d.revenue || 0) > 0 ||
-                (d.items_sold || 0) > 0 ||
-                (d.add_to_cart || 0) > 0
-              ) {
-                hasData = true;
-              }
-            }
-          }
-        });
-      }
-      // 4. Check if single row item has date matching selectedDate
-      else if (p.date === selectedDate) {
-        const itemSpent = p.spent || 0;
-        spend += itemSpent;
-        if (
-          itemSpent > 0 ||
-          (p.ads || 0) > 0 ||
-          (p.total || 0) > 0 ||
-          (p.budget || 0) > 0
-        ) {
-          hasData = true;
-        }
-      }
-
-      if (hasData) {
+      const selectedDays = getGridDaysForDate(p, selectedDate);
+      spend += selectedDays.reduce((total, day) => total + (day.spent ?? 0), 0);
+      if (selectedDays.some(hasDayActivity)) {
         count++;
       }
     });
@@ -534,6 +514,9 @@ export function AiDecisionSuggestionsModal({
 
       let parsed: GuilherminaReport;
       if (typeof rawReport === "string") {
+        if (rawReport.startsWith("Erro")) {
+          throw new Error(rawReport);
+        }
         let jsonString = rawReport;
         const match = rawReport.match(/\{[\s\S]*\}/);
         if (match) {
@@ -541,9 +524,22 @@ export function AiDecisionSuggestionsModal({
         } else {
           jsonString = rawReport.replace(/```json|```/g, "").trim();
         }
-        parsed = JSON.parse(jsonString);
+        try {
+          parsed = JSON.parse(jsonString);
+        } catch (parseErr) {
+          console.error("JSON.parse error on rawReport:", rawReport);
+          throw new Error("A resposta da IA não pôde ser convertida em formato estruturado. Tente novamente.");
+        }
       } else {
         parsed = rawReport;
+      }
+
+      if (!parsed || !Array.isArray(parsed.analise_individual)) {
+        parsed = {
+          status_conta: parsed?.status_conta || "Atencao",
+          analise_global: parsed?.analise_global || "Análise executada sem produtos suficientes para o dia.",
+          analise_individual: Array.isArray(parsed?.analise_individual) ? parsed.analise_individual : [],
+        };
       }
 
       setReport(parsed);
@@ -568,13 +564,13 @@ export function AiDecisionSuggestionsModal({
       setCurrentAgentIndex(3);
       setProgressPct(100);
       setStage("completed");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Guilhermina API error:", err);
       // Cancel pending intermediate steps
       timeoutsRef.current.forEach((t) => clearTimeout(t));
       timeoutsRef.current = [];
 
-      const errorMsg = err?.response?.data?.detail || err?.message || "Erro desconhecido";
+      const errorMsg = err instanceof Error ? err.message : "Erro desconhecido";
       setApiError(errorMsg);
 
       if (timerRef.current) clearInterval(timerRef.current);
@@ -592,7 +588,7 @@ export function AiDecisionSuggestionsModal({
       ]);
       setStage("error");
     }
-  }, [grid, selectedDate, generateLogTemplates, buildRecommendations]);
+  }, [activeCount, dailySpend, selectedDate, generateLogTemplates, buildRecommendations]);
 
   // ── Lifecycle: Reset to idle when modal opens ──
 
@@ -616,20 +612,6 @@ export function AiDecisionSuggestionsModal({
       logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
     }
   }, [visibleLogs]);
-
-  // ── Actions ──
-
-  const handleApply = () => {
-    let appliedCount = 0;
-    recommendations.forEach((r) => {
-      if (r.suggestedDecision) {
-        setProductDecision(r.id, r.suggestedDecision);
-        appliedCount++;
-      }
-    });
-    toast.success(`Decisões aplicadas! ${appliedCount} sugestões da Guilhermina foram gravadas na tabela.`);
-    onClose();
-  };
 
   // ── Download PDF ──
 

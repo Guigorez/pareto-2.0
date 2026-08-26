@@ -139,9 +139,6 @@ async def update_member(user_id: str, payload: MemberUpdate, db: AsyncSession = 
     update_fields = []
     params = {"user_id": user_id, "updatedAt": datetime.utcnow()}
     
-    with open("c:/Users/clara/.gemini/antigravity/brain/b653cb41-a1b8-425e-8550-a8aa254ff937/scratch/debug_put.txt", "a") as f:
-        f.write(f"[DEBUG] Recebido UPDATE para user {user_id}. payload: nome={payload.full_name}, nick={payload.nickname}, tem_foto={payload.avatar_base64 is not None}\n")
-    
     if payload.full_name is not None:
         update_fields.append("name = :name")
         params["name"] = payload.full_name
@@ -154,11 +151,7 @@ async def update_member(user_id: str, payload: MemberUpdate, db: AsyncSession = 
     if payload.avatar_base64 is not None:
         update_fields.append("image = :image")
         params["image"] = payload.avatar_base64
-        with open("c:/Users/clara/.gemini/antigravity/brain/b653cb41-a1b8-425e-8550-a8aa254ff937/scratch/debug_put.txt", "a") as f:
-            f.write(f"[DEBUG] Imagem recebida! Tamanho do base64: {len(payload.avatar_base64)}\n")
-        
     if not update_fields:
-        print("[DEBUG] Nada para atualizar")
         return {"message": "No fields to update"}
         
     set_clause = ", ".join(update_fields) + ', "updatedAt" = :updatedAt'

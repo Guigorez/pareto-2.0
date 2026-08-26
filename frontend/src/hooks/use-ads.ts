@@ -242,7 +242,7 @@ export function useAdsDashboard(
       if (scenario === 'skeleton') {
         return new Promise(() => {});
       }
-      if (scenario !== 'off') return getSandboxAds(scenario) as any;
+      if (scenario !== 'off') return getSandboxAds(scenario);
 
       const { data } = await api.get<AdsDashboardKPIs>(
         `/ads/dashboard?${params.toString()}`,
@@ -598,37 +598,11 @@ export function useAdsWeeklyGrid(weekStartDate: string, productSku?: string) {
   });
 }
 
-export function useAdsMonthlyGrid(month: Date) {
-  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
-  const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-  const firstWeekStart = new Date(firstDay);
-  firstWeekStart.setDate(firstDay.getDate() - ((firstDay.getDay() + 6) % 7));
-
-  const weekStartDates: string[] = [];
-  for (
-    const cursor = new Date(firstWeekStart);
-    cursor <= lastDay;
-    cursor.setDate(cursor.getDate() + 7)
-  ) {
-    weekStartDates.push(cursor.toISOString().slice(0, 10));
-  }
-
-  return useQueries({
-    queries: weekStartDates.map((weekStartDate) => ({
-      queryKey: ["ads-weekly-grid", weekStartDate],
-      staleTime: 5 * 60 * 1000,
-      queryFn: async () => {
-        const params = new URLSearchParams({ week_start_date: weekStartDate });
-        const { data } = await api.get<AdSpendWeeklyGrid[]>(
-          `/ads/spend/weekly-grid?${params.toString()}`,
-        );
-        return data;
-      },
-    })),
-  });
-}
-
-export function useAdsRangeGrid(startDate: string, endDate: string) {
+export function useAdsRangeGrid(
+  startDate: string,
+  endDate: string,
+  options: { enabled?: boolean } = {},
+) {
   const firstDay = new Date(`${startDate}T12:00:00`);
   const lastDay = new Date(`${endDate}T12:00:00`);
   const firstWeekStart = new Date(firstDay);
@@ -647,6 +621,7 @@ export function useAdsRangeGrid(startDate: string, endDate: string) {
     queries: weekStartDates.map((weekStartDate) => ({
       queryKey: ["ads-weekly-grid", weekStartDate],
       staleTime: 5 * 60 * 1000,
+      enabled: options.enabled ?? true,
       queryFn: async () => {
         const params = new URLSearchParams({ week_start_date: weekStartDate });
         const { data } = await api.get<AdSpendWeeklyGrid[]>(

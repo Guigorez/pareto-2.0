@@ -34,6 +34,17 @@ class Settings(BaseSettings):
     # Sentry Observability
     SENTRY_DSN: str = ""
 
+    # AI & Agents
+    GEMINI_API_KEY: str = ""
+    OPENROUTER_API_KEY: str = ""
+    NALA_OPENROUTER_API_KEY: str = ""
+
+    # WhatsApp (Evolution API)
+    EVOLUTION_API_URL: str = "http://localhost:8080"
+    EVOLUTION_API_KEY: str = ""
+    WHATSAPP_INSTANCE: str = "guilhermina"
+    WHATSAPP_TO: str = ""
+
     # CORS
     BACKEND_CORS_ORIGINS: Union[list[str], str] = [
         "http://localhost:3000",

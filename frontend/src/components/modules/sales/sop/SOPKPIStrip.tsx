@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Target, ShoppingBag, Boxes, Calendar } from "lucide-react";
 import { SOPMatrixRow } from "./types";
 
 interface SOPKPIStripProps {
@@ -10,36 +11,109 @@ interface SOPKPIStripProps {
 }
 
 export function SOPKPIStrip({ productsCount, monthsCount, rows }: SOPKPIStripProps) {
-  
   // Calculate totals
   let totalTargets = 0;
   let totalPurchases = 0;
   let totalInitialStock = 0;
+  let totalProjectedFinalStock = 0;
 
   for (const row of rows) {
-    totalInitialStock += row.initial_stock;
-    for (const m of row.months) {
-      totalTargets += m.target_qty;
-      totalPurchases += m.planned_purchase_qty;
+    totalInitialStock += row.initial_stock || 0;
+    if (row.months && row.months.length > 0) {
+      const lastMonth = row.months[row.months.length - 1];
+      totalProjectedFinalStock += lastMonth.projected_stock || 0;
+      for (const m of row.months) {
+        totalTargets += m.target_qty || 0;
+        totalPurchases += m.planned_purchase_qty || 0;
+      }
     }
   }
 
-  const formatNumber = (val: number) => val.toLocaleString('pt-BR');
-
-  const KpiCell = ({ label, value, colorClass = "text-slate-900 dark:text-[#ededed]" }: { label: string, value: string | number, colorClass?: string }) => (
-    <div className="flex-1 p-2 border-r border-slate-200 dark:border-white/[0.08] last:border-r-0 transition-colors">
-      <div className="text-slate-500 dark:text-white/40 text-[8px] uppercase tracking-wider font-semibold mb-0.5 transition-colors">{label}</div>
-      <div className={`text-lg font-mono font-bold transition-colors ${colorClass}`}>{value}</div>
-    </div>
-  );
+  const fmt = (val: number) => val.toLocaleString("pt-BR");
 
   return (
-    <div className="flex border border-slate-200 dark:border-white/[0.08] rounded-md bg-white dark:bg-[#0a0a0a] shadow-sm w-full shrink-0 transition-colors">
-      <KpiCell label="PRODUTOS" value={productsCount} />
-      <KpiCell label="MESES ANALISADOS" value={monthsCount} />
-      <KpiCell label="META VENDAS TOTAL" value={formatNumber(totalTargets)} colorClass="text-blue-600 dark:text-[#0070f3]" />
-      <KpiCell label="COMPRAS PLANEJADAS" value={formatNumber(totalPurchases)} colorClass="text-emerald-600 dark:text-[#10b981]" />
-      <KpiCell label="ESTOQUE INICIAL TOTAL" value={formatNumber(totalInitialStock)} colorClass="text-amber-600 dark:text-[#ededed]" />
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 w-full shrink-0">
+      {/* Card 1: Meta de Vendas Total */}
+      <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+            <Target className="w-3.5 h-3.5 text-blue-600" />
+            Meta de Vendas Total
+          </span>
+          <span className="text-[10px] font-semibold text-muted-foreground font-mono">
+            {monthsCount}m
+          </span>
+        </div>
+        <div className="p-4 flex-1 flex flex-col justify-between">
+          <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+            {fmt(totalTargets)}{" "}
+            <span className="text-xs font-normal text-muted-foreground font-sans">un</span>
+          </div>
+          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+            Média: {monthsCount > 0 ? fmt(Math.round(totalTargets / monthsCount)) : 0} un/mês
+          </p>
+        </div>
+      </div>
+
+      {/* Card 2: Compras Planejadas */}
+      <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+            <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
+            Compras Planejadas
+          </span>
+        </div>
+        <div className="p-4 flex-1 flex flex-col justify-between">
+          <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums text-emerald-600 dark:text-emerald-400">
+            {fmt(totalPurchases)}{" "}
+            <span className="text-xs font-normal text-muted-foreground font-sans">un</span>
+          </div>
+          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+            Reposição projetada no período
+          </p>
+        </div>
+      </div>
+
+      {/* Card 3: Estoque Inicial Consolidado */}
+      <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+            <Boxes className="w-3.5 h-3.5 text-indigo-600" />
+            Estoque Inicial
+          </span>
+        </div>
+        <div className="p-4 flex-1 flex flex-col justify-between">
+          <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+            {fmt(totalInitialStock)}{" "}
+            <span className="text-xs font-normal text-muted-foreground font-sans">un</span>
+          </div>
+          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+            Final projetado: {fmt(totalProjectedFinalStock)} un
+          </p>
+        </div>
+      </div>
+
+      {/* Card 4: Sortimento & Ciclo */}
+      <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5 text-purple-600" />
+            Sortimento na Aba
+          </span>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/10 text-purple-600 border border-purple-500/20">
+            Ativa
+          </span>
+        </div>
+        <div className="p-4 flex-1 flex flex-col justify-between">
+          <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+            {productsCount}{" "}
+            <span className="text-xs font-normal text-muted-foreground font-sans">produtos</span>
+          </div>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            Horizonte de {monthsCount} meses planejados
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

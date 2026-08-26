@@ -349,7 +349,7 @@ export default function AdsTableAstryx({
             onClick={() => setIsDecisionsModalOpen(true)}
             className="h-8 gap-1.5 px-3 text-xs font-medium bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
           >
-            Decisão
+            Ação
           </Button>
           <Button
             size="sm"
@@ -396,7 +396,7 @@ export default function AdsTableAstryx({
               </th>
               <th className="px-4 py-3.5 select-none text-center">
                 <div className="flex items-center justify-center gap-1">
-                  <span>Decisão</span>
+                  <span>Ação</span>
                   <ChevronsUpDown className="w-3 h-3 text-slate-400" />
                 </div>
               </th>

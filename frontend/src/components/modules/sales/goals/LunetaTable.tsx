@@ -1,13 +1,15 @@
 'use client'
 
 import React, { useState, useRef, useEffect } from "react"
-import { Trash2, ChevronDown, ChevronUp, Pencil, Tag, X, Plus, Filter, ArrowUp, ArrowDown, Search, Check } from "lucide-react"
+import { Trash2, ChevronDown, ChevronUp, Pencil, Tag, X, Plus, Filter, ArrowUp, ArrowDown, Search, Check, Sparkles, ChevronsUpDown } from "lucide-react"
 import { GoalMarginSimulator } from "./GoalMarginSimulator"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { resolveMarketplaceCommission, estimateMarketplaceTargetPrice, type MarketplaceConfig } from "@/lib/marketplace-rules"
 import { marketplaces, type GlobalConfigsShape, calcMarketplacePrices } from "./goal-utils"
 import { ParetoDelete } from "@/components/ui/pareto-delete"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 export interface LunetaProduct {
     materialId: string
@@ -78,14 +80,16 @@ interface LunetaTableProps {
     onCalculationModeChange: (mode: 'margin' | 'price') => void
     onTagUpdate?: (sku: string, tags: string[]) => void
     marketplaces?: Record<string, MarketplaceConfig>
+    selectedSku?: string | null
+    onSelectSku?: (sku: string | null) => void
 }
 
 export const STRATEGY_TAGS: Record<string, { color: string, icon: string }> = {
-  'Escalar':  { color: 'bg-[#67b645]', icon: '🚀' },
-  'Testar':   { color: 'bg-[#769dfc]', icon: '🧪' },
-  'Normal':   { color: 'bg-[#515151]', icon: '⚖️' },
-  'Segurar':  { color: 'bg-[#f9c336]', icon: '🛡️' },
-  'Liquidar': { color: 'bg-[#f06e6e]', icon: '🔥' },
+  'Escalar':  { color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20', icon: '🚀' },
+  'Testar':   { color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20', icon: '🧪' },
+  'Normal':   { color: 'bg-muted/40 text-muted-foreground border-border', icon: '⚖️' },
+  'Segurar':  { color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20', icon: '🛡️' },
+  'Liquidar': { color: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20', icon: '🔥' },
 };
 
 export const SUGGESTION_MATRIX: Record<string, Record<string, number>> = {
@@ -104,7 +108,6 @@ export function suggestSpendMargin(strategy: string, coverageDays: number, leadT
 
 export function getProductStrategy(tags: string[]): string {
   const strategyNames = Object.keys(STRATEGY_TAGS);
-  // getTagName is defined below, but we can safely call it since it's hoisted or we can just redefine it inline. Wait, getTagName is const. Let's move getTagName above.
   const found = tags.find(t => {
       const name = t.includes('|') ? t.split('|')[0] : t;
       return strategyNames.includes(name);
@@ -162,7 +165,9 @@ interface ProductCompactRowProps {
     product: LunetaProduct
     productIndex: number
     isExpanded: boolean
+    isSelected?: boolean
     onExpand: () => void
+    onSelect?: () => void
     onRemove: (productIndex: number) => void
     onVolumeChange: (productIndex: number, value: number) => void
     totalRealVol: number
@@ -211,35 +216,18 @@ function ProductTagEditor({
     
     const availableTags = allTags.filter(t => !tags.includes(t))
 
-    const getTagColor = (tag: string) => {
-        if (tag.includes('|')) {
-            const parts = tag.split('|');
-            return `${parts[1]} text-[#000000]`;
-        }
-        const colors = [
-            'bg-[#769dfc] text-[#000000]', // Blue
-            'bg-[#67b645] text-[#000000]', // Green
-            'bg-[#f9c336] text-[#000000]', // Yellow
-            'bg-[#f06e6e] text-[#000000]', // Red
-            'bg-[#b176fc] text-[#000000]', // Purple
-        ];
-        let hash = 0;
-        for (let i = 0; i < getTagName(tag).length; i++) hash = getTagName(tag).charCodeAt(i) + ((hash << 5) - hash);
-        return colors[Math.abs(hash) % colors.length];
-    }
-
     return (
-        <div className="flex flex-wrap gap-1 items-center px-1.5 py-1 rounded-full border border-slate-200 dark:border-white/10" onClick={(e) => e.stopPropagation()}>
+        <div className="flex flex-wrap gap-1 items-center" onClick={(e) => e.stopPropagation()}>
             {tags.map(tag => (
                 <span 
                     key={tag} 
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all cursor-pointer group ${getTagColor(tag)}`}
+                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium transition-all cursor-pointer group bg-muted/40 text-foreground border border-border hover:bg-muted"
                     onClick={() => onTagClick?.(tag)}
                 >
                     {getTagName(tag)}
                     <button 
                         onClick={(e) => { e.stopPropagation(); handleRemove(tag); }}
-                        className="w-0 opacity-0 group-hover:w-2.5 group-hover:ml-1 group-hover:opacity-100 transition-all duration-200 overflow-hidden flex items-center justify-center text-black/50 hover:text-black shrink-0"
+                        className="w-0 opacity-0 group-hover:w-3 group-hover:ml-1 group-hover:opacity-100 transition-all duration-200 overflow-hidden flex items-center justify-center text-muted-foreground hover:text-rose-600 shrink-0"
                     >
                         <X className="w-2.5 h-2.5 shrink-0" />
                     </button>
@@ -249,25 +237,26 @@ function ProductTagEditor({
             <div className="relative" ref={ref}>
                 <button 
                     onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
-                    className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-slate-200 dark:bg-[#2a2a2a] text-slate-600 dark:text-white/80 hover:bg-slate-300 dark:hover:bg-[#3a3a3a] transition-colors text-[11px] font-medium min-w-[24px]"
+                    className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-muted/40 text-muted-foreground hover:text-foreground hover:bg-muted border border-border/80 transition-colors text-[10px] font-medium"
+                    title="Adicionar tag"
                 >
-                    <Plus className="w-3 h-3" />
+                    <Plus className="w-2.5 h-2.5" />
                 </button>
                 
                 {open && (
-                    <div className="absolute z-50 left-0 top-full mt-2 w-48 bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl overflow-hidden py-1">
+                    <div className="absolute z-50 left-0 top-full mt-1.5 w-44 bg-card border border-border rounded-lg shadow-xl overflow-hidden p-1">
                         {availableTags.length === 0 ? (
-                            <div className="px-3 py-2 text-[11px] text-slate-500 text-center">Nenhuma tag disponível</div>
+                            <div className="px-2.5 py-2 text-[11px] text-muted-foreground text-center">Nenhuma tag disponível</div>
                         ) : (
-                            <div className="max-h-48 overflow-y-auto">
+                            <div className="max-h-48 overflow-y-auto space-y-0.5">
                                 {availableTags.map(t => (
                                     <button
                                         key={t}
                                         onClick={(e) => { e.stopPropagation(); handleAdd(t); }}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-slate-700 dark:text-white/80 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+                                        className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-foreground hover:bg-muted/50 rounded-md transition-colors cursor-pointer text-left font-medium"
                                     >
-                                        <div className={`w-2 h-2 rounded-full ${getTagColor(t).split(' ')[0]}`} />
-                                        {getTagName(t)}
+                                        <Tag className="w-3 h-3 text-muted-foreground shrink-0" />
+                                        <span className="truncate">{getTagName(t)}</span>
                                     </button>
                                 ))}
                             </div>
@@ -279,27 +268,56 @@ function ProductTagEditor({
     )
 }
 
-function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemove, onVolumeChange, totalRealVol, onTagUpdate, onTagClick, allTags }: ProductCompactRowProps) {
+function ProductCompactRow({ product, productIndex, isExpanded, isSelected, onExpand, onSelect, onRemove, onVolumeChange, totalRealVol, onTagUpdate, onTagClick, allTags }: ProductCompactRowProps) {
     const [deleteOpen, setDeleteOpen] = useState(false)
     
     return (
         <div 
-            className={`flex flex-col md:flex-row md:items-center justify-between p-4 md:p-5 cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.02] transition-colors group/row ${isExpanded ? 'bg-slate-50 dark:bg-white/[0.02]' : ''}`}
-            onClick={onExpand}
+            className={cn(
+                "flex flex-col md:flex-row md:items-center justify-between px-4 py-3.5 cursor-pointer hover:bg-muted/30 transition-all group/row border-b border-border/60",
+                isExpanded && "bg-muted/20",
+                isSelected && "bg-purple-100/90 dark:bg-purple-950/70 border-l-4 border-l-purple-600 pl-3 hover:bg-purple-200/70 dark:hover:bg-purple-900/60 shadow-2xs"
+            )}
+            onClick={() => {
+                onSelect?.()
+            }}
         >
-            <div className="flex items-center gap-4 md:gap-6 flex-1 mb-4 md:mb-0">
-                <div className="w-7 h-7 rounded bg-white dark:bg-[#050505] border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-400 dark:text-white/50 shrink-0 shadow-sm">
-                    {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </div>
-                <div className="min-w-0 pr-4">
-                    <div className="flex items-center gap-2 mb-1">
-                        <h3 className="font-semibold text-slate-900 dark:text-[#ededed] text-[15px] md:text-base truncate group-hover/row:text-blue-700 dark:group-hover/row:text-white transition-colors">{product.name}</h3>
+            <div className="flex items-center gap-3.5 flex-1 min-w-0 pr-4 mb-3 md:mb-0">
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation()
+                        onExpand()
+                    }}
+                    className="w-6 h-6 rounded-md bg-muted/30 hover:bg-muted/60 border border-border flex items-center justify-center text-muted-foreground shrink-0 shadow-2xs transition-transform cursor-pointer"
+                    title={isExpanded ? "Recolher canais" : "Expandir canais"}
+                >
+                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5 text-foreground" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                        <h3 className="font-medium text-foreground text-sm truncate group-hover/row:text-primary transition-colors">
+                            {product.name}
+                        </h3>
+                        <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
+                            {product.sku}
+                        </span>
+                        <ProductTagEditor 
+                            tags={product.tags || []} 
+                            sku={product.sku} 
+                            onTagUpdate={onTagUpdate} 
+                            onTagClick={onTagClick} 
+                            allTags={allTags} 
+                        />
                         {(() => {
                             const strategy = getProductStrategy(product.tags || []);
                             const stratInfo = STRATEGY_TAGS[strategy];
                             if (strategy !== 'Normal' && stratInfo) {
                                 return (
-                                    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${stratInfo.color} text-white shadow-sm`} title={`Estratégia: ${strategy}`}>
+                                    <span className={cn(
+                                        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border",
+                                        stratInfo.color
+                                    )} title={`Estratégia: ${strategy}`}>
                                         <span>{stratInfo.icon}</span>
                                         <span>{strategy}</span>
                                     </span>
@@ -308,46 +326,64 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                             return null;
                         })()}
                     </div>
-                    <div className="flex items-center gap-2">
-                        <div className="text-[10px] font-mono text-slate-400 dark:text-white/30 uppercase tracking-widest truncate">{product.sku}</div>
-                        <ProductTagEditor tags={product.tags || []} sku={product.sku} onTagUpdate={onTagUpdate} onTagClick={onTagClick} allTags={allTags} />
-                    </div>
                 </div>
             </div>
 
-            <div className="flex items-center justify-between md:justify-end gap-6 md:gap-8 shrink-0 ml-[44px] md:ml-0">
-                <div className="w-20 text-left flex flex-col justify-center">
-                    <div className="font-mono text-xs md:text-sm text-slate-900 dark:text-[#ededed] font-medium">{product.stock} un</div>
+            <div className="flex items-center justify-between md:justify-end gap-4 sm:gap-6 shrink-0 ml-[38px] md:ml-0">
+                <div 
+                    className="w-28 text-left flex items-center gap-1.5 whitespace-nowrap" 
+                    title={`Vendas 30d: ${Math.round(product.salesPeriod || 0)} un | Cobertura: ${Math.round(product.coverageDays || 0)} dias`}
+                >
+                    <span className="font-mono text-xs text-foreground font-semibold tabular-nums">
+                        {product.stock} un
+                    </span>
                     {product.coverageDays !== undefined && (
-                        <div className={`text-[10px] font-bold mt-0.5 ${
-                            product.coverageDays < (product.leadTime || 45) * 0.5 ? 'text-red-500' :
-                            product.coverageDays > (product.leadTime || 45) * 1.5 ? 'text-emerald-500 dark:text-emerald-400' :
-                            'text-amber-500'
-                        }`} title={`Vendas 30d: ${Math.round(product.salesPeriod || 0)} | Cobertura: ${Math.round(product.coverageDays)} dias`}>
-                            {product.coverageDays > 998 ? '+999d' : `${Math.round(product.coverageDays)}d`} 📦
-                        </div>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
+                            <span className={cn(
+                                "w-1.5 h-1.5 rounded-full shrink-0",
+                                product.coverageDays < (product.leadTime || 45) * 0.5
+                                    ? "bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.6)]"
+                                    : product.coverageDays > (product.leadTime || 45) * 1.5
+                                        ? "bg-emerald-500"
+                                        : "bg-amber-500"
+                            )} />
+                            <span>{product.coverageDays > 998 ? '+999d' : `${Math.round(product.coverageDays)}d`}</span>
+                        </span>
                     )}
                 </div>
-                <div className="w-24 text-left">
+
+                <div className="w-16 text-left">
                     <input 
                         type="number" 
                         step="any"
                         value={product.targetVolume === 0 ? 0 : (product.targetVolume || '')}
                         onChange={(e) => onVolumeChange(productIndex, e.target.value === '' ? 0 : Number(e.target.value))}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-20 text-left font-mono text-base md:text-lg bg-transparent border-b border-slate-200 dark:border-white/20 text-slate-900 dark:text-[#ededed] font-bold focus:outline-none focus:border-blue-500 dark:focus:border-white/60 transition-colors hover:border-slate-300 dark:hover:border-white/40"
+                        className="w-14 text-center font-mono text-xs sm:text-sm font-bold bg-muted/20 border border-border rounded-md px-1 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:bg-white transition-colors"
                     />
                 </div>
-                <div className="w-24 md:w-32 text-left">
-                    <div className="text-[9px] font-bold uppercase text-slate-400 dark:text-white/40 mb-1">
-                        <span className={totalRealVol > product.targetVolume ? "text-red-500 dark:text-red-400" : "text-slate-900 dark:text-[#ededed]"}>{totalRealVol}/{product.targetVolume}</span>
+
+                <div className="w-28 sm:w-36 text-left">
+                    <div className="text-[10px] font-mono font-medium text-muted-foreground mb-1 flex items-center justify-between">
+                        <span className={cn("tabular-nums", totalRealVol > product.targetVolume ? "text-rose-600 font-semibold" : "text-foreground")}>
+                            {totalRealVol} / {product.targetVolume}
+                        </span>
+                        <span className="text-[9px] text-muted-foreground">
+                            {product.targetVolume > 0 ? Math.round((totalRealVol / product.targetVolume) * 100) : 0}%
+                        </span>
                     </div>
-                    <div className="w-full h-1.5 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
-                        <div className={`h-full transition-all duration-500 ${totalRealVol > product.targetVolume ? 'bg-red-500 dark:bg-red-500' : 'bg-blue-500 dark:bg-[#0070f3]'}`} style={{ width: `${Math.min((totalRealVol / Math.max(product.targetVolume, 1)) * 100, 100)}%`}} />
+                    <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div 
+                            className={cn(
+                                "h-full transition-all duration-500 rounded-full",
+                                totalRealVol > product.targetVolume ? "bg-rose-500" : "bg-emerald-500"
+                            )} 
+                            style={{ width: `${Math.min((totalRealVol / Math.max(product.targetVolume, 1)) * 100, 100)}%` }} 
+                        />
                     </div>
                 </div>
                 
-                <div className="w-8 shrink-0 flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+                <div className="w-7 shrink-0 flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
                     <ParetoDelete
                         severity="medium"
                         open={deleteOpen}
@@ -357,7 +393,7 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                         title="Remover Produto?"
                         trigger={
                             <button 
-                                className="p-1.5 md:p-2 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 dark:text-white/10 dark:hover:text-[#f43f5e] dark:hover:bg-[#f43f5e]/10 transition-colors md:opacity-0 md:group-hover/row:opacity-100"
+                                className="p-1.5 rounded-md text-muted-foreground hover:text-rose-600 hover:bg-rose-50 transition-colors md:opacity-0 md:group-hover/row:opacity-100 cursor-pointer"
                                 title="Excluir Produto"
                             >
                                 <Trash2 className="w-4 h-4" />
@@ -378,12 +414,12 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
     const [selectedColor, setSelectedColor] = useState<string>("")
     
     const TAG_COLORS = [
-        { bg: 'bg-[#769dfc]', name: 'Azul' },
-        { bg: 'bg-[#67b645]', name: 'Verde' },
-        { bg: 'bg-[#f9c336]', name: 'Amarelo' },
-        { bg: 'bg-[#f06e6e]', name: 'Vermelho' },
-        { bg: 'bg-[#b176fc]', name: 'Roxo' },
-        { bg: 'bg-[#515151]', name: 'Cinza' },
+        { bg: 'bg-blue-500', name: 'Azul' },
+        { bg: 'bg-emerald-500', name: 'Verde' },
+        { bg: 'bg-amber-500', name: 'Amarelo' },
+        { bg: 'bg-rose-500', name: 'Vermelho' },
+        { bg: 'bg-purple-500', name: 'Roxo' },
+        { bg: 'bg-zinc-500', name: 'Cinza' },
     ]
 
     const handleSave = () => {
@@ -417,38 +453,42 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 {trigger || (
-                    <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors">
+                    <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 text-xs font-semibold hover:bg-blue-100 transition-colors cursor-pointer">
                         <Plus className="w-3.5 h-3.5" />
                         Nova Tag
                     </button>
                 )}
             </DialogTrigger>
-            <DialogContent className="max-w-md bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/10 shadow-2xl p-0 overflow-hidden rounded-2xl">
-                <DialogHeader className="p-5 border-b border-slate-100 dark:border-white/[0.04]">
-                    <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">Criar Nova Tag</DialogTitle>
+            <DialogContent className="max-w-md bg-card border border-border shadow-2xl p-0 overflow-hidden rounded-xl">
+                <DialogHeader className="p-4 border-b border-border">
+                    <DialogTitle className="text-base font-semibold text-foreground">Criar Nova Tag</DialogTitle>
                 </DialogHeader>
                 
-                <div className="p-5 space-y-4">
+                <div className="p-4 space-y-4">
                     <div>
-                        <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">Nome da Tag</label>
+                        <label className="block text-xs font-medium text-muted-foreground mb-1.5">Nome da Tag</label>
                         <input
                             type="text"
                             value={tagName}
                             onChange={e => setTagName(e.target.value)}
                             placeholder="Ex: Oferta Relâmpago"
-                            className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-black text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                            className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                         />
                     </div>
                     
                     <div>
-                        <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">Cor da Tag (Opcional)</label>
+                        <label className="block text-xs font-medium text-muted-foreground mb-1.5">Cor da Tag (Opcional)</label>
                         <div className="flex gap-2">
                             {TAG_COLORS.map(c => (
                                 <button
                                     key={c.bg}
                                     type="button"
                                     onClick={() => setSelectedColor(c.bg === selectedColor ? "" : c.bg)}
-                                    className={`w-6 h-6 rounded-full ${c.bg} border-2 ${selectedColor === c.bg ? 'border-slate-900 dark:border-white' : 'border-transparent'}`}
+                                    className={cn(
+                                        "w-6 h-6 rounded-full border-2 transition-all cursor-pointer",
+                                        c.bg,
+                                        selectedColor === c.bg ? "ring-2 ring-primary ring-offset-2 border-white scale-110" : "border-transparent opacity-80 hover:opacity-100"
+                                    )}
                                     title={c.name}
                                 />
                             ))}
@@ -456,52 +496,60 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
                     </div>
                     
                     <div>
-                        <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">Selecione os Produtos</label>
+                        <label className="block text-xs font-medium text-muted-foreground mb-1.5">Selecione os Produtos</label>
                         <div className="relative mb-2">
-                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
                             <input
                                 type="text"
-                                placeholder="Buscar produto..."
+                                placeholder="Buscar por nome ou SKU..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111] text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-border bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                             />
                         </div>
-                        <div className="h-48 overflow-y-auto border border-slate-200 dark:border-white/10 rounded-xl bg-slate-50 dark:bg-[#111] p-1">
-                            {filteredProducts.map(p => (
-                                <button
-                                    key={p.sku}
-                                    onClick={() => toggleSku(p.sku)}
-                                    className={`w-full flex items-center justify-between p-2 rounded-lg text-left transition-colors ${
-                                        selectedSkus.includes(p.sku) ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400' : 'hover:bg-white dark:hover:bg-white/5 text-slate-700 dark:text-white/70'
-                                    }`}
-                                >
-                                    <div className="truncate pr-2">
-                                        <div className="text-xs font-medium truncate">{p.name}</div>
-                                        <div className="text-[10px] opacity-70 font-mono mt-0.5">{p.sku}</div>
-                                    </div>
-                                    <div className={`w-4 h-4 shrink-0 rounded flex items-center justify-center border ${
-                                        selectedSkus.includes(p.sku) ? 'bg-blue-500 border-blue-500' : 'border-slate-300 dark:border-white/20'
-                                    }`}>
-                                        {selectedSkus.includes(p.sku) && <Check className="w-3 h-3 text-white" />}
-                                    </div>
-                                </button>
-                            ))}
+                        <div className="h-44 overflow-y-auto border border-border rounded-lg bg-muted/10 p-1 space-y-0.5">
+                            {filteredProducts.map(p => {
+                                const isSelected = selectedSkus.includes(p.sku)
+                                return (
+                                    <button
+                                        key={p.sku}
+                                        onClick={() => toggleSku(p.sku)}
+                                        className={cn(
+                                            "w-full flex items-center justify-between p-2 rounded-md text-left transition-colors cursor-pointer",
+                                            isSelected ? "bg-muted text-foreground font-medium" : "hover:bg-muted/50 text-muted-foreground hover:text-foreground"
+                                        )}
+                                    >
+                                        <div className="truncate pr-2">
+                                            <div className="text-xs truncate">{p.name}</div>
+                                            <div className="text-[10px] font-mono text-muted-foreground mt-0.5">{p.sku}</div>
+                                        </div>
+                                        <div className={cn(
+                                            "w-4 h-4 shrink-0 rounded flex items-center justify-center border transition-colors",
+                                            isSelected ? "bg-zinc-900 border-zinc-900 text-white" : "border-border bg-white"
+                                        )}>
+                                            {isSelected && <Check className="w-3 h-3 text-white" />}
+                                        </div>
+                                    </button>
+                                )
+                            })}
                         </div>
-                        <div className="text-xs text-slate-500 mt-2 text-right">
+                        <div className="text-[11px] text-muted-foreground mt-1.5 text-right font-mono">
                             {selectedSkus.length} produtos selecionados
                         </div>
                     </div>
                 </div>
                 
-                <div className="p-4 bg-slate-50 dark:bg-[#111] border-t border-slate-100 dark:border-white/[0.04] flex justify-end gap-2">
-                    <button onClick={() => setOpen(false)} className="px-4 py-2 text-sm font-bold text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white transition-colors">
+                <div className="p-3 bg-muted/20 border-t border-border flex justify-end gap-2">
+                    <button 
+                        onClick={() => setOpen(false)} 
+                        className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    >
                         Cancelar
                     </button>
                     <button 
                         onClick={handleSave} 
                         disabled={!tagName.trim() || selectedSkus.length === 0}
-                        className="px-4 py-2 text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-3.5 py-1.5 text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
                     >
                         Criar e Atribuir Tag
                     </button>
@@ -514,7 +562,8 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
 export function LunetaTable({
     products, periods, currentPeriodNumber,
     onVolumeChange, onMarginChange, onSpendMarginChange, onTargetPriceChange, onRemoveProduct,
-    performanceData, calculationMode, onCalculationModeChange, onTagUpdate, marketplaces
+    performanceData, calculationMode, onCalculationModeChange, onTagUpdate, marketplaces,
+    selectedSku, onSelectSku
 }: LunetaTableProps) {
     const [expandedRows, setExpandedRows] = useState<string[]>([])
     const [simulatingPeriod, setSimulatingPeriod] = useState<{
@@ -721,292 +770,426 @@ export function LunetaTable({
 
     return (
         <div className="space-y-4">
-        <div className="border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0a0a0a] rounded-2xl overflow-hidden shadow-sm">
-            {/* Master Header */}
-            <div className="flex items-center justify-between p-4 md:p-5 bg-slate-50 dark:bg-[#111] border-b border-slate-200 dark:border-white/[0.08]">
-                <div className="flex items-center gap-4 md:gap-6 flex-1">
-                    <div className="w-7 shrink-0" /> {/* spacer to match chevron in rows */}
-                    {renderColumnHeaderMenu('product', 'Produto', { showSearch: true })}
-                    {/* Tag Filters */}
-                    {allTags.length > 0 && (
-                        <div className="flex items-center gap-2 ml-2">
-                            <Filter className="w-3.5 h-3.5 text-slate-400" />
-                            <div className="flex flex-wrap gap-1">
-                                {allTags.map(tag => (
-                                    <button
-                                        key={tag}
-                                        onClick={() => toggleTagFilter(tag)}
-                                        className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
-                                            filters.tags.includes(tag) 
-                                                ? 'bg-[#262626] dark:bg-white text-white dark:text-[#000000]' 
-                                                : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-white/60 hover:bg-slate-200 dark:hover:bg-white/10'
-                                        }`}
-                                    >
-                                        {getTagName(tag)}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Active filters indicator */}
-                    {hasActiveFilters && (
-                        <button
-                            onClick={() => setFilters({ tags: [], search: '' })}
-                            className="text-[10px] text-red-500 hover:text-red-700 dark:hover:text-red-400 flex items-center gap-1 transition-colors ml-2"
-                        >
-                            <X className="w-3 h-3" />
-                            Limpar filtros
-                        </button>
-                    )}
-                </div>
-                
-                <div className="flex items-center justify-between md:justify-end gap-6 md:gap-8 shrink-0 ml-[44px] md:ml-0">
-                    <button 
-                        onClick={() => handleSort('stock')}
-                        className="text-xs font-bold uppercase text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white flex items-center justify-start gap-1 transition-colors w-16 text-left"
-                    >
-                        Estoque
-                        {sort.column === 'stock' && (sort.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
-                    </button>
-                    <button 
-                        onClick={() => handleSort('volume')}
-                        className="text-xs font-bold uppercase text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white flex items-center justify-start gap-1 transition-colors w-24 text-left"
-                    >
-                        Meta
-                        {sort.column === 'volume' && (sort.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
-                    </button>
-                    <button 
-                        onClick={() => handleSort('progress')}
-                        className="w-24 md:w-32 text-xs font-bold uppercase text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white flex items-center justify-start gap-1 transition-colors text-left"
-                    >
-                        Progresso
-                        {sort.column === 'progress' && (sort.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
-                    </button>
-                    <div className="w-8 shrink-0" /> {/* spacer for row trash icon */}
-                </div>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
-                {processedProducts.map((product, pi) => {
-                    const isExpanded = expandedRows.includes(product.sku)
-                    const volumes = distributeVolume(product.targetVolume, periods.length)
-                    const perf = performanceData?.products?.find(p => p.product_code?.trim() === product.sku?.trim())
-                    const totalRealVol = perf?.periods.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
-
-                    return (
-                        <div key={product.materialId + pi} className="transition-colors group/row">
-                            <ProductCompactRow 
-                                product={product} 
-                                productIndex={pi}
-                                isExpanded={isExpanded} 
-                                onExpand={() => toggleRow(product.sku)}
-                                onRemove={onRemoveProduct}
-                                onVolumeChange={onVolumeChange}
-                                totalRealVol={totalRealVol}
-                                onTagUpdate={onTagUpdate}
-                                onTagClick={toggleTagFilter}
-                                allTags={allTags}
+            <div className="border border-border bg-card rounded-lg overflow-hidden shadow-2xs">
+                {/* ── Top Toolbar (Estilo Inventário) ── */}
+                <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-3 bg-card">
+                    {/* Left: Search & Filter Chips */}
+                    <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[240px]">
+                        <div className="w-64 sm:w-80 relative">
+                            <input
+                                type="text"
+                                placeholder="Filtrar produtos..."
+                                value={filters.search}
+                                onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+                                className="h-8 pl-3 pr-8 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"
                             />
-                            
-                            {isExpanded && (
-                                <div className="bg-slate-50/50 dark:bg-[#050505] border-t border-slate-100 dark:border-white/[0.04] animate-in slide-in-from-top-2 duration-300">
-                                    <div className="overflow-x-auto">
-                                        <table className="w-full text-left text-sm whitespace-nowrap">
-                                            <thead>
-                                                <tr className="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase tracking-wider text-slate-500 dark:text-white/40 bg-slate-100/50 dark:bg-white/[0.02]">
-                                                    <th className="px-6 py-3 font-bold">Período</th>
-                                                    <th className="px-2 py-3 font-bold w-16 text-center">Vendas</th>
-                                                    <th className="px-2 py-3 font-bold w-16 text-center">Meta</th>
-                                                    {calculationMode === 'margin' ? (
-                                                        <>
-                                                            <th className="px-6 py-3 font-bold w-32 text-center">Margem Alvo</th>
-                                                            <th className="px-6 py-3 font-bold w-32 text-center">Margem p/ Gastar</th>
-                                                            <th className="px-6 py-3 font-bold">Preço por Marketplace (R$)</th>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <th className="px-6 py-3 font-bold w-32 text-center">Preço Venda</th>
-                                                            <th className="px-6 py-3 font-bold w-32 text-center">Margem p/ Gastar</th>
-                                                            <th className="px-6 py-3 font-bold">Margem Resultante (%)</th>
-                                                        </>
-                                                    )}
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
-                                                {periods.map((period, wi) => {
-                                                    const isCurrent = period.number === currentPeriodNumber
-                                                    const planVol = volumes[wi]
-                                                    const targetMargin = product.weeklyTargetMargins?.[wi] || 0
-                                                    const targetSpendMargin = product.weeklySpendMargins?.[wi] || 0
-                                                    const targetPrice = product.weeklyTargetPrices?.[wi] || 0
-                                                    
-                                                    const finalMinMargin = targetMargin - targetSpendMargin
-                                                    
-                                                    const calculatedPrices = calculationMode === 'margin' 
-                                                        ? calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
-                                                        : []
-                                                        
-                                                    const calculatedMinPrices = calculationMode === 'margin' && targetSpendMargin > 0
-                                                        ? calcMarketplacePrices(finalMinMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
-                                                        : []
-                                                        
-                                                    const calculatedMargins = calculationMode === 'price'
-                                                        ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs)
-                                                        : []
-
-                                                    const pPerf = perf?.periods.find(p => p.period === period.number)
-
-                                                    return (
-                                                        <tr key={period.number} className={`hover:bg-slate-100/50 dark:hover:bg-white/[0.02] transition-colors ${isCurrent ? 'bg-blue-50/30 dark:bg-[#0070f3]/10' : ''}`}>
-                                                            <td className="px-6 py-3">
-                                                                <div className="flex items-center gap-2">
-                                                                    <span className="font-medium text-sm text-slate-700 dark:text-white/50">{period.label.split(' - ')[0]} (P{period.number})</span>
-                                                                    {isCurrent && <span className="text-[9px] uppercase text-blue-700 dark:text-[#3291ff] font-bold dark:bg-transparent">Atual</span>}
-                                                                </div>
-                                                            </td>
-                                                            <td className="px-2 py-3 text-center">
-                                                                <div className="flex items-center justify-center gap-1.5">
-                                                                    <span className="font-mono font-bold text-slate-900 dark:text-[#ededed]">{pPerf?.real_vol || 0}</span>
-                                                                    {pPerf && (
-                                                                        <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: pPerf.status === 'success' ? '#10b981' : pPerf.status === 'danger' ? '#ef4444' : '#f59e0b' }} />
-                                                                    )}
-                                                                </div>
-                                                            </td>
-                                                            <td className="px-2 py-3 text-center font-medium text-sm text-slate-500 dark:text-[#ededed]">
-                                                                {planVol} un
-                                                            </td>
-                                                            
-                                                            {calculationMode === 'margin' ? (
-                                                                <td className="px-4 py-2">
-                                                                    <div className="relative flex items-center max-w-[100px] mx-auto">
-                                                                        <input 
-                                                                            type="number"
-                                                                            step="any"
-                                                                            value={targetMargin === 0 ? 0 : (targetMargin || '')}
-                                                                            onChange={(e) => onMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                            className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right`}
-                                                                        />
-                                                                        <span className="absolute right-2 text-[11px] font-bold text-slate-400 dark:text-white/40 pointer-events-none">%</span>
-                                                                    </div>
-                                                                </td>
-                                                            ) : (
-                                                                <td className="px-4 py-2">
-                                                                    <div className="relative flex items-center max-w-[110px] mx-auto">
-                                                                        <span className="absolute left-2 text-[11px] font-bold text-slate-400 dark:text-white/40 pointer-events-none">R$</span>
-                                                                        <input 
-                                                                            type="number"
-                                                                            step="any"
-                                                                            value={targetPrice === 0 ? 0 : (targetPrice || '')}
-                                                                            onChange={(e) => onTargetPriceChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                            className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pl-7 pr-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right`}
-                                                                        />
-                                                                    </div>
-                                                                </td>
-                                                            )}
-                                                            
-                                                            <td className="px-4 py-2">
-                                                                <div className="relative flex items-center max-w-[100px] mx-auto group">
-                                                                    <input 
-                                                                        type="number"
-                                                                        step="any"
-                                                                        value={targetSpendMargin === 0 && !product.isSuggestedSpendMargin?.[wi] ? '' : targetSpendMargin}
-                                                                        placeholder={product.isSuggestedSpendMargin?.[wi] ? String(targetSpendMargin) : "0"}
-                                                                        onChange={(e) => onSpendMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                        className={`w-full font-mono text-slate-900 dark:text-[#ededed] font-semibold bg-white dark:bg-transparent border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/40 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:border-blue-500 dark:focus:border-white/50 focus:ring-1 focus:ring-blue-500 dark:focus:ring-white/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-white/[0.02] transition-colors text-right ${product.isSuggestedSpendMargin?.[wi] ? 'text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-500/30 bg-purple-50/30 dark:bg-purple-500/5' : 'text-amber-600 dark:text-amber-500'}`}
-                                                                        title={product.isSuggestedSpendMargin?.[wi] ? `Sugestão baseada em Estratégia (${getProductStrategy(product.tags || [])}) e Estoque` : ''}
-                                                                    />
-                                                                    <div className="absolute right-2 flex items-center pointer-events-none">
-                                                                        {product.isSuggestedSpendMargin?.[wi] ? (
-                                                                            <span className="text-[11px] font-bold text-purple-500/50" title="Sugestão Automática">✨</span>
-                                                                        ) : (
-                                                                            <span className="text-[11px] font-bold text-amber-500/50">%</span>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            </td>
-
-                                                            <td className="px-6 py-2">
-                                                                {calculationMode === 'margin' ? (
-                                                                    <div className="flex items-start gap-1.5 flex-wrap">
-                                                                        {calculatedPrices.map(m => {
-                                                                            const minPrice = calculatedMinPrices.find(mp => mp.id === m.id)?.price || 0
-                                                                            return (
-                                                                                <button 
-                                                                                    key={m.id} 
-                                                                                    type="button"
-                                                                                    onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: m.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
-                                                                                    className="flex flex-col bg-white dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.04] shadow-sm hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md transition-all rounded overflow-hidden text-[10px] text-left"
-                                                                                >
-                                                                                    <div className="flex items-center gap-1.5 px-2 py-1 w-full justify-between">
-                                                                                        <span className={`font-medium ${m.color}`}>{m.name}</span>
-                                                                                        <span className="font-mono font-bold text-slate-900 dark:text-white/80">
-                                                                                            {fmt.format(m.price)}
-                                                                                        </span>
-                                                                                    </div>
-                                                                                    {targetSpendMargin > 0 && (
-                                                                                        <div className="flex items-center gap-1 w-full bg-slate-50 dark:bg-white/[0.02] px-2 py-0.5 border-t border-slate-100 dark:border-white/[0.04] justify-center">
-                                                                                            <span className="text-[9px] text-slate-400 dark:text-white/40">Mín</span>
-                                                                                            <span className="font-mono text-[9px] font-medium text-amber-600 dark:text-amber-500/80">
-                                                                                                {fmt.format(minPrice)}
-                                                                                            </span>
-                                                                                        </div>
-                                                                                    )}
-                                                                                </button>
-                                                                            )
-                                                                        })}
-                                                                    </div>
-                                                                ) : (
-                                                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                                                        {calculatedMargins.map(m => (
-                                                                            <button 
-                                                                                key={m.id} 
-                                                                                type="button"
-                                                                                onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: m.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
-                                                                                className="flex items-center gap-1.5 bg-white dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.04] shadow-sm hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md transition-all px-2 py-1 rounded text-[10px] text-left"
-                                                                            >
-                                                                                <span className={`font-medium ${m.color}`}>{m.name}</span>
-                                                                                <span className={`font-mono font-bold ${m.marginPct < finalMinMargin ? 'text-red-500' : 'text-slate-900 dark:text-white/80'}`}>
-                                                                                    {m.marginPct.toFixed(1)}%
-                                                                                </span>
-                                                                            </button>
-                                                                        ))}
-                                                                    </div>
-                                                                )}
-                                                            </td>
-                                                        </tr>
-                                                    )
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
+                            {filters.search && (
+                                <button
+                                    onClick={() => setFilters(prev => ({ ...prev, search: '' }))}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                >
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
                             )}
                         </div>
-                    )
-                })}
+
+                        {/* Tag Filters */}
+                        {allTags.length > 0 && (
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                                <Filter className="w-3.5 h-3.5 text-muted-foreground" />
+                                <div className="flex flex-wrap gap-1">
+                                    {allTags.map(tag => {
+                                        const active = filters.tags.includes(tag)
+                                        return (
+                                            <button
+                                                key={tag}
+                                                onClick={() => toggleTagFilter(tag)}
+                                                className={cn(
+                                                    "px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors cursor-pointer",
+                                                    active
+                                                        ? "bg-zinc-900 text-white border-zinc-900 shadow-2xs"
+                                                        : "bg-muted/30 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                                                )}
+                                            >
+                                                {getTagName(tag)}
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Active filters indicator */}
+                        {hasActiveFilters && (
+                            <button
+                                onClick={() => setFilters({ tags: [], search: '' })}
+                                className="text-[11px] text-rose-600 hover:text-rose-700 flex items-center gap-1 transition-colors font-medium cursor-pointer"
+                            >
+                                <X className="w-3 h-3" />
+                                Limpar filtros
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Right: Mode Toggle + Create Tag */}
+                    <div className="flex items-center gap-2.5 shrink-0">
+                        {/* Calculation Mode Toggle */}
+                        <div className="flex items-center rounded-lg border border-border bg-muted/30 p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => onCalculationModeChange('price')}
+                                className={cn(
+                                    "px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    calculationMode === 'price'
+                                        ? "bg-white text-foreground shadow-2xs"
+                                        : "text-muted-foreground hover:text-foreground"
+                                    )}
+                            >
+                                Preço (R$)
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onCalculationModeChange('margin')}
+                                className={cn(
+                                    "px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                                    calculationMode === 'margin'
+                                        ? "bg-white text-foreground shadow-2xs"
+                                        : "text-muted-foreground hover:text-foreground"
+                                )}
+                            >
+                                Margem (%)
+                            </button>
+                        </div>
+
+                        {/* Create Tag Dialog Button */}
+                        <CreateTagDialog 
+                            products={products} 
+                            onTagUpdate={onTagUpdate}
+                            trigger={
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 gap-1.5 px-3 text-xs font-medium bg-card border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                >
+                                    <Tag className="w-3.5 h-3.5 text-muted-foreground" />
+                                    Nova Tag
+                                </Button>
+                            }
+                        />
+                    </div>
+                </div>
+
+                {/* ── Operational Tip Banner ── */}
+                <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center gap-2.5 text-xs text-muted-foreground">
+                    <span className="text-sm shrink-0">💡</span>
+                    <p className="text-[11px] sm:text-xs">
+                        <strong className="font-semibold text-foreground">Dica de Operação:</strong>{" "}
+                        Clique em qualquer linha da tabela para abrir o diagnóstico específico do produto e ver o histórico de alterações daquele SKU.
+                    </p>
+                </div>
+
+                {/* ── Column Headers (Estilo Inventário com ChevronsUpDown) ── */}
+                <div className="flex items-center justify-between px-4 py-3 bg-muted/15 border-b border-border text-xs font-medium text-slate-600 dark:text-slate-400 select-none">
+                    <div className="flex items-center gap-3.5 flex-1 min-w-0 pr-4">
+                        <div className="w-6 shrink-0" /> {/* spacer to match row chevron */}
+                        <button 
+                            onClick={() => handleSort('product')}
+                            className="flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer font-medium"
+                        >
+                            <span>Produto / SKU</span>
+                            {sort.column === 'product' ? (
+                                sort.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-foreground" /> : <ArrowDown className="w-3 h-3 text-foreground" />
+                            ) : (
+                                <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                            )}
+                        </button>
+                    </div>
+                    
+                    <div className="flex items-center justify-between md:justify-end gap-4 sm:gap-6 shrink-0 ml-[38px] md:ml-0">
+                        <button 
+                            onClick={() => handleSort('stock')}
+                            className="flex items-center justify-start gap-1 hover:text-slate-900 dark:hover:text-white transition-colors w-28 text-left cursor-pointer font-medium"
+                        >
+                            <span>Estoque</span>
+                            {sort.column === 'stock' ? (
+                                sort.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-foreground" /> : <ArrowDown className="w-3 h-3 text-foreground" />
+                            ) : (
+                                <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                            )}
+                        </button>
+                        <button 
+                            onClick={() => handleSort('volume')}
+                            className="flex items-center justify-start gap-1 hover:text-slate-900 dark:hover:text-white transition-colors w-16 text-left cursor-pointer font-medium"
+                        >
+                            <span>Meta</span>
+                            {sort.column === 'volume' ? (
+                                sort.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-foreground" /> : <ArrowDown className="w-3 h-3 text-foreground" />
+                            ) : (
+                                <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                            )}
+                        </button>
+                        <button 
+                            onClick={() => handleSort('progress')}
+                            className="w-28 sm:w-36 flex items-center justify-start gap-1 hover:text-slate-900 dark:hover:text-white transition-colors text-left cursor-pointer font-medium"
+                        >
+                            <span>Progresso</span>
+                            {sort.column === 'progress' ? (
+                                sort.direction === 'asc' ? <ArrowUp className="w-3 h-3 text-foreground" /> : <ArrowDown className="w-3 h-3 text-foreground" />
+                            ) : (
+                                <ChevronsUpDown className="w-3 h-3 text-slate-400" />
+                            )}
+                        </button>
+                        <div className="w-7 shrink-0" /> {/* spacer for row trash icon */}
+                    </div>
+                </div>
+
+                <div className="divide-y divide-border/60">
+                    {processedProducts.map((product, pi) => {
+                        const isExpanded = expandedRows.includes(product.sku)
+                        const volumes = distributeVolume(product.targetVolume, periods.length)
+                        const perf = performanceData?.products?.find(p => p.product_code?.trim() === product.sku?.trim())
+                        const totalRealVol = perf?.periods.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
+
+                        return (
+                            <div key={product.materialId + pi} className="transition-colors group/row">
+                                <ProductCompactRow 
+                                    product={product} 
+                                    productIndex={pi}
+                                    isExpanded={isExpanded}
+                                    isSelected={selectedSku === product.sku}
+                                    onExpand={() => toggleRow(product.sku)}
+                                    onSelect={() => onSelectSku?.(selectedSku === product.sku ? null : product.sku)}
+                                    onRemove={onRemoveProduct}
+                                    onVolumeChange={onVolumeChange}
+                                    totalRealVol={totalRealVol}
+                                    onTagUpdate={onTagUpdate}
+                                    onTagClick={toggleTagFilter}
+                                    allTags={allTags}
+                                />
+                                
+                                {isExpanded && (
+                                    <div className={cn(
+                                        "border-t border-border p-3 sm:p-4 animate-in slide-in-from-top-2 duration-300",
+                                        selectedSku === product.sku ? "bg-purple-50/30 dark:bg-purple-950/20" : "bg-muted/10"
+                                    )}>
+                                        <div className="border border-border rounded-lg overflow-hidden bg-white shadow-2xs">
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full text-left text-xs whitespace-nowrap">
+                                                    <thead>
+                                                        <tr className="border-b border-border text-[10px] uppercase font-bold tracking-wider text-muted-foreground bg-muted/30">
+                                                            <th className="px-4 py-2.5">Período</th>
+                                                            <th className="px-2 py-2.5 text-center w-16">Vendas</th>
+                                                            <th className="px-2 py-2.5 text-center w-16">Meta</th>
+                                                            {calculationMode === 'margin' ? (
+                                                                <>
+                                                                    <th className="px-4 py-2.5 text-center w-32">Margem Alvo</th>
+                                                                    <th className="px-4 py-2.5 text-center w-28">Gordura (%)</th>
+                                                                    <th className="px-4 py-2.5">Preço por Marketplace (R$)</th>
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <th className="px-4 py-2.5 text-center w-32">Preço Alvo</th>
+                                                                    <th className="px-4 py-2.5 text-center w-28">Gordura (%)</th>
+                                                                    <th className="px-4 py-2.5">Margem por Marketplace (%)</th>
+                                                                </>
+                                                            )}
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-border/60">
+                                                        {periods.map((period, wi) => {
+                                                            const isCurrent = period.number === currentPeriodNumber
+                                                            const planVol = volumes[wi]
+                                                            const targetMargin = product.weeklyTargetMargins?.[wi] || 0
+                                                            const targetSpendMargin = product.weeklySpendMargins?.[wi] || 0
+                                                            const targetPrice = product.weeklyTargetPrices?.[wi] || 0
+                                                            
+                                                            const finalMinMargin = targetMargin - targetSpendMargin
+                                                            
+                                                            const calculatedPrices = calculationMode === 'margin' 
+                                                                ? calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                                : []
+                                                                
+                                                            const calculatedMinPrices = calculationMode === 'margin' && targetSpendMargin > 0
+                                                                ? calcMarketplacePrices(finalMinMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                                : []
+                                                                
+                                                            const calculatedMargins = calculationMode === 'price'
+                                                                ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                                : []
+
+                                                            const pPerf = perf?.periods.find(p => p.period === period.number)
+
+                                                            return (
+                                                                <tr 
+                                                                    key={period.number} 
+                                                                    className={cn(
+                                                                        "hover:bg-muted/30 transition-colors",
+                                                                        isCurrent && "bg-blue-50/40 border-l-2 border-l-blue-600 font-semibold"
+                                                                    )}
+                                                                >
+                                                                    <td className="px-4 py-2.5">
+                                                                        <div className="flex items-center gap-2">
+                                                                            <span className="font-medium text-foreground">
+                                                                                {period.label.split(' - ')[0]} (P{period.number})
+                                                                            </span>
+                                                                            {isCurrent && (
+                                                                                <span className="text-[9px] uppercase px-1.5 py-0.2 rounded bg-blue-100 text-blue-700 font-bold">
+                                                                                    Atual
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-2 py-2.5 text-center">
+                                                                        <div className="flex items-center justify-center gap-1.5">
+                                                                            <span className="font-mono font-bold text-foreground">{pPerf?.real_vol || 0}</span>
+                                                                            {pPerf && (
+                                                                                <div 
+                                                                                    className="w-1.5 h-1.5 rounded-full shrink-0" 
+                                                                                    style={{ backgroundColor: pPerf.status === 'success' ? '#10b981' : pPerf.status === 'danger' ? '#ef4444' : '#f59e0b' }} 
+                                                                                />
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-2 py-2.5 text-center font-mono font-medium text-muted-foreground">
+                                                                        {planVol} un
+                                                                    </td>
+                                                                    
+                                                                    {calculationMode === 'margin' ? (
+                                                                        <td className="px-4 py-2">
+                                                                            <div className="relative flex items-center max-w-[100px] mx-auto">
+                                                                                <input 
+                                                                                    type="number"
+                                                                                    step="any"
+                                                                                    value={targetMargin === 0 ? 0 : (targetMargin || '')}
+                                                                                    onChange={(e) => onMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                                    className="w-full font-mono text-foreground font-semibold bg-white border border-border hover:border-slate-300 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary transition-colors text-right"
+                                                                                />
+                                                                                <span className="absolute right-2 text-[11px] font-bold text-muted-foreground pointer-events-none">%</span>
+                                                                            </div>
+                                                                        </td>
+                                                                    ) : (
+                                                                        <td className="px-4 py-2">
+                                                                            <div className="relative flex items-center max-w-[110px] mx-auto">
+                                                                                <span className="absolute left-2 text-[11px] font-bold text-muted-foreground pointer-events-none">R$</span>
+                                                                                <input 
+                                                                                    type="number"
+                                                                                    step="any"
+                                                                                    value={targetPrice === 0 ? 0 : (targetPrice || '')}
+                                                                                    onChange={(e) => onTargetPriceChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                                    className="w-full font-mono text-foreground font-semibold bg-white border border-border hover:border-slate-300 rounded pl-7 pr-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary transition-colors text-right"
+                                                                                />
+                                                                            </div>
+                                                                        </td>
+                                                                    )}
+                                                                    
+                                                                    <td className="px-4 py-2">
+                                                                        <div className="relative flex items-center max-w-[100px] mx-auto group">
+                                                                            <input 
+                                                                                type="number"
+                                                                                step="any"
+                                                                                value={targetSpendMargin === 0 && !product.isSuggestedSpendMargin?.[wi] ? '' : targetSpendMargin}
+                                                                                placeholder={product.isSuggestedSpendMargin?.[wi] ? String(targetSpendMargin) : "0"}
+                                                                                onChange={(e) => onSpendMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                                className={cn(
+                                                                                    "w-full font-mono font-semibold bg-white border rounded pr-6 pl-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary transition-colors text-right",
+                                                                                    product.isSuggestedSpendMargin?.[wi] 
+                                                                                        ? "text-purple-600 border-purple-200 bg-purple-50/20" 
+                                                                                        : "text-amber-600 border-border"
+                                                                                )}
+                                                                                title={product.isSuggestedSpendMargin?.[wi] ? `Sugestão baseada em Estratégia (${getProductStrategy(product.tags || [])}) e Estoque` : ''}
+                                                                            />
+                                                                            <div className="absolute right-2 flex items-center pointer-events-none">
+                                                                                {product.isSuggestedSpendMargin?.[wi] ? (
+                                                                                    <span className="text-[11px] font-bold text-purple-500" title="Sugestão Automática">✨</span>
+                                                                                ) : (
+                                                                                    <span className="text-[11px] font-bold text-amber-500/60">%</span>
+                                                                                )}
+                                                                            </div>
+                                                                        </div>
+                                                                    </td>
+
+                                                                    <td className="px-4 py-2">
+                                                                        {calculationMode === 'margin' ? (
+                                                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                                                {calculatedPrices.map(m => {
+                                                                                    const minPrice = calculatedMinPrices.find(mp => mp.id === m.id)?.price || 0
+                                                                                    return (
+                                                                                        <button 
+                                                                                            key={m.id} 
+                                                                                            type="button"
+                                                                                            onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: m.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
+                                                                                            className="flex flex-col bg-white border border-border hover:border-blue-400 hover:shadow-2xs transition-all rounded-md overflow-hidden text-[11px] text-left cursor-pointer"
+                                                                                        >
+                                                                                            <div className="flex items-center gap-2 px-2.5 py-1 w-full justify-between">
+                                                                                                <span className={`font-semibold ${m.color}`}>{m.name}</span>
+                                                                                                <span className="font-mono font-bold text-foreground">
+                                                                                                    {fmt.format(m.price)}
+                                                                                                </span>
+                                                                                            </div>
+                                                                                            {targetSpendMargin > 0 && (
+                                                                                                <div className="flex items-center gap-1.5 w-full bg-muted/30 px-2 py-0.5 border-t border-border justify-between text-[10px]">
+                                                                                                    <span className="text-muted-foreground">Mín:</span>
+                                                                                                    <span className="font-mono font-semibold text-amber-600">
+                                                                                                        {fmt.format(minPrice)}
+                                                                                                    </span>
+                                                                                                </div>
+                                                                                            )}
+                                                                                        </button>
+                                                                                    )
+                                                                                })}
+                                                                            </div>
+                                                                        ) : (
+                                                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                                                {calculatedMargins.map(m => (
+                                                                                    <button 
+                                                                                        key={m.id} 
+                                                                                        type="button"
+                                                                                        onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: m.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
+                                                                                        className="flex items-center gap-2 bg-white border border-border hover:border-blue-400 hover:shadow-2xs transition-all px-2.5 py-1 rounded-md text-[11px] text-left cursor-pointer"
+                                                                                    >
+                                                                                        <span className={`font-semibold ${m.color}`}>{m.name}</span>
+                                                                                        <span className={`font-mono font-bold ${m.marginPct < finalMinMargin ? 'text-rose-600' : 'text-foreground'}`}>
+                                                                                            {m.marginPct.toFixed(1)}%
+                                                                                        </span>
+                                                                                    </button>
+                                                                                ))}
+                                                                            </div>
+                                                                        )}
+                                                                    </td>
+                                                                </tr>
+                                                            )
+                                                        })}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )
+                    })}
+                </div>
+                {simulatingPeriod && (
+                    <GoalMarginSimulator
+                        key={`${simulatingPeriod.sku}-${simulatingPeriod.weekNumber}-${simulatingPeriod.currentMargin}`}
+                        isOpen={!!simulatingPeriod}
+                        onOpenChange={(open) => !open && setSimulatingPeriod(null)}
+                        productName={simulatingPeriod.productName}
+                        sku={simulatingPeriod.sku}
+                        weekNumber={simulatingPeriod.weekNumber}
+                        volumeGoal={simulatingPeriod.volumeGoal}
+                        currentMargin={simulatingPeriod.currentMargin}
+                        cost={simulatingPeriod.cost}
+                        taxCredit={simulatingPeriod.taxCredit}
+                        initialMarketplaceId={simulatingPeriod.marketplaceId}
+                        lockMarketplace={!!simulatingPeriod.marketplaceId}
+                        onSave={(newMargin) => {
+                            onMarginChange(simulatingPeriod.productIndex, simulatingPeriod.periodIndex, newMargin)
+                            setSimulatingPeriod(null)
+                        }}
+                    />
+                )}
             </div>
-            {simulatingPeriod && (
-                <GoalMarginSimulator
-                    key={`${simulatingPeriod.sku}-${simulatingPeriod.weekNumber}-${simulatingPeriod.currentMargin}`}
-                    isOpen={!!simulatingPeriod}
-                    onOpenChange={(open) => !open && setSimulatingPeriod(null)}
-                    productName={simulatingPeriod.productName}
-                    sku={simulatingPeriod.sku}
-                    weekNumber={simulatingPeriod.weekNumber}
-                    volumeGoal={simulatingPeriod.volumeGoal}
-                    currentMargin={simulatingPeriod.currentMargin}
-                    cost={simulatingPeriod.cost}
-                    taxCredit={simulatingPeriod.taxCredit}
-                    initialMarketplaceId={simulatingPeriod.marketplaceId}
-                    lockMarketplace={!!simulatingPeriod.marketplaceId}
-                    onSave={(newMargin) => {
-                        onMarginChange(simulatingPeriod.productIndex, simulatingPeriod.periodIndex, newMargin)
-                        setSimulatingPeriod(null)
-                    }}
-                />
-            )}
-        </div>
         </div>
     )
 }

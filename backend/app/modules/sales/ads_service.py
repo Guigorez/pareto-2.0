@@ -5,7 +5,14 @@ from collections import defaultdict
 from sqlmodel import Session, select, and_
 from sqlalchemy import func
 
-from app.modules.sales.models import AdSpend, AdsDailySnapshot, AdsProductGroup, AdsProductGroupItem, Sale, SaleItem
+from app.modules.sales.models import (
+    AdSpend,
+    AdsDailySnapshot,
+    AdsProductGroup,
+    AdsProductGroupItem,
+    Sale,
+    SaleItem,
+)
 from app.modules.sales.schemas import (
     AdSpendCreate,
     AdSpendResponse,
@@ -430,9 +437,6 @@ class AdsService:
         total_revenue = 0.0
         total_cost_no_ads = 0.0
         total_orders = set()
-        # Track which SKUs have ads
-        skus_with_ads = {r.product_sku for r in spend_records}
-
         for sale in sales:
             total_orders.add(sale.id)
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()

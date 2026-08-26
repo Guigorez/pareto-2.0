@@ -256,3 +256,26 @@ async def trigger_guilhermina_daily_report(
     }
 
 
+@router.post("/guilhermina/daily-8am")
+async def trigger_guilhermina_daily_8am(
+    background_tasks: BackgroundTasks,
+    x_cron_secret: Optional[str] = Header(None),
+):
+    """
+    Executa a análise diária das 08:00 AM da Guilhermina (Luneta & Comercial)
+    para todas as empresas e salva no banco de dados para acesso instantâneo com custo zero.
+    """
+    _require_cron_secret(x_cron_secret)
+    from app.modules.guilhermina.service import GuilherminaService
+
+    async def run():
+        await GuilherminaService.run_daily_8am_cron_all_companies()
+
+    background_tasks.add_task(run)
+    return {
+        "status": "accepted",
+        "message": "Guilhermina 8 AM daily analysis started across all companies."
+    }
+
+
+
