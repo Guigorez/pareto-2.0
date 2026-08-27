@@ -1,0 +1,17 @@
+{
+  "exclude": [
+    ".agent/**",
+    ".data/**",
+    "backend/uploads/**",
+    "evolution_instances/**",
+    "evolution_store/**",
+    "frontend/public/**",
+    "openapi.json",
+    "postgres_data/**",
+    "tmp/**",
+    "uploads/**",
+    "visual padrão/**",
+    "**/*.db",
+    "**/*.sql"
+  ]
+}

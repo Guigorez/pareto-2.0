@@ -1,18 +1,25 @@
 .env
+.env.*
+!.env.example
 __pycache__/
 *.py[cod]
 *$py.class
 .venv/
 venv/
+venv_*/
 ENV/
 env/
 .idea/
 .vscode/
-Scripts/
-scripts/
 
-# Novo setup ignore
+# Local maintenance scripts; the generated contract script is shared.
+scripts/*
+!scripts/generate_openapi.py
+!scripts/check_routes.py
+
 OLD/
 *.log
 *.db
-!pareto_app.db
+*.sqlite
+*.sqlite3
+uploads/

@@ -46,7 +46,7 @@ except ImportError:
 
 ROOT_DIR = Path(__file__).parent.resolve()
 BACKEND_DIR = ROOT_DIR / "backend"
-VENV_DIR = BACKEND_DIR / "venv"
+VENV_DIR = BACKEND_DIR / ".venv"
 GITHUB_REPO_URL = "https://github.com/Guigorez/pareto"
 
 console = Console()

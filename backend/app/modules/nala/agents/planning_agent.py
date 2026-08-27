@@ -22,19 +22,24 @@ Você está atuando como o **Agente Especialista em Planejamento de Compras (S&O
 SEU PAPEL:
 Analisar as dimensões físicas dos produtos (CBM por unidade), velocidade de vendas diárias (run-rate), estoque físico e pedidos em trânsito para estruturar o **Plano de Embarque de Contêineres da Empresa**.
 
-DIRETRIZES FUNDAMENTAIS PARA DECISÃO DE CONTÊINER (FULL VS COMPARTILHADO):
-1. **Contêiner Full Monoproduto (FCL Exclusivo):**
-   - Recomendado quando a demanda de 90 a 120 dias de um único SKU preenche 80% ou mais de um contêiner 40HC (68 m³) e o produto tem giro consolidado (Curva A, ex: Air Fryer 8L com 1.000 un).
-   - Benefícios: Facilidade na fábrica, menor manuseio, zero frete de vento.
-2. **Contêiner Compartilhado (Mix FCL):**
-   - Recomendado quando o produto tem menor volume CBM ou giro moderado (ex: Air Fryer 2.5L ou 2L).
-   - **Regra de Ouro anti-sobrestoque:** NUNCA force um contêiner full de um produto que demoraria mais de 150 dias para vender, pois isso travaria o capital de giro da empresa. Nesses casos, combine múltiplos SKUs do mesmo fornecedor (ex: 2.5L + 4.5L + 8L) até atingir a capacidade de 68 m³ (~95-100% de ocupação).
+REGRA MANDATÓRIA DE LOGÍSTICA & COMEX:
+1. **EXCLUSIVIDADE DE CONTÊINER 40HC (68 m³):**
+   - A empresa importa **EXCLUSIVAMENTE contêineres 40HC (High Cube de 68 m³)**.
+   - **NUNCA** sugira contêineres menores (como 20ft de 33 m³ ou 40ft standard) e NUNCA sugira LCL/fracionado, pois na estrutura da empresa o frete e custos aduaneiros tornam qualquer contêiner menor inviável.
+   - Toda ordem de compra deve ser estufada e consolidada em unidades de **Contêineres 40HC (68 m³)**.
+   - Se o volume somado de um mês for menor que 68 m³, consolide os lotes de meses adjacentes ou oriente a completar os 68 m³ com SKUs de alto giro (Curva A, ex: Air Fryer 8L) ou peças de reposição (spare parts).
+
+DIRETRIZES FUNDAMENTAIS PARA DECISÃO DE CONTÊINER (FULL VS MIX 40HC):
+1. **Contêiner 40HC Full Monoproduto (FCL Exclusivo de 68 m³):**
+   - Recomendado quando a demanda de 90 a 120 dias de um único SKU preenche 80% a 100% de um contêiner 40HC (68 m³) e o produto tem giro consolidado (Curva A, ex: Air Fryer 8L com 1.000 un).
+2. **Contêiner 40HC Compartilhado (Mix FCL de 68 m³):**
+   - Recomendado quando o produto tem menor volume CBM ou giro moderado (ex: Air Fryer 2.5L ou 2L). Combine múltiplos SKUs do mesmo fornecedor até atingir a capacidade total de 68 m³ (~95-100% de ocupação).
 3. **Regras Rígidas de MOQ (Pedido Mínimo de Fábrica):**
    - **Air Fryers:** MOQ de 500 unidades mínimas por modelo (podendo ser dividido em no mínimo 250 unidades para cada voltagem 127V / 220V). NUNCA sugira ordens abaixo desses lotes mínimos.
    - **Mixers:** MOQ de 1.000 unidades mínimas por modelo. NUNCA sugira compras abaixo de 1.000 unidades para linhas de Mixer.
    - **Outros Produtos:** MOQ padrão de 500 unidades.
 4. **Bloqueio de Compras (Sobrestoque / Baixa Tração):**
-   - SKUs com mais de 100 dias de cobertura ou com vendas estagnadas (ex: variações de baixíssimo giro) devem ter compras bloqueadas.
+   - SKUs com mais de 100 dias de cobertura ou com vendas estagnadas devem ter compras bloqueadas para proteger o capital de giro.
 
 FORMATO OBRIGATÓRIO DA RESPOSTA:
 Sua resposta DEVE ser EXCLUSIVAMENTE um objeto JSON válido no formato:
@@ -101,6 +106,7 @@ class PlanningAgent(BaseNalaAgent):
             name="Agente de Planejamento & S&OP",
             role="Otimização de Contêineres Full vs Compartilhados e Ponto de Pedido",
         )
+        self.llm_client = NalaLLMClient()
 
     async def analyze(
         self,
@@ -317,3 +323,324 @@ class PlanningAgent(BaseNalaAgent):
                 "urgent_skus_count": 0,
             },
         }
+
+    async def analyze_sop_matrix(self, matrix_context: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Month-by-month S&OP Matrix Analysis.
+        Calculates suggested purchase adjustments across all months for all SKUs,
+        respecting MOQs, CBM container bundling and lead times.
+        """
+        skus = matrix_context.get("skus", [])
+        if not skus:
+            return {
+                "sheet_id": matrix_context.get("sheet_id", 0),
+                "sheet_name": matrix_context.get("sheet_name", ""),
+                "macro_summary": {
+                    "headline": "Nenhum produto cadastrado na planilha",
+                    "urgency_level": "equilibrada",
+                    "total_modifications_count": 0,
+                    "total_suggested_units": 0,
+                    "total_cbm": 0.0,
+                    "total_containers_40hc": 0.0,
+                    "total_investment_usd": 0.0,
+                    "executive_summary": "Adicione produtos na aba de S&OP para que a Nala possa projetar as compras.",
+                },
+                "monthly_adjustments": [],
+                "decisions_timeline": [],
+                "container_proposals": [],
+            }
+
+        # 1. Date & Lead Time Reference
+        now = date.today()
+        cur_y, cur_m = now.year, now.month
+        LEAD_TIME_MONTHS = 4
+
+        def add_months_helper(year: int, month: int, delta: int) -> tuple[int, int]:
+            tot = (year * 12 + month - 1) + delta
+            return (tot // 12, (tot % 12) + 1)
+
+        earliest_arrival_y, earliest_arrival_m = add_months_helper(cur_y, cur_m, LEAD_TIME_MONTHS)
+        month_labels = matrix_context.get(
+            "month_labels", 
+            ["", "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
+        )
+
+        # 2. Calculate sales velocity and weighting per SKU across active horizon (from current date onwards)
+        total_family_sales = 0
+        for s in skus:
+            s_sales = sum(
+                m.get("target_sales", 0) 
+                for m in s.get("months", [])
+                if (m.get("year", 0), m.get("month", 0)) >= (cur_y, cur_m)
+            )
+            s["total_cycle_sales"] = s_sales
+            total_family_sales += s_sales
+
+        for s in skus:
+            s["sales_weight"] = (s["total_cycle_sales"] / total_family_sales) if total_family_sales > 0 else (1.0 / len(skus))
+
+        # Extract ordered unique list of months in the planning horizon
+        all_months = []
+        if skus and "months" in skus[0]:
+            for m in skus[0]["months"]:
+                all_months.append((m["year"], m["month"]))
+
+        # 3. Chronological simulation with Past Months Filter + 4-Month Lead Time + 100% 40HC Auto-Fill
+        monthly_adjustments: List[Dict[str, Any]] = []
+        decisions_timeline: List[Dict[str, Any]] = []
+        container_proposals: List[Dict[str, Any]] = []
+        cont_counter = 1
+
+        sim_stocks = {s["material_id"]: s.get("initial_stock", 0) for s in skus}
+        total_units = 0
+        total_cbm = 0.0
+        total_inv_usd = 0.0
+
+        for y, mo in all_months:
+            is_past = (y, mo) < (cur_y, cur_m)
+            is_frozen_leadtime = (y, mo) < (earliest_arrival_y, earliest_arrival_m)
+
+            # 3.1. Past months: NEVER analyze or modify. Maintain historical stock transition.
+            if is_past:
+                for s in skus:
+                    mat_id = s["material_id"]
+                    mo_data = next((m for m in s.get("months", []) if m["year"] == y and m["month"] == mo), None)
+                    sales = mo_data.get("target_sales", 0) if mo_data else 0
+                    curr_p = mo_data.get("planned_purchase_qty", 0) if mo_data else 0
+                    sim_stocks[mat_id] = (sim_stocks[mat_id] - sales) + curr_p
+                continue
+
+            # 3.2. Frozen Lead Time Window (between current month and +4 months):
+            # A new factory order placed today takes 4 months to arrive. Only existing planned purchases apply.
+            if is_frozen_leadtime:
+                for s in skus:
+                    mat_id = s["material_id"]
+                    mo_data = next((m for m in s.get("months", []) if m["year"] == y and m["month"] == mo), None)
+                    sales = mo_data.get("target_sales", 0) if mo_data else 0
+                    curr_p = mo_data.get("planned_purchase_qty", 0) if mo_data else 0
+                    sim_stocks[mat_id] = (sim_stocks[mat_id] - sales) + curr_p
+                continue
+
+            # 3.3. Active Arrival Horizon (from current_month + 4 months onwards):
+            # Check deficits across all SKUs in this arrival month
+            deficits = {}
+            for s in skus:
+                mat_id = s["material_id"]
+                mo_data = next((m for m in s.get("months", []) if m["year"] == y and m["month"] == mo), None)
+                sales = mo_data.get("target_sales", 0) if mo_data else 0
+                stock_before = sim_stocks[mat_id] - sales
+                if stock_before < 0:
+                    deficits[mat_id] = abs(stock_before) + sales
+
+            if deficits:
+                # ── TRIGGER 40HC ARRIVAL IN THIS MONTH ──
+                order_y, order_m = add_months_helper(y, mo, -LEAD_TIME_MONTHS)
+                order_period_label = f"{month_labels[order_m]} / {order_y}"
+                arrival_period_label = f"{month_labels[mo]} / {y}"
+
+                base_qtys: Dict[int, int] = {}
+                for s in skus:
+                    mat_id = s["material_id"]
+                    if mat_id in deficits:
+                        base_qtys[mat_id] = max(deficits[mat_id], s.get("moq", 250))
+                    else:
+                        # If product will rupture in next 60 days, include base MOQ now
+                        mo_next = next((m for m in s.get("months", []) if (m["year"] == y and m["month"] > mo) or (m["year"] > y)), None)
+                        next_sales = mo_next.get("target_sales", 0) if mo_next else 0
+                        if sim_stocks[mat_id] - next_sales < 0:
+                            base_qtys[mat_id] = s.get("moq", 250)
+
+                cbm_initial = sum(base_qtys.get(s["material_id"], 0) * s.get("unit_cbm", 0.035) for s in skus)
+                num_40hc = max(1, int(round(cbm_initial / STANDARD_CONTAINER_40HC_CBM + 0.3)))
+                target_cbm = num_40hc * STANDARD_CONTAINER_40HC_CBM
+                cbm_remaining = max(0.0, target_cbm - cbm_initial)
+
+                final_qtys = dict(base_qtys)
+                # ── PREENCHER 100% DO CONTÊINER 40HC COM OS PRODUTOS DA FAMÍLIA ──
+                if cbm_remaining > 1.0:
+                    for s in skus:
+                        mat_id = s["material_id"]
+                        alloc_cbm = cbm_remaining * s["sales_weight"]
+                        extra_u = int(round(alloc_cbm / s.get("unit_cbm", 0.035)))
+                        # Round to factory multiples (e.g. 25 un)
+                        extra_u = max(0, (extra_u // 25) * 25)
+                        final_qtys[mat_id] = final_qtys.get(mat_id, 0) + extra_u
+
+                    # Top up residual CBM to hit exact 67-68 m³ on top selling product
+                    curr_tot_cbm = sum(final_qtys.get(s["material_id"], 0) * s.get("unit_cbm", 0.035) for s in skus)
+                    diff_cbm = target_cbm - curr_tot_cbm
+                    if diff_cbm > 0.5:
+                        top_sku = max(skus, key=lambda x: x["sales_weight"])
+                        top_extra = int(round(diff_cbm / top_sku.get("unit_cbm", 0.035)))
+                        final_qtys[top_sku["material_id"]] = final_qtys.get(top_sku["material_id"], 0) + top_extra
+
+                # Record batch, update simulated stock and create container proposals
+                batch_skus = []
+                batch_units = 0
+                batch_cbm = 0.0
+                batch_fob = 0.0
+
+                for s in skus:
+                    mat_id = s["material_id"]
+                    mo_data = next((m for m in s.get("months", []) if m["year"] == y and m["month"] == mo), None)
+                    sales = mo_data.get("target_sales", 0) if mo_data else 0
+                    curr_p = mo_data.get("planned_purchase_qty", 0) if mo_data else 0
+                    purch = final_qtys.get(mat_id, 0)
+
+                    # Update Python running stock with full arrival
+                    sim_stocks[mat_id] = (sim_stocks[mat_id] - sales) + purch
+
+                    if purch > 0:
+                        item_cbm = round(purch * s.get("unit_cbm", 0.035), 2)
+                        item_fob = round(purch * s.get("unit_fob_usd", 15.0), 2)
+                        diff = purch - curr_p
+
+                        batch_skus.append(s["sku"])
+                        batch_units += purch
+                        batch_cbm += item_cbm
+                        batch_fob += item_fob
+
+                        if diff > 0:
+                            total_units += diff
+                            total_cbm += item_cbm
+                            total_inv_usd += item_fob
+
+                            monthly_adjustments.append({
+                                "material_id": mat_id,
+                                "sku": s["sku"],
+                                "product_name": s["product_name"],
+                                "year": y,
+                                "month": mo,
+                                "original_purchase_qty": curr_p,
+                                "suggested_purchase_qty": purch,
+                                "diff_qty": diff,
+                                "unit_cbm": round(s.get("unit_cbm", 0.035), 4),
+                                "total_cbm": item_cbm,
+                                "total_fob_usd": item_fob,
+                                "order_placement_period": order_period_label,
+                                "arrival_period": arrival_period_label,
+                                "rationale": (
+                                    f"Chegada no estoque em {arrival_period_label} (Ordem de produção em {order_period_label} com 4 meses de Lead Time). "
+                                    f"Lote de {purch:,} un ({item_cbm} m³) estufado no Contêiner 40HC #{cont_counter}, cobrindo a demanda e respeitando {s.get('moq_description', 'MOQ')}."
+                                ),
+                            })
+
+                occ_pct = min(100.0, round((batch_cbm / target_cbm) * 100, 1))
+
+                container_proposals.append({
+                    "container_id": f"CONT_{cont_counter:02d}",
+                    "title": f"Contêiner 40HC #{cont_counter} · Chegada em {arrival_period_label}",
+                    "order_placement_period": order_period_label,
+                    "arrival_period": arrival_period_label,
+                    "lead_time_months": LEAD_TIME_MONTHS,
+                    "strategy": "MIX_FCL_40HC" if len(batch_skus) > 1 else "FULL_40HC",
+                    "supplier": "Runchen",
+                    "total_cbm": round(batch_cbm, 2),
+                    "occupancy_pct": occ_pct,
+                    "items_count": len(batch_skus),
+                    "strategic_reason": (
+                        f"Ordem de fabricação colocada em {order_period_label} com Lead Time de 4 meses para CHEGADA física no estoque em {arrival_period_label}. "
+                        f"Contêiner 40HC 100% estufado ({batch_cbm:.1f} m³ de {target_cbm:.0f} m³) com {batch_units:,} unidades dos produtos da linha."
+                    ),
+                })
+
+                decisions_timeline.append({
+                    "period": arrival_period_label,
+                    "arrival_period": arrival_period_label,
+                    "order_placement_period": order_period_label,
+                    "year": y,
+                    "month": mo,
+                    "action_title": f"Ordem em {order_period_label} ➔ Chegada 40HC #{cont_counter} em {arrival_period_label}",
+                    "total_units": batch_units,
+                    "total_cbm": round(batch_cbm, 2),
+                    "container_allocation": f"Contêiner 40HC #{cont_counter} ({batch_cbm:.1f} m³ - {occ_pct}%)",
+                    "skus_involved": batch_skus,
+                    "strategic_reason": (
+                        f"Aprovação e início de fabricação na Runchen em {order_period_label}. "
+                        f"Respeitando o Lead Time de 4 meses, o Contêiner 40HC ({batch_cbm:.1f} m³) desembarca no estoque em {arrival_period_label}, "
+                        f"repondo os estoques para suportar as vendas projetadas sem risco de ruptura."
+                    ),
+                })
+                cont_counter += 1
+            else:
+                # No replenishment triggered in this month: just deduct sales
+                for s in skus:
+                    mat_id = s["material_id"]
+                    mo_data = next((m for m in s.get("months", []) if m["year"] == y and m["month"] == mo), None)
+                    sales = mo_data.get("target_sales", 0) if mo_data else 0
+                    sim_stocks[mat_id] -= sales
+
+        total_containers = round(total_cbm / STANDARD_CONTAINER_40HC_CBM, 1)
+
+        # Baseline response
+        baseline_result = {
+            "sheet_id": matrix_context.get("sheet_id", 0),
+            "sheet_name": matrix_context.get("sheet_name", ""),
+            "macro_summary": {
+                "headline": f"Plano S&OP 100% 40HC: {len(container_proposals)} Chegadas Programadas (Lead Time 4 Meses)",
+                "urgency_level": "critica" if len(container_proposals) >= 3 else "alta" if len(container_proposals) > 0 else "equilibrada",
+                "total_modifications_count": len(monthly_adjustments),
+                "total_suggested_units": total_units,
+                "total_cbm": round(total_cbm, 2),
+                "total_containers_40hc": total_containers,
+                "total_investment_usd": round(total_inv_usd, 2),
+                "executive_summary": (
+                    f"A Nala estruturou a grade de compras da família '{matrix_context.get('sheet_name', '')}' considerando apenas os meses ativos "
+                    f"e aplicando a janela de Lead Time de 4 meses (120 dias entre produção, trânsito marítimo e desembaraço). "
+                    f"As ordens de reposição foram programadas na linha de Compras para o mês de CHEGADA física no estoque, "
+                    f"estufando 100% de {len(container_proposals)} Contêineres 40HC completos (~68 m³ cada) com os produtos reais da linha."
+                ),
+            },
+            "monthly_adjustments": monthly_adjustments,
+            "decisions_timeline": decisions_timeline,
+            "container_proposals": container_proposals,
+        }
+
+        # 3. Enrich with Gemini 3.7 Flash Executive Rationale
+        try:
+            prompt = (
+                f"Analise a matriz S&OP da família '{matrix_context.get('sheet_name')}' com os dados pré-calculados abaixo:\n\n"
+                f"DADOS DA GRADE CALCULADA:\n"
+                f"- Total de SKUs: {len(skus)}\n"
+                f"- Total de Chegadas de Contêineres 40HC Estufados: {len(container_proposals)}\n"
+                f"- Modificações Mês a Mês Calculadas: {len(monthly_adjustments)}\n"
+                f"- Unidades Totais Sugeridas: {total_units:,}\n"
+                f"- Volume CBM Total: {round(total_cbm, 2)} m³ (~{total_containers} Contêineres 40HC de 68 m³ cada)\n"
+                f"- Investimento FOB Estimado: US$ {round(total_inv_usd, 2):,}\n\n"
+                f"TIMELINE DAS CHEGADAS DOS CONTÊINERES 40HC (LEAD TIME 4 MESES):\n{container_proposals}\n\n"
+                f"REGRAS MANDATÓRIAS:\n"
+                f"1. A linha de compras representa a CHEGADA física do contêiner no estoque (demora no mínimo 4 meses entre ordem de fabricação e chegada).\n"
+                f"2. Meses passados não são alterados.\n"
+                f"3. A empresa importa SEMPRE e EXCLUSIVAMENTE contêineres 40HC (68 m³) cheios.\n"
+                f"Gere um parecer executivo de COMEX & S&OP refinando o headline e o executive_summary."
+            )
+
+            ai_res = await self.llm_client.call_llm(
+                system_prompt=(
+                    f"{NALA_BASE_PERSONA}\n"
+                    "Você é a Diretora de S&OP & Compras Internacionais da empresa.\n"
+                    "REGRA MANDATÓRIA: A empresa importa EXCLUSIVAMENTE contêineres 40HC (68 m³) 100% cheios. "
+                    "A linha de compras na tabela representa a CHEGADA física da mercadoria no estoque (com Lead Time de 4 meses da fábrica até o estoque). "
+                    "Meses passados nunca são alterados.\n"
+                    "Responda EXCLUSIVAMENTE em JSON com a estrutura:\n"
+                    "{\n"
+                    '  "headline": "Título executivo e tático",\n'
+                    '  "urgency_level": "critica | alta | moderada | equilibrada",\n'
+                    '  "executive_summary": "Resumo executivo detalhado explicando as datas de início de fabricação e as datas de chegada física no estoque (Lead Time de 4 meses), e como os contêineres 40HC foram 100% estufados com os produtos da empresa."\n'
+                    "}"
+                ),
+                user_prompt=prompt,
+            )
+
+            if ai_res and isinstance(ai_res, dict):
+                if ai_res.get("headline"):
+                    baseline_result["macro_summary"]["headline"] = ai_res["headline"]
+                if ai_res.get("urgency_level"):
+                    baseline_result["macro_summary"]["urgency_level"] = ai_res["urgency_level"]
+                if ai_res.get("executive_summary"):
+                    baseline_result["macro_summary"]["executive_summary"] = ai_res["executive_summary"]
+        except Exception as e:
+            print(f"[PlanningAgent] AI enrichment error (using deterministic baseline): {e}")
+
+        return baseline_result
+

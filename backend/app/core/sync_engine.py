@@ -13,7 +13,7 @@ Modes:
 import asyncio
 import json
 from datetime import date, datetime, timedelta
-from typing import Literal
+from typing import Literal, Optional
 
 import polars as pl
 import structlog

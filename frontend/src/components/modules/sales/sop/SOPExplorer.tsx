@@ -7,17 +7,26 @@ import { Loader2, Calendar, Plus, Download, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { 
-  SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData 
+  SOPSheet, SOPMatrixResponse, SOPMatrixRow, SOPMonthData, NalaSOPAnalysisResponse, NalaMonthlyAdjustment
 } from "./types";
 import { SOPTabBar } from "./SOPTabBar";
 import { SOPKPIStrip } from "./SOPKPIStrip";
 import { SOPTable } from "./SOPTable";
 import { AddProductDialog } from "./AddProductDialog";
-import { NalaPlanningDrawer, NalaPlanningTriggerButton } from "@/components/modules/purchases/NalaPlanningCopilot";
+import { 
+  NalaPlanningDrawer, 
+  NalaPlanningTriggerButton, 
+  NalaProposalTopBanner 
+} from "@/components/modules/purchases/NalaPlanningCopilot";
 
 export default function SOPExplorer() {
   const [sheets, setSheets] = useState<SOPSheet[]>([]);
   const [activeSheetId, setActiveSheetId] = useState<number | null>(null);
+  
+  // Nala S&OP Proposal States
+  const [nalaAnalysis, setNalaAnalysis] = useState<NalaSOPAnalysisResponse | null>(null);
+  const [isNalaLoading, setIsNalaLoading] = useState(false);
+  const [isNalaPreviewActive, setIsNalaPreviewActive] = useState(false);
   const [isNalaDrawerOpen, setIsNalaDrawerOpen] = useState(false);
   
   const [matrixData, setMatrixData] = useState<SOPMatrixResponse | null>(null);
@@ -84,6 +93,115 @@ export default function SOPExplorer() {
       loadMatrix();
     }
   }, [activeSheetId, loadMatrix]);
+
+  // Nala Maps and Sets
+  const nalaAdjustmentsMap = React.useMemo(() => {
+    const map = new Map<string, NalaMonthlyAdjustment>();
+    if (!nalaAnalysis?.monthly_adjustments) return map;
+    for (const adj of nalaAnalysis.monthly_adjustments) {
+      map.set(`${adj.material_id}-${adj.year}-${adj.month}`, adj);
+    }
+    return map;
+  }, [nalaAnalysis]);
+
+  const nalaModifiedPeriodsSet = React.useMemo(() => {
+    const set = new Set<string>();
+    if (!nalaAnalysis?.monthly_adjustments) return set;
+    for (const adj of nalaAnalysis.monthly_adjustments) {
+      set.add(`${adj.year}-${adj.month}`);
+    }
+    return set;
+  }, [nalaAnalysis]);
+
+  // Run Nala S&OP Matrix Analysis
+  const handleRunNalaAnalysis = async (forceRefresh: boolean = false) => {
+    if (!activeSheet) return;
+    setIsNalaLoading(true);
+    try {
+      const res = await api.post("/nala/planning/sop-matrix-analysis", {
+        sheet_id: activeSheet.id,
+        matrix_rows: matrixData?.rows || [],
+        force_refresh: forceRefresh,
+      });
+      setNalaAnalysis(res.data);
+      setIsNalaPreviewActive(true);
+      if (forceRefresh) {
+        toast.success("Novo plano de compras recalculado pela Nala!");
+      } else {
+        toast.success("Sugestões da Nala aplicadas na tabela para pré-visualização (células em roxo)!");
+      }
+    } catch (err) {
+      console.error("Erro ao analisar com a Nala:", err);
+      toast.error("Não foi possível gerar o plano de compras da Nala.");
+    } finally {
+      setIsNalaLoading(false);
+    }
+  };
+
+  // Accept Nala Proposal
+  const handleAcceptNalaProposal = () => {
+    if (!nalaAnalysis || !matrixData) return;
+
+    // Apply suggested purchase quantities to pending updates & local matrix
+    setPendingUpdates((prev) => {
+      const next = new Map(prev);
+      for (const adj of nalaAnalysis.monthly_adjustments) {
+        const key = `${adj.material_id}-${adj.year}-${adj.month}`;
+        const existing = next.get(key) || {
+          material_id: adj.material_id,
+          year: adj.year,
+          month: adj.month,
+        };
+        next.set(key, {
+          ...existing,
+          planned_purchase_qty: adj.suggested_purchase_qty,
+        });
+      }
+      return next;
+    });
+
+    // Update local matrix data
+    const updatedRows = matrixData.rows.map((r) => {
+      let simStock = r.initial_stock;
+      const updatedMonths = r.months.map((m, idx) => {
+        const key = `${r.material_id}-${m.year}-${m.month}`;
+        const adj = nalaAdjustmentsMap.get(key);
+        const newPurchase = adj ? adj.suggested_purchase_qty : m.planned_purchase_qty;
+
+        if (idx === 0) {
+          simStock = r.initial_stock + newPurchase;
+        } else {
+          const prevM = r.months[idx - 1];
+          const today = new Date();
+          const isPast = (prevM.year < today.getFullYear()) || (prevM.year === today.getFullYear() && prevM.month < (today.getMonth() + 1));
+          const prevSales = isPast ? prevM.consolidated_qty : prevM.target_qty;
+          simStock = (simStock - prevSales) + newPurchase;
+        }
+
+        return {
+          ...m,
+          planned_purchase_qty: newPurchase,
+          projected_stock: simStock,
+        };
+      });
+
+      return {
+        ...r,
+        months: updatedMonths,
+      };
+    });
+
+    setMatrixData({ rows: updatedRows });
+    setIsNalaPreviewActive(false);
+    toast.success("Sugestões da Nala aceitas com sucesso! Clique em Salvar para gravar no banco.");
+  };
+
+  // Reject Nala Proposal
+  const handleRejectNalaProposal = () => {
+    setIsNalaPreviewActive(false);
+    setNalaAnalysis(null);
+    toast.info("Sugestões da Nala descartadas. Matriz restaurada aos valores originais.");
+  };
 
   // Sheet operations
   const handleCreateSheet = async (name: string) => {
@@ -332,7 +450,16 @@ export default function SOPExplorer() {
           {activeSheet && (
             <div className="flex items-center gap-2.5 flex-wrap">
               {/* Nala AI Planning Copilot Trigger */}
-              <NalaPlanningTriggerButton onClick={() => setIsNalaDrawerOpen(true)} />
+              <NalaPlanningTriggerButton 
+                onClick={() => {
+                  if (!nalaAnalysis) {
+                    handleRunNalaAnalysis(false);
+                  }
+                  setIsNalaDrawerOpen(true);
+                }}
+                isLoading={isNalaLoading}
+                hasActiveProposal={isNalaPreviewActive}
+              />
 
               <Button
                 variant="outline"
@@ -365,7 +492,7 @@ export default function SOPExplorer() {
       </div>
 
       {/* Main Content Area */}
-      <div className="space-y-6 w-full">
+      <div className="space-y-4 w-full">
         {loading ? (
           <div className="flex items-center justify-center h-64 border border-border rounded-lg bg-card border-dashed">
             <div className="text-center space-y-3 text-muted-foreground">
@@ -375,6 +502,16 @@ export default function SOPExplorer() {
           </div>
         ) : matrixData && activeSheet ? (
           <>
+            {/* Nala Interactive Proposal Top Banner */}
+            {isNalaPreviewActive && nalaAnalysis && (
+              <NalaProposalTopBanner 
+                analysisData={nalaAnalysis}
+                onAccept={handleAcceptNalaProposal}
+                onReject={handleRejectNalaProposal}
+                onOpenDrawer={() => setIsNalaDrawerOpen(true)}
+              />
+            )}
+
             <SOPKPIStrip 
               productsCount={matrixData.rows.length}
               monthsCount={activeSheet.end_month - activeSheet.start_month + 1 + (activeSheet.end_year - activeSheet.start_year) * 12}
@@ -405,6 +542,9 @@ export default function SOPExplorer() {
                 onMoveProductToSheet={handleMoveProductToSheet}
                 onAddMonth={handleAddMonth}
                 onRemoveMonth={handleRemoveMonth}
+                isNalaPreviewActive={isNalaPreviewActive}
+                nalaAdjustmentsMap={nalaAdjustmentsMap}
+                nalaModifiedPeriodsSet={nalaModifiedPeriodsSet}
               />
             </div>
           </>
@@ -443,7 +583,13 @@ export default function SOPExplorer() {
       {/* Nala Planning & S&OP Side Drawer */}
       <NalaPlanningDrawer 
         open={isNalaDrawerOpen} 
-        onOpenChange={setIsNalaDrawerOpen} 
+        onOpenChange={setIsNalaDrawerOpen}
+        analysisData={nalaAnalysis}
+        onAcceptProposal={handleAcceptNalaProposal}
+        onRejectProposal={handleRejectNalaProposal}
+        onRunAnalysis={handleRunNalaAnalysis}
+        isLoading={isNalaLoading}
+        isProposalApplied={!isNalaPreviewActive && nalaAnalysis !== null}
       />
     </div>
   );

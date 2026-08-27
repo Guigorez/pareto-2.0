@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check repository hygiene
+        run: python scripts/check_repository_hygiene.py
+      - name: Validate Docker Compose
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install UV
+        run: python -m pip install uv==0.12.3
+      - name: Install locked dependencies
+        run: uv sync --frozen --all-groups
+      - name: Critical lint
+        run: uv run ruff check app scripts
+      - name: Import FastAPI application and check routes
+        env:
+          ENV: test
+          SECRET_KEY: ci-only-secret
+          DATABASE_URL: sqlite+aiosqlite:///./ci.db
+        run: uv run python scripts/check_routes.py
+      - name: Check OpenAPI contract
+        env:
+          ENV: test
+          SECRET_KEY: ci-only-secret
+          DATABASE_URL: sqlite+aiosqlite:///./ci.db
+        run: uv run python scripts/generate_openapi.py --check
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run audit
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Check generated API types
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/generated/api-schema.d.ts
+      - name: Build frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jb20k
+          CLERK_SECRET_KEY: sk_test_ci-only
+        run: npm run build

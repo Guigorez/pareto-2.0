@@ -56,7 +56,7 @@ except ImportError:
 ROOT_DIR = Path(__file__).parent.resolve()
 BACKEND_DIR = ROOT_DIR / "backend"
 FRONTEND_DIR = ROOT_DIR / "frontend"
-VENV_DIR = BACKEND_DIR / "venv"
+VENV_DIR = BACKEND_DIR / ".venv"
 
 BACKEND_PORT = 8000
 FRONTEND_PORT = 3000

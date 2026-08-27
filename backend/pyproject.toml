@@ -3,7 +3,48 @@ name = "pareto-backend"
 version = "0.1.0"
 description = "Pareto 2.0 Backend API"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "aiosqlite",
+    "alembic",
+    "asyncpg",
+    "email-validator",
+    "fastapi",
+    "fpdf2",
+    "html2image>=2.0.0",
+    "httpx",
+    "openpyxl",
+    "pandas",
+    "passlib[bcrypt]",
+    "patsy",
+    "polars",
+    "psycopg2-binary",
+    "pyarrow",
+    "pydantic",
+    "pydantic-settings",
+    "pyjwt",
+    "pymssql",
+    "pypdf",
+    "python-dateutil",
+    "python-jose[cryptography]",
+    "python-multipart",
+    "rich",
+    "scipy",
+    "sentry-sdk[fastapi]>=2.0.0",
+    "slowapi",
+    "sqlalchemy[asyncio]",
+    "sqlmodel",
+    "statsmodels>=0.14.5,<0.15",
+    "structlog",
+    "uvicorn",
+    "websocket-client>=1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -11,10 +52,13 @@ build-backend = "hatchling.build"
 
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I"] # Erros, Pyflakes, Isort (Organizar Imports)
+# Start with correctness checks that can block CI without requiring a mass
+# formatting rewrite. Run the explicit `lint-full` project command to inspect
+# the broader E/F/I backlog.
+select = ["E9", "F63", "F7", "F82"]
 ignore = []
 
 [tool.ruff.lint.isort]

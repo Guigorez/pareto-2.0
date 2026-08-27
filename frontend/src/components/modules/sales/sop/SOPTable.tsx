@@ -9,18 +9,19 @@ import {
   AlertCircle, 
   Package, 
   ChevronDown, 
-  ChevronRight,
-  ChevronsUpDown,
-  Target,
-  ShoppingBag,
-  Boxes,
-  LayoutGrid,
-  TrendingUp,
-  CheckCircle2,
-  Calendar
+  ChevronRight, 
+  ChevronsUpDown, 
+  Target, 
+  ShoppingBag, 
+  Boxes, 
+  LayoutGrid, 
+  TrendingUp, 
+  CheckCircle2, 
+  Calendar,
+  Sparkles 
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SOPMatrixRow, SOPMonthData, SOPSheet } from "./types";
+import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment } from "./types";
 import { Button } from "@/components/ui/button";
 
 type ViewMode = "all" | "sales" | "stock" | "purchases";
@@ -36,6 +37,9 @@ interface SOPTableProps {
   onMoveProductToSheet?: (materialId: number, targetSheetId: number) => void;
   onAddMonth?: () => void;
   onRemoveMonth?: () => void;
+  isNalaPreviewActive?: boolean;
+  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>;
+  nalaModifiedPeriodsSet?: Set<string>;
 }
 
 export function SOPTable({ 
@@ -48,7 +52,10 @@ export function SOPTable({
   onReorderProducts,
   onMoveProductToSheet,
   onAddMonth,
-  onRemoveMonth
+  onRemoveMonth,
+  isNalaPreviewActive = false,
+  nalaAdjustmentsMap,
+  nalaModifiedPeriodsSet
 }: SOPTableProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("all");
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set(rows.map(r => r.material_id)));
@@ -296,21 +303,32 @@ export function SOPTable({
                 </div>
               </th>
 
-              {/* One Clean Column per Month (Branco / Neutro) */}
+              {/* One Clean Column per Month */}
               {months.map((m, i) => {
                 const isLast = i === months.length - 1;
                 const isCurrent = m.year === currentYear && m.month === currentMonth;
+                const isNalaPeriod = Boolean(isNalaPreviewActive && nalaModifiedPeriodsSet?.has(`${m.year}-${m.month}`));
 
                 return (
                   <th 
                     key={i} 
                     ref={isCurrent ? currentMonthRef : undefined}
-                    className="border-r border-border px-3 py-2.5 text-center text-xs font-semibold text-foreground w-28 min-w-[110px] bg-card group/month relative"
+                    className={cn(
+                      "border-r border-border px-3 py-2.5 text-center text-xs font-semibold w-28 min-w-[110px] bg-card group/month relative transition-colors",
+                      isNalaPeriod && "bg-purple-50/90 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800"
+                    )}
                   >
-                    <div className="flex items-center justify-center">
-                      <span className="font-semibold text-xs text-foreground">
+                    <div className="flex items-center justify-center gap-1">
+                      <span className={cn(
+                        "font-semibold text-xs",
+                        isNalaPeriod ? "text-purple-700 dark:text-purple-300 font-bold" : "text-foreground"
+                      )}>
                         {monthShortNames[m.month - 1]} / {m.year}
                       </span>
+
+                      {isNalaPeriod && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-purple-600 animate-pulse" title="Mês com compras sugeridas pela Nala" />
+                      )}
 
                       {isLast && onRemoveMonth && months.length > 1 && (
                         <button
@@ -345,6 +363,39 @@ export function SOPTable({
           <tbody className="divide-y divide-border/60">
             {filteredRows.map((row, index) => {
               const isExpanded = expandedRows.has(row.material_id);
+
+              // Dynamically compute preview data if Nala preview is active
+              let runningStock = row.initial_stock;
+              const displayMonths = row.months.map((m, mIdx) => {
+                const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
+                const nalaKey = `${row.material_id}-${m.year}-${m.month}`;
+                const nalaAdj = nalaAdjustmentsMap?.get(nalaKey);
+                const isModifiedByNala = Boolean(isNalaPreviewActive && nalaAdj && nalaAdj.suggested_purchase_qty !== m.planned_purchase_qty);
+                const effectivePurchase = isModifiedByNala ? nalaAdj!.suggested_purchase_qty : m.planned_purchase_qty;
+                const targetSales = isPast ? m.consolidated_qty : m.target_qty;
+
+                if (mIdx === 0) {
+                  runningStock = row.initial_stock + effectivePurchase;
+                } else {
+                  const prevM = row.months[mIdx - 1];
+                  const prevSales = (prevM.year < currentYear || (prevM.year === currentYear && prevM.month < currentMonth))
+                    ? prevM.consolidated_qty
+                    : prevM.target_qty;
+                  runningStock = (runningStock - prevSales) + effectivePurchase;
+                }
+
+                const effectiveProjectedStock = isNalaPreviewActive ? runningStock : m.projected_stock;
+
+                return {
+                  ...m,
+                  isPast,
+                  targetSales,
+                  effectivePurchase,
+                  effectiveProjectedStock,
+                  isModifiedByNala,
+                  nalaAdj,
+                };
+              });
 
               return (
                 <React.Fragment key={row.material_id}>
@@ -441,23 +492,17 @@ export function SOPTable({
                     </td>
 
                     {/* Single-view Mode Columns (Sales / Stock / Purchases) or Summary when in 'all' */}
-                    {row.months.map((m, i) => {
-                      const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
-                      const isCurrent = m.year === currentYear && m.month === currentMonth;
-                      const targetSales = isPast ? m.consolidated_qty : m.target_qty;
-                      const stock = m.physical_stock;
-                      const isRupture = (targetSales > 0 || stock !== 0) && stock < targetSales;
-
+                    {displayMonths.map((dm, i) => {
                       if (viewMode === "sales") {
                         return (
                           <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
-                            {isPast ? (
-                              <span className="font-semibold text-muted-foreground">{m.consolidated_qty.toLocaleString('pt-BR')}</span>
+                            {dm.isPast ? (
+                              <span className="font-semibold text-muted-foreground">{dm.consolidated_qty.toLocaleString('pt-BR')}</span>
                             ) : (
                               <input
                                 type="number"
-                                value={m.target_qty || ''}
-                                onChange={(e) => handleTargetChange(row.material_id, m.year, m.month, e.target.value)}
+                                value={dm.target_qty || ''}
+                                onChange={(e) => handleTargetChange(row.material_id, dm.year, dm.month, e.target.value)}
                                 className="w-full text-center bg-transparent border-0 py-1 text-xs font-mono font-medium text-foreground outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors placeholder:text-muted-foreground/30"
                                 placeholder="0"
                               />
@@ -467,15 +512,21 @@ export function SOPTable({
                       }
 
                       if (viewMode === "stock") {
+                        const stock = dm.effectiveProjectedStock;
+                        const isRupture = (dm.targetSales > 0 || stock !== 0) && stock < dm.targetSales;
                         return (
                           <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
                             {isRupture ? (
                               <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
-                                {m.projected_stock.toLocaleString('pt-BR')}
+                                {stock.toLocaleString('pt-BR')}
+                              </span>
+                            ) : dm.isModifiedByNala ? (
+                              <span className="font-mono text-xs font-bold text-purple-700 dark:text-purple-300">
+                                {stock.toLocaleString('pt-BR')}
                               </span>
                             ) : (
                               <span className="font-mono text-xs font-medium text-foreground">
-                                {m.projected_stock.toLocaleString('pt-BR')}
+                                {stock.toLocaleString('pt-BR')}
                               </span>
                             )}
                           </td>
@@ -484,22 +535,37 @@ export function SOPTable({
 
                       if (viewMode === "purchases") {
                         return (
-                          <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
-                            {isPast ? (
-                              <span className="text-muted-foreground">{m.planned_purchase_qty > 0 ? m.planned_purchase_qty.toLocaleString('pt-BR') : '—'}</span>
+                          <td 
+                            key={i} 
+                            className={cn(
+                              "border-r border-border/70 px-1.5 py-1 text-center font-mono text-xs tabular-nums relative transition-all",
+                              dm.isModifiedByNala && "bg-purple-100/90 dark:bg-purple-950/60 border-purple-400 dark:border-purple-600 ring-1 ring-purple-400/80"
+                            )}
+                          >
+                            {dm.isPast ? (
+                              <span className="text-muted-foreground">{dm.effectivePurchase > 0 ? dm.effectivePurchase.toLocaleString('pt-BR') : '—'}</span>
                             ) : (
-                              <input
-                                type="number"
-                                value={m.planned_purchase_qty || ''}
-                                onChange={(e) => handlePurchaseChange(row.material_id, m.year, m.month, e.target.value)}
-                                className={cn(
-                                  "w-full text-center bg-transparent border-0 py-1 text-xs font-mono outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors",
-                                  m.planned_purchase_qty > 0
-                                    ? "text-emerald-600 font-bold"
-                                    : "text-muted-foreground/60 placeholder:text-muted-foreground/30"
+                              <div className="relative group/cell flex items-center justify-center">
+                                <input
+                                  type="number"
+                                  value={dm.effectivePurchase || ''}
+                                  onChange={(e) => handlePurchaseChange(row.material_id, dm.year, dm.month, e.target.value)}
+                                  className={cn(
+                                    "w-full text-center bg-transparent border-0 py-1 text-xs font-mono outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors",
+                                    dm.isModifiedByNala
+                                      ? "text-purple-900 dark:text-purple-100 font-extrabold"
+                                      : dm.effectivePurchase > 0
+                                      ? "text-emerald-600 font-bold"
+                                      : "text-muted-foreground/60 placeholder:text-muted-foreground/30"
+                                  )}
+                                  placeholder="—"
+                                />
+                                {dm.isModifiedByNala && dm.nalaAdj && (
+                                  <div className="absolute -top-7 z-30 hidden group-hover/cell:flex items-center gap-1 bg-purple-900 text-white text-[10px] px-2 py-0.5 rounded shadow-lg whitespace-nowrap pointer-events-none">
+                                    <span>De {dm.planned_purchase_qty} ➔ Nala: {dm.nalaAdj.suggested_purchase_qty} (+{dm.nalaAdj.diff_qty})</span>
+                                  </div>
                                 )}
-                                placeholder="—"
-                              />
+                              </div>
                             )}
                           </td>
                         );
@@ -509,7 +575,7 @@ export function SOPTable({
                       return (
                         <td key={i} className="border-r border-border/70 px-2 py-1.5 text-center font-mono text-xs tabular-nums text-muted-foreground">
                           <span className="text-xs font-semibold text-foreground">
-                            {targetSales.toLocaleString('pt-BR')}
+                            {dm.targetSales.toLocaleString('pt-BR')}
                           </span>
                         </td>
                       );
@@ -528,18 +594,16 @@ export function SOPTable({
                             Meta de Vendas
                           </span>
                         </td>
-                        {row.months.map((m, i) => {
-                          const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
-
+                        {displayMonths.map((dm, i) => {
                           return (
                             <td key={i} className="border-r border-border/70 px-2 py-0.5 text-center font-mono text-xs tabular-nums text-foreground">
-                              {isPast ? (
-                                <span className="font-semibold text-muted-foreground">{m.consolidated_qty.toLocaleString('pt-BR')}</span>
+                              {dm.isPast ? (
+                                <span className="font-semibold text-muted-foreground">{dm.consolidated_qty.toLocaleString('pt-BR')}</span>
                               ) : (
                                 <input
                                   type="number"
-                                  value={m.target_qty || ''}
-                                  onChange={(e) => handleTargetChange(row.material_id, m.year, m.month, e.target.value)}
+                                  value={dm.target_qty || ''}
+                                  onChange={(e) => handleTargetChange(row.material_id, dm.year, dm.month, e.target.value)}
                                   className="w-full text-center bg-transparent border-0 py-1 text-xs font-mono font-medium text-foreground outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors placeholder:text-muted-foreground/30"
                                   placeholder="0"
                                 />
@@ -557,21 +621,23 @@ export function SOPTable({
                             Estoque Projetado
                           </span>
                         </td>
-                        {row.months.map((m, i) => {
-                          const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
-                          const targetSales = isPast ? m.consolidated_qty : m.target_qty;
-                          const stock = m.physical_stock;
-                          const isRupture = (targetSales > 0 || stock !== 0) && stock < targetSales;
+                        {displayMonths.map((dm, i) => {
+                          const stock = dm.effectiveProjectedStock;
+                          const isRupture = (dm.targetSales > 0 || stock !== 0) && stock < dm.targetSales;
 
                           return (
-                            <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums">
+                            <td key={i} className="border-r border-border/70 px-2 py-1 text-center font-mono text-xs tabular-nums transition-colors">
                               {isRupture ? (
                                 <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
-                                  {m.projected_stock.toLocaleString('pt-BR')}
+                                  {stock.toLocaleString('pt-BR')}
+                                </span>
+                              ) : dm.isModifiedByNala ? (
+                                <span className="font-mono text-xs font-bold text-purple-700 dark:text-purple-300">
+                                  {stock.toLocaleString('pt-BR')}
                                 </span>
                               ) : (
                                 <span className="font-mono text-xs font-medium text-foreground">
-                                  {m.projected_stock.toLocaleString('pt-BR')}
+                                  {stock.toLocaleString('pt-BR')}
                                 </span>
                               )}
                             </td>
@@ -583,30 +649,50 @@ export function SOPTable({
                       {/* Sub-row 3: Compras Planejadas */}
                       <tr className="hover:bg-muted/20 transition-colors border-b border-border/60">
                         <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
-                          <span className="text-xs text-muted-foreground font-medium">
-                            Compras / Reposição
-                          </span>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-muted-foreground font-medium">
+                              Compras / Reposição
+                            </span>
+                            {displayMonths.some(dm => dm.isModifiedByNala) && (
+                              <span className="text-[9px] font-bold text-purple-700 bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 px-1.5 py-0.2 rounded border border-purple-300 dark:border-purple-800">
+                                ✦ Nala
+                              </span>
+                            )}
+                          </div>
                         </td>
-                        {row.months.map((m, i) => {
-                          const isPast = (m.year < currentYear) || (m.year === currentYear && m.month < currentMonth);
-
+                        {displayMonths.map((dm, i) => {
                           return (
-                            <td key={i} className="border-r border-border/70 px-2 py-0.5 text-center font-mono text-xs tabular-nums">
-                              {isPast ? (
-                                <span className="text-muted-foreground">{m.planned_purchase_qty > 0 ? m.planned_purchase_qty.toLocaleString('pt-BR') : '—'}</span>
+                            <td 
+                              key={i} 
+                              className={cn(
+                                "border-r border-border/70 px-1.5 py-0.5 text-center font-mono text-xs tabular-nums transition-all relative",
+                                dm.isModifiedByNala && "bg-purple-100/90 dark:bg-purple-950/60 border-purple-400 dark:border-purple-600 ring-1 ring-purple-400/80"
+                              )}
+                            >
+                              {dm.isPast ? (
+                                <span className="text-muted-foreground">{dm.effectivePurchase > 0 ? dm.effectivePurchase.toLocaleString('pt-BR') : '—'}</span>
                               ) : (
-                                <input
-                                  type="number"
-                                  value={m.planned_purchase_qty || ''}
-                                  onChange={(e) => handlePurchaseChange(row.material_id, m.year, m.month, e.target.value)}
-                                  className={cn(
-                                    "w-full text-center bg-transparent border-0 py-1 text-xs font-mono outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors",
-                                    m.planned_purchase_qty > 0
-                                      ? "text-emerald-600 font-bold"
-                                      : "text-muted-foreground/60 placeholder:text-muted-foreground/30"
+                                <div className="relative group/cell flex items-center justify-center">
+                                  <input
+                                    type="number"
+                                    value={dm.effectivePurchase || ''}
+                                    onChange={(e) => handlePurchaseChange(row.material_id, dm.year, dm.month, e.target.value)}
+                                    className={cn(
+                                      "w-full text-center bg-transparent border-0 py-1 text-xs font-mono outline-none hover:bg-muted/30 focus:bg-muted/50 rounded transition-colors",
+                                      dm.isModifiedByNala
+                                        ? "text-purple-900 dark:text-purple-100 font-extrabold"
+                                        : dm.effectivePurchase > 0
+                                        ? "text-emerald-600 font-bold"
+                                        : "text-muted-foreground/60 placeholder:text-muted-foreground/30"
+                                    )}
+                                    placeholder="—"
+                                  />
+                                  {dm.isModifiedByNala && dm.nalaAdj && (
+                                    <div className="absolute -top-7 z-30 hidden group-hover/cell:flex items-center gap-1 bg-purple-900 text-white text-[10px] px-2 py-0.5 rounded shadow-lg whitespace-nowrap pointer-events-none">
+                                      <span>De {dm.planned_purchase_qty} ➔ Nala: {dm.nalaAdj.suggested_purchase_qty} (+{dm.nalaAdj.diff_qty})</span>
+                                    </div>
                                   )}
-                                  placeholder="—"
-                                />
+                                </div>
                               )}
                             </td>
                           );

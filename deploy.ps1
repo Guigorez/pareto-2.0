@@ -1,1 +1,2 @@
-& ".\backend\venv\Scripts\python.exe" ".\deploy.py" $args
+$uv = Get-Command uv -ErrorAction Stop
+& $uv.Source run --project ".\backend" python ".\deploy.py" $args

@@ -1,8 +1,15 @@
 # Dependencies
 node_modules/
+.venv/
 venv/
+venv_*/
 env/
-.env*
+
+# Local environment files (examples remain versioned)
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
 
 # Next.js
 .next/
@@ -34,6 +41,16 @@ wheels/
 
 # Data & Databases
 postgres_data/
+evolution_instances/
+evolution_store/
+uploads/
+**/uploads/
+.data/
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+*.dump
 
 # Logs
 npm-debug.log*
@@ -64,11 +81,15 @@ dump_*.py
 **/nul
 
 # Project specific
-pareto_app.db
 latest_files.txt
 frontend/build_output.txt
 backend/err.log
 frontend/err.log
 tmp/
 display-traduzido-pt-br.png
+/*.xlsx
+!/Fluxo de Caixa Novoon - Análise 2026 (1).xlsx
 
+# Local code intelligence/cache
+.codegraph/
+.turbo/

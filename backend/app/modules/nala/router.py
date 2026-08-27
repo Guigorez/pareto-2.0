@@ -97,3 +97,50 @@ async def get_planning_analysis(
         month=month,
         force_refresh=force_refresh,
     )
+
+
+@router.get("/planning/sop-matrix-analysis")
+async def get_sop_matrix_analysis(
+    request: Request,
+    sheet_id: int = Query(..., description="ID da família S&OP"),
+    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.7 Flash"),
+    session: Session = Depends(get_tenant_db_sync),
+) -> Dict[str, Any]:
+    """
+    Analisa a matriz S&OP mês a mês para uma família de produtos específica.
+    Retorna a lista de células/colunas modificadas e o relatório explicativo de decisões.
+    """
+    company_id = request.state.company["id"]
+    return await NalaService.get_or_generate_sop_matrix_analysis(
+        session=session,
+        company_id=company_id,
+        sheet_id=sheet_id,
+        force_refresh=force_refresh,
+    )
+
+
+@router.post("/planning/sop-matrix-analysis")
+async def post_sop_matrix_analysis(
+    request: Request,
+    body: Dict[str, Any],
+    session: Session = Depends(get_tenant_db_sync),
+) -> Dict[str, Any]:
+    """
+    Analisa a matriz S&OP mês a mês com base nos dados atuais da tabela do cliente (incluindo edições em tela).
+    Retorna a lista de células/colunas modificadas e o relatório explicativo de decisões.
+    """
+    company_id = request.state.company["id"]
+    sheet_id = body.get("sheet_id")
+    if not sheet_id:
+        raise HTTPException(status_code=400, detail="sheet_id é obrigatório")
+    client_rows = body.get("matrix_rows")
+    force_refresh = body.get("force_refresh", False)
+
+    return await NalaService.get_or_generate_sop_matrix_analysis(
+        session=session,
+        company_id=company_id,
+        sheet_id=sheet_id,
+        client_rows=client_rows,
+        force_refresh=force_refresh,
+    )
+

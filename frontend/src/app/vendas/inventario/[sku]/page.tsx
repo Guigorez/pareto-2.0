@@ -207,6 +207,16 @@ function ProductDetailContent({
         return kardexList.slice(kardexStartIndex, kardexStartIndex + kardexPageSize)
     }, [kardexList, kardexStartIndex, kardexPageSize])
 
+    // Constantes de Armazenagem por Palete Padrão (1.2m x 1.0m x 1.5m)
+    // 1 Palete = 1.8 m³ de volume útil e ocupa 1.2 m² de área no chão
+    const PALLET_WIDTH_M = 1.2
+    const PALLET_LENGTH_M = 1.0
+    const PALLET_HEIGHT_M = 1.5
+    const PALLET_CBM = PALLET_WIDTH_M * PALLET_LENGTH_M * PALLET_HEIGHT_M // 1.8 m³
+    const PALLET_FLOOR_AREA_M2 = PALLET_WIDTH_M * PALLET_LENGTH_M // 1.2 m²
+    // Taxa padrão quinzenal de R$ 20.93511 / m² -> R$ 41.87022 / m² / mês
+    const DEFAULT_STORAGE_RATE_M2 = 41.87022
+
     // Calculations
     const currentStock = realProfile?.quantity != null ? realProfile.quantity : (kardexList[0]?.balance || 0)
     const costPriceNum = parseFormNum(formData.costPrice, realProfile?.cost_price || 0)
@@ -215,10 +225,35 @@ function ProductDetailContent({
     const widthNum = parseFormNum(formData.widthCm, realProfile?.width_cm || 0)
     const heightNum = parseFormNum(formData.heightCm, realProfile?.height_cm || 0)
     const weightNum = parseFormNum(formData.weightKg, realProfile?.weight_kg || 0)
-    const volumeM3 = ((lengthNum * widthNum * heightNum) / 1000000).toFixed(4)
-    const storageRateNum = parseFormNum(formData.storageRate, realProfile?.storage_cost_m2 || 0)
-    const palletUnitsNum = parseFormNum(formData.unitsPerPallet, realProfile?.units_per_pallet || 1)
-    const estimatedMonthlyStorageCost = palletUnitsNum > 0 ? (storageRateNum / palletUnitsNum).toFixed(2) : '0.00'
+
+    // Volume unitário do produto em m³ (CBM)
+    const unitVolumeM3Num = (lengthNum > 0 && widthNum > 0 && heightNum > 0)
+        ? (lengthNum * widthNum * heightNum) / 1000000
+        : 0
+    const volumeM3 = unitVolumeM3Num > 0 ? unitVolumeM3Num.toFixed(4) : '0.0000'
+
+    // Taxa de armazenagem mensal por m² (se o usuário informou um valor customizado, usamos ele; se não, usamos a taxa padrão de R$ 41.87/m²)
+    const userStorageRate = parseFormNum(formData.storageRate, realProfile?.storage_cost_m2 || 0)
+    const storageRateNum = userStorageRate > 0 ? userStorageRate : DEFAULT_STORAGE_RATE_M2
+
+    // Custo mensal de armazenar 1 palete no armazém = Área no chão (1.2 m²) × Taxa mensal por m²
+    const palletMonthlyCost = PALLET_FLOOR_AREA_M2 * storageRateNum // Ex: 1.2 * 41.87022 = R$ 50.244
+
+    // Capacidade de unidades por palete
+    // Se o usuário preencheu unitsPerPallet, usamos o valor manual; caso contrário, calculamos pela capacidade volumétrica do palete (1.8 m³ / volume do produto)
+    const manualUnitsPerPallet = parseFormNum(formData.unitsPerPallet, realProfile?.units_per_pallet || 0)
+    const calculatedUnitsPerPallet = unitVolumeM3Num > 0 ? Math.floor(PALLET_CBM / unitVolumeM3Num) : 0
+    const effectiveUnitsPerPallet = manualUnitsPerPallet > 0 ? manualUnitsPerPallet : calculatedUnitsPerPallet
+
+    // Custo estimado por unidade / mês:
+    // Custo do Palete Mês / Unidades por Palete
+    const estimatedMonthlyStorageCostNum = effectiveUnitsPerPallet > 0
+        ? (palletMonthlyCost / effectiveUnitsPerPallet)
+        : (unitVolumeM3Num > 0 ? (unitVolumeM3Num / PALLET_CBM) * palletMonthlyCost : 0)
+
+    const estimatedMonthlyStorageCost = estimatedMonthlyStorageCostNum > 0
+        ? estimatedMonthlyStorageCostNum.toFixed(2)
+        : '0.00'
 
     // Gallery images — dynamic list with max 4 photos
     const imageList: string[] = useMemo(() => {
@@ -867,13 +902,13 @@ function ProductDetailContent({
                         </div>
 
                         <div>
-                            <label className="font-semibold block mb-1">Taxa de Armazenagem m² (R$)</label>
+                            <label className="font-semibold block mb-1">Taxa de Armazenagem m² (R$/mês)</label>
                             <input 
                                 type="number" 
                                 step="0.01"
                                 value={formData.storageRate} 
                                 onChange={e => setFormData({ ...formData, storageRate: e.target.value })}
-                                placeholder="Ex: 50.00"
+                                placeholder="Padrão: 41.87 (2x R$ 20.94)"
                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
                             />
                         </div>
@@ -884,7 +919,7 @@ function ProductDetailContent({
                                 type="number" 
                                 value={formData.unitsPerPallet} 
                                 onChange={e => setFormData({ ...formData, unitsPerPallet: e.target.value })}
-                                placeholder="Ex: 100"
+                                placeholder="Automático (1.8m³ / vol)"
                                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-lg p-2 text-sm"
                             />
                         </div>

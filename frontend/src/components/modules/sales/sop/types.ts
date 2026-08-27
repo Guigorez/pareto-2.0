@@ -47,3 +47,57 @@ export interface SOPMatrixRow {
 export interface SOPMatrixResponse {
     rows: SOPMatrixRow[];
 }
+
+export interface NalaMonthlyAdjustment {
+    material_id: number;
+    sku: string;
+    product_name: string;
+    year: number;
+    month: number;
+    original_purchase_qty: number;
+    suggested_purchase_qty: number;
+    diff_qty: number;
+    unit_cbm: number;
+    total_cbm: number;
+    total_fob_usd: number;
+    order_placement_period?: string;
+    arrival_period?: string;
+    rationale: string;
+}
+
+export interface NalaDecisionItem {
+    period: string;
+    year: number;
+    month: number;
+    action_title: string;
+    total_units: number;
+    total_cbm: number;
+    container_allocation: string;
+    skus_involved: string[];
+    order_placement_period?: string;
+    arrival_period?: string;
+    strategic_reason: string;
+}
+
+export interface NalaSOPAnalysisResponse {
+    sheet_id: number;
+    sheet_name: string;
+    macro_summary: {
+        headline: string;
+        urgency_level: "critica" | "alta" | "moderada" | "equilibrada";
+        total_modifications_count: number;
+        total_suggested_units: number;
+        total_cbm: number;
+        total_containers_40hc: number;
+        total_investment_usd: number;
+        executive_summary: string;
+    };
+    monthly_adjustments: NalaMonthlyAdjustment[];
+    decisions_timeline: NalaDecisionItem[];
+    container_proposals: any[];
+    metadata?: {
+        is_cached: boolean;
+        generated_at: string;
+    };
+}
+

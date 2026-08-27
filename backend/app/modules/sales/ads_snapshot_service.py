@@ -8,6 +8,7 @@ from sqlalchemy import func, text as sa_text
 from sqlmodel import Session, select
 
 from app.modules.inventory.models import Inventory
+from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.models import AdSpend, AdsDailySnapshot, AdsSafetyProfile, Sale
 
 
