@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, RequirePermission
 from app.core.permissions import PermissionsRegistry
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -82,7 +83,7 @@ async def create_member(payload: MemberCreate, db: AsyncSession = Depends(get_db
         raise HTTPException(status_code=400, detail="Member already exists")
     
     new_id = str(uuid.uuid4())
-    now = datetime.utcnow()
+    now = utcnow()
     
     insert_query = text("""
         INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt", role_id)
@@ -124,7 +125,7 @@ async def assign_role(user_id: str, payload: MemberRoleUpdate, db: AsyncSession 
     """)
     await db.execute(update_query, {
         "role_id": payload.role_id,
-        "updatedAt": datetime.utcnow(),
+        "updatedAt": utcnow(),
         "user_id": user_id
     })
     await db.commit()
@@ -137,7 +138,7 @@ async def update_member(user_id: str, payload: MemberUpdate, db: AsyncSession = 
         raise HTTPException(status_code=403, detail="Não autorizado a atualizar este membro")
     
     update_fields = []
-    params = {"user_id": user_id, "updatedAt": datetime.utcnow()}
+    params = {"user_id": user_id, "updatedAt": utcnow()}
     
     if payload.full_name is not None:
         update_fields.append("name = :name")

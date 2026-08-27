@@ -3,7 +3,6 @@ Serviço que formata o relatório JSON da Guilhermina e despacha via WhatsApp.
 Pode ser chamado manualmente ou pelo cron diário.
 """
 import json
-import re
 from datetime import date
 from sqlalchemy.orm import Session
 

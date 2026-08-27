@@ -1,5 +1,4 @@
 """Processador Mercado Livre - logica identica ao mercado_livre_as.py original."""
-import io
 from typing import Optional
 
 import pandas as pd

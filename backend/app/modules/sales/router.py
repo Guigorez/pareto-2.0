@@ -262,8 +262,6 @@ async def _sync_with_new_session(company_id: int, year: int):
     """Helper function that performs sync using the high-performance sync_engine."""
     from datetime import date
     from app.core.sync_engine import sync_sales_range
-    from app.core.database import get_async_session
-    
     start_date = date(year, 1, 1)
     end_date = date(year, 12, 31)
     

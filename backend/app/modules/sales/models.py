@@ -1,14 +1,17 @@
 from datetime import date, datetime
 from typing import Optional
 
+from sqlalchemy import Index
 from sqlmodel import Field, SQLModel, Text, UniqueConstraint
 
+from app.core.time import utcnow
 
 
 class Sale(SQLModel, table=True):
     __tablename__ = "sales"
     __table_args__ = (
         UniqueConstraint("company_id", "erp_order_id", name="uq_sale_company_order"),
+        Index("ix_sales_company_issue_date", "company_id", "issue_date"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -43,7 +46,7 @@ class Sale(SQLModel, table=True):
     ads_consolidated_at: Optional[datetime] = Field(default=None)
 
     # Metadata
-    synced_at: Optional[datetime] = Field(default_factory=datetime.utcnow)
+    synced_at: Optional[datetime] = Field(default_factory=utcnow)
 
 
 class SaleItem(SQLModel, table=True):
@@ -55,6 +58,7 @@ class SaleItem(SQLModel, table=True):
     __tablename__ = "sale_items"
     __table_args__ = (
         UniqueConstraint("sale_id", "code", name="uq_sale_items_sale_code"),
+        Index("ix_sale_items_company_sale_id", "company_id", "sale_id"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -100,7 +104,7 @@ class DailySummary(SQLModel, table=True):
     avg_ticket: float = Field(default=0)
     # Channel breakdown stored as JSON string
     channel_breakdown: str = Field(default="{}", sa_type=Text)
-    synced_at: datetime = Field(default_factory=datetime.utcnow)
+    synced_at: datetime = Field(default_factory=utcnow)
 
 
 class SmartGoal(SQLModel, table=True):
@@ -122,8 +126,8 @@ class SmartGoal(SQLModel, table=True):
     target_orders: int = Field(default=0)
     target_items: int = Field(default=0)
     status: str = Field(default="draft") # draft, active, completed
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class GoalProduct(SQLModel, table=True):
@@ -142,8 +146,8 @@ class GoalProduct(SQLModel, table=True):
     # Format: [{"week": 1, "volume": 50, "price": 100.0}, ...]
     weekly_config: str = Field(default="[]", sa_type=Text)
     
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class GoalActivityLog(SQLModel, table=True):
@@ -165,7 +169,7 @@ class GoalActivityLog(SQLModel, table=True):
     new_value: Optional[str] = Field(default=None)
     author: str = Field(default="Matheus")  # e.g., 'Matheus', 'Guilhermina (IA)', 'S&OP'
     description: Optional[str] = Field(default=None)
-    created_at: datetime = Field(default_factory=datetime.utcnow, index=True)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
 
 
 
@@ -179,6 +183,7 @@ class AdSpend(SQLModel, table=True):
     __tablename__ = "ad_spend"
     __table_args__ = (
         UniqueConstraint("company_id", "product_sku", "channel", "spend_date", name="uq_ad_spend_company_product_channel_date"),
+        Index("ix_ad_spend_company_spend_date", "company_id", "spend_date"),
         {"sqlite_autoincrement": True},
     )
 
@@ -205,8 +210,8 @@ class AdSpend(SQLModel, table=True):
 
     ads_consolidated_at: Optional[datetime] = Field(default=None)
     
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class AdsPlan(SQLModel, table=True):
@@ -236,8 +241,8 @@ class AdsPlan(SQLModel, table=True):
     target_acos: Optional[float] = Field(default=None)
     target_tacos: Optional[float] = Field(default=None)
     status: str = Field(default="active", index=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class AdsDailySnapshot(SQLModel, table=True):
@@ -287,8 +292,8 @@ class AdsDailySnapshot(SQLModel, table=True):
     status: str = Field(default="partial", index=True)
     calc_version: int = Field(default=1)
     last_reprocessed_at: Optional[datetime] = Field(default=None)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class AdsAllocationAudit(SQLModel, table=True):
@@ -313,7 +318,7 @@ class AdsAllocationAudit(SQLModel, table=True):
     allocation_method: str = Field(default="uniform")
     allocated_ads_cost: float = Field(default=0.0)
     source_spent: float = Field(default=0.0)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class AdsSafetyProfile(SQLModel, table=True):
@@ -339,9 +344,9 @@ class AdsSafetyProfile(SQLModel, table=True):
     cancel_rate_orders: float = Field(default=0.0)
     cancel_rate_revenue: float = Field(default=0.0)
     suggested_buffer_percent: float = Field(default=0.0)
-    last_calculated_at: datetime = Field(default_factory=datetime.utcnow)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    last_calculated_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class AdsProductGroup(SQLModel, table=True):
@@ -366,8 +371,8 @@ class AdsProductGroup(SQLModel, table=True):
     status: str = Field(default="active", index=True)
     notes: Optional[str] = Field(default=None)
     shopee_product_id: Optional[str] = Field(default=None)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class AdsProductGroupItem(SQLModel, table=True):
@@ -379,6 +384,7 @@ class AdsProductGroupItem(SQLModel, table=True):
             "product_sku",
             name="uq_ads_product_group_items_company_group_sku",
         ),
+        Index("ix_ads_group_items_company_sku", "company_id", "product_sku"),
         {"sqlite_autoincrement": True},
     )
 
@@ -388,8 +394,8 @@ class AdsProductGroupItem(SQLModel, table=True):
     product_sku: str = Field(index=True)
     allocation_weight: Optional[float] = Field(default=None)
     is_primary: bool = Field(default=False)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 
@@ -414,8 +420,8 @@ class SOPTarget(SQLModel, table=True):
     target_qty: int = Field(default=0)
     target_price: float = Field(default=0.0)
     planned_purchase_qty: int = Field(default=0)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class SOPSheet(SQLModel, table=True):
@@ -434,8 +440,8 @@ class SOPSheet(SQLModel, table=True):
     end_year: int = Field(default=2026)
     end_month: int = Field(default=12)
     display_order: int = Field(default=0)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class SOPSheetProduct(SQLModel, table=True):
@@ -452,4 +458,4 @@ class SOPSheetProduct(SQLModel, table=True):
     sheet_id: int = Field(foreign_key="sop_sheets.id", index=True)
     material_id: int = Field(index=True)
     display_order: int = Field(default=0)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)

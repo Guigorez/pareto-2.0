@@ -1,8 +1,7 @@
 import json
-from datetime import date, timedelta
+from datetime import date
 from sqlmodel import Session, select, func
 from app.modules.sales.ads_service import AdsService
-from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.inventory.models import Inventory
 
 class AdsContextBuilder:
@@ -30,9 +29,6 @@ class AdsContextBuilder:
                 if sku:
                     stock_map[sku] = qty
                     
-        # 7-day window for more stable margin calculation (even if no sales on target_date)
-        margin_start_date = target_date - timedelta(days=7)
-        
         report = {
             "target_date": target_date.isoformat(),
             "global_metrics": {

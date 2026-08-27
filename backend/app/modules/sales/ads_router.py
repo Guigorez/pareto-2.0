@@ -234,6 +234,29 @@ def get_ads_weekly_grid(
     return AdsService.get_weekly_grid(session, company_id, ws_date, sku)
 
 
+@router.get("/spend/weekly-grid/range", response_model=List[AdSpendWeeklyGrid])
+def get_ads_weekly_grid_range(
+    request: Request,
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+    product_sku: Optional[str] = Query(None),
+    session: Session = Depends(get_tenant_db_sync),
+):
+    """Return weekly grid rows for every week overlapping a date range."""
+    if start_date > end_date:
+        raise HTTPException(status_code=400, detail="start_date deve ser anterior a end_date")
+
+    company_id = request.state.company["id"]
+    sku = product_sku.strip() if product_sku else None
+    return AdsService.get_weekly_grid_range(
+        session,
+        company_id,
+        start_date,
+        end_date,
+        sku,
+    )
+
+
 @router.delete("/spend/{spend_id}")
 def delete_ad_spend(
     request: Request,

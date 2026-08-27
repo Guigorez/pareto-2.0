@@ -7,6 +7,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 from sqlalchemy import func, text as sa_text
 from sqlmodel import Session, select
 
+from app.core.time import utcnow
 from app.modules.inventory.models import Inventory
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.models import AdSpend, AdsDailySnapshot, AdsSafetyProfile, Sale
@@ -277,7 +278,7 @@ class AdsSnapshotService:
         )
 
         today = date.today()
-        now = datetime.utcnow()
+        now = utcnow()
         snapshot_keys = sorted(set(spend_map.keys()) | set(sales_map.keys()), key=lambda item: (item[0], item[1], item[2]))
 
         existing_query = select(AdsDailySnapshot).where(

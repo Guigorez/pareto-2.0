@@ -10,8 +10,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 from sqlmodel import Session, select
 
-from app.modules.purchase.models import PurchaseItem, ImportOperation, PurchaseOrder
-from app.modules.inventory.models import Inventory, ProductProfile
+from app.modules.purchase.models import PurchaseItem
 from app.modules.guilhermina.context.luneta_context_builder import LunetaContextBuilder
 
 

@@ -4,7 +4,6 @@ Recebe bytes de arquivo, instancia o processador correto, aplica segregacao
 AnimoShop/Novoon, persiste no PostgreSQL e retorna os schemas de resposta.
 """
 import json
-import re
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Dict, List, Optional
@@ -14,6 +13,7 @@ from sqlalchemy import func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import desc, select
 
+from app.core.time import utcnow
 from app.modules.sales.models import Sale, SaleItem
 
 from .models import MarketplaceSalesRecord, MarketplaceSalesUpload
@@ -25,7 +25,7 @@ from .processors import (
     OlistProcessor,
     ShopeeProcessor,
 )
-from .processors.base import NOVOON_AIRFRYER_REGEX, NOVOON_MIXER_REGEX, NOVOON_MIXER_EXCLUSION_REGEX, NOVOON_PRODUCT_REGEX
+from .processors.base import NOVOON_AIRFRYER_REGEX, NOVOON_MIXER_REGEX, NOVOON_MIXER_EXCLUSION_REGEX
 from .schemas import (
     MARKETPLACE_CHOICES,
     MARKETPLACE_TO_CHANNEL,
@@ -388,7 +388,6 @@ class MarketplaceService:
 
         # Calcula confirmed_count: quantas sales estao consolidadas por upload
         # SaleItem.consolidation_upload_id liga sale_item -> upload
-        from sqlalchemy import distinct
         upload_ids = [u.id for u in uploads if u.id is not None]
         confirmed_counts: Dict[int, int] = {uid: 0 for uid in upload_ids}
 
@@ -924,7 +923,7 @@ class MarketplaceService:
         items_consolidated = 0
         errors: List[str] = []
 
-        now = datetime.utcnow()
+        now = utcnow()
 
         for match in preview.matched:
             if match.sale_id not in accepted_ids:
@@ -1010,7 +1009,6 @@ class MarketplaceService:
         - consolidated_revenue: soma apenas de sales com consolidated_at IS NOT NULL
         - coverage_pct: percentual consolidado
         """
-        from datetime import date as date_cls
         channel_filter = None
         channel_variants: Optional[List[str]] = None
         if marketplace:

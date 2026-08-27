@@ -1,0 +1,114 @@
+"""Regression tests for migration bootstrap and Alembic URL handling."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
+    database_file = tmp_path / "fresh-migrations.db"
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "ENV": "test",
+            "SECRET_KEY": "migration-regression-test",
+            "DATABASE_URL": f"sqlite+aiosqlite:///{database_file}",
+        }
+    )
+
+    result = subprocess.run(
+        [sys.executable, "scripts/migrate.py"],
+        cwd=BACKEND_DIR,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+
+    with sqlite3.connect(database_file) as connection:
+        version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
+        assert version == ("7c8d9e0f1234",)
+        unique_indexes = {
+            row[1]
+            for row in connection.execute("PRAGMA index_list('sale_items')").fetchall()
+        }
+        assert "uq_sale_items_sale_code" in unique_indexes
+        sales_indexes = {
+            row[1]
+            for row in connection.execute("PRAGMA index_list('sales')").fetchall()
+        }
+        assert "ix_sales_company_issue_date" in sales_indexes
+
+
+def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> None:
+    database_file = tmp_path / "previous-head.db"
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "ENV": "test",
+            "SECRET_KEY": "migration-regression-test",
+            "DATABASE_URL": f"sqlite+aiosqlite:///{database_file}",
+        }
+    )
+    database_url = database_file.as_posix()
+    setup_code = (
+        "from sqlalchemy import create_engine, text; "
+        "from sqlmodel import SQLModel; "
+        "from app.core.database import register_sqlmodel_metadata; "
+        "register_sqlmodel_metadata(); "
+        f"engine=create_engine('sqlite:///{database_url}'); "
+        "SQLModel.metadata.create_all(engine); "
+        "connection=engine.connect(); "
+        "connection.execute(text('CREATE TABLE alembic_version "
+        "(version_num VARCHAR(32) NOT NULL)')); "
+        "connection.execute(text('DROP INDEX IF EXISTS ix_sales_company_issue_date')); "
+        "connection.execute(text('DROP INDEX IF EXISTS ix_sale_items_company_sale_id')); "
+        "connection.execute(text('DROP INDEX IF EXISTS ix_ad_spend_company_spend_date')); "
+        "connection.execute(text('DROP INDEX IF EXISTS ix_ads_group_items_company_sku')); "
+        "connection.execute(text('DROP INDEX IF EXISTS ix_inventory_company_sku')); "
+        "connection.execute(text('DROP INDEX IF EXISTS ix_purchase_order_company_operation')); "
+        "connection.execute(text('DROP INDEX IF EXISTS ix_purchase_item_company_order')); "
+        "connection.execute(text('DROP INDEX IF EXISTS ix_purchase_item_company_sku')); "
+        "connection.execute(text('INSERT INTO alembic_version "
+        "(version_num) VALUES (:version)'), "
+        " {'version': '6b7c8d9e0f12'}); "
+        "connection.commit(); connection.close(); engine.dispose()"
+    )
+
+    setup_result = subprocess.run(
+        [sys.executable, "-c", setup_code],
+        cwd=BACKEND_DIR,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert setup_result.returncode == 0, setup_result.stderr or setup_result.stdout
+
+    result = subprocess.run(
+        [sys.executable, "scripts/migrate.py"],
+        cwd=BACKEND_DIR,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+    with sqlite3.connect(database_file) as connection:
+        version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
+        assert version == ("7c8d9e0f1234",)
+        sales_indexes = {
+            row[1]
+            for row in connection.execute("PRAGMA index_list('sales')").fetchall()
+        }
+        assert "ix_sales_company_issue_date" in sales_indexes

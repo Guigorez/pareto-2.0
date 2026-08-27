@@ -1,9 +1,11 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import Column, Numeric, Text
 from sqlmodel import Field, SQLModel
+
+from app.core.time import utcnow
 
 
 class MarketplaceSalesUpload(SQLModel, table=True):
@@ -26,7 +28,7 @@ class MarketplaceSalesUpload(SQLModel, table=True):
     segregation_summary: Optional[str] = Field(default=None, sa_type=Text)
     status: str = Field(default="processed")  # processed | error
     error_message: Optional[str] = Field(default=None, sa_type=Text)
-    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class MarketplaceSalesRecord(SQLModel, table=True):
@@ -61,4 +63,4 @@ class MarketplaceSalesRecord(SQLModel, table=True):
     # Segregacao: "AnimoShop", "Novoon", "Novoon na AnimoShop"
     empresa_tag: str = Field(default="", index=True)
 
-    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+    created_at: datetime = Field(default_factory=utcnow)

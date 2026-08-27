@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, Query, Request, HTTPException
 from sqlmodel import Session, select, func, or_, and_
-from typing import List, Optional, Dict
+from typing import List, Optional
 from pydantic import BaseModel
 from datetime import date, datetime
 import calendar
 
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.dependencies import get_tenant_db_sync, get_tenant_db
+from app.core.dependencies import get_tenant_db_sync
+from app.core.time import utcnow
 from app.modules.sales.models import SaleItem, Sale, SOPTarget, SOPSheet, SOPSheetProduct
 from app.modules.inventory.models import Inventory, ProductProfile
 from app.modules.sales.schemas import (
@@ -70,7 +70,7 @@ def update_sheet(request: Request, sheet_id: int, data: SOPSheetUpdate, session:
     if data.display_order is not None:
         sheet.display_order = data.display_order
         
-    sheet.updated_at = datetime.utcnow()
+    sheet.updated_at = utcnow()
     session.add(sheet)
     session.commit()
     session.refresh(sheet)
@@ -525,7 +525,7 @@ def save_sop_targets(
         if update.planned_purchase_qty is not None:
             target.planned_purchase_qty = update.planned_purchase_qty
             
-        target.updated_at = datetime.utcnow()
+        target.updated_at = utcnow()
 
     session.commit()
     return {"status": "ok"}

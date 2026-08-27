@@ -55,11 +55,11 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
 
     return (
         <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300 font-sans">
-            <div className="border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-sm flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-slate-200">
+            <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-border">
                 <StripMetric 
                     title="Primeiro Pagamento" 
                     value={fmtUsd(valorPrimeiroPagamento)} 
-                    color="text-blue-600"
+                    color="text-blue-600 dark:text-blue-400"
                     pct={pctPrimeiro}
                     setPct={(val: number) => {
                         setPctPrimeiro(val);
@@ -77,7 +77,7 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
                 <StripMetric 
                     title="Segundo Pagamento" 
                     value={fmtUsd(valorSegundoPagamento)} 
-                    color="text-amber-600"
+                    color="text-amber-600 dark:text-amber-400"
                     pct={pctSegundo}
                     setPct={(val: number) => {
                         setPctSegundo(val);
@@ -96,7 +96,7 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
                     title="Nacionalização" 
                     value={fmtBrl(nacionalizacao)} 
                     sub="Diferença Real/Pgto" 
-                    color="text-emerald-600"
+                    color="text-emerald-600 dark:text-emerald-400"
                     date={dateNacionalizacao}
                     setDate={(val: string) => {
                         setDateNacionalizacao(val);
@@ -105,24 +105,29 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
                 />
             </div>
 
-            <div className="border border-slate-200 rounded-2xl bg-white p-1 overflow-hidden shadow-sm">
+            <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs">
+                <div className="px-4 py-2.5 bg-muted/20 border-b border-border">
+                    <h3 className="text-xs font-semibold text-foreground font-display">
+                        Fluxo Financeiro por Contêiner
+                    </h3>
+                </div>
                 {(!operation.containers || operation.containers.length === 0) ? (
-                    <p className="text-sm text-slate-400 text-center py-8">Nenhum contêiner vinculado.</p>
+                    <p className="text-xs text-muted-foreground text-center py-8 font-medium">Nenhum contêiner vinculado.</p>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="bg-slate-50/50 border-b border-slate-100">
-                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold">Contêiner</th>
-                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">PI</th>
-                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">Mold</th>
-                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">1º Pgto</th>
-                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">2º Pgto</th>
-                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">Real TTL Cost</th>
-                                    <th className="px-6 py-3 text-slate-400 text-[10px] uppercase tracking-wider font-bold text-right">Nacionalização (R$)</th>
+                                <tr className="bg-muted/10 border-b border-border">
+                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold">Contêiner</th>
+                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">PI</th>
+                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">Mold</th>
+                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">1º Pgto</th>
+                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">2º Pgto</th>
+                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">Real TTL Cost</th>
+                                    <th className="px-4 py-2.5 text-muted-foreground text-xs font-semibold text-right">Nacionalização (R$)</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-border">
                                 {operation.containers.map((container) => {
                                     const items = container.items || [];
                                     const cPI = items.reduce((s, i) => s + (i.fob_30_percent || 0), 0);
@@ -134,30 +139,30 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
                                     const cValorSegundo = cPI * (pctSegundo / 100) + cMold;
 
                                     return (
-                                        <tr key={container.id} className="group hover:bg-slate-50/50 transition-colors">
-                                            <td className="px-6 py-3 font-medium text-slate-700 text-xs">
+                                        <tr key={container.id} className="group hover:bg-muted/20 transition-colors">
+                                            <td className="px-4 py-2.5 font-medium text-foreground text-xs">
                                                 <div className="flex items-center gap-2">
-                                                    <Box className="w-3 h-3 text-slate-400" />
+                                                    <Box className="w-3.5 h-3.5 text-muted-foreground" />
                                                     {container.name}
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-3 text-right font-mono text-slate-500 text-xs tabular-nums">{fmtUsd(cPI)}</td>
-                                            <td className="px-6 py-3 text-right font-mono text-slate-500 text-xs tabular-nums">{fmtUsd(cMold)}</td>
-                                            <td className="px-6 py-3 text-right font-mono text-blue-600 text-xs tabular-nums font-medium">{fmtUsd(cValorPrimeiro)}</td>
-                                            <td className="px-6 py-3 text-right font-mono text-amber-600 text-xs tabular-nums font-medium">{fmtUsd(cValorSegundo)}</td>
-                                            <td className="px-6 py-3 text-right font-mono text-slate-600 text-xs tabular-nums">{fmtBrl(cReal)}</td>
-                                            <td className="px-6 py-3 text-right font-mono text-emerald-600 text-xs tabular-nums font-medium">{fmtBrl(cNac)}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono text-muted-foreground text-xs tabular-nums">{fmtUsd(cPI)}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono text-muted-foreground text-xs tabular-nums">{fmtUsd(cMold)}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono text-blue-600 dark:text-blue-400 text-xs tabular-nums font-semibold">{fmtUsd(cValorPrimeiro)}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono text-amber-600 dark:text-amber-400 text-xs tabular-nums font-semibold">{fmtUsd(cValorSegundo)}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono text-foreground text-xs tabular-nums font-medium">{fmtBrl(cReal)}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400 text-xs tabular-nums font-semibold">{fmtBrl(cNac)}</td>
                                         </tr>
                                     );
                                 })}
-                                <tr className="bg-slate-50/50 border-t border-slate-200">
-                                    <td className="px-6 py-4 font-bold text-slate-700 text-xs">TOTAL</td>
-                                    <td className="px-6 py-4 text-right font-mono text-slate-600 text-xs tabular-nums font-bold">{fmtUsd(PI)}</td>
-                                    <td className="px-6 py-4 text-right font-mono text-slate-600 text-xs tabular-nums font-bold">{fmtUsd(Mold)}</td>
-                                    <td className="px-6 py-4 text-right font-mono text-blue-700 text-xs tabular-nums font-bold">{fmtUsd(valorPrimeiroPagamento)}</td>
-                                    <td className="px-6 py-4 text-right font-mono text-amber-700 text-xs tabular-nums font-bold">{fmtUsd(valorSegundoPagamento)}</td>
-                                    <td className="px-6 py-4 text-right font-mono text-slate-800 text-xs tabular-nums font-bold">{fmtBrl(realTotalImportCost)}</td>
-                                    <td className="px-6 py-4 text-right font-mono text-emerald-700 text-xs tabular-nums font-bold">{fmtBrl(nacionalizacao)}</td>
+                                <tr className="bg-muted/20 border-t border-border">
+                                    <td className="px-4 py-3 font-bold text-foreground text-xs">TOTAL</td>
+                                    <td className="px-4 py-3 text-right font-mono text-foreground text-xs tabular-nums font-bold">{fmtUsd(PI)}</td>
+                                    <td className="px-4 py-3 text-right font-mono text-foreground text-xs tabular-nums font-bold">{fmtUsd(Mold)}</td>
+                                    <td className="px-4 py-3 text-right font-mono text-blue-600 dark:text-blue-400 text-xs tabular-nums font-bold">{fmtUsd(valorPrimeiroPagamento)}</td>
+                                    <td className="px-4 py-3 text-right font-mono text-amber-600 dark:text-amber-400 text-xs tabular-nums font-bold">{fmtUsd(valorSegundoPagamento)}</td>
+                                    <td className="px-4 py-3 text-right font-mono text-foreground text-xs tabular-nums font-bold">{fmtBrl(realTotalImportCost)}</td>
+                                    <td className="px-4 py-3 text-right font-mono text-emerald-600 dark:text-emerald-400 text-xs tabular-nums font-bold">{fmtBrl(nacionalizacao)}</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -170,14 +175,14 @@ export function OperationFinanceiro({ operation, onUpdate }: Props) {
 
 function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDate }: any) {
     return (
-        <div className="flex-1 p-6 hover:bg-slate-50/50 transition-colors group flex flex-col justify-between">
+        <div className="flex-1 p-5 hover:bg-muted/20 transition-colors group flex flex-col justify-between">
             <div>
-                <div className="text-slate-400 text-[10px] uppercase tracking-wider mb-2 font-bold">{title}</div>
-                <div className={cn("text-2xl font-mono tracking-tight font-bold", color)}>{value}</div>
+                <div className="text-muted-foreground text-xs mb-1.5 font-medium">{title}</div>
+                <div className={cn("text-2xl font-mono tracking-tight font-bold tabular-nums", color)}>{value}</div>
                 {sub ? (
-                    <div className="text-slate-400 text-xs mt-1 h-[26px] flex items-center font-medium">{sub}</div>
+                    <div className="text-muted-foreground text-xs mt-1.5 h-[26px] flex items-center font-mono">{sub}</div>
                 ) : (
-                    <div className="flex items-center gap-2 mt-1">
+                    <div className="flex items-center gap-2 mt-1.5">
                         <div className="relative flex items-center">
                             <input
                                 type="number"
@@ -190,17 +195,17 @@ function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDa
                                     if (v > 100) v = 100;
                                     setPct(v);
                                 }}
-                                className="w-16 bg-slate-100 hover:bg-slate-200 focus:bg-slate-200 transition-colors rounded-md py-1 px-2 pr-5 text-slate-700 text-xs font-mono outline-none border border-slate-200 focus:border-slate-300 shadow-sm"
+                                className="w-16 bg-card hover:bg-muted/30 focus:bg-card transition-colors rounded-lg py-1 px-2 pr-5 text-foreground text-xs font-mono outline-none border border-border focus:border-primary shadow-2xs"
                             />
-                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] font-medium">%</span>
+                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-[10px] font-medium">%</span>
                         </div>
-                        <span className="text-slate-400 text-xs font-medium">{label}</span>
+                        <span className="text-muted-foreground text-xs">{label}</span>
                     </div>
                 )}
             </div>
 
-            <div className="mt-6 pt-4 border-t border-slate-100">
-                <div className="text-slate-400 text-[10px] mb-2 font-bold">Data Prevista</div>
+            <div className="mt-5 pt-3 border-t border-border">
+                <div className="text-muted-foreground text-[11px] mb-1.5 font-medium">Data Prevista</div>
                 <div className="relative inline-flex group/date">
                     <input 
                         type="date"
@@ -208,8 +213,8 @@ function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDa
                         onChange={(e) => setDate(e.target.value)}
                         className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
                     />
-                    <div className="bg-slate-50 group-hover/date:bg-slate-100 transition-colors rounded-md px-4 py-1.5 flex items-center justify-center border border-slate-200 shadow-sm group-focus-within/date:border-slate-300 pointer-events-none">
-                        <span className={cn("text-xs font-mono font-medium", date ? "text-slate-700" : "text-slate-400 tracking-[0.2em]")}>
+                    <div className="bg-card group-hover/date:bg-muted/30 transition-colors rounded-lg px-3 py-1 flex items-center justify-center border border-border shadow-2xs group-focus-within/date:border-primary pointer-events-none">
+                        <span className={cn("text-xs font-mono font-semibold", date ? "text-foreground" : "text-muted-foreground")}>
                             {date ? date.split('-').reverse().join('/') : '--/--/----'}
                         </span>
                     </div>

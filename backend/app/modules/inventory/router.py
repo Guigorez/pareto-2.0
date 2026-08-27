@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlmodel import Session, func, select
 
 from app.core.dependencies import get_tenant_db_sync
+from app.core.time import utcnow
 from app.modules.inventory.hidden_filter import get_hidden_skus
 from app.modules.inventory.models import Inventory, ProductProfile, InventoryItemHistory
 from app.modules.inventory.product_profile_service import (
@@ -156,14 +157,14 @@ def create_inventory_entry(
 
     item.quantity = new_quantity
     item.cost_price = new_cost
-    item.synced_at = datetime.utcnow()
+    item.synced_at = utcnow()
     session.add(item)
 
     profile_sku = (item.sku or clean_sku).strip()
     profile = ProductProfileService.get_profile(session, company_id, profile_sku)
     if profile:
         profile.cost_price = new_cost
-        profile.updated_at = datetime.utcnow()
+        profile.updated_at = utcnow()
         session.add(profile)
 
     today = date.today()
@@ -178,7 +179,7 @@ def create_inventory_entry(
         snapshot.quantity = new_quantity
         snapshot.reserved = item.reserved
         snapshot.cost_price = new_cost
-        snapshot.synced_at = datetime.utcnow()
+        snapshot.synced_at = utcnow()
         session.add(snapshot)
     else:
         session.add(
@@ -189,7 +190,7 @@ def create_inventory_entry(
                 quantity=new_quantity,
                 reserved=item.reserved,
                 cost_price=new_cost,
-                synced_at=datetime.utcnow(),
+                synced_at=utcnow(),
             )
         )
 

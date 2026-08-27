@@ -109,7 +109,7 @@ async def create_order(request: Request, order: PurchaseOrderCreate, db: AsyncSe
         if not op_res.scalars().first():
             raise HTTPException(status_code=404, detail="Operation not found or access denied")
             
-    return await service.create_order(db, order)
+    return await service.create_order(db, order, company_id)
 
 async def _verify_order(db: AsyncSession, order_id: int, company_id: int):
     from sqlalchemy import select

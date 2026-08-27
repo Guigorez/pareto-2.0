@@ -1,9 +1,10 @@
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import Text
+from sqlalchemy import Index, Text
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
+from app.core.time import utcnow
 
 
 class Inventory(SQLModel, table=True):
@@ -14,6 +15,7 @@ class Inventory(SQLModel, table=True):
     __tablename__ = "inventory"
     __table_args__ = (
         UniqueConstraint("company_id", "material_id", name="uq_inventory_company_material"),
+        Index("ix_inventory_company_sku", "company_id", "sku"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -28,7 +30,7 @@ class Inventory(SQLModel, table=True):
     cost_price: float = Field(default=0)
     
     # Metadata
-    synced_at: datetime = Field(default_factory=datetime.utcnow)
+    synced_at: datetime = Field(default_factory=utcnow)
 
 
 class InventoryHistory(SQLModel, table=True):
@@ -49,7 +51,7 @@ class InventoryHistory(SQLModel, table=True):
     total_value_cost: float
     total_items_count: int
     
-    synced_at: datetime = Field(default_factory=datetime.utcnow)
+    synced_at: datetime = Field(default_factory=utcnow)
 
 
 class InventoryItemHistory(SQLModel, table=True):
@@ -72,7 +74,7 @@ class InventoryItemHistory(SQLModel, table=True):
     reserved: float = Field(default=0)
     cost_price: float = Field(default=0)
 
-    synced_at: datetime = Field(default_factory=datetime.utcnow)
+    synced_at: datetime = Field(default_factory=utcnow)
 
 
 class ProductProfile(SQLModel, table=True):
@@ -120,5 +122,5 @@ class ProductProfile(SQLModel, table=True):
     shopee_product_id: Optional[str] = Field(default=None)
     tags: str = Field(default="[]", sa_type=Text)
 
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)

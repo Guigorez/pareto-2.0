@@ -1,10 +1,12 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
 from decimal import Decimal
 from sqlalchemy import Column, Integer, Numeric, ForeignKey
 from sqlmodel import Field, SQLModel, Text, UniqueConstraint
+
+from app.core.time import utcnow
 
 
 class PostingType(str, Enum):
@@ -27,8 +29,8 @@ class FinancialCategory(SQLModel, table=True):
     name: str = Field(index=True)
     color: str = Field(default="#64748b") # Default slate-500
     description: Optional[str] = Field(default=None)
-    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())
-    updated_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 
@@ -67,8 +69,8 @@ class FinancialPosting(SQLModel, table=True):
     # Stored as JSON string: [{"name": "file.pdf", "url": "..."}]
     attachments: str = Field(default="[]", sa_type=Text)
 
-    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())
-    updated_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
     # Recurrence
     recurrence_id: Optional[str] = Field(default=None, index=True) # UUID string
@@ -94,8 +96,8 @@ class DRESubcategoryDefinition(SQLModel, table=True):
     block: str = Field(index=True)  # cogs | fixed | financial | revenue_special
     sort_order: int = Field(default=0, index=True)
     is_active: bool = Field(default=True, index=True)
-    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())
-    updated_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class LisaLogUpload(SQLModel, table=True):
@@ -110,7 +112,7 @@ class LisaLogUpload(SQLModel, table=True):
     fixed_suggested_total: Decimal = Field(default=Decimal("0"), sa_column=Column(Numeric(14, 4)))
     variable_suggested_total: Decimal = Field(default=Decimal("0"), sa_column=Column(Numeric(14, 4)))
     status: str = Field(default="parsed", index=True)  # parsed | applied
-    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+    created_at: datetime = Field(default_factory=utcnow)
     applied_at: Optional[datetime] = Field(default=None)
 
 
@@ -126,4 +128,4 @@ class LisaLogUploadLine(SQLModel, table=True):
     line_total: Decimal = Field(default=Decimal("0"), sa_column=Column(Numeric(14, 4)))
     suggested_class: str = Field(default="ignore", index=True)  # fixed | variable | ignore
     final_class: str = Field(default="ignore", index=True)      # fixed | variable | ignore
-    created_at: datetime = Field(default_factory=lambda: datetime.utcnow())
+    created_at: datetime = Field(default_factory=utcnow)

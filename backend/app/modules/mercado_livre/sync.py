@@ -1,10 +1,9 @@
 import httpx
-from typing import Dict, Any, List
 from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
-from app.core.config import settings
+from app.core.time import utcnow
 from .models import MercadoLivreOrder, MercadoLivreOrderItem
 from .services import MercadoLivreService, ML_API_BASE
 
@@ -69,7 +68,7 @@ class MercadoLivreSyncService:
                 if date_created_str:
                     date_created = datetime.fromisoformat(date_created_str.replace("Z", "+00:00"))
                 else:
-                    date_created = datetime.utcnow()
+                    date_created = utcnow()
                 
                 new_order = MercadoLivreOrder(
                     company_id=company_id,

@@ -9,12 +9,14 @@ from typing import ClassVar, Optional
 
 from sqlmodel import Field, SQLModel
 
+from app.core.time import utcnow
 
 class Task(SQLModel, table=True):
     """Task model for Kanban board persistence."""
     __tablename__: ClassVar[str] = "tasks"
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
     
     # Core fields
     title: str = Field(max_length=255)
@@ -47,8 +49,8 @@ class Task(SQLModel, table=True):
     subtasks: Optional[str] = Field(default=None)  # JSON string
     
     # Metadata
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class CalendarEvent(SQLModel, table=True):
@@ -56,6 +58,7 @@ class CalendarEvent(SQLModel, table=True):
     __tablename__: ClassVar[str] = "calendar_events"
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
     
     # Core fields
     title: str = Field(max_length=255)
@@ -70,8 +73,8 @@ class CalendarEvent(SQLModel, table=True):
     color: Optional[str] = Field(default=None, max_length=20)
     
     # Metadata
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class BoardColumn(SQLModel, table=True):
@@ -79,9 +82,10 @@ class BoardColumn(SQLModel, table=True):
     __tablename__: ClassVar[str] = "board_columns"
 
     id: str = Field(primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
     title: str = Field(max_length=50)
     order: int = Field(default=0)
     color: Optional[str] = Field(default=None, max_length=20)
     
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)

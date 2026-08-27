@@ -1,5 +1,4 @@
 """Processador Shopee - logica identica ao shopee_as.py original."""
-import io
 from typing import Optional
 
 import pandas as pd

@@ -7,6 +7,7 @@ from typing import Dict, List, Optional
 
 from sqlmodel import Session, select
 
+from app.core.time import utcnow
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.ads_snapshot_service import (
     DEFAULT_SAFETY_WINDOW_DAYS,
@@ -40,7 +41,7 @@ class AdsSafetyService:
             return session.execute(
                 query.order_by(AdsSafetyProfile.suggested_buffer_percent.desc(), AdsSafetyProfile.product_sku)
             ).scalars().all()
-        except Exception as exc:
+        except Exception:
             session.rollback()
             logger.exception(
                 "Failed to list ADS safety profiles for company_id=%s, window_days=%s",
@@ -117,7 +118,7 @@ class AdsSafetyService:
             for row in existing_profiles
         }
 
-        now = datetime.utcnow()
+        now = utcnow()
         results: List[AdsSafetyProfile] = []
 
         for sku, values in stats.items():

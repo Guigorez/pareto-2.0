@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session, read_erp_polars
+from app.core.time import utcnow
 from app.modules.inventory.cost_overrides import get_cost_for_sku
 
 # Structured logger for sync operations
@@ -188,7 +189,7 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame, company_id:
         return 0
         
     records = df.to_dicts()
-    now = datetime.utcnow()
+    now = utcnow()
     
     params_list = []
     for record in records:
@@ -253,7 +254,7 @@ async def _create_inventory_snapshot(db: AsyncSession, df: pl.DataFrame, company
             "total_quantity": float(total_qty or 0),
             "total_value_cost": float(total_val or 0),
             "total_items_count": int(items_count),
-            "synced_at": datetime.utcnow()
+            "synced_at": utcnow()
         }
     )
 
@@ -268,7 +269,7 @@ async def _create_inventory_item_snapshot(db: AsyncSession, df: pl.DataFrame, co
         return
     
     today = date.today()
-    now = datetime.utcnow()
+    now = utcnow()
     records = df.to_dicts()
     
     params_list = []
@@ -418,7 +419,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
 
     # Convert to list of dicts
     records = df.to_dicts()
-    now = datetime.utcnow()
+    now = utcnow()
 
     params_list = []
     # We'll collect (erp_order_id, items_list) pairs for the sale_items upsert
@@ -693,7 +694,7 @@ async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: da
                 "total_orders": data["total_orders"],
                 "avg_ticket": avg_ticket,
                 "channel_breakdown": channel_json,
-                "synced_at": datetime.utcnow()
+        "synced_at": utcnow()
             }
         )
 

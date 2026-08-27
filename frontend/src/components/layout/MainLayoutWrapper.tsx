@@ -56,6 +56,7 @@ export default function MainLayoutWrapper({
     pathname.startsWith("/vendas/luneta") ||
     pathname.startsWith("/vendas/planejamento") ||
     pathname.startsWith("/marketing") ||
+    pathname.startsWith("/compras") ||
     pathname === "/vendas/assistencia" ||
     pathname === "/vendas";
 

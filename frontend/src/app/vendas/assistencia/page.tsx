@@ -30,23 +30,13 @@ import {
   MagnifyingGlassIcon,
   ArrowsUpDownIcon,
   FunnelIcon,
-  ArrowPathIcon,
   CheckCircleIcon,
   InboxIcon,
-  InformationCircleIcon,
   WrenchIcon,
   PaperAirplaneIcon,
   XCircleIcon,
-  UserIcon,
-  CalendarIcon,
-  TagIcon,
-  FolderIcon,
-  CubeIcon,
-  MagnifyingGlassIcon as ShadcnSearchIcon,
   LinkIcon as ShadcnLinkIcon,
   PhotoIcon as ShadcnPhotoIcon,
-  AtSymbolIcon as ShadcnAtSymbolIcon,
-  FaceSmileIcon as ShadcnFaceSmileIcon,
   CodeBracketIcon as ShadcnCodeBracketIcon,
   ChevronLeftIcon,
 } from '@heroicons/react/24/outline';
@@ -139,11 +129,7 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
@@ -152,7 +138,6 @@ import { Loader2, Trash2 } from "lucide-react"
 
 
 type TicketStatus = "estoque" | "bancada" | "aguardando_envio" | "finalizado" | "sucata"
-type SortMode = "recentes" | "prazo" | "sku"
 
 type TicketForm = {
   product_sku: string
@@ -259,28 +244,19 @@ interface DragState {
 }
 
 const DRAG_THRESHOLD = 5;
-const COLUMN_WIDTH = 300;
-
-function toInputDate(value?: string | null) {
-  return value ? format(parseISO(value), "yyyy-MM-dd'T'HH:mm") : ""
-}
-
-function toForm(ticket: RmaTicket): TicketForm {
-  return {
-    product_sku: ticket.product_sku,
-    product_name: ticket.product_name ?? "",
-    quantity: ticket.quantity,
-    status: ticket.status as TicketStatus,
-    customer_info: ticket.customer_info ?? "",
-    order_id: ticket.order_id ?? "",
-    technician: ticket.technician || "",
-    scheduled_date: ticket.scheduled_date || "",
-    due_date: ticket.due_date || "",
-    notes: ticket.notes || "",
-    tags: ticket.tags || [],
-    priority: ticket.priority || "",
-  }
-}
+const EMPTY_TICKETS: RmaTicket[] = [];
+const TAG_COLORS = [
+  '#4ade80', '#facc15', '#f97316', '#f87171',
+  '#c084fc', '#d8b4fe', '#60a5fa', '#38bdf8'
+];
+const EXTENDED_TAG_COLORS = [
+  '#bbf7d0', '#fef08a', '#fed7aa', '#fecaca', '#e9d5ff',
+  '#4ade80', '#facc15', '#fb923c', '#f87171', '#c084fc',
+  '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#9333ea',
+  '#bfdbfe', '#bae6fd', '#d9f99d', '#fbcfe8', '#e5e7eb',
+  '#60a5fa', '#38bdf8', '#a3e635', '#f472b6', '#9ca3af',
+  '#2563eb', '#0284c7', '#65a30d', '#db2777', '#4b5563',
+];
 
 function toPayload(form: TicketForm): RmaTicketPayload {
   return {
@@ -508,92 +484,12 @@ function BoardColumn({
   );
 }
 
-const MOCK_TICKETS: RmaTicket[] = [
-  {
-    id: 101,
-    product_sku: "PLACA-MAE-B550",
-    product_name: "Placa-Mãe ASUS TUF Gaming B550-Plus",
-    quantity: 1,
-    status: "estoque",
-    customer_info: "Cliente: João Silva (Pedido #1042)",
-    order_id: "1042",
-    technician: "Carlos Santos",
-    scheduled_date: "2026-08-07",
-    due_date: "2026-08-10",
-    notes: "Aguardando início do teste de bancada",
-    created_at: "2026-08-06T10:00:00Z",
-    updated_at: "2026-08-06T10:00:00Z"
-  },
-  {
-    id: 102,
-    product_sku: "GPU-RTX4070-8G",
-    product_name: "Placa de Vídeo RTX 4070 Dual 12GB",
-    quantity: 1,
-    status: "bancada",
-    customer_info: "Cliente: Maria Oliveira (Pedido #1088)",
-    order_id: "1088",
-    technician: "Roberto Almeida",
-    scheduled_date: "2026-08-06",
-    due_date: "2026-08-08",
-    notes: "Artefato na tela. Testando chip de memória.",
-    created_at: "2026-08-05T14:30:00Z",
-    updated_at: "2026-08-06T09:15:00Z"
-  },
-  {
-    id: 103,
-    product_sku: "FONTE-CORSAIR-750",
-    product_name: "Fonte Corsair RM750x 750W 80 Plus Gold",
-    quantity: 1,
-    status: "aguardando_envio",
-    customer_info: "Cliente: Tech Solutions LTDA (Pedido #1015)",
-    order_id: "1015",
-    technician: "Carlos Santos",
-    scheduled_date: "2026-08-04",
-    due_date: "2026-08-07",
-    notes: "Substituída por unidade nova. Pronta para envio.",
-    created_at: "2026-08-04T11:20:00Z",
-    updated_at: "2026-08-06T11:00:00Z"
-  },
-  {
-    id: 104,
-    product_sku: "MONITOR-LG-27",
-    product_name: "Monitor LG UltraGear 27' Full HD 144Hz",
-    quantity: 1,
-    status: "finalizado",
-    customer_info: "Cliente: Pedro Henrique (Pedido #992)",
-    order_id: "992",
-    technician: "Ana Paula",
-    scheduled_date: "2026-08-01",
-    due_date: "2026-08-05",
-    notes: "Troca da placa lógica concluída e testada.",
-    created_at: "2026-08-01T09:00:00Z",
-    updated_at: "2026-08-05T16:00:00Z"
-  },
-  {
-    id: 105,
-    product_sku: "HD-SEAGATE-2TB",
-    product_name: "HD Interno Seagate BarraCuda 2TB",
-    quantity: 2,
-    status: "sucata",
-    customer_info: "Cliente: Oficina de PCs (Pedido #950)",
-    order_id: "950",
-    technician: "Roberto Almeida",
-    scheduled_date: "2026-07-28",
-    due_date: "2026-07-30",
-    notes: "Dano físico irreparável nas agulhas.",
-    created_at: "2026-07-28T08:30:00Z",
-    updated_at: "2026-07-30T17:00:00Z"
-  }
-];
-
 export default function AssistenciaKanbanPage() {
-  const { data, isLoading, isError, refetch } = useRmaTickets()
+  const { data, isLoading } = useRmaTickets()
   const createTicket = useCreateRmaTicket()
   const updateTicket = useUpdateRmaTicket()
   const deleteTicket = useDeleteRmaTicket()
-  const [mockTickets, setMockTickets] = useState<RmaTicket[]>(MOCK_TICKETS)
-  
-  const tickets = (data && data.length > 0) ? data : mockTickets
+  const tickets = data ?? EMPTY_TICKETS
   
   const [drag, setDrag] = useState<DragState | null>(null);
   
@@ -603,6 +499,7 @@ export default function AssistenciaKanbanPage() {
   const [initialNotes, setInitialNotes] = useState<string>('')
   const [showNotesActions, setShowNotesActions] = useState(false)
   const [isStatusOpen, setIsStatusOpen] = useState(false)
+  const wasCreateOpen = useRef(false)
   
   const [savedTechnicians, setSavedTechnicians] = useState<string[]>([])
   const isInitialMountTech = useRef(true);
@@ -613,7 +510,7 @@ export default function AssistenciaKanbanPage() {
     if (saved) {
       try {
         setSavedTechnicians(JSON.parse(saved))
-      } catch (e) {}
+      } catch {}
     }
   }, [])
 
@@ -633,26 +530,12 @@ export default function AssistenciaKanbanPage() {
   const [tagViewMode, setTagViewMode] = useState<'list' | 'create' | 'edit'>('list')
   const [tagDraft, setTagDraft] = useState<{name: string, color: string, originalName?: string}>({name: '', color: '#4ade80'})
 
-  const TAG_COLORS = [
-    '#4ade80', '#facc15', '#f97316', '#f87171', 
-    '#c084fc', '#d8b4fe', '#60a5fa', '#38bdf8'
-  ];
-
-  const EXTENDED_TAG_COLORS = [
-    '#bbf7d0', '#fef08a', '#fed7aa', '#fecaca', '#e9d5ff',
-    '#4ade80', '#facc15', '#fb923c', '#f87171', '#c084fc',
-    '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#9333ea',
-    '#bfdbfe', '#bae6fd', '#d9f99d', '#fbcfe8', '#e5e7eb',
-    '#60a5fa', '#38bdf8', '#a3e635', '#f472b6', '#9ca3af',
-    '#2563eb', '#0284c7', '#65a30d', '#db2777', '#4b5563',
-  ];
-
   useEffect(() => {
     const saved = localStorage.getItem('pareto_saved_tags_v2')
     if (saved) {
       try {
         setSavedTags(JSON.parse(saved))
-      } catch (e) {}
+      } catch {}
     } else {
       // Migrate old tags if present
       const oldSaved = localStorage.getItem('pareto_saved_tags')
@@ -663,7 +546,7 @@ export default function AssistenciaKanbanPage() {
             const migrated = parsed.map((t: string, i: number) => ({ name: t, color: TAG_COLORS[i % TAG_COLORS.length] }));
             setSavedTags(migrated);
           }
-        } catch(e) {}
+        } catch {}
       }
     }
   }, [])
@@ -711,11 +594,12 @@ export default function AssistenciaKanbanPage() {
 
   // Update initialNotes when modal opens
   useEffect(() => {
-    if (isCreateOpen) {
+    if (isCreateOpen && !wasCreateOpen.current) {
       setInitialNotes(form.notes);
       setShowNotesActions(false);
     }
-  }, [isCreateOpen]);
+    wasCreateOpen.current = isCreateOpen;
+  }, [form.notes, isCreateOpen]);
 
   const handleCancelNotes = () => {
     setForm(prev => ({ ...prev, notes: initialNotes }));
@@ -832,12 +716,6 @@ export default function AssistenciaKanbanPage() {
   const moveItem = async (id: number, to: TicketStatus) => {
     const ticket = tickets.find(t => t.id === id)
     if (!ticket || ticket.status === to) return
-
-    // Suporte para testar com mock tickets
-    if (!data || data.length === 0) {
-      setMockTickets(prev => prev.map(t => t.id === id ? { ...t, status: to } : t));
-      return;
-    }
 
     try {
       await updateTicket.mutateAsync({ id, status: to })
@@ -1560,7 +1438,7 @@ export default function AssistenciaKanbanPage() {
                         {savedTags.length === 0 && (
                           <span className="text-xs text-gray-500 px-1 py-2 text-center">Nenhuma etiqueta encontrada. Digite para criar.</span>
                         )}
-                        {savedTags.filter(t => t.name.toLowerCase().includes(newTagSearch.toLowerCase())).map((tag, i) => {
+                        {savedTags.filter(t => t.name.toLowerCase().includes(newTagSearch.toLowerCase())).map(tag => {
                           const isSelected = form.tags.includes(tag.name);
                           return (
                             <div key={tag.name} className="flex items-center gap-3 group">

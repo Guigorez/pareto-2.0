@@ -9,7 +9,7 @@ DELETE /api/v1/notifications/read-all → mark all as read
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,39 +30,52 @@ class NotificationCreate(BaseModel):
 
 
 @router.get("")
-async def list_notifications(db: AsyncSession = Depends(get_async_session)):
+async def list_notifications(
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
     """Return all notifications, unread first, limited to 50."""
-    stmt = select(Notification).order_by(
+    stmt = select(Notification).where(
+        Notification.company_id == request.state.company["id"]
+    ).order_by(
         Notification.is_read.asc(),       # unread first
         Notification.created_at.desc()    # newest first
     ).limit(50)
     result = await db.execute(stmt)
     notifications = result.scalars().all()
-    return {"notifications": [n.model_dump() for n in notifications], "unread_count": sum(1 for n in notifications if not n.is_read)}
+    return {
+        "notifications": [n.model_dump(exclude={"company_id"}) for n in notifications],
+        "unread_count": sum(1 for n in notifications if not n.is_read),
+    }
 
 
 @router.post("")
 async def create_notification(
     body: NotificationCreate,
+    request: Request,
     db: AsyncSession = Depends(get_async_session),
 ):
     """Create a notification (called by internal hooks)."""
-    notif = Notification(**body.model_dump())
+    notif = Notification(company_id=request.state.company["id"], **body.model_dump())
     db.add(notif)
     await db.commit()
     await db.refresh(notif)
-    return dict(notif)
+    return notif.model_dump(exclude={"company_id"})
 
 
 @router.patch("/{notification_id}/read")
 async def mark_read(
     notification_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_async_session),
 ):
     """Mark a single notification as read."""
     stmt = (
         update(Notification)
-        .where(Notification.id == notification_id)
+        .where(
+            Notification.id == notification_id,
+            Notification.company_id == request.state.company["id"],
+        )
         .values(is_read=True)
     )
     await db.execute(stmt)
@@ -71,9 +84,14 @@ async def mark_read(
 
 
 @router.delete("/read-all")
-async def mark_all_read(db: AsyncSession = Depends(get_async_session)):
+async def mark_all_read(
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
     """Mark all notifications as read."""
-    stmt = update(Notification).values(is_read=True)
+    stmt = update(Notification).where(
+        Notification.company_id == request.state.company["id"]
+    ).values(is_read=True)
     await db.execute(stmt)
     await db.commit()
     return {"ok": True}

@@ -25,6 +25,10 @@ interface Company {
   [key: string]: unknown
 }
 
+const COMPANY_SLUG_COOKIE = 'pareto_company_slug'
+const COMPANY_SELECTION_COOKIE = 'pareto_company_user_selected'
+const DEFAULT_COMPANY_SLUG = 'novoon'
+
 interface DbUser {
   id?: string
   is_superuser?: boolean
@@ -205,13 +209,20 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         setCompanies(fetchedCompanies);
 
-        let currentSlug = Cookies.get("pareto_company_slug");
+        const savedSlug = Cookies.get(COMPANY_SLUG_COOKIE)
+        const hasExplicitSelection = Cookies.get(COMPANY_SELECTION_COOKIE) === 'true'
+        let currentSlug = hasExplicitSelection && fetchedCompanies.some(
+          (company: Company) => company.slug === savedSlug
+        ) ? savedSlug : undefined
+
         if (!currentSlug && fetchedCompanies.length > 0) {
           const defaultCompany =
-            fetchedCompanies.find((company: Company) => company.is_default) || fetchedCompanies[0];
+            fetchedCompanies.find((company: Company) => company.slug === DEFAULT_COMPANY_SLUG) ||
+            fetchedCompanies.find((company: Company) => company.is_default) ||
+            fetchedCompanies[0];
           currentSlug = defaultCompany.slug;
           if (currentSlug) {
-            Cookies.set("pareto_company_slug", currentSlug);
+            Cookies.set(COMPANY_SLUG_COOKIE, currentSlug);
           }
         }
 
@@ -244,7 +255,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   }, [clerkUserId, userEmail]);
 
   const handleCompanySwitch = useCallback((slug: string) => {
-    Cookies.set("pareto_company_slug", slug);
+    Cookies.set(COMPANY_SLUG_COOKIE, slug);
+    Cookies.set(COMPANY_SELECTION_COOKIE, 'true');
     setActiveCompanySlug(slug);
     window.location.reload();
   }, []);

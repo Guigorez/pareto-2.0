@@ -1,6 +1,5 @@
 import {
   useQuery,
-  useQueries,
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -603,33 +602,20 @@ export function useAdsRangeGrid(
   endDate: string,
   options: { enabled?: boolean } = {},
 ) {
-  const firstDay = new Date(`${startDate}T12:00:00`);
-  const lastDay = new Date(`${endDate}T12:00:00`);
-  const firstWeekStart = new Date(firstDay);
-  firstWeekStart.setDate(firstDay.getDate() - ((firstDay.getDay() + 6) % 7));
-
-  const weekStartDates: string[] = [];
-  for (
-    const cursor = new Date(firstWeekStart);
-    cursor <= lastDay;
-    cursor.setDate(cursor.getDate() + 7)
-  ) {
-    weekStartDates.push(cursor.toISOString().slice(0, 10));
-  }
-
-  return useQueries({
-    queries: weekStartDates.map((weekStartDate) => ({
-      queryKey: ["ads-weekly-grid", weekStartDate],
-      staleTime: 5 * 60 * 1000,
-      enabled: options.enabled ?? true,
-      queryFn: async () => {
-        const params = new URLSearchParams({ week_start_date: weekStartDate });
-        const { data } = await api.get<AdSpendWeeklyGrid[]>(
-          `/ads/spend/weekly-grid?${params.toString()}`,
-        );
-        return data;
-      },
-    })),
+  return useQuery<AdSpendWeeklyGrid[]>({
+    queryKey: ["ads-weekly-grid", "range", startDate, endDate],
+    staleTime: 5 * 60 * 1000,
+    enabled: options.enabled ?? true,
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        start_date: startDate,
+        end_date: endDate,
+      });
+      const { data } = await api.get<AdSpendWeeklyGrid[]>(
+        `/ads/spend/weekly-grid/range?${params.toString()}`,
+      );
+      return data;
+    },
   });
 }
 

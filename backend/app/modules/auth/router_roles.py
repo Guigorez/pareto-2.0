@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user, RequirePermission
+from app.core.dependencies import RequirePermission
 from app.core.permissions import PermissionsRegistry
 from app.modules.auth.models import Role, RolePermission
 from app.modules.auth.schemas import (

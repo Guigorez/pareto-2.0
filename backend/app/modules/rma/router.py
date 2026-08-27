@@ -4,6 +4,7 @@ from sqlmodel import Session, select
 from datetime import datetime
 
 from app.core.dependencies import get_tenant_db_sync
+from app.core.time import utcnow
 from app.modules.rma.models import RmaTicket
 from app.modules.rma.schemas import RmaTicketCreate, RmaTicketResponse, RmaTicketUpdate
 
@@ -57,7 +58,7 @@ def update_ticket(
     for key, value in update_data.items():
         setattr(ticket, key, value)
         
-    ticket.updated_at = datetime.utcnow()
+    ticket.updated_at = utcnow()
     
     session.add(ticket)
     session.commit()

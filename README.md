@@ -25,6 +25,7 @@ Dados locais, bancos, uploads, credenciais e estados de containers não fazem pa
 - `python scripts/project.py lint`: valida Python e TypeScript/React.
 - `python scripts/project.py lint-full`: exibe também o débito histórico de estilo.
 - `python scripts/project.py test`: executa testes ou o smoke test da API.
+- `python scripts/project.py migrate`: aplica as migrações Alembic pendentes.
 - `python scripts/project.py openapi`: atualiza `openapi.json` e os tipos TypeScript.
 - `python scripts/project.py typecheck`: valida os tipos do frontend.
 - `python scripts/project.py build`: gera o build do frontend.

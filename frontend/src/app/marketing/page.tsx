@@ -73,6 +73,8 @@ const AdsWeeklyPlanner = dynamic(
 
 export type DateRange = { start: string; end: string };
 
+const EMPTY_ADS_GRID: AdSpendWeeklyGrid[] = [];
+
 interface MarketingKpis {
   spend: number;
   orders: number;
@@ -569,17 +571,12 @@ export default function MarketingPage() {
     };
   }, [startDate, endDate]);
 
-  const performanceQueries = useAdsRangeGrid(
+  const performanceQuery = useAdsRangeGrid(
     performanceRange.start,
     performanceRange.end,
   );
-  const performanceGrid = useMemo(
-    () => performanceQueries.flatMap((query) => query.data ?? []),
-    [performanceQueries],
-  );
-  const isPerformanceLoading = performanceQueries.some(
-    (query) => query.isLoading,
-  );
+  const performanceGrid = performanceQuery.data ?? EMPTY_ADS_GRID;
+  const isPerformanceLoading = performanceQuery.isLoading;
 
   const comparisonRange = useMemo(
     () => ({
@@ -588,18 +585,13 @@ export default function MarketingPage() {
     }),
     [prevStartDate, prevEndDate],
   );
-  const comparisonQueries = useAdsRangeGrid(
+  const comparisonQuery = useAdsRangeGrid(
     comparisonRange.start,
     comparisonRange.end,
     { enabled: isComparing },
   );
-  const comparisonGrid = useMemo(
-    () => comparisonQueries.flatMap((query) => query.data ?? []),
-    [comparisonQueries],
-  );
-  const isComparisonLoading = isComparing && comparisonQueries.some(
-    (query) => query.isLoading,
-  );
+  const comparisonGrid = comparisonQuery.data ?? EMPTY_ADS_GRID;
+  const isComparisonLoading = isComparing && comparisonQuery.isLoading;
 
   const kpis = useMemo(
     () => calculateMarketingKpis(performanceGrid, performanceRange),

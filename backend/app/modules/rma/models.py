@@ -3,6 +3,8 @@ from typing import Optional
 
 from sqlmodel import Field, SQLModel
 
+from app.core.time import utcnow
+
 class RmaTicketBase(SQLModel):
     company_id: int = Field(default=1, index=True)
     product_sku: str = Field(index=True)
@@ -15,8 +17,8 @@ class RmaTicketBase(SQLModel):
     scheduled_date: Optional[datetime] = None
     due_date: Optional[datetime] = None
     notes: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 class RmaTicket(RmaTicketBase, table=True):
     __tablename__ = "rma_ticket"

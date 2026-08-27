@@ -1,11 +1,12 @@
-from datetime import datetime, date
+from datetime import date, datetime, timedelta
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.time import utcnow
 from app.modules.refunds.models import Refund
 from app.modules.refunds.schemas import (
     RefundCreate,
@@ -19,6 +20,7 @@ router = APIRouter()
 @router.post("/", response_model=RefundResponse)
 async def create_refund(
     refund_in: RefundCreate,
+    request: Request,
     db: AsyncSession = Depends(get_async_session)
 ):
     """
@@ -26,6 +28,7 @@ async def create_refund(
     """
     # Create new refund
     db_refund = Refund(
+        company_id=request.state.company["id"],
         order_id=refund_in.order_id,
         customer_name=refund_in.customer_name,
         product_name=refund_in.product_name,
@@ -33,7 +36,7 @@ async def create_refund(
         amount=refund_in.amount,
         reason=refund_in.reason,
         details=refund_in.details,
-        request_date=refund_in.request_date or datetime.utcnow(),
+        request_date=refund_in.request_date or utcnow(),
         status="PENDING"
     )
     
@@ -45,6 +48,7 @@ async def create_refund(
 
 @router.get("/", response_model=List[RefundResponse])
 async def list_refunds(
+    request: Request,
     skip: int = 0,
     limit: int = 100,
     status: Optional[str] = None,
@@ -55,7 +59,9 @@ async def list_refunds(
     """
     List refunds with optional status and date range filters.
     """
-    query = select(Refund).order_by(desc(Refund.request_date))
+    query = select(Refund).where(
+        Refund.company_id == request.state.company["id"]
+    ).order_by(desc(Refund.request_date))
     
     if status:
         query = query.where(Refund.status == status)
@@ -71,26 +77,53 @@ async def list_refunds(
 
 @router.get("/stats", response_model=RefundStats)
 async def get_refund_stats(
+    request: Request,
     db: AsyncSession = Depends(get_async_session)
 ):
     """
     Get refund statistics (volume, count, ticket).
     """
-    # Mock trend calculation (would need historical data comparison)
-    volume_trend = 0.0
+    now = utcnow()
+    current_period_start = now - timedelta(days=30)
+    previous_period_start = now - timedelta(days=60)
+    trend_query = select(
+        func.coalesce(
+            func.sum(Refund.amount).filter(
+                Refund.request_date >= current_period_start,
+                Refund.request_date < now,
+            ),
+            0.0,
+        ),
+        func.coalesce(
+            func.sum(Refund.amount).filter(
+                Refund.request_date >= previous_period_start,
+                Refund.request_date < current_period_start,
+            ),
+            0.0,
+        ),
+    ).where(Refund.company_id == request.state.company["id"])
+    current_volume, previous_volume = (await db.execute(trend_query)).one()
+    volume_trend = (
+        ((float(current_volume) - float(previous_volume)) / float(previous_volume)) * 100
+        if previous_volume
+        else 0.0
+    )
     
     # Calculate aggregate stats
     stats_query = select(
         func.sum(Refund.amount).label("volume"),
         func.count(Refund.id).label("count"),
         func.avg(Refund.amount).label("ticket")
-    )
+    ).where(Refund.company_id == request.state.company["id"])
     
     stats = await db.execute(stats_query)
     volume, count, ticket = stats.first() or (0.0, 0, 0.0)
     
     # Count pending
-    pending_query = select(func.count(Refund.id)).where(Refund.status == "PENDING")
+    pending_query = select(func.count(Refund.id)).where(
+        Refund.company_id == request.state.company["id"],
+        Refund.status == "PENDING",
+    )
     pending = await db.execute(pending_query)
     pending_count = pending.scalar() or 0
     
@@ -106,12 +139,16 @@ async def get_refund_stats(
 async def update_refund(
     refund_id: int,
     refund_update: RefundUpdate,
+    request: Request,
     db: AsyncSession = Depends(get_async_session)
 ):
     """
     Update a refund status or details.
     """
-    query = select(Refund).where(Refund.id == refund_id)
+    query = select(Refund).where(
+        Refund.id == refund_id,
+        Refund.company_id == request.state.company["id"],
+    )
     result = await db.execute(query)
     db_refund = result.scalars().first()
     
@@ -130,12 +167,16 @@ async def update_refund(
 @router.delete("/{refund_id}")
 async def delete_refund(
     refund_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_async_session)
 ):
     """
     Delete a refund request.
     """
-    query = select(Refund).where(Refund.id == refund_id)
+    query = select(Refund).where(
+        Refund.id == refund_id,
+        Refund.company_id == request.state.company["id"],
+    )
     result = await db.execute(query)
     db_refund = result.scalars().first()
     
@@ -149,6 +190,7 @@ async def delete_refund(
 
 @router.get("/analytics/offenders")
 async def get_refund_offenders(
+    request: Request,
     limit: int = 5,
     db: AsyncSession = Depends(get_async_session)
 ):
@@ -161,7 +203,10 @@ async def get_refund_offenders(
             func.count(Refund.id).label("count"),
             func.sum(Refund.amount).label("total_amount")
         )
-        .where(Refund.product_name.is_not(None))
+        .where(
+            Refund.company_id == request.state.company["id"],
+            Refund.product_name.is_not(None),
+        )
         .group_by(Refund.product_name)
         .order_by(desc("total_amount"))
         .limit(limit)

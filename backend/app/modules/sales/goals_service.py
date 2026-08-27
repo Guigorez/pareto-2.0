@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from sqlmodel import Session, desc, select
 
+from app.core.time import utcnow
 from app.modules.sales.models import GoalActivityLog, GoalProduct, SmartGoal
 
 
@@ -68,7 +69,7 @@ class GoalsService:
             session.add(log_entry)
         else:
             goal.status = status
-            goal.updated_at = datetime.utcnow()
+            goal.updated_at = utcnow()
             session.add(goal)
 
         total_revenue = 0.0
@@ -352,7 +353,6 @@ class GoalsService:
         
         configs = AnalyticsService._get_financial_configs(session, company_id)
         tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
-        logistics_rate = float(configs.get("logistics_percent", 0.0)) / 100.0
 
         for sale in sales:
             # Robust status check with trimming
@@ -478,19 +478,6 @@ class GoalsService:
         statement = select(SmartGoal).where(SmartGoal.company_id == company_id).order_by(desc(SmartGoal.year), desc(SmartGoal.month))
         goals = session.exec(statement).all()
 
-        # Get actual revenue per month from DailySummary
-        # We'll use a dictionary to store them: {(year, month): revenue}
-        revenue_stmt = select(
-            SmartGoal.year,
-            SmartGoal.month,
-            func.sum(DailySummary.total_revenue)
-        ).join(
-            DailySummary, 
-            (SmartGoal.company_id == DailySummary.company_id) & 
-            (SmartGoal.year == extract('year', DailySummary.summary_date)) & 
-            (SmartGoal.month == extract('month', DailySummary.summary_date))
-        ).where(SmartGoal.company_id == company_id).group_by(SmartGoal.year, SmartGoal.month)
-        
         # Actually, it's simpler to just query DailySummary directly for the company
         # and group by year/month from the date.
         rev_stmt = select(
@@ -546,7 +533,6 @@ class GoalsService:
         configs = AnalyticsService._get_financial_configs(session, company_id)
         
         tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
-        logistics_rate = float(configs.get("logistics_percent", 0.0)) / 100.0
         
         # Build channel rate map
         channel_rates = {}

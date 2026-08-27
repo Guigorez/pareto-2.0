@@ -1,9 +1,7 @@
-import calendar
-from datetime import date
 from typing import Any, Dict, List, Optional
-from sqlmodel import Session, select, or_, and_
+from sqlmodel import Session, select
 
-from app.modules.sales.models import SOPSheet, SOPSheetProduct, SOPTarget, Sale, SaleItem
+from app.modules.sales.models import SOPSheet, SOPSheetProduct, SOPTarget
 from app.modules.inventory.models import Inventory
 from app.modules.purchase.models import PurchaseItem
 

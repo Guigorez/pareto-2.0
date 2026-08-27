@@ -9,7 +9,7 @@ Provides API endpoints for:
 
 import time
 from datetime import date
-from typing import Literal, Optional
+from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from app.core.context import company_context

@@ -2,6 +2,8 @@ from datetime import datetime
 from typing import Optional
 from sqlmodel import Field, SQLModel
 
+from app.core.time import utcnow
+
 class MercadoLivreAuth(SQLModel, table=True):
     """
     Stores Mercado Livre OAuth tokens per company.
@@ -17,8 +19,8 @@ class MercadoLivreAuth(SQLModel, table=True):
     refresh_token: str = Field(description="OAuth Refresh Token")
     
     expires_at: datetime = Field(description="When the access token expires")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class MercadoLivreOrder(SQLModel, table=True):

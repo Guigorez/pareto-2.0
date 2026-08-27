@@ -9,7 +9,6 @@ sys.path.append(os.getcwd())
 from sqlalchemy import select
 from app.core.database import async_session_factory
 from app.modules.auth.models import Role, RolePermission
-from app.modules.config.router import get_database_schema  # Just to ensure DB is connected
 
 # Define the Source of Truth for Permissions (Matches route-map.json)
 # Format: "Module / Context"

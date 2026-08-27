@@ -14728,6 +14728,81 @@
         ]
       }
     },
+    "/api/v1/ads/spend/weekly-grid/range": {
+      "get": {
+        "description": "Return weekly grid rows for every week overlapping a date range.",
+        "operationId": "get_ads_weekly_grid_range_api_v1_ads_spend_weekly_grid_range_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "End Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Sku"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdSpendWeeklyGrid"
+                  },
+                  "title": "Response Get Ads Weekly Grid Range Api V1 Ads Spend Weekly Grid Range Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Ads Weekly Grid Range",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
     "/api/v1/ads/spend/{spend_id}": {
       "delete": {
         "operationId": "delete_ad_spend_api_v1_ads_spend__spend_id__delete",
@@ -15077,106 +15152,6 @@
           }
         },
         "summary": "Trigger Ads Safety Rebuild",
-        "tags": [
-          "Cron Jobs"
-        ]
-      }
-    },
-    "/api/v1/cron/diag/erp-header": {
-      "get": {
-        "operationId": "diag_erp_header_api_v1_cron_diag_erp_header_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "pedido_id",
-            "required": true,
-            "schema": {
-              "title": "Pedido Id",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "company_id",
-            "required": false,
-            "schema": {
-              "default": 2,
-              "title": "Company Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Diag Erp Header",
-        "tags": [
-          "Cron Jobs"
-        ]
-      }
-    },
-    "/api/v1/cron/diag/erp-query": {
-      "get": {
-        "operationId": "diag_erp_query_api_v1_cron_diag_erp_query_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "query",
-            "required": true,
-            "schema": {
-              "title": "Query",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "company_id",
-            "required": false,
-            "schema": {
-              "default": 2,
-              "title": "Company Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Diag Erp Query",
         "tags": [
           "Cron Jobs"
         ]
@@ -18636,178 +18611,6 @@
           }
         },
         "summary": "Login Redirect",
-        "tags": [
-          "Mercado Livre",
-          "Mercado Livre"
-        ]
-      }
-    },
-    "/api/v1/ml/sync-orders": {
-      "post": {
-        "description": "Test endpoint to trigger isolated sync of ML orders and commissions.",
-        "operationId": "sync_orders_api_v1_ml_sync_orders_post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "company_id",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "title": "Company Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Sync Orders",
-        "tags": [
-          "Mercado Livre",
-          "Mercado Livre"
-        ]
-      }
-    },
-    "/api/v1/ml/test-ads": {
-      "get": {
-        "description": "Test endpoint to fetch Mercado Livre Ads Campaigns.",
-        "operationId": "test_ads_api_v1_ml_test_ads_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "company_id",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "title": "Company Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Test Ads",
-        "tags": [
-          "Mercado Livre",
-          "Mercado Livre"
-        ]
-      }
-    },
-    "/api/v1/ml/test-info": {
-      "get": {
-        "description": "Test endpoint to fetch Mercado Livre user info to verify token works.",
-        "operationId": "test_info_api_v1_ml_test_info_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "company_id",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "title": "Company Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Test Info",
-        "tags": [
-          "Mercado Livre",
-          "Mercado Livre"
-        ]
-      }
-    },
-    "/api/v1/ml/test-sales": {
-      "get": {
-        "description": "Test endpoint to fetch Mercado Livre Sales Orders.",
-        "operationId": "test_sales_api_v1_ml_test_sales_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "company_id",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "title": "Company Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Test Sales",
         "tags": [
           "Mercado Livre",
           "Mercado Livre"

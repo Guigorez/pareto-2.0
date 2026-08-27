@@ -1,14 +1,12 @@
 import csv
 import io
 import datetime
-from typing import List, Dict, Any, Tuple
+from typing import Dict, Any
 import unicodedata
 from sqlalchemy.orm import Session
 from fastapi import UploadFile, HTTPException
 
 from app.modules.sales.schemas import AdSpendCreate
-from app.modules.inventory.product_profile_service import ProductProfileService
-from app.modules.inventory.models import ProductProfile
 from app.modules.sales.ads_service import AdsService
 
 class AdsUploadService:

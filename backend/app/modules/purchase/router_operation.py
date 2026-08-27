@@ -1,4 +1,5 @@
 import json
+import logging
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -7,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.time import utcnow
 from app.modules.notifications.models import Notification
 from app.modules.purchase.models import (
     ImportOperation,
@@ -31,6 +33,24 @@ from app.modules.purchase import service
 
 # Prefix handled in main.py
 router = APIRouter(tags=["Purchase Operations"])
+logger = logging.getLogger(__name__)
+
+
+async def _require_company_operation(
+    db: AsyncSession,
+    operation_id: int,
+    company_id: int,
+) -> ImportOperation:
+    result = await db.execute(
+        select(ImportOperation).where(
+            ImportOperation.id == operation_id,
+            ImportOperation.company_id == company_id,
+        )
+    )
+    operation = result.scalars().first()
+    if not operation:
+        raise HTTPException(status_code=404, detail="Operation not found")
+    return operation
 
 def _sanitize_datetimes(model_obj):
     """Recursively strip timezones from datetime fields of a SQLModel/SQLAlchemy object without triggering lazy loads."""
@@ -74,7 +94,10 @@ async def add_operation_item(request: Request, operation_id: int, item: Purchase
     item.order_id = None
     new_item = await service.create_purchase_item(db, item, company["id"])
     
-    stmt = select(PurchaseItem).where(PurchaseItem.id == new_item.id).options(selectinload(PurchaseItem.variants))
+    stmt = select(PurchaseItem).where(
+        PurchaseItem.id == new_item.id,
+        PurchaseItem.company_id == company["id"],
+    ).options(selectinload(PurchaseItem.variants))
     res = await db.execute(stmt)
     return res.scalars().first()
 
@@ -89,7 +112,10 @@ async def update_operation_item(request: Request, operation_id: int, item_id: in
     updated = await service.update_purchase_item(db, item_id, item_update, operation_id=operation_id)
     if not updated: raise HTTPException(status_code=404, detail="Item not found")
     
-    stmt = select(PurchaseItem).where(PurchaseItem.id == item_id).options(selectinload(PurchaseItem.variants))
+    stmt = select(PurchaseItem).where(
+        PurchaseItem.id == item_id,
+        PurchaseItem.company_id == company["id"],
+    ).options(selectinload(PurchaseItem.variants))
     res = await db.execute(stmt)
     return res.scalars().first()
 
@@ -116,7 +142,10 @@ async def create_operation(request: Request, operation: ImportOperationBase, db:
     await db.refresh(db_operation)
     
     # Fix MissingGreenlet: Reload with relationships
-    stmt = select(ImportOperation).where(ImportOperation.id == db_operation.id).options(
+    stmt = select(ImportOperation).where(
+        ImportOperation.id == db_operation.id,
+        ImportOperation.company_id == company_id,
+    ).options(
         selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants),
         selectinload(ImportOperation.items).selectinload(PurchaseItem.variants)
     )
@@ -156,12 +185,10 @@ async def get_operation(request: Request, operation_id: int, db: AsyncSession = 
             
         return operation
     except Exception as e:
-        import traceback
-        print(f"ERROR in get_operation {operation_id}: {type(e).__name__}: {str(e)}")
-        traceback.print_exc()
+        logger.exception("Failed to load purchase operation %s", operation_id)
         if isinstance(e, HTTPException):
             raise e
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Unable to load operation")
 
 @router.patch("/{operation_id}", response_model=ImportOperationResponse)
 async def update_operation(request: Request, operation_id: int, operation_update: ImportOperationUpdate, db: AsyncSession = Depends(get_async_session)):
@@ -173,8 +200,6 @@ async def update_operation(request: Request, operation_id: int, operation_update
     stmt = select(ImportOperation).where(
         ImportOperation.id == operation_id, 
         ImportOperation.company_id == company_id
-    ).options(
-        selectinload(ImportOperation.containers)
     )
     result = await db.execute(stmt)
     db_operation = result.scalars().first()
@@ -182,9 +207,6 @@ async def update_operation(request: Request, operation_id: int, operation_update
     if not db_operation:
         raise HTTPException(status_code=404, detail="Operação não encontrada")
     
-    # Capture container IDs before starting updates
-    container_ids = [c.id for c in db_operation.containers] if db_operation.containers else []
-
     operation_data = operation_update.dict(exclude_unset=True)
     
     from datetime import datetime
@@ -208,22 +230,22 @@ async def update_operation(request: Request, operation_id: int, operation_update
         )
         
     db.add(db_operation)
-    await db.commit()
-    
-    # Recalculate operation (both operation items and containers)
+
+    # Recalculate operation (both operation items and containers) before the
+    # single commit so the mode change and derived totals are atomic. The
+    # recalculation query also eagerly loads the graph needed by the response.
     try:
-        await service.recalculate_operation(db, operation_id)
+        db_operation = await service.recalculate_operation(db, operation_id, commit=False)
+        if not db_operation:
+            raise HTTPException(status_code=404, detail="Operação não encontrada")
+        await db.commit()
     except Exception as e:
-        print(f"Error recalculating operation {operation_id}: {e}")
-    
-    # Final reload to return full object with eager loaded containers AND operation items
-    stmt = select(ImportOperation).where(ImportOperation.id == operation_id).options(
-        selectinload(ImportOperation.containers).selectinload(PurchaseOrder.items).selectinload(PurchaseItem.variants),
-        selectinload(ImportOperation.items).selectinload(PurchaseItem.variants)
-    )
-    result = await db.execute(stmt)
-    db_operation = result.scalars().first()
-    
+        await db.rollback()
+        if isinstance(e, HTTPException):
+            raise
+        logger.exception("Failed to update purchase operation %s", operation_id)
+        raise HTTPException(status_code=500, detail="Unable to update operation") from e
+
     return db_operation
 
 @router.delete("/{operation_id}")
@@ -293,7 +315,11 @@ async def link_container(request: Request, operation_id: int, container_id: int,
     if not operation:
         raise HTTPException(status_code=404, detail="Operation not found")
     
-    container = await db.get(PurchaseOrder, container_id)
+    container_result = await db.execute(select(PurchaseOrder).where(
+        PurchaseOrder.id == container_id,
+        PurchaseOrder.company_id == company_id,
+    ))
+    container = container_result.scalars().first()
     if not container:
         raise HTTPException(status_code=404, detail="Container not found")
     
@@ -323,7 +349,12 @@ PURCHASE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 # --- Definitive Costs ---
 
 @router.get('/{operation_id}/definitive-costs')
-async def get_definitive_costs(operation_id: int, db: AsyncSession = Depends(get_async_session)):
+async def get_definitive_costs(
+    operation_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    await _require_company_operation(db, operation_id, request.state.company["id"])
     stmt = select(OperationDefinitiveCost).where(OperationDefinitiveCost.operation_id == operation_id)
     result = await db.execute(stmt)
     costs = result.scalars().first()
@@ -332,7 +363,13 @@ async def get_definitive_costs(operation_id: int, db: AsyncSession = Depends(get
     return costs
 
 @router.put('/{operation_id}/definitive-costs')
-async def upsert_definitive_costs(operation_id: int, body: dict, db: AsyncSession = Depends(get_async_session)):
+async def upsert_definitive_costs(
+    operation_id: int,
+    body: dict,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    await _require_company_operation(db, operation_id, request.state.company["id"])
     stmt = select(OperationDefinitiveCost).where(OperationDefinitiveCost.operation_id == operation_id)
     result = await db.execute(stmt)
     costs = result.scalars().first()
@@ -360,7 +397,12 @@ async def upsert_definitive_costs(operation_id: int, body: dict, db: AsyncSessio
 # --- Document Uploads ---
 
 @router.get('/{operation_id}/documents')
-async def list_documents(operation_id: int, db: AsyncSession = Depends(get_async_session)):
+async def list_documents(
+    operation_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    await _require_company_operation(db, operation_id, request.state.company["id"])
     stmt = select(OperationDocument).where(OperationDocument.operation_id == operation_id).order_by(OperationDocument.uploaded_at.desc())
     result = await db.execute(stmt)
     return result.scalars().all()
@@ -369,10 +411,12 @@ async def list_documents(operation_id: int, db: AsyncSession = Depends(get_async
 async def upload_document(
     operation_id: int,
     doc_type: str,
+    request: Request,
     file: UploadFile = FastAPIFile(...),
     db: AsyncSession = Depends(get_async_session)
 ):
-    timestamp = int(datetime.utcnow().timestamp())
+    await _require_company_operation(db, operation_id, request.state.company["id"])
+    timestamp = int(utcnow().timestamp())
     safe_name = f'{timestamp}_{file.filename}'
     file_path = PURCHASE_UPLOAD_DIR / safe_name
     
@@ -391,15 +435,41 @@ async def upload_document(
     return doc
 
 @router.get('/documents/file/{filename}')
-async def serve_document(filename: str):
+async def serve_document(
+    filename: str,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    result = await db.execute(
+        select(OperationDocument)
+        .join(ImportOperation, OperationDocument.operation_id == ImportOperation.id)
+        .where(
+            OperationDocument.file_url.like(f"%/{filename}"),
+            ImportOperation.company_id == request.state.company["id"],
+        )
+    )
+    if not result.scalars().first():
+        raise HTTPException(status_code=404, detail="File not found")
     file_path = PURCHASE_UPLOAD_DIR / filename
     if not file_path.exists():
         raise HTTPException(status_code=404, detail='File not found')
     return FileResponse(file_path)
 
 @router.delete('/documents/{document_id}')
-async def delete_document(document_id: int, db: AsyncSession = Depends(get_async_session)):
-    doc = await db.get(OperationDocument, document_id)
+async def delete_document(
+    document_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    result = await db.execute(
+        select(OperationDocument)
+        .join(ImportOperation, OperationDocument.operation_id == ImportOperation.id)
+        .where(
+            OperationDocument.id == document_id,
+            ImportOperation.company_id == request.state.company["id"],
+        )
+    )
+    doc = result.scalars().first()
     if not doc:
         raise HTTPException(status_code=404, detail='Document not found')
     
@@ -428,8 +498,20 @@ async def list_mentionable_users(db: AsyncSession = Depends(get_async_session)):
 # --- Notes ---
 
 @router.get('/{operation_id}/notes', response_model=List[OperationNoteResponse])
-async def list_notes(operation_id: int, db: AsyncSession = Depends(get_async_session)):
-    stmt = select(OperationNote).where(OperationNote.operation_id == operation_id).order_by(OperationNote.created_at.asc())
+async def list_notes(
+    operation_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    stmt = (
+        select(OperationNote)
+        .join(ImportOperation, OperationNote.operation_id == ImportOperation.id)
+        .where(
+            OperationNote.operation_id == operation_id,
+            ImportOperation.company_id == request.state.company["id"],
+        )
+        .order_by(OperationNote.created_at.asc())
+    )
     result = await db.execute(stmt)
     return result.scalars().all()
 
@@ -440,7 +522,11 @@ async def create_note(
     request: Request,
     db: AsyncSession = Depends(get_async_session)
 ):
-    op = await db.get(ImportOperation, operation_id)
+    op_stmt = select(ImportOperation).where(
+        ImportOperation.id == operation_id,
+        ImportOperation.company_id == request.state.company["id"],
+    )
+    op = (await db.execute(op_stmt)).scalars().first()
     if not op:
         raise HTTPException(status_code=404, detail="Operation not found")
 
@@ -464,6 +550,7 @@ async def create_note(
         for u_id in mentioned_users:
             if str(u_id) != str(user_data.get("id")):  # Don't notify the author
                 notif = Notification(
+                    company_id=request.state.company["id"],
                     title="Nova menção em Operação",
                     message=f"{user_data.get('name')} mencionou você na operação {op.name}",
                     type="info",
@@ -486,27 +573,84 @@ async def delete_note(
     request: Request,
     db: AsyncSession = Depends(get_async_session)
 ):
-    stmt = select(OperationNote).where(
-        OperationNote.id == note_id, 
-        OperationNote.operation_id == operation_id
+    stmt = (
+        select(OperationNote)
+        .join(ImportOperation, OperationNote.operation_id == ImportOperation.id)
+        .where(
+            OperationNote.id == note_id,
+            OperationNote.operation_id == operation_id,
+            ImportOperation.company_id == request.state.company["id"],
+        )
     )
     result = await db.execute(stmt)
     note = result.scalars().first()
     
     if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+        raise HTTPException(status_code=404, detail="Mensagem não encontrada")
 
     user_data = request.state.user if hasattr(request.state, "user") else None
     if not user_data:
-        raise HTTPException(status_code=401, detail="Unauthorized")
+        raise HTTPException(status_code=401, detail="Não autorizado")
 
-    # Optional: Only author can delete
     if str(note.author_id) != str(user_data.get("id")):
-        raise HTTPException(status_code=403, detail="Only the author can delete this note")
+        raise HTTPException(status_code=403, detail="Apenas o autor pode excluir esta mensagem")
 
     await db.delete(note)
     await db.commit()
     return {"ok": True}
+
+@router.put('/{operation_id}/notes/{note_id}', response_model=OperationNoteResponse)
+async def update_note(
+    operation_id: int,
+    note_id: int,
+    note_data: OperationNoteCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session)
+):
+    stmt = (
+        select(OperationNote)
+        .join(ImportOperation, OperationNote.operation_id == ImportOperation.id)
+        .where(
+            OperationNote.id == note_id,
+            OperationNote.operation_id == operation_id,
+            ImportOperation.company_id == request.state.company["id"],
+        )
+    )
+    result = await db.execute(stmt)
+    note = result.scalars().first()
+
+    if not note:
+        raise HTTPException(status_code=404, detail="Mensagem não encontrada")
+
+    user_data = request.state.user if hasattr(request.state, "user") else None
+    if not user_data:
+        raise HTTPException(status_code=401, detail="Não autorizado")
+
+    # Author verification
+    if str(note.author_id) != str(user_data.get("id")):
+        raise HTTPException(status_code=403, detail="Apenas o autor pode editar esta mensagem")
+
+    # 2 minutes limit verification (120s + 15s grace for latency)
+    now = utcnow()
+    created = note.created_at
+    if created.tzinfo is not None:
+        created = created.replace(tzinfo=None)
+    if now.tzinfo is not None:
+        now = now.replace(tzinfo=None)
+
+    elapsed_seconds = (now - created).total_seconds()
+    if elapsed_seconds > 135:
+        raise HTTPException(
+            status_code=400, 
+            detail="O tempo limite de 2 minutos para edição desta mensagem expirou."
+        )
+
+    note.content = note_data.content
+    note.mentions = note_data.mentions
+    db.add(note)
+    await db.commit()
+    await db.refresh(note)
+    return note
 
 @router.get("/forecast/payments")
 async def get_forecast_payments(

@@ -46,7 +46,9 @@ from app.core.config import settings
 def get_sync_url():
     """Convert async DATABASE_URL or neon URL to sync format for Alembic."""
     url = settings.DATABASE_URL
-    if url.startswith("postgresql+asyncpg://"):
+    if url.startswith("sqlite+aiosqlite://"):
+        url = url.replace("sqlite+aiosqlite://", "sqlite://", 1)
+    elif url.startswith("postgresql+asyncpg://"):
         url = url.replace("postgresql+asyncpg://", "postgresql://")
     elif url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql://")

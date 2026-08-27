@@ -41,7 +41,7 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --frozen --all-groups
       - name: Critical lint
-        run: uv run ruff check app scripts
+        run: uv run ruff check app scripts tests
       - name: Import FastAPI application and check routes
         env:
           ENV: test

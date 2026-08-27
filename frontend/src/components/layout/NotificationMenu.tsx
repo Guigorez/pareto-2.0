@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Bell, BellOff, CheckCircle2, PackageX, Target, MessageSquare, Settings2 } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
+import api from '@/services/api'
 
 type Notification = {
   id: string
@@ -14,17 +15,53 @@ type Notification = {
   read: boolean
 }
 
-const fakeNotifications: Notification[] = [
-  { id: '1', title: 'Ruptura de Estoque', description: 'Monitor UltraWide 34" atingiu zero unidades.', time: 'Há 5 min', type: 'alert', read: false },
-  { id: '2', title: 'Meta Atingida', description: 'A meta de faturamento semanal foi alcançada.', time: 'Há 1 hora', type: 'system', read: false },
-  { id: '3', title: 'Nova Tarefa Atribuída', description: 'Você foi marcado em "Revisão de Q3".', time: 'Há 3 horas', type: 'task', read: true },
-  { id: '4', title: 'Time de Vendas', description: 'Ana deixou um comentário na sua análise.', time: 'Há 5 horas', type: 'message', read: true },
-]
+type ApiNotification = {
+  id: number
+  title: string
+  message: string
+  type: string
+  is_read: boolean
+  created_at: string
+}
+
+function normalizeType(type: string): Notification['type'] {
+  if (type === 'error' || type === 'alert') return 'alert'
+  if (type === 'task') return 'task'
+  if (type === 'message') return 'message'
+  return 'system'
+}
+
+function mapNotification(notification: ApiNotification): Notification {
+  return {
+    id: String(notification.id),
+    title: notification.title,
+    description: notification.message,
+    time: new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(notification.created_at)),
+    type: normalizeType(notification.type),
+    read: notification.is_read,
+  }
+}
 
 export function NotificationMenu() {
-  const [notifications, setNotifications] = useState<Notification[]>(fakeNotifications)
+  const [notifications, setNotifications] = useState<Notification[]>([])
   const [isSnoozed, setIsSnoozed] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    api.get<{ notifications: ApiNotification[] }>('/notifications')
+      .then(({ data }) => {
+        if (active) setNotifications(data.notifications.map(mapNotification))
+      })
+      .catch(() => {
+        if (active) setNotifications([])
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const unreadCount = notifications.filter(n => !n.read).length
   // Se estiver mutado (snoozed), o bolinha azul some para não gerar ansiedade no usuário
@@ -32,6 +69,7 @@ export function NotificationMenu() {
 
   const markAllAsRead = () => {
     setNotifications(notifications.map(n => ({ ...n, read: true })))
+    void api.delete('/notifications/read-all')
   }
 
   const clearAll = () => {

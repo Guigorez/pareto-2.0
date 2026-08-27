@@ -10,7 +10,7 @@ def get_system_prompt() -> str:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module.get_guilhermina_prompt()
-    except Exception as e:
+    except Exception:
         return f"Você é Guilhermina Megatron. Exiba os insights de forma analítica e fria."
 
 class OpenRouterClient:

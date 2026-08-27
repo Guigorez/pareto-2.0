@@ -1,27 +1,29 @@
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Float, Integer, String, Text
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text
 
 from app.core.database import Base
+from app.core.time import utcnow
 
 
 class Refund(Base):
     __tablename__ = "refunds"
 
     id = Column(Integer, primary_key=True, index=True)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False, index=True)
     order_id = Column(String, index=True, nullable=True) # Optional reference to original order
     customer_name = Column(String, nullable=False, index=True)
     product_name = Column(String, nullable=True, index=True) # New: Track offending product
     sku = Column(String, nullable=True, index=True)          # New: Track SKU
-    request_date = Column(DateTime, default=datetime.utcnow)
+    request_date = Column(DateTime, default=utcnow)
     amount = Column(Float, nullable=False)
     reason = Column(String, nullable=False) # e.g., "Defeito", "Arrependimento"
     status = Column(String, default="PENDING", index=True) # "PENDING", "APPROVED", "REJECTED"
     details = Column(Text, nullable=True)
     
     # Optional metadata
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
 
     def to_dict(self):
         return {

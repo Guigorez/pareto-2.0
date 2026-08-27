@@ -113,7 +113,6 @@ def generate_commercial_invoice_xlsx(operation: dict, containers: list[dict]) ->
     the layout of the reference file 'CI - Ningbo Chendian.xlsx'.
     One sheet per container. Single row per product (no merged product rows).
     """
-    from openpyxl.utils import get_column_letter
 
     wb = Workbook()
     # Remove default sheet — we'll create one per container
@@ -133,15 +132,8 @@ def generate_commercial_invoice_xlsx(operation: dict, containers: list[dict]) ->
     # =====================================================================
     # Style constants
     # =====================================================================
-    thin_border = Border(
-        left=Side(style="thin"),
-        right=Side(style="thin"),
-        top=Side(style="thin"),
-        bottom=Side(style="thin"),
-    )
     font_normal = Font(name="Calibri", size=11)
     font_bold = Font(name="Calibri", size=11, bold=True)
-    font_header_label = Font(name="Calibri", size=11)
     align_left = Alignment(horizontal="left", vertical="center")
     align_left_top = Alignment(horizontal="left", vertical="top", wrap_text=True)
     align_center = Alignment(horizontal="center", vertical="center")
@@ -276,9 +268,9 @@ def generate_commercial_invoice_xlsx(operation: dict, containers: list[dict]) ->
         # SECTION 2: CONSIGNEE / BUYER (rows 9-15)
         # =================================================================
         ws.merge_cells("B9:I9")
-        cell_consg = _set_cell(ws, 9, 2, "Consignee", font_normal, align_left)
+        _set_cell(ws, 9, 2, "Consignee", font_normal, align_left)
         ws.merge_cells("J9:Q9")
-        cell_buyer = _set_cell(ws, 9, 10, "Buyer", font_normal, align_left)
+        _set_cell(ws, 9, 10, "Buyer", font_normal, align_left)
 
         buyer_data = [
             "NOVOON COMERCIO VAREJISTA DE ELETRODOMÉSTICOS LTDA",
@@ -671,7 +663,6 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
     the layout of the reference file 'PI-Chendian - Novas Air Fryers USD 16,545.60.xlsx'.
     One sheet per container. Single row per product (no merged product rows).
     """
-    from openpyxl.utils import get_column_letter
     import datetime
 
     # Spells out USD amount
@@ -742,7 +733,6 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
     for c in containers:
         all_items_global.extend(c.get("items", []))
         
-    global_qty = sum(i.get("quantity", 0) for i in all_items_global)
     global_amount = sum(
         i.get("total_exw", 0) if i.get("total_exw", 0) > 0 else (i.get("quantity", 0) * i.get("unit_exw", 0)) 
         for i in all_items_global
@@ -760,12 +750,6 @@ def generate_proforma_invoice_xlsx(operation: dict, containers: list[dict]) -> b
     # =====================================================================
     # Style constants
     # =====================================================================
-    thin_border = Border(
-        left=Side(style="thin"),
-        right=Side(style="thin"),
-        top=Side(style="thin"),
-        bottom=Side(style="thin"),
-    )
     font_normal = Font(name="Calibri", size=11)
     font_bold = Font(name="Calibri", size=11, bold=True)
     align_left = Alignment(horizontal="left", vertical="center")

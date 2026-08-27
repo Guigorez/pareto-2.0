@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, Request
@@ -7,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.notifications.models import Notification
 from app.modules.purchase.models import ImportOperation, OperationNote
+from app.modules.sales.models import Sale
 from app.modules.tasks.models import Task
 
 router = APIRouter()
@@ -25,13 +27,14 @@ async def get_home_hub(
         user_id = "test-user-id"
         
     user_role = getattr(request.state, "user", {}).get("role", "user")
-    getattr(request.state, "user", {}).get("teams", [])
+    company_id = request.state.company["id"]
 
     # --- CAMADA: INDIVIDUAL ---
     
     # 1. Tarefas Pendentes (atribuídas ao usuário e não concluídas)
     # Assumindo query básica para owner_id ou 'todo'/'in_progress'
     stmt_tasks = select(func.count(Task.id)).where(
+        Task.company_id == company_id,
         Task.owner_id == user_id,
         Task.status.in_(["todo", "in_progress"])
     )
@@ -39,6 +42,7 @@ async def get_home_hub(
     
     # 2. Próxima tarefa (mais urgente com base no due_date)
     stmt_next_task = select(Task).where(
+        Task.company_id == company_id,
         Task.owner_id == user_id,
         Task.status.in_(["todo", "in_progress"]),
         Task.due_date.is_not(None)
@@ -58,7 +62,10 @@ async def get_home_hub(
     # caso precisem, filtraremos. Hoje o Notification_model não tem user_id explicit.
     # Mas como é in-app, podemos pegar as não lidas globalmente, ou assumir 0 se a model mudar.
     try:
-        stmt_notif = select(func.count(Notification.id)).where(Notification.is_read == False)
+        stmt_notif = select(func.count(Notification.id)).where(
+            Notification.company_id == company_id,
+            Notification.is_read == False,
+        )
         unread_notifications = (await db.execute(stmt_notif)).scalar() or 0
     except Exception:
         unread_notifications = 0
@@ -90,17 +97,28 @@ async def get_home_hub(
         "sales_today": 0,
         "role_context": user_role
     }
+
+    stmt_team_tasks = select(func.count(Task.id)).where(
+        Task.company_id == company_id,
+        Task.status.in_(["todo", "in_progress"]),
+        Task.visibility_scope != "personal",
+    )
+    team_data["team_tasks_pending"] = (await db.execute(stmt_team_tasks)).scalar() or 0
     
     # Imports ativos (que não são 'completed' nem 'cancelled')
     stmt_imports = select(func.count(ImportOperation.id)).where(
+        ImportOperation.company_id == company_id,
         ImportOperation.status.not_in(["concluida", "cancelada", "completed", "cancelled"])
     )
     team_data["active_imports"] = (await db.execute(stmt_imports)).scalar() or 0
 
-    # Vendas de hoje (simplificado)
-    # Apenas para mostrar dinamismo
-    # Em um app real, puxaríamos da controller do Sales.
-    team_data["sales_today"] = 15 # Mock para o exemplo
+    # Vendas de hoje, excluindo pedidos cancelados/estornados.
+    stmt_sales_today = select(func.count(Sale.id)).where(
+        Sale.company_id == company_id,
+        Sale.issue_date == date.today(),
+        Sale.status.not_in(["cancelado", "cancelada", "cancelled", "canceled", "devolvido", "estornado"]),
+    )
+    team_data["sales_today"] = (await db.execute(stmt_sales_today)).scalar() or 0
     
     return {
         "my_day": {

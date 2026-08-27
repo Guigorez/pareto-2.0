@@ -116,8 +116,12 @@ async def update_import_cost(db: AsyncSession, cost_id: int, cost_data: ImportCo
 # PURCHASE ORDER LOGIC
 # =============================================================================
 
-async def create_order(db: AsyncSession, order_data: PurchaseOrderCreate) -> PurchaseOrder:
-    order = PurchaseOrder.model_validate(order_data)
+async def create_order(
+    db: AsyncSession,
+    order_data: PurchaseOrderCreate,
+    company_id: int,
+) -> PurchaseOrder:
+    order = PurchaseOrder(company_id=company_id, **order_data.model_dump())
     db.add(order)
     await db.commit()
     # Re-fetch with items loaded (selectinload) for safe serialization
@@ -192,7 +196,19 @@ def calculate_definitive_total(costs: OperationDefinitiveCost) -> float:
         taxes_total + products_total + costs.frete_gnh_value
     )
 
-async def recalculate_operation(db: AsyncSession, operation_id: int) -> Optional[ImportOperation]:
+async def recalculate_operation(
+    db: AsyncSession,
+    operation_id: int,
+    *,
+    commit: bool = True,
+) -> Optional[ImportOperation]:
+    """Recalculate an operation and optionally leave the transaction open.
+
+    Most callers own the recalculation as a standalone write and keep the
+    default ``commit=True``. Composite operations, such as updating an
+    operation's calculation mode, can pass ``commit=False`` to persist the
+    input change and the derived totals in one transaction.
+    """
     res_op = await db.execute(
         select(ImportOperation).where(ImportOperation.id == operation_id)
         .options(
@@ -217,7 +233,8 @@ async def recalculate_operation(db: AsyncSession, operation_id: int) -> Optional
             c.total_import_cost = 0
             c.final_total_cost = 0
             db.add(c)
-        await db.commit()
+        if commit:
+            await db.commit()
         return op
 
     configs_res = await db.execute(select(AppConfig))
@@ -261,8 +278,8 @@ async def recalculate_operation(db: AsyncSession, operation_id: int) -> Optional
         c.total_handling = sum(i.handling_cost for i in o_items)
         db.add(c)
 
-    await db.commit()
-    await db.refresh(op)
+    if commit:
+        await db.commit()
     return op
 
 
@@ -355,6 +372,7 @@ async def create_purchase_item(db: AsyncSession, item_data: PurchaseItemCreate, 
     if item.voltage_mode == "dual" and variants_data:
         for v_data in variants_data:
             variant = PurchaseItemVariant(
+                company_id=company_id,
                 item_id=item.id,
                 voltage=v_data.voltage,
                 quantity=v_data.quantity,
@@ -417,6 +435,7 @@ async def update_purchase_item(db: AsyncSession, item_id: int, item_data: Purcha
         # Create new variants
         for v_data in variants_data:
             variant = PurchaseItemVariant(
+                company_id=item.company_id,
                 item_id=item.id,
                 voltage=v_data.voltage,
                 quantity=v_data.quantity,
@@ -487,7 +506,7 @@ async def delete_purchase_item(db: AsyncSession, item_id: int, order_id: Optiona
 # =============================================================================
 
 async def get_product_catalog(db: AsyncSession, company_id: int) -> List[PurchaseItem]:
-    from .models import PurchaseItem, PurchaseOrder, ImportOperation
+    from .models import PurchaseItem
     
     # Subquery to get the latest ID for each product_name for the company
     subquery = (
@@ -542,6 +561,7 @@ async def update_catalog_item(db: AsyncSession, item_id: int, item_data: Purchas
             
         for v_data in variants_data:
             variant = PurchaseItemVariant(
+                company_id=company_id,
                 item_id=item.id,
                 voltage=v_data.voltage,
                 quantity=v_data.quantity,

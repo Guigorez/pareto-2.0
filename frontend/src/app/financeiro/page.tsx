@@ -98,10 +98,6 @@ function softenColor(hex: string, percent: number = 10) {
     return `#${rHex}${gHex}${bHex}`;
 }
 
-// Mock Initial Values
-const MOCK_INVENTORY = 1000000;
-const MOCK_CONTAINERS = 500000;
-
 interface BankAccount {
   id: number;
   bankId?: string;
@@ -151,13 +147,11 @@ export default function FinanceDashboardPage() {
     const [showBalances, setShowBalances] = useState(true);
 
     const totalStockValue = useMemo(() => {
-        if (!inventoryItems) return MOCK_INVENTORY;
-        return inventoryItems.reduce((acc, item) => acc + (item.quantity * item.cost_price), 0);
+        return (inventoryItems ?? []).reduce((acc, item) => acc + (item.quantity * item.cost_price), 0);
     }, [inventoryItems]);
 
     const totalContainersValue = useMemo(() => {
-        if (!importOperations) return MOCK_CONTAINERS;
-        return importOperations
+        return (importOperations ?? [])
             .filter((op: ImportOperation) => CONTAINER_ACTIVE_STATUSES.includes(op.status))
             .reduce((acc: number, op: ImportOperation) => {
                 const opTotal = op.containers?.reduce((s, c) => s + (c.final_total_cost || 0), 0) || 0;
@@ -168,8 +162,6 @@ export default function FinanceDashboardPage() {
     // --- Bank Accounts & Metric Overrides State ---
     const [accounts, setAccounts] = useState<BankAccount[]>(INITIAL_BANK_ACCOUNTS);
     const [metricOverrides, setMetricOverrides] = useState<MetricOverrides>({});
-    const [openMenuId, setOpenMenuId] = useState<number | null>(null);
-    
     // Dialog States
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [isEditOpen, setIsEditOpen] = useState(false);
@@ -208,14 +200,14 @@ export default function FinanceDashboardPage() {
         setAccounts(newAccounts);
         try {
             localStorage.setItem("financeiro_bank_accounts", JSON.stringify(newAccounts));
-        } catch (e) {}
+        } catch {}
     };
 
     const updateOverridesAndPersist = (newOverrides: MetricOverrides) => {
         setMetricOverrides(newOverrides);
         try {
             localStorage.setItem("financeiro_metric_overrides", JSON.stringify(newOverrides));
-        } catch (e) {}
+        } catch {}
     };
 
     const handleAddAccount = () => {
@@ -801,7 +793,7 @@ export default function FinanceDashboardPage() {
                                         <SelectItem key={bank.id} value={bank.id} className="cursor-pointer hover:bg-slate-50 focus:bg-slate-50">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px]" style={{ backgroundColor: bank.color, color: '#fff' }}>
-                                                    {bank.logoUrl ? <img src={bank.logoUrl} className="w-full h-full object-contain p-[1px] bg-white rounded-full" /> : bank.logo}
+                                                    {bank.logoUrl ? <img src={bank.logoUrl} alt={bank.name} className="w-full h-full object-contain p-[1px] bg-white rounded-full" /> : bank.logo}
                                                 </div>
                                                 {bank.name}
                                             </div>
@@ -848,7 +840,7 @@ export default function FinanceDashboardPage() {
                                         <SelectItem key={bank.id} value={bank.id} className="cursor-pointer hover:bg-slate-50 focus:bg-slate-50">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px]" style={{ backgroundColor: bank.color, color: '#fff' }}>
-                                                    {bank.logoUrl ? <img src={bank.logoUrl} className="w-full h-full object-contain p-[1px] bg-white rounded-full" /> : bank.logo}
+                                                    {bank.logoUrl ? <img src={bank.logoUrl} alt={bank.name} className="w-full h-full object-contain p-[1px] bg-white rounded-full" /> : bank.logo}
                                                 </div>
                                                 {bank.name}
                                             </div>

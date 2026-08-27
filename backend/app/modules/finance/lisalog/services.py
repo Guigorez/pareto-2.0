@@ -12,6 +12,7 @@ from collections import Counter
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import desc, select
 
+from app.core.time import utcnow
 from app.modules.finance.models import FinancialPosting, LisaLogUpload, LisaLogUploadLine
 
 from .schemas import (
@@ -476,7 +477,7 @@ class LisaLogService:
             postings_created.append(variable_posting.id or 0)
 
         upload.status = "applied"
-        upload.applied_at = upload.applied_at or datetime.utcnow()
+        upload.applied_at = upload.applied_at or utcnow()
         session.add(upload)
         await session.commit()
 

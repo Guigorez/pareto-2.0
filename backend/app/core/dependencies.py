@@ -1,4 +1,4 @@
-from typing import AsyncGenerator, Generator, Any
+from typing import AsyncGenerator, Generator
 
 from fastapi import HTTPException, Request, Depends
 from sqlalchemy.ext.asyncio import AsyncSession

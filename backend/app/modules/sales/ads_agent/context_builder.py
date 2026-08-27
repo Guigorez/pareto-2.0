@@ -36,8 +36,6 @@ def build_daily_ads_context(db: Session, target_date: date, company_id: int) -> 
         goal_month = goal.month
         _, last_day = calendar.monthrange(goal_year, goal_month)
         month_start = date(goal_year, goal_month, 1)
-        month_end = date(goal_year, goal_month, last_day)
-        
         # Use the dashboard to get sold_volume per product
         try:
             dashboard = GoalsService.get_goal_dashboard(db, goal_year, goal_month, company_id)

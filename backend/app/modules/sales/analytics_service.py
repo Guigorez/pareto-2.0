@@ -137,44 +137,73 @@ class AnalyticsService:
 
     @staticmethod
     def _get_inventory_costs(session: Session, company_id: int) -> Dict[str, float]:
-
         """
         Recupera os custos reais dos produtos da tabela de inventário (source of truth).
         """
-        from app.modules.inventory.models import Inventory
-        # Get SKUs, material_ids and costs from the local inventory table
-        items = session.execute(select(Inventory.material_id, Inventory.sku, Inventory.cost_price).where(Inventory.company_id == company_id)).all()
-
-        # Map both ID and SKU to the cost for robust matching
-        costs = {}
-        for i in items:
-            c = float(i.cost_price or 0)
-            if i.material_id:
-                costs[str(i.material_id)] = c
-            if i.sku:
-                costs[str(i.sku).strip()] = c
+        costs, _ = AnalyticsService._get_inventory_indexes(session, company_id)
         return costs
 
     @staticmethod
-    def _get_tax_credits(session: Session, company_id: int) -> Dict[str, float]:
+    def _build_inventory_indexes(
+        items: List[Any],
+    ) -> Tuple[Dict[str, float], Dict[str, str]]:
+        """Build the cost and SKU-to-material indexes from one inventory read."""
+        costs: Dict[str, float] = {}
+        sku_to_material_id: Dict[str, str] = {}
+        for item in items:
+            cost = float(item.cost_price or 0)
+            if item.material_id:
+                costs[str(item.material_id)] = cost
+            if item.sku:
+                sku = str(item.sku).strip()
+                costs[sku] = cost
+                if item.material_id:
+                    sku_to_material_id[sku] = str(item.material_id)
+        return costs, sku_to_material_id
+
+    @staticmethod
+    def _get_inventory_indexes(
+        session: Session, company_id: int
+    ) -> Tuple[Dict[str, float], Dict[str, str]]:
+        """Load inventory once and build both indexes used by sales analytics."""
+        items = AnalyticsService._get_inventory_items(session, company_id)
+        return AnalyticsService._build_inventory_indexes(items)
+
+    @staticmethod
+    def _get_inventory_items(session: Session, company_id: int) -> List[Any]:
+        """Load the minimal inventory projection needed by sales analytics."""
+        from app.modules.inventory.models import Inventory
+
+        return session.execute(
+            select(Inventory.material_id, Inventory.sku, Inventory.cost_price).where(
+                Inventory.company_id == company_id
+            )
+        ).all()
+
+    @staticmethod
+    def _get_tax_credits(
+        session: Session,
+        company_id: int,
+        sku_to_mat_id: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, float]:
         """
         Recupera os créditos tributários dos produtos (source of truth do ProductProfile).
         """
-        from app.modules.inventory.models import ProductProfile, Inventory
+        from app.modules.inventory.models import ProductProfile
         profiles = session.execute(
             select(ProductProfile.product_sku, ProductProfile.tax_credit)
             .where(ProductProfile.company_id == company_id)
         ).all()
         
-        # Resolve SKU to material_id mapping from inventory
-        inv_items = session.execute(
-            select(Inventory.sku, Inventory.material_id)
-            .where(Inventory.company_id == company_id)
-        ).all()
-        sku_to_mat_id = {}
-        for item in inv_items:
-            if item.sku and item.material_id:
-                sku_to_mat_id[item.sku.strip()] = str(item.material_id)
+        # Reuse the inventory index when the caller already loaded it.
+        if sku_to_mat_id is None:
+            from app.modules.inventory.models import Inventory
+
+            inv_items = session.execute(
+                select(Inventory.sku, Inventory.material_id, Inventory.cost_price)
+                .where(Inventory.company_id == company_id)
+            ).all()
+            _, sku_to_mat_id = AnalyticsService._build_inventory_indexes(inv_items)
 
         credits_dict = {}
         for p in profiles:
@@ -387,16 +416,12 @@ class AnalyticsService:
 
         configs = AnalyticsService._get_financial_configs(session, company_id)
 
-        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
-        tax_credits = AnalyticsService._get_tax_credits(session, company_id)
-
-        # Build SKU to Material ID mapping to canonicalize product keys
-        from app.modules.inventory.models import Inventory
-        _inv_items = session.execute(select(Inventory.sku, Inventory.material_id).where(Inventory.company_id == company_id)).all()
-        sku_to_material_id = {}
-        for row in _inv_items:
-            if row.sku and row.material_id:
-                sku_to_material_id[str(row.sku).strip()] = str(row.material_id)
+        inv_costs, sku_to_material_id = AnalyticsService._get_inventory_indexes(
+            session, company_id
+        )
+        tax_credits = AnalyticsService._get_tax_credits(
+            session, company_id, sku_to_mat_id=sku_to_material_id
+        )
 
         # SKU to Image mapping
         from app.modules.inventory.models import ProductProfile
@@ -432,9 +457,18 @@ class AnalyticsService:
         # Fetch real ads spend: {(sku, channel) -> total_spent} for the period
         from app.modules.sales.ads_service import AdsService
         from app.modules.sales.models import AdsProductGroupItem
-        from app.modules.inventory.models import Inventory
-        from sqlalchemy import func as sa_func
-        ads_lookup = AdsService.get_ads_lookup(session, company_id, start_date, end_date)
+        ads_lookup = AdsService.get_ads_lookup(
+            session,
+            company_id,
+            start_date,
+            end_date,
+            sku_to_material_id=sku_to_material_id,
+        )
+        ads_by_key: Dict[str, Dict[str, float]] = defaultdict(
+            lambda: defaultdict(float)
+        )
+        for (ads_key, ads_channel), spent in ads_lookup.items():
+            ads_by_key[str(ads_key)][ads_channel] += spent
 
         # Build group redistribution map: material_id -> (primary_material_id, member_count)
         # This allows splitting ads spend equally among group member SKUs
@@ -463,17 +497,11 @@ class AnalyticsService:
 
         # Map each member SKU -> material_id, and find primary material_id per group
         _inv_skus = list({gi.product_sku.strip() for gi in _all_group_items})
-        _sku_to_mat: Dict[str, str] = {}
-        if _inv_skus:
-            _inv_rows = session.execute(
-                select(sa_func.trim(Inventory.sku), Inventory.material_id).where(
-                    Inventory.company_id == company_id,
-                    sa_func.trim(Inventory.sku).in_(_inv_skus)
-                )
-            ).all()
-            for _is, _mid in _inv_rows:
-                if _mid is not None and _is:
-                    _sku_to_mat[_is] = str(_mid)
+        _sku_to_mat: Dict[str, str] = {
+            _group_sku: sku_to_material_id[_group_sku]
+            for _group_sku in _inv_skus
+            if _group_sku in sku_to_material_id
+        }
 
         # ads_group_map: material_id -> (primary_material_id, member_count)
         _ads_group_map: Dict[str, tuple] = {}
@@ -520,8 +548,6 @@ class AnalyticsService:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
             config_ch = _normalize_channel_for_config(channel_name)
-            
-            comm_rate = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0))) / 100.0
             
             freight_rate = float(configs.get(f"marketplace_{config_ch}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
@@ -674,17 +700,17 @@ class AnalyticsService:
             if _grp_info:
                 # Use primary's material_id to find spend, then divide by active member count in that channel
                 _primary_mat = str(_grp_info[0])
-                for ch_key, ch_spent in ads_lookup.items():
-                    channel_name = ch_key[1]
-                    if str(ch_key[0]) == _primary_mat and channel_name in _product_channels:
-                        active_members = group_channel_active_members[_primary_mat][channel_name]
-                        ads_total += ch_spent / max(active_members, 1)
+                for channel_name in _product_channels:
+                    ch_spent = ads_by_key.get(_primary_mat, {}).get(channel_name, 0.0)
+                    active_members = group_channel_active_members[_primary_mat][channel_name]
+                    ads_total += ch_spent / max(active_members, 1)
             else:
                 # No group: direct lookup by material_id/SKU
                 lookup_key = str(key)
-                for ch_key, ch_spent in ads_lookup.items():
-                    if str(ch_key[0]) == lookup_key and ch_key[1] in _product_channels:
-                        ads_total += ch_spent
+                ads_total = sum(
+                    ads_by_key.get(lookup_key, {}).get(channel_name, 0.0)
+                    for channel_name in _product_channels
+                )
             
             # Real Margin calculation: CMV + deductions + real ads spend
             real_profit = revenue - cost - deductions - ads_total + tax_credit_total
@@ -732,30 +758,41 @@ class AnalyticsService:
 
         configs = AnalyticsService._get_financial_configs(session, company_id)
 
-        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
-        tax_credits = AnalyticsService._get_tax_credits(session, company_id)
-
         # Resolve target product identifiers (sku and material_id) from inventory
         from app.modules.inventory.models import Inventory
-        from sqlalchemy import func as sa_func, or_
+        from sqlalchemy import func as sa_func
+
+        inventory_items = AnalyticsService._get_inventory_items(session, company_id)
+        inv_costs, sku_to_material_id = AnalyticsService._build_inventory_indexes(
+            inventory_items
+        )
+        tax_credits = AnalyticsService._get_tax_credits(
+            session, company_id, sku_to_mat_id=sku_to_material_id
+        )
         
         clean_sku = sku.strip()
         is_all_products = clean_sku.upper() == "ALL"
         
         target_material_id = None
         target_sku = None
+        inv_item = None
         
         if not is_all_products:
-            conditions = [sa_func.trim(Inventory.sku) == clean_sku]
-            if clean_sku.isdigit():
-                conditions.append(Inventory.material_id == int(clean_sku))
-                
-            inv_item = session.execute(
-                select(Inventory).where(
-                    Inventory.company_id == company_id,
-                    or_(*conditions)
-                )
-            ).scalars().first()
+            inv_item = next(
+                (
+                    item
+                    for item in inventory_items
+                    if (
+                        item.sku is not None
+                        and str(item.sku).strip() == clean_sku
+                    )
+                    or (
+                        clean_sku.isdigit()
+                        and item.material_id == int(clean_sku)
+                    )
+                ),
+                None,
+            )
 
             target_material_id = str(inv_item.material_id) if inv_item else None
             target_sku = inv_item.sku.strip() if inv_item and inv_item.sku else None
@@ -795,8 +832,6 @@ class AnalyticsService:
             channel_name = raw_ch if raw_ch else "OUTROS"
             config_ch = _normalize_channel_for_config(channel_name)
 
-            comm_rate = float(configs.get(f"marketplace_{config_ch}_commission", configs.get("commission_percent", 0.0))) / 100.0
-                
             freight_rate = float(configs.get(f"marketplace_{config_ch}_freight", configs.get("freight_percent", 0.0))) / 100.0
                 
             taxes_rate = float(configs.get("tax_percent", 0.0)) / 100.0
@@ -895,10 +930,15 @@ class AnalyticsService:
                 stats["city_sales"][city_label] += total
 
         from app.modules.sales.ads_service import AdsService
-        from app.modules.inventory.models import Inventory
         from app.modules.sales.models import AdsProductGroupItem
-        from sqlalchemy import func as sa_func
-        ads_lookup = AdsService.get_ads_lookup(session, company_id, start_date, end_date)
+
+        ads_lookup = AdsService.get_ads_lookup(
+            session,
+            company_id,
+            start_date,
+            end_date,
+            sku_to_material_id=sku_to_material_id,
+        )
 
         # Resolve ads key: check if this SKU belongs to an AdsProductGroup
         # If so, use the primary_sku of the group and divide spend by member count
@@ -906,18 +946,10 @@ class AnalyticsService:
         _ads_divisor = 1
         _lookup_sku = clean_sku
 
-        # Resolve literal SKU from Inventory if input is a material_id
-        from app.modules.inventory.models import Inventory
-        _conds = [sa_func.trim(Inventory.sku) == clean_sku]
-        if clean_sku.isdigit():
-            _conds.append(Inventory.material_id == int(clean_sku))
-            
-        _inv_item = session.execute(
-            select(Inventory).where(
-                Inventory.company_id == company_id,
-                or_(*_conds)
-            )
-        ).scalars().first()
+        # Reuse the inventory row loaded while resolving the requested product.
+        # This avoids two identical inventory queries for the common no-group
+        # path. A different lookup is still made when a group primary SKU wins.
+        _inv_item = inv_item
         _sku_for_group_lookup = _inv_item.sku.strip() if _inv_item else clean_sku
 
         _group_item = session.execute(
@@ -946,12 +978,15 @@ class AnalyticsService:
             if _primary_item:
                 _lookup_sku = _primary_item.strip()
 
-        _mat_id_row = session.execute(
-            select(Inventory.material_id).where(
-                Inventory.company_id == company_id,
-                sa_func.trim(Inventory.sku) == _lookup_sku
-            )
-        ).scalar_one_or_none()
+        if _inv_item and _lookup_sku == clean_sku:
+            _mat_id_row = _inv_item.material_id
+        else:
+            _mat_id_row = session.execute(
+                select(Inventory.material_id).where(
+                    Inventory.company_id == company_id,
+                    sa_func.trim(Inventory.sku) == _lookup_sku,
+                )
+            ).scalar_one_or_none()
         _ads_key = str(_mat_id_row) if _mat_id_row is not None else _lookup_sku
 
         results = []
@@ -1054,7 +1089,9 @@ class AnalyticsService:
         previous_end = start_date - timedelta(days=1)
         previous_start = previous_end - timedelta(days=window_days - 1)
 
-        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
+        inv_costs, sku_to_material_id = AnalyticsService._get_inventory_indexes(
+            session, company_id
+        )
 
         # Hidden products filter
         from app.modules.inventory.hidden_filter import get_hidden_material_ids
@@ -1071,7 +1108,13 @@ class AnalyticsService:
 
         # Fetch real ads spend for the period to avoid O(N^2) or multiple DB calls in the loop
         from app.modules.sales.ads_service import AdsService
-        ads_lookup = AdsService.get_ads_lookup(session, company_id, start_date, end_date)
+        ads_lookup = AdsService.get_ads_lookup(
+            session,
+            company_id,
+            start_date,
+            end_date,
+            sku_to_material_id=sku_to_material_id,
+        )
         # Pre-aggregate ads by SKU/Name (matching 'name' used in trends)
         ads_by_name = defaultdict(float)
         for (sku, channel), spent in ads_lookup.items():
@@ -1079,81 +1122,85 @@ class AnalyticsService:
             # AdsService usually keys by (sku, channel)
             ads_by_name[sku] += spent
 
-        def aggregate(range_start: date, range_end: date) -> Tuple[dict, float, int]:
-            stats: Dict[str, Dict[str, Any]] = defaultdict(
-                lambda: {"revenue": 0.0, "cost": 0.0, "items": 0, "orders": set()}
-            )
-            total_revenue = 0.0
-            total_items = 0
-            for sale in sales:
-                if not (range_start <= sale.issue_date <= range_end):
+        current_stats: Dict[str, Dict[str, Any]] = defaultdict(
+            lambda: {"revenue": 0.0, "cost": 0.0, "items": 0, "orders": set()}
+        )
+        previous_stats: Dict[str, Dict[str, Any]] = defaultdict(
+            lambda: {"revenue": 0.0, "cost": 0.0, "items": 0, "orders": set()}
+        )
+        current_total_revenue = 0.0
+        previous_total_revenue = 0.0
+
+        # Build the aggregates and daily series in one pass over the sales.
+        date_series = [
+            start_date + timedelta(days=offset)
+            for offset in range((end_date - start_date).days + 1)
+        ]
+        daily_stats = defaultdict(
+            lambda: defaultdict(lambda: {"revenue": 0.0, "items": 0})
+        )
+        for sale in sales:
+            is_current = start_date <= sale.issue_date <= end_date
+            is_previous = previous_start <= sale.issue_date <= previous_end
+            if not is_current and not is_previous:
+                continue
+
+            sale_item_rows = sale_items_map.get(sale.id or 0, [])
+            use_raw = not sale_item_rows
+            rows_to_iter = (
+                AnalyticsService._parse_sale_items(sale)
+                if use_raw
+                else sale_item_rows
+            )  # type: ignore[assignment]
+            for item in rows_to_iter:
+                if use_raw:
+                    name = item.get("name") or "Produto Desconhecido"  # type: ignore[union-attr]
+                    total = float(item.get("total") or 0) or (
+                        float(item.get("price") or 0)
+                        * float(item.get("quantity") or 0)
+                    )  # type: ignore[union-attr]
+                    daily_total = float(item.get("total") or 0)  # type: ignore[union-attr]
+                    qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
+                    code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
+                    item_cost_fb = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
+                else:
+                    name = item.name or "Produto Desconhecido"  # type: ignore[union-attr]
+                    total = float(item.price or 0) * float(item.quantity or 0)  # type: ignore[union-attr]
+                    daily_total = total
+                    qty = float(item.quantity or 0)  # type: ignore[union-attr]
+                    code = str(item.code or "").strip()  # type: ignore[union-attr]
+                    item_cost_fb = float(item.cost or 0)  # type: ignore[union-attr]
+
+                if is_current:
+                    day_entry = daily_stats[name][sale.issue_date]
+                    day_entry["revenue"] += daily_total
+                    day_entry["items"] += int(qty)
+
+                # Keep hidden products out of ranking/margin aggregates.
+                if code and code in _hidden_ids_trends:
                     continue
-                sale_item_rows = sale_items_map.get(sale.id or 0, [])
-                use_raw = not sale_item_rows
-                rows_to_iter = AnalyticsService._parse_sale_items(sale) if use_raw else sale_item_rows  # type: ignore[assignment]
-                for item in rows_to_iter:
-                    if use_raw:
-                        name = item.get("name") or "Produto Desconhecido"  # type: ignore[union-attr]
-                        total = float(item.get("total") or 0) or (float(item.get("price") or 0) * float(item.get("quantity") or 0))  # type: ignore[union-attr]
-                        qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
-                        code = str(item.get("code") or "").strip()  # type: ignore[union-attr]
-                        item_cost_fb = float(item.get("cost_price") or item.get("cost") or 0)  # type: ignore[union-attr]
-                    else:
-                        name = item.name or "Produto Desconhecido"  # type: ignore[union-attr]
-                        total = float(item.price or 0) * float(item.quantity or 0)  # type: ignore[union-attr]
-                        qty = float(item.quantity or 0)  # type: ignore[union-attr]
-                        code = str(item.code or "").strip()  # type: ignore[union-attr]
-                        item_cost_fb = float(item.cost or 0)  # type: ignore[union-attr]
+                cost_price = inv_costs.get(code)
+                if cost_price is None:
+                    cost_price = item_cost_fb
+                total_cost = cost_price * qty
 
-                    # Skip hidden products
-                    if code and code in _hidden_ids_trends:
-                        continue
-                    cost_price = inv_costs.get(code)
-                    if cost_price is None:
-                        cost_price = item_cost_fb
-                    total_cost = cost_price * qty
+                stats = current_stats if is_current else previous_stats
+                stats_entry = stats[name]
+                stats_entry["revenue"] = float(stats_entry["revenue"]) + total
+                stats_entry["cost"] = float(stats_entry["cost"]) + total_cost
+                stats_entry["items"] = int(stats_entry["items"]) + int(qty)
+                stats_entry["orders"].add(sale.id)
+                if is_current:
+                    current_total_revenue += total
+                else:
+                    previous_total_revenue += total
 
-                    stats_entry = stats[name]
-                    stats_entry["revenue"] = float(stats_entry["revenue"]) + total
-                    stats_entry["cost"] = float(stats_entry["cost"]) + total_cost
-                    stats_entry["items"] = int(stats_entry["items"]) + int(qty)
-                    stats_entry["orders"].add(sale.id)
-                    total_revenue += total
-                    total_items += int(qty)
-            return stats, total_revenue, total_items
-
-        current_stats, current_total_revenue, _ = aggregate(start_date, end_date)
-        previous_stats, previous_total_revenue, _ = aggregate(previous_start, previous_end)
-        
         configs = AnalyticsService._get_financial_configs(session, company_id)
-
 
         ranked = sorted(
             current_stats.items(), key=lambda item: item[1]["revenue"], reverse=True
         )
         top_products = [name for name, _ in ranked[:top_n]]
-
-        # Build daily series for current window
-        date_series = [start_date + timedelta(days=offset) for offset in range((end_date - start_date).days + 1)]
-        daily_stats = defaultdict(lambda: defaultdict(lambda: {"revenue": 0.0, "items": 0}))
-        for sale in sales:
-            if not (start_date <= sale.issue_date <= end_date):
-                continue
-            sale_item_rows = sale_items_map.get(sale.id or 0, [])
-            use_raw_daily = not sale_item_rows
-            rows_daily = AnalyticsService._parse_sale_items(sale) if use_raw_daily else sale_item_rows  # type: ignore[assignment]
-            for item in rows_daily:
-                if use_raw_daily:
-                    name = item.get("name") or "Produto Desconhecido"  # type: ignore[union-attr]
-                    total = float(item.get("total") or 0)  # type: ignore[union-attr]
-                    qty = float(item.get("quantity") or 0)  # type: ignore[union-attr]
-                else:
-                    name = item.name or "Produto Desconhecido"  # type: ignore[union-attr]
-                    total = float(item.price or 0) * float(item.quantity or 0)  # type: ignore[union-attr]
-                    qty = float(item.quantity or 0)  # type: ignore[union-attr]
-                day_entry = daily_stats[name][sale.issue_date]
-                day_entry["revenue"] += total
-                day_entry["items"] += int(qty)
 
         results = []
         for name in top_products:

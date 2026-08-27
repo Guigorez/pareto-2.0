@@ -10,10 +10,7 @@ Authentication: Header `X-Cron-Secret: <CRON_SECRET env var>`
 
 import os
 from fastapi import APIRouter, Header, HTTPException, BackgroundTasks
-from typing import Optional, List, Dict, Any
-from app.core.database import read_erp_polars, get_async_session
-from sqlalchemy import text
-from app.core.context import company_context
+from typing import Optional
 
 router = APIRouter()
 
@@ -179,49 +176,6 @@ async def trigger_ads_safety_rebuild(
     }
 
 
-@router.get("/diag/erp-query")
-async def diag_erp_query(
-    query: str,
-    company_id: int = 2
-):
-    # TEMPORARY DIAGNOSTIC
-    async for db in get_async_session():
-        res = await db.execute(text("SELECT * FROM companies WHERE id = :cid"), {"cid": company_id})
-        row = res.fetchone()
-        if row:
-            company = dict(row._mapping)
-        break
-    
-    token = company_context.set(company)
-    try:
-        df = read_erp_polars(query)
-        return df.to_dicts()
-    finally:
-        company_context.reset(token)
-
-
-@router.get("/diag/erp-header")
-async def diag_erp_header(
-    pedido_id: int,
-    company_id: int = 2
-):
-    # TEMPORARY DIAGNOSTIC
-    async for db in get_async_session():
-        res = await db.execute(text("SELECT * FROM companies WHERE id = :cid"), {"cid": company_id})
-        row = res.fetchone()
-        if row:
-            company = dict(row._mapping)
-        break
-    
-    token = company_context.set(company)
-    try:
-        query = f"SELECT * FROM dbo.PEDIDO_MATERIAIS_CLIENTE WHERE PEDIDO = {pedido_id}"
-        df = read_erp_polars(query)
-        return df.to_dicts()
-    finally:
-        company_context.reset(token)
-
-
 @router.post("/guilhermina/daily-report")
 async def trigger_guilhermina_daily_report(
     background_tasks: BackgroundTasks,
@@ -276,6 +230,5 @@ async def trigger_guilhermina_daily_8am(
         "status": "accepted",
         "message": "Guilhermina 8 AM daily analysis started across all companies."
     }
-
 
 

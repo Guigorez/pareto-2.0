@@ -501,6 +501,11 @@ export async function deleteOperationNote(operationId: number, noteId: number, h
     await api.delete(`/purchase/operations/${operationId}/notes/${noteId}`, { headers });
 }
 
+export async function updateOperationNote(operationId: number, noteId: number, content: string, mentions: string = "[]", headers?: Record<string, string>): Promise<OperationNote> {
+    const response = await api.put(`/purchase/operations/${operationId}/notes/${noteId}`, { content, mentions }, { headers });
+    return response.data;
+}
+
 export async function getMentionableUsers(headers?: Record<string, string>): Promise<{ id: string, name: string, email: string }[]> {
     const response = await api.get(`/purchase/operations/users/mentionable`, { headers });
     return response.data;

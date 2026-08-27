@@ -4,6 +4,7 @@ from typing import List, Optional
 from sqlmodel import Session, select
 from sqlalchemy import func
 
+from app.core.time import utcnow
 from app.modules.sales.models import (
     AdsProductGroup,
     AdsProductGroupItem,
@@ -34,7 +35,7 @@ class AdsGroupService:
             if ignore_item_id is not None and current_item.id == ignore_item_id:
                 continue
             current_item.is_primary = False
-            current_item.updated_at = datetime.utcnow()
+            current_item.updated_at = utcnow()
             session.add(current_item)
 
     @staticmethod
@@ -100,7 +101,7 @@ class AdsGroupService:
         if "shopee_product_id" in payload.model_fields_set:
             val = payload.shopee_product_id
             group.shopee_product_id = val.strip() if val else None
-        group.updated_at = datetime.utcnow()
+        group.updated_at = utcnow()
 
         session.add(group)
         session.commit()
@@ -170,7 +171,7 @@ class AdsGroupService:
             if payload.is_primary:
                 AdsGroupService._clear_primary_flag(session, company_id, item.group_id, ignore_item_id=item.id)
             item.is_primary = payload.is_primary
-        item.updated_at = datetime.utcnow()
+        item.updated_at = utcnow()
 
         session.add(item)
         session.commit()

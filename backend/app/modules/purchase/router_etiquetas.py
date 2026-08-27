@@ -1,13 +1,11 @@
-import io
-import os
 import datetime
 from fastapi import APIRouter, UploadFile, File, HTTPException, Request, Depends
-from fastapi.responses import StreamingResponse
 import pandas as pd
 import pymssql
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.time import utcnow
 from app.modules.finance.marketplace.services import MarketplaceService
 from app.modules.purchase.models import GeneratedLabel
 
@@ -143,8 +141,8 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     duplicate_ids = [oid for oid, count in order_counts.items() if count > 1]
     
     # === SISTEMA DE RECICLAGEM ===
-    today = datetime.datetime.utcnow().date()
-    twenty_days_ago = datetime.datetime.utcnow() - datetime.timedelta(days=20)
+    today = utcnow().date()
+    twenty_days_ago = utcnow() - datetime.timedelta(days=20)
     
     await db.execute(delete(GeneratedLabel).where(GeneratedLabel.generated_date < twenty_days_ago, GeneratedLabel.company_id == company_id))
     
@@ -165,9 +163,9 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
                 gen_date = lbl.generated_date.date() if isinstance(lbl.generated_date, datetime.datetime) else lbl.generated_date
                 if gen_date < today:
                     recycled_ids.append(o_id)
-                    lbl.generated_date = datetime.datetime.utcnow()
+                    lbl.generated_date = utcnow()
             else:
-                new_labels_to_insert.append(GeneratedLabel(company_id=company_id, order_id=o_id, generated_date=datetime.datetime.utcnow()))
+                new_labels_to_insert.append(GeneratedLabel(company_id=company_id, order_id=o_id, generated_date=utcnow()))
                 
         if new_labels_to_insert:
             db.add_all(new_labels_to_insert)

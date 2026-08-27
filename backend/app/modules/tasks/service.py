@@ -11,6 +11,7 @@ from typing import Any, List, Optional, cast
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.core.time import utcnow
 from app.modules.tasks.models import BoardColumn, CalendarEvent, Task
 from app.modules.tasks.schemas import (
     BoardColumnCreate,
@@ -52,6 +53,7 @@ def deserialize_json_field(data: Optional[str], default=None):
 
 async def get_tasks(
     db: AsyncSession,
+    company_id: int,
     status: Optional[str] = None,
     due_date: Optional[str] = None,
     scope: Optional[str] = None,
@@ -61,7 +63,7 @@ async def get_tasks(
     actor_teams: Optional[List[str]] = None,
 ) -> List[Task]:
     """Get all tasks, optionally filtered by status or due_date."""
-    query = select(Task).order_by(cast(Any, Task.created_at).desc())
+    query = select(Task).where(cast(Any, Task.company_id) == company_id).order_by(cast(Any, Task.created_at).desc())
     
     if status:
         query = query.where(cast(Any, Task.status) == status)
@@ -111,14 +113,18 @@ async def get_tasks(
     return list(result.scalars().all())
 
 
-async def get_task_by_id(db: AsyncSession, task_id: int) -> Optional[Task]:
+async def get_task_by_id(db: AsyncSession, task_id: int, company_id: int) -> Optional[Task]:
     """Get a single task by ID."""
-    result = await db.execute(select(Task).where(cast(Any, Task.id) == task_id))
+    result = await db.execute(select(Task).where(
+        cast(Any, Task.id) == task_id,
+        cast(Any, Task.company_id) == company_id,
+    ))
     return result.scalar_one_or_none()
 
 
 async def create_task(
     db: AsyncSession,
+    company_id: int,
     task_data: TaskCreate,
     actor_id: Optional[str] = None,
     actor_role: Optional[str] = None,
@@ -138,6 +144,7 @@ async def create_task(
             raise PermissionError("Cannot create task outside your teams")
     # Serialize JSON fields to strings
     task = Task(
+        company_id=company_id,
         title=task_data.title,
         description=task_data.description,
         status=task_data.status,
@@ -161,6 +168,7 @@ async def create_task(
 async def update_task(
     db: AsyncSession,
     task_id: int,
+    company_id: int,
     task_data: TaskUpdate,
     actor_id: Optional[str] = None,
     actor_team_id: Optional[str] = None,
@@ -168,14 +176,14 @@ async def update_task(
     actor_teams: Optional[List[str]] = None,
 ) -> Optional[Task]:
     """Update an existing task."""
-    task = await get_task_by_id(db, task_id)
+    task = await get_task_by_id(db, task_id, company_id)
     if not task:
         return None
 
     if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams):
         raise PermissionError("Not allowed to edit this task")
 
-    now = datetime.utcnow()
+    now = utcnow()
     if _is_lock_active(task, now) and (actor_id is None or task.edit_lock_user_id != actor_id):
         raise RuntimeError("Task is locked by another user")
     
@@ -195,7 +203,7 @@ async def update_task(
     
     # Handle completed_at: set when done, clear when restored
     if new_status == 'done' and old_status != 'done':
-        task.completed_at = datetime.utcnow()
+        task.completed_at = utcnow()
     elif new_status != 'done' and old_status == 'done':
         task.completed_at = None
     
@@ -225,19 +233,20 @@ async def update_task(
 async def delete_task(
     db: AsyncSession,
     task_id: int,
+    company_id: int,
     actor_id: Optional[str] = None,
     actor_team_id: Optional[str] = None,
     actor_role: Optional[str] = None,
     actor_teams: Optional[List[str]] = None,
 ) -> bool:
     """Delete a task by ID."""
-    task = await get_task_by_id(db, task_id)
+    task = await get_task_by_id(db, task_id, company_id)
     if not task:
         return False
     if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams):
         raise PermissionError("Not allowed to delete this task")
 
-    now = datetime.utcnow()
+    now = utcnow()
     if _is_lock_active(task, now) and (actor_id is None or task.edit_lock_user_id != actor_id):
         raise RuntimeError("Task is locked by another user")
 
@@ -343,11 +352,14 @@ def _is_lock_active(task: Task, now: datetime, lock_minutes: int = 15) -> bool:
 
 async def get_events(
     db: AsyncSession,
+    company_id: int,
     start: Optional[str] = None,
     end: Optional[str] = None
 ) -> List[CalendarEvent]:
     """Get all calendar events, optionally filtered by date range."""
-    query = select(CalendarEvent).order_by(cast(Any, CalendarEvent.start_date))
+    query = select(CalendarEvent).where(
+        cast(Any, CalendarEvent.company_id) == company_id
+    ).order_by(cast(Any, CalendarEvent.start_date))
     
     if start:
         query = query.where(cast(Any, CalendarEvent.start_date) >= start)
@@ -358,20 +370,23 @@ async def get_events(
     return list(result.scalars().all())
 
 
-async def get_event_by_id(db: AsyncSession, event_id: int) -> Optional[CalendarEvent]:
+async def get_event_by_id(db: AsyncSession, event_id: int, company_id: int) -> Optional[CalendarEvent]:
     """Get a single calendar event by ID."""
-    result = await db.execute(select(CalendarEvent).where(cast(Any, CalendarEvent.id) == event_id))
+    result = await db.execute(select(CalendarEvent).where(
+        cast(Any, CalendarEvent.id) == event_id,
+        cast(Any, CalendarEvent.company_id) == company_id,
+    ))
     return result.scalar_one_or_none()
 
 
-async def create_event(db: AsyncSession, event_data: CalendarEventCreate) -> CalendarEvent:
+async def create_event(db: AsyncSession, company_id: int, event_data: CalendarEventCreate) -> CalendarEvent:
     """Create a new calendar event."""
     payload = event_data.model_dump()
     start_date = payload.get("start_date")
     end_date = payload.get("end_date")
     if start_date and end_date and end_date <= start_date:
         payload["end_date"] = start_date + timedelta(hours=1)
-    event = CalendarEvent(**payload)
+    event = CalendarEvent(company_id=company_id, **payload)
     db.add(event)
     await db.flush()
     await db.refresh(event)
@@ -381,10 +396,11 @@ async def create_event(db: AsyncSession, event_data: CalendarEventCreate) -> Cal
 async def update_event(
     db: AsyncSession,
     event_id: int,
+    company_id: int,
     event_data: CalendarEventUpdate
 ) -> Optional[CalendarEvent]:
     """Update an existing calendar event."""
-    event = await get_event_by_id(db, event_id)
+    event = await get_event_by_id(db, event_id, company_id)
     if not event:
         return None
     
@@ -396,15 +412,15 @@ async def update_event(
     for field, value in update_data.items():
         setattr(event, field, value)
     
-    event.updated_at = datetime.utcnow()
+    event.updated_at = utcnow()
     await db.flush()
     await db.refresh(event)
     return event
 
 
-async def delete_event(db: AsyncSession, event_id: int) -> bool:
+async def delete_event(db: AsyncSession, event_id: int, company_id: int) -> bool:
     """Delete a calendar event by ID."""
-    event = await get_event_by_id(db, event_id)
+    event = await get_event_by_id(db, event_id, company_id)
     if not event:
         return False
     
@@ -417,15 +433,17 @@ async def delete_event(db: AsyncSession, event_id: int) -> bool:
 # BOARD COLUMN CRUD
 # =============================================================================
 
-async def get_columns(db: AsyncSession) -> List[BoardColumn]:
+async def get_columns(db: AsyncSession, company_id: int) -> List[BoardColumn]:
     """Get all columns ordered by order field."""
-    result = await db.execute(select(BoardColumn).order_by(cast(Any, BoardColumn.order)))
+    result = await db.execute(select(BoardColumn).where(
+        cast(Any, BoardColumn.company_id) == company_id
+    ).order_by(cast(Any, BoardColumn.order)))
     return list(result.scalars().all())
 
 
-async def create_column(db: AsyncSession, column_data: BoardColumnCreate) -> BoardColumn:
+async def create_column(db: AsyncSession, company_id: int, column_data: BoardColumnCreate) -> BoardColumn:
     """Create a new column."""
-    column = BoardColumn(**column_data.model_dump())
+    column = BoardColumn(company_id=company_id, **column_data.model_dump())
     db.add(column)
     await db.flush()
     await db.refresh(column)
@@ -435,10 +453,14 @@ async def create_column(db: AsyncSession, column_data: BoardColumnCreate) -> Boa
 async def update_column(
     db: AsyncSession,
     column_id: str,
+    company_id: int,
     column_data: BoardColumnUpdate
 ) -> Optional[BoardColumn]:
     """Update an existing column."""
-    result = await db.execute(select(BoardColumn).where(cast(Any, BoardColumn.id) == column_id))
+    result = await db.execute(select(BoardColumn).where(
+        cast(Any, BoardColumn.id) == column_id,
+        cast(Any, BoardColumn.company_id) == company_id,
+    ))
     column = result.scalar_one_or_none()
     
     if not column:
@@ -448,15 +470,18 @@ async def update_column(
     for field, value in update_data.items():
         setattr(column, field, value)
     
-    column.updated_at = datetime.utcnow()
+    column.updated_at = utcnow()
     await db.flush()
     await db.refresh(column)
     return column
 
 
-async def delete_column(db: AsyncSession, column_id: str) -> bool:
+async def delete_column(db: AsyncSession, column_id: str, company_id: int) -> bool:
     """Delete a column."""
-    result = await db.execute(select(BoardColumn).where(cast(Any, BoardColumn.id) == column_id))
+    result = await db.execute(select(BoardColumn).where(
+        cast(Any, BoardColumn.id) == column_id,
+        cast(Any, BoardColumn.company_id) == company_id,
+    ))
     column = result.scalar_one_or_none()
     
     if not column:
@@ -471,7 +496,7 @@ async def delete_column(db: AsyncSession, column_id: str) -> bool:
 # CLEANUP: DELETE OLD COMPLETED TASKS (7+ DAYS)
 # =============================================================================
 
-async def cleanup_old_completed_tasks(db: AsyncSession, days: int = 7) -> int:
+async def cleanup_old_completed_tasks(db: AsyncSession, company_id: int, days: int = 7) -> int:
     """Delete tasks that have been completed for more than N days.
     
     Args:
@@ -481,11 +506,12 @@ async def cleanup_old_completed_tasks(db: AsyncSession, days: int = 7) -> int:
     Returns:
         Number of deleted tasks
     """
-    cutoff_date = datetime.utcnow() - timedelta(days=days)
+    cutoff_date = utcnow() - timedelta(days=days)
     
     # Find tasks completed more than N days ago
     result = await db.execute(
         select(Task).where(
+            cast(Any, Task.company_id) == company_id,
             cast(Any, Task.status) == "done",
             cast(Any, Task.completed_at).is_not(None),
             cast(Any, Task.completed_at) < cutoff_date,

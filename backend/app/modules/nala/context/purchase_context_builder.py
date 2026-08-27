@@ -5,16 +5,17 @@ Pre-calculates and aggregates all procurement data (Operations, Containers, CBM 
 Follows the zero-math rule for LLMs.
 """
 
-from datetime import datetime, date
-from typing import Any, Dict, List, Optional
+from datetime import datetime
+from typing import Any, Dict
 from sqlmodel import Session, select
+
+from app.core.time import utcnow
 
 from app.modules.purchase.models import (
     ImportOperation,
     PurchaseOrder,
     PurchaseItem,
     NcmTax,
-    ImportCost,
 )
 
 
@@ -92,7 +93,7 @@ class PurchaseContextBuilder:
         cbm_occupancy_pct = (total_cbm / container_cap_cbm * 100) if container_cap_cbm > 0 else 0.0
 
         # Timeline assessment
-        now = datetime.utcnow()
+        now = utcnow()
         timeline_phases = [
             {"phase": "Planejamento", "date": op.date_planning, "done": bool(op.date_planning and op.date_planning <= now)},
             {"phase": "Negociação", "date": op.date_negociacao, "done": bool(op.date_negociacao and op.date_negociacao <= now)},

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.config import settings
+from app.core.time import utcnow
 from .models import MercadoLivreAuth
 
 ML_API_BASE = "https://api.mercadolibre.com"
@@ -49,14 +50,14 @@ class MercadoLivreService:
         result = await self.session.execute(statement)
         auth = result.scalar_one_or_none()
 
-        expires_at = datetime.utcnow() + timedelta(seconds=data["expires_in"])
+        expires_at = utcnow() + timedelta(seconds=data["expires_in"])
 
         if auth:
             auth.access_token = data["access_token"]
             auth.refresh_token = data["refresh_token"]
             auth.ml_user_id = str(data["user_id"])
             auth.expires_at = expires_at
-            auth.updated_at = datetime.utcnow()
+            auth.updated_at = utcnow()
         else:
             auth = MercadoLivreAuth(
                 company_id=company_id,
@@ -89,8 +90,8 @@ class MercadoLivreService:
 
         auth.access_token = data["access_token"]
         auth.refresh_token = data["refresh_token"]
-        auth.expires_at = datetime.utcnow() + timedelta(seconds=data["expires_in"])
-        auth.updated_at = datetime.utcnow()
+        auth.expires_at = utcnow() + timedelta(seconds=data["expires_in"])
+        auth.updated_at = utcnow()
         
         await self.session.commit()
         return auth.access_token
@@ -105,7 +106,7 @@ class MercadoLivreService:
             return None
 
         # Check if token is expired (adding 5 min buffer)
-        if datetime.utcnow() + timedelta(minutes=5) >= auth.expires_at:
+        if utcnow() + timedelta(minutes=5) >= auth.expires_at:
             return await self.refresh_token(auth)
         
         return auth.access_token

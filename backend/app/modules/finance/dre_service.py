@@ -11,7 +11,6 @@ Aggregates data from multiple sources to build the income statement:
 from __future__ import annotations
 
 import calendar
-import json
 from datetime import date
 from typing import Dict, List, Optional, Tuple
 
@@ -330,6 +329,7 @@ class DREService:
 
         if await DREService._table_exists(session, "refunds"):
             ref_stmt = select(func.coalesce(func.sum(Refund.amount), 0.0)).where(
+                Refund.company_id == company_id,
                 Refund.status == "APPROVED",
                 Refund.request_date >= first_day,
                 Refund.request_date <= last_day,

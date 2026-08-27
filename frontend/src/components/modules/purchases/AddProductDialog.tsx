@@ -1,11 +1,10 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
     Dialog,
     DialogContent,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
     DialogTrigger,
@@ -28,34 +27,43 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Separator } from "@/components/ui/separator";
-import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { OperationInput } from "./OperationDetail";
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
-import { Package, ArrowRight, Plus, Search, Check, Zap } from "lucide-react";
+import { Package, ArrowRight, Plus, Search, Check, Zap, Box, Layers, DollarSign, Image as ImageIcon, Loader2, Sparkles, Building2, Tag } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { cn } from "@/lib/utils";
+import Image from "next/image";
 
 const VOLTAGE_OPTIONS = ['127V', '220V', 'BIVOLT'];
 
-const LabeledInput = ({ label, className, ...props }: any) => (
-    <div className="space-y-1.5 w-full">
-        {label && <Label className="text-sm font-medium">{label}</Label>}
-        <Input className={className} {...props} />
+const LabeledInput = ({ label, className, unit, ...props }: any) => (
+    <div className="space-y-1 w-full">
+        {label && (
+            <div className="flex items-center justify-between">
+                <Label className="text-[11px] font-medium text-muted-foreground">{label}</Label>
+                {unit && <span className="text-[10px] font-mono text-muted-foreground/60">{unit}</span>}
+            </div>
+        )}
+        <Input 
+            className={cn(
+                "h-8 text-xs bg-background border-border rounded-md shadow-2xs font-medium focus-visible:ring-1 focus-visible:ring-primary", 
+                className
+            )} 
+            {...props} 
+        />
     </div>
 );
 
 const LabeledSelect = ({ label, options, value, onChange, placeholder }: any) => (
-    <div className="space-y-1.5 w-full">
-        {label && <Label className="text-sm font-medium">{label}</Label>}
+    <div className="space-y-1 w-full">
+        {label && <Label className="text-[11px] font-medium text-muted-foreground">{label}</Label>}
         <Select value={value} onValueChange={onChange}>
-            <SelectTrigger>
+            <SelectTrigger className="h-8 text-xs bg-background border-border rounded-md shadow-2xs font-medium">
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="text-xs">
                 {options.map((opt: string) => (
-                    <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                    <SelectItem key={opt} value={opt} className="text-xs">{opt}</SelectItem>
                 ))}
             </SelectContent>
         </Select>
@@ -80,7 +88,6 @@ interface DistributionSlot {
 }
 
 export function AddProductDialog({ container, operationId, allContainers = [], onSuccess, open: externalOpen, onOpenChange: externalOnOpenChange, trigger }: AddProductDialogProps) {
-    const orderId = container?.id;
     const purchaseConfigs = usePurchaseConfigs();
 
     const [internalOpen, setInternalOpen] = useState(false);
@@ -99,18 +106,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
     const [distributionPlan, setDistributionPlan] = useState<DistributionSlot[]>([]);
 
     const targetContainer = container;
-
-    // Layout helpers
     const isMobile = useMediaQuery('(max-width: 1023px)');
-    const formColBasis = { flexBasis: 0 };
-    const summarySticky = {
-        flexBasis: 0,
-        position: 'sticky' as any,
-        top: '0',
-        alignSelf: 'flex-start' as any,
-    };
-    const summaryMobileOrder = { order: -1 };
-    const summaryContent = { paddingTop: '0.5rem' };
 
     const [formData, setFormData] = useState<Partial<PurchaseItemCreate>>({
         product_name: "",
@@ -135,10 +131,10 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
     });
 
     const [variant127, setVariant127] = useState<Partial<PurchaseItemVariantCreate>>({
-        voltage: "127V", quantity: 0, fob_unit_price: 0, selling_price: 0,
+        voltage: "127V", quantity: 0, fob_unit_price: 0, selling_price: 0, sku: "",
     });
     const [variant220, setVariant220] = useState<Partial<PurchaseItemVariantCreate>>({
-        voltage: "220V", quantity: 0, fob_unit_price: 0, selling_price: 0,
+        voltage: "220V", quantity: 0, fob_unit_price: 0, selling_price: 0, sku: "",
     });
 
     useEffect(() => {
@@ -385,8 +381,8 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
             voltage_mode: "single",
             voltage: undefined,
         });
-        setVariant127({ voltage: "127V", quantity: 0, fob_unit_price: 0, selling_price: 0 });
-        setVariant220({ voltage: "220V", quantity: 0, fob_unit_price: 0, selling_price: 0 });
+        setVariant127({ voltage: "127V", quantity: 0, fob_unit_price: 0, selling_price: 0, sku: "" });
+        setVariant220({ voltage: "220V", quantity: 0, fob_unit_price: 0, selling_price: 0, sku: "" });
     };
 
     const handleSmartDistribute = async () => {
@@ -453,6 +449,14 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
         return formData.quantity || 0;
     };
 
+    const calcTotalRevenue = () => {
+        if (formData.voltage_mode === "single") {
+            return (formData.quantity || 0) * (formData.sale_price || 0);
+        }
+        return ((variant127.quantity || 0) * (variant127.selling_price || 0)) + 
+               ((variant220.quantity || 0) * (variant220.selling_price || 0));
+    };
+
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             {trigger ? (
@@ -461,311 +465,498 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                 </DialogTrigger>
             ) : externalOpen === undefined ? (
                 <DialogTrigger asChild>
-                    <Button>Adicionar Produto</Button>
+                    <Button size="sm" className="h-8 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs gap-1.5 cursor-pointer">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Adicionar Produto</span>
+                    </Button>
                 </DialogTrigger>
             ) : null}
-            <DialogContent className="sm:max-w-7xl h-[95vh] flex flex-col p-0 overflow-hidden bg-white">
-                <div className="flex-1 overflow-y-auto px-6 py-6 lg:px-8">
-                    <div className="mb-4 border-b border-gray-200 pb-4">
-                        <DialogTitle className="text-3xl font-semibold">Adicionar Produto ao Contêiner</DialogTitle>
+            
+            <DialogContent className="sm:max-w-6xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white text-foreground border border-border shadow-2xl rounded-xl">
+                
+                {/* ── Dialog Header (Pareto Standard) ── */}
+                <div className="px-6 py-4 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                    <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                            <Box className="w-4 h-4" />
+                        </div>
+                        <div>
+                            <DialogTitle className="text-base font-bold tracking-tight text-foreground font-display">
+                                Adicionar Produto ao Contêiner
+                            </DialogTitle>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                                {container?.name ? `Destino: ${container.name}` : 'Operação de Compras'} · Preencha especificações técnicas e volumetria
+                            </p>
+                        </div>
                     </div>
 
+                    {container?.name && (
+                        <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
+                            {container.name}
+                        </span>
+                    )}
+                </div>
+
+                {/* ── Scrollable Dialog Body ── */}
+                <div className="flex-1 overflow-y-auto px-6 py-6">
                     <form onSubmit={handleInitialSubmit}>
-                        <div className={`flex ${isMobile ? 'flex-col' : 'flex-row'} items-start gap-8`}>
-                            {/* Left Column - Form */}
-                            <div className="flex-1" style={isMobile ? undefined : formColBasis}>
-                                <div className="flex flex-col gap-8">
-                                    {/* Basic Info */}
-                                    <div className="flex flex-col gap-3">
-                                        <p className="text-lg font-bold">Informações Básicas</p>
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                            
+                            {/* ── Left 8 Columns (Form Fields) ── */}
+                            <div className="lg:col-span-8 space-y-6">
+                                
+                                {/* 1. Informações Básicas */}
+                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-3">
+                                    <div className="flex items-center gap-2 pb-2 border-b border-border">
+                                        <Tag className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
+                                            Informações Básicas do Produto
+                                        </h3>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        {/* Product Autocomplete Search */}
                                         <div className="relative">
                                             <LabeledInput
-                                                label="Produto (Busca ou Novo)"
-                                                placeholder="Nome do produto"
+                                                label="Produto (Busca no Catálogo ou Novo Nome)"
+                                                placeholder="Digite o nome do produto..."
                                                 value={formData.product_name || ""}
-                                                onChange={(e: any) => { setFormData({ ...formData, product_name: e.target.value }); setShowCatalog(true); }}
+                                                onChange={(e: any) => { 
+                                                    setFormData({ ...formData, product_name: e.target.value }); 
+                                                    setShowCatalog(true); 
+                                                }}
                                             />
                                             {showCatalog && filteredCatalog.length > 0 && (
                                                 <>
                                                     <div className="fixed inset-0 z-[55]" onClick={() => setShowCatalog(false)} />
-                                                    <div className="absolute top-full left-0 right-0 z-[60] mt-1 bg-white border border-slate-200 shadow-xl rounded-md max-h-[250px] overflow-y-auto animate-in fade-in zoom-in-95 duration-100">
-                                                        <div className="p-2 border-b bg-slate-50 text-[10px] font-bold uppercase text-slate-400">Produtos Registrados</div>
+                                                    <div className="absolute top-full left-0 right-0 z-[60] mt-1 bg-white dark:bg-zinc-900 border border-border shadow-xl rounded-lg max-h-[240px] overflow-y-auto">
+                                                        <div className="px-3 py-1.5 border-b border-border bg-muted/40 text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
+                                                            Produtos Registrados no Catálogo
+                                                        </div>
                                                         {filteredCatalog.map(item => (
-                                                            <div key={item.id} className="p-3 hover:bg-slate-50 cursor-pointer text-sm border-b last:border-0 flex items-center justify-between group" onClick={() => handleSelectProduct(item)}>
+                                                            <div 
+                                                                key={item.id} 
+                                                                className="px-3 py-2.5 hover:bg-muted/40 cursor-pointer text-xs border-b border-border/50 last:border-0 flex items-center justify-between group transition-colors" 
+                                                                onClick={() => handleSelectProduct(item)}
+                                                            >
                                                                 <div className="flex flex-col">
-                                                                    <span className="font-medium text-slate-900">{item.product_name}</span>
-                                                                    <span className="text-[10px] text-slate-500">{item.ncm_code} • {item.supplier}</span>
+                                                                    <span className="font-semibold text-foreground">{item.product_name}</span>
+                                                                    <span className="text-[10px] text-muted-foreground font-mono mt-0.5">NCM: {item.ncm_code || '—'} · {item.supplier || 'Fornecedor'}</span>
                                                                 </div>
-                                                                <Check className="w-4 h-4 text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                                <Check className="w-4 h-4 text-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity" />
                                                             </div>
                                                         ))}
                                                     </div>
                                                 </>
                                             )}
                                         </div>
+
                                         <LabeledInput
-                                            label="Descrição"
-                                            placeholder="Descrição detalhada"
+                                            label="Descrição Detalhada"
+                                            placeholder="Detalhes de acabamento, materiais, embalagem..."
                                             value={formData.description || ""}
                                             onChange={(e: any) => setFormData({ ...formData, description: e.target.value })}
                                         />
                                     </div>
+                                </div>
 
-                                    {/* Voltage */}
-                                    <div className="flex flex-col gap-3">
-                                        <p className="text-lg font-bold">Voltagem</p>
-                                        <div className="space-y-1.5 w-full">
-                                            <Label className="text-sm font-medium">Selecione a Voltagem</Label>
-                                            <RadioGroup 
-                                                className="flex flex-row gap-4" 
-                                                value={formData.voltage_mode || "single"}
-                                                onValueChange={(v) => setFormData({ ...formData, voltage_mode: v as "single" | "dual", voltage: v === "single" ? formData.voltage : undefined })}
-                                            >
-                                                <div className="flex items-center space-x-2">
-                                                    <RadioGroupItem value="single" id="single" />
-                                                    <Label htmlFor="single" className="font-normal cursor-pointer">Voltagem Única</Label>
-                                                </div>
-                                                <div className="flex items-center space-x-2">
-                                                    <RadioGroupItem value="dual" id="dual" />
-                                                    <Label htmlFor="dual" className="font-normal cursor-pointer">Voltagem Dupla (127V + 220V)</Label>
-                                                </div>
-                                            </RadioGroup>
+                                {/* 2. Voltagem & Precificação */}
+                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-4">
+                                    <div className="flex items-center justify-between pb-2 border-b border-border">
+                                        <div className="flex items-center gap-2">
+                                            <Zap className="w-3.5 h-3.5 text-amber-500" />
+                                            <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
+                                                Configuração de Voltagem & Custos
+                                            </h3>
                                         </div>
 
-                                        <div className="flex flex-col gap-3">
-                                            {formData.voltage_mode !== "dual" ? (
-                                                <div className="grid grid-cols-5 gap-3">
-                                                    <div className="col-span-1">
-                                                        <LabeledSelect
-                                                            label="Opção"
-                                                            placeholder="Selecione"
-                                                            options={VOLTAGE_OPTIONS}
-                                                            value={formData.voltage || ""}
-                                                            onChange={(v: string) => setFormData({ ...formData, voltage: v })}
-                                                        />
-                                                    </div>
-                                                    <div className="col-span-1">
-                                                        <LabeledInput type="number" label="FOB (US$)" value={formData.unit_fob} onChange={(e: any) => setFormData({ ...formData, unit_fob: parseFloat(e.target.value) || 0 })} />
-                                                    </div>
-                                                    <div className="col-span-1">
-                                                        <LabeledInput type="number" label="Venda (R$)" value={formData.sale_price} onChange={(e: any) => setFormData({ ...formData, sale_price: parseFloat(e.target.value) || 0 })} />
-                                                    </div>
-                                                    <div className="col-span-1">
-                                                        <LabeledInput type="number" label="Quantidade" value={formData.quantity} onChange={(e: any) => setFormData({ ...formData, quantity: parseInt(e.target.value) || 0 })} />
-                                                    </div>
-                                                    <div className="col-span-1">
-                                                        <LabeledInput label="SKU" placeholder="SKU" value={formData.product_sku || ""} onChange={(e: any) => setFormData({ ...formData, product_sku: e.target.value })} />
-                                                    </div>
+                                        {/* Segmented Mode Switch */}
+                                        <div className="flex items-center bg-muted/30 p-0.5 rounded-lg border border-border">
+                                            <button
+                                                type="button"
+                                                onClick={() => setFormData({ ...formData, voltage_mode: "single" })}
+                                                className={cn(
+                                                    "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
+                                                    formData.voltage_mode !== "dual"
+                                                        ? "bg-white text-foreground shadow-2xs border border-border/80 font-semibold"
+                                                        : "text-muted-foreground hover:text-foreground"
+                                                )}
+                                            >
+                                                Voltagem Única
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setFormData({ ...formData, voltage_mode: "dual", voltage: undefined })}
+                                                className={cn(
+                                                    "px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-all cursor-pointer",
+                                                    formData.voltage_mode === "dual"
+                                                        ? "bg-white text-foreground shadow-2xs border border-border/80 font-semibold"
+                                                        : "text-muted-foreground hover:text-foreground"
+                                                )}
+                                            >
+                                                Voltagem Dupla (127V + 220V)
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Single Mode Form */}
+                                    {formData.voltage_mode !== "dual" ? (
+                                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                                            <div className="col-span-1">
+                                                <LabeledSelect
+                                                    label="Voltagem"
+                                                    placeholder="Selecione"
+                                                    options={VOLTAGE_OPTIONS}
+                                                    value={formData.voltage || ""}
+                                                    onChange={(v: string) => setFormData({ ...formData, voltage: v })}
+                                                />
+                                            </div>
+                                            <div className="col-span-1">
+                                                <LabeledInput 
+                                                    type="number" 
+                                                    label="FOB Unitário" 
+                                                    unit="US$" 
+                                                    value={formData.unit_fob} 
+                                                    onChange={(e: any) => setFormData({ ...formData, unit_fob: parseFloat(e.target.value) || 0 })} 
+                                                />
+                                            </div>
+                                            <div className="col-span-1">
+                                                <LabeledInput 
+                                                    type="number" 
+                                                    label="Preço Venda" 
+                                                    unit="R$" 
+                                                    value={formData.sale_price} 
+                                                    onChange={(e: any) => setFormData({ ...formData, sale_price: parseFloat(e.target.value) || 0 })} 
+                                                />
+                                            </div>
+                                            <div className="col-span-1">
+                                                <LabeledInput 
+                                                    type="number" 
+                                                    label="Quantidade" 
+                                                    unit="un" 
+                                                    value={formData.quantity} 
+                                                    onChange={(e: any) => setFormData({ ...formData, quantity: parseInt(e.target.value) || 0 })} 
+                                                />
+                                            </div>
+                                            <div className="col-span-1">
+                                                <LabeledInput 
+                                                    label="SKU" 
+                                                    placeholder="Ex: AF-127" 
+                                                    value={formData.product_sku || ""} 
+                                                    onChange={(e: any) => setFormData({ ...formData, product_sku: e.target.value })} 
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        /* Dual Mode Form (127V & 220V) */
+                                        <div className="space-y-3">
+                                            {/* 127V Variant Card */}
+                                            <div className="p-3 rounded-lg bg-muted/20 border border-border space-y-2">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-bold text-foreground">Variante 127V</span>
+                                                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-muted text-muted-foreground">127 Volts</span>
                                                 </div>
+                                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                                    <LabeledInput 
+                                                        type="number" 
+                                                        label="FOB Unitário" 
+                                                        unit="US$" 
+                                                        value={variant127.fob_unit_price} 
+                                                        onChange={(e: any) => setVariant127({ ...variant127, fob_unit_price: parseFloat(e.target.value) || 0 })} 
+                                                    />
+                                                    <LabeledInput 
+                                                        type="number" 
+                                                        label="Preço Venda" 
+                                                        unit="R$" 
+                                                        value={variant127.selling_price} 
+                                                        onChange={(e: any) => setVariant127({ ...variant127, selling_price: parseFloat(e.target.value) || 0 })} 
+                                                    />
+                                                    <LabeledInput 
+                                                        type="number" 
+                                                        label="Quantidade" 
+                                                        unit="un" 
+                                                        value={variant127.quantity} 
+                                                        onChange={(e: any) => { 
+                                                            const q = parseInt(e.target.value) || 0; 
+                                                            setVariant127({ ...variant127, quantity: q }); 
+                                                            setFormData({ ...formData, quantity: q + (variant220.quantity || 0) }); 
+                                                        }} 
+                                                    />
+                                                    <LabeledInput 
+                                                        label="SKU 127V" 
+                                                        placeholder="SKU-127V" 
+                                                        value={variant127.sku || ""} 
+                                                        onChange={(e: any) => setVariant127({ ...variant127, sku: e.target.value })} 
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            {/* 220V Variant Card */}
+                                            <div className="p-3 rounded-lg bg-muted/20 border border-border space-y-2">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-bold text-foreground">Variante 220V</span>
+                                                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-muted text-muted-foreground">220 Volts</span>
+                                                </div>
+                                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                                    <LabeledInput 
+                                                        type="number" 
+                                                        label="FOB Unitário" 
+                                                        unit="US$" 
+                                                        value={variant220.fob_unit_price} 
+                                                        onChange={(e: any) => setVariant220({ ...variant220, fob_unit_price: parseFloat(e.target.value) || 0 })} 
+                                                    />
+                                                    <LabeledInput 
+                                                        type="number" 
+                                                        label="Preço Venda" 
+                                                        unit="R$" 
+                                                        value={variant220.selling_price} 
+                                                        onChange={(e: any) => setVariant220({ ...variant220, selling_price: parseFloat(e.target.value) || 0 })} 
+                                                    />
+                                                    <LabeledInput 
+                                                        type="number" 
+                                                        label="Quantidade" 
+                                                        unit="un" 
+                                                        value={variant220.quantity} 
+                                                        onChange={(e: any) => { 
+                                                            const q = parseInt(e.target.value) || 0; 
+                                                            setVariant220({ ...variant220, quantity: q }); 
+                                                            setFormData({ ...formData, quantity: (variant127.quantity || 0) + q }); 
+                                                        }} 
+                                                    />
+                                                    <LabeledInput 
+                                                        label="SKU 220V" 
+                                                        placeholder="SKU-220V" 
+                                                        value={variant220.sku || ""} 
+                                                        onChange={(e: any) => setVariant220({ ...variant220, sku: e.target.value })} 
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* 3. Dados de Embalagem & Envio */}
+                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-3">
+                                    <div className="flex items-center gap-2 pb-2 border-b border-border">
+                                        <Box className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
+                                            Dimensões & Peso da Embalagem (Master Carton)
+                                        </h3>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                        <LabeledInput 
+                                            type="number" 
+                                            label="Comprimento (L)" 
+                                            unit="cm" 
+                                            value={formData.carton_length} 
+                                            onChange={(e: any) => setFormData({ ...formData, carton_length: parseFloat(e.target.value) || 0 })} 
+                                        />
+                                        <LabeledInput 
+                                            type="number" 
+                                            label="Largura (W)" 
+                                            unit="cm" 
+                                            value={formData.carton_width} 
+                                            onChange={(e: any) => setFormData({ ...formData, carton_width: parseFloat(e.target.value) || 0 })} 
+                                        />
+                                        <LabeledInput 
+                                            type="number" 
+                                            label="Altura (H)" 
+                                            unit="cm" 
+                                            value={formData.carton_height} 
+                                            onChange={(e: any) => setFormData({ ...formData, carton_height: parseFloat(e.target.value) || 0 })} 
+                                        />
+                                        <LabeledInput 
+                                            type="number" 
+                                            label="Peso Líquido (Net)" 
+                                            unit="kg" 
+                                            value={formData.carton_net_weight} 
+                                            onChange={(e: any) => setFormData({ ...formData, carton_net_weight: parseFloat(e.target.value) || 0 })} 
+                                        />
+                                        <LabeledInput 
+                                            type="number" 
+                                            label="Peso Bruto (Gross)" 
+                                            unit="kg" 
+                                            value={formData.carton_gross_weight} 
+                                            onChange={(e: any) => setFormData({ ...formData, carton_gross_weight: parseFloat(e.target.value) || 0 })} 
+                                        />
+                                        <LabeledInput 
+                                            type="number" 
+                                            label="Qtd por Carton" 
+                                            unit="un/ctn" 
+                                            value={formData.quantity_per_carton} 
+                                            onChange={(e: any) => setFormData({ ...formData, quantity_per_carton: parseInt(e.target.value) || 1 })} 
+                                        />
+                                    </div>
+                                </div>
+
+                                {/* 4. Dados Fiscais & Fabricante */}
+                                <div className="bg-card border border-border rounded-lg p-4 shadow-2xs space-y-3">
+                                    <div className="flex items-center gap-2 pb-2 border-b border-border">
+                                        <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
+                                            Classificação Fiscal & Fabricante
+                                        </h3>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <LabeledSelect
+                                            label="Classificação NCM"
+                                            placeholder="Escolha a NCM..."
+                                            options={ncms.map(n => n.ncm_code)}
+                                            value={formData.ncm_code || ""}
+                                            onChange={(v: string) => setFormData({ ...formData, ncm_code: v })}
+                                        />
+                                        <LabeledInput 
+                                            label="Código da Fábrica" 
+                                            placeholder="Ex: NH-889" 
+                                            value={formData.product_code || ""} 
+                                            onChange={(e: any) => setFormData({ ...formData, product_code: e.target.value })} 
+                                        />
+                                        <LabeledInput 
+                                            label="Fabricante / Fornecedor" 
+                                            placeholder="Ex: Ningbo Haus" 
+                                            value={formData.supplier || ""} 
+                                            onChange={(e: any) => setFormData({ ...formData, supplier: e.target.value })} 
+                                        />
+                                    </div>
+
+                                    <LabeledInput 
+                                        label="URL da Foto do Produto" 
+                                        placeholder="https://..." 
+                                        value={formData.photo_url || ""} 
+                                        onChange={(e: any) => setFormData({ ...formData, photo_url: e.target.value })} 
+                                    />
+                                </div>
+
+                            </div>
+
+                            {/* ── Right 4 Columns (Executive Summary & Live Preview) ── */}
+                            <div className="lg:col-span-4 sticky top-0 space-y-4">
+                                <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+                                    
+                                    {/* Sidebar Header */}
+                                    <div className="flex items-center justify-between pb-3 border-b border-border">
+                                        <h3 className="text-xs font-bold tracking-tight text-foreground font-display">
+                                            Resumo da Compra
+                                        </h3>
+                                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-muted text-muted-foreground">
+                                            Live Preview
+                                        </span>
+                                    </div>
+
+                                    {/* Product Preview Card */}
+                                    <div className="p-3 rounded-lg bg-muted/20 border border-border flex items-center gap-3">
+                                        <div className="w-12 h-12 rounded-lg bg-muted/40 border border-border overflow-hidden relative shrink-0 flex items-center justify-center">
+                                            {formData.photo_url ? (
+                                                <Image 
+                                                    src={formData.photo_url} 
+                                                    alt="Preview" 
+                                                    fill 
+                                                    className="object-cover" 
+                                                />
                                             ) : (
-                                                <div className="flex flex-col gap-5">
-                                                    <div className="flex flex-col gap-3">
-                                                        <p className="text-sm font-bold">Variante 127V</p>
-                                                        <div className="grid grid-cols-4 gap-3 items-end">
-                                                            <LabeledInput type="number" label="FOB (US$)" value={variant127.fob_unit_price} onChange={(e: any) => setVariant127({ ...variant127, fob_unit_price: parseFloat(e.target.value) || 0 })} />
-                                                            <LabeledInput type="number" label="Venda (R$)" value={variant127.selling_price} onChange={(e: any) => setVariant127({ ...variant127, selling_price: parseFloat(e.target.value) || 0 })} />
-                                                            <LabeledInput type="number" label="Quantidade" value={variant127.quantity} onChange={(e: any) => { const q = parseInt(e.target.value) || 0; setVariant127({ ...variant127, quantity: q }); setFormData({ ...formData, quantity: q + (variant220.quantity || 0) }); }} />
-                                                            <LabeledInput label="SKU" placeholder="SKU-127V" value={variant127.sku || ""} onChange={(e: any) => setVariant127({ ...variant127, sku: e.target.value })} />
-                                                        </div>
-                                                    </div>
-                                                    <div className="flex flex-col gap-3">
-                                                        <p className="text-sm font-bold">Variante 220V</p>
-                                                        <div className="grid grid-cols-4 gap-3 items-end">
-                                                            <LabeledInput type="number" label="FOB (US$)" value={variant220.fob_unit_price} onChange={(e: any) => setVariant220({ ...variant220, fob_unit_price: parseFloat(e.target.value) || 0 })} />
-                                                            <LabeledInput type="number" label="Venda (R$)" value={variant220.selling_price} onChange={(e: any) => setVariant220({ ...variant220, selling_price: parseFloat(e.target.value) || 0 })} />
-                                                            <LabeledInput type="number" label="Quantidade" value={variant220.quantity} onChange={(e: any) => { const q = parseInt(e.target.value) || 0; setVariant220({ ...variant220, quantity: q }); setFormData({ ...formData, quantity: (variant127.quantity || 0) + q }); }} />
-                                                            <LabeledInput label="SKU" placeholder="SKU-220V" value={variant220.sku || ""} onChange={(e: any) => setVariant220({ ...variant220, sku: e.target.value })} />
-                                                        </div>
-                                                    </div>
-                                                </div>
+                                                <Package className="w-5 h-5 text-muted-foreground/50" />
                                             )}
                                         </div>
-                                    </div>
-
-                                    {/* Shipping */}
-                                    <div className="flex flex-col gap-3">
-                                        <p className="text-lg font-bold">Dados de Envio</p>
-                                        <div className="grid grid-cols-3 gap-3">
-                                            <LabeledInput type="number" label="CTN Length (cm)" value={formData.carton_length} onChange={(e: any) => setFormData({ ...formData, carton_length: parseFloat(e.target.value) || 0 })} />
-                                            <LabeledInput type="number" label="CTN Width (cm)" value={formData.carton_width} onChange={(e: any) => setFormData({ ...formData, carton_width: parseFloat(e.target.value) || 0 })} />
-                                            <LabeledInput type="number" label="CTN Height (cm)" value={formData.carton_height} onChange={(e: any) => setFormData({ ...formData, carton_height: parseFloat(e.target.value) || 0 })} />
-                                            <LabeledInput type="number" label="CTN Net Weight (kg)" value={formData.carton_net_weight} onChange={(e: any) => setFormData({ ...formData, carton_net_weight: parseFloat(e.target.value) || 0 })} />
-                                            <LabeledInput type="number" label="CTN Gross Weight (kg)" value={formData.carton_gross_weight} onChange={(e: any) => setFormData({ ...formData, carton_gross_weight: parseFloat(e.target.value) || 0 })} />
-                                            <LabeledInput type="number" label="Qtd por Cartoon" value={formData.quantity_per_carton} onChange={(e: any) => setFormData({ ...formData, quantity_per_carton: parseInt(e.target.value) || 1 })} />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="text-xs font-bold text-foreground truncate">
+                                                {formData.product_name || "Produto Sem Nome"}
+                                            </div>
+                                            <div className="text-[10px] text-muted-foreground font-mono truncate mt-0.5">
+                                                {formData.product_code || "Sem Código"} · {formData.supplier || "Fornecedor"}
+                                            </div>
                                         </div>
                                     </div>
 
-                                    {/* Tech */}
-                                    <div className="flex flex-col gap-3">
-                                        <p className="text-lg font-bold">Dados Técnicos</p>
-                                        <div className="grid grid-cols-3 gap-3">
-                                            <LabeledSelect
-                                                label="NCM"
-                                                placeholder="Escolha..."
-                                                options={ncms.map(n => n.ncm_code)}
-                                                value={formData.ncm_code || ""}
-                                                onChange={(v: string) => setFormData({ ...formData, ncm_code: v })}
-                                            />
-                                            <LabeledInput label="Código da Fábrica" placeholder="Cód." value={formData.product_code || ""} onChange={(e: any) => setFormData({ ...formData, product_code: e.target.value })} />
-                                            <LabeledInput label="Fabricante" placeholder="Nome do fornecedor" value={formData.supplier || ""} onChange={(e: any) => setFormData({ ...formData, supplier: e.target.value })} />
+                                    {/* Key Totals Breakdown */}
+                                    <div className="space-y-2.5 pt-1 text-xs">
+                                        <div className="flex justify-between items-center py-0.5">
+                                            <span className="text-muted-foreground">Preço FOB Total:</span>
+                                            <span className="font-mono font-bold text-foreground">
+                                                US$ {calcTotalFob().toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </span>
                                         </div>
-                                        <LabeledInput label="URL da Foto" placeholder="https://..." value={formData.photo_url || ""} onChange={(e: any) => setFormData({ ...formData, photo_url: e.target.value })} />
+
+                                        <div className="flex justify-between items-center py-0.5">
+                                            <span className="text-muted-foreground">Quantidade Total:</span>
+                                            <span className="font-mono font-semibold text-foreground">
+                                                {calcTotalUnits().toLocaleString('pt-BR')} un
+                                            </span>
+                                        </div>
+
+                                        <div className="flex justify-between items-center py-0.5">
+                                            <span className="text-muted-foreground">Volume Estimado (CBM):</span>
+                                            <span className="font-mono font-semibold text-foreground">
+                                                {calcTotalCbm().toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³
+                                            </span>
+                                        </div>
+
+                                        <div className="pt-2 border-t border-border flex justify-between items-center">
+                                            <span className="text-xs font-semibold text-foreground">Venda Total Est.:</span>
+                                            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                                                R$ {calcTotalRevenue().toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </span>
+                                        </div>
                                     </div>
+
+                                    {/* Primary Executive Button */}
+                                    <Button
+                                        type="button"
+                                        disabled={loading}
+                                        onClick={handleInitialSubmit as any}
+                                        className="w-full h-9 mt-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                    >
+                                        {loading ? (
+                                            <>
+                                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                <span>Salvando Produto...</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Check className="w-3.5 h-3.5" />
+                                                <span>Salvar Produto</span>
+                                            </>
+                                        )}
+                                    </Button>
 
                                 </div>
                             </div>
 
-                            {/* Right Column - Order Summary */}
-                            <div className="flex-1" style={isMobile ? summaryMobileOrder : summarySticky}>
-                                <Card className="p-5">
-                                    <div className="flex flex-col gap-4">
-                                        <details className="group" open>
-                                            <summary className="font-medium cursor-pointer list-none flex justify-between items-center outline-none">
-                                                <span>Resumo da Compra</span>
-                                                <span className="transition group-open:rotate-180">
-                                                    <svg fill="none" height="24" shapeRendering="geometricPrecision" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
-                                                </span>
-                                            </summary>
-                                            <div className="flex flex-col gap-4" style={summaryContent}>
-                                                
-                                                {formData.voltage_mode !== "dual" ? (
-                                                    <div className="flex flex-col gap-3">
-                                                        <div className="flex flex-row items-start gap-3">
-                                                            <img className="rounded-md border object-cover w-16 h-16" src={formData.photo_url || 'https://lookaside.facebook.com/assets/astryx/light-product-1.png'} alt="Product" />
-                                                            <div className="flex-1">
-                                                                <div className="flex flex-col gap-1">
-                                                                    <div className="flex flex-row items-start justify-between gap-2">
-                                                                        <p className="text-sm font-medium text-slate-900">
-                                                                            {formData.product_name || "Produto Sem Nome"} {formData.voltage && formData.voltage}
-                                                                        </p>
-                                                                    </div>
-                                                                    <p className="text-xs text-slate-500">
-                                                                        {formData.product_code || "Sem Código"}
-                                                                    </p>
-                                                                    <div className="flex flex-row items-center justify-between">
-                                                                        <p className="text-xs text-slate-500">Qtd: {formData.quantity || 0}</p>
-                                                                        <div className="flex flex-col items-end gap-0">
-                                                                            <p className="text-sm text-slate-500">FOB: $ {(formData.unit_fob || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                                            <p className="text-sm font-bold text-green-600">Venda: R$ {(formData.sale_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <Separator />
-                                                    </div>
-                                                ) : (
-                                                    <div className="flex flex-col gap-3">
-                                                        <div className="flex flex-row items-start gap-3">
-                                                            <img className="rounded-md border object-cover w-16 h-16" src={formData.photo_url || 'https://lookaside.facebook.com/assets/astryx/light-product-1.png'} alt="Product" />
-                                                            <div className="flex-1">
-                                                                <div className="flex flex-col gap-1">
-                                                                    <p className="text-sm font-medium text-slate-900">{formData.product_name || "Produto Sem Nome"} 127V</p>
-                                                                    <p className="text-xs text-slate-500">{formData.product_code || "Sem Código"}</p>
-                                                                    <div className="flex flex-row items-center justify-between">
-                                                                        <p className="text-xs text-slate-500">Qtd: {variant127.quantity || 0}</p>
-                                                                        <div className="flex flex-col items-end gap-0">
-                                                                            <p className="text-sm text-slate-500">FOB: $ {(variant127.fob_unit_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                                            <p className="text-sm font-bold text-green-600">Venda: R$ {(variant127.selling_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <Separator />
-                                                        <div className="flex flex-row items-start gap-3">
-                                                            <img className="rounded-md border object-cover w-16 h-16" src={formData.photo_url || 'https://lookaside.facebook.com/assets/astryx/light-product-1.png'} alt="Product" />
-                                                            <div className="flex-1">
-                                                                <div className="flex flex-col gap-1">
-                                                                    <p className="text-sm font-medium text-slate-900">{formData.product_name || "Produto Sem Nome"} 220V</p>
-                                                                    <p className="text-xs text-slate-500">{formData.product_code || "Sem Código"}</p>
-                                                                    <div className="flex flex-row items-center justify-between">
-                                                                        <p className="text-xs text-slate-500">Qtd: {variant220.quantity || 0}</p>
-                                                                        <div className="flex flex-col items-end gap-0">
-                                                                            <p className="text-sm text-slate-500">FOB: $ {(variant220.fob_unit_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                                            <p className="text-sm font-bold text-green-600">Venda: R$ {(variant220.selling_price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <Separator />
-                                                    </div>
-                                                )}
-
-                                                <div className="flex flex-col gap-3">
-                                                    <p className="text-lg font-bold">Compra Total</p>
-                                                    <div className="flex flex-col gap-2">
-                                                        <div className="flex flex-row items-center justify-between">
-                                                            <p className="text-sm text-slate-500">Preço FOB Total</p>
-                                                            <p className="text-sm font-medium">$ {calcTotalFob().toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                        </div>
-                                                        <div className="flex flex-row items-center justify-between">
-                                                            <p className="text-sm text-slate-500">Quantidade Total</p>
-                                                            <p className="text-sm font-medium">{calcTotalUnits()} un</p>
-                                                        </div>
-                                                        <div className="flex flex-row items-center justify-between">
-                                                            <p className="text-sm text-slate-500">Volume Estimado (CBM)</p>
-                                                            <p className="text-sm font-medium">{calcTotalCbm().toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³</p>
-                                                        </div>
-                                                    </div>
-                                                    <Separator />
-                                                    <div className="flex flex-row items-center justify-between">
-                                                        <p className="text-lg font-bold">Venda Total Est.</p>
-                                                        <p className="text-lg font-bold">
-                                                            R$ {
-                                                                formData.voltage_mode === "single"
-                                                                    ? ((formData.quantity || 0) * (formData.sale_price || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                                                                    : (((variant127.quantity || 0) * (variant127.selling_price || 0)) + ((variant220.quantity || 0) * (variant220.selling_price || 0))).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                                                            }
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <Button
-                                                    className="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white"
-                                                    size="lg"
-                                                    onClick={handleInitialSubmit as any}
-                                                >
-                                                    {loading ? "SALVANDO..." : "SALVAR PRODUTO"}
-                                                </Button>
-                                            </div>
-                                        </details>
-                                    </div>
-                                </Card>
-                            </div>
                         </div>
                     </form>
                 </div>
+
             </DialogContent>
             
-            {/* Smart Distribution Dialog */}
+            {/* ── Smart Distribution Dialog (Pareto Standard) ── */}
             <AlertDialog open={showOverflow} onOpenChange={setShowOverflow}>
-                <AlertDialogContent className="sm:max-w-[500px]">
+                <AlertDialogContent className="sm:max-w-[480px] bg-white text-foreground border border-border rounded-xl shadow-2xl p-6">
                     <AlertDialogHeader>
-                        <AlertDialogTitle className="flex items-center gap-2">
-                            <Package className="w-5 h-5 text-slate-900" />
-                            Distribuição Inteligente
+                        <AlertDialogTitle className="flex items-center gap-2 text-base font-bold font-display text-foreground">
+                            <Package className="w-4 h-4 text-primary" />
+                            Distribuição Inteligente de Contêiner
                         </AlertDialogTitle>
                         <AlertDialogDescription asChild>
-                            <div className="space-y-3">
+                            <div className="space-y-3 pt-2 text-xs text-muted-foreground">
                                 <p>
-                                    O produto <strong>{formData.product_name}</strong> ({formData.quantity} un.) 
-                                    não cabe inteiro neste contêiner. O sistema vai distribuir automaticamente:
+                                    O produto <strong className="text-foreground">{formData.product_name}</strong> ({formData.quantity} un.) 
+                                    excede a capacidade livre deste contêiner. O sistema vai distribuí-lo automaticamente:
                                 </p>
                                 
-                                <div className="bg-slate-50 rounded-lg border p-3 space-y-2">
+                                <div className="bg-muted/30 rounded-lg border border-border p-3 space-y-2">
                                     {distributionPlan.map((slot, i) => (
-                                        <div key={i} className="flex items-center gap-2 text-sm">
+                                        <div key={i} className="flex items-center gap-2 text-xs">
                                             {slot.isNew ? (
-                                                <Plus className="w-4 h-4 text-emerald-500 shrink-0" />
+                                                <Plus className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                             ) : (
-                                                <ArrowRight className="w-4 h-4 text-slate-900 shrink-0" />
+                                                <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                                             )}
-                                            <span className="font-medium text-slate-700">
+                                            <span className="font-mono font-bold text-foreground">
                                                 {slot.quantity} un.
                                             </span>
-                                            <ArrowRight className="w-3 h-3 text-slate-300 shrink-0" />
-                                            <span className={slot.isNew ? "text-emerald-600 font-medium" : "text-slate-600"}>
+                                            <ArrowRight className="w-3 h-3 text-muted-foreground/40 shrink-0" />
+                                            <span className={slot.isNew ? "text-emerald-600 font-medium" : "text-foreground"}>
                                                 {slot.containerName}
                                                 {slot.isNew && " (será criado)"}
                                             </span>
@@ -774,21 +965,21 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                 </div>
 
                                 {distributionPlan.some(s => s.isNew) && (
-                                    <p className="text-xs text-amber-600 font-medium">
+                                    <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
                                         ⚠ {distributionPlan.filter(s => s.isNew).length} novo(s) contêiner(es) será(ão) criado(s) automaticamente.
                                     </p>
                                 )}
                             </div>
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <AlertDialogFooter className="flex-col sm:flex-row gap-2 mt-4">
-                        <AlertDialogCancel disabled={overflowLoading}>
+                    <AlertDialogFooter className="flex-row items-center justify-end gap-2 mt-4">
+                        <AlertDialogCancel disabled={overflowLoading} className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer">
                             Cancelar
                         </AlertDialogCancel>
                         <Button
                             disabled={overflowLoading}
                             onClick={handleSmartDistribute}
-                            className="bg-slate-900 hover:bg-slate-800 text-white"
+                            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg shadow-2xs cursor-pointer"
                         >
                             {overflowLoading ? "Distribuindo..." : "Confirmar Distribuição"}
                         </Button>

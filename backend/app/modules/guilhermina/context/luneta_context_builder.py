@@ -5,12 +5,11 @@ Builds the comprehensive context for the Luneta Agent (Pricing, Pacing, S&OP, Co
 All mathematics, sums, percentages, and days of coverage are PRE-CALCULATED in Python.
 """
 
-import json
-from datetime import date, datetime, timedelta
+from datetime import date
 from typing import Any, Dict, List, Optional
 from sqlmodel import Session, desc, select
 
-from app.modules.sales.models import GoalActivityLog, GoalProduct, SmartGoal, SOPTarget
+from app.modules.sales.models import GoalActivityLog, SOPTarget
 from app.modules.sales.goals_service import GoalsService
 from app.modules.sales.period_utils import get_period_number
 from app.modules.inventory.models import Inventory

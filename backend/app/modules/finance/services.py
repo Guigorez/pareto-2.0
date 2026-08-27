@@ -1,10 +1,11 @@
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from typing import Dict, List, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import desc, select
 
+from app.core.time import utcnow
 from .models import (
     DRESubcategoryDefinition,
     FinancialCategory,
@@ -102,7 +103,7 @@ class FinanceService:
     ) -> DRESubcategoryDefinition:
         for key, value in data.model_dump(exclude_unset=True).items():
             setattr(db_item, key, value)
-        db_item.updated_at = datetime.utcnow()
+        db_item.updated_at = utcnow()
         session.add(db_item)
         await session.commit()
         await session.refresh(db_item)
@@ -250,7 +251,7 @@ class FinanceService:
         for p in postings:
             if p.status == PostingStatus.PENDING and p.due_date < today:
                 p.status = PostingStatus.OVERDUE
-                p.updated_at = datetime.utcnow()
+                p.updated_at = utcnow()
                 session.add(p)
                 changed = True
         
@@ -293,7 +294,7 @@ class FinanceService:
         for key, value in data.items():
             setattr(db_posting, key, value)
             
-        db_posting.updated_at = datetime.utcnow()
+        db_posting.updated_at = utcnow()
         session.add(db_posting)
         await session.commit()
         await session.refresh(db_posting)
@@ -353,7 +354,7 @@ class CategoryService:
         for key, value in data.items():
             setattr(db_category, key, value)
         
-        db_category.updated_at = datetime.utcnow()
+        db_category.updated_at = utcnow()
         session.add(db_category)
         await session.commit()
         await session.refresh(db_category)

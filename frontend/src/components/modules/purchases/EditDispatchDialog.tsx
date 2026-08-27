@@ -1,11 +1,21 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { ImportOperation, updateOperation } from '@/api/purchase';
 import { toast } from 'sonner';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Ship, MapPin, Building2, User, Anchor, Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface EditDispatchDialogProps {
     open: boolean;
@@ -14,43 +24,80 @@ interface EditDispatchDialogProps {
     onSave: (updatedOperation: ImportOperation) => void;
 }
 
+const CONTAINER_TYPES = [
+    { id: '40_hc', label: "40' High Cube (HC) — 64 m³" },
+    { id: '20_dry', label: "20' Dry Standard — 28 m³" },
+    { id: '40_dry', label: "40' Dry Standard — 58 m³" },
+    { id: '45_hc', label: "45' High Cube — 74 m³" },
+    { id: 'lcl', label: "LCL (Carga Fracionada)" },
+];
+
+const LabeledInput = ({ label, icon: Icon, className, ...props }: any) => (
+    <div className="space-y-1 w-full">
+        {label && (
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                {Icon && <Icon className="w-3 h-3 text-muted-foreground/70" />}
+                <Label className="text-[11px] font-medium text-muted-foreground">{label}</Label>
+            </div>
+        )}
+        <Input 
+            className={cn(
+                "h-8 text-xs bg-background border-border rounded-md shadow-2xs font-medium focus-visible:ring-1 focus-visible:ring-primary", 
+                className
+            )} 
+            {...props} 
+        />
+    </div>
+);
+
 export function EditDispatchDialog({
     open,
     onOpenChange,
     operation,
     onSave
 }: EditDispatchDialogProps) {
+    const [name, setName] = useState('');
     const [company, setCompany] = useState('');
     const [assessor, setAssessor] = useState('');
     const [port, setPort] = useState('');
     const [destination, setDestination] = useState('');
+    const [containerType, setContainerType] = useState('40_hc');
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
         if (open && operation) {
+            setName(operation.name || '');
             setCompany(operation.dispatch_company || '');
             setAssessor(operation.dispatch_assessor || '');
             setPort(operation.dispatch_port || '');
             setDestination(operation.dispatch_destination || '');
+            setContainerType(operation.container_type || '40_hc');
         }
     }, [open, operation]);
 
     const handleSave = async () => {
         if (!operation) return;
+        if (!name.trim()) {
+            toast.error('O nome da operação é obrigatório');
+            return;
+        }
+
         setIsSaving(true);
         try {
             const updated = await updateOperation(operation.id, {
-                dispatch_company: company,
-                dispatch_assessor: assessor,
-                dispatch_port: port,
-                dispatch_destination: destination,
+                name: name.trim(),
+                dispatch_company: company.trim(),
+                dispatch_assessor: assessor.trim(),
+                dispatch_port: port.trim(),
+                dispatch_destination: destination.trim(),
+                container_type: containerType,
             });
-            toast.success('Despacho atualizado com sucesso!');
+            toast.success('Informações da operação e logística atualizadas com sucesso!');
             onSave(updated);
             onOpenChange(false);
         } catch (error) {
             console.error('Error updating dispatch details:', error);
-            toast.error('Erro ao salvar as informações de despacho.');
+            toast.error('Erro ao salvar as informações.');
         } finally {
             setIsSaving(false);
         }
@@ -58,65 +105,146 @@ export function EditDispatchDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                    <DialogTitle>Informações de Despacho</DialogTitle>
-                    <DialogDescription>
-                        Edite as informações de despacho desta operação.
-                    </DialogDescription>
-                </DialogHeader>
+            <DialogContent className="sm:max-w-[520px] bg-white text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden">
                 
-                <div className="grid gap-4 py-4">
-                    <div>
-                        <Label>Empresa</Label>
-                        <Input
-                            value={company}
-                            onChange={(e) => setCompany(e.target.value)}
-                            placeholder="Ex: GNH"
-                        />
-                    </div>
-                    <div>
-                        <Label>Acessor</Label>
-                        <Input
-                            value={assessor}
-                            onChange={(e) => setAssessor(e.target.value)}
-                            placeholder="Ex: Ricardo"
-                        />
-                    </div>
-                    <div>
-                        <Label>Porto</Label>
-                        <Input
-                            value={port}
-                            onChange={(e) => setPort(e.target.value)}
-                            placeholder="Ex: Navegantes"
-                        />
-                    </div>
-                    <div>
-                        <Label>Destino Final</Label>
-                        <Input
-                            value={destination}
-                            onChange={(e) => setDestination(e.target.value)}
-                            placeholder="Ex: LisaLog"
-                        />
+                {/* Header */}
+                <div className="px-6 py-4 bg-muted/20 border-b border-border flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                            <Ship className="w-4 h-4" />
+                        </div>
+                        <div>
+                            <DialogTitle className="text-base font-bold tracking-tight text-foreground font-display">
+                                Editar Operação & Logística
+                            </DialogTitle>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                                Atualize o título, operador logístico e rotas de entrega
+                            </p>
+                        </div>
                     </div>
                 </div>
 
-                <DialogFooter>
+                {/* Form Body */}
+                <div className="p-6 space-y-4 text-xs">
+                    
+                    {/* Section 1: Identificação */}
+                    <div className="space-y-3">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                            Identificação da Operação
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="sm:col-span-2">
+                                <LabeledInput
+                                    label="Nome da Operação / Contêiner"
+                                    icon={Ship}
+                                    value={name}
+                                    onChange={(e: any) => setName(e.target.value)}
+                                    placeholder="Ex: Container #2 — Linha Beleza"
+                                />
+                            </div>
+
+                            <div className="sm:col-span-2 space-y-1">
+                                <Label className="text-[11px] font-medium text-muted-foreground">Tipo de Contêiner</Label>
+                                <Select value={containerType} onValueChange={setContainerType}>
+                                    <SelectTrigger className="h-8 text-xs bg-background border-border rounded-md shadow-2xs font-medium">
+                                        <SelectValue placeholder="Selecione o tipo..." />
+                                    </SelectTrigger>
+                                    <SelectContent className="text-xs">
+                                        {CONTAINER_TYPES.map((t) => (
+                                            <SelectItem key={t.id} value={t.id} className="text-xs">
+                                                {t.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="border-t border-border pt-4 space-y-3">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                            Operador Logístico & Despacho
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <LabeledInput
+                                label="Operador Logístico / Despachante"
+                                icon={Building2}
+                                value={company}
+                                onChange={(e: any) => setCompany(e.target.value)}
+                                placeholder="Ex: Lisa Logistics, GNH, Allog"
+                            />
+
+                            <LabeledInput
+                                label="Assessor / Responsável"
+                                icon={User}
+                                value={assessor}
+                                onChange={(e: any) => setAssessor(e.target.value)}
+                                placeholder="Ex: Ricardo, Mariana"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="border-t border-border pt-4 space-y-3">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                            Rota de Entrada & Destino Final
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <LabeledInput
+                                label="Porto de Entrada / Desembaraço"
+                                icon={Anchor}
+                                value={port}
+                                onChange={(e: any) => setPort(e.target.value)}
+                                placeholder="Ex: Porto de Navegantes (SC), Santos (SP)"
+                            />
+
+                            <LabeledInput
+                                label="Destino Final / Centro de Dist."
+                                icon={MapPin}
+                                value={destination}
+                                onChange={(e: any) => setDestination(e.target.value)}
+                                placeholder="Ex: CD Lisa, CD Itajaí"
+                            />
+                        </div>
+                    </div>
+
+                </div>
+
+                {/* Footer */}
+                <div className="px-6 py-3 bg-muted/20 border-t border-border flex items-center justify-end gap-2">
                     <Button
-                        variant="secondary"
+                        type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={() => onOpenChange(false)}
                         disabled={isSaving}
+                        className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer"
                     >
                         Cancelar
                     </Button>
                     <Button
+                        type="button"
+                        size="sm"
                         onClick={handleSave}
                         disabled={isSaving}
+                        className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
                     >
-                        {isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                        Salvar
+                        {isSaving ? (
+                            <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <span>Salvando...</span>
+                            </>
+                        ) : (
+                            <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Salvar Informações</span>
+                            </>
+                        )}
                     </Button>
-                </DialogFooter>
+                </div>
+
             </DialogContent>
         </Dialog>
     );

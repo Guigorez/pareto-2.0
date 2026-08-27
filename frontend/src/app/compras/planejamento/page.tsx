@@ -1,78 +1,155 @@
 'use client';
 
-import React, { Suspense, useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { getOrders, getOperation, updateOperation, PurchaseOrder, PurchaseItem, PurchaseItemVariant, ImportOperation, deleteItem, deleteOperationItem, getDefinitiveCosts, DefinitiveCost } from '@/api/purchase';
+import React, { Suspense, useState, useEffect, useCallback } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { 
+    getOrders, 
+    getOperation, 
+    updateOperation, 
+    PurchaseOrder, 
+    PurchaseItem, 
+    ImportOperation, 
+    deleteItem, 
+    deleteOperationItem, 
+    getDefinitiveCosts, 
+    DefinitiveCost 
+} from '@/api/purchase';
 import api from '@/services/api';
 import { 
-    CheckCircle2, 
     MoreHorizontal, 
     Plus, 
-    Check, 
-    Bike, 
     Package, 
-    Truck,
     Loader2,
-    ChevronLeft,
     ChevronRight,
     FileText,
     Edit2,
-    Trash2
+    Trash2,
+    DollarSign,
+    Receipt,
+    Download,
+    Save,
+    SlidersHorizontal,
+    FileSpreadsheet,
+    FileCode2,
+    MapPin,
+    Calendar,
+    Target,
+    Activity,
+    Check
 } from 'lucide-react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { AddProductDialog } from '@/components/modules/purchases/AddProductDialog';
 import { EditDispatchDialog } from '@/components/modules/purchases/EditDispatchDialog';
 import { EditPaymentDialog } from '@/components/modules/purchases/EditPaymentDialog';
+import { EditDatesDialog } from '@/components/modules/purchases/EditDatesDialog';
 import { EditProductDialog } from '@/components/modules/purchases/EditProductDialog';
 import { ProductDetailModal } from '@/components/modules/purchases/ProductDetailModal';
+import { OperationNotesSidebar } from '@/components/modules/purchases/OperationNotesSidebar';
 import OperationDetail from '@/components/modules/purchases/OperationDetail';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+
+const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string; stepIndex: number; colorClass: string }> = {
+    planning: { 
+        label: 'Planejamento', 
+        badge: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+        dot: 'bg-zinc-400',
+        stepIndex: 1,
+        colorClass: 'bg-zinc-500'
+    },
+    pending: { 
+        label: 'Pendente', 
+        badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+        dot: 'bg-slate-400',
+        stepIndex: 1,
+        colorClass: 'bg-slate-500'
+    },
+    negociacao: { 
+        label: 'Negociação', 
+        badge: 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400',
+        dot: 'bg-amber-500',
+        stepIndex: 1,
+        colorClass: 'bg-amber-500'
+    },
+    fabricacao: { 
+        label: 'Fabricação', 
+        badge: 'bg-orange-500/10 text-orange-600 border-orange-500/20 dark:text-orange-400',
+        dot: 'bg-orange-500',
+        stepIndex: 2,
+        colorClass: 'bg-orange-500'
+    },
+    estufagem: { 
+        label: 'Estufagem', 
+        badge: 'bg-amber-600/10 text-amber-700 border-amber-600/20 dark:text-amber-400',
+        dot: 'bg-amber-600',
+        stepIndex: 3,
+        colorClass: 'bg-amber-600'
+    },
+    embarcado: { 
+        label: 'Embarcado', 
+        badge: 'bg-sky-500/10 text-sky-600 border-sky-500/20 dark:text-sky-400',
+        dot: 'bg-sky-500',
+        stepIndex: 4,
+        colorClass: 'bg-sky-500'
+    },
+    transporte: { 
+        label: 'Transporte', 
+        badge: 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-400',
+        dot: 'bg-blue-500',
+        stepIndex: 5,
+        colorClass: 'bg-blue-500'
+    },
+    aduana: { 
+        label: 'Aduana', 
+        badge: 'bg-rose-500/10 text-rose-600 border-rose-500/20 dark:text-rose-400',
+        dot: 'bg-rose-500',
+        stepIndex: 6,
+        colorClass: 'bg-rose-500'
+    },
+    entregue: { 
+        label: 'Entregue', 
+        badge: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400',
+        dot: 'bg-emerald-500',
+        stepIndex: 7,
+        colorClass: 'bg-emerald-500'
+    },
+};
 
 export default function PlanningPage() {
     return (
         <Suspense
             fallback={
                 <div className="flex items-center justify-center min-h-[400px]">
-                    <div className="flex flex-col items-center gap-3">
-                        <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
-                        <span className="text-sm font-semibold text-slate-600 drop-shadow-md">Carregando...</span>
+                    <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                        <span className="text-xs font-medium">Carregando operação de compras...</span>
                     </div>
                 </div>
             }
         >
-            <PlanningRouter />
+            <PlanningContent />
         </Suspense>
     );
 }
 
-function PlanningRouter() {
-    const searchParams = useSearchParams();
-    const tab = searchParams.get('tab') || 'overview';
-    const operationId = searchParams.get('operationId');
-
-    if (operationId && ['arquivos', 'notas', 'financeiro'].includes(tab)) {
-        return <OperationDetail operationId={Number(operationId)} initialTab={tab} />;
-    }
-
-    return <PlanningContent />;
-}
-
 function PlanningContent() {
+    const router = useRouter();
     const searchParams = useSearchParams();
     const operationId = searchParams.get('operationId');
     const orderId = searchParams.get('orderId');
+    const currentTab = searchParams.get('tab') || 'overview';
 
     const [orders, setOrders] = useState<PurchaseOrder[]>([]);
     const [activeOrder, setActiveOrder] = useState<PurchaseOrder | null>(null);
     const [activeOperation, setActiveOperation] = useState<ImportOperation | null>(null);
     const [loading, setLoading] = useState(true);
+    const [savingPremissas, setSavingPremissas] = useState(false);
     const [isAddProductOpen, setIsAddProductOpen] = useState(false);
     const [isDispatchDialogOpen, setIsDispatchDialogOpen] = useState(false);
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+    const [isDatesDialogOpen, setIsDatesDialogOpen] = useState(false);
     const [definitiveCosts, setDefinitiveCosts] = useState<DefinitiveCost | null>(null);
 
     const [isEditProductOpen, setIsEditProductOpen] = useState(false);
@@ -80,6 +157,20 @@ function PlanningContent() {
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [detailProduct, setDetailProduct] = useState<PurchaseItem | null>(null);
     const [downloadingReport, setDownloadingReport] = useState<string | null>(null);
+    const [changingCalculationMode, setChangingCalculationMode] = useState(false);
+
+    const fmtBrl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+    const fmtUsd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+
+    const handleTabChange = (newTab: string) => {
+        const params = new URLSearchParams(searchParams.toString());
+        if (newTab === 'overview') {
+            params.delete('tab');
+        } else {
+            params.set('tab', newTab);
+        }
+        router.push(`/compras/planejamento?${params.toString()}`);
+    };
 
     const downloadReport = async (reportKey: string, label: string) => {
         const idToUse = activeOperation?.id || operationId;
@@ -108,10 +199,8 @@ function PlanningContent() {
             setDownloadingReport(null);
         }
     };
-    const [isPremissasOpen, setIsPremissasOpen] = useState(false);
-    const [isPrecoDefinitivoOpen, setIsPrecoDefinitivoOpen] = useState(false);
 
-    function getItemDisplayName(item?: Partial<PurchaseItem> | null): string {
+    const getItemDisplayName = useCallback((item?: Partial<PurchaseItem> | null): string => {
         if (!item) return "Produto Sem Nome";
         const name = (item.product_name || "").replace(/[\s\u00a0]+/g, ' ').trim();
         if (name) return name;
@@ -120,9 +209,9 @@ function PlanningContent() {
         const code = (item.product_code || "").replace(/[\s\u00a0]+/g, ' ').trim();
         if (code) return code;
         return "Produto Sem Nome";
-    }
+    }, []);
 
-    function aggregateItems(items: PurchaseItem[]): PurchaseItem[] {
+    const aggregateItems = useCallback((items: PurchaseItem[]): PurchaseItem[] => {
         const grouped = new Map<string, PurchaseItem>();
         
         items.forEach(item => {
@@ -161,9 +250,30 @@ function PlanningContent() {
             }
         });
         return result;
-    }
+    }, [getItemDisplayName]);
 
-    const loadData = async () => {
+    const applyOperationSnapshot = useCallback((op: ImportOperation) => {
+        setActiveOperation(op);
+        setOrders(op.containers || []);
+
+        const containers = op.containers || [];
+        const rawItems = [...(op.items || []), ...containers.flatMap(c => c.items || [])];
+        const allItems = aggregateItems(rawItems);
+        const total_products_value = rawItems.reduce(
+            (acc, item) => acc + (item.total_fob || ((item.quantity || 0) * (item.unit_fob || 0)) || 0),
+            0,
+        );
+
+        setActiveOrder({
+            id: -1,
+            operation_id: op.id,
+            name: op.name || 'Visão Geral',
+            items: allItems,
+            total_products_value,
+        } as PurchaseOrder);
+    }, [aggregateItems]);
+
+    const loadData = useCallback(async () => {
         setLoading(true);
         try {
             if (orderId) {
@@ -172,51 +282,60 @@ function PlanningContent() {
                 const found = data.find(o => o.id === parseInt(orderId));
                 setActiveOrder(found || data[data.length - 1]);
             } else if (operationId) {
-                const op = await getOperation(parseInt(operationId));
-                setActiveOperation(op);
-                setOrders(op.containers || []);
-                const containers = op.containers || [];
-                const opItems = op.items || [];
-                const rawItems = [...opItems, ...containers.flatMap(c => c.items || [])];
-                const allItems = aggregateItems(rawItems);
-                
-                const total_products_value = rawItems.reduce((acc, i) => acc + (i.total_fob || ((i.quantity || 0) * (i.unit_fob || 0)) || 0), 0);
-
-                setActiveOrder({
-                    id: -1,
-                    operation_id: op.id,
-                    name: op.name || 'Visão Geral',
-                    items: allItems,
-                    total_products_value
-                } as PurchaseOrder);
-
-                try {
-                    const costs = await getDefinitiveCosts(op.id);
-                    setDefinitiveCosts(costs);
-                } catch (e) {
-                    console.error("Failed to fetch definitive costs", e);
-                }
+                const parsedOperationId = parseInt(operationId);
+                const costsPromise = getDefinitiveCosts(parsedOperationId).catch((error) => {
+                    console.error("Failed to fetch definitive costs", error);
+                    return null;
+                });
+                const [op, costs] = await Promise.all([
+                    getOperation(parsedOperationId),
+                    costsPromise,
+                ]);
+                applyOperationSnapshot(op);
+                setDefinitiveCosts(costs);
             }
         } catch (err) {
             console.error(err);
         } finally {
             setLoading(false);
         }
-    };
+    }, [applyOperationSnapshot, operationId, orderId]);
 
     useEffect(() => {
         loadData();
-    }, [orderId, operationId]);
+    }, [loadData]);
+
+    // Listen for save events from OperationDetail
+    useEffect(() => {
+        const handleSaveStatus = (event: Event) => {
+            const detail = (event as CustomEvent<boolean>).detail;
+            setSavingPremissas(Boolean(detail));
+        };
+        window.addEventListener('operation-saving-status', handleSaveStatus);
+        return () => window.removeEventListener('operation-saving-status', handleSaveStatus);
+    }, []);
 
     async function handleCalculationModeChange(mode: string) {
-        if (!activeOperation) return;
+        if (!activeOperation || changingCalculationMode || activeOperation.calculation_mode === mode) return;
+
+        const previousOperation = activeOperation;
+        const previousOrders = orders;
+        const previousActiveOrder = activeOrder;
+        setChangingCalculationMode(true);
+        setActiveOperation((current) => current ? { ...current, calculation_mode: mode } : current);
+
         try {
-            await updateOperation(activeOperation.id, { calculation_mode: mode });
-            await loadData();
+            const updatedOperation = await updateOperation(activeOperation.id, { calculation_mode: mode });
+            applyOperationSnapshot(updatedOperation);
             toast.success('Base de cálculo atualizada!');
         } catch (error) {
+            setActiveOperation(previousOperation);
+            setOrders(previousOrders);
+            setActiveOrder(previousActiveOrder);
             console.error(error);
             toast.error('Erro ao atualizar base de cálculo');
+        } finally {
+            setChangingCalculationMode(false);
         }
     }
 
@@ -263,10 +382,10 @@ function PlanningContent() {
 
     if (loading) {
         return (
-            <div className="flex-1 flex items-center justify-center h-full min-h-[400px]">
-                <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
-                    <span className="text-sm font-semibold text-slate-600 drop-shadow-md">Carregando dados da operação...</span>
+            <div className="w-full min-h-[400px] flex items-center justify-center bg-card rounded-xl border border-border">
+                <div className="text-center space-y-3 text-muted-foreground">
+                    <div className="rounded-full h-8 w-8 border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                    <p className="text-xs font-medium">Carregando planejamento da operação...</p>
                 </div>
             </div>
         );
@@ -275,295 +394,719 @@ function PlanningContent() {
     const suppliers = activeOrder?.items 
         ? Array.from(new Set(activeOrder.items.map(item => item.supplier).filter(Boolean)))
         : [];
-    const suppliersText = suppliers.length > 0 ? suppliers.join(', ') : 'N/A';
+    const suppliersText = suppliers.length > 0 ? suppliers.join(', ') : 'Ningbo Haus & Fornecedores Globais';
+
+    const statusKey = activeOperation?.status?.toLowerCase() || 'negociacao';
+    const statusCfg = STATUS_CONFIG[statusKey] || STATUS_CONFIG.negociacao;
+
+    const total_products_value = activeOrder?.total_products_value || 0;
+    const total_cbm = (activeOrder?.items || []).reduce((acc, item) => acc + (item.total_cbm || 0), 0);
+    const totalQty = (activeOrder?.items || []).reduce((acc, item) => acc + (item.quantity || 0), 0);
+    const totalCost = activeOperation?.containers?.reduce((a, c) => a + (c.final_total_cost || 0), 0) || 0;
+
+    const progressPct = Math.round((statusCfg.stepIndex / 7) * 100);
+
+    const TABS = [
+        { id: 'overview', label: 'Visão Geral', icon: Activity, count: null },
+        { id: 'produtos', label: 'Produtos', icon: Package, count: (activeOrder?.items || []).length },
+        { id: 'premissas', label: 'Premissas', icon: SlidersHorizontal, count: null },
+        { id: 'preco_definitivo', label: 'Preço Definitivo', icon: DollarSign, count: null },
+        { id: 'financeiro', label: 'Financeiro', icon: Receipt, count: null },
+        { id: 'arquivos', label: 'Arquivos', icon: FileSpreadsheet, count: null },
+    ];
+
+    const startDateStr = activeOperation?.date_negociacao 
+        ? new Date(activeOperation.date_negociacao).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
+        : '10 de Ago';
+
+    const targetDateStr = activeOperation?.date_entregue
+        ? new Date(activeOperation.date_entregue).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
+        : activeOperation?.date_aduana 
+        ? new Date(activeOperation.date_aduana).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
+        : '18 de Out, 2026';
+
+    const isDefinitiveMode = activeOperation?.calculation_mode === 'preco_definitivo';
 
     return (
-        <div className="flex-1 flex flex-col h-full text-sm text-slate-600">
-            <div className="w-full p-4 md:p-6">
-                
-                {/* Main Content Layout */}
-                <div className="space-y-6">
+        <div className={cn(
+            "w-full min-h-screen pb-12 transition-colors",
+            isDefinitiveMode ? "bg-emerald-500/[0.015]" : "bg-white"
+        )}>
+            
+            {/* ── 1. Hero Header (Topo Executivo) ── */}
+            <div className={cn(
+                "pt-2 pb-5 border-b mb-5 transition-colors",
+                isDefinitiveMode ? "border-emerald-500/20" : "border-border"
+            )}>
+                <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                    
+                    <div>
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                            <div 
+                                className="flex items-center gap-2 group cursor-pointer inline-flex" 
+                                onClick={() => setIsDispatchDialogOpen(true)}
+                                title="Clique para editar o nome da operação"
+                            >
+                                <h1 className="text-xl font-bold tracking-tight text-foreground font-display group-hover:text-primary transition-colors">
+                                    {activeOperation?.name || activeOrder?.name || 'Planejamento de Operação'}
+                                </h1>
+                                <Edit2 className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary transition-colors opacity-0 group-hover:opacity-100" />
+                            </div>
 
-                    {/* Order Header Actions */}
-                    <div className="flex flex-wrap items-center justify-between gap-4 mb-6 border-b border-slate-200 pb-6">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                            Order ID: <span className="text-orange-500">#{activeOrder?.name || 'N/A'}</span>
-                        </h2>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700">
-                            <CheckCircle2 className="w-4 h-4 text-slate-400" />
-                            Pagamento Finalizados
-                        </span>
-                        <span className="inline-flex items-center px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-sm font-medium">
-                            Operação Finalizada
-                        </span>
-                        <div className="w-full mt-1 text-sm text-slate-400">
-                            28 de Abril de 2026, 13h30m
+                            {/* Mode Pill Badge */}
+                            {isDefinitiveMode ? (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-2xs">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                    VALORES REAIS
+                                </span>
+                            ) : (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-muted text-muted-foreground border border-border flex items-center gap-1">
+                                    <SlidersHorizontal className="w-2.5 h-2.5" />
+                                    PREMISSAS (ESTIMADO)
+                                </span>
+                            )}
+                        </div>
+
+                        {/* Location & Logistical Route Subtitle */}
+                        <div 
+                            onClick={() => setIsDispatchDialogOpen(true)}
+                            className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 flex-wrap cursor-pointer hover:text-foreground transition-colors group"
+                            title="Clique para editar a rota e o despacho"
+                        >
+                            <MapPin className="w-3.5 h-3.5 text-muted-foreground/70 shrink-0 group-hover:text-primary transition-colors" />
+                            <span>
+                                {suppliersText} · Origem: Ningbo (CN) ➔ {activeOperation?.dispatch_port || 'Porto de Entrada (BR)'} · Destino: {activeOperation?.dispatch_destination || 'CD Lisa'}
+                            </span>
                         </div>
                     </div>
 
-                    {/* Base de Cálculo Toggle */}
-                    {activeOperation && (
-                        <div className="flex items-center mt-4 sm:mt-0">
-                            <div className="flex items-center p-0.5 bg-slate-100/80 border border-slate-200/60 rounded-lg">
-                                <button
-                                    onClick={() => handleCalculationModeChange('premissas')}
-                                    className={`px-4 py-1.5 text-[11px] font-bold rounded-md transition-all tracking-wide ${
-                                        activeOperation.calculation_mode === 'premissas' || !activeOperation.calculation_mode
-                                            ? 'bg-white text-slate-800 shadow-sm border border-slate-200/50'
-                                            : 'text-slate-500 hover:text-slate-800'
-                                    }`}
+                    {/* Top Action Buttons */}
+                    <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+                        {/* XLSX Reports Dropdown */}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
                                 >
-                                    Premissas
-                                </button>
-                                <button
-                                    onClick={() => handleCalculationModeChange('preco_definitivo')}
-                                    className={`px-4 py-1.5 text-[11px] font-bold rounded-md transition-all tracking-wide ${
-                                        activeOperation.calculation_mode === 'preco_definitivo'
-                                            ? 'bg-white text-slate-800 shadow-sm border border-slate-200/50'
-                                            : 'text-slate-500 hover:text-slate-800'
-                                    }`}
-                                >
-                                    Preço Definitivo
-                                </button>
-                            </div>
-                        </div>
-                    )}
+                                    <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                                    <span>Relatórios XLSX</span>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48 text-xs">
+                                <DropdownMenuItem onClick={() => downloadReport('proforma', 'Proforma Invoice (PI)')} disabled={downloadingReport !== null}>
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-blue-600" />
+                                    <span>Proforma Invoice (PI)</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => downloadReport('packing-list', 'Packing List (PL)')} disabled={downloadingReport !== null}>
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-emerald-600" />
+                                    <span>Packing List (PL)</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => downloadReport('commercial-invoice', 'Commercial Invoice (CI)')} disabled={downloadingReport !== null}>
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-amber-600" />
+                                    <span>Commercial Invoice (CI)</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => downloadReport('mold', 'Relatório de Moldes')} disabled={downloadingReport !== null}>
+                                    <FileCode2 className="w-3.5 h-3.5 mr-2 text-purple-600" />
+                                    <span>Relatório de Moldes</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        {/* Edit Dispatch / Operation */}
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setIsDispatchDialogOpen(true)}
+                            className="h-8 px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
+                        >
+                            <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
+                            <span>Editar Despacho</span>
+                        </Button>
+
+                        {/* Primary Button */}
+                        {currentTab === 'premissas' ? (
+                            <Button
+                                size="sm"
+                                onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
+                                disabled={savingPremissas}
+                                className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                            >
+                                {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                                <span>{savingPremissas ? 'Salvando...' : 'Salvar Premissas'}</span>
+                            </Button>
+                        ) : (
+                            <Button
+                                size="sm"
+                                onClick={() => setIsAddProductOpen(true)}
+                                className={cn(
+                                    "h-8 px-3.5 text-xs font-semibold rounded-lg shadow-2xs gap-1.5 cursor-pointer transition-all",
+                                    isDefinitiveMode
+                                        ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                        : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
+                                )}
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Adicionar Produto</span>
+                            </Button>
+                        )}
+                    </div>
+
                 </div>
 
-                {/* Info Cards Row */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                {/* ── 2. Inline Key Metrics Row (Faixa Horizontal de Métricas) ── */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-y-3 gap-x-6 pt-4 mt-4 border-t border-border/70 text-xs">
                     
-                    {/* Customer Info */}
-                    <div className="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="font-semibold text-slate-900">Informações de Importação</h3>
-                            <button className="text-slate-400 hover:text-slate-600">
-                                <MoreHorizontal className="w-5 h-5" />
-                            </button>
+                    {/* 1. Valor FOB */}
+                    <div className={cn(
+                        "transition-all",
+                        isDefinitiveMode && "p-2 -m-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20"
+                    )}>
+                        <span className={cn(
+                            "text-[10px] font-semibold tracking-wider uppercase flex items-center justify-between",
+                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-muted-foreground"
+                        )}>
+                            <span>Valor FOB (USD)</span>
+                            {isDefinitiveMode && (
+                                <span className="text-[9px] font-mono font-bold px-1 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">REAL</span>
+                            )}
+                        </span>
+                        <div className={cn(
+                            "text-base font-bold font-display tabular-nums mt-0.5",
+                            isDefinitiveMode ? "text-emerald-900 dark:text-emerald-200" : "text-foreground"
+                        )}>
+                            {fmtUsd(total_products_value)}
                         </div>
-                        <div className="space-y-3 text-sm">
-                            <div className="grid grid-cols-[80px_1fr] gap-2">
-                                <span className="text-slate-400">Fábricas</span>
-                                <span className="text-slate-900 font-medium">{suppliersText}</span>
-                            </div>
-                                <div className="grid grid-cols-[80px_1fr] gap-2">
-                                    <span className="text-slate-400">Invoices</span>
-                                    <span className="text-slate-900 font-medium">R260424, R212345</span>
-                                </div>
-                                <div className="grid grid-cols-[80px_1fr] gap-2">
-                                    <span className="text-slate-400">Molds</span>
-                                    <span className="text-slate-900 font-medium">AO240925, BR235621</span>
-                                </div>
-                            </div>
-                            <div className="flex gap-2 mt-5">
-                                <Button variant="outline" size="sm" className="flex-1" onClick={() => downloadReport('proforma', 'PI')} disabled={downloadingReport !== null}>{downloadingReport === 'proforma' ? "..." : "PI"}</Button>
-                                <Button variant="outline" size="sm" className="flex-1" onClick={() => downloadReport('packing-list', 'PL')} disabled={downloadingReport !== null}>{downloadingReport === 'packing-list' ? "..." : "PL"}</Button>
-                                <Button variant="outline" size="sm" className="flex-1" onClick={() => downloadReport('commercial-invoice', 'CL')} disabled={downloadingReport !== null}>{downloadingReport === 'commercial-invoice' ? "..." : "CL"}</Button>
-                                <Button variant="outline" size="sm" className="flex-1" onClick={() => downloadReport('mold', 'Mold')} disabled={downloadingReport !== null}>{downloadingReport === 'mold' ? "..." : "Mold"}</Button>
-                            </div>
-                        </div>
-
-                        {/* Payment Details */}
-                        <div className="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
-                            <div className="flex justify-between items-center mb-4">
-                                <h3 className="font-semibold text-slate-900">Detalhes de Pagamento</h3>
-                                <button 
-                                    className="text-slate-400 hover:text-slate-600"
-                                    onClick={() => setIsPaymentDialogOpen(true)}
-                                >
-                                    <MoreHorizontal className="w-5 h-5" />
-                                </button>
-                            </div>
-                            <div className="space-y-3 text-sm">
-                                <div className="grid grid-cols-[100px_1fr] gap-2">
-                                    <span className="text-slate-400">Primeiro Pag.</span>
-                                    <span className="text-slate-900 font-medium">
-                                        {activeOperation?.date_primeiro_pagamento 
-                                            ? new Date(activeOperation.date_primeiro_pagamento).toLocaleDateString('pt-BR') 
-                                            : '-'}
-                                    </span>
-                                </div>
-                                <div className="grid grid-cols-[100px_1fr] gap-2">
-                                    <span className="text-slate-400">Valor de Pag.</span>
-                                    <span className="text-slate-900 font-medium">
-                                        US$ {((definitiveCosts?.produtos_pi || 0) * (activeOperation?.financeiro_pct_primeiro ?? 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                </div>
-                                <div className="grid grid-cols-[100px_1fr] gap-2">
-                                    <span className="text-slate-400">Segundo Pag.</span>
-                                    <span className="text-slate-900 font-medium">
-                                        {activeOperation?.date_segundo_pagamento 
-                                            ? new Date(activeOperation.date_segundo_pagamento).toLocaleDateString('pt-BR') 
-                                            : '-'}
-                                    </span>
-                                </div>
-                                <div className="grid grid-cols-[100px_1fr] gap-2">
-                                    <span className="text-slate-400">Valor de Pag.</span>
-                                    <span className="text-slate-900 font-medium">
-                                        US$ {(((definitiveCosts?.produtos_pi || 0) * (activeOperation?.financeiro_pct_segundo ?? 0) / 100) + (definitiveCosts?.produtos_mold || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                </div>
-                                <div className="grid grid-cols-[100px_1fr] gap-2">
-                                    <span className="text-slate-400">Nacionalização</span>
-                                    <span className="text-slate-900 font-medium">
-                                        {activeOperation?.date_nacionalizacao 
-                                            ? new Date(activeOperation.date_nacionalizacao).toLocaleDateString('pt-BR') 
-                                            : '-'}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Delivery Info */}
-                        <div className="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
-                            <div className="flex justify-between items-center mb-4">
-                                <h3 className="font-semibold text-slate-900">Despacho</h3>
-                                <button 
-                                    className="text-slate-400 hover:text-slate-600"
-                                    onClick={() => setIsDispatchDialogOpen(true)}
-                                >
-                                    <MoreHorizontal className="w-5 h-5" />
-                                </button>
-                            </div>
-                            <div className="space-y-3 text-sm">
-                                <div className="grid grid-cols-[90px_1fr] gap-2">
-                                    <span className="text-slate-400">Empresa</span>
-                                    <span className="text-slate-900 font-medium">{activeOperation?.dispatch_company || '-'}</span>
-                                </div>
-                                <div className="grid grid-cols-[90px_1fr] gap-2">
-                                    <span className="text-slate-400">Acessor</span>
-                                    <span className="text-slate-900 font-medium">{activeOperation?.dispatch_assessor || '-'}</span>
-                                </div>
-                                <div className="grid grid-cols-[90px_1fr] gap-2">
-                                    <span className="text-slate-400">Porto</span>
-                                    <span className="text-slate-900 font-medium">{activeOperation?.dispatch_port || '-'}</span>
-                                </div>
-                                <div className="grid grid-cols-[90px_1fr] gap-2">
-                                    <span className="text-slate-400">Destino Final</span>
-                                    <span className="text-slate-900 font-medium">{activeOperation?.dispatch_destination || '-'}</span>
-                                </div>
-                            </div>
-                        </div>
-
                     </div>
 
-                    {/* Main Content Area: Order Items & Shipping */}
-                    <div className="grid grid-cols-1 lg:grid-cols-[1fr_350px] gap-6">
+                    {/* 2. Custo CIF */}
+                    <div className={cn(
+                        "transition-all",
+                        isDefinitiveMode && "p-2 -m-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 shadow-2xs"
+                    )}>
+                        <span className={cn(
+                            "text-[10px] font-semibold tracking-wider uppercase flex items-center justify-between",
+                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-muted-foreground"
+                        )}>
+                            <span>Custo CIF (BRL)</span>
+                            {isDefinitiveMode ? (
+                                <span className="text-[9px] font-mono font-bold px-1 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">FECHADO</span>
+                            ) : (
+                                <span className="text-[9px] font-mono text-muted-foreground/70">ESTIMADO</span>
+                            )}
+                        </span>
+                        <div className={cn(
+                            "text-base font-bold font-display tabular-nums mt-0.5",
+                            isDefinitiveMode ? "text-emerald-800 dark:text-emerald-300" : "text-foreground"
+                        )}>
+                            {fmtBrl(totalCost)}
+                        </div>
+                    </div>
+
+                    {/* 3. Ocupação do Container */}
+                    <div>
+                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Ocupação Container</span>
+                        <div className="text-xs font-mono font-semibold text-foreground mt-1 flex items-center gap-1.5">
+                            <span className={cn("font-bold", isDefinitiveMode ? "text-emerald-600" : "text-primary")}>
+                                {((total_cbm / 64) * 100).toFixed(0)}%
+                            </span>
+                            <span className="text-muted-foreground font-normal">· {total_cbm.toFixed(1)} / 64 m³</span>
+                        </div>
+                    </div>
+
+                    {/* 4. Previsão de Entrega */}
+                    <div>
+                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Previsão Entrega</span>
+                        <div className="text-xs font-semibold text-foreground mt-1 flex items-center gap-1.5">
+                            <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                            <span>{targetDateStr}</span>
+                        </div>
+                    </div>
+
+                    {/* 5. Despachante / Assessor */}
+                    <div 
+                        onClick={() => setIsDispatchDialogOpen(true)}
+                        className="cursor-pointer group p-1 -m-1 rounded-md hover:bg-muted/30 transition-colors"
+                        title="Clique para editar Operador Logístico"
+                    >
+                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase flex items-center justify-between">
+                            <span>Operador Logístico</span>
+                            <Edit2 className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground" />
+                        </span>
+                        <div className="text-xs font-semibold text-foreground mt-1 flex items-center gap-1.5 truncate" title={activeOperation?.dispatch_company || 'Lisa Logistics'}>
+                            <div className="w-4 h-4 rounded-full bg-zinc-800 text-white flex items-center justify-center text-[9px] font-bold shrink-0">
+                                {(activeOperation?.dispatch_company || 'Lisa Logistics').charAt(0).toUpperCase()}
+                            </div>
+                            <span className="truncate group-hover:text-primary transition-colors">{activeOperation?.dispatch_company || 'Lisa Logistics'}</span>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            {/* ── 3. Sub-Navigation Tabs (Underline Tab Bar) ── */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border mb-4">
+                <div className="flex items-center gap-6 overflow-x-auto -mb-px">
+                    {TABS.map((tab) => {
+                        const isActive = (currentTab === tab.id) || (currentTab === 'overview' && tab.id === 'overview');
+                        const Icon = tab.icon;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => handleTabChange(tab.id)}
+                                className={cn(
+                                    "flex items-center gap-2 py-3 text-xs font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
+                                    isActive
+                                        ? isDefinitiveMode 
+                                            ? "border-emerald-600 text-emerald-700 dark:text-emerald-300 font-semibold"
+                                            : "border-primary text-primary font-semibold"
+                                        : "border-transparent text-muted-foreground hover:text-foreground hover:border-border/60"
+                                )}
+                            >
+                                <Icon className={cn(
+                                    "w-4 h-4", 
+                                    isActive 
+                                        ? isDefinitiveMode ? "text-emerald-600" : "text-primary" 
+                                        : "text-muted-foreground"
+                                )} />
+                                <span>{tab.label}</span>
+                                {tab.count !== null && tab.count > 0 && (
+                                    <span className={cn(
+                                        "px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full transition-colors",
+                                        isActive 
+                                            ? isDefinitiveMode ? "bg-emerald-500/20 text-emerald-700" : "bg-primary/10 text-primary" 
+                                            : "bg-muted text-muted-foreground"
+                                    )}>
+                                        {tab.count}
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* Base de Cálculo Segmented Toggle */}
+                {(currentTab === 'overview' || currentTab === 'produtos') && activeOperation && (
+                    <div className="flex items-center gap-2 py-2 self-end sm:self-auto">
+                        <span className="text-[11px] text-muted-foreground font-medium hidden sm:inline">Base de Cálculo:</span>
+                        <div className={cn(
+                            "flex items-center p-0.5 rounded-lg border transition-all",
+                            isDefinitiveMode ? "bg-emerald-500/10 border-emerald-500/30" : "bg-muted/30 border-border"
+                        )}>
+                            <button
+                                type="button"
+                                onClick={() => handleCalculationModeChange('premissas')}
+                                disabled={changingCalculationMode}
+                                aria-pressed={!isDefinitiveMode}
+                                className={cn(
+                                    "px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer flex items-center gap-1.5",
+                                    changingCalculationMode && "cursor-wait opacity-70",
+                                    !isDefinitiveMode
+                                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs font-semibold"
+                                        : "text-muted-foreground hover:text-foreground"
+                                )}
+                            >
+                                <SlidersHorizontal className="w-3 h-3" />
+                                <span>Premissas</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleCalculationModeChange('preco_definitivo')}
+                                disabled={changingCalculationMode}
+                                aria-pressed={isDefinitiveMode}
+                                className={cn(
+                                    "px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer flex items-center gap-1.5",
+                                    changingCalculationMode && "cursor-wait opacity-70",
+                                    isDefinitiveMode
+                                        ? "bg-emerald-600 text-white shadow-2xs font-bold ring-2 ring-emerald-500/20"
+                                        : "text-muted-foreground hover:text-foreground"
+                                )}
+                            >
+                                {isDefinitiveMode && <Check className="w-3 h-3" />}
+                                <span>Preço Definitivo</span>
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* ── Mode Notice Banner (Visual Cue Strip) ── */}
+            {(currentTab === 'overview' || currentTab === 'produtos') && (
+                <div className={cn(
+                    "flex items-center justify-between px-3.5 py-2 rounded-lg border text-xs mb-6 transition-all",
+                    isDefinitiveMode 
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200 shadow-2xs" 
+                        : "bg-muted/20 border-border text-muted-foreground"
+                )}>
+                    <div className="flex items-center gap-2">
+                        {isDefinitiveMode ? (
+                            <>
+                                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                                    Modo Preço Definitivo Ativo
+                                </span>
+                                <span className="hidden md:inline text-emerald-700/80 dark:text-emerald-400/80 text-[11px]">
+                                    · Todos os custos CIF, impostos DI e despesas unitárias refletem os valores reais fechados.
+                                </span>
+                            </>
+                        ) : (
+                            <>
+                                <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
+                                <span className="font-semibold text-foreground">
+                                    Modo Premissas (Simulação)
+                                </span>
+                                <span className="hidden md:inline text-muted-foreground text-[11px]">
+                                    · Valores estimados conforme premissas e alíquotas padrão da operação.
+                                </span>
+                            </>
+                        )}
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => handleTabChange(isDefinitiveMode ? 'preco_definitivo' : 'premissas')}
+                        className={cn(
+                            "text-[11px] font-semibold hover:underline cursor-pointer flex items-center gap-1 shrink-0 ml-2",
+                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400" : "text-primary"
+                        )}
+                    >
+                        <span>{isDefinitiveMode ? 'Ver Fechamento Real' : 'Ajustar Premissas'}</span>
+                        <ChevronRight className="w-3 h-3" />
+                    </button>
+                </div>
+            )}
+
+            {/* ── 4. Main Content Area (Visão Geral & Produtos / Sub-Views) ── */}
+            <div className="w-full">
+                
+                {(currentTab === 'overview' || currentTab === 'produtos') && (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                         
-                        {/* Order Items Column */}
-                        <div className="space-y-6">
+                        {/* ── Left Column (2/3 width - 8 cols) ── */}
+                        <div className="lg:col-span-8 space-y-6">
                             
-                            {/* Order Items List */}
-                            <div className="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
-                                <div className="flex justify-between items-center mb-4">
-                                    <h3 className="font-semibold text-slate-900">Produtos</h3>
+                            {/* Card A: Pipeline & Cronograma da Operação (Como o Card PROPOSAL da Referência) */}
+                            <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
+                                
+                                <div className="flex items-center justify-between mb-3">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                        Ciclo Operacional & Prazos
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[11px] text-muted-foreground font-medium">
+                                            {activeOperation?.containers?.length || 1} Container{(activeOperation?.containers?.length || 1) > 1 ? 's' : ''} (40&apos; HC)
+                                        </span>
+                                        <span className="text-border text-xs hidden sm:inline">•</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsDatesDialogOpen(true)}
+                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                            title="Ajustar datas do cronograma"
+                                        >
+                                            <Calendar className="w-3 h-3 text-muted-foreground" />
+                                            <span>Ajustar Datas</span>
+                                        </button>
+                                    </div>
                                 </div>
-                                <div className="space-y-4">
+
+                                <div 
+                                    onClick={() => setIsDatesDialogOpen(true)}
+                                    className="flex items-center gap-4 text-xs text-muted-foreground cursor-pointer group hover:text-foreground transition-colors inline-flex"
+                                    title="Clique para ajustar o cronograma e datas"
+                                >
+                                    <div className="flex items-center gap-1 group-hover:text-primary transition-colors">
+                                        <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <span>Início: {startDateStr}</span>
+                                    </div>
+                                    <span className="text-border">•</span>
+                                    <div className="flex items-center gap-1 group-hover:text-primary transition-colors">
+                                        <Target className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <span>Previsão Entrega: {targetDateStr}</span>
+                                    </div>
+                                    <Edit2 className="w-3 h-3 text-muted-foreground/50 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                </div>
+
+                                <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+                                    Acompanhamento de fabricação, inspeção de qualidade, estufagem e desembaraço aduaneiro. Total de {(activeOrder?.items || []).length} SKUs e {totalQty.toLocaleString('pt-BR')} unidades.
+                                </p>
+
+                                {/* Visual Progress Bar Strip (Inspirada na Barra Verde Listrada da Referência) */}
+                                <div className="mt-5 pt-3 border-t border-border">
+                                    
+                                    <div className="flex items-center justify-between text-xs mb-1.5">
+                                        <span className="font-semibold text-foreground text-[11px]">
+                                            Etapa {statusCfg.stepIndex} de 7: {statusCfg.label}
+                                        </span>
+                                        <span className="text-rose-600 dark:text-rose-400 font-semibold text-[11px]">
+                                            {statusCfg.stepIndex <= 3 ? 'Aguardando Estufagem' : statusCfg.stepIndex <= 5 ? 'Em Trânsito Internacional' : 'Liberação Aduaneira'}
+                                        </span>
+                                    </div>
+
+                                    {/* Striped Progress Bar Container */}
+                                    <div className="h-7 w-full bg-muted/50 rounded-md overflow-hidden p-0.5 border border-border flex items-center relative">
+                                        <div 
+                                            className="h-full bg-emerald-500 rounded flex items-center justify-center text-white text-[11px] font-bold px-3 transition-all relative overflow-hidden"
+                                            style={{ width: `${Math.max(18, progressPct)}%` }}
+                                        >
+                                            {/* Striped overlay effect */}
+                                            <div className="absolute inset-0 opacity-20 bg-[linear-gradient(45deg,rgba(255,255,255,0.25)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.25)_50%,rgba(255,255,255,0.25)_75%,transparent_75%,transparent)] bg-[length:16px_16px]" />
+                                            <span className="relative z-10 truncate">Etapa {statusCfg.stepIndex} de 7</span>
+                                        </div>
+
+                                        {/* Target End Milestone Marker */}
+                                        <div 
+                                            onClick={() => setIsDatesDialogOpen(true)}
+                                            className="absolute right-3 text-[10px] font-mono font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                                            title="Clique para ajustar data de entrega"
+                                        >
+                                            {targetDateStr}
+                                        </div>
+                                    </div>
+
+                                    {/* Sub-Legenda & Milestone Nodes */}
+                                    <div 
+                                        onClick={() => setIsDatesDialogOpen(true)}
+                                        className="flex items-center justify-between text-[11px] text-muted-foreground mt-2 cursor-pointer hover:text-foreground transition-colors group"
+                                        title="Clique para ajustar datas"
+                                    >
+                                        <span className="group-hover:text-primary transition-colors">Kick-off · {startDateStr}</span>
+                                        <span className="text-blue-600 dark:text-blue-400 font-medium">
+                                            30% Sinal na PI · 70% Saldo no Embarque
+                                        </span>
+                                        <span className="group-hover:text-primary transition-colors">Entrega CD · {targetDateStr}</span>
+                                    </div>
+                                </div>
+
+                                {/* Card Footer Actions */}
+                                <div className="flex items-center justify-end gap-2 mt-5 pt-4 border-t border-border">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleTabChange('premissas')}
+                                        className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer shadow-2xs"
+                                    >
+                                        <span>Ver Premissas & Taxas</span>
+                                        <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                                    </Button>
+
+                                    <Button
+                                        size="sm"
+                                        onClick={() => handleTabChange('financeiro')}
+                                        className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                                    >
+                                        <span>Fluxo Financeiro</span>
+                                        <ChevronRight className="w-3.5 h-3.5" />
+                                    </Button>
+                                </div>
+
+                            </div>
+
+                            {/* Card B: Produtos & Itens da Carga */}
+                            <div className={cn(
+                                "bg-card border rounded-lg overflow-hidden shadow-2xs transition-all",
+                                isDefinitiveMode ? "border-emerald-500/30" : "border-border"
+                            )}>
+                                
+                                {/* Header */}
+                                <div className={cn(
+                                    "px-4 py-2.5 border-b flex items-center justify-between transition-colors",
+                                    isDefinitiveMode ? "bg-emerald-500/10 border-emerald-500/20" : "bg-muted/20 border-border"
+                                )}>
+                                    <div className="flex items-center gap-2">
+                                        <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
+                                            Produtos & Carga
+                                        </h3>
+                                        <span className={cn(
+                                            "text-[10px] font-mono px-1.5 py-0.2 rounded font-medium",
+                                            isDefinitiveMode ? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-300" : "bg-muted text-muted-foreground"
+                                        )}>
+                                            {(activeOrder?.items || []).length} SKUs · {totalQty.toLocaleString('pt-BR')} un
+                                            {isDefinitiveMode && ' · Custos Finais'}
+                                        </span>
+                                    </div>
+
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setIsAddProductOpen(true)}
+                                        className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2 cursor-pointer"
+                                    >
+                                        <Plus className="w-3.5 h-3.5" />
+                                        <span>Adicionar</span>
+                                    </Button>
+                                </div>
+
+                                {/* Table Rows */}
+                                <div className="divide-y divide-border">
                                     {(!activeOrder?.items || activeOrder.items.length === 0) ? (
-                                        <div className="text-center py-6 text-slate-400 text-sm border-2 border-dashed border-slate-100 rounded-xl">
-                                            Nenhum produto neste pedido.
+                                        <div className="p-12 text-center text-muted-foreground">
+                                            <Package className="w-8 h-8 mx-auto mb-2 text-muted-foreground/40" />
+                                            <p className="text-xs font-medium">Nenhum produto cadastrado neste pedido.</p>
+                                            <button
+                                                onClick={() => setIsAddProductOpen(true)}
+                                                className="mt-2 text-xs text-primary hover:underline font-semibold cursor-pointer"
+                                            >
+                                                + Adicionar Primeiro Produto
+                                            </button>
                                         </div>
                                     ) : (
                                         activeOrder.items.map((item, idx) => {
-                                            const v127 = item.variants?.find(v => v.voltage === '127V' || v.voltage === '127v');
-                                            const v220 = item.variants?.find(v => v.voltage === '220V' || v.voltage === '220v');
-                                            
                                             return (
-                                                <div key={idx}>
-                                                    <div className="flex items-center gap-4 group hover:bg-slate-50 p-2 -mx-2 rounded-lg transition-colors cursor-pointer border border-transparent hover:border-slate-100">
-                                                        <div className="w-16 h-12 bg-slate-100 rounded-lg border border-slate-200 overflow-hidden relative shrink-0">
-                                                            {item.photo_url ? (
-                                                                <Image 
-                                                                    src={item.photo_url} 
-                                                                    alt={item.product_name || "Product"} 
-                                                                    fill 
-                                                                    className="object-cover"
-                                                                />
-                                                            ) : (
-                                                                <div className="w-full h-full flex items-center justify-center text-slate-300">
-                                                                    <Package className="w-6 h-6" />
-                                                                </div>
-                                                            )}
+                                                <div 
+                                                    key={idx}
+                                                    className="p-3.5 hover:bg-muted/20 transition-colors flex items-center gap-3.5 text-xs group"
+                                                >
+                                                    {/* Thumbnail */}
+                                                    <div className="w-12 h-11 bg-muted/40 rounded-lg border border-border overflow-hidden relative shrink-0 flex items-center justify-center">
+                                                        {item.photo_url ? (
+                                                            <Image 
+                                                                src={item.photo_url} 
+                                                                alt={item.product_name || "Product"} 
+                                                                fill 
+                                                                className="object-cover"
+                                                            />
+                                                        ) : (
+                                                            <Package className="w-4 h-4 text-muted-foreground/50" />
+                                                        )}
+                                                    </div>
+
+                                                    {/* Product Info & Margin Chips */}
+                                                    <div className="flex-1 min-w-0 pr-2">
+                                                        <div className="text-[11px] text-muted-foreground truncate mb-0.5">
+                                                            {item.supplier || 'Fornecedor não informado'}
                                                         </div>
-                                                        <div className="flex-1 min-w-0">
-                                                            <div className="text-xs text-slate-400 mb-0.5 truncate">{item.supplier || 'N/A'}</div>
-                                                            <div className="font-semibold text-slate-900 text-sm truncate">{item.product_name}</div>
-                                                            {item.variants && item.variants.length > 0 ? (
-                                                                <div className="text-[11px] text-slate-500 mt-1 flex items-center flex-wrap gap-x-2 gap-y-1">
-                                                                    <span className="font-medium text-slate-400">MC % sem Difal:</span>
-                                                                    {[...item.variants].sort((a, b) => (a.voltage || '').localeCompare(b.voltage || '')).map((v, i) => (
-                                                                        <React.Fragment key={i}>
-                                                                            {i > 0 && <span className="text-slate-300">|</span>}
-                                                                            <span>{v.voltage}: <strong className="text-slate-700">{((v.margin_no_difal_percent || 0) * 100).toFixed(1)}%</strong></span>
-                                                                        </React.Fragment>
-                                                                    ))}
-                                                                </div>
-                                                            ) : item.mc_cbm_sem_difal_percent !== undefined ? (
-                                                                <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-2">
-                                                                    <span className="font-medium text-slate-400">MC % sem Difal:</span>
-                                                                    <strong className="text-slate-700">{((item.mc_cbm_sem_difal_percent || 0) * 100).toFixed(1)}%</strong>
-                                                                </div>
-                                                            ) : null}
+                                                        <div className="font-semibold text-foreground text-xs truncate" title={item.product_name}>
+                                                            {item.product_name}
                                                         </div>
-                                                        <div className="text-right shrink-0">
-                                                            <div className="text-xs text-slate-400 mb-0.5">Preço</div>
-                                                            <div className="font-bold text-slate-900">${(item.unit_fob || 0).toFixed(2)}</div>
+
+                                                        {/* Margin / Voltage Breakdown */}
+                                                        {item.variants && item.variants.length > 0 ? (
+                                                            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                                                <span className="text-[10px] text-muted-foreground font-medium">MC s/ Difal:</span>
+                                                                {[...item.variants].sort((a, b) => (a.voltage || '').localeCompare(b.voltage || '')).map((v, i) => (
+                                                                    <span 
+                                                                        key={i}
+                                                                        className={cn(
+                                                                            "px-1.5 py-0.2 rounded border text-[10px] font-mono",
+                                                                            isDefinitiveMode 
+                                                                                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+                                                                                : "bg-muted/60 border-border text-foreground"
+                                                                        )}
+                                                                    >
+                                                                        {v.voltage}: <strong>{((v.margin_no_difal_percent || 0) * 100).toFixed(1)}%</strong>
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        ) : item.mc_cbm_sem_difal_percent !== undefined ? (
+                                                            <div className="flex items-center gap-1.5 mt-1">
+                                                                <span className="text-[10px] text-muted-foreground font-medium">MC s/ Difal:</span>
+                                                                <span className={cn(
+                                                                    "px-1.5 py-0.2 rounded border text-[10px] font-mono",
+                                                                    isDefinitiveMode 
+                                                                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+                                                                        : "bg-muted/60 border-border text-foreground"
+                                                                )}>
+                                                                    <strong>{((item.mc_cbm_sem_difal_percent || 0) * 100).toFixed(1)}%</strong>
+                                                                </span>
+                                                            </div>
+                                                        ) : null}
+                                                    </div>
+
+                                                    {/* Unit FOB Price */}
+                                                    <div className="text-right shrink-0">
+                                                        <div className="text-[10px] text-muted-foreground mb-0.5">
+                                                            {isDefinitiveMode ? 'FOB Real' : 'Preço FOB'}
                                                         </div>
-                                                        <div className="text-right ml-4 shrink-0">
-                                                            <div className="text-xs text-slate-400 mb-0.5">Qtd</div>
-                                                            <div className="font-bold text-slate-900">{item.quantity}</div>
-                                                        </div>
-                                                        <div className="text-right ml-4 shrink-0">
-                                                            <div className="text-xs text-slate-400 mb-0.5">Volume</div>
-                                                            <div className="font-bold text-slate-900">{(item.total_cbm || 0).toFixed(2)}</div>
-                                                        </div>
-                                                        <div className="ml-4 shrink-0 flex items-center">
-                                                            <DropdownMenu>
-                                                                <DropdownMenuTrigger asChild>
-                                                                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                                        <MoreHorizontal className="h-4 w-4" />
-                                                                    </Button>
-                                                                </DropdownMenuTrigger>
-                                                                <DropdownMenuContent align="end">
-                                                                    <DropdownMenuItem onClick={() => { setDetailProduct(item); setIsDetailOpen(true); }}>
-                                                                        <FileText className="w-4 h-4 mr-2" />
-                                                                        Detalhamento
-                                                                    </DropdownMenuItem>
-                                                                    <DropdownMenuItem onClick={() => { setEditProduct(item); setIsEditProductOpen(true); }}>
-                                                                        <Edit2 className="w-4 h-4 mr-2" />
-                                                                        Editar
-                                                                    </DropdownMenuItem>
-                                                                    <DropdownMenuSeparator />
-                                                                    <DropdownMenuItem onClick={() => handleDeleteProduct(item.product_name || '')}>
-                                                                        <Trash2 className="w-4 h-4 mr-2" />
-                                                                        Excluir
-                                                                    </DropdownMenuItem>
-                                                                </DropdownMenuContent>
-                                                            </DropdownMenu>
+                                                        <div className={cn(
+                                                            "font-mono font-semibold tabular-nums",
+                                                            isDefinitiveMode ? "text-emerald-800 dark:text-emerald-300" : "text-foreground"
+                                                        )}>
+                                                            ${(item.unit_fob || 0).toFixed(2)}
                                                         </div>
                                                     </div>
-                                                    {idx < (activeOrder.items?.length || 0) - 1 && (
-                                                        <div className="my-2">
-                                                            <Separator />
+
+                                                    {/* Quantity */}
+                                                    <div className="text-right shrink-0 min-w-[50px]">
+                                                        <div className="text-[10px] text-muted-foreground mb-0.5">Qtd</div>
+                                                        <div className="font-mono font-semibold text-foreground tabular-nums">
+                                                            {item.quantity?.toLocaleString('pt-BR')}
                                                         </div>
-                                                    )}
+                                                    </div>
+
+                                                    {/* Volume */}
+                                                    <div className="text-right shrink-0 min-w-[60px]">
+                                                        <div className="text-[10px] text-muted-foreground mb-0.5">Volume</div>
+                                                        <div className="font-mono font-semibold text-foreground tabular-nums">
+                                                            {(item.total_cbm || 0).toFixed(2)} m³
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Actions Menu */}
+                                                    <div className="shrink-0 flex items-center">
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground cursor-pointer">
+                                                                    <MoreHorizontal className="h-4 w-4" />
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end" className="text-xs">
+                                                                <DropdownMenuItem onClick={() => { setDetailProduct(item); setIsDetailOpen(true); }}>
+                                                                    <FileText className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                                                                    <span>Detalhamento Técnico</span>
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem onClick={() => { setEditProduct(item); setIsEditProductOpen(true); }}>
+                                                                    <Edit2 className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                                                                    <span>Editar Produto</span>
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuSeparator />
+                                                                <DropdownMenuItem 
+                                                                    onClick={() => handleDeleteProduct(item.product_name || '')}
+                                                                    className="text-rose-600 dark:text-rose-400 focus:text-rose-600"
+                                                                >
+                                                                    <Trash2 className="w-3.5 h-3.5 mr-2" />
+                                                                    <span>Excluir</span>
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    </div>
                                                 </div>
                                             );
                                         })
                                     )}
-
-                                    {/* Add Product Button */}
-                                    <button 
-                                        onClick={() => setIsAddProductOpen(true)}
-                                        className="w-full py-4 mt-2 border-2 border-dashed border-slate-200 rounded-xl text-slate-400 font-semibold hover:bg-slate-50 hover:text-slate-600 hover:border-slate-300 transition flex justify-center items-center gap-2"
-                                    >
-                                        <Plus className="w-5 h-5" />
-                                        ADICIONAR PRODUTO
-                                    </button>
                                 </div>
                             </div>
 
+                        </div>
+
+                        {/* ── Right Column (1/3 width - 4 cols - Notas & Diário) ── */}
+                        <div className="lg:col-span-4 flex flex-col h-full">
+                            
+                            {/* Card: Notas & Diário de Bordo da Operação */}
+                            {(activeOperation?.id || operationId) && (
+                                <OperationNotesSidebar operationId={activeOperation?.id || Number(operationId)} />
+                            )}
+
+                        </div>
+
+                    </div>
+                )}
+
+                {/* ── Sub-Views (Premissas, Preço Definitivo, Financeiro, Arquivos, Notas) ── */}
+                {currentTab !== 'overview' && currentTab !== 'produtos' && operationId && (
+                    <div className="bg-card border border-border rounded-lg p-6 shadow-2xs">
+                        <OperationDetail 
+                            operationId={Number(operationId)} 
+                            initialTab={currentTab} 
+                        />
+                    </div>
+                )}
+
+            </div>
+
+            {/* Modals & Dialogs */}
             {activeOrder && (
                 <AddProductDialog 
                     container={activeOrder.id === -1 ? null : activeOrder}
@@ -595,139 +1138,23 @@ function PlanningContent() {
                 />
             )}
 
-                            {/* Order Summary */}
-                            <div className="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
-                                <h3 className="font-semibold text-slate-900 mb-4">Resumo da Compra</h3>
-                                <div className="space-y-3 text-sm">
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-slate-500">Quantidade Total</span>
-                                        <span className="font-semibold text-slate-900">{(activeOrder?.items || []).length} Itens</span>
-                                        <span className="font-bold text-slate-900 text-lg">{(activeOrder?.items || []).reduce((acc, item) => acc + (item.quantity || 0), 0)}</span>
-                                    </div>
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-slate-500">Volume Total</span>
-                                        <span className="text-slate-400 text-xs">{(activeOrder?.items || []).reduce((acc, item) => acc + (item.total_cbm || 0), 0).toFixed(2)} m³ / 64.00 m³</span>
-                                        <span className="font-semibold text-slate-900">{(activeOrder?.items || []).reduce((acc, item) => acc + (item.total_cbm || 0), 0).toFixed(2)} m³</span>
-                                    </div>
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-slate-500">Margem Média</span>
-                                        <span className="font-semibold text-slate-900">27%</span>
-                                    </div>
-                                    
-                                    <div className="py-2">
-                                        <Separator />
-                                    </div>
-                                    
-                                    <div className="flex justify-between items-center">
-                                        <span className="font-medium text-slate-900">Preço Final (FOB)</span>
-                                        <span className="font-bold text-slate-900 text-lg">${(activeOrder?.total_products_value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-
-                        {/* Shipping Info Column */}
-                        <div className="bg-white border border-slate-200 shadow-sm rounded-xl p-5 flex flex-col">
-                            <div className="flex justify-between items-center mb-6">
-                                <h3 className="font-semibold text-slate-900">Informações de Envio</h3>
-                                <button className="text-slate-400 hover:text-slate-600">
-                                    <MoreHorizontal className="w-5 h-5" />
-                                </button>
-                            </div>
-                            <div className="flex justify-between items-end mb-8 border-b border-slate-200 pb-4">
-                                <div>
-                                    <div className="text-slate-400 text-xs mb-1">Rastreio</div>
-                                    <div className="font-bold text-orange-500 text-lg">SHP-56789</div>
-                                </div>
-                                <div className="text-right">
-                                    <div className="text-slate-400 text-xs mb-1">Status</div>
-                                    <span className="inline-block px-2 py-1 rounded bg-purple-100 text-purple-700 text-xs font-medium">
-                                        Normal
-                                    </span>
-                                </div>
-                            </div>
-                            
-                            {/* Timeline */}
-                            <div className="relative flex-1">
-                                {/* Connecting Line */}
-                                <div className="absolute left-[88px] top-4 bottom-4 w-0.5 bg-orange-500/30 rounded"></div>
-                                <div className="space-y-6">
-                                    
-                                    {/* Step 1 */}
-                                    <div className="flex relative">
-                                        <div className="w-20 text-right pr-4 pt-1">
-                                            <div className="text-xs text-slate-500 font-medium">July 29, 2025</div>
-                                            <div className="text-[10px] text-slate-400">01:15 PM</div>
-                                        </div>
-                                        <div className="relative z-10 flex items-center justify-center w-6 h-6 rounded-full bg-white border-2 border-orange-500 text-orange-500 shrink-0 mt-0.5">
-                                            <Check className="w-3 h-3" />
-                                        </div>
-                                        <div className="pl-4 pb-2">
-                                            <div className="font-semibold text-slate-900 text-sm">Fabricação</div>
-                                            <div className="text-xs text-slate-400 mt-0.5">Package delivered to recipient</div>
-                                        </div>
-                                    </div>
-                                    
-                                    {/* Step 2 */}
-                                    <div className="flex relative">
-                                        <div className="w-20 text-right pr-4 pt-1">
-                                            <div className="text-xs text-slate-500 font-medium">July 29, 2025</div>
-                                            <div className="text-[10px] text-slate-400">09:30 AM</div>
-                                        </div>
-                                        <div className="relative z-10 flex items-center justify-center w-6 h-6 rounded-full bg-white border-2 border-orange-500 text-orange-500 shrink-0 mt-0.5">
-                                            <Bike className="w-3 h-3" />
-                                        </div>
-                                        <div className="pl-4 pb-2">
-                                            <div className="font-semibold text-slate-900 text-sm">Em Transito</div>
-                                            <div className="text-xs text-slate-400 mt-0.5">Out for delivery to the recipient</div>
-                                        </div>
-                                    </div>
-                                    
-                                    {/* Step 3 */}
-                                    <div className="flex relative">
-                                        <div className="w-20 text-right pr-4 pt-1">
-                                            <div className="text-xs text-slate-500 font-medium">July 29, 2025</div>
-                                            <div className="text-[10px] text-slate-400">03:00 PM</div>
-                                        </div>
-                                        <div className="relative z-10 flex items-center justify-center w-6 h-6 rounded-full bg-white border-2 border-orange-500 text-orange-500 shrink-0 mt-0.5">
-                                            <Package className="w-3 h-3" />
-                                        </div>
-                                        <div className="pl-4 pb-2">
-                                            <div className="font-semibold text-slate-900 text-sm">Aduaneira</div>
-                                            <div className="text-xs text-slate-400 mt-0.5">En route to the distribution<br/>center</div>
-                                        </div>
-                                    </div>
-                                    
-                                    {/* Step 4 */}
-                                    <div className="flex relative">
-                                        <div className="w-20 text-right pr-4 pt-1">
-                                            <div className="text-xs text-slate-500 font-medium">July 30, 2025</div>
-                                            <div className="text-[10px] text-slate-400">11:00 AM</div>
-                                        </div>
-                                        <div className="relative z-10 flex items-center justify-center w-6 h-6 rounded-full bg-white border-2 border-orange-500 text-orange-500 shrink-0 mt-0.5">
-                                            <Truck className="w-3 h-3" />
-                                        </div>
-                                        <div className="pl-4">
-                                            <div className="font-semibold text-slate-900 text-sm">Entregue</div>
-                                            <div className="text-xs text-slate-400 mt-0.5">Package picked up from the<br/>warehouse</div>
-                                        </div>
-                                    </div>
-
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <EditDispatchDialog
                 open={isDispatchDialogOpen}
                 onOpenChange={setIsDispatchDialogOpen}
                 operation={activeOperation}
                 onSave={(updated) => {
                     setActiveOperation(updated);
-                    // Also update activeOrder if needed, but dispatch fields are in operation
+                    loadData();
+                }}
+            />
+
+            <EditDatesDialog
+                open={isDatesDialogOpen}
+                onOpenChange={setIsDatesDialogOpen}
+                operation={activeOperation}
+                onSave={(updated) => {
+                    setActiveOperation(updated);
+                    loadData();
                 }}
             />
 

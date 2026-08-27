@@ -1,5 +1,4 @@
 import json
-import shutil
 from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -10,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.time import utcnow
 from app.modules.sales.product_filters import is_animoshop_company
 
 from .models import FinancialPosting, PostingStatus, PostingType
@@ -245,7 +245,6 @@ async def delete_category(
     return {"message": "Category deleted successfully"}
 
 
-from app.core.deps import get_current_active_superuser
 
 # DRE Endpoints
 
@@ -331,7 +330,7 @@ async def upload_file(
     company_dir = UPLOAD_DIR / str(company_id)
     company_dir.mkdir(parents=True, exist_ok=True)
     
-    timestamp = int(datetime.utcnow().timestamp())
+    timestamp = int(utcnow().timestamp())
     safe_filename = file.filename or "upload"
     filename = f"{timestamp}_{safe_filename}"
     file_path = company_dir / filename

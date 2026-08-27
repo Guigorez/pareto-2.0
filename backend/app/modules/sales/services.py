@@ -1,5 +1,5 @@
 from datetime import date, datetime, timedelta
-from typing import Optional, Dict, List
+from typing import Optional, Dict
 
 from app.modules.sales.schemas import (
     ChannelPerformance,

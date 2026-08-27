@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.time import utcnow
 from app.modules.purchase.models import SupplierFactory, MoldFactory
 from app.modules.purchase.schemas import (
     SupplierFactoryCreate, SupplierFactoryUpdate, SupplierFactoryResponse,
@@ -58,7 +59,7 @@ async def update_factory(
     for key, value in update_data.items():
         setattr(db_factory, key, value)
         
-    db_factory.updated_at = datetime.utcnow()
+    db_factory.updated_at = utcnow()
     
     db.add(db_factory)
     await db.commit()
@@ -137,4 +138,3 @@ async def delete_mold_factory(factory_id: int, db: AsyncSession = Depends(get_as
     await db.delete(factory)
     await db.commit()
     return None
-

@@ -28,6 +28,11 @@ except ImportError:
 
 from app.core.config import settings
 
+
+# Once this revision is applied, the public schema no longer needs the legacy
+# ALTER TABLE fallback during every application startup.
+LEGACY_SCHEMA_MIGRATION_REVISION = "7c8d9e0f1234"
+
 # =============================================================================
 # 1. APP DATABASE - ASYNC ENGINE (CRUD Operations)
 # =============================================================================
@@ -150,7 +155,6 @@ async def create_company_schema(schema_name: str):
         return
         
     from sqlalchemy import text
-    from sqlalchemy.schema import CreateSchema
     from sqlmodel import SQLModel
     
     async with async_engine.begin() as conn:
@@ -164,6 +168,28 @@ async def create_company_schema(schema_name: str):
         await conn.execute(text("SET search_path TO public"))
 
 
+def register_sqlmodel_metadata() -> None:
+    """Import every SQLModel module that participates in the app schema.
+
+    Keeping this registration in one place prevents ``create_all`` and the
+    migration bootstrap command from seeing different dependency graphs.
+    """
+    import app.modules.auth.models  # noqa: F401
+    import app.modules.config.models  # noqa: F401
+    import app.modules.finance.marketplace.models  # noqa: F401
+    import app.modules.finance.models  # noqa: F401
+    import app.modules.inventory.models  # noqa: F401
+    import app.modules.mercado_livre.models  # noqa: F401
+    import app.modules.notifications.models  # noqa: F401
+    import app.modules.purchase.models  # noqa: F401
+    import app.modules.refunds.models  # noqa: F401
+    import app.modules.rma.models  # noqa: F401
+    import app.modules.sales.models  # noqa: F401
+    import app.modules.tasks.models  # noqa: F401
+
+    import app.core.company  # noqa: F401
+
+
 async def init_db():
     """
     Initialize database tables.
@@ -172,50 +198,31 @@ async def init_db():
     # Import SQLModel models to register them with metadata
     from sqlmodel import SQLModel
 
-    from app.modules.auth.models import Role, RolePermission  # noqa: F401
-    from app.core.company import Company, UserCompany  # noqa: F401
+    register_sqlmodel_metadata()
+
     from app.modules.config.models import AppConfig
-    from app.modules.inventory.models import Inventory, InventoryHistory, InventoryItemHistory, ProductProfile  # noqa: F401
-    from app.modules.notifications.models import Notification  # noqa: F401
-    from app.modules.purchase.models import (  # noqa: F401
-        ImportCost,
-        NcmTax,
-        ImportOperation,
-        OperationNote,
-        OperationDocument,
-        OperationDefinitiveCost,
-        PurchaseItem,
-        PurchaseOrder,
-        SiscomexTax,
-    )
-    from app.modules.refunds.models import Refund  # noqa: F401
-    from app.modules.sales.models import (  # noqa: F401
-        AdsAllocationAudit,
-        AdsDailySnapshot,
-        AdsPlan,
-        AdsProductGroup,
-        AdsProductGroupItem,
-        AdsSafetyProfile,
-        DailySummary,
-        GoalProduct,
-        Sale,
-        SaleItem,
-        SmartGoal,
-    )
-    from app.modules.finance.models import (
-        DRESubcategoryDefinition,
-        FinancialCategory,
-        FinancialPosting,
-        LisaLogUpload,
-        LisaLogUploadLine,
-    )  # noqa: F401
 
     from sqlalchemy import text
 
 
     async with async_engine.begin() as conn:
+        try:
+            current_alembic_revision = (
+                await conn.execute(
+                    text("SELECT version_num FROM alembic_version LIMIT 1")
+                )
+            ).scalar_one_or_none()
+        except Exception:
+            # Legacy databases created before Alembic are still supported by
+            # the startup fallback until they are baselined explicitly.
+            current_alembic_revision = None
+
+        use_legacy_schema_sync = (
+            current_alembic_revision != LEGACY_SCHEMA_MIGRATION_REVISION
+        )
+
         # Create SQLModel tables (registered above) in the public schema
-        if settings.DATABASE_URL.startswith("postgresql"):
+        if use_legacy_schema_sync and settings.DATABASE_URL.startswith("postgresql"):
             await conn.execute(text("SET search_path TO public"))
         await conn.run_sync(SQLModel.metadata.create_all)
 
@@ -286,7 +293,7 @@ async def init_db():
             
             print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
 
-        if settings.DATABASE_URL.startswith("sqlite:///"):
+        if use_legacy_schema_sync and settings.DATABASE_URL.startswith("sqlite:///"):
             # Ensure essential columns for core tables if they were created before being SQLModel managed
             # (Keeping only high-risk legacy migrations if any, but clean SQLModel usually handles this)
             try:
@@ -374,7 +381,7 @@ async def init_db():
                 await create_company_schema(schema)
             
             # Ensure recent columns exist in financial_postings (Manual Migrations)
-            if settings.DATABASE_URL.startswith("postgresql"):
+            if use_legacy_schema_sync and settings.DATABASE_URL.startswith("postgresql"):
                 from sqlalchemy import text
                 async with async_engine.begin() as conn:
                     print(f"[DB INIT] Syncing columns for {schema}.financial_postings...")
@@ -396,7 +403,7 @@ async def init_db():
                         try:
                             # Postgres 9.6+ supports ADD COLUMN IF NOT EXISTS
                             await conn.execute(text(f"ALTER TABLE financial_postings ADD COLUMN IF NOT EXISTS {col_name} {col_type}"))
-                        except Exception as e:
+                        except Exception:
                             # If table doesn't exist yet, it's fine, create_all will handle it
                             pass
 

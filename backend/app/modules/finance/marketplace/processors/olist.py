@@ -1,5 +1,4 @@
 """Processador Olist - logica identica ao olist_as.py original."""
-import io
 from typing import Optional
 
 import pandas as pd

@@ -2,8 +2,10 @@
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import Text, Column, JSON
+from sqlalchemy import Column, Index, JSON, Text
 from sqlmodel import Field, Relationship, SQLModel
+
+from app.core.time import utcnow
 
 
 # --- Premissas / Tax Rules ---
@@ -49,8 +51,8 @@ class ImportOperationBase(SQLModel):
     status: str = Field(default="planning", description="planning, active, completed, archived")
     calculation_mode: str = Field(default="premissas", description="premissas or preco_definitivo")
     extra_cost: float = Field(default=0.0, description="Custo Extra Global (BRL)")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
     # Dispatch Fields
     dispatch_company: Optional[str] = Field(default=None, description="Despacho - Empresa")
@@ -121,8 +123,8 @@ class PurchaseOrderBase(SQLModel):
     status: str = Field(default="negociacao", description="negociacao, fabricacao, estufagem, embarcado, transporte, aduana, entregue")
     supplier: Optional[str] = Field(default=None, description="Main Supplier")
     container_type: Optional[str] = Field(default="40_hc", description="Type of container: 20_dry, 40_hc, lcl, etc.")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
     
     # Currency & Exchange Rate (Can override Operation)
     exchange_rate: float = Field(default=1.0, description="USD directly to BRL")
@@ -146,7 +148,11 @@ class PurchaseOrderBase(SQLModel):
 
 class PurchaseOrder(PurchaseOrderBase, table=True):
     __tablename__ = "purchase_order"
+    __table_args__ = (
+        Index("ix_purchase_order_company_operation", "company_id", "operation_id"),
+    )
     id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
     operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id")
     
     operation: Optional[ImportOperation] = Relationship(back_populates="containers")
@@ -305,6 +311,10 @@ class PurchaseItemBase(SQLModel):
 
 class PurchaseItem(PurchaseItemBase, table=True):
     __tablename__ = "purchase_item"
+    __table_args__ = (
+        Index("ix_purchase_item_company_order", "company_id", "order_id"),
+        Index("ix_purchase_item_company_sku", "company_id", "product_sku"),
+    )
     id: Optional[int] = Field(default=None, primary_key=True)
     order_id: Optional[int] = Field(default=None, foreign_key="purchase_order.id")
     operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id")
@@ -325,6 +335,7 @@ class PurchaseItemVariantBase(SQLModel):
 class PurchaseItemVariant(PurchaseItemVariantBase, table=True):
     __tablename__ = "purchase_item_variant"
     id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
     item_id: Optional[int] = Field(default=None, foreign_key="purchase_item.id")
     
     # Calculated Fields for Variant
@@ -390,7 +401,7 @@ class OperationDocument(SQLModel, table=True):
     doc_type: str = Field(description='ci, pl, bl')
     file_name: str = Field(description='Original file name')
     file_url: str = Field(description='URL to access file')
-    uploaded_at: datetime = Field(default_factory=datetime.utcnow)
+    uploaded_at: datetime = Field(default_factory=utcnow)
 
 # --- Operation Notes (Comments/Mentions) ---
 class OperationNote(SQLModel, table=True):
@@ -401,7 +412,7 @@ class OperationNote(SQLModel, table=True):
     author_name: str = Field(description="User display name (denormalized)")
     content: str = Field(sa_type=Text, description="Note body text")
     mentions: str = Field(default="[]", sa_type=Text, description="JSON array of mentioned user IDs")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
 
 # --- Supplier / Factory ---
 class SupplierFactoryBase(SQLModel):
@@ -462,8 +473,8 @@ class MoldFactory(MoldFactoryBase, table=True):
 class SupplierFactory(SupplierFactoryBase, table=True):
     __tablename__ = "purchase_supplier_factory"
     id: Optional[int] = Field(default=None, primary_key=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 # --- Reciclagem de Etiquetas (Generated Labels History) ---
 class GeneratedLabel(SQLModel, table=True):
@@ -471,4 +482,4 @@ class GeneratedLabel(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     company_id: int = Field(default=1, index=True)
     order_id: str = Field(index=True, description="Marketplace Order ID")
-    generated_date: datetime = Field(default_factory=datetime.utcnow, index=True, description="Date when the label was processed")
+    generated_date: datetime = Field(default_factory=utcnow, index=True, description="Date when the label was processed")

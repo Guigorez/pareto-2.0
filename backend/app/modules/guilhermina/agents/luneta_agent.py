@@ -5,7 +5,7 @@ Specialist in Sales Planning, Pricing, Pacing, S&OP & Inventory/Purchases Alignm
 """
 
 from datetime import date
-from typing import Any, Dict, Optional, List
+from typing import Any, Dict, Optional
 from sqlmodel import Session
 
 from app.modules.guilhermina.agents.base_agent import BaseAgent

@@ -1,21 +1,22 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 import os
 import jwt
 from jwt import PyJWKClient
 from app.core.database import async_session_factory as SessionLocal
-from app.core.company import Company
+from app.core.company import Company, UserCompany
 from app.core.context import company_context
 from app.core.config import settings
+from app.core.time import utcnow
+from app.modules.auth.models import TeamCompany, TeamMember
 
 # A chave publica do Clerk da Vercel
 DEFAULT_JWKS = "https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json"
 JWKS_URL = os.environ.get("CLERK_JWKS_URL", DEFAULT_JWKS)
 jwks_client = PyJWKClient(JWKS_URL, cache_keys=True)
 
-import time
 from typing import Dict, Tuple
 
 # Cache manual na memória RAM para evitar gargalo síncrono no event loop
@@ -117,7 +118,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                             import uuid
                             from datetime import datetime
                             new_id = str(uuid.uuid4())
-                            now = datetime.utcnow()
+                            now = utcnow()
                             insert_stmt = text("""
                                 INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
                                 VALUES (:id, :name, :email, :emailVerified, :createdAt, :updatedAt)
@@ -165,46 +166,52 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         "permissions": []
                     }
                 else:
-                    print(f"[Auth] Erro ao validar token: {e}")
-                    return JSONResponse(status_code=401, content={"detail": f"Não autorizado. Erro na validação: {str(e)}"})
+                    print(f"[Auth] Erro ao validar token: {type(e).__name__}")
+                    return JSONResponse(status_code=401, content={"detail": "Não autorizado. Falha na validação do token."})
 
-        # 3. Identificar empresa pelo Header (x-company-slug)
+        # 3. Identificar e autorizar a empresa pelo Header (x-company-slug)
         company_slug = request.headers.get("x-company-slug")
-        company_data = None
-        
+        user = request.state.user
+        user_id = user.get("id")
+        is_superuser = bool(user.get("is_superuser"))
+        cache_key = f"{user_id}:{company_slug or 'default_company'}"
+        company_dict = None
+
         try:
             current_time = time.time()
-            cache_key = company_slug or "default_company"
             cached_company_entry = _company_auth_cache.get(cache_key)
-            
+
             if cached_company_entry and (current_time - cached_company_entry[0]) < CACHE_TTL:
                 company_dict = cached_company_entry[1]
-                request.state.company = company_dict
-                try:
-                    loop = __import__('asyncio').get_running_loop()
-                    if company_dict:
-                        company_context.set(company_dict)
-                except RuntimeError:
-                    if company_dict:
-                        company_context.set(company_dict)
             else:
                 async with SessionLocal() as db:
+                    query = select(Company).where(Company.is_active == True)
                     if company_slug:
-                        # Busca empresa específica pelo slug, ignorando vinculo com usuario
-                        query = (
-                            select(Company)
-                            .where(Company.slug == company_slug)
-                            .where(Company.is_active == True)
+                        query = query.where(Company.slug == company_slug)
+
+                    if not is_superuser:
+                        direct_access = exists(
+                            select(1)
+                            .select_from(UserCompany)
+                            .where(
+                                UserCompany.user_id == user_id,
+                                UserCompany.company_id == Company.id,
+                            )
                         )
-                        result = await db.execute(query)
-                        company_data = result.scalar_one_or_none()
-                    
-                    # Fallback: pegar qualquer empresa ativa como default se não passar slug
-                    if not company_data:
-                        query = select(Company).where(Company.is_active == True).limit(1)
-                        result = await db.execute(query)
-                        company_data = result.scalar_one_or_none()
-                        
+                        team_access = exists(
+                            select(1)
+                            .select_from(TeamCompany)
+                            .join(TeamMember, TeamMember.team_id == TeamCompany.team_id)
+                            .where(
+                                TeamCompany.company_id == Company.id,
+                                TeamMember.user_id == user_id,
+                            )
+                        )
+                        query = query.where(or_(direct_access, team_access))
+
+                    result = await db.execute(query.order_by(Company.name).limit(1))
+                    company_data = result.scalar_one_or_none()
+
                     if company_data:
                         company_dict = {
                             "id": company_data.id,
@@ -217,27 +224,28 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                             "erp_user": getattr(company_data, "erp_user", None),
                             "erp_password": getattr(company_data, "erp_password", None),
                         }
-                    else:
-                        company_dict = None
-                        
-                    _company_auth_cache[cache_key] = (current_time, company_dict)
-                    
-                    request.state.company = company_dict
-                    try:
-                        loop = __import__('asyncio').get_running_loop()
-                        if company_dict:
-                            company_context.set(company_dict)
-                    except RuntimeError:
-                        if company_dict:
-                            company_context.set(company_dict)
-                    
+
+                _company_auth_cache[cache_key] = (current_time, company_dict)
+
+            if not company_dict:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Empresa não encontrada ou não autorizada."},
+                )
         except Exception as e:
             print(f"[CompanyMiddleware] Erro ao buscar empresa: {e}")
-            request.state.company = None
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Não foi possível carregar o contexto da empresa."},
+            )
 
-        response = await call_next(request)
-        
-        end_time = time.time()
-        print(f"[Performance] Requisição {request.method} {request.url.path} levou {(end_time - start_time) * 1000:.2f} ms")
-        
-        return response
+        request.state.company = company_dict
+        context_token = company_context.set(company_dict)
+        try:
+            response = await call_next(request)
+            return response
+        finally:
+            company_context.reset(context_token)
+
+            end_time = time.time()
+            print(f"[Performance] Requisição {request.method} {request.url.path} levou {(end_time - start_time) * 1000:.2f} ms")

@@ -1,6 +1,4 @@
 from contextlib import asynccontextmanager
-from datetime import datetime
-
 import sentry_sdk
 import structlog
 from fastapi import FastAPI
@@ -13,6 +11,7 @@ from slowapi.util import get_remote_address
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.logging import setup_logging
+from app.core.time import utcnow
 
 if settings.SENTRY_DSN:
     sentry_sdk.init(
@@ -55,7 +54,7 @@ app.add_middleware(SlowAPIMiddleware)
 @app.get("/api/v1/health")
 @app.get("/health")
 async def health_check():
-    return {"status": "ok", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": "ok", "timestamp": utcnow().isoformat()}
 # --- MIDDLEWARES ---
 
 # 1. Company Middleware (Inner - Contexto)
@@ -82,21 +81,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 @app.exception_handler(SQLAlchemyError)
 async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
-    # Log detailed error on server
-    print(f"Database Exception on {request.url.path}: {exc}")
-    import traceback
-    traceback.print_exc()
-    
-    # Return detail to frontend for debugging
-    response = JSONResponse(
+    logger.exception("api.database_error", path=request.url.path)
+    return JSONResponse(
         status_code=500,
         content={
-            "message": "Erro de banco de dados", 
-            "detail": str(exc),
+            "message": "Erro interno de banco de dados",
             "path": request.url.path
         },
     )
-    return response
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
@@ -108,16 +100,11 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    print(f"Global Exception on {request.url.path}: {exc}")
-    import traceback
-    tb = traceback.format_exc()
-    traceback.print_exc()
-    
-    response = JSONResponse(
+    logger.exception("api.unhandled_error", path=request.url.path)
+    return JSONResponse(
         status_code=500,
-        content={"message": "Erro interno do servidor", "path": request.url.path, "detail": str(exc), "traceback": tb},
+        content={"message": "Erro interno do servidor", "path": request.url.path},
     )
-    return response
 
 # 4. Custom timing header (Outermost - for observability)
 import time

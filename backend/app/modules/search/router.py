@@ -1,7 +1,6 @@
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_, and_, select, func, text, desc
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import List
 
 from app.core.dependencies import get_tenant_db as get_async_session
 
@@ -22,6 +21,7 @@ def get_similarity_clause(column, term: str):
 
 @router.get("")
 async def global_search(
+    request: Request,
     q: str = Query(..., min_length=2, description="Search query"),
     db: AsyncSession = Depends(get_async_session)
 ):
@@ -29,7 +29,9 @@ async def global_search(
     terms = q.strip().split()
     
     # 1. Search Operations
-    op_stmt = select(ImportOperation)
+    company_id = request.state.company["id"]
+
+    op_stmt = select(ImportOperation).where(ImportOperation.company_id == company_id)
     for term in terms:
         op_stmt = op_stmt.where(
             or_(
@@ -51,7 +53,7 @@ async def global_search(
         })
 
     # 2. Search Containers (Purchase Orders)
-    po_stmt = select(PurchaseOrder)
+    po_stmt = select(PurchaseOrder).where(PurchaseOrder.company_id == company_id)
     for term in terms:
         po_stmt = po_stmt.where(
             or_(
@@ -73,7 +75,7 @@ async def global_search(
         })
 
     # 3. Search Tasks
-    task_stmt = select(Task)
+    task_stmt = select(Task).where(Task.company_id == company_id)
     for term in terms:
         task_stmt = task_stmt.where(
             or_(
@@ -94,7 +96,7 @@ async def global_search(
         })
 
     # 4. Search Products
-    prod_stmt = select(ProductProfile)
+    prod_stmt = select(ProductProfile).where(ProductProfile.company_id == company_id)
     for term in terms:
         prod_stmt = prod_stmt.where(
             or_(
@@ -115,7 +117,7 @@ async def global_search(
         })
 
     # 5. Search Sales
-    sale_stmt = select(Sale)
+    sale_stmt = select(Sale).where(Sale.company_id == company_id)
     for term in terms:
         sale_stmt = sale_stmt.where(
             or_(

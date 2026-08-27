@@ -40,12 +40,12 @@ def setup() -> None:
 
 
 def lint() -> None:
-    backend("ruff", "check", "app", "scripts")
+    backend("ruff", "check", "app", "scripts", "tests")
     frontend("lint")
 
 
 def lint_full() -> None:
-    backend("ruff", "check", "app", "scripts", "--select", "E,F,I")
+    backend("ruff", "check", "app", "scripts", "tests", "--select", "E,F,I")
     frontend("lint")
 
 
@@ -54,6 +54,10 @@ def test() -> None:
     if tests.exists() and any(tests.rglob("test_*.py")):
         backend("pytest")
     backend("python", "scripts/check_routes.py")
+
+
+def migrate() -> None:
+    backend("python", "scripts/migrate.py")
 
 
 def openapi(check: bool = False) -> None:
@@ -95,6 +99,7 @@ def main() -> int:
             "lint",
             "lint-full",
             "test",
+            "migrate",
             "openapi",
             "typecheck",
             "build",
@@ -108,6 +113,7 @@ def main() -> int:
         "lint": lint,
         "lint-full": lint_full,
         "test": test,
+        "migrate": migrate,
         "openapi": openapi,
         "typecheck": typecheck,
         "build": build,

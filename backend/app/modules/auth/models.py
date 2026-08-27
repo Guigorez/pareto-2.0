@@ -4,6 +4,7 @@ from typing import List, Optional
 from sqlalchemy import Column, DateTime
 from sqlmodel import Field, Relationship, SQLModel
 
+from app.core.time import utcnow
 
 class Role(SQLModel, table=True):
     __tablename__ = "roles"
@@ -11,7 +12,7 @@ class Role(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True, index=True)
     name: str = Field(index=True, unique=True, nullable=False)
     description: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow, sa_column=Column(DateTime, default=datetime.utcnow))
+    created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime, default=utcnow))
 
     permissions: List["RolePermission"] = Relationship(back_populates="role", sa_relationship_kwargs={"cascade": "all, delete-orphan"})
 
@@ -34,7 +35,7 @@ class Team(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True, index=True)
     name: str = Field(index=True, unique=True, nullable=False)
     description: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow, sa_column=Column(DateTime, default=datetime.utcnow))
+    created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime, default=utcnow))
 
 class TeamMember(SQLModel, table=True):
     __tablename__ = "team_members"

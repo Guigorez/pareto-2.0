@@ -1,5 +1,4 @@
 """Processador MadeiraMadeira - logica identica ao madeira_madeira_as.py original."""
-import io
 from typing import Optional
 
 import pandas as pd

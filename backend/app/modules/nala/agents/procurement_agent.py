@@ -6,7 +6,7 @@ Specialist in S&OP Demand Planning, Stockout Prevention, Safety Stock & Purchase
 
 from typing import Any, Dict, List, Optional
 from datetime import date
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from app.modules.nala.agents.base_agent import BaseNalaAgent
 from app.modules.nala.core.llm_client import NalaLLMClient

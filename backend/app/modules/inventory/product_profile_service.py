@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlmodel import Session, select
 
+from app.core.time import utcnow
 from app.modules.inventory.models import Inventory, ProductProfile
 from app.modules.inventory.schemas import (
     ProductProfileCatalogItem,
@@ -267,7 +268,7 @@ class ProductProfileService:
         if "tags" in fields_set:
             profile.tags = payload.tags if payload.tags is not None else "[]"
 
-        profile.updated_at = datetime.utcnow()
+        profile.updated_at = utcnow()
 
         # Update cost_price in Inventory table if it exists
         if "cost_price" in fields_set and payload.cost_price is not None:
@@ -293,14 +294,29 @@ class ProductProfileService:
         payload: BulkVisibilityPayload,
     ) -> int:
         """Toggle visibility for multiple SKUs at once. Returns count of affected rows."""
-        clean_skus = [sku.strip() for sku in payload.skus]
+        clean_skus = list(dict.fromkeys(sku.strip() for sku in payload.skus if sku.strip()))
+        if not clean_skus:
+            return 0
+
+        profiles = session.execute(
+            select(ProductProfile).where(
+                ProductProfile.company_id == company_id,
+                func.trim(ProductProfile.product_sku).in_(clean_skus),
+            )
+        ).scalars().all()
+        profiles_by_sku = {
+            profile.product_sku.strip(): profile
+            for profile in profiles
+            if profile.product_sku
+        }
+
         updated = 0
         for sku in clean_skus:
-            profile = ProductProfileService.get_profile(session, company_id, sku)
+            profile = profiles_by_sku.get(sku)
             if not profile:
                 profile = ProductProfile(company_id=company_id, product_sku=sku)
             profile.is_hidden = payload.is_hidden
-            profile.updated_at = datetime.utcnow()
+            profile.updated_at = utcnow()
             session.add(profile)
             updated += 1
         session.commit()
