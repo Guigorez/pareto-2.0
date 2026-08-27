@@ -481,15 +481,6 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                        type="button"
-                        onClick={() => loadNotes(true, false)}
-                        disabled={refreshing}
-                        className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
-                        title="Atualizar mensagens agora"
-                    >
-                        <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin text-primary")} />
-                    </button>
                     <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-border">
                         {notes.length}
                     </span>

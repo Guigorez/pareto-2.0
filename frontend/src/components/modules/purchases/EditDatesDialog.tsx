@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { ImportOperation, updateOperation } from '@/api/purchase';
 import { toast } from 'sonner';
-import { Loader2, Calendar, Check, Clock, Ship, CheckCircle2, DollarSign } from 'lucide-react';
+import { Loader2, Calendar, Check, Clock, Ship, CheckCircle2, DollarSign, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface EditDatesDialogProps {
@@ -37,22 +37,30 @@ const formatInputToIso = (inputVal: string): string | null => {
     }
 };
 
+const addDaysToDateStr = (dateStr: string, days: number): string => {
+    if (!dateStr) return '';
+    try {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const date = new Date(Date.UTC(y, m - 1, d));
+        date.setUTCDate(date.getUTCDate() + days);
+        return date.toISOString().split('T')[0];
+    } catch {
+        return '';
+    }
+};
+
 interface DateFieldProps {
     label: string;
-    description?: string;
     icon?: any;
     value: string;
     onChange: (val: string) => void;
 }
 
-const DateField = ({ label, description, icon: Icon, value, onChange }: DateFieldProps) => (
-    <div className="space-y-1">
-        <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
-                {Icon && <Icon className="w-3 h-3 text-muted-foreground" />}
-                <Label className="text-[11px] font-medium text-foreground">{label}</Label>
-            </div>
-            {description && <span className="text-[10px] text-muted-foreground">{description}</span>}
+const DateField = ({ label, icon: Icon, value, onChange }: DateFieldProps) => (
+    <div className="space-y-1.5">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            {Icon && <Icon className="w-3.5 h-3.5 text-muted-foreground" />}
+            <Label className="text-xs font-medium text-foreground">{label}</Label>
         </div>
         <input
             type="date"
@@ -84,9 +92,82 @@ export function EditDatesDialog({
     const [dateP2, setDateP2] = useState('');
     const [dateNac, setDateNac] = useState('');
 
+    // Preenche as datas automaticamente a partir do Início (45d fábrica + 45d mar)
+    const applyScheduleAutomation = (startDate: string) => {
+        if (!startDate) return;
+        const fabDate = addDaysToDateStr(startDate, 45);       // 45 dias de fabricação
+        const estufagemDate = addDaysToDateStr(startDate, 47); // Prontidão + estufagem
+        const embarqueDate = addDaysToDateStr(startDate, 50);  // Embarque (ETD)
+        const chegadaDate = addDaysToDateStr(embarqueDate, 45); // + 45 dias de mar (ETA)
+        const entregaDate = addDaysToDateStr(chegadaDate, 5);  // + 5 dias liberação e CD
+
+        setDateFabricacao(fabDate);
+        setDateEstufagem(estufagemDate);
+        setDateEmbarcado(embarqueDate);
+        setDateAduana(chegadaDate);
+        setDateEntregue(entregaDate);
+
+        // Preenchimento sugerido dos pagamentos
+        setDateP1(startDate);
+        setDateP2(embarqueDate);
+        setDateNac(chegadaDate);
+    };
+
+    // Handler de alteração da data de Início / Kick-off
+    const handleKickoffChange = (newDate: string) => {
+        setDateNegociacao(newDate);
+        if (newDate) {
+            applyScheduleAutomation(newDate);
+            toast.info('Datas calculadas automaticamente (45d fabricação + 45d mar)! Ajuste conforme desejar.', { duration: 3000 });
+        }
+    };
+
+    // Handler de alteração da data de Fabricação
+    const handleFabricacaoChange = (newDate: string) => {
+        setDateFabricacao(newDate);
+        if (newDate) {
+            const estufagemDate = addDaysToDateStr(newDate, 2);
+            const embarqueDate = addDaysToDateStr(newDate, 5);
+            const chegadaDate = addDaysToDateStr(embarqueDate, 45); // 45 dias de mar
+            const entregaDate = addDaysToDateStr(chegadaDate, 5);
+
+            setDateEstufagem(estufagemDate);
+            setDateEmbarcado(embarqueDate);
+            setDateAduana(chegadaDate);
+            setDateEntregue(entregaDate);
+            setDateP2(embarqueDate);
+            setDateNac(chegadaDate);
+        }
+    };
+
+    // Handler de alteração da data de Embarque
+    const handleEmbarqueChange = (newDate: string) => {
+        setDateEmbarcado(newDate);
+        if (newDate) {
+            const chegadaDate = addDaysToDateStr(newDate, 45); // 45 dias de mar
+            const entregaDate = addDaysToDateStr(chegadaDate, 5);
+
+            setDateAduana(chegadaDate);
+            setDateEntregue(entregaDate);
+            setDateP2(newDate);
+            setDateNac(chegadaDate);
+        }
+    };
+
+    // Handler de alteração da data de Chegada
+    const handleChegadaChange = (newDate: string) => {
+        setDateAduana(newDate);
+        if (newDate) {
+            const entregaDate = addDaysToDateStr(newDate, 5);
+            setDateEntregue(entregaDate);
+            setDateNac(newDate);
+        }
+    };
+
     useEffect(() => {
         if (open && operation) {
-            setDateNegociacao(formatDateToInput(operation.date_negociacao));
+            const initialNeg = formatDateToInput(operation.date_negociacao);
+            setDateNegociacao(initialNeg);
             setDateFabricacao(formatDateToInput(operation.date_fabricacao));
             setDateEstufagem(formatDateToInput(operation.date_estufagem));
             setDateEmbarcado(formatDateToInput(operation.date_embarcado));
@@ -151,6 +232,23 @@ export function EditDatesDialog({
                 {/* Body Form */}
                 <div className="p-6 space-y-5 text-xs max-h-[70vh] overflow-y-auto">
                     
+                    {/* Automation Helper Banner */}
+                    <div className="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2 text-[11px] text-emerald-800 dark:text-emerald-300">
+                        <div className="flex items-center gap-1.5 font-medium">
+                            <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Automação: Ao definir a data de Início, preenchemos 45d fabricação + 45d mar (todos os campos editáveis).</span>
+                        </div>
+                        {dateNegociacao && (
+                            <button
+                                type="button"
+                                onClick={() => { applyScheduleAutomation(dateNegociacao); toast.success('Datas recalculadas!'); }}
+                                className="text-[10px] font-bold underline hover:opacity-80 cursor-pointer shrink-0 ml-2"
+                            >
+                                Recalcular
+                            </button>
+                        )}
+                    </div>
+
                     {/* Section 1: Ciclo Operacional & Logístico */}
                     <div className="space-y-3">
                         <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -161,43 +259,37 @@ export function EditDatesDialog({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border">
                             <DateField
                                 label="Início / Kick-off"
-                                description="Negociação inicial"
                                 value={dateNegociacao}
-                                onChange={setDateNegociacao}
+                                onChange={handleKickoffChange}
                             />
 
                             <DateField
                                 label="Prontidão / Fabricação"
-                                description="Término da produção"
                                 value={dateFabricacao}
-                                onChange={setDateFabricacao}
+                                onChange={handleFabricacaoChange}
                             />
 
                             <DateField
                                 label="Estufagem"
-                                description="Carregamento contêiner"
                                 value={dateEstufagem}
                                 onChange={setDateEstufagem}
                             />
 
                             <DateField
                                 label="Embarque no Navio (ETD)"
-                                description="Saída do porto de origem"
                                 icon={Ship}
                                 value={dateEmbarcado}
-                                onChange={setDateEmbarcado}
+                                onChange={handleEmbarqueChange}
                             />
 
                             <DateField
                                 label="Chegada / Desembaraço (ETA)"
-                                description="Porto de destino"
                                 value={dateAduana}
-                                onChange={setDateAduana}
+                                onChange={handleChegadaChange}
                             />
 
                             <DateField
                                 label="Previsão de Entrega no CD"
-                                description="Conclusão final"
                                 icon={CheckCircle2}
                                 value={dateEntregue}
                                 onChange={setDateEntregue}

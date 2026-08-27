@@ -18,7 +18,7 @@ export function PdfUploader({ onExtractionSuccess }: PdfUploaderProps) {
         if (!file) return;
 
         if (file.type !== "application/pdf") {
-            toast.error("O arquivo deve ser um PDF.");
+            toast.error("O arquivo selecionado deve ser um PDF.");
             return;
         }
 
@@ -34,7 +34,7 @@ export function PdfUploader({ onExtractionSuccess }: PdfUploaderProps) {
             });
 
             if (response.data?.status === 'success') {
-                toast.success("Custos extraídos com sucesso!");
+                toast.success("Custos e premissas extraídos com sucesso do PDF!");
                 onExtractionSuccess(response.data.data);
             }
         } catch (error: any) {
@@ -54,19 +54,21 @@ export function PdfUploader({ onExtractionSuccess }: PdfUploaderProps) {
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                 onChange={handleFileChange}
                 disabled={isUploading}
+                title="Importar custos de PDF / DI"
             />
             <Button 
                 type="button"
                 variant="outline"
+                size="sm"
                 disabled={isUploading}
-                className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-bold text-xs uppercase tracking-wider rounded-2xl h-10 px-4 flex items-center gap-2 shadow-sm transition-all duration-200"
+                className="h-8 px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
             >
                 {isUploading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                    <FileUp className="w-4 h-4" />
+                    <FileUp className="w-3.5 h-3.5 text-muted-foreground" />
                 )}
-                Ler PDF
+                <span>{isUploading ? 'Lendo PDF...' : 'Importar PDF'}</span>
             </Button>
         </div>
     );

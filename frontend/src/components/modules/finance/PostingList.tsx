@@ -1,6 +1,6 @@
 import { FinancialPosting } from "@/types/finance";
 import { format, isBefore, isToday, addDays } from "date-fns";
-import { Clock, AlertCircle } from "lucide-react";
+import { Clock, AlertCircle, ReceiptText } from "lucide-react";
 import {
     useUpdatePosting,
     useDeletePosting
@@ -34,24 +34,49 @@ export function PostingList({ postings, onSelectPosting, isLoading }: PostingLis
         today.setHours(0, 0, 0, 0);
         
         if (posting.status === "paid") {
-            return { label: "Pago", color: "text-emerald-600", indicator: "bg-emerald-500" };
+            return { 
+                label: "Pago", 
+                color: "text-emerald-700 dark:text-emerald-300", 
+                indicator: "bg-emerald-500",
+                bg: "bg-emerald-500/10 border-emerald-500/20"
+            };
         }
         
         const isOverdue = isBefore(dueDate, today);
         if (isOverdue) {
-            return { label: "Vencido", color: "text-rose-600", indicator: "bg-rose-500" };
+            return { 
+                label: "Vencido", 
+                color: "text-rose-700 dark:text-rose-300", 
+                indicator: "bg-rose-500 animate-pulse",
+                bg: "bg-rose-500/10 border-rose-500/20"
+            };
         }
         
         if (isToday(dueDate)) {
-            return { label: "Pagar hoje", color: "text-amber-600", indicator: "bg-amber-500" };
+            return { 
+                label: "Pagar hoje", 
+                color: "text-amber-700 dark:text-amber-300", 
+                indicator: "bg-amber-500",
+                bg: "bg-amber-500/10 border-amber-500/20"
+            };
         }
 
         const twoDaysFromNow = addDays(today, 2);
         if (isBefore(dueDate, twoDaysFromNow) || dueDate.getTime() === twoDaysFromNow.getTime()) {
-            return { label: "Próximo", color: "text-blue-600", indicator: "bg-blue-500" };
+            return { 
+                label: "Próximo", 
+                color: "text-blue-700 dark:text-blue-300", 
+                indicator: "bg-blue-500",
+                bg: "bg-blue-500/10 border-blue-500/20"
+            };
         }
         
-        return { label: "Pendente", color: "text-gray-500", indicator: "bg-gray-300" };
+        return { 
+            label: "Pendente", 
+            color: "text-muted-foreground", 
+            indicator: "bg-muted-foreground/40",
+            bg: "bg-muted/40 border-border"
+        };
     };
 
     const handleBulkPay = async () => {
@@ -127,47 +152,54 @@ export function PostingList({ postings, onSelectPosting, isLoading }: PostingLis
     const canRevert = selectedPostings.some(p => p.status === "paid");
 
     return (
-        <div className="relative pb-20">
-            <h1 className="sr-only">Finance Postings</h1>
+        <div className="relative pb-16">
+            <h1 className="sr-only">Lançamentos Financeiros</h1>
             
             {isLoading && (
-                <div className="flex items-center justify-center py-12">
-                    <Clock className="w-5 h-5 animate-spin text-gray-400" />
-                    <span className="ml-3 text-gray-500 text-[14px]">Carregando dados financeiros...</span>
+                <div className="flex items-center justify-center py-16 text-muted-foreground gap-3">
+                    <Clock className="w-5 h-5 animate-spin text-primary" />
+                    <span className="text-xs font-semibold uppercase tracking-wider">Carregando dados financeiros...</span>
                 </div>
             )}
 
             {!isLoading && sortedPostings.length === 0 ? (
-                <div className="border border-gray-200 bg-white rounded-2xl p-16 text-center shadow-sm max-w-prose mx-auto mt-8">
+                <div className="border border-border/80 bg-card rounded-xl p-12 text-center shadow-2xs max-w-lg mx-auto mt-4">
                     <div className="flex flex-col items-center gap-3">
-                        <AlertCircle size={32} className="text-gray-400" />
-                        <p className="text-gray-600 text-[14px]">Nenhum lançamento encontrado para os filtros atuais.</p>
+                        <div className="w-12 h-12 rounded-xl bg-muted/60 flex items-center justify-center text-muted-foreground">
+                            <ReceiptText className="w-6 h-6" />
+                        </div>
+                        <div>
+                            <h4 className="text-sm font-bold text-foreground">Nenhum lançamento encontrado</h4>
+                            <p className="text-xs text-muted-foreground mt-1">
+                                Não há títulos correspondentes ao período e filtros selecionados.
+                            </p>
+                        </div>
                     </div>
                 </div>
             ) : (
                 !isLoading && (
-                    <div className="border border-gray-200 rounded-2xl bg-white overflow-hidden shadow-sm">
+                    <div className="border border-border rounded-xl bg-card overflow-hidden shadow-2xs">
                         <div className="overflow-x-auto">
-                            <Table className="w-full text-left border-collapse">
-                                <TableHeader className="bg-gray-50 border-b border-gray-200">
+                            <Table className="w-full text-left border-collapse text-xs">
+                                <TableHeader className="bg-muted/40 text-muted-foreground border-b border-border font-bold uppercase tracking-wider text-[10px]">
                                     <TableRow className="hover:bg-transparent border-none">
-                                        <TableHead className="w-[60px] px-8 text-center">
-                                            <div className="flex items-center justify-center h-11 w-11">
+                                        <TableHead className="w-[48px] px-4 text-center">
+                                            <div className="flex items-center justify-center">
                                                 <Checkbox
                                                     checked={allSelected || (someSelected ? "indeterminate" : false)}
                                                     onCheckedChange={(checked) => handleToggleSelectAll(!!checked)}
-                                                    className="w-[18px] h-[18px] rounded-[4px] border-gray-300 data-[state=checked]:bg-gray-900 data-[state=checked]:text-white"
+                                                    className="w-4 h-4 rounded-md border-border data-[state=checked]:bg-zinc-900 data-[state=checked]:text-white dark:data-[state=checked]:bg-white dark:data-[state=checked]:text-zinc-950"
                                                 />
                                             </div>
                                         </TableHead>
-                                        <TableHead className="px-8 py-3 text-gray-500 text-[12px] font-medium">Vencimento</TableHead>
-                                        <TableHead className="px-8 py-3 text-gray-500 text-[12px] font-medium">Descrição</TableHead>
-                                        <TableHead className="px-8 py-3 text-gray-500 text-[12px] font-medium">Favorecido</TableHead>
-                                        <TableHead className="px-8 py-3 text-gray-500 text-[12px] font-medium">Status</TableHead>
-                                        <TableHead className="px-8 py-3 text-gray-500 text-[12px] font-medium text-right">Valor</TableHead>
+                                        <TableHead className="px-4 py-3 font-semibold">Vencimento</TableHead>
+                                        <TableHead className="px-4 py-3 font-semibold">Descrição</TableHead>
+                                        <TableHead className="px-4 py-3 font-semibold">Favorecido / Fornecedor</TableHead>
+                                        <TableHead className="px-4 py-3 font-semibold">Status</TableHead>
+                                        <TableHead className="px-4 py-3 font-semibold text-right">Valor</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody className="divide-y divide-gray-100">
+                                <TableBody className="divide-y divide-border">
                                     {sortedPostings.map((posting) => (
                                         <PostingRow
                                             key={posting.id}

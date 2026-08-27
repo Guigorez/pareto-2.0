@@ -23,37 +23,38 @@ export function BulkActionBar({
     if (selectedCount === 0) return null;
 
     return (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="bg-white px-4 py-2.5 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.08)] flex items-center gap-4 border border-gray-200/80">
-                <div className="flex items-center gap-2.5 pl-2">
-                    <div className="bg-gray-100 text-gray-900 px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold border border-gray-200/50">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <div className="bg-zinc-900 text-white dark:bg-zinc-950 px-4 py-2 rounded-2xl shadow-xl flex items-center gap-3.5 border border-zinc-800 backdrop-blur-md">
+                <div className="flex items-center gap-2 pl-1">
+                    <div className="bg-white/15 text-white px-2 py-0.5 rounded-full font-mono text-[11px] font-bold border border-white/10">
                         {selectedCount}
                     </div>
-                    <span className="text-[13px] font-medium text-gray-600 tracking-tight">Selecionados</span>
+                    <span className="text-xs font-medium text-zinc-300 tracking-tight">selecionados</span>
                 </div>
 
-                <div className="w-px h-4 bg-gray-200" />
+                <div className="w-px h-4 bg-zinc-700" />
 
                 <div className="flex items-center gap-1.5">
                     {showPay && (
                         <Button
-                            variant="default"
+                            size="sm"
                             onClick={onPay}
-                            className="h-8 px-4 bg-black hover:bg-gray-800 text-white gap-1.5 font-medium text-[13px] rounded-full transition-all shadow-sm active:scale-95"
+                            className="h-7 px-3 bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 font-semibold text-xs rounded-lg transition-all shadow-2xs active:scale-95 cursor-pointer"
                         >
-                            <CheckCircle size={14} />
-                            Pagar
+                            <CheckCircle className="w-3.5 h-3.5" />
+                            <span>Pagar</span>
                         </Button>
                     )}
                     
                     {showRevert && onRevert && (
                         <Button
                             variant="outline"
+                            size="sm"
                             onClick={onRevert}
-                            className="h-8 px-4 bg-white border-gray-200 hover:bg-gray-50 text-gray-700 gap-1.5 font-medium text-[13px] rounded-full transition-all shadow-sm active:scale-95"
+                            className="h-7 px-3 bg-zinc-800 border-zinc-700 hover:bg-zinc-700 text-zinc-200 gap-1.5 font-medium text-xs rounded-lg transition-all shadow-2xs active:scale-95 cursor-pointer"
                         >
-                            <RotateCcw size={14} />
-                            Retornar
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Retornar</span>
                         </Button>
                     )}
 
@@ -61,22 +62,22 @@ export function BulkActionBar({
                         variant="ghost"
                         size="sm"
                         onClick={onDelete}
-                        className="h-8 px-3 hover:bg-red-50 text-red-600 hover:text-red-700 gap-1.5 font-medium text-[13px] rounded-full transition-colors"
+                        className="h-7 px-2.5 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 gap-1.5 font-medium text-xs rounded-lg transition-colors cursor-pointer"
                     >
-                        <Trash2 size={14} />
-                        Excluir
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Excluir</span>
                     </Button>
                 </div>
 
-                <div className="w-px h-4 bg-gray-200" />
+                <div className="w-px h-4 bg-zinc-700" />
 
                 <Button
                     variant="ghost"
                     size="icon"
                     onClick={onClear}
-                    className="h-8 w-8 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+                    className="h-6 w-6 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                 >
-                    <X size={16} />
+                    <X className="w-3.5 h-3.5" />
                 </Button>
             </div>
         </div>

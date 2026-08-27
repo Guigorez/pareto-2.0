@@ -35,7 +35,8 @@ import {
     Calendar,
     Target,
     Activity,
-    Check
+    Check,
+    Lock
 } from 'lucide-react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -442,16 +443,9 @@ function PlanningContent() {
                     
                     <div>
                         <div className="flex items-center gap-2.5 flex-wrap">
-                            <div 
-                                className="flex items-center gap-2 group cursor-pointer inline-flex" 
-                                onClick={() => setIsDispatchDialogOpen(true)}
-                                title="Clique para editar o nome da operação"
-                            >
-                                <h1 className="text-xl font-bold tracking-tight text-foreground font-display group-hover:text-primary transition-colors">
-                                    {activeOperation?.name || activeOrder?.name || 'Planejamento de Operação'}
-                                </h1>
-                                <Edit2 className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary transition-colors opacity-0 group-hover:opacity-100" />
-                            </div>
+                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+                                {activeOperation?.name || activeOrder?.name || 'Planejamento de Operação'}
+                            </h1>
 
                             {/* Mode Pill Badge */}
                             {isDefinitiveMode ? (
@@ -468,12 +462,8 @@ function PlanningContent() {
                         </div>
 
                         {/* Location & Logistical Route Subtitle */}
-                        <div 
-                            onClick={() => setIsDispatchDialogOpen(true)}
-                            className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 flex-wrap cursor-pointer hover:text-foreground transition-colors group"
-                            title="Clique para editar a rota e o despacho"
-                        >
-                            <MapPin className="w-3.5 h-3.5 text-muted-foreground/70 shrink-0 group-hover:text-primary transition-colors" />
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 flex-wrap">
+                            <MapPin className="w-3.5 h-3.5 text-muted-foreground/70 shrink-0" />
                             <span>
                                 {suppliersText} · Origem: Ningbo (CN) ➔ {activeOperation?.dispatch_port || 'Porto de Entrada (BR)'} · Destino: {activeOperation?.dispatch_destination || 'CD Lisa'}
                             </span>
@@ -537,16 +527,21 @@ function PlanningContent() {
                                 {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                                 <span>{savingPremissas ? 'Salvando...' : 'Salvar Premissas'}</span>
                             </Button>
+                        ) : isDefinitiveMode ? (
+                            <Button
+                                size="sm"
+                                disabled
+                                title="Carga consolidada no modo Preço Definitivo. Para adicionar novos produtos, alterne para o modo Premissas."
+                                className="h-8 px-3.5 text-xs font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 rounded-lg shadow-2xs gap-1.5 cursor-not-allowed opacity-80"
+                            >
+                                <Lock className="w-3.5 h-3.5 text-emerald-600" />
+                                <span>Carga Consolidada</span>
+                            </Button>
                         ) : (
                             <Button
                                 size="sm"
                                 onClick={() => setIsAddProductOpen(true)}
-                                className={cn(
-                                    "h-8 px-3.5 text-xs font-semibold rounded-lg shadow-2xs gap-1.5 cursor-pointer transition-all",
-                                    isDefinitiveMode
-                                        ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                                        : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
-                                )}
+                                className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer transition-all"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Adicionar Produto</span>
@@ -626,20 +621,15 @@ function PlanningContent() {
                     </div>
 
                     {/* 5. Despachante / Assessor */}
-                    <div 
-                        onClick={() => setIsDispatchDialogOpen(true)}
-                        className="cursor-pointer group p-1 -m-1 rounded-md hover:bg-muted/30 transition-colors"
-                        title="Clique para editar Operador Logístico"
-                    >
-                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase flex items-center justify-between">
-                            <span>Operador Logístico</span>
-                            <Edit2 className="w-2.5 h-2.5 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground" />
+                    <div>
+                        <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                            Operador Logístico
                         </span>
                         <div className="text-xs font-semibold text-foreground mt-1 flex items-center gap-1.5 truncate" title={activeOperation?.dispatch_company || 'Lisa Logistics'}>
                             <div className="w-4 h-4 rounded-full bg-zinc-800 text-white flex items-center justify-center text-[9px] font-bold shrink-0">
                                 {(activeOperation?.dispatch_company || 'Lisa Logistics').charAt(0).toUpperCase()}
                             </div>
-                            <span className="truncate group-hover:text-primary transition-colors">{activeOperation?.dispatch_company || 'Lisa Logistics'}</span>
+                            <span className="truncate">{activeOperation?.dispatch_company || 'Lisa Logistics'}</span>
                         </div>
                     </div>
 
@@ -812,21 +802,16 @@ function PlanningContent() {
                                     </div>
                                 </div>
 
-                                <div 
-                                    onClick={() => setIsDatesDialogOpen(true)}
-                                    className="flex items-center gap-4 text-xs text-muted-foreground cursor-pointer group hover:text-foreground transition-colors inline-flex"
-                                    title="Clique para ajustar o cronograma e datas"
-                                >
-                                    <div className="flex items-center gap-1 group-hover:text-primary transition-colors">
+                                <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                                    <div className="flex items-center gap-1">
                                         <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                                         <span>Início: {startDateStr}</span>
                                     </div>
                                     <span className="text-border">•</span>
-                                    <div className="flex items-center gap-1 group-hover:text-primary transition-colors">
+                                    <div className="flex items-center gap-1">
                                         <Target className="w-3.5 h-3.5 text-muted-foreground" />
                                         <span>Previsão Entrega: {targetDateStr}</span>
                                     </div>
-                                    <Edit2 className="w-3 h-3 text-muted-foreground/50 opacity-0 group-hover:opacity-100 transition-opacity" />
                                 </div>
 
                                 <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
@@ -857,49 +842,16 @@ function PlanningContent() {
                                         </div>
 
                                         {/* Target End Milestone Marker */}
-                                        <div 
-                                            onClick={() => setIsDatesDialogOpen(true)}
-                                            className="absolute right-3 text-[10px] font-mono font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-                                            title="Clique para ajustar data de entrega"
-                                        >
+                                        <div className="absolute right-3 text-[10px] font-mono font-medium text-muted-foreground">
                                             {targetDateStr}
                                         </div>
                                     </div>
 
                                     {/* Sub-Legenda & Milestone Nodes */}
-                                    <div 
-                                        onClick={() => setIsDatesDialogOpen(true)}
-                                        className="flex items-center justify-between text-[11px] text-muted-foreground mt-2 cursor-pointer hover:text-foreground transition-colors group"
-                                        title="Clique para ajustar datas"
-                                    >
-                                        <span className="group-hover:text-primary transition-colors">Kick-off · {startDateStr}</span>
-                                        <span className="text-blue-600 dark:text-blue-400 font-medium">
-                                            30% Sinal na PI · 70% Saldo no Embarque
-                                        </span>
-                                        <span className="group-hover:text-primary transition-colors">Entrega CD · {targetDateStr}</span>
+                                    <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-2">
+                                        <span>Kick-off · {startDateStr}</span>
+                                        <span>Entrega CD · {targetDateStr}</span>
                                     </div>
-                                </div>
-
-                                {/* Card Footer Actions */}
-                                <div className="flex items-center justify-end gap-2 mt-5 pt-4 border-t border-border">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => handleTabChange('premissas')}
-                                        className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer shadow-2xs"
-                                    >
-                                        <span>Ver Premissas & Taxas</span>
-                                        <ChevronRight className="w-3.5 h-3.5 ml-1" />
-                                    </Button>
-
-                                    <Button
-                                        size="sm"
-                                        onClick={() => handleTabChange('financeiro')}
-                                        className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
-                                    >
-                                        <span>Fluxo Financeiro</span>
-                                        <ChevronRight className="w-3.5 h-3.5" />
-                                    </Button>
                                 </div>
 
                             </div>
@@ -928,15 +880,25 @@ function PlanningContent() {
                                         </span>
                                     </div>
 
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => setIsAddProductOpen(true)}
-                                        className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2 cursor-pointer"
-                                    >
-                                        <Plus className="w-3.5 h-3.5" />
-                                        <span>Adicionar</span>
-                                    </Button>
+                                    {isDefinitiveMode ? (
+                                        <span 
+                                            className="inline-flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-400 font-medium bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20"
+                                            title="Carga bloqueada para novas adições no modo Preço Definitivo"
+                                        >
+                                            <Lock className="w-3 h-3 text-emerald-600" />
+                                            <span>Carga Fechada</span>
+                                        </span>
+                                    ) : (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => setIsAddProductOpen(true)}
+                                            className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 px-2 cursor-pointer"
+                                        >
+                                            <Plus className="w-3.5 h-3.5" />
+                                            <span>Adicionar</span>
+                                        </Button>
+                                    )}
                                 </div>
 
                                 {/* Table Rows */}
@@ -1057,18 +1019,31 @@ function PlanningContent() {
                                                                     <FileText className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
                                                                     <span>Detalhamento Técnico</span>
                                                                 </DropdownMenuItem>
-                                                                <DropdownMenuItem onClick={() => { setEditProduct(item); setIsEditProductOpen(true); }}>
-                                                                    <Edit2 className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
-                                                                    <span>Editar Produto</span>
-                                                                </DropdownMenuItem>
-                                                                <DropdownMenuSeparator />
-                                                                <DropdownMenuItem 
-                                                                    onClick={() => handleDeleteProduct(item.product_name || '')}
-                                                                    className="text-rose-600 dark:text-rose-400 focus:text-rose-600"
-                                                                >
-                                                                    <Trash2 className="w-3.5 h-3.5 mr-2" />
-                                                                    <span>Excluir</span>
-                                                                </DropdownMenuItem>
+
+                                                                {!isDefinitiveMode ? (
+                                                                    <>
+                                                                        <DropdownMenuItem onClick={() => { setEditProduct(item); setIsEditProductOpen(true); }}>
+                                                                            <Edit2 className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                                                                            <span>Editar Produto</span>
+                                                                        </DropdownMenuItem>
+                                                                        <DropdownMenuSeparator />
+                                                                        <DropdownMenuItem 
+                                                                            onClick={() => handleDeleteProduct(item.product_name || '')}
+                                                                            className="text-rose-600 dark:text-rose-400 focus:text-rose-600 cursor-pointer"
+                                                                        >
+                                                                            <Trash2 className="w-3.5 h-3.5 mr-2" />
+                                                                            <span>Excluir</span>
+                                                                        </DropdownMenuItem>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <DropdownMenuSeparator />
+                                                                        <div className="px-2 py-1.5 text-[10px] text-muted-foreground flex items-center gap-1.5 bg-muted/40 rounded">
+                                                                            <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
+                                                                            <span>Edição bloqueada no Preço Definitivo</span>
+                                                                        </div>
+                                                                    </>
+                                                                )}
                                                             </DropdownMenuContent>
                                                         </DropdownMenu>
                                                     </div>

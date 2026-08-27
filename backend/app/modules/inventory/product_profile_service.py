@@ -285,6 +285,8 @@ class ProductProfileService:
         session.add(profile)
         session.commit()
         session.refresh(profile)
+        from app.modules.sales.analytics_service import AnalyticsService
+        AnalyticsService.clear_cache()
         return profile
 
     @staticmethod
@@ -320,4 +322,6 @@ class ProductProfileService:
             session.add(profile)
             updated += 1
         session.commit()
+        from app.modules.sales.analytics_service import AnalyticsService
+        AnalyticsService.clear_cache()
         return updated

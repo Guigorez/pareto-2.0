@@ -58,6 +58,8 @@ def set_config(request: Request, config: AppConfig, session: Session = Depends(g
         session.add(config)
     
     session.commit()
+    from app.modules.sales.analytics_service import AnalyticsService
+    AnalyticsService.clear_cache()
     return {"message": "Config updated", "key": config.key}
 
 @router.post("/batch")
@@ -84,6 +86,8 @@ def set_configs_batch(request: Request, configs: List[ConfigUpdate], session: Se
             )
             session.add(new_config)
     session.commit()
+    from app.modules.sales.analytics_service import AnalyticsService
+    AnalyticsService.clear_cache()
     return {"message": "Configs batch updated"}
 
 @router.post("/recalculate-taxes")

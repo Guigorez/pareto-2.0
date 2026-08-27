@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.ads_service import AdsService
+from app.modules.sales.services import SalesAnalyticsService
 
 
 class _Result:
@@ -55,6 +56,31 @@ def test_build_inventory_indexes_supports_sku_and_material_id() -> None:
 
     assert costs == {"42": 12.5, "SKU-1": 12.5}
     assert sku_to_material_id == {"SKU-1": "42"}
+
+
+def test_calculate_sale_costs_reuses_inventory_costs() -> None:
+    sale = SimpleNamespace(
+        total_cost=0,
+        items=[{"code": "SKU-1", "quantity": 2, "cost": 1}],
+    )
+
+    costs = SalesAnalyticsService.calculate_sale_costs(
+        [sale], {"SKU-1": 12.5}
+    )
+
+    assert costs[id(sale)] == 25.0
+
+
+def test_analytics_cache_evicts_only_the_oldest_entry() -> None:
+    AnalyticsService.clear_cache()
+    try:
+        for index in range(AnalyticsService.CACHE_MAX_ENTRIES + 1):
+            AnalyticsService._set_cached(f"cache-{index}", index)
+
+        assert AnalyticsService._get_cached("cache-0") is None
+        assert AnalyticsService._get_cached("cache-100") == 100
+    finally:
+        AnalyticsService.clear_cache()
 
 
 def test_tax_credits_reuses_a_preloaded_inventory_index() -> None:

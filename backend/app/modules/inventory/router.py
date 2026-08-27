@@ -195,6 +195,8 @@ def create_inventory_entry(
         )
 
     session.commit()
+    from app.modules.sales.analytics_service import AnalyticsService
+    AnalyticsService.clear_cache()
 
     return InventoryMovementResponse(
         product_sku=(item.sku or clean_sku).strip(),

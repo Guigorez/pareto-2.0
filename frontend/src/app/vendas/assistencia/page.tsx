@@ -6,17 +6,18 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ComponentType,
   type ReactNode,
+  type SVGProps,
 } from 'react';
 import { format, isBefore, parseISO, startOfDay } from "date-fns"
 import { ptBR } from "date-fns/locale"
 
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { StatusDot } from "@/components/common/StatusDot";
 import { EmptyState } from "@/components/common/EmptyState";
-import { Separator } from "@/components/ui/separator";
 import { MoreHorizontal } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -28,8 +29,6 @@ import Image from '@tiptap/extension-image';
 import {
   PlusIcon,
   MagnifyingGlassIcon,
-  ArrowsUpDownIcon,
-  FunnelIcon,
   CheckCircleIcon,
   InboxIcon,
   WrenchIcon,
@@ -176,7 +175,7 @@ interface ColumnMeta {
   tooltip: string;
   emptyTitle: string;
   emptyDescription: string;
-  emptyIcon: any;
+  emptyIcon: ComponentType<SVGProps<SVGSVGElement>>;
 }
 
 const COLUMNS: ColumnMeta[] = [
@@ -360,20 +359,29 @@ function BoardCardBody({
   }));
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-row justify-between items-start">
-        <div className="flex flex-row items-center gap-1 flex-wrap">
-          <Badge variant="secondary">{ticket.product_sku}</Badge>
-          <Badge variant={overdue ? "destructive" : "default"}>{ticket.quantity} un.</Badge>
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-row justify-between items-start gap-2">
+        <div className="flex flex-row items-center gap-1.5 flex-wrap">
+          <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-muted text-foreground border border-border">
+            {ticket.product_sku}
+          </span>
+          <span className={cn(
+            "px-2 py-0.5 rounded-md text-[10px] font-bold border",
+            overdue 
+              ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20" 
+              : "bg-muted/60 text-muted-foreground border-border"
+          )}>
+            {ticket.quantity} un.
+          </span>
         </div>
         <ShadcnDropdownMenu>
           <ShadcnDropdownMenuTrigger asChild>
-            <ShadcnButton variant="ghost" className="h-6 w-6 p-0">
+            <ShadcnButton variant="ghost" className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground">
               <MoreHorizontal className="h-4 w-4" />
               <span className="sr-only">Ações do atendimento</span>
             </ShadcnButton>
           </ShadcnDropdownMenuTrigger>
-          <ShadcnDropdownMenuContent align="end">
+          <ShadcnDropdownMenuContent align="end" className="text-xs">
             <ShadcnDropdownMenuItem onClick={onOpen}>Abrir atendimento</ShadcnDropdownMenuItem>
             <ShadcnDropdownMenuSeparator />
             {moveTargets.map((target, idx) => (
@@ -384,16 +392,32 @@ function BoardCardBody({
       </div>
 
       <div className="flex flex-col gap-1">
-        <h4 className="text-sm font-semibold">{ticket.product_name || "Peça sem descrição"}</h4>
-        <p className="text-xs text-muted-foreground line-clamp-2">
+        <h4 className="text-xs font-bold text-foreground font-display line-clamp-1">
+          {ticket.product_name || "Peça sem descrição"}
+        </h4>
+        <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
           {ticket.notes?.replace(/<[^>]+>/g, '') || "Nenhuma observação registrada."}
         </p>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        {ticket.customer_info ? `${ticket.customer_info} · ` : ''}
-        Prazo: {formatDate(ticket.due_date)}
-      </p>
+      {ticket.tags && ticket.tags.length > 0 && (
+        <div className="flex items-center gap-1 flex-wrap pt-0.5">
+          {ticket.tags.map((tag, idx) => (
+            <span key={idx} className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-muted/80 text-foreground border border-border">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1 border-t border-border/50">
+        <span className="truncate max-w-[140px] font-medium">
+          {ticket.customer_info || ticket.order_id ? (ticket.customer_info || ticket.order_id) : 'Sem cliente'}
+        </span>
+        <span className={cn("font-mono", overdue && "text-rose-600 dark:text-rose-400 font-bold")}>
+          {formatDate(ticket.due_date)}
+        </span>
+      </div>
     </div>
   );
 }
@@ -414,7 +438,7 @@ function BoardCard({
   return (
     <Card
       ref={cardRef}
-      className="p-3 cursor-grab select-none touch-none transition-shadow hover:shadow-md"
+      className="p-3.5 cursor-grab select-none touch-none bg-card border-border hover:border-primary/40 rounded-xl shadow-2xs hover:shadow-xs transition-all active:cursor-grabbing"
       onPointerDown={e => onPointerDown(e, ticket.id)}>
       <BoardCardBody ticket={ticket} onMove={onMove} onOpen={onOpen} />
     </Card>
@@ -440,41 +464,45 @@ function BoardColumn({
 }) {
   if (isCollapsed) {
     return (
-      <Card className="flex-shrink-0 grow-0 basis-[56px] min-w-[56px] h-full cursor-pointer transition-all bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800" onClick={onToggle}>
+      <Card className="flex-shrink-0 grow-0 basis-[56px] min-w-[56px] h-full cursor-pointer transition-all bg-muted/30 border-border hover:bg-muted/50 rounded-xl" onClick={onToggle}>
         <div className="[writing-mode:vertical-rl] rotate-180 flex items-center gap-3 py-4 h-full w-full mx-auto">
           <StatusDot status={meta.variant} />
-          <h4 className="text-sm font-semibold">{meta.title}</h4>
-          <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
-          <ShadcnButton variant="ghost" className="mt-auto h-8 w-8 p-0" onClick={(e) => { e.stopPropagation(); onToggle(); }}>
-            <MaximizeIcon className="h-4 w-4" />
+          <h4 className="text-xs font-bold text-foreground font-display">{meta.title}</h4>
+          <span className="text-xs font-mono font-bold text-muted-foreground">{count}</span>
+          <ShadcnButton variant="ghost" className="mt-auto h-7 w-7 p-0 text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); onToggle(); }}>
+            <MaximizeIcon className="h-3.5 w-3.5" />
           </ShadcnButton>
         </div>
       </Card>
     );
   }
 
+  const EmptyIcon = meta.emptyIcon
+
   return (
-    <Card className="flex-shrink-0 grow basis-[300px] min-w-[300px] h-full transition-all bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 flex flex-col shadow-none">
-      <div className="flex flex-row items-center justify-between p-3 border-b border-slate-200 dark:border-slate-800">
+    <Card className="flex-shrink-0 grow basis-[290px] min-w-[290px] h-full transition-all bg-muted/30 border-border rounded-xl flex flex-col shadow-none">
+      <div className="flex flex-row items-center justify-between p-3.5 border-b border-border bg-card/40 rounded-t-xl">
         <div className="flex items-center gap-2">
           <StatusDot status={meta.variant} />
-          <h4 className="text-sm font-semibold">{meta.title}</h4>
-          <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
+          <h4 className="text-xs font-bold text-foreground font-display">{meta.title}</h4>
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-muted text-muted-foreground border border-border">
+            {count}
+          </span>
         </div>
         <div className="flex items-center gap-1">
-          <ShadcnButton variant="ghost" className="h-7 w-7 p-0" onClick={onToggle}>
-            <MinimizeIcon className="h-4 w-4 text-slate-500" />
+          <ShadcnButton variant="ghost" className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground" onClick={onToggle}>
+            <MinimizeIcon className="h-3.5 w-3.5" />
           </ShadcnButton>
-          <ShadcnButton variant="ghost" className="h-7 w-7 p-0" onClick={onAddCard}>
-            <PlusIcon className="h-4 w-4 text-slate-500" />
+          <ShadcnButton variant="ghost" className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground" onClick={onAddCard}>
+            <PlusIcon className="h-3.5 w-3.5" />
           </ShadcnButton>
         </div>
       </div>
-      <div ref={contentRef} className="flex-1 p-2 overflow-y-auto">
+      <div ref={contentRef} className="flex-1 p-2.5 overflow-y-auto space-y-2">
         {children ?? (
           <EmptyState
             className="py-10"
-            icon={meta.emptyIcon}
+            icon={<EmptyIcon />}
             title={meta.emptyTitle}
             description={meta.emptyDescription}
           />
@@ -489,10 +517,12 @@ export default function AssistenciaKanbanPage() {
   const createTicket = useCreateRmaTicket()
   const updateTicket = useUpdateRmaTicket()
   const deleteTicket = useDeleteRmaTicket()
-  const tickets = data ?? EMPTY_TICKETS
+  const rawTickets = data ?? EMPTY_TICKETS
+
+  const [searchQuery, setSearchQuery] = useState("")
+  const [sortBy, setSortBy] = useState<"recentes" | "prazo">("recentes")
   
   const [drag, setDrag] = useState<DragState | null>(null);
-  
   
   const [form, setForm] = useState<TicketForm>(EMPTY_FORM)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
@@ -504,6 +534,35 @@ export default function AssistenciaKanbanPage() {
   const [savedTechnicians, setSavedTechnicians] = useState<string[]>([])
   const isInitialMountTech = useRef(true);
   
+  // Filter and Sort Tickets
+  const tickets = useMemo(() => {
+    let result = rawTickets
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim()
+      result = result.filter(t => 
+        t.product_sku?.toLowerCase().includes(q) ||
+        t.product_name?.toLowerCase().includes(q) ||
+        t.customer_info?.toLowerCase().includes(q) ||
+        t.technician?.toLowerCase().includes(q) ||
+        t.order_id?.toLowerCase().includes(q) ||
+        t.tags?.some(tag => tag.toLowerCase().includes(q))
+      )
+    }
+
+    if (sortBy === "prazo") {
+      result = [...result].sort((a, b) => {
+        if (!a.due_date) return 1
+        if (!b.due_date) return -1
+        return new Date(a.due_date).getTime() - new Date(b.due_date).getTime()
+      })
+    } else {
+      result = [...result].sort((a, b) => (b.id || 0) - (a.id || 0))
+    }
+
+    return result
+  }, [rawTickets, searchQuery, sortBy])
+
   // Load saved technicians on mount
   useEffect(() => {
     const saved = localStorage.getItem('pareto_saved_technicians')
@@ -537,7 +596,6 @@ export default function AssistenciaKanbanPage() {
         setSavedTags(JSON.parse(saved))
       } catch {}
     } else {
-      // Migrate old tags if present
       const oldSaved = localStorage.getItem('pareto_saved_tags')
       if (oldSaved) {
         try {
@@ -585,14 +643,12 @@ export default function AssistenciaKanbanPage() {
     },
   });
 
-  // Sync editor content when form.notes changes externally (e.g. on edit)
   useEffect(() => {
     if (editor && editor.getHTML() !== form.notes) {
       editor.commands.setContent(form.notes);
     }
   }, [form.notes, editor]);
 
-  // Update initialNotes when modal opens
   useEffect(() => {
     if (isCreateOpen && !wasCreateOpen.current) {
       setInitialNotes(form.notes);
@@ -603,7 +659,6 @@ export default function AssistenciaKanbanPage() {
 
   const handleCancelNotes = () => {
     setForm(prev => ({ ...prev, notes: initialNotes }));
-    // editor.commands.setContent is handled by the useEffect sync below
     setShowNotesActions(false);
   };
 
@@ -632,7 +687,6 @@ export default function AssistenciaKanbanPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Reset input
     e.target.value = '';
 
     const reader = new FileReader();
@@ -831,7 +885,7 @@ export default function AssistenciaKanbanPage() {
       nodes.splice(
         index,
         0,
-        <div key="drag-ghost" className="bg-slate-100 dark:bg-slate-800 rounded-lg" style={{ height: ghostTarget.height }} />,
+        <div key="drag-ghost" className="bg-muted rounded-xl border border-dashed border-border" style={{ height: ghostTarget.height }} />,
       );
     }
 
@@ -873,10 +927,10 @@ export default function AssistenciaKanbanPage() {
     }
   }
 
-  if (isLoading) return <div className="flex h-screen items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-slate-400" /></div>
+  if (isLoading) return <div className="flex h-96 items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
 
   return (
-    <div className="h-[calc(100dvh-7.5rem)] min-h-[620px] w-full max-w-full">
+    <div className="flex flex-col h-[calc(100vh-14rem)] min-h-[580px] w-full">
       <style dangerouslySetInnerHTML={{__html: `
         .tiptap-container .ProseMirror img {
           max-width: 100%;
@@ -910,59 +964,68 @@ export default function AssistenciaKanbanPage() {
           color: #1d4ed8 !important;
         }
       `}} />
-      <div className="flex flex-col h-full">
-        <header className="border-b border-border p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h3 className="text-xl font-bold">Quadro de Assistência</h3>
-              <Badge variant="secondary">{tickets.length}</Badge>
-            </div>
-            <div className="flex items-center gap-2">
-              <ShadcnSelect value="recentes" onValueChange={() => {}}>
-                <SelectTrigger className="w-[200px]">
-                  <SelectValue placeholder="Ordenar" />
+
+      {/* ── Toolbar do Kanban ── */}
+      <header className="border-b border-border p-4 bg-muted/20">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          
+          {/* Busca em tempo real */}
+          <div className="relative flex-1 max-w-sm">
+            <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Buscar por SKU, peça, cliente ou tag..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 h-8 text-xs bg-background border-border shadow-2xs"
+            />
+          </div>
+
+          {/* Controles de Ordenação e Ação Principal */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="w-40">
+              <ShadcnSelect value={sortBy} onValueChange={(val) => setSortBy(val as "recentes" | "prazo")}>
+                <SelectTrigger className="h-8 text-xs bg-background border-border shadow-2xs">
+                  <SelectValue placeholder="Ordenar por" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="text-xs">
                   <SelectItem value="recentes">Mais recentes</SelectItem>
-                  <SelectItem value="prazo">Por prazo</SelectItem>
+                  <SelectItem value="prazo">Por data de prazo</SelectItem>
                 </SelectContent>
               </ShadcnSelect>
-              <Separator orientation="vertical" className="h-auto mx-1 self-stretch" />
-              <div className="flex items-center gap-1">
-                <ShadcnButton variant="ghost" className="h-8 w-8 p-0">
-                  <ArrowsUpDownIcon className="h-4 w-4" />
-                </ShadcnButton>
-                <ShadcnButton variant="ghost" className="h-8 w-8 p-0">
-                  <FunnelIcon className="h-4 w-4" />
-                </ShadcnButton>
-                <ShadcnButton variant="ghost" className="h-8 w-8 p-0">
-                  <MagnifyingGlassIcon className="h-4 w-4" />
-                </ShadcnButton>
-              </div>
-              <ShadcnButton onClick={() => setIsCreateOpen(true)}>
-                <PlusIcon className="mr-2 h-4 w-4" />
-                Novo atendimento
-              </ShadcnButton>
             </div>
+
+            <ShadcnButton 
+              size="sm"
+              onClick={() => setIsCreateOpen(true)}
+              className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+              <span>Novo Atendimento</span>
+            </ShadcnButton>
           </div>
-        </header>
-        <div className="flex-1 overflow-hidden p-0">
-          <div className="flex flex-row gap-4 w-full h-full overflow-x-auto overflow-y-hidden p-4">
-            {COLUMNS.map(meta => (
-              <BoardColumn
-                key={meta.id}
-                meta={meta}
-                count={ticketsByColumn[meta.id].length}
-                isCollapsed={collapsedColumns.has(meta.id)}
-                onToggle={() => toggleColumn(meta.id)}
-                onAddCard={() => openCreateForColumn(meta.id)}
-                contentRef={getColumnRef(meta.id)}>
-                {renderColumnCards(meta.id)}
-              </BoardColumn>
-            ))}
-          </div>
+
+        </div>
+      </header>
+
+      {/* ── Quadro de Colunas Kanban ── */}
+      <div className="flex-1 overflow-hidden p-4">
+        <div className="flex flex-row gap-4 w-full h-full overflow-x-auto overflow-y-hidden">
+          {COLUMNS.map(meta => (
+            <BoardColumn
+              key={meta.id}
+              meta={meta}
+              count={ticketsByColumn[meta.id].length}
+              isCollapsed={collapsedColumns.has(meta.id)}
+              onToggle={() => toggleColumn(meta.id)}
+              onAddCard={() => openCreateForColumn(meta.id)}
+              contentRef={getColumnRef(meta.id)}>
+              {renderColumnCards(meta.id)}
+            </BoardColumn>
+          ))}
         </div>
       </div>
+
       {drag && draggedItem ? (
         <Card
           className="p-3 fixed top-0 left-0 pointer-events-none cursor-grabbing shadow-xl z-[1000]"

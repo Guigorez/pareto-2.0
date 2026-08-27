@@ -1,18 +1,20 @@
 'use client'
 
-import { useSalesDashboard, useSyncStatus } from "@/hooks/use-sales"
+import { useSalesDashboard } from "@/hooks/use-sales"
 import { SalesDashboardSkeleton } from "@/components/skeletons/SalesDashboardSkeleton"
-import { AlertCircle, Calendar as CalendarIcon, ArrowUpDown, ArrowUp, ArrowDown, ArrowUpRight, ArrowDownRight, EyeOff, Package, ChevronDown, ChevronLeft, ChevronRight, Search, FolderUp, Check, Download, Image as ImageIcon } from "lucide-react"
+import dynamic from "next/dynamic"
+import { AlertCircle, Calendar as CalendarIcon, EyeOff, ChevronDown, Search, FolderUp, Check, Download, Image as ImageIcon } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Fragment, useState, useMemo, useEffect } from "react"
-import { formatCurrency, formatCurrencyWithCents, formatNumber, cn } from "@/lib/utils"
-import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, LineChart, Line } from 'recharts'
+import { useState, useMemo } from "react"
+import { formatCurrency, formatCurrencyWithCents, cn } from "@/lib/utils"
 import { subDays, startOfMonth, endOfMonth, startOfWeek, subMonths, startOfYear, endOfYear, subYears, isSameDay, format, differenceInCalendarDays } from "date-fns"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { ptBR } from "date-fns/locale"
 import { DateRange } from "react-day-picker"
-import { ProductChannelBreakdown } from "@/components/modules/sales/ProductChannelBreakdown"
+import { createPreviousSalesRange, createTrailingSalesRange } from "@/lib/sales-date-ranges"
+import { buildSalesChartSeries } from "@/lib/sales-chart-series"
+import { SalesKpiGrid } from "@/components/modules/sales/SalesKpiGrid"
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
 import { useSandbox } from "@/providers/SandboxProvider"
 import {
@@ -24,10 +26,20 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import type { ProductPerformance } from "@/types/dashboard"
-import Image from "next/image"
+import { SalesProductsTable } from "@/components/modules/sales/SalesProductsTable"
+
+const SalesTrendChart = dynamic(
+    () => import("@/components/modules/sales/SalesTrendChart").then((module) => module.SalesTrendChart),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="h-[320px] w-full border border-border rounded-lg bg-card flex items-center justify-center text-xs text-muted-foreground">
+                Carregando evolução diária...
+            </div>
+        ),
+    },
+)
 
 export interface DatePresetItem {
     label: string
@@ -44,8 +56,20 @@ const BASE_DATE_PRESETS: DatePresetItem[] = [
     { label: 'Ano atual', key: 'ano' },
 ]
 
+const MONTH_DATA_NOT_NEEDED_FILTERS = new Set([
+    'mes',
+    'mes_passado',
+    'semana',
+    'semana_passada',
+    '7dias',
+    '14dias',
+    '28dias',
+    '30dias',
+    'ano',
+    'ano_passado',
+])
+
 type DatePresetKey = string
-type ProductSortKey = 'product_name' | 'total_revenue' | 'items' | 'acos' | 'tacos' | 'margin_percent'
 
 const NUMBER_WORDS: Record<string, number> = {
     'um': 1, 'uma': 1, 'dois': 2, 'duas': 2, 'tres': 3, 'três': 3, 'quatro': 4, 'cinco': 5,
@@ -99,41 +123,6 @@ function formatLocationCityName(raw: string): string {
     return raw.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
-function GrowthBadge({ growth, comparisonLabel }: { growth: { isPositive: boolean, formatted: string, isZero: boolean }, comparisonLabel: string }) {
-    if (growth.isZero) {
-        return (
-            <span 
-                className="inline-flex items-center text-[10px] font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-md border border-border"
-                title={`Comparado ao período anterior (${comparisonLabel})`}
-            >
-                0.0%
-            </span>
-        )
-    }
-
-    if (growth.isPositive) {
-        return (
-            <span 
-                className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40"
-                title={`Crescimento de ${growth.formatted} ${comparisonLabel}`}
-            >
-                <ArrowUpRight className="w-3 h-3" />
-                {growth.formatted}
-            </span>
-        )
-    }
-
-    return (
-        <span 
-            className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded-md border border-rose-200/60 dark:border-rose-800/40"
-            title={`Queda de ${growth.formatted} ${comparisonLabel}`}
-        >
-            <ArrowDownRight className="w-3 h-3" />
-            {growth.formatted}
-        </span>
-    )
-}
-
 function calcGrowth(current: number, previous: number) {
     if (!previous || previous <= 0) {
         if (current > 0) return { percent: 100, isPositive: true, formatted: '+100%', isZero: false }
@@ -146,141 +135,6 @@ function calcGrowth(current: number, previous: number) {
         formatted: `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`,
         isZero: Math.abs(diff) < 0.05,
     }
-}
-
-function getProductSortValue(product: ProductPerformance, key: ProductSortKey): string | number {
-    if (key === 'items') return product.items_sold || product.orders_count || 0
-    return product[key] ?? 0
-}
-
-interface SalesChartPoint {
-    revenue?: number
-    orders?: number
-    compareRevenue?: number
-    compareOrders?: number
-    currDateLabel?: string
-    prevDateLabel?: string
-}
-
-interface SalesTooltipPayload {
-    dataKey?: string
-    value?: number | string
-    payload?: SalesChartPoint
-}
-
-function CustomLineTooltip({
-    active,
-    payload,
-    label,
-    isComparing,
-    primaryColor,
-}: {
-    active?: boolean
-    payload?: SalesTooltipPayload[]
-    label?: string | number
-    isComparing: boolean
-    primaryColor: string
-}) {
-    if (!active || !payload?.length) return null
-
-    if (isComparing) {
-        const dataPoint = payload[0]?.payload
-        const revenue = dataPoint?.revenue ?? 0
-        const orders = dataPoint?.orders ?? 0
-        const comparedRevenue = dataPoint?.compareRevenue ?? 0
-        const comparedOrders = dataPoint?.compareOrders ?? 0
-        const differencePercent = comparedRevenue > 0
-            ? ((revenue - comparedRevenue) / comparedRevenue) * 100
-            : (revenue > 0 ? 100 : 0)
-        const isPositive = differencePercent >= 0
-
-        return (
-            <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-xl text-xs min-w-[230px]">
-                <div className="flex items-center justify-between pb-1.5 border-b border-border mb-2">
-                    <span className="text-muted-foreground text-[11px] font-mono">{label}</span>
-                    <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", isPositive ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400")}>
-                        {differencePercent >= 0 ? '+' : ''}{differencePercent.toFixed(1)}%
-                    </span>
-                </div>
-                <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                        <span className="text-foreground font-medium flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: primaryColor }} />
-                            Atual ({dataPoint?.currDateLabel}):
-                        </span>
-                        <span className="font-bold tabular-nums">{formatCurrency(revenue)} <span className="text-[10px] text-muted-foreground font-normal">({orders} ped.)</span></span>
-                    </div>
-                    <div className="flex items-center justify-between text-muted-foreground">
-                        <span className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full inline-block border border-dashed border-muted-foreground" />
-                            Comparado ({dataPoint?.prevDateLabel}):
-                        </span>
-                        <span className="font-semibold tabular-nums text-foreground">{formatCurrency(comparedRevenue)} <span className="text-[10px] text-muted-foreground font-normal">({comparedOrders} ped.)</span></span>
-                    </div>
-                </div>
-            </div>
-        )
-    }
-
-    const revenue = Number(payload.find(item => item.dataKey === 'revenue')?.value ?? 0)
-    const orders = Number(payload.find(item => item.dataKey === 'orders')?.value ?? 0)
-
-    return (
-        <div className="bg-card border border-border text-foreground rounded-lg p-3 shadow-md text-xs min-w-[180px]">
-            <p className="text-muted-foreground text-[11px] font-mono mb-1">{label}</p>
-            <p className="font-bold text-sm" style={{ color: primaryColor }}>
-                Faturamento: {formatCurrency(revenue)}
-            </p>
-            <p className="text-muted-foreground mt-0.5 font-medium">Pedidos: {orders} un.</p>
-        </div>
-    )
-}
-
-function LastSyncBadge({ dataUpdatedAt }: { dataUpdatedAt: number }) {
-    const { data: syncData } = useSyncStatus()
-    const [nowTick, setNowTick] = useState(() => Date.now())
-
-    useEffect(() => {
-        const interval = setInterval(() => setNowTick(Date.now()), 30_000)
-        return () => clearInterval(interval)
-    }, [])
-
-    const syncInfo = useMemo(() => {
-        let syncDate: Date | null = null
-        if (syncData?.last_sync) {
-            let value = syncData.last_sync.trim()
-            if (value.includes('T') && !value.endsWith('Z') && !/[+-]\d{2}(:\d{2})?$/.test(value)) value += 'Z'
-            const parsedDate = new Date(value)
-            if (!Number.isNaN(parsedDate.getTime())) syncDate = parsedDate
-        }
-        if (!syncDate && dataUpdatedAt) syncDate = new Date(dataUpdatedAt)
-        if (!syncDate) return { text: 'Sincronizando...', tooltip: 'Obtendo dados de vendas do servidor...' }
-
-        const elapsedMinutes = Math.floor(Math.max(0, nowTick - syncDate.getTime()) / 60_000)
-        const elapsedHours = Math.floor(elapsedMinutes / 60)
-        const elapsedDays = Math.floor(elapsedHours / 24)
-        let elapsedText: string
-        if (elapsedMinutes < 1) elapsedText = 'há menos de 1 min'
-        else if (elapsedMinutes < 60) elapsedText = `há ${elapsedMinutes} min`
-        else if (elapsedHours < 24) {
-            const remainingMinutes = elapsedMinutes % 60
-            elapsedText = elapsedHours < 4 && remainingMinutes > 0
-                ? `há ${elapsedHours}h ${remainingMinutes}min`
-                : `há ${elapsedHours} ${elapsedHours === 1 ? 'hora' : 'horas'}`
-        } else elapsedText = `há ${elapsedDays} ${elapsedDays === 1 ? 'dia' : 'dias'}`
-
-        return {
-            text: `Atualizado ${elapsedText} (${format(syncDate, 'HH:mm', { locale: ptBR })})`,
-            tooltip: `Última sincronização com SQL Server: ${format(syncDate, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`,
-        }
-    }, [syncData, dataUpdatedAt, nowTick])
-
-    return (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium cursor-help select-none" title={syncInfo.tooltip}>
-            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", syncData?.status === 'offline' ? 'bg-amber-500' : 'bg-emerald-500')} />
-            <span>{syncInfo.text}</span>
-        </div>
-    )
 }
 
 export default function SalesPage() {
@@ -521,9 +375,6 @@ export default function SalesPage() {
         setCustomRange(undefined)
     }
 
-    const [productSearch, setProductSearch] = useState("")
-    const [expandedSku, setExpandedSku] = useState<string | null>(null)
-    const [sortConfig, setSortConfig] = useState<{ key: ProductSortKey, direction: 'asc' | 'desc' } | null>({ key: 'total_revenue', direction: 'desc' })
     const [visibleCharts, setVisibleCharts] = useState({
         trend: true,
         channels: true,
@@ -562,30 +413,16 @@ export default function SalesPage() {
             return { startDate: start, endDate: end }
         }
         if (dateFilter === '7dias') {
-            const start = subDays(new Date(), 7)
-            start.setHours(0,0,0,0)
-            const end = new Date(todayDate)
-            end.setHours(23,59,59,999)
-            return { startDate: start, endDate: end }
+            return createTrailingSalesRange(todayDate, 7)
         }
         if (dateFilter === '14dias') {
-            const start = subDays(todayDate, 14); start.setHours(0,0,0,0)
-            const end = new Date(todayDate); end.setHours(23,59,59,999)
-            return { startDate: start, endDate: end }
+            return createTrailingSalesRange(todayDate, 14)
         }
         if (dateFilter === '28dias') {
-            const start = subDays(new Date(), 28)
-            start.setHours(0,0,0,0)
-            const end = new Date(todayDate)
-            end.setHours(23,59,59,999)
-            return { startDate: start, endDate: end }
+            return createTrailingSalesRange(todayDate, 28)
         }
         if (dateFilter === '30dias') {
-            const start = subDays(todayDate, 30)
-            start.setHours(0,0,0,0)
-            const end = new Date(todayDate)
-            end.setHours(23,59,59,999)
-            return { startDate: start, endDate: end }
+            return createTrailingSalesRange(todayDate, 30)
         }
         if (dateFilter === 'mes') {
             const start = startOfMonth(new Date())
@@ -753,27 +590,23 @@ export default function SalesPage() {
         }
         
         if (dateFilter === '7dias') {
-            const start = subDays(todayDate, 14); start.setHours(0, 0, 0, 0)
-            const end = subDays(todayDate, 7); end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 7 dias anteriores', formattedCompareDateRange: '7d anteriores' }
+            const range = createPreviousSalesRange(startDate, 7)
+            return { prevStartDate: range.startDate, prevEndDate: range.endDate, comparisonLabel: 'vs. 7 dias anteriores', formattedCompareDateRange: '7d anteriores' }
         }
 
         if (dateFilter === '14dias') {
-            const start = subDays(todayDate, 28); start.setHours(0, 0, 0, 0)
-            const end = subDays(todayDate, 14); end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 14 dias anteriores', formattedCompareDateRange: '14d anteriores' }
+            const range = createPreviousSalesRange(startDate, 14)
+            return { prevStartDate: range.startDate, prevEndDate: range.endDate, comparisonLabel: 'vs. 14 dias anteriores', formattedCompareDateRange: '14d anteriores' }
         }
         
         if (dateFilter === '28dias') {
-            const start = subDays(todayDate, 56); start.setHours(0, 0, 0, 0)
-            const end = subDays(todayDate, 28); end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 28 dias anteriores', formattedCompareDateRange: '28d anteriores' }
+            const range = createPreviousSalesRange(startDate, 28)
+            return { prevStartDate: range.startDate, prevEndDate: range.endDate, comparisonLabel: 'vs. 28 dias anteriores', formattedCompareDateRange: '28d anteriores' }
         }
         
         if (dateFilter === '30dias') {
-            const start = subDays(todayDate, 60); start.setHours(0, 0, 0, 0)
-            const end = subDays(todayDate, 30); end.setHours(23, 59, 59, 999)
-            return { prevStartDate: start, prevEndDate: end, comparisonLabel: 'vs. 30 dias anteriores', formattedCompareDateRange: '30d anteriores' }
+            const range = createPreviousSalesRange(startDate, 30)
+            return { prevStartDate: range.startDate, prevEndDate: range.endDate, comparisonLabel: 'vs. 30 dias anteriores', formattedCompareDateRange: '30d anteriores' }
         }
         
         if (dateFilter === 'mes') {
@@ -833,9 +666,9 @@ export default function SalesPage() {
         return { startDate: start, endDate: end }
     }, [])
 
-    const { data, dataUpdatedAt, isLoading, error } = useSalesDashboard({ startDate, endDate })
+    const { data, dataUpdatedAt, isLoading, isFetching, isPlaceholderData, error } = useSalesDashboard({ startDate, endDate })
     const { data: prevData } = useSalesDashboard({ startDate: prevStartDate, endDate: prevEndDate })
-    const shouldFetchMonthData = dateFilter !== 'mes' && dateFilter !== 'mes_passado'
+    const shouldFetchMonthData = !MONTH_DATA_NOT_NEEDED_FILTERS.has(dateFilter)
     const { data: monthData } = useSalesDashboard({ ...currentMonthRange, enabled: shouldFetchMonthData })
 
     const handleExportImage = async () => {
@@ -927,166 +760,13 @@ export default function SalesPage() {
     const top_products = data?.top_products;
     const kpi_series = data?.kpi_series;
 
-    const filteredAndSortedProducts = useMemo(() => {
-        let list = [...(top_products || [])]
-        if (productSearch.trim()) {
-            const query = productSearch.toLowerCase().trim()
-            list = list.filter((p) =>
-                p.product_name?.toLowerCase().includes(query) ||
-                p.product_sku?.toLowerCase().includes(query)
-            )
-        }
-        
-        return list.sort((a, b) => {
-            if (!sortConfig) return (b.total_revenue || 0) - (a.total_revenue || 0);
-
-            const aValue = getProductSortValue(a, sortConfig.key)
-            const bValue = getProductSortValue(b, sortConfig.key)
-            
-            if (typeof aValue === 'string' || typeof bValue === 'string') {
-                const aText = String(aValue)
-                const bText = String(bValue)
-                return sortConfig.direction === 'asc' 
-                    ? aText.localeCompare(bText)
-                    : bText.localeCompare(aText)
-            }
-
-            if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
-            if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
-            return 0;
-        })
-    }, [top_products, productSearch, sortConfig])
-
-    const [currentPage, setCurrentPage] = useState(1)
-    const [pageSize, setPageSize] = useState(10)
-
-    const totalPages = Math.max(1, Math.ceil(filteredAndSortedProducts.length / pageSize))
-    const startIndex = (currentPage - 1) * pageSize
-    const endIndex = Math.min(startIndex + pageSize, filteredAndSortedProducts.length)
-    const paginatedProducts = useMemo(() => {
-        return filteredAndSortedProducts.slice(startIndex, endIndex)
-    }, [filteredAndSortedProducts, startIndex, endIndex])
-    
-    const handleSort = (key: ProductSortKey) => {
-        let direction: 'asc' | 'desc' = 'asc';
-        if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
-            direction = 'desc';
-        }
-        setSortConfig({ key, direction });
-        setCurrentPage(1);
-    };
-
-    const getSortIcon = (key: ProductSortKey) => {
-        if (!sortConfig || sortConfig.key !== key) {
-            return <ArrowUpDown className="ml-1 h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />;
-        }
-        return sortConfig.direction === 'asc' ? 
-            <ArrowUp className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" /> : 
-            <ArrowDown className="ml-1 h-3 w-3 text-foreground dark:text-[#ededed]" />;
-    };
-
-    const chartSeries = useMemo(() => {
-        const revPoints = kpi_series?.total_revenue || []
-        const ordPoints = kpi_series?.total_orders || []
-
-        const currMap = new Map<string, { date: string, revenue: number, orders: number, formattedDate: string }>()
-
-        revPoints.forEach((p) => {
-            const d = new Date(p.date)
-            const formattedDate = isNaN(d.getTime()) 
-                ? p.date 
-                : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-            currMap.set(p.date, {
-                date: p.date,
-                formattedDate,
-                revenue: Number(p.value) || 0,
-                orders: 0
-            })
-        })
-
-        ordPoints.forEach((p) => {
-            const existing = currMap.get(p.date)
-            if (existing) {
-                existing.orders = Number(p.value) || 0
-            } else {
-                const d = new Date(p.date)
-                const formattedDate = isNaN(d.getTime()) 
-                    ? p.date 
-                    : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-                currMap.set(p.date, {
-                    date: p.date,
-                    formattedDate,
-                    revenue: 0,
-                    orders: Number(p.value) || 0
-                })
-            }
-        })
-
-        const currList = Array.from(currMap.values())
-
-        if (!isComparing) {
-            return currList
-        }
-
-        // Build compare list
-        const prevRevPoints = prevData?.kpi_series?.total_revenue || []
-        const prevOrdPoints = prevData?.kpi_series?.total_orders || []
-        const prevMap = new Map<string, { date: string, revenue: number, orders: number, formattedDate: string }>()
-
-        prevRevPoints.forEach((p) => {
-            const d = new Date(p.date)
-            const formattedDate = isNaN(d.getTime()) 
-                ? p.date 
-                : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-            prevMap.set(p.date, {
-                date: p.date,
-                formattedDate,
-                revenue: Number(p.value) || 0,
-                orders: 0
-            })
-        })
-
-        prevOrdPoints.forEach((p) => {
-            const existing = prevMap.get(p.date)
-            if (existing) {
-                existing.orders = Number(p.value) || 0
-            } else {
-                const d = new Date(p.date)
-                const formattedDate = isNaN(d.getTime()) 
-                    ? p.date 
-                    : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-                prevMap.set(p.date, {
-                    date: p.date,
-                    formattedDate,
-                    revenue: 0,
-                    orders: Number(p.value) || 0
-                })
-            }
-        })
-
-        const prevList = Array.from(prevMap.values())
-        const maxLen = Math.max(currList.length, prevList.length, 1)
-        const combined = []
-
-        for (let i = 0; i < maxLen; i++) {
-            const c = currList[i]
-            const p = prevList[i]
-            const pointLabel = c?.formattedDate ? c.formattedDate : `D${i + 1}`
-
-            combined.push({
-                date: c?.date || `idx-${i}`,
-                formattedDate: pointLabel,
-                currDateLabel: c?.formattedDate || '-',
-                prevDateLabel: p?.formattedDate || '-',
-                revenue: c?.revenue ?? 0,
-                orders: c?.orders ?? 0,
-                compareRevenue: p?.revenue ?? 0,
-                compareOrders: p?.orders ?? 0,
-            })
-        }
-
-        return combined
-    }, [kpi_series, prevData?.kpi_series, isComparing])
+    const chartSeries = useMemo(() => buildSalesChartSeries(
+        kpi_series?.total_revenue,
+        kpi_series?.total_orders,
+        prevData?.kpi_series?.total_revenue,
+        prevData?.kpi_series?.total_orders,
+        isComparing,
+    ), [kpi_series, prevData?.kpi_series, isComparing])
 
     const avgOrdersPerDay = useMemo(() => {
         const todayDate = new Date()
@@ -1351,6 +1031,11 @@ export default function SalesPage() {
                         <h1 className="text-xl font-bold tracking-tight text-foreground">
                             E-Commerce Dashboard
                         </h1>
+                        {(isFetching || isPlaceholderData) && (
+                            <span className="text-[11px] text-muted-foreground" role="status">
+                                Atualizando dados...
+                            </span>
+                        )}
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
@@ -1677,242 +1362,37 @@ export default function SalesPage() {
                 </div>
 
                 {/* 2. Standardized 4-Card Hero Row */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full items-stretch mb-6">
-                    {/* Card 1: Faturamento Total */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground">
-                                Faturamento Total
-                            </span>
-                            <GrowthBadge growth={revenueGrowth} comparisonLabel={comparisonLabel} />
-                        </div>
-
-                        <div className="p-4 flex-1 flex flex-col justify-between">
-                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                {formatCurrencyWithCents(kpis?.total_revenue || 0)}
-                            </div>
-                            <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                {firstCardSubtitle}
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Card 2: Pedidos Consolidados */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground">
-                                Pedidos Consolidados
-                            </span>
-                            <GrowthBadge growth={ordersGrowth} comparisonLabel={comparisonLabel} />
-                        </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between">
-                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                {formatNumber(kpis?.total_orders || kpis?.total_items || 0)} <span className="text-sm font-normal text-muted-foreground">ped.</span>
-                            </div>
-                            {isComparing ? (
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    vs. {formatNumber(prevKpis?.total_orders || prevKpis?.total_items || 0)} ped. ({comparisonLabel})
-                                </p>
-                            ) : (
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    {dateFilter === 'hoje' || dateFilter === 'ontem' ? 'Média do mês: ' : 'Média: '}
-                                    {avgOrdersPerDay || 0} ped./dia
-                                </p>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Card 3: Ticket Médio */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground">
-                                Ticket Médio
-                            </span>
-                            <GrowthBadge growth={ticketGrowth} comparisonLabel={comparisonLabel} />
-                        </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between">
-                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                {formatCurrencyWithCents(avgTicket)}
-                            </div>
-                            {isComparing ? (
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    vs. {formatCurrency(prevAvgTicket)} ({comparisonLabel})
-                                </p>
-                            ) : (
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">Por pedido pago</p>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Card 4: Margem Líquida */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground">
-                                Margem Líquida
-                            </span>
-                            <GrowthBadge growth={marginGrowth} comparisonLabel={comparisonLabel} />
-                        </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between">
-                            <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                {currentMargin.toFixed(1)}%
-                            </div>
-                            {isComparing ? (
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    vs. {prevMargin.toFixed(1)}% ({comparisonLabel})
-                                </p>
-                            ) : (
-                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                    Lucro líq: {formatCurrency(netProfitCalc)}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-                </div>
+                <SalesKpiGrid
+                    avgOrdersPerDay={avgOrdersPerDay}
+                    avgTicket={avgTicket}
+                    comparisonLabel={comparisonLabel}
+                    currentMargin={currentMargin}
+                    currentOrders={currentOrders}
+                    dateFilter={dateFilter}
+                    firstCardSubtitle={firstCardSubtitle}
+                    isComparing={isComparing}
+                    marginGrowth={marginGrowth}
+                    netProfitCalc={netProfitCalc}
+                    ordersGrowth={ordersGrowth}
+                    prevAvgTicket={prevAvgTicket}
+                    prevKpisOrders={prevKpis?.total_orders || prevKpis?.total_items || 0}
+                    prevMargin={prevMargin}
+                    revenue={revenue}
+                    revenueGrowth={revenueGrowth}
+                    ticketGrowth={ticketGrowth}
+                />
 
 
 
             {/* 3. Line Chart on Top: Desempenho de Vendas (Full Width) */}
             {visibleCharts.trend && (
-                <div className="flex flex-col justify-between border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full mb-6">
-                    {/* Header Bar */}
-                    <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20 flex-wrap">
-                        <div>
-                            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                                {isComparing ? 'Comparativo de Faturamento' : 'Curva de Faturamento & Volume'}
-                            </span>
-                            <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-xl font-bold tracking-tight text-foreground font-display">
-                                    {isComparing ? 'Evolução Comparativa' : 'Evolução Diária'}
-                                </span>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-4 text-xs font-medium">
-                            {isComparing ? (
-                                <>
-                                    <div className="flex items-center gap-1.5 text-foreground">
-                                        <span 
-                                            className="w-2.5 h-2.5 rounded-full shrink-0" 
-                                            style={{ backgroundColor: chartPalette?.[0] || "var(--chart-1)" }} 
-                                        />
-                                        <span>Atual ({formattedDateRange})</span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 text-muted-foreground">
-                                        <span 
-                                            className="w-2.5 h-2.5 rounded-full shrink-0 border border-dashed border-muted-foreground" 
-                                        />
-                                        <span>Comparado ({formattedCompareDateRange})</span>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <div className="flex items-center gap-1.5 text-foreground">
-                                        <span 
-                                            className="w-2.5 h-2.5 rounded-full shrink-0" 
-                                            style={{ backgroundColor: chartPalette?.[0] || "var(--chart-1)" }} 
-                                        />
-                                        <span>Faturamento (BRL)</span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 text-muted-foreground">
-                                        <span 
-                                            className="w-2.5 h-2.5 rounded-full shrink-0" 
-                                            style={{ backgroundColor: chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)" }} 
-                                        />
-                                        <span>Volume de Pedidos</span>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    </div>
-                    
-                    {/* Multi-Line Chart */}
-                    <div className="p-6 flex-1 flex flex-col justify-center min-w-0">
-                        <div className="h-[240px] w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={chartSeries} margin={{ top: 10, left: 0, right: 0, bottom: 0 }}>
-                                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" opacity={0.6} />
-                                    <XAxis 
-                                        dataKey="formattedDate" 
-                                        axisLine={false} 
-                                        tickLine={false} 
-                                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11, fontFamily: 'monospace' }} 
-                                        dy={8} 
-                                    />
-                                    <YAxis 
-                                        yAxisId="revenue"
-                                        axisLine={false} 
-                                        tickLine={false} 
-                                        tick={{ fill: 'var(--muted-foreground)', fontSize: 11, fontFamily: 'monospace' }} 
-                                        tickFormatter={(v) => `R$${v >= 1000 ? (v/1000).toFixed(0) + 'k' : v}`} 
-                                        dx={-8} 
-                                    />
-                                    <YAxis 
-                                        yAxisId="orders"
-                                        orientation="right"
-                                        hide
-                                    />
-                                    <Tooltip
-                                        content={(
-                                            <CustomLineTooltip
-                                                isComparing={isComparing}
-                                                primaryColor={chartPalette?.[0] || "var(--chart-1)"}
-                                            />
-                                        )}
-                                        cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
-                                    />
-                                    {isComparing ? (
-                                        <>
-                                            <Line 
-                                                yAxisId="revenue"
-                                                type="monotone" 
-                                                dataKey="revenue" 
-                                                name="Faturamento Atual"
-                                                stroke={chartPalette?.[0] || "var(--chart-1)"} 
-                                                strokeWidth={2.5} 
-                                                dot={{ fill: chartPalette?.[0] || "var(--chart-1)", r: 3 }} 
-                                                activeDot={{ r: 5 }} 
-                                            />
-                                            <Line 
-                                                yAxisId="revenue"
-                                                type="monotone" 
-                                                dataKey="compareRevenue" 
-                                                name="Faturamento Comparado"
-                                                stroke="#a1a1aa" 
-                                                strokeWidth={2} 
-                                                strokeDasharray="4 4"
-                                                dot={{ fill: "#a1a1aa", r: 2.5 }} 
-                                                activeDot={{ r: 4 }} 
-                                            />
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Line 
-                                                yAxisId="revenue"
-                                                type="monotone" 
-                                                dataKey="revenue" 
-                                                name="Faturamento"
-                                                stroke={chartPalette?.[0] || "var(--chart-1)"} 
-                                                strokeWidth={2.5} 
-                                                dot={{ fill: chartPalette?.[0] || "var(--chart-1)", r: 3 }} 
-                                                activeDot={{ r: 5 }} 
-                                            />
-                                            <Line 
-                                                yAxisId="orders"
-                                                type="monotone" 
-                                                dataKey="orders" 
-                                                name="Pedidos"
-                                                stroke={chartPalette?.[1] || chartPalette?.[2] || "var(--chart-2)"} 
-                                                strokeWidth={2} 
-                                                strokeDasharray="4 4"
-                                                dot={false} 
-                                                activeDot={{ r: 4 }} 
-                                            />
-                                        </>
-                                    )}
-                                </LineChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </div>
-                </div>
+                <SalesTrendChart
+                    chartSeries={chartSeries}
+                    chartPalette={chartPalette}
+                    formattedCompareDateRange={formattedCompareDateRange}
+                    formattedDateRange={formattedDateRange}
+                    isComparing={isComparing}
+                />
             )}
 
             {/* 4. Products Table + Side Cards (Canais & Sales by Location) */}
@@ -1927,234 +1407,12 @@ export default function SalesPage() {
                             "flex flex-col min-w-0",
                             hasSideCards ? "lg:col-span-8" : "lg:col-span-12"
                         )}>
-                            <div id="products-table" className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs min-w-0 w-full">
-                                {/* Header Bar */}
-                                <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-border bg-muted/20">
-                                    <h3 className="text-sm font-semibold text-foreground tracking-tight">Produtos Vendidos</h3>
-                                    <LastSyncBadge dataUpdatedAt={dataUpdatedAt} />
-                                </div>
-
-                                {/* Filter / Search Bar */}
-                                <div className="p-4 border-b border-border bg-card flex items-center justify-between gap-4">
-                                    <div className="w-full max-w-xs sm:max-w-sm">
-                                        <Input
-                                            placeholder="Filtrar produtos..."
-                                            value={productSearch}
-                                            onChange={(e) => {
-                                                setProductSearch(e.target.value)
-                                                setCurrentPage(1)
-                                            }}
-                                            className="h-8 px-3 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
-                                        />
-                                    </div>
-                                </div>
-                                
-                                {/* Table Content */}
-                                <div className="w-full overflow-x-auto">
-                                    <table className="w-full text-left border-collapse font-sans">
-                                        <thead>
-                                            <tr className="border-b border-border text-xs font-semibold text-foreground bg-card">
-                                                <th className="px-6 py-3 font-semibold text-xs text-foreground cursor-pointer select-none text-left group" onClick={() => handleSort('product_name')}>
-                                                    <div className="flex items-center gap-1">
-                                                        Produto {getSortIcon('product_name')}
-                                                    </div>
-                                                </th>
-                                                <th className="px-4 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('total_revenue')}>
-                                                    <div className="flex items-center gap-1">
-                                                        Faturamento {getSortIcon('total_revenue')}
-                                                    </div>
-                                                </th>
-                                                <th className="px-4 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('items')}>
-                                                    <div className="flex items-center gap-1">
-                                                        Itens {getSortIcon('items')}
-                                                    </div>
-                                                </th>
-                                                <th className="px-4 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('acos')}>
-                                                    <div className="flex items-center gap-1">
-                                                        ACOS {getSortIcon('acos')}
-                                                    </div>
-                                                </th>
-                                                <th className="px-4 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('tacos')}>
-                                                    <div className="flex items-center gap-1">
-                                                        TACOS {getSortIcon('tacos')}
-                                                    </div>
-                                                </th>
-                                                <th className="px-6 py-3 font-semibold text-xs text-foreground text-left cursor-pointer select-none group" onClick={() => handleSort('margin_percent')}>
-                                                    <div className="flex items-center gap-1">
-                                                        Margem {getSortIcon('margin_percent')}
-                                                    </div>
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {filteredAndSortedProducts.length === 0 ? (
-                                                <tr>
-                                                    <td colSpan={6} className="px-6 py-10 text-center text-xs text-muted-foreground">
-                                                        Nenhum produto encontrado.
-                                                    </td>
-                                                </tr>
-                                            ) : (
-                                                paginatedProducts.map((p, i) => {
-                                                    const isExpanded = expandedSku === p.product_sku
-                                                    const margin = p.margin_percent || 0
-                                                    const imageUrl = p.image_url || null
-
-                                                    return (
-                                                        <Fragment key={p.product_sku || i}>
-                                                            <tr 
-                                                                onClick={() => setExpandedSku(isExpanded ? null : (p.product_sku || null))}
-                                                                className="border-b border-border/60 hover:bg-muted/40 transition-colors cursor-pointer group"
-                                                            >
-                                                                <td className="px-6 py-3.5 text-left">
-                                                                    <div className="flex items-center gap-3">
-                                                                        <div className="w-8 h-8 rounded-full bg-muted/60 border border-border flex items-center justify-center text-muted-foreground shrink-0 overflow-hidden">
-                                                                            {imageUrl ? (
-                                                                                <Image src={imageUrl} alt={p.product_name} width={32} height={32} className="w-full h-full object-cover" />
-                                                                            ) : (
-                                                                                <Package className="w-4 h-4 text-muted-foreground/70" />
-                                                                            )}
-                                                                        </div>
-                                                                        <div className="min-w-0 max-w-[280px]">
-                                                                            <p className="text-xs font-semibold text-foreground truncate">{p.product_name}</p>
-                                                                            <p className="text-[11px] font-mono text-muted-foreground">{p.product_sku || `SKU-${startIndex + i + 1}`}</p>
-                                                                        </div>
-                                                                    </div>
-                                                                </td>
-                                                                <td className="px-4 py-3.5 text-left font-bold text-xs text-foreground tabular-nums">
-                                                                    {formatCurrencyWithCents(p.total_revenue)}
-                                                                </td>
-                                                                <td className="px-4 py-3.5 text-left">
-                                                                    <p className="text-xs font-medium text-foreground tabular-nums">{formatNumber(p.items_sold || p.orders_count)}</p>
-                                                                    <p className="text-[10px] text-muted-foreground tabular-nums">{formatNumber(p.orders_count)} ped.</p>
-                                                                </td>
-                                                                <td className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
-                                                                    {p.acos ? `${p.acos.toFixed(1)}%` : '0.0%'}
-                                                                </td>
-                                                                <td className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
-                                                                    {p.tacos ? `${p.tacos.toFixed(1)}%` : '0.0%'}
-                                                                </td>
-                                                                <td className="px-6 py-3.5 text-left">
-                                                                    <span className={cn(
-                                                                        "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border",
-                                                                        margin >= 15
-                                                                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40"
-                                                                            : margin > 0
-                                                                                ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800/40"
-                                                                                : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800/40"
-                                                                    )}>
-                                                                        {margin.toFixed(1)}%
-                                                                    </span>
-                                                                </td>
-                                                            </tr>
-                                                            {isExpanded && (
-                                                                <ProductChannelBreakdown
-                                                                    sku={p.product_sku || ""}
-                                                                    productName={p.product_name}
-                                                                    imageUrl={imageUrl}
-                                                                    startDate={startDate}
-                                                                    endDate={endDate}
-                                                                />
-                                                            )}
-                                                        </Fragment>
-                                                    )
-                                                })
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                {/* Pagination Footer */}
-                                <div className="border-t border-border px-6 py-3 flex items-center justify-between flex-wrap gap-4 text-xs text-muted-foreground">
-                                    {/* Rows per page */}
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-xs text-muted-foreground">Rows per page</span>
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <button
-                                                    type="button"
-                                                    className="h-[26px] px-2 bg-transparent border border-border rounded-md text-xs text-foreground flex items-center gap-1.5 hover:bg-muted/40 transition-colors cursor-pointer"
-                                                >
-                                                    <span>{pageSize}</span>
-                                                    <ChevronDown className="w-3 h-3 text-muted-foreground" />
-                                                </button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="start" className="min-w-[65px] p-1 bg-popover border border-border rounded-md shadow-md">
-                                                {[10, 20, 50, 100].map((size) => (
-                                                    <DropdownMenuItem
-                                                        key={size}
-                                                        onClick={() => {
-                                                            setPageSize(size)
-                                                            setCurrentPage(1)
-                                                        }}
-                                                        className={cn(
-                                                            "text-xs px-2.5 py-1 rounded cursor-pointer justify-center",
-                                                            pageSize === size ? "bg-muted text-foreground font-semibold" : "text-muted-foreground"
-                                                        )}
-                                                    >
-                                                        {size}
-                                                    </DropdownMenuItem>
-                                                ))}
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </div>
-
-                                    {/* Range and Page Navigation */}
-                                    <div className="flex items-center gap-4">
-                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                            {filteredAndSortedProducts.length === 0 ? '0 of 0' : `${startIndex + 1} - ${endIndex} of ${filteredAndSortedProducts.length}`}
-                                        </span>
-                                        <div className="flex items-center gap-1.5">
-                                            {/* Previous */}
-                                            <button
-                                                type="button"
-                                                disabled={currentPage <= 1}
-                                                onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-                                                className="w-[26px] h-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
-                                            >
-                                                <ChevronLeft className="w-3 h-3" />
-                                            </button>
-
-                                            {/* Pages */}
-                                            {Array.from({ length: totalPages }, (_, i) => i + 1)
-                                                .filter(page => {
-                                                    return page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1
-                                                })
-                                                .map((page, idx, arr) => {
-                                                    const prevPage = arr[idx - 1]
-                                                    const showEllipsis = prevPage && page - prevPage > 1
-
-                                                    return (
-                                                        <Fragment key={page}>
-                                                            {showEllipsis && <span className="px-1 text-xs text-muted-foreground">...</span>}
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setCurrentPage(page)}
-                                                                className={cn(
-                                                                    "w-[26px] h-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer",
-                                                                    currentPage === page 
-                                                                        ? "border border-border bg-transparent text-foreground font-bold" 
-                                                                        : "text-muted-foreground hover:text-foreground font-normal"
-                                                                )}
-                                                            >
-                                                                {page}
-                                                            </button>
-                                                        </Fragment>
-                                                    )
-                                                })}
-
-                                            {/* Next */}
-                                            <button
-                                                type="button"
-                                                disabled={currentPage >= totalPages}
-                                                onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-                                                className="w-[26px] h-[26px] rounded-md border border-border bg-transparent hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer"
-                                            >
-                                                <ChevronRight className="w-3 h-3" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                            <SalesProductsTable
+                                dataUpdatedAt={dataUpdatedAt}
+                                endDate={endDate}
+                                products={top_products || []}
+                                startDate={startDate}
+                            />
                         </div>
 
                         {/* Right: Side Cards (Canais & Localização) */}

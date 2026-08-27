@@ -111,115 +111,124 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border-gray-200 dark:border-gray-800">
-                <DialogHeader className="p-6 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
-                    <DialogTitle className="flex items-center gap-2 text-xl">
-                        <Tag className="w-5 h-5 text-blue-500" />
-                        Gestão de Categorias
+            <DialogContent className="sm:max-w-[540px] max-h-[85vh] flex flex-col p-0 overflow-hidden bg-card border-border rounded-xl shadow-xl text-foreground">
+                <DialogHeader className="p-5 border-b border-border flex-shrink-0">
+                    <DialogTitle className="flex items-center gap-2 text-base font-bold font-display text-foreground">
+                        <Tag className="w-4 h-4 text-primary" />
+                        <span>Gestão de Categorias Financeiras</span>
                     </DialogTitle>
-                    <DialogDescription>
-                        Gerencie o dicionário de sugestões de categorias para lançamentos.
+                    <DialogDescription className="text-xs text-muted-foreground">
+                        Gerencie o catálogo de categorias para classificação de contas e despesas.
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+                <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
                     {/* Form Area */}
                     {isFormOpen ? (
-                        <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800 space-y-4">
-                            <h3 className="font-semibold text-sm">
+                        <div className="bg-muted/30 p-4 rounded-xl border border-border space-y-3 shadow-2xs">
+                            <h3 className="font-bold text-xs uppercase tracking-wider text-foreground">
                                 {editingCategory ? "Editar Categoria" : "Nova Categoria"}
                             </h3>
-                            <div className="flex gap-4 items-end">
-                                <div className="space-y-2 flex-1">
-                                    <Label>Nome</Label>
+                            <div className="flex gap-3 items-end">
+                                <div className="space-y-1.5 flex-1">
+                                    <Label className="text-[11px] font-medium text-foreground">Nome da Categoria</Label>
                                     <Input
                                         value={name}
                                         onChange={(e) => setName(e.target.value)}
-                                        placeholder="Ex: Água, Luz, Internet..."
-                                        className="bg-white dark:bg-slate-900"
+                                        placeholder="Ex: Água, Luz, Internet, Fornecedores..."
+                                        className="h-8 text-xs bg-background border-border shadow-2xs"
                                     />
                                 </div>
-                                <div className="space-y-2 w-[100px]">
-                                    <Label>Cor</Label>
+                                <div className="space-y-1.5 w-[70px]">
+                                    <Label className="text-[11px] font-medium text-foreground">Cor</Label>
                                     <Input
                                         type="color"
                                         value={color}
                                         onChange={(e) => setColor(e.target.value)}
-                                        className="h-10 p-1 bg-white dark:bg-slate-900 cursor-pointer"
+                                        className="h-8 p-1 bg-background border-border shadow-2xs cursor-pointer"
                                     />
                                 </div>
                             </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <Button variant="ghost" onClick={resetForm} size="sm">
+                            <div className="flex justify-end gap-2 pt-2 border-t border-border/60">
+                                <Button variant="outline" onClick={resetForm} size="sm" className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground">
                                     Cancelar
                                 </Button>
-                                <Button onClick={handleSave} size="sm" disabled={isCreating || isUpdating}>
-                                    {(isCreating || isUpdating) && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                                    Salvar
+                                <Button 
+                                    onClick={handleSave} 
+                                    size="sm" 
+                                    disabled={isCreating || isUpdating}
+                                    className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 shadow-2xs"
+                                >
+                                    {(isCreating || isUpdating) && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                                    Salvar Categoria
                                 </Button>
                             </div>
                         </div>
                     ) : (
                         <div className="flex justify-end">
-                            <Button onClick={() => setIsFormOpen(true)} size="sm" className="gap-2">
-                                <Plus className="w-4 h-4" />
-                                Adicionar Categoria
+                            <Button 
+                                onClick={() => setIsFormOpen(true)} 
+                                size="sm" 
+                                className="h-8 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Adicionar Categoria</span>
                             </Button>
                         </div>
                     )}
 
                     {/* List Area */}
-                    <div className="border border-gray-100 dark:border-gray-800 rounded-xl overflow-hidden">
-                        <Table>
-                            <TableHeader className="bg-gray-50 dark:bg-slate-800/50">
-                                <TableRow>
-                                    <TableHead className="w-[40px]"></TableHead>
-                                    <TableHead>Nome</TableHead>
-                                    <TableHead className="w-[100px] text-center">Ações</TableHead>
+                    <div className="border border-border rounded-xl overflow-hidden shadow-2xs bg-card">
+                        <Table className="text-xs">
+                            <TableHeader className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border">
+                                <TableRow className="hover:bg-transparent border-none">
+                                    <TableHead className="w-[40px] px-3"></TableHead>
+                                    <TableHead className="px-3 py-2.5 font-semibold">Nome</TableHead>
+                                    <TableHead className="w-[90px] px-3 py-2.5 text-center font-semibold">Ações</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
+                            <TableBody className="divide-y divide-border">
                                 {isLoading ? (
                                     <TableRow>
                                         <TableCell colSpan={3} className="h-24 text-center">
-                                            <Loader2 className="w-6 h-6 animate-spin mx-auto text-gray-400" />
+                                            <Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" />
                                         </TableCell>
                                     </TableRow>
                                 ) : categories.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={3} className="h-24 text-center text-gray-400">
+                                        <TableCell colSpan={3} className="h-24 text-center text-xs text-muted-foreground">
                                             Nenhuma categoria cadastrada.
                                         </TableCell>
                                     </TableRow>
                                 ) : (
                                     categories.map((category) => (
-                                        <TableRow key={category.id}>
-                                            <TableCell>
+                                        <TableRow key={category.id} className="hover:bg-muted/30 transition-colors">
+                                            <TableCell className="px-3 py-2.5">
                                                 <div
-                                                    className="w-4 h-4 rounded-full border border-black/10 dark:border-white/10"
+                                                    className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-2xs"
                                                     style={{ backgroundColor: category.color || "#64748b" }}
                                                 />
                                             </TableCell>
-                                            <TableCell className="font-medium text-gray-900 dark:text-gray-100">
+                                            <TableCell className="px-3 py-2.5 font-medium text-foreground">
                                                 {category.name}
                                             </TableCell>
-                                            <TableCell className="text-center">
+                                            <TableCell className="px-3 py-2.5 text-center">
                                                 <div className="flex items-center justify-center gap-1">
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="w-8 h-8 text-gray-500 hover:text-blue-600"
+                                                        className="w-7 h-7 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
                                                         onClick={() => handleOpenEdit(category)}
                                                     >
-                                                        <Edit2 className="w-4 h-4" />
+                                                        <Edit2 className="w-3.5 h-3.5" />
                                                     </Button>
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="w-8 h-8 text-gray-500 hover:text-red-600"
+                                                        className="w-7 h-7 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md cursor-pointer"
                                                         onClick={() => setCategoryToDelete(category)}
                                                     >
-                                                        <Trash2 className="w-4 h-4" />
+                                                        <Trash2 className="w-3.5 h-3.5" />
                                                     </Button>
                                                 </div>
                                             </TableCell>

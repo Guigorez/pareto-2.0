@@ -13,12 +13,43 @@ from app.modules.sales.schemas import (
 
 class SalesAnalyticsService:
     @staticmethod
+    def calculate_sale_costs(
+        sales_data: list, inventory_costs: Optional[Dict[str, float]] = None
+    ) -> Dict[int, float]:
+        """Calculate each sale cost once so all dashboard aggregations can reuse it."""
+        from app.modules.sales.analytics_service import AnalyticsService
+
+        computed_costs: Dict[int, float] = {}
+        for sale in sales_data:
+            sale_cost = getattr(sale, "total_cost", 0.0) or 0.0
+            if sale_cost <= 0:
+                for item in AnalyticsService._parse_sale_items(sale):
+                    code = str(item.get("code") or "").strip()
+                    if inventory_costs and code in inventory_costs:
+                        unit_cost = inventory_costs[code]
+                    else:
+                        unit_cost = float(item.get("cost") or item.get("cost_price") or 0)
+                    quantity = float(item.get("quantity") or 0)
+                    sale_cost += unit_cost * quantity
+            computed_costs[id(sale)] = sale_cost
+
+        return computed_costs
+
+    @staticmethod
     def build_kpi_series(
-        sales_data: list, start_date: date, end_date: date, inventory_costs: Optional[Dict[str, float]] = None
+        sales_data: list,
+        start_date: date,
+        end_date: date,
+        inventory_costs: Optional[Dict[str, float]] = None,
+        sale_costs: Optional[Dict[int, float]] = None,
     ) -> KPISeries:
         daily_totals = {}
         daily_costs = {}
         daily_orders = {}
+        if sale_costs is None:
+            sale_costs = SalesAnalyticsService.calculate_sale_costs(
+                sales_data, inventory_costs
+            )
 
         for sale in sales_data:
             raw_date = getattr(sale, "date", None) or getattr(sale, "issue_date", None)
@@ -28,24 +59,7 @@ class SalesAnalyticsService:
                 daily_costs[sale_date] = 0.0
                 daily_orders[sale_date] = 0
             
-            # Safely calculate total cost for the sale
-            sale_total_cost = getattr(sale, "total_cost", 0.0) or 0.0
-                
-            if sale_total_cost <= 0:
-                # Fallback: calculate from items using central helper
-                from app.modules.sales.analytics_service import AnalyticsService
-                items = AnalyticsService._parse_sale_items(sale)
-                for item in items:
-                    code = str(item.get("code") or "").strip()
-                    # Priority: Inventory Table (provided in dict) > Items JSON
-                    c = 0.0
-                    if inventory_costs and code in inventory_costs:
-                        c = inventory_costs[code]
-                    else:
-                        c = float(item.get("cost") or item.get("cost_price") or 0)
-                        
-                    q = float(item.get("quantity") or 0)
-                    sale_total_cost += (c * q)
+            sale_total_cost = sale_costs.get(id(sale), 0.0)
 
             daily_totals[sale_date] += sale.total_value
             daily_costs[sale_date] += sale_total_cost
@@ -88,6 +102,7 @@ class SalesAnalyticsService:
         total_cost_override: Optional[float] = None,
         inventory_costs: Optional[Dict[str, float]] = None,
         channel_totals_override: Optional[Dict[str, dict]] = None,
+        sale_costs: Optional[Dict[int, float]] = None,
     ) -> DashboardResponse:
         """
         Recebe lista de vendas (para KPIs e Gráficos) e lista de Top Produtos (já agregada).
@@ -120,22 +135,11 @@ class SalesAnalyticsService:
         # 2. Calcular KPIs Gerais
         total_revenue = total_revenue_override if total_revenue_override is not None else sum(sale.total_value for sale in sales_data)
         
-        from app.modules.sales.analytics_service import AnalyticsService
-        computed_costs = {}
-        for sale in sales_data:
-            sale_cost = getattr(sale, "total_cost", 0.0) or 0.0
-            if sale_cost <= 0:
-                items = AnalyticsService._parse_sale_items(sale)
-                for item in items:
-                    code = str(item.get("code") or "").strip()
-                    c = 0.0
-                    if inventory_costs and code in inventory_costs:
-                        c = inventory_costs[code]
-                    else:
-                        c = float(item.get("cost") or item.get("cost_price") or 0)
-                    q = float(item.get("quantity") or 0)
-                    sale_cost += (c * q)
-            computed_costs[id(sale)] = sale_cost
+        computed_costs = (
+            sale_costs
+            if sale_costs is not None
+            else SalesAnalyticsService.calculate_sale_costs(sales_data, inventory_costs)
+        )
 
         if total_cost_override is not None:
             total_cost = total_cost_override

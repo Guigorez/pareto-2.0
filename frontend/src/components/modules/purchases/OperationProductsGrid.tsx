@@ -2,9 +2,9 @@
 
 import React from 'react';
 import { PurchaseOrder, PurchaseItem, ImportOperation } from '@/api/purchase';
-import { MoreHorizontal, Edit2, Trash2, Package, FileText } from 'lucide-react';
+import { MoreHorizontal, Edit2, Trash2, Package, FileText, Lock } from 'lucide-react';
 import { usePurchaseConfigs } from '@/hooks/use-app-config';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 
 interface Props {
     operation: ImportOperation;
@@ -28,6 +28,7 @@ function getItemDisplayName(item?: Partial<PurchaseItem> | null): string {
 
 export function OperationProductsGrid({ operation, selectedContainer, onAddProductClick, onEditProductClick, onDetailProductClick, onDeleteProductClick }: Props) {
     const purchaseConfigs = usePurchaseConfigs();
+    const isDefinitiveMode = operation.calculation_mode === 'preco_definitivo';
     
     // Determine which items to show
     let itemsToShow: PurchaseItem[] = [];
@@ -76,7 +77,7 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                     {selectedContainer && selectedContainer.id !== -1 ? `PRODUTOS DO ${selectedContainer.name}` : 'PRODUTOS (VISÃO GERAL)'}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 w-full mt-4">
-                    {onAddProductClick ? (
+                    {onAddProductClick && !isDefinitiveMode ? (
                         <div 
                             onClick={onAddProductClick}
                             className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-slate-400 hover:bg-slate-100 transition-colors cursor-pointer min-h-[140px] text-slate-500 hover:text-slate-700 shadow-sm"
@@ -86,7 +87,7 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                         </div>
                     ) : (
                         <div className="col-span-full bg-white rounded-xl border border-dashed border-slate-200 p-8 text-center text-slate-400">
-                            Nenhum produto encontrado.
+                            {isDefinitiveMode ? 'Carga consolidada no modo Preço Definitivo.' : 'Nenhum produto encontrado.'}
                         </div>
                     )}
                 </div>
@@ -138,17 +139,29 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                                             <FileText className="w-4 h-4 mr-2" />
                                             Detalhamento
                                         </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => onEditProductClick && onEditProductClick(item)} className="cursor-pointer">
-                                            <Edit2 className="w-4 h-4 mr-2" />
-                                            Editar
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem 
-                                            onClick={() => onDeleteProductClick && onDeleteProductClick(item.product_name!)} 
-                                            className="cursor-pointer text-red-600 focus:text-red-700"
-                                        >
-                                            <Trash2 className="w-4 h-4 mr-2" />
-                                            Excluir
-                                        </DropdownMenuItem>
+                                        {!isDefinitiveMode ? (
+                                            <>
+                                                <DropdownMenuItem onClick={() => onEditProductClick && onEditProductClick(item)} className="cursor-pointer">
+                                                    <Edit2 className="w-4 h-4 mr-2" />
+                                                    Editar
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem 
+                                                    onClick={() => onDeleteProductClick && onDeleteProductClick(item.product_name!)} 
+                                                    className="cursor-pointer text-red-600 focus:text-red-700"
+                                                >
+                                                    <Trash2 className="w-4 h-4 mr-2" />
+                                                    Excluir
+                                                </DropdownMenuItem>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <DropdownMenuSeparator />
+                                                <div className="px-2 py-1.5 text-[10px] text-muted-foreground flex items-center gap-1.5 bg-slate-50 rounded">
+                                                    <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
+                                                    <span>Edição bloqueada no Preço Definitivo</span>
+                                                </div>
+                                            </>
+                                        )}
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </div>
@@ -178,15 +191,16 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                                             <div className="flex items-center gap-1.5 flex-wrap text-xs font-bold text-slate-950">
                                                 {[...item.variants].sort((a, b) => (a.voltage || '').localeCompare(b.voltage || '')).map((v, i) => (
                                                     <React.Fragment key={i}>
-                                                        {i > 0 && <span className="text-slate-400 font-normal mx-0.5">|</span>}
-                                                        <span className="whitespace-nowrap">
-                                                            {v.voltage}: <span>{v.margin_no_difal_percent !== undefined ? `${(v.margin_no_difal_percent * 100).toFixed(2)}%` : '-'}</span>
+                                                        <span className="font-mono text-slate-600 text-[10px]">{v.voltage || 'Std'}:</span>
+                                                        <span className="text-emerald-700">
+                                                            {v.margin_no_difal_percent !== undefined ? `${(v.margin_no_difal_percent * 100).toFixed(2)}%` : '-'}
                                                         </span>
+                                                        {i < item.variants!.length - 1 && <span className="text-slate-300">|</span>}
                                                     </React.Fragment>
                                                 ))}
                                             </div>
                                         ) : (
-                                            <span className="text-xs font-bold text-slate-950 whitespace-nowrap">
+                                            <span className="font-bold text-emerald-700">
                                                 <span>{item.mc_cbm_sem_difal_percent !== undefined ? `${(item.mc_cbm_sem_difal_percent * 100).toFixed(2)}%` : '-'}</span>
                                             </span>
                                         )}
@@ -200,7 +214,7 @@ export function OperationProductsGrid({ operation, selectedContainer, onAddProdu
                         </div>
                     );
                 })}
-                {onAddProductClick && (
+                {onAddProductClick && !isDefinitiveMode && (
                     <div 
                         onClick={onAddProductClick}
                         className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-5 flex flex-col items-center justify-center gap-2 hover:border-slate-400 hover:bg-slate-100 transition-colors cursor-pointer min-h-[140px] text-slate-500 hover:text-slate-700 shadow-sm"

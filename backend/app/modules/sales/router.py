@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
+import structlog
 
 from sqlmodel import Session, desc, select
 
@@ -36,6 +37,7 @@ from app.modules.sales.ads_agent.agent_service import run_daily_analysis
 
 router = APIRouter()
 router.include_router(sop_router)
+log = structlog.get_logger("sales")
 
 class AdsAgentRequest(BaseModel):
     date: Optional[str] = None
@@ -103,8 +105,7 @@ async def trigger_ads_agent_dispatch(
     except HTTPException:
         raise
     except Exception as e:
-        import traceback
-        traceback.print_exc()
+        log.exception("sales_ads_agent_dispatch_failed", company_id=request.state.company["id"])
         raise HTTPException(status_code=500, detail=f"Erro no disparo: {str(e)}")
 
 
@@ -217,11 +218,24 @@ def get_sales_dashboard(
             )
         )
 
-        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
+        inventory_indexes = AnalyticsService._get_inventory_indexes(session, company_id)
+        inv_costs, _ = inventory_indexes
+        current_sale_costs = SalesAnalyticsService.calculate_sale_costs(
+            sales_data, inv_costs
+        )
+        series_sale_costs = (
+            current_sale_costs
+            if series_sales_data is sales_data
+            else SalesAnalyticsService.calculate_sale_costs(series_sales_data, inv_costs)
+        )
         
         # 2. KPIs Series (for charts)
         kpi_series = SalesAnalyticsService.build_kpi_series(
-            series_sales_data, series_start, end_date, inventory_costs=inv_costs
+            series_sales_data,
+            series_start,
+            end_date,
+            inventory_costs=inv_costs,
+            sale_costs=series_sale_costs,
         )
         
         # 3. Top Products and Totals (no limit filter)
@@ -233,6 +247,7 @@ def get_sales_dashboard(
             top_n=1000,
             exclude_air_fryer=False,
             sales_data=sales_data,
+            inventory_indexes=inventory_indexes,
         )
 
         top_products_dicts = [p.model_dump() if hasattr(p, 'model_dump') else p for p in top_products_data]
@@ -246,13 +261,17 @@ def get_sales_dashboard(
             total_cost_override=total_cost_items,
             inventory_costs=inv_costs,
             channel_totals_override=channel_totals,
+            sale_costs=current_sale_costs,
         )
         return result
-    except Exception as e:
-        print(f"[ERROR] Dashboard failed: {e}")
-        import traceback
-        traceback.print_exc()
-        raise e
+    except Exception:
+        log.exception(
+            "sales_dashboard_failed",
+            company_id=company_id,
+            start_date=str(start_date),
+            end_date=str(end_date),
+        )
+        raise
 
 
 
@@ -266,13 +285,11 @@ async def _sync_with_new_session(company_id: int, year: int):
     end_date = date(year, 12, 31)
     
     try:
-        print(f"[SYNC] Starting high-performance sync for year {year} (Company {company_id})...")
+        log.info("sales_sync_started", company_id=company_id, year=year)
         await sync_sales_range(company_id, start_date, end_date)
-        print(f"[SYNC] Completed sync for year {year}")
-    except Exception as e:
-        print(f"[SYNC ERROR] Year {year}: {e}")
-        import traceback
-        traceback.print_exc()
+        log.info("sales_sync_completed", company_id=company_id, year=year)
+    except Exception:
+        log.exception("sales_sync_failed", company_id=company_id, year=year)
 
 
 @router.post("/sync/bulk")

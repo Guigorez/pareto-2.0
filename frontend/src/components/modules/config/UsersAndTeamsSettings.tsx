@@ -9,24 +9,24 @@ import { TeamsSettings } from './TeamsSettings'
 export function UsersAndTeamsSettings() {
     const { t } = useTranslation()
     return (
-        <Tabs defaultValue="teams" className="w-full">
-            <div className="flex justify-start mb-8">
-                <TabsList className="bg-muted/60 p-1 h-11 rounded-lg border border-border">
+        <Tabs defaultValue="teams" className="w-full space-y-6">
+            <div className="flex justify-start">
+                <TabsList className="bg-muted/50 p-1 h-auto rounded-xl border border-border gap-1 shadow-2xs">
                     <TabsTrigger 
                         value="users" 
-                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 dark:text-white/50 data-[state=active]:bg-white dark:data-[state=active]:bg-[#1a1a1a] data-[state=active]:text-slate-900 dark:data-[state=active]:text-[#ededed] data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] dark:data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.5)] data-[state=active]:font-semibold transition-all"
+                        className="text-xs font-semibold px-4 py-2 rounded-lg data-[state=active]:bg-zinc-900 data-[state=active]:text-white dark:data-[state=active]:bg-white dark:data-[state=active]:text-zinc-950 data-[state=active]:shadow-2xs transition-all cursor-pointer"
                     >
                         Todos os Usuários
                     </TabsTrigger>
                     <TabsTrigger 
                         value="teams" 
-                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 dark:text-white/50 data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:text-[#ededed] data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
+                        className="text-xs font-semibold px-4 py-2 rounded-lg data-[state=active]:bg-zinc-900 data-[state=active]:text-white dark:data-[state=active]:bg-white dark:data-[state=active]:text-zinc-950 data-[state=active]:shadow-2xs transition-all cursor-pointer"
                     >
                         Equipes
                     </TabsTrigger>
                     <TabsTrigger 
                         value="roles" 
-                        className="text-[13px] font-medium px-6 h-9 rounded-md text-slate-500 dark:text-white/50 data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:text-[#ededed] data-[state=active]:shadow-[0_1px_3px_rgba(0,0,0,0.05)] data-[state=active]:font-semibold transition-all"
+                        className="text-xs font-semibold px-4 py-2 rounded-lg data-[state=active]:bg-zinc-900 data-[state=active]:text-white dark:data-[state=active]:bg-white dark:data-[state=active]:text-zinc-950 data-[state=active]:shadow-2xs transition-all cursor-pointer"
                     >
                         Regras e Permissões
                     </TabsTrigger>

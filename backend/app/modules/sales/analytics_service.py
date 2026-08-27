@@ -1,8 +1,9 @@
 import json
 import re
 import unicodedata
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from datetime import date, timedelta
+from threading import Lock
 from typing import Any, Dict, List, Tuple, Optional
 
 from sqlalchemy import func, text
@@ -52,28 +53,39 @@ def _normalize_channel_for_config(raw_channel: str) -> str:
 
 class AnalyticsService:
     # Simples cache em memória (TTL: 5 min)
-    _cache: Dict[str, Tuple[float, Any]] = {}
+    _cache: OrderedDict[str, Tuple[float, Any]] = OrderedDict()
+    _cache_lock = Lock()
     CACHE_TTL = 300  # segundos
+    CACHE_MAX_ENTRIES = 100
 
     @classmethod
     def _get_cached(cls, key: str) -> Optional[Any]:
-        if key in cls._cache:
-            timestamp, data = cls._cache[key]
+        with cls._cache_lock:
+            cached_entry = cls._cache.pop(key, None)
+            if cached_entry is None:
+                return None
+
+            timestamp, data = cached_entry
             if time.time() - timestamp < cls.CACHE_TTL:
+                cls._cache[key] = cached_entry
                 return data
-            else:
-                del cls._cache[key]
+
+        return None
+
     @classmethod
     def clear_cache(cls):
         """Clears the analytics cache manually."""
-        cls._cache.clear()
+        with cls._cache_lock:
+            cls._cache.clear()
 
     @classmethod
     def _set_cached(cls, key: str, data: Any):
-        # Limita o cache a 100 itens para não vazar memória
-        if len(cls._cache) >= 100:
-            cls._cache.clear()
-        cls._cache[key] = (time.time(), data)
+        # Evict only the least recently used item instead of flushing all data.
+        with cls._cache_lock:
+            cls._cache.pop(key, None)
+            while len(cls._cache) >= cls.CACHE_MAX_ENTRIES:
+                cls._cache.popitem(last=False)
+            cls._cache[key] = (time.time(), data)
 
     @staticmethod
     def _get_financial_configs(session: Session, company_id: int) -> Dict[str, float]:
@@ -401,6 +413,7 @@ class AnalyticsService:
         top_n: int = 10,
         exclude_air_fryer: bool = False,
         sales_data: Optional[List[Sale]] = None,
+        inventory_indexes: Optional[Tuple[Dict[str, float], Dict[str, str]]] = None,
     ) -> Tuple[List[ProductPerformance], float, float, dict]:
 
         """
@@ -416,9 +429,9 @@ class AnalyticsService:
 
         configs = AnalyticsService._get_financial_configs(session, company_id)
 
-        inv_costs, sku_to_material_id = AnalyticsService._get_inventory_indexes(
-            session, company_id
-        )
+        if inventory_indexes is None:
+            inventory_indexes = AnalyticsService._get_inventory_indexes(session, company_id)
+        inv_costs, sku_to_material_id = inventory_indexes
         tax_credits = AnalyticsService._get_tax_credits(
             session, company_id, sku_to_mat_id=sku_to_material_id
         )

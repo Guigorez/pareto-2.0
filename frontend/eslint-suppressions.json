@@ -39,9 +39,6 @@
     }
   },
   "src/app/vendas/assistencia/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "react-hooks/refs": {
       "count": 1
     },
@@ -82,14 +79,6 @@
       "count": 1
     },
     "react-hooks/preserve-manual-memoization": {
-      "count": 1
-    }
-  },
-  "src/app/vendas/viabilidade-margem/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-render": {
       "count": 1
     }
   },

@@ -89,6 +89,8 @@ async def sync_sales_range(
             
             # 4. Commit
             await db.commit()
+            from app.modules.sales.analytics_service import AnalyticsService
+            AnalyticsService.clear_cache()
             
             elapsed = (datetime.now() - start_time).total_seconds()
             log.info("sync_range_complete", upserted=upserted, elapsed_seconds=round(elapsed, 1))
@@ -151,6 +153,8 @@ async def sync_inventory_from_erp(company_id: int):
 
             
             await db.commit()
+            from app.modules.sales.analytics_service import AnalyticsService
+            AnalyticsService.clear_cache()
             
             elapsed = (datetime.now() - start_time).total_seconds()
             log.info("inventory_sync_complete", upserted=upserted, elapsed_seconds=round(elapsed, 1))

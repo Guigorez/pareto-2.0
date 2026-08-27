@@ -1,21 +1,52 @@
 "use client";
-import React, { useState, useRef, useCallback } from "react";
-import { UploadCloud, FileSpreadsheet, Loader2, Download, Package, CheckCircle2, AlertTriangle } from "lucide-react";
+
+import React, { useState, useRef, useCallback, useMemo } from "react";
+import Link from "next/link";
+import { 
+  UploadCloud, 
+  FileSpreadsheet, 
+  Loader2, 
+  Download, 
+  Package, 
+  CheckCircle2, 
+  AlertTriangle, 
+  Search, 
+  X, 
+  Boxes, 
+  Truck, 
+  ShieldCheck, 
+  Sparkles, 
+  Layers, 
+  FileText, 
+  Tag
+} from "lucide-react";
 import { useExportEtiquetas } from "@/hooks/use-etiquetas";
 import { useUserContext } from "@/context/UserContext";
 import { toast } from "sonner";
 import * as ExcelJS from "exceljs";
 import LisaLogPage from "./LisaLogPage";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 export default function EtiquetasPage() {
   const { activeCompany } = useUserContext();
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   
-  const [lastResult, setLastResult] = useState<{ totalUploaded: number; totalRecords: number; missingIds: string[]; duplicateIds: string[]; recycledIds: string[]; records: any[] } | null>(null);
+  const [lastResult, setLastResult] = useState<{ 
+    totalUploaded: number; 
+    totalRecords: number; 
+    missingIds: string[]; 
+    duplicateIds: string[]; 
+    recycledIds: string[]; 
+    records: any[] 
+  } | null>(null);
+
   const [pillTab, setPillTab] = useState<"upload" | "divergence" | "gap">("upload");
   const [mainTab, setMainTab] = useState<"validacao" | "logistica">("validacao");
   const [isDownloading, setIsDownloading] = useState(false);
+  const [searchTableQuery, setSearchTableQuery] = useState("");
 
   const { mutate: exportEtiquetas, isPending: isExporting } = useExportEtiquetas();
 
@@ -31,7 +62,7 @@ export default function EtiquetasPage() {
           records: data?.records || []
         });
         setPillTab("upload");
-        toast.success("Sucesso", { description: "Planilha validada com sucesso!" });
+        toast.success("Planilha validada com sucesso!");
       },
       onError: (error: any) => {
         setLastResult(null);
@@ -145,6 +176,7 @@ export default function EtiquetasPage() {
       link.download = `Etiqueta ${formattedDate} ${originName}.xlsx`;
       
       link.click();
+      toast.success("Excel gerado e baixado!");
     } catch (e) {
       toast.error("Erro ao gerar Excel");
     } finally {
@@ -152,55 +184,91 @@ export default function EtiquetasPage() {
     }
   };
 
+  const filteredRecords = useMemo(() => {
+    if (!lastResult?.records) return [];
+    if (!searchTableQuery.trim()) return lastResult.records;
+    const q = searchTableQuery.toLowerCase();
+    return lastResult.records.filter(r => 
+      (r['Nome Cliente'] || "").toLowerCase().includes(q) || 
+      (r['Número'] || "").toString().toLowerCase().includes(q) ||
+      (r['Origem'] || "").toLowerCase().includes(q) ||
+      (r['SEUPEDIDO'] || "").toString().toLowerCase().includes(q)
+    );
+  }, [lastResult, searchTableQuery]);
+
   return (
-    <div className="max-w-6xl mx-auto space-y-8 relative">
-      <div className="absolute top-0 right-1/4 w-[600px] h-[600px] bg-slate-200/50 dark:bg-white/5 rounded-full blur-[150px] pointer-events-none -z-10" />
+    <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
+      
+      {/* ── 1. Top Header Executivo ── */}
+      <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
+                LisaLog & Auditoria de Etiquetas
+              </h1>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 flex items-center gap-1.5 shadow-2xs">
+                <Truck className="w-3 h-3 text-blue-600" />
+                LOGÍSTICA & EXPEDIÇÃO
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+              Validação cruzada de planilhas de envio, auditoria de pedidos repetidos, extrato LisaLog e consolidação de custos logísticos.
+            </p>
+          </div>
 
-      {/* Título */}
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-[#ededed]">Etiquetas</h1>
+          {/* Segmented Control de Abas */}
+          <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-xl border border-border shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setMainTab("validacao")}
+              className={cn(
+                "flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                mainTab === "validacao"
+                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Tag className="w-3.5 h-3.5" />
+              <span>Validação & Auditoria</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMainTab("logistica")}
+              className={cn(
+                "flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                mainTab === "logistica"
+                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Boxes className="w-3.5 h-3.5" />
+              <span>Extrato LisaLog & Custos</span>
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Abas Estáticas */}
-      <div className="flex gap-6 border-b border-slate-200 dark:border-white/[0.08]">
-        <button
-          onClick={() => setMainTab("validacao")}
-          className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
-            mainTab === "validacao"
-              ? "border-slate-900 text-slate-900 dark:border-white dark:text-[#ededed]"
-              : "border-transparent text-slate-500 hover:text-slate-700 dark:text-white/40 dark:hover:text-[#ededed]"
-          }`}
-        >
-          Validação & Auditoria
-        </button>
-        <button
-          onClick={() => setMainTab("logistica")}
-          className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
-            mainTab === "logistica"
-              ? "border-slate-900 text-slate-900 dark:border-white dark:text-[#ededed]"
-              : "border-transparent text-slate-500 hover:text-slate-700 dark:text-white/40 dark:hover:text-[#ededed]"
-          }`}
-        >
-          Extrato LisaLog
-        </button>
-      </div>
-
-      {/* Conteúdo */}
-      <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
+      {/* ── 2. Conteúdo da Aba Ativa ── */}
+      <div className="animate-in fade-in duration-300">
         {mainTab === "validacao" ? (
-          <div className="flex flex-col gap-6">
-            {/* Upload & Resultado Combinados */}
-            <div className="border border-slate-200 dark:border-white/[0.08] rounded-2xl bg-white dark:bg-[#0a0a0a] shadow-sm flex flex-col md:flex-row overflow-hidden">
-             
-             {/* Upload Area (Lateral) */}
-             <div 
+          <div className="space-y-6">
+            
+            {/* Upload Dropzone & Painel de Métricas */}
+            <div className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden flex flex-col md:flex-row">
+              
+              {/* Drop Area */}
+              <div 
                 onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={handleDrop}
                 onClick={() => !isExporting && inputRef.current?.click()}
-                className={`md:w-1/3 p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-200 dark:border-white/10 transition-colors border-dashed ${
-                  isDragOver ? "bg-slate-100 dark:bg-white/[0.05]" : "bg-slate-50 dark:bg-[#050505] hover:bg-slate-100 dark:hover:bg-white/[0.02]"
-                } ${isExporting ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                className={cn(
+                  "md:w-1/3 p-8 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border border-dashed transition-all cursor-pointer",
+                  isDragOver ? "bg-muted/70" : "bg-muted/20 hover:bg-muted/40",
+                  isExporting && "opacity-50 cursor-not-allowed"
+                )}
               >
                 <input 
                   ref={inputRef} 
@@ -213,401 +281,470 @@ export default function EtiquetasPage() {
                   }} 
                 />
                 
-                {isExporting ? (
-                   <Loader2 className="w-6 h-6 animate-spin text-slate-400 dark:text-white/40 mb-3" />
-                ) : (
-                   <UploadCloud className="w-6 h-6 text-slate-400 dark:text-white/40 mb-3" />
-                )}
-                <p className="text-slate-900 dark:text-[#ededed] font-medium text-sm text-center">
-                  {isExporting ? "Processando validação..." : (isDragOver ? "Solte o arquivo" : "Arraste a planilha aqui")}
-                </p>
-                <p className="text-slate-500 dark:text-white/40 text-xs mt-1">Excel ou CSV</p>
-             </div>
-
-             {/* Resultado do Upload */}
-             <div className="md:w-2/3 flex flex-col min-h-[160px]">
-                <div className="px-6 py-4 border-b border-slate-200 dark:border-white/[0.08] flex justify-between items-center bg-white dark:bg-[#050505]">
-                   <h3 className="text-slate-900 dark:text-[#ededed] font-medium flex items-center gap-2 text-sm">
-                      <CheckCircle2 className={`w-4 h-4 ${lastResult ? 'text-emerald-500 dark:text-[#4ade80]' : 'text-slate-300 dark:text-white/20'}`} />
-                      {lastResult ? "Upload Validado com Sucesso" : "Aguardando Upload..."}
-                   </h3>
-                   {lastResult && <span className="text-slate-500 dark:text-white/40 text-xs">{lastResult.totalRecords} registros validados</span>}
+                <div className="w-12 h-12 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white border border-border flex items-center justify-center mb-3 shadow-2xs">
+                  {isExporting ? (
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                  ) : (
+                    <UploadCloud className="w-6 h-6" />
+                  )}
                 </div>
-                <div className="p-6 flex-1 flex items-center gap-6 md:gap-8 bg-white dark:bg-transparent overflow-x-auto">
-                   <div className={lastResult ? "" : "opacity-30"}>
-                      <p className="text-slate-500 dark:text-white/40 text-[10px] uppercase tracking-wider mb-1">Total de Pedidos</p>
-                      <p className="text-4xl tabular-nums font-semibold text-slate-900 dark:text-[#ededed]">{lastResult?.totalRecords ?? "-"}</p>
-                   </div>
 
-                   {lastResult && (() => {
-                      const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED'];
-                      const divergentCount = lastResult.records.filter(r => {
-                         const mktp = (r['Mktp Envio'] || '').trim();
-                         return mktp === '' || !validStatuses.includes(mktp);
-                      }).length;
-                      const repeatedCount = lastResult.duplicateIds.length + lastResult.recycledIds.length;
-                      const missingCount = lastResult.missingIds.length;
+                <p className="font-bold text-xs text-foreground text-center">
+                  {isExporting ? "Processando Validação..." : (isDragOver ? "Solte o arquivo da planilha" : "Importar Planilha de Envio")}
+                </p>
+                <p className="text-muted-foreground text-[11px] text-center mt-1">
+                  Arraste o arquivo Excel (.xlsx) ou CSV gerado no canal
+                </p>
+              </div>
+
+              {/* Resultado do Upload */}
+              <div className="md:w-2/3 flex flex-col justify-between bg-card">
+                <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-muted/20">
+                  <div className="flex items-center gap-2">
+                    <div className={cn(
+                      "w-2 h-2 rounded-full",
+                      lastResult ? "bg-emerald-500 animate-pulse" : "bg-zinc-300 dark:bg-zinc-700"
+                    )} />
+                    <h3 className="font-bold text-xs text-foreground font-display">
+                      {lastResult ? "Planilha de Envio Validada com Sucesso" : "Aguardando Envio de Planilha..."}
+                    </h3>
+                  </div>
+                  {lastResult && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-zinc-100 dark:bg-zinc-800 text-foreground border border-border">
+                      {lastResult.totalRecords} registros
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
+                  {/* Total de Pedidos */}
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Pedidos</p>
+                    <p className="text-2xl font-bold font-display text-foreground tabular-nums">
+                      {lastResult?.totalRecords ?? "—"}
+                    </p>
+                  </div>
+
+                  {/* Pedidos Repetidos */}
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Repetidos</p>
+                    <p className="text-2xl font-bold font-display text-amber-600 dark:text-amber-400 tabular-nums">
+                      {lastResult ? (lastResult.duplicateIds.length + lastResult.recycledIds.length) : "—"}
+                    </p>
+                  </div>
+
+                  {/* Com Divergências */}
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">Divergentes</p>
+                    <p className="text-2xl font-bold font-display text-orange-600 dark:text-orange-400 tabular-nums">
+                      {lastResult ? (() => {
+                        const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED'];
+                        return lastResult.records.filter(r => {
+                          const mktp = (r['Mktp Envio'] || '').trim();
+                          return mktp === '' || !validStatuses.includes(mktp);
+                        }).length;
+                      })() : "—"}
+                    </p>
+                  </div>
+
+                  {/* Não Encontrados */}
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Não no ERP</p>
+                    <p className="text-2xl font-bold font-display text-rose-600 dark:text-rose-400 tabular-nums">
+                      {lastResult?.missingIds.length ?? "—"}
+                    </p>
+                  </div>
+                </div>
+
+                {lastResult && (
+                  <div className="px-6 py-3 border-t border-border bg-muted/10 flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground text-[11px]">
+                      Conferência finalizada com {lastResult.totalRecords} itens processados.
+                    </span>
+                    <Button
+                      size="sm"
+                      disabled={isDownloading}
+                      onClick={handleDownload}
+                      className="h-7 px-3 text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 hover:bg-zinc-800 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                    >
+                      {isDownloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                      <span>Baixar Planilha Formatada (Excel)</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* ── Visualizador de Dados & Painel Lateral ── */}
+            {lastResult && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                {/* Left (8 cols): Data Viewer with Sub-Tabs */}
+                <div className="lg:col-span-8 bg-card border border-border rounded-xl overflow-hidden shadow-2xs flex flex-col">
+                  
+                  {/* Toolbar */}
+                  <div className="p-3 border-b border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border shadow-2xs">
+                      <button 
+                        onClick={() => setPillTab("upload")}
+                        className={cn(
+                          "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
+                          pillTab === "upload"
+                            ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" />
+                        <span>Auditoria da Planilha ({lastResult.records.length})</span>
+                      </button>
+
+                      <button 
+                        onClick={() => setPillTab("divergence")}
+                        className={cn(
+                          "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
+                          pillTab === "divergence"
+                            ? "bg-amber-600 text-white shadow-2xs"
+                            : "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                        )}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Pedidos Repetidos ({lastResult.duplicateIds.length + lastResult.recycledIds.length})</span>
+                      </button>
+
+                      <button 
+                        onClick={() => setPillTab("gap")}
+                        className={cn(
+                          "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
+                          pillTab === "gap"
+                            ? "bg-rose-600 text-white shadow-2xs"
+                            : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                        )}
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Lacunas ({lastResult.missingIds.length})</span>
+                      </button>
+                    </div>
+
+                    {pillTab === "upload" && (
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-muted-foreground" />
+                        <Input
+                          placeholder="Filtrar por cliente, pedido ou canal..."
+                          value={searchTableQuery}
+                          onChange={(e) => setSearchTableQuery(e.target.value)}
+                          className="h-7 w-56 pl-7 pr-7 text-xs bg-background border-border shadow-2xs"
+                        />
+                        {searchTableQuery && (
+                          <button onClick={() => setSearchTableQuery("")} className="absolute right-2 top-1.5 text-muted-foreground hover:text-foreground">
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Content Tables */}
+                  <div className="overflow-x-auto max-h-[520px]">
+                    
+                    {/* 1. Auditoria Geral */}
+                    {pillTab === "upload" && (
+                      <table className="w-full text-left text-xs whitespace-nowrap">
+                        <thead className="bg-muted/40 text-muted-foreground font-bold uppercase tracking-wider text-[10px] border-b border-border sticky top-0 bg-card z-10">
+                          <tr>
+                            <th className="px-4 py-3 font-semibold text-center w-16">Número</th>
+                            <th className="px-4 py-3 font-semibold text-center">Origem / Canal</th>
+                            <th className="px-4 py-3 font-semibold text-center">Bloco</th>
+                            <th className="px-4 py-3 font-semibold text-center">Impresso</th>
+                            <th className="px-4 py-3 font-semibold">Nome do Cliente</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {filteredRecords.map((row, idx) => (
+                            <tr key={idx} className="hover:bg-muted/30 transition-colors">
+                              <td className="px-4 py-3 font-mono font-bold text-center text-foreground">{row.Número}</td>
+                              <td className="px-4 py-3 text-center">
+                                <span className={cn(
+                                  "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider inline-block",
+                                  (row.Origem || '').toUpperCase().includes('MERCADO LIVRE') ? 'bg-[#FFF159]/80 text-black border border-[#E6D84F]' :
+                                  (row.Origem || '').toUpperCase().includes('SHOPEE') ? 'bg-[#EE4D2D] text-white' :
+                                  'bg-muted text-muted-foreground border border-border'
+                                )}>
+                                  {row.Origem || "—"}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-center font-mono text-muted-foreground font-medium">{row.Bloco || "—"}</td>
+                              <td className="px-4 py-3 text-center">
+                                <span className={cn(
+                                  "px-2 py-0.5 rounded text-[10px] font-bold font-mono border",
+                                  row['has_etiquetas_log'] === 1 
+                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20" 
+                                    : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
+                                )}>
+                                  {row['has_etiquetas_log'] === 1 ? 'SIM' : 'NÃO'}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-foreground font-medium max-w-[240px] truncate" title={row['Nome Cliente']}>
+                                {row['Nome Cliente'] || "—"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+
+                    {/* 2. Pedidos Repetidos */}
+                    {pillTab === "divergence" && (() => {
+                      const { duplicateIds, recycledIds } = lastResult;
+
+                      if (duplicateIds.length === 0 && recycledIds.length === 0) {
+                        return (
+                          <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
+                            <CheckCircle2 className="w-8 h-8 text-emerald-500 mb-2" />
+                            <h4 className="font-bold text-sm text-foreground">Nenhum Pedido Repetido</h4>
+                            <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                              A remessa analisada não contém pedidos repetidos ou duplicados.
+                            </p>
+                          </div>
+                        );
+                      }
 
                       return (
-                         <>
-                            <div className="h-10 w-px bg-slate-200 dark:bg-white/10 hidden sm:block shrink-0"></div>
-                            
-                            <div className="shrink-0">
-                               <p className="text-amber-600/80 dark:text-amber-500/70 text-[10px] uppercase tracking-wider mb-1">Pedidos Repetidos</p>
-                               <p className="text-3xl tabular-nums font-medium text-amber-500 dark:text-amber-400">
-                                  {repeatedCount}
-                               </p>
-                            </div>
-                            
-                            <div className="h-10 w-px bg-slate-200 dark:bg-white/10 hidden sm:block shrink-0"></div>
-                            
-                            <div className="shrink-0">
-                               <p className="text-orange-600/80 dark:text-orange-500/70 text-[10px] uppercase tracking-wider mb-1">Com Divergências</p>
-                               <p className="text-3xl tabular-nums font-medium text-orange-500 dark:text-orange-400">
-                                  {divergentCount}
-                               </p>
-                            </div>
-                            
-                            <div className="h-10 w-px bg-slate-200 dark:bg-white/10 hidden sm:block shrink-0"></div>
-                            
-                            <div className="shrink-0">
-                               <p className="text-red-600/80 dark:text-red-500/70 text-[10px] uppercase tracking-wider mb-1">Não Encontrados</p>
-                               <p className="text-3xl tabular-nums font-medium text-red-500 dark:text-red-400">
-                                  {missingCount}
-                               </p>
-                            </div>
-                         </>
-                      );
-                   })()}
-                </div>
-             </div>
-          </div>
+                        <table className="w-full text-left text-xs whitespace-nowrap">
+                          <thead className="bg-amber-500/10 text-amber-700 dark:text-amber-300 font-bold uppercase tracking-wider text-[10px] border-b border-amber-500/20 sticky top-0 bg-card z-10">
+                            <tr>
+                              <th className="px-4 py-3 font-semibold w-1/4">Tipo de Repetição</th>
+                              <th className="px-4 py-3 font-semibold">Identificador / Descrição do Pedido</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {duplicateIds.map((id, idx) => {
+                              const record = lastResult.records.find(r => r['SEUPEDIDO'] === id);
+                              const shortId = record ? record['Número'] : id;
+                              return (
+                                <tr key={`dup-${idx}`} className="hover:bg-amber-500/5 transition-colors">
+                                  <td className="px-4 py-3 align-top">
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                      Planilha Duplicada
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 align-top">
+                                    <span className="font-mono font-bold text-foreground block">Pedido #{shortId}</span>
+                                    <span className="text-[10px] text-muted-foreground block mt-0.5">
+                                      ID: {id} — aparece mais de uma vez na planilha enviada.
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
 
-          {/* Data Viewer & Health Panel */}
-          {lastResult && (
-            <div className="flex flex-col md:flex-row gap-6">
-               
-               {/* Left side: Data Viewer (flex-1) */}
-               <div className="flex-1 border border-slate-200 dark:border-white/[0.08] rounded-2xl bg-white dark:bg-[#0a0a0a] overflow-hidden shadow-sm flex flex-col">
-                  {/* Pill Tabs Toolbar */}
-                  <div className="px-6 py-4 border-b border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#050505] flex items-center justify-between shrink-0 overflow-x-auto">
-                     <div className="flex bg-white dark:bg-[#000] p-1 rounded-lg border border-slate-200 dark:border-white/[0.08] shadow-sm dark:shadow-none min-w-max">
-                        <button 
-                           onClick={() => setPillTab("upload")}
-                           className={`px-4 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-2 ${pillTab === "upload" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white shadow-sm dark:shadow-none" : "text-slate-500 dark:text-white/50 hover:text-slate-900 dark:hover:text-white"}`}
-                        >
-                           <FileSpreadsheet className="w-3.5 h-3.5" />
-                           Auditoria de Planilha
-                        </button>
-                        <button 
-                           onClick={() => setPillTab("divergence")}
-                           className={`px-4 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-2 ${pillTab === "divergence" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white shadow-sm dark:shadow-none" : "text-slate-500 dark:text-white/50 hover:text-slate-900 dark:hover:text-white"}`}
-                        >
-                           <CheckCircle2 className="w-3.5 h-3.5" />
-                           Pedidos Repetidos
-                        </button>
-                        <button 
-                           onClick={() => setPillTab("gap")}
-                           className={`px-4 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-2 ${pillTab === "gap" ? "bg-red-50 dark:bg-red-500/20 text-red-600 dark:text-red-400 shadow-sm dark:shadow-none" : "text-slate-500 dark:text-white/50 hover:text-slate-900 dark:hover:text-white"}`}
-                        >
-                           <AlertTriangle className="w-3.5 h-3.5" />
-                           Lacunas Identificadas
-                        </button>
-                     </div>
-                     <button 
-                        disabled={isDownloading}
-                        onClick={handleDownload}
-                        className="ml-4 bg-slate-900 dark:bg-white text-white dark:text-black font-semibold px-4 py-2 rounded-lg hover:bg-slate-800 dark:hover:bg-white/90 transition-colors text-xs shadow-sm dark:shadow-none disabled:opacity-50 flex items-center gap-2 shrink-0"
-                     >
-                        {isDownloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Baixar Excel"}
-                     </button>
-                  </div>
-
-                  {/* Tabela de Resultados */}
-                  <div className="p-6 overflow-auto max-h-[500px]">
-                     {pillTab === "upload" && (
-                        <table className="w-full text-sm text-left">
-                           <thead className="bg-slate-50 dark:bg-[#050505] text-slate-500 dark:text-white/40 text-[10px] uppercase tracking-wider border-b border-slate-100 dark:border-transparent">
-                              <tr>
-                                 <th className="px-4 py-2 font-medium dark:font-normal rounded-l-md w-[10%] text-center">Número</th>
-                                 <th className="px-4 py-2 font-medium dark:font-normal w-[15%] text-center">Origem</th>
-                                 <th className="px-4 py-2 font-medium dark:font-normal w-[10%] text-center">Bloco</th>
-                                 <th className="px-4 py-2 font-medium dark:font-normal w-[15%] text-center">Impresso</th>
-                                 <th className="px-4 py-2 font-medium dark:font-normal rounded-r-md w-[50%]">Nome Cliente</th>
-                              </tr>
-                           </thead>
-                           <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                              {lastResult.records.map((row, idx) => (
-                                 <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-white/[0.02]">
-                                    <td className="px-4 py-3 text-slate-900 dark:text-[#ededed] font-medium text-xs truncate text-center" title={row.Número}>
-                                        {row.Número}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs align-middle text-center">
-                                        <span className={`px-2 py-0.5 rounded font-medium text-[10px] uppercase tracking-wider ${
-                                            (row.Origem || '').toUpperCase().includes('MERCADO LIVRE') ? 'bg-[#FFF159] text-black' :
-                                            (row.Origem || '').toUpperCase().includes('SHOPEE') ? 'bg-[#EE4D2D] text-white' :
-                                            'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-white/80'
-                                        }`}>
-                                            {row.Origem || "—"}
-                                        </span>
-                                    </td>
-                                    <td className="px-4 py-3 text-xs align-middle text-center font-medium text-slate-600 dark:text-white/70">
-                                        {row.Bloco || "—"}
-                                    </td>
-                                    <td className="px-4 py-3 text-xs align-middle text-center">
-                                        <span className={`px-2 py-0.5 rounded font-medium text-[10px] uppercase tracking-wider ${
-                                            row['has_etiquetas_log'] === 1 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-400' : 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-400'
-                                        }`}>
-                                            {row['has_etiquetas_log'] === 1 ? 'SIM' : 'NÃO'}
-                                        </span>
-                                    </td>
-                                    <td className="px-4 py-3 text-slate-700 dark:text-white/90 text-xs max-w-[200px] truncate" title={row['Nome Cliente']}>
-                                       {row['Nome Cliente'] || "—"}
-                                    </td>
-                                 </tr>
-                              ))}
-                           </tbody>
+                            {recycledIds.map((id, idx) => {
+                              const record = lastResult.records.find(r => r['SEUPEDIDO'] === id);
+                              const shortId = record ? record['Número'] : id;
+                              return (
+                                <tr key={`rec-${idx}`} className="hover:bg-orange-500/5 transition-colors">
+                                  <td className="px-4 py-3 align-top">
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/10 text-orange-700 dark:text-orange-300 border border-orange-500/20">
+                                      Etiqueta Reciclada
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 align-top">
+                                    <span className="font-mono font-bold text-foreground block">Pedido #{shortId}</span>
+                                    <span className="text-[10px] text-muted-foreground block mt-0.5">
+                                      ID: {id} — etiqueta já havia sido gerada em data anterior.
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
                         </table>
-                     )}
+                      );
+                    })()}
 
-                     {pillTab === "divergence" && (() => {
-                        const { duplicateIds, recycledIds } = lastResult;
+                    {/* 3. Lacunas & Divergências */}
+                    {pillTab === "gap" && (() => {
+                      const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED'];
+                      const divergentRecords = lastResult.records.filter(r => {
+                        const mktp = (r['Mktp Envio'] || '').trim();
+                        return mktp === '' || !validStatuses.includes(mktp);
+                      });
 
-                        if (duplicateIds.length === 0 && recycledIds.length === 0) {
-                           return (
-                              <div className="flex flex-col items-center justify-center py-12 text-center">
-                                 <CheckCircle2 className="w-8 h-8 text-emerald-500 dark:text-[#4ade80] mb-3" />
-                                 <h4 className="text-slate-900 dark:text-[#ededed] font-medium text-sm">Nenhum Pedido Repetido</h4>
-                                 <p className="text-slate-500 dark:text-white/40 text-xs mt-1 max-w-sm">
-                                   Sua planilha não possui pedidos duplicados. Excelente!
-                                 </p>
-                              </div>
-                           );
-                        }
+                      const hasMissing = lastResult.missingIds.length > 0;
+                      const hasDivergent = divergentRecords.length > 0;
 
+                      if (!hasMissing && !hasDivergent) {
                         return (
-                           <table className="w-full text-sm text-left">
-                              <thead className="bg-amber-50 dark:bg-[#050505] text-amber-600 dark:text-amber-400/60 text-[10px] uppercase tracking-wider border-b border-amber-100 dark:border-transparent">
-                                 <tr>
-                                    <th className="px-4 py-2 font-medium dark:font-normal rounded-l-md w-1/4">Tipo de Problema</th>
-                                    <th className="px-4 py-2 font-medium dark:font-normal rounded-r-md">Pedido Repetido</th>
-                                 </tr>
-                              </thead>
-                              <tbody className="divide-y divide-amber-100 dark:divide-amber-500/10">
-                                 {duplicateIds.map((id, idx) => {
-                                    const record = lastResult.records.find(r => r['SEUPEDIDO'] === id);
-                                    const shortId = record ? record['Número'] : id;
-                                    return (
-                                    <tr key={`dup-${idx}`} className="hover:bg-amber-50/50 dark:hover:bg-amber-500/5">
-                                       <td className="px-4 py-3 text-slate-700 dark:text-white/80 align-top">
-                                          <span className="text-amber-600 dark:text-amber-400 text-[9px] uppercase tracking-wider font-semibold bg-amber-50 dark:bg-amber-500/10 px-1.5 py-0.5 rounded w-fit">
-                                              Planilha Duplicada
-                                          </span>
-                                       </td>
-                                       <td className="px-4 py-3 text-slate-900 dark:text-[#ededed] font-mono text-xs align-top">
-                                           <div className="font-semibold text-slate-800 dark:text-white/90">{shortId}</div>
-                                           <div className="text-[10px] text-slate-500 dark:text-white/40 font-sans mt-0.5">
-                                               O pedido (Id: {id}) aparece mais de uma vez na planilha enviada. O sistema consolidou no envio.
-                                           </div>
-                                       </td>
-                                    </tr>
-                                 )})}
-                                 
-                                 {recycledIds.map((id, idx) => {
-                                    const record = lastResult.records.find(r => r['SEUPEDIDO'] === id);
-                                    const shortId = record ? record['Número'] : id;
-                                    return (
-                                    <tr key={`rec-${idx}`} className="hover:bg-amber-50/50 dark:hover:bg-amber-500/5">
-                                       <td className="px-4 py-3 text-slate-700 dark:text-white/80 align-top">
-                                          <span className="text-orange-600 dark:text-orange-400 text-[9px] uppercase tracking-wider font-semibold bg-orange-50 dark:bg-orange-500/10 px-1.5 py-0.5 rounded w-fit">
-                                              Etiqueta Reciclada
-                                          </span>
-                                       </td>
-                                       <td className="px-4 py-3 text-slate-900 dark:text-[#ededed] font-mono text-xs align-top">
-                                           <div className="font-semibold text-slate-800 dark:text-white/90">{shortId}</div>
-                                           <div className="text-[10px] text-slate-500 dark:text-white/40 font-sans mt-0.5">
-                                               O pedido (Id: {id}) já teve etiqueta gerada em um dia anterior. Pode ter ficado para trás na logística.
-                                           </div>
-                                       </td>
-                                    </tr>
-                                 )})}
-                              </tbody>
-                           </table>
+                          <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
+                            <CheckCircle2 className="w-8 h-8 text-emerald-500 mb-2" />
+                            <h4 className="font-bold text-sm text-foreground">Nenhuma Lacuna Identificada</h4>
+                            <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                              Todos os pedidos da planilha constam sincronizados e com status regulares no ERP.
+                            </p>
+                          </div>
                         );
-                     })()}
+                      }
 
-                     {pillTab === "gap" && (() => {
-                        const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED'];
-                        const divergentRecords = lastResult.records.filter(r => {
-                           const mktp = (r['Mktp Envio'] || '').trim();
-                           return mktp === '' || !validStatuses.includes(mktp);
-                        });
-                        
-                        const hasMissing = lastResult.missingIds.length > 0;
-                        const hasDivergent = divergentRecords.length > 0;
+                      return (
+                        <table className="w-full text-left text-xs whitespace-nowrap">
+                          <thead className="bg-rose-500/10 text-rose-700 dark:text-rose-300 font-bold uppercase tracking-wider text-[10px] border-b border-rose-500/20 sticky top-0 bg-card z-10">
+                            <tr>
+                              <th className="px-4 py-3 font-semibold w-1/4">Tipo de Lacuna</th>
+                              <th className="px-4 py-3 font-semibold w-1/4">Status no Canal</th>
+                              <th className="px-4 py-3 font-semibold">Identificador do Pedido</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {divergentRecords.map((row, idx) => {
+                              const mktp = (row['Mktp Envio'] || '').trim();
+                              const isAlert = ['Unshipped', 'CANCELADO', 'CANCELED'].includes(mktp);
+                              return (
+                                <tr key={`div-${idx}`} className="hover:bg-rose-500/5 transition-colors">
+                                  <td className="px-4 py-3 align-top">
+                                    <span className={cn(
+                                      "px-2 py-0.5 rounded text-[10px] font-bold border",
+                                      isAlert 
+                                        ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20" 
+                                        : "bg-muted text-muted-foreground border-border"
+                                    )}>
+                                      {isAlert ? "Status Alerta" : "Status em Branco"}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 font-mono text-muted-foreground align-top">
+                                    {mktp || "—"}
+                                  </td>
+                                  <td className="px-4 py-3 align-top">
+                                    <span className="font-mono font-bold text-foreground block">Pedido #{row.Número}</span>
+                                    <span className="text-[10px] text-muted-foreground">{row.Origem}</span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
 
-                        if (!hasMissing && !hasDivergent) {
-                           return (
-                              <div className="flex flex-col items-center justify-center py-12 text-center">
-                                 <CheckCircle2 className="w-8 h-8 text-emerald-500 dark:text-[#4ade80] mb-3" />
-                                 <h4 className="text-slate-900 dark:text-[#ededed] font-medium text-sm">Nenhuma lacuna ou erro identificado!</h4>
-                                 <p className="text-slate-500 dark:text-white/40 text-xs mt-1 max-w-sm">
-                                   Todos os pedidos da planilha estão perfeitamente sincronizados no ERP.
-                                 </p>
+                            {lastResult.missingIds.map((id, idx) => (
+                              <tr key={`gap-${idx}`} className="hover:bg-rose-500/5 transition-colors">
+                                <td className="px-4 py-3 align-top">
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
+                                    Não Encontrado
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 font-mono text-rose-600 dark:text-rose-400 align-top">
+                                  Não Sincronizado
+                                </td>
+                                <td className="px-4 py-3 font-mono font-bold text-foreground align-top">
+                                  {id}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      );
+                    })()}
+
+                  </div>
+                </div>
+
+                {/* Right (4 cols): Health Panel */}
+                <div className="lg:col-span-4 space-y-4">
+                  <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-5">
+                    <div className="flex items-center justify-between pb-3 border-b border-border">
+                      <h3 className="font-bold text-xs uppercase tracking-wider text-foreground flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        <span>Saúde da Expedição</span>
+                      </h3>
+                    </div>
+
+                    {/* Progress match score */}
+                    <div className="space-y-4">
+                      <div>
+                        <div className="flex justify-between text-xs mb-1.5 font-medium">
+                          <span className="text-muted-foreground">Match de Pedidos no ERP</span>
+                          <span className="font-mono text-foreground font-bold">
+                            {Math.round((lastResult.totalRecords / Math.max(1, lastResult.totalUploaded)) * 100)}%
+                          </span>
+                        </div>
+                        <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-emerald-500 rounded-full transition-all" 
+                            style={{ width: `${Math.round((lastResult.totalRecords / Math.max(1, lastResult.totalUploaded)) * 100)}%` }} 
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-xs mb-1.5 font-medium">
+                          <span className="text-muted-foreground">Taxa de Pedidos Repetidos</span>
+                          <span className="font-mono text-amber-600 dark:text-amber-400 font-bold">
+                            {Math.round(((lastResult.duplicateIds.length + lastResult.recycledIds.length) / Math.max(1, lastResult.totalUploaded)) * 100)}%
+                          </span>
+                        </div>
+                        <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-amber-500 rounded-full transition-all" 
+                            style={{ width: `${Math.round(((lastResult.duplicateIds.length + lastResult.recycledIds.length) / Math.max(1, lastResult.totalUploaded)) * 100)}%` }} 
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Lista de repetidos se houver */}
+                    {(lastResult.duplicateIds.length > 0 || lastResult.recycledIds.length > 0) && (
+                      <div className="space-y-2 pt-2 border-t border-border">
+                        <span className="font-bold text-[10px] uppercase tracking-wider text-amber-600 dark:text-amber-400 block">
+                          IDs de Pedidos Repetidos ({lastResult.duplicateIds.length + lastResult.recycledIds.length})
+                        </span>
+                        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                          {[...lastResult.duplicateIds, ...lastResult.recycledIds].map((id, idx) => {
+                            const record = lastResult.records.find(r => r['SEUPEDIDO'] === id);
+                            const shortId = record ? record['Número'] : id;
+                            return (
+                              <div key={idx} className="p-2 bg-amber-500/5 border border-amber-500/20 rounded-lg text-xs flex justify-between items-center">
+                                <span className="font-mono font-bold text-foreground">#{shortId}</span>
+                                <span className="text-[10px] text-muted-foreground font-mono truncate max-w-[130px]" title={id}>{id}</span>
                               </div>
-                           );
-                        }
-
-                        return (
-                           <table className="w-full text-sm text-left">
-                              <thead className="bg-red-50 dark:bg-[#050505] text-red-600 dark:text-red-400/60 text-[10px] uppercase tracking-wider border-b border-red-100 dark:border-transparent">
-                                 <tr>
-                                    <th className="px-4 py-2 font-medium dark:font-normal rounded-l-md w-1/4">Tipo de Lacuna</th>
-                                    <th className="px-4 py-2 font-medium dark:font-normal w-1/4">Problema</th>
-                                    <th className="px-4 py-2 font-medium dark:font-normal rounded-r-md">Pedido / Informação</th>
-                                 </tr>
-                              </thead>
-                              <tbody className="divide-y divide-red-100 dark:divide-red-500/10">
-                                 {divergentRecords.map((row, idx) => {
-                                    const mktp = (row['Mktp Envio'] || '').trim();
-                                    const isAlert = ['Unshipped', 'CANCELADO', 'CANCELED'].includes(mktp);
-                                    
-                                    return (
-                                       <tr key={`div-${idx}`} className="hover:bg-red-50/50 dark:hover:bg-red-500/5">
-                                          <td className="px-4 py-3 align-top">
-                                             <div className="flex items-center gap-2">
-                                                {isAlert ? (
-                                                   <span className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400 text-[9px] uppercase tracking-wider font-semibold bg-orange-50 dark:bg-orange-500/10 px-1.5 py-0.5 rounded w-fit">
-                                                       <AlertTriangle className="w-3 h-3" /> Status Alerta
-                                                   </span>
-                                                ) : (
-                                                   <span className="flex items-center gap-1.5 text-slate-500 dark:text-white/50 text-[9px] uppercase tracking-wider font-semibold bg-slate-100 dark:bg-white/10 px-1.5 py-0.5 rounded w-fit">
-                                                       Status Em Branco
-                                                   </span>
-                                                )}
-                                             </div>
-                                          </td>
-                                          <td className="px-4 py-3 text-slate-700 dark:text-white/80 align-top">
-                                             <div className="text-[10px] text-slate-500 dark:text-white/40 font-sans mt-0.5">
-                                                 Mktp Envio: {mktp || "—"}
-                                             </div>
-                                          </td>
-                                          <td className="px-4 py-3 align-top">
-                                              <div className="text-slate-900 dark:text-[#ededed] font-mono font-medium text-xs truncate">{row.Número}</div>
-                                              <div className="text-[10px] text-slate-500 dark:text-white/40">{row.Origem}</div>
-                                          </td>
-                                       </tr>
-                                    );
-                                 })}
-
-                                 {lastResult.missingIds.map((id, idx) => (
-                                    <tr key={`gap-${idx}`} className="hover:bg-red-50/50 dark:hover:bg-red-500/5">
-                                       <td className="px-4 py-3 text-slate-700 dark:text-white/80 align-top">
-                                          <span className="text-red-600 dark:text-red-400 text-[9px] uppercase tracking-wider font-semibold bg-red-50 dark:bg-red-500/10 px-1.5 py-0.5 rounded w-fit">
-                                              Faltou no ERP
-                                          </span>
-                                       </td>
-                                       <td className="px-4 py-3 text-slate-700 dark:text-white/80 align-top">
-                                          <div className="text-[10px] text-slate-500 dark:text-white/40 font-sans mt-0.5">
-                                              Não sincronizado
-                                          </div>
-                                       </td>
-                                       <td className="px-4 py-3 text-slate-900 dark:text-[#ededed] font-mono text-xs align-top">
-                                           <div className="font-semibold text-slate-800 dark:text-white/90">{id}</div>
-                                       </td>
-                                    </tr>
-                                 ))}
-                              </tbody>
-                           </table>
-                        );
-                     })()}
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
-               </div>
+                </div>
 
-               {/* Right side: Health Panel */}
-               <div className="w-[320px] shrink-0 border border-slate-200 dark:border-white/[0.08] rounded-2xl bg-white dark:bg-[#050505] p-6 shadow-sm flex flex-col">
-                  <h3 className="text-slate-900 dark:text-white/80 font-medium mb-6 flex items-center gap-2">
-                     <AlertTriangle className="w-4 h-4 text-red-500 dark:text-red-400" />
-                     Saúde da Integração
-                  </h3>
+              </div>
+            )}
 
-                  {/* Health Score Visual */}
-                  <div className="space-y-6 mb-8">
-                     <div>
-                        <div className="flex justify-between text-xs mb-1.5">
-                           <span className="text-slate-500 dark:text-white/50">Match de Pedidos</span>
-                           <span className="text-slate-700 dark:text-white/80 font-mono font-medium dark:font-normal">
-                              {Math.round((lastResult.totalRecords / Math.max(1, lastResult.totalUploaded)) * 100)}%
-                           </span>
-                        </div>
-                        <div className="h-1.5 w-full bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden">
-                           <div className="h-full bg-emerald-500 dark:bg-[#4ade80]" style={{ width: `${Math.round((lastResult.totalRecords / Math.max(1, lastResult.totalUploaded)) * 100)}%`}} />
-                        </div>
-                     </div>
-                     <div>
-                        <div className="flex justify-between text-xs mb-1.5">
-                           <span className="text-slate-500 dark:text-white/50">Divergências</span>
-                           <span className="text-red-600 dark:text-red-400 font-mono font-medium dark:font-normal">
-                              {Math.round((lastResult.missingIds.length / Math.max(1, lastResult.totalUploaded)) * 100)}%
-                           </span>
-                        </div>
-                        <div className="h-1.5 w-full bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden">
-                           <div className="h-full bg-red-500 dark:bg-red-400" style={{ width: `${Math.round((lastResult.missingIds.length / Math.max(1, lastResult.totalUploaded)) * 100)}%`}} />
-                        </div>
-                     </div>
+            {/* Empty State / Como Funciona */}
+            {!lastResult && (
+              <div className="bg-card border border-border rounded-xl p-6 shadow-2xs space-y-3">
+                <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  <span>Fluxo de Validação de Etiquetas</span>
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                  <div className="p-4 bg-muted/20 border border-border rounded-xl space-y-1.5">
+                    <div className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold text-xs flex items-center justify-center">1</div>
+                    <h4 className="font-bold text-xs text-foreground">Exportar do Canal</h4>
+                    <p className="text-[11px] text-muted-foreground">Baixe a planilha de envios da Shopee ou Mercado Livre.</p>
                   </div>
-
-                  <div className="border-t border-slate-100 dark:border-white/[0.08] pt-6 flex-1 flex flex-col">
-                     <p className="text-slate-900 dark:text-[#ededed] font-medium text-sm mb-2">Ação Recomendada</p>
-                     <p className="text-xs text-slate-500 dark:text-white/50 mb-6">Você tem <span className="text-amber-600 dark:text-amber-400 font-medium">{lastResult.duplicateIds.length + (lastResult.recycledIds?.length || 0)} pedidos repetidos</span> nesta remessa.</p>
-                     
-                     {(lastResult.duplicateIds.length > 0 || (lastResult.recycledIds && lastResult.recycledIds.length > 0)) && (
-                         <div className="mb-6 flex-1 min-h-0 flex flex-col space-y-3 bg-amber-50 dark:bg-amber-500/10 p-3 rounded-lg border border-amber-100 dark:border-amber-500/20">
-                            <p className="text-xs font-medium text-amber-700 dark:text-amber-400 shrink-0">Pedidos Repetidos</p>
-                            <div className="overflow-y-auto pr-1 space-y-2 flex-1 scrollbar-thin scrollbar-thumb-amber-200 dark:scrollbar-thumb-amber-500/30">
-                               {[...lastResult.duplicateIds, ...(lastResult.recycledIds || [])].map((id, idx) => {
-                                  const record = lastResult.records.find(r => r['SEUPEDIDO'] === id);
-                                  const shortId = record ? record['Número'] : id;
-                                  return (
-                                  <div key={idx} className="bg-white dark:bg-[#0a0a0a] border border-amber-100 dark:border-amber-500/20 p-2 rounded shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-                                     <p className="text-[10px] font-mono text-amber-600 dark:text-amber-400 truncate" title={id}>{shortId}</p>
-                                  </div>
-                               )})}
-                            </div>
-                         </div>
-                     )}
+                  <div className="p-4 bg-muted/20 border border-border rounded-xl space-y-1.5">
+                    <div className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold text-xs flex items-center justify-center">2</div>
+                    <h4 className="font-bold text-xs text-foreground">Upload Automático</h4>
+                    <p className="text-[11px] text-muted-foreground">Arraste a planilha (.xlsx ou .csv) na área de upload acima.</p>
                   </div>
-               </div>
-            </div>
-          )}
+                  <div className="p-4 bg-muted/20 border border-border rounded-xl space-y-1.5">
+                    <div className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold text-xs flex items-center justify-center">3</div>
+                    <h4 className="font-bold text-xs text-foreground">Baixar com Cores</h4>
+                    <p className="text-[11px] text-muted-foreground">Obtenha o Excel com legendas e pedidos repetidos em destaque.</p>
+                  </div>
+                </div>
+              </div>
+            )}
 
-          {/* Instruções (only show if no result yet) */}
-          {!lastResult && (
-             <div className="bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/[0.08] rounded-2xl p-6 shadow-sm">
-               <h3 className="font-medium text-slate-900 dark:text-white mb-2 text-sm">Como funciona?</h3>
-               <ul className="space-y-3 text-xs text-slate-600 dark:text-white/60">
-                 <li className="flex items-start gap-2">
-                   <span className="flex items-center justify-center w-5 h-5 rounded-full bg-slate-100 dark:bg-white/10 text-[11px] font-medium shrink-0 mt-0.5">1</span>
-                   <span>Faça o download do relatório de envio diretamente na plataforma da <strong>Shopee</strong> ou <strong>Mercado Livre</strong>.</span>
-                 </li>
-                 <li className="flex items-start gap-2">
-                   <span className="flex items-center justify-center w-5 h-5 rounded-full bg-slate-100 dark:bg-white/10 text-[11px] font-medium shrink-0 mt-0.5">2</span>
-                   <span>Arraste o arquivo original (.xlsx ou .csv) para a área acima.</span>
-                 </li>
-                 <li className="flex items-start gap-2">
-                   <span className="flex items-center justify-center w-5 h-5 rounded-full bg-slate-100 dark:bg-white/10 text-[11px] font-medium shrink-0 mt-0.5">3</span>
-                   <span>O sistema fará a validação automática no banco de dados. Após a validação, clique em <strong>Baixar Excel</strong> para obter a planilha consolidada.</span>
-                 </li>
-               </ul>
-             </div>
-          )}
           </div>
         ) : (
-          <div className="-mx-6 md:-mx-8 -mt-6">
-             <LisaLogPage />
-          </div>
+          <LisaLogPage />
         )}
       </div>
+
     </div>
   );
 }
