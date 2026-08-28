@@ -190,6 +190,31 @@ def calculate_operation_math(all_items: list, op, configs: dict, usd_rate: float
             op.siscomex_value + op.customs_broker_fee + op.li_licensing_fee +
             getattr(op, 'other_customs_expenses', 0.0)
         )
+
+        # Process any custom dynamic costs configured by the user
+        custom_costs = getattr(op, 'custom_costs', None) or []
+        standard_ids = {
+            'exchange_rate', 'freight_value', 'insurance_value', 'thc_value',
+            'freight_agent_fee', 'merchant_marine_tax', 'storage_fee', 'siscomex_value',
+            'customs_broker_fee', 'li_licensing_fee', 'other_customs_expenses',
+            'lisa_reception_fee', 'icms_fixed_cost', 'inspection_fee', 'advisory_fee',
+            'national_transport_cost'
+        }
+        for cost in custom_costs:
+            c_id = cost.get('id')
+            if c_id not in standard_ids:
+                c_val = float(cost.get('value') or 0.0)
+                c_curr = cost.get('currency', 'BRL')
+                c_cat = cost.get('category', 'nacionalizacao')
+                cost_brl = c_val * usd_rate if c_curr == 'USD' else c_val
+                
+                if c_cat == 'nacionalizacao':
+                    total_handling_fees += cost_brl
+                elif c_cat == 'outros':
+                    op_extra_cost_brl += cost_brl
+                elif c_cat == 'origem':
+                    total_thc_brl += cost_brl
+
         op_icms_rate = op.icms_fixed_cost / 100.0
         op_extra_cost_brl = (op.extra_cost or 0.0) + getattr(op, 'lisa_reception_fee', 0.0)
     

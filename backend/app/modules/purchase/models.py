@@ -107,6 +107,9 @@ class ImportOperationBase(SQLModel):
     date_segundo_pagamento: Optional[datetime] = Field(default=None, description="Date for Second Payment")
     date_nacionalizacao: Optional[datetime] = Field(default=None, description="Date for Nacionalização")
 
+    # Dynamic Cost Layout & Custom Items
+    custom_costs: Optional[List[dict]] = Field(default=None, sa_column=Column(JSON), description="Dynamic cost items list")
+
 
 class ImportOperation(ImportOperationBase, table=True):
     __tablename__ = "purchase_import_operation"

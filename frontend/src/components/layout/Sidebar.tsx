@@ -107,8 +107,9 @@ const baseNavGroups = [
         permission: PERMISSIONS.PAGE_PURCHASES_IMPORT,
         children: [
           { label: "Gestão de Contêineres", href: "/compras", icon: Container, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
+          { label: "Catálogos & Sourcing", href: "/compras/catalogo", icon: Package, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
+          { label: "Tributos & NCMs (Impostos)", href: "/compras/impostos", icon: Receipt, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
           { label: "Viabilidade de Importação", href: "/compras/pesquisa-importacao", icon: Scale, permission: PERMISSIONS.PAGE_PURCHASES_QUICK },
-          { label: "Catálogo de Fábricas", href: "/compras/fabricas", icon: Factory, permission: PERMISSIONS.PAGE_PURCHASES_IMPORT },
         ],
       },
       {
@@ -140,6 +141,7 @@ const BETA_ALLOWED_ROUTES = [
   "/financeiro/lancamentos", "/financeiro/marketplaces",
   "/vendas/lisalog", "/tarefas", "/configuracoes",
   "/marketing", "/compras", "/compras/gestao",
+  "/compras/catalogo", "/compras/impostos",
   "/compras/pesquisa-importacao", "/compras/fabricas", "/vendas/planejamento",
   "/vendas/assistencia",
 ];
@@ -321,7 +323,7 @@ export function Sidebar() {
     }
 
     if (href === "/compras") {
-      const siblings = ["/compras/pesquisa-importacao", "/compras/fabricas"];
+      const siblings = ["/compras/pesquisa-importacao", "/compras/fabricas", "/compras/catalogo", "/compras/impostos"];
       return pathname === "/compras" || (pathname.startsWith("/compras") && !siblings.some(s => pathname.startsWith(s)));
     }
 

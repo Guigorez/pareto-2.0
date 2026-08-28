@@ -1,12 +1,33 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { ImportOperation, updateOperation } from '@/api/purchase';
 import { toast } from 'sonner';
-import { Loader2, Calendar, Check, Clock, Ship, CheckCircle2, DollarSign, Sparkles } from 'lucide-react';
+import { 
+    Loader2, 
+    Calendar, 
+    Check, 
+    Clock, 
+    Ship, 
+    CheckCircle2, 
+    DollarSign, 
+    Sparkles,
+    Factory,
+    Box,
+    Navigation,
+    Landmark,
+    ClipboardList,
+    Handshake,
+    Sliders,
+    ArrowRight,
+    RotateCcw,
+    Zap,
+    Minus,
+    Plus
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface EditDatesDialogProps {
@@ -16,60 +37,135 @@ interface EditDatesDialogProps {
     onSave: (updated: ImportOperation) => void;
 }
 
-const formatDateToInput = (dateStr?: string | null): string => {
-    if (!dateStr) return '';
-    try {
-        const d = new Date(dateStr);
-        if (isNaN(d.getTime())) return '';
-        return d.toISOString().split('T')[0];
-    } catch {
-        return '';
-    }
-};
-
-const formatInputToIso = (inputVal: string): string | null => {
-    if (!inputVal) return null;
-    try {
-        const d = new Date(`${inputVal}T12:00:00Z`);
-        return d.toISOString();
-    } catch {
-        return null;
-    }
-};
-
-const addDaysToDateStr = (dateStr: string, days: number): string => {
-    if (!dateStr) return '';
-    try {
-        const [y, m, d] = dateStr.split('-').map(Number);
-        const date = new Date(Date.UTC(y, m - 1, d));
-        date.setUTCDate(date.getUTCDate() + days);
-        return date.toISOString().split('T')[0];
-    } catch {
-        return '';
-    }
-};
-
-interface DateFieldProps {
+interface PhaseConfig {
+    id: string;
     label: string;
-    icon?: any;
-    value: string;
-    onChange: (val: string) => void;
+    icon: React.ElementType;
+    colorHex: string;
+    bgClass: string;
+    borderClass: string;
+    minDays: number;
+    maxDays: number;
+    defaultDays: number;
 }
 
-const DateField = ({ label, icon: Icon, value, onChange }: DateFieldProps) => (
-    <div className="space-y-1.5">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-            {Icon && <Icon className="w-3.5 h-3.5 text-muted-foreground" />}
-            <Label className="text-xs font-medium text-foreground">{label}</Label>
-        </div>
-        <input
-            type="date"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full h-8 text-xs bg-background border border-border rounded-md px-2.5 shadow-2xs font-mono font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-        />
-    </div>
-);
+const PHASES_CONFIG: PhaseConfig[] = [
+    { 
+        id: 'planning', 
+        label: 'Kick-off & Negociação', 
+        icon: Handshake, 
+        colorHex: '#f59e0b',
+        bgClass: 'bg-amber-500',
+        borderClass: 'border-amber-500/40',
+        minDays: 1, 
+        maxDays: 60, 
+        defaultDays: 14 
+    },
+    { 
+        id: 'fabricacao', 
+        label: 'Fabricação / Produção', 
+        icon: Factory, 
+        colorHex: '#f97316',
+        bgClass: 'bg-orange-500',
+        borderClass: 'border-orange-500/40',
+        minDays: 5, 
+        maxDays: 90, 
+        defaultDays: 45 
+    },
+    { 
+        id: 'estufagem', 
+        label: 'Estufagem & Pré-embarque', 
+        icon: Box, 
+        colorHex: '#d97706',
+        bgClass: 'bg-amber-600',
+        borderClass: 'border-amber-600/40',
+        minDays: 1, 
+        maxDays: 20, 
+        defaultDays: 3 
+    },
+    { 
+        id: 'embarcado', 
+        label: 'Embarque no Navio (ETD)', 
+        icon: Ship, 
+        colorHex: '#0ea5e9',
+        bgClass: 'bg-sky-500',
+        borderClass: 'border-sky-500/40',
+        minDays: 1, 
+        maxDays: 15, 
+        defaultDays: 3 
+    },
+    { 
+        id: 'transporte', 
+        label: 'Transporte Marítimo (Trânsito)', 
+        icon: Navigation, 
+        colorHex: '#3b82f6',
+        bgClass: 'bg-blue-500',
+        borderClass: 'border-blue-500/40',
+        minDays: 10, 
+        maxDays: 90, 
+        defaultDays: 45 
+    },
+    { 
+        id: 'aduana', 
+        label: 'Aduana & Desembaraço (ETA)', 
+        icon: Landmark, 
+        colorHex: '#f43f5e',
+        bgClass: 'bg-rose-500',
+        borderClass: 'border-rose-500/40',
+        minDays: 2, 
+        maxDays: 30, 
+        defaultDays: 7 
+    },
+    { 
+        id: 'entregue', 
+        label: 'Entrega Final no CD', 
+        icon: CheckCircle2, 
+        colorHex: '#10b981',
+        bgClass: 'bg-emerald-500',
+        borderClass: 'border-emerald-500/40',
+        minDays: 1, 
+        maxDays: 15, 
+        defaultDays: 3 
+    },
+];
+
+// Helper functions for date math
+const parseDate = (val?: string | null): Date => {
+    if (!val) {
+        const d = new Date();
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    const clean = val.split('T')[0];
+    const [y, m, d] = clean.split('-').map(Number);
+    if (y && m && d) {
+        return new Date(y, m - 1, d);
+    }
+    const dt = new Date(val);
+    return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+};
+
+const formatDateToInput = (d: Date): string => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+};
+
+const formatDisplayDate = (d: Date): string => {
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+};
+
+const addDays = (d: Date, days: number): Date => {
+    const res = new Date(d);
+    res.setDate(res.getDate() + days);
+    return res;
+};
+
+const daysDiff = (d1: Date, d2: Date): number => {
+    const utc1 = Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate());
+    const utc2 = Date.UTC(d2.getFullYear(), d2.getMonth(), d2.getDate());
+    return Math.max(1, Math.round((utc1 - utc2) / 86400000));
+};
 
 export function EditDatesDialog({
     open,
@@ -79,125 +175,199 @@ export function EditDatesDialog({
 }: EditDatesDialogProps) {
     const [isSaving, setIsSaving] = useState(false);
 
-    // Timeline Operational Dates
-    const [dateNegociacao, setDateNegociacao] = useState('');
-    const [dateFabricacao, setDateFabricacao] = useState('');
-    const [dateEstufagem, setDateEstufagem] = useState('');
-    const [dateEmbarcado, setDateEmbarcado] = useState('');
-    const [dateAduana, setDateAduana] = useState('');
-    const [dateEntregue, setDateEntregue] = useState('');
+    // Operational parameters
+    const [startDate, setStartDate] = useState<string>(formatDateToInput(new Date()));
+    const [durations, setDurations] = useState<Record<string, number>>({
+        planning: 14,
+        fabricacao: 45,
+        estufagem: 3,
+        embarcado: 3,
+        transporte: 45,
+        aduana: 7,
+        entregue: 3,
+    });
 
-    // Financial Payment Dates
+    // Financial Milestones synced
+    const [syncFinancial, setSyncFinancial] = useState(true);
     const [dateP1, setDateP1] = useState('');
     const [dateP2, setDateP2] = useState('');
     const [dateNac, setDateNac] = useState('');
 
-    // Preenche as datas automaticamente a partir do Início (45d fábrica + 45d mar)
-    const applyScheduleAutomation = (startDate: string) => {
-        if (!startDate) return;
-        const fabDate = addDaysToDateStr(startDate, 45);       // 45 dias de fabricação
-        const estufagemDate = addDaysToDateStr(startDate, 47); // Prontidão + estufagem
-        const embarqueDate = addDaysToDateStr(startDate, 50);  // Embarque (ETD)
-        const chegadaDate = addDaysToDateStr(embarqueDate, 45); // + 45 dias de mar (ETA)
-        const entregaDate = addDaysToDateStr(chegadaDate, 5);  // + 5 dias liberação e CD
-
-        setDateFabricacao(fabDate);
-        setDateEstufagem(estufagemDate);
-        setDateEmbarcado(embarqueDate);
-        setDateAduana(chegadaDate);
-        setDateEntregue(entregaDate);
-
-        // Preenchimento sugerido dos pagamentos
-        setDateP1(startDate);
-        setDateP2(embarqueDate);
-        setDateNac(chegadaDate);
-    };
-
-    // Handler de alteração da data de Início / Kick-off
-    const handleKickoffChange = (newDate: string) => {
-        setDateNegociacao(newDate);
-        if (newDate) {
-            applyScheduleAutomation(newDate);
-            toast.info('Datas calculadas automaticamente (45d fabricação + 45d mar)! Ajuste conforme desejar.', { duration: 3000 });
-        }
-    };
-
-    // Handler de alteração da data de Fabricação
-    const handleFabricacaoChange = (newDate: string) => {
-        setDateFabricacao(newDate);
-        if (newDate) {
-            const estufagemDate = addDaysToDateStr(newDate, 2);
-            const embarqueDate = addDaysToDateStr(newDate, 5);
-            const chegadaDate = addDaysToDateStr(embarqueDate, 45); // 45 dias de mar
-            const entregaDate = addDaysToDateStr(chegadaDate, 5);
-
-            setDateEstufagem(estufagemDate);
-            setDateEmbarcado(embarqueDate);
-            setDateAduana(chegadaDate);
-            setDateEntregue(entregaDate);
-            setDateP2(embarqueDate);
-            setDateNac(chegadaDate);
-        }
-    };
-
-    // Handler de alteração da data de Embarque
-    const handleEmbarqueChange = (newDate: string) => {
-        setDateEmbarcado(newDate);
-        if (newDate) {
-            const chegadaDate = addDaysToDateStr(newDate, 45); // 45 dias de mar
-            const entregaDate = addDaysToDateStr(chegadaDate, 5);
-
-            setDateAduana(chegadaDate);
-            setDateEntregue(entregaDate);
-            setDateP2(newDate);
-            setDateNac(chegadaDate);
-        }
-    };
-
-    // Handler de alteração da data de Chegada
-    const handleChegadaChange = (newDate: string) => {
-        setDateAduana(newDate);
-        if (newDate) {
-            const entregaDate = addDaysToDateStr(newDate, 5);
-            setDateEntregue(entregaDate);
-            setDateNac(newDate);
-        }
-    };
-
+    // Load initial dates from operation
     useEffect(() => {
         if (open && operation) {
-            const initialNeg = formatDateToInput(operation.date_negociacao);
-            setDateNegociacao(initialNeg);
-            setDateFabricacao(formatDateToInput(operation.date_fabricacao));
-            setDateEstufagem(formatDateToInput(operation.date_estufagem));
-            setDateEmbarcado(formatDateToInput(operation.date_embarcado));
-            setDateAduana(formatDateToInput(operation.date_aduana));
-            setDateEntregue(formatDateToInput(operation.date_entregue));
+            const initialStart = operation.date_planning 
+                ? parseDate(operation.date_planning)
+                : (operation.date_negociacao ? parseDate(operation.date_negociacao) : (operation.created_at ? parseDate(operation.created_at) : new Date()));
+            
+            setStartDate(formatDateToInput(initialStart));
 
-            setDateP1(formatDateToInput(operation.date_primeiro_pagamento));
-            setDateP2(formatDateToInput(operation.date_segundo_pagamento));
-            setDateNac(formatDateToInput(operation.date_nacionalizacao));
+            // Derive durations from existing explicit dates if available
+            const initialDurations = { ...durations };
+            let cursor = initialStart;
+
+            const dateKeys: Array<{ id: string; field: keyof ImportOperation; fallback: number }> = [
+                { id: 'planning', field: 'date_negociacao', fallback: 14 },
+                { id: 'fabricacao', field: 'date_fabricacao', fallback: 45 },
+                { id: 'estufagem', field: 'date_estufagem', fallback: 3 },
+                { id: 'embarcado', field: 'date_embarcado', fallback: 3 },
+                { id: 'transporte', field: 'date_transporte', fallback: 45 },
+                { id: 'aduana', field: 'date_aduana', fallback: 7 },
+                { id: 'entregue', field: 'date_entregue', fallback: 3 },
+            ];
+
+            dateKeys.forEach(dk => {
+                const explicitDate = operation[dk.field] as string | undefined;
+                if (explicitDate) {
+                    const parsed = parseDate(explicitDate);
+                    const diff = daysDiff(parsed, cursor);
+                    initialDurations[dk.id] = Math.max(1, diff);
+                    cursor = parsed;
+                } else {
+                    initialDurations[dk.id] = dk.fallback;
+                    cursor = addDays(cursor, dk.fallback);
+                }
+            });
+
+            setDurations(initialDurations);
+
+            setDateP1(operation.date_primeiro_pagamento ? formatDateToInput(parseDate(operation.date_primeiro_pagamento)) : '');
+            setDateP2(operation.date_segundo_pagamento ? formatDateToInput(parseDate(operation.date_segundo_pagamento)) : '');
+            setDateNac(operation.date_nacionalizacao ? formatDateToInput(parseDate(operation.date_nacionalizacao)) : '');
         }
     }, [open, operation]);
+
+    // Computed chronological timeline segments
+    const { phaseTimeline, totalDays, finalEtaDate } = useMemo(() => {
+        const start = parseDate(startDate);
+        let cursor = start;
+        const timeline: Array<{
+            config: PhaseConfig;
+            startDate: Date;
+            endDate: Date;
+            durationDays: number;
+            widthPercent: number;
+        }> = [];
+
+        PHASES_CONFIG.forEach(cfg => {
+            const dur = Math.max(1, durations[cfg.id] || cfg.defaultDays);
+            const pStart = cursor;
+            const pEnd = addDays(cursor, dur);
+            cursor = pEnd;
+
+            timeline.push({
+                config: cfg,
+                startDate: pStart,
+                endDate: pEnd,
+                durationDays: dur,
+                widthPercent: 0,
+            });
+        });
+
+        const total = Math.max(1, daysDiff(cursor, start));
+        timeline.forEach(t => {
+            t.widthPercent = (t.durationDays / total) * 100;
+        });
+
+        return {
+            phaseTimeline: timeline,
+            totalDays: total,
+            finalEtaDate: cursor,
+        };
+    }, [startDate, durations]);
+
+    // Sync financial dates with operational milestones
+    useEffect(() => {
+        if (syncFinancial && phaseTimeline.length > 0) {
+            const kickoff = phaseTimeline[0]?.startDate;
+            const embarque = phaseTimeline.find(t => t.config.id === 'embarcado')?.startDate;
+            const aduana = phaseTimeline.find(t => t.config.id === 'aduana')?.startDate;
+
+            if (kickoff) setDateP1(formatDateToInput(kickoff));
+            if (embarque) setDateP2(formatDateToInput(embarque));
+            if (aduana) setDateNac(formatDateToInput(aduana));
+        }
+    }, [syncFinancial, phaseTimeline]);
+
+    // Presets Handlers
+    const applyPreset = (presetType: 'standard' | 'fast' | 'spot') => {
+        if (presetType === 'standard') {
+            setDurations({
+                planning: 10,
+                fabricacao: 45,
+                estufagem: 3,
+                embarcado: 3,
+                transporte: 45,
+                aduana: 7,
+                entregue: 3,
+            });
+            toast.success('Aplicado: Padrão China ➔ Brasil (45d fábrica + 45d mar)');
+        } else if (presetType === 'fast') {
+            setDurations({
+                planning: 5,
+                fabricacao: 20,
+                estufagem: 2,
+                embarcado: 2,
+                transporte: 35,
+                aduana: 5,
+                entregue: 2,
+            });
+            toast.success('Aplicado: Rota Expressa / Fast-track');
+        } else if (presetType === 'spot') {
+            setDurations({
+                planning: 3,
+                fabricacao: 5,
+                estufagem: 3,
+                embarcado: 2,
+                transporte: 40,
+                aduana: 5,
+                entregue: 2,
+            });
+            toast.success('Aplicado: Carga Pronta / Spot');
+        }
+    };
+
+    const handleDurationChange = (phaseId: string, delta: number) => {
+        setDurations(prev => {
+            const current = prev[phaseId] || 10;
+            const updated = Math.max(1, Math.min(120, current + delta));
+            return { ...prev, [phaseId]: updated };
+        });
+    };
+
+    const handleSliderChange = (phaseId: string, val: number) => {
+        setDurations(prev => ({ ...prev, [phaseId]: val }));
+    };
 
     const handleSave = async () => {
         if (!operation) return;
         setIsSaving(true);
         try {
-            const updated = await updateOperation(operation.id, {
-                date_negociacao: formatInputToIso(dateNegociacao),
-                date_fabricacao: formatInputToIso(dateFabricacao),
-                date_estufagem: formatInputToIso(dateEstufagem),
-                date_embarcado: formatInputToIso(dateEmbarcado),
-                date_aduana: formatInputToIso(dateAduana),
-                date_entregue: formatInputToIso(dateEntregue),
+            // Map dates back to ISO strings
+            const planningDate = phaseTimeline[0]?.startDate;
+            const fabricacaoDate = phaseTimeline.find(t => t.config.id === 'fabricacao')?.endDate;
+            const estufagemDate = phaseTimeline.find(t => t.config.id === 'estufagem')?.endDate;
+            const embarqueDate = phaseTimeline.find(t => t.config.id === 'embarcado')?.endDate;
+            const transporteDate = phaseTimeline.find(t => t.config.id === 'transporte')?.endDate;
+            const aduanaDate = phaseTimeline.find(t => t.config.id === 'aduana')?.endDate;
+            const entregueDate = phaseTimeline.find(t => t.config.id === 'entregue')?.endDate;
 
-                date_primeiro_pagamento: formatInputToIso(dateP1),
-                date_segundo_pagamento: formatInputToIso(dateP2),
-                date_nacionalizacao: formatInputToIso(dateNac),
+            const updated = await updateOperation(operation.id, {
+                date_planning: planningDate ? planningDate.toISOString() : null,
+                date_negociacao: planningDate ? planningDate.toISOString() : null,
+                date_fabricacao: fabricacaoDate ? fabricacaoDate.toISOString() : null,
+                date_estufagem: estufagemDate ? estufagemDate.toISOString() : null,
+                date_embarcado: embarqueDate ? embarqueDate.toISOString() : null,
+                date_transporte: transporteDate ? transporteDate.toISOString() : null,
+                date_aduana: aduanaDate ? aduanaDate.toISOString() : null,
+                date_entregue: entregueDate ? entregueDate.toISOString() : null,
+
+                date_primeiro_pagamento: dateP1 ? new Date(`${dateP1}T12:00:00Z`).toISOString() : null,
+                date_segundo_pagamento: dateP2 ? new Date(`${dateP2}T12:00:00Z`).toISOString() : null,
+                date_nacionalizacao: dateNac ? new Date(`${dateNac}T12:00:00Z`).toISOString() : null,
             });
 
-            toast.success('Cronograma e datas atualizados com sucesso!');
+            toast.success('Cronograma interativo e prazos salvos com sucesso!');
             onSave(updated);
             onOpenChange(false);
         } catch (error) {
@@ -210,154 +380,302 @@ export function EditDatesDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[560px] bg-white text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden">
+            <DialogContent className="sm:max-w-[680px] bg-card text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden font-sans">
                 
-                {/* Header */}
-                <div className="px-6 py-4 bg-muted/20 border-b border-border flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
-                            <Calendar className="w-4 h-4" />
+                {/* ── 1. Dialog Header (Pareto 2.0: bg-muted/20 border-b border-border) ── */}
+                <div className="px-6 py-4 bg-muted/20 border-b border-border">
+                    <DialogHeader>
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-lg bg-card border border-border flex items-center justify-center text-foreground shadow-2xs">
+                                    <Sliders className="w-4 h-4 text-foreground" />
+                                </div>
+                                <div>
+                                    <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display">
+                                        Cockpit Visual de Cronograma & Prazos
+                                    </DialogTitle>
+                                    <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                                        Ajuste as durações das etapas interativamente com cálculo dinâmico de ETD e ETA.
+                                    </DialogDescription>
+                                </div>
+                            </div>
                         </div>
-                        <div>
-                            <DialogTitle className="text-base font-bold tracking-tight text-foreground font-display">
-                                Ajustar Datas do Cronograma
-                            </DialogTitle>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                Gerencie os prazos do ciclo operacional e pagamentos da importação
-                            </p>
-                        </div>
-                    </div>
+                    </DialogHeader>
                 </div>
 
-                {/* Body Form */}
-                <div className="p-6 space-y-5 text-xs max-h-[70vh] overflow-y-auto">
+                {/* ── 2. Scrollable Body Content ── */}
+                <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto no-scrollbar">
                     
-                    {/* Automation Helper Banner */}
-                    <div className="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2 text-[11px] text-emerald-800 dark:text-emerald-300">
-                        <div className="flex items-center gap-1.5 font-medium">
-                            <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                            <span>Automação: Ao definir a data de Início, preenchemos 45d fabricação + 45d mar (todos os campos editáveis).</span>
+                    {/* ── Live Interactive Gantt Ribbon Preview ── */}
+                    <div className="bg-muted/30 border border-border rounded-xl p-4 space-y-3 shadow-2xs">
+                        
+                        <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
+                            <div className="flex items-center gap-2">
+                                <span className="font-semibold text-foreground">Timeline Projetada:</span>
+                                <span className="font-mono font-bold text-foreground bg-card px-2 py-0.5 rounded border border-border">
+                                    {totalDays} dias corridos
+                                </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
+                                <span>Início: <strong>{formatDisplayDate(parseDate(startDate))}</strong></span>
+                                <ArrowRight className="w-3 h-3 text-muted-foreground" />
+                                <span>ETA CD: <strong className="text-emerald-600 dark:text-emerald-400">{formatDisplayDate(finalEtaDate)}</strong></span>
+                            </div>
                         </div>
-                        {dateNegociacao && (
-                            <button
-                                type="button"
-                                onClick={() => { applyScheduleAutomation(dateNegociacao); toast.success('Datas recalculadas!'); }}
-                                className="text-[10px] font-bold underline hover:opacity-80 cursor-pointer shrink-0 ml-2"
-                            >
-                                Recalcular
-                            </button>
-                        )}
+
+                        {/* Visual Segmented Ribbon */}
+                        <div className="w-full h-8 rounded-lg border border-border overflow-hidden flex shadow-2xs">
+                            {phaseTimeline.map(seg => (
+                                <div
+                                    key={seg.config.id}
+                                    style={{ flex: `${seg.widthPercent} 0 0%` }}
+                                    className={cn(
+                                        "h-full border-r border-black/10 dark:border-white/10 transition-all flex items-center justify-center text-[10px] font-mono font-bold text-white relative group",
+                                        seg.config.bgClass
+                                    )}
+                                    title={`${seg.config.label}: ${seg.durationDays} dias (${formatDisplayDate(seg.startDate)} até ${formatDisplayDate(seg.endDate)})`}
+                                >
+                                    <span className="truncate px-1 drop-shadow-xs">
+                                        {seg.durationDays}d
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Quick Presets Bar */}
+                        <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
+                            <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+                                <Sparkles className="w-3 h-3 text-amber-500" />
+                                Presets rápidos:
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => applyPreset('standard')}
+                                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer shadow-2xs"
+                                >
+                                    🚢 Padrão China (45d + 45d)
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => applyPreset('fast')}
+                                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer shadow-2xs"
+                                >
+                                    ⚡ Fast-track (20d + 35d)
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => applyPreset('spot')}
+                                    className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:bg-muted text-foreground transition-all cursor-pointer shadow-2xs"
+                                >
+                                    📦 Carga Pronta Spot
+                                </button>
+                            </div>
+                        </div>
+
                     </div>
 
-                    {/* Section 1: Ciclo Operacional & Logístico */}
+                    {/* ── Start Date Selector ── */}
+                    <div className="bg-card border border-border p-3.5 rounded-lg flex items-center justify-between gap-4 shadow-2xs">
+                        <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                                <Calendar className="w-4 h-4" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold text-foreground font-display">Data de Partida / Kick-off</p>
+                                <p className="text-[11px] text-muted-foreground">Define o ponto zero do cronograma</p>
+                            </div>
+                        </div>
+                        <input
+                            type="date"
+                            value={startDate}
+                            onChange={(e) => setStartDate(e.target.value)}
+                            className="h-8 px-3 text-xs font-mono font-bold bg-background border border-border rounded-lg shadow-2xs focus:ring-1 focus:ring-primary outline-none"
+                        />
+                    </div>
+
+                    {/* ── Phase Duration Sliders & Range Controls ── */}
                     <div className="space-y-3">
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                            <Clock className="w-3.5 h-3.5" />
-                            <span>Ciclo Operacional & Logística</span>
+                        <div className="flex items-center justify-between text-xs font-semibold text-foreground px-1">
+                            <span className="flex items-center gap-1.5">
+                                <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                                Ajuste de Dias por Etapa
+                            </span>
+                            <span className="text-[11px] font-normal text-muted-foreground">
+                                Deslize ou use os botões [-] [+]
+                            </span>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border">
-                            <DateField
-                                label="Início / Kick-off"
-                                value={dateNegociacao}
-                                onChange={handleKickoffChange}
-                            />
+                        <div className="space-y-2.5">
+                            {phaseTimeline.map(seg => {
+                                const Icon = seg.config.icon;
+                                const dur = durations[seg.config.id] || seg.config.defaultDays;
 
-                            <DateField
-                                label="Prontidão / Fabricação"
-                                value={dateFabricacao}
-                                onChange={handleFabricacaoChange}
-                            />
+                                return (
+                                    <div 
+                                        key={seg.config.id}
+                                        className="bg-card border border-border hover:border-zinc-300 dark:hover:border-zinc-700 p-3 rounded-lg space-y-2 transition-all shadow-2xs"
+                                    >
+                                        <div className="flex items-center justify-between gap-3">
+                                            {/* Phase Header */}
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <div 
+                                                    className="w-6 h-6 rounded-md flex items-center justify-center text-white shrink-0 shadow-2xs"
+                                                    style={{ backgroundColor: seg.config.colorHex }}
+                                                >
+                                                    <Icon className="w-3.5 h-3.5" />
+                                                </div>
+                                                <span className="text-xs font-semibold text-foreground truncate">
+                                                    {seg.config.label}
+                                                </span>
+                                            </div>
 
-                            <DateField
-                                label="Estufagem"
-                                value={dateEstufagem}
-                                onChange={setDateEstufagem}
-                            />
+                                            {/* Calculated Date Range Badge */}
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                <span className="text-[11px] font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded border border-border/60">
+                                                    {formatDisplayDate(seg.startDate)} ➔ {formatDisplayDate(seg.endDate)}
+                                                </span>
 
-                            <DateField
-                                label="Embarque no Navio (ETD)"
-                                icon={Ship}
-                                value={dateEmbarcado}
-                                onChange={handleEmbarqueChange}
-                            />
+                                                {/* Steppers */}
+                                                <div className="flex items-center gap-1 bg-muted/30 p-0.5 rounded-lg border border-border">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDurationChange(seg.config.id, -1)}
+                                                        className="w-6 h-6 rounded bg-card hover:bg-muted border border-border flex items-center justify-center text-xs font-bold text-foreground cursor-pointer shadow-2xs"
+                                                    >
+                                                        <Minus className="w-3 h-3" />
+                                                    </button>
+                                                    <span className="w-12 text-center text-xs font-mono font-bold text-foreground">
+                                                        {dur}d
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDurationChange(seg.config.id, 1)}
+                                                        className="w-6 h-6 rounded bg-card hover:bg-muted border border-border flex items-center justify-center text-xs font-bold text-foreground cursor-pointer shadow-2xs"
+                                                    >
+                                                        <Plus className="w-3 h-3" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
 
-                            <DateField
-                                label="Chegada / Desembaraço (ETA)"
-                                value={dateAduana}
-                                onChange={handleChegadaChange}
-                            />
-
-                            <DateField
-                                label="Previsão de Entrega no CD"
-                                icon={CheckCircle2}
-                                value={dateEntregue}
-                                onChange={setDateEntregue}
-                            />
+                                        {/* Slider Range Track */}
+                                        <div className="flex items-center gap-3 pt-1">
+                                            <input
+                                                type="range"
+                                                min={seg.config.minDays}
+                                                max={seg.config.maxDays}
+                                                value={dur}
+                                                onChange={(e) => handleSliderChange(seg.config.id, parseInt(e.target.value, 10))}
+                                                className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-zinc-900 dark:accent-white"
+                                            />
+                                            <span className="text-[10px] font-mono text-muted-foreground shrink-0 w-8 text-right">
+                                                {dur} dias
+                                            </span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
 
-                    {/* Section 2: Prazos Financeiros & Câmbio */}
-                    <div className="space-y-3">
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                            <DollarSign className="w-3.5 h-3.5" />
-                            <span>Datas dos Pagamentos Financeiros</span>
+                    {/* ── Financial Milestones Synchronization ── */}
+                    <div className="space-y-3 bg-muted/20 border border-border p-4 rounded-xl shadow-2xs">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                <div>
+                                    <p className="text-xs font-semibold text-foreground">Prazos de Pagamentos Financeiros</p>
+                                    <p className="text-[11px] text-muted-foreground">Sincronização automática com marcos operacionais</p>
+                                </div>
+                            </div>
+                            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={syncFinancial}
+                                    onChange={(e) => setSyncFinancial(e.target.checked)}
+                                    className="rounded border-border"
+                                />
+                                <span>Auto-sincronizar</span>
+                            </label>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-muted/10 p-3.5 rounded-lg border border-border">
-                            <DateField
-                                label="1º Pagamento (Sinal PI)"
-                                value={dateP1}
-                                onChange={setDateP1}
-                            />
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                            <div className="space-y-1">
+                                <Label className="text-[11px] font-medium text-muted-foreground">1º Pagamento (Sinal PI)</Label>
+                                <input
+                                    type="date"
+                                    value={dateP1}
+                                    onChange={(e) => setDateP1(e.target.value)}
+                                    disabled={syncFinancial}
+                                    className="w-full h-8 text-xs bg-card border border-border rounded-lg px-2.5 font-mono shadow-2xs disabled:opacity-70"
+                                />
+                            </div>
 
-                            <DateField
-                                label="2º Pagamento (Saldo)"
-                                value={dateP2}
-                                onChange={setDateP2}
-                            />
+                            <div className="space-y-1">
+                                <Label className="text-[11px] font-medium text-muted-foreground">2º Pagamento (Saldo FOB)</Label>
+                                <input
+                                    type="date"
+                                    value={dateP2}
+                                    onChange={(e) => setDateP2(e.target.value)}
+                                    disabled={syncFinancial}
+                                    className="w-full h-8 text-xs bg-card border border-border rounded-lg px-2.5 font-mono shadow-2xs disabled:opacity-70"
+                                />
+                            </div>
 
-                            <DateField
-                                label="Nacionalização / DI"
-                                value={dateNac}
-                                onChange={setDateNac}
-                            />
+                            <div className="space-y-1">
+                                <Label className="text-[11px] font-medium text-muted-foreground">Nacionalização / Impostos</Label>
+                                <input
+                                    type="date"
+                                    value={dateNac}
+                                    onChange={(e) => setDateNac(e.target.value)}
+                                    disabled={syncFinancial}
+                                    className="w-full h-8 text-xs bg-card border border-border rounded-lg px-2.5 font-mono shadow-2xs disabled:opacity-70"
+                                />
+                            </div>
                         </div>
                     </div>
 
                 </div>
 
-                {/* Footer */}
-                <div className="px-6 py-3 bg-muted/20 border-t border-border flex items-center justify-end gap-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onOpenChange(false)}
-                        disabled={isSaving}
-                        className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer"
-                    >
-                        Cancelar
-                    </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        onClick={handleSave}
-                        disabled={isSaving}
-                        className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
-                    >
-                        {isSaving ? (
-                            <>
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                <span>Salvando...</span>
-                            </>
-                        ) : (
-                            <>
-                                <Check className="w-3.5 h-3.5" />
-                                <span>Salvar Datas</span>
-                            </>
-                        )}
-                    </Button>
+                {/* ── 3. Footer ── */}
+                <div className="px-6 py-3.5 bg-muted/20 border-t border-border flex items-center justify-between">
+                    <div className="text-xs text-muted-foreground font-mono">
+                        Duração total: <strong className="text-foreground">{totalDays} dias</strong>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onOpenChange(false)}
+                            disabled={isSaving}
+                            className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer rounded-lg shadow-2xs"
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={handleSave}
+                            disabled={isSaving}
+                            className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer transition-colors"
+                        >
+                            {isSaving ? (
+                                <>
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    <span>Salvando...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Salvar Cronograma</span>
+                                </>
+                            )}
+                        </Button>
+                    </div>
                 </div>
 
             </DialogContent>

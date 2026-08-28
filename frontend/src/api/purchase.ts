@@ -96,6 +96,8 @@ export interface ImportOperation {
     date_transporte?: string | null;
     date_aduana?: string | null;
     date_entregue?: string | null;
+    // Dynamic Costs & Layout
+    custom_costs?: any[];
 
     containers?: PurchaseOrder[]; // Relations
     items?: PurchaseItem[];

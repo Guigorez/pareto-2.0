@@ -440,6 +440,9 @@ class ImportOperationBase(BaseModel):
     inspection_fee: float = 0.0
     advisory_fee: float = 0.0
 
+    # Dynamic Costs & Layout
+    custom_costs: Optional[List[dict]] = None
+
 class ImportOperationCreate(ImportOperationBase):
     pass
 
@@ -447,6 +450,7 @@ class ImportOperationUpdate(ImportOperationBase):
     # Allow all optional
     name: Optional[str] = None
     calculation_mode: Optional[str] = None
+    custom_costs: Optional[List[dict]] = None
     exchange_rate: Optional[float] = None
     freight_value: Optional[float] = None
     insurance_value: Optional[float] = None

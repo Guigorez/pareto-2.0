@@ -17,6 +17,7 @@ import { OperationFinanceiro } from './OperationFinanceiro';
 import { OperationPrecoDefinitivo } from './OperationPrecoDefinitivo';
 import { OperationArquivos } from './OperationArquivos';
 import { OperationNotas } from './OperationNotas';
+import { OperationDynamicPremissas } from './OperationDynamicPremissas';
 import { updateOrder, deleteOrder } from '@/api/purchase';
 import {
     AlertDialog,
@@ -142,121 +143,11 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
         <div className="space-y-6">
             <div className="w-full">
                 {initialTab === 'premissas' && (
-                    <div className="space-y-4 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                            <Card className="border-border bg-card shadow-2xs rounded-lg overflow-hidden">
-                                <CardHeader className="px-4 py-2.5 bg-muted/20 border-b border-border">
-                                    <CardTitle className="text-xs font-semibold text-foreground font-display">1. Câmbio e Frete Global</CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-4 space-y-4">
-                                    <OperationInput
-                                        label="Dólar Compras (R$)"
-                                        value={operation.exchange_rate}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, exchange_rate: Number(v) } : prev)}
-                                    />
-                                    <OperationInput
-                                        label="Frete Marítimo Global (US$)"
-                                        value={operation.freight_value}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, freight_value: Number(v) } : prev)}
-                                    />
-                                    <OperationInput
-                                        label="Seguro Internacional Global (US$)"
-                                        value={operation.insurance_value}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, insurance_value: Number(v) } : prev)}
-                                    />
-                                    <OperationInput
-                                        label="Acréscimo (R$)"
-                                        value={operation.thc_value}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, thc_value: Number(v) } : prev)}
-                                    />
-                                </CardContent>
-                            </Card>
-
-                            <Card className="border-border bg-card shadow-2xs rounded-lg overflow-hidden">
-                                <CardHeader className="px-4 py-2.5 bg-muted/20 border-b border-border">
-                                    <CardTitle className="text-xs font-semibold text-foreground font-display">2. Nacionalização</CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-4 space-y-4">
-                                    <OperationInput
-                                        label="Agente de Carga (R$)"
-                                        value={operation.freight_agent_fee}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, freight_agent_fee: Number(v) } : prev)}
-                                    />
-                                    <OperationInput
-                                        label="Marinha Mercante (R$)"
-                                        value={operation.merchant_marine_tax}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, merchant_marine_tax: Number(v) } : prev)}
-                                    />
-                                    <OperationInput
-                                        label="Armazenagem (R$)"
-                                        value={operation.storage_fee}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, storage_fee: Number(v) } : prev)}
-                                    />
-                                    <div className="space-y-1.5">
-                                        <div className="flex items-center gap-2">
-                                            <Label className="text-xs font-medium text-muted-foreground">Taxa Siscomex (BRL)</Label>
-                                            <span className="text-[9px] border border-border bg-muted/50 text-muted-foreground px-1.5 py-0.2 rounded font-mono uppercase tracking-wider">
-                                                AUTOMÁTICO
-                                            </span>
-                                        </div>
-                                        <Input
-                                            type="number"
-                                            value={operation.siscomex_value || 0}
-                                            readOnly
-                                            className="font-mono tabular-nums text-xs bg-muted/30 border-border h-8"
-                                        />
-                                    </div>
-                                     <OperationInput
-                                         label="Desembaraço (R$)"
-                                         value={operation.customs_broker_fee}
-                                         onChange={(v) => setOperation(prev => prev ? { ...prev, customs_broker_fee: Number(v) } : prev)}
-                                     />
-                                     <OperationInput
-                                         label="Anuência L.I. (R$)"
-                                         value={operation.li_licensing_fee}
-                                         onChange={(v) => setOperation(prev => prev ? { ...prev, li_licensing_fee: Number(v) } : prev)}
-                                     />
-                                     <OperationInput
-                                         label="Outras Despesas Aduaneiras (R$)"
-                                         value={operation.other_customs_expenses}
-                                         onChange={(v) => setOperation(prev => prev ? { ...prev, other_customs_expenses: Number(v) } : prev)}
-                                     />
-                                </CardContent>
-                            </Card>
-
-                            <Card className="border-border bg-card shadow-2xs rounded-lg overflow-hidden">
-                                <CardHeader className="px-4 py-2.5 bg-muted/20 border-b border-border">
-                                    <CardTitle className="text-xs font-semibold text-foreground font-display">3. Outros Custos</CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-4 space-y-4">
-                                    <OperationInput
-                                        label="Recebimento Lisa (R$)"
-                                        value={operation.lisa_reception_fee}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, lisa_reception_fee: Number(v) } : prev)}
-                                    />
-                                    <OperationInput
-                                        label="ICMS (%)"
-                                        value={operation.icms_fixed_cost}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, icms_fixed_cost: Number(v) } : prev)}
-                                    />
-                                    <OperationInput
-                                        label="Inspeção (US$)"
-                                        value={operation.inspection_fee}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, inspection_fee: Number(v) } : prev)}
-                                    />
-                                    <OperationInput
-                                        label="Assessoria (R$)"
-                                        value={operation.advisory_fee}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, advisory_fee: Number(v) } : prev)}
-                                    />
-                                    <OperationInput
-                                        label="Transporte Nacional (R$)"
-                                        value={operation.national_transport_cost}
-                                        onChange={(v) => setOperation(prev => prev ? { ...prev, national_transport_cost: Number(v) } : prev)}
-                                    />
-                                </CardContent>
-                            </Card>
-                        </div>
+                    <div className="pt-2 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <OperationDynamicPremissas
+                            operation={operation}
+                            onChange={(updated) => setOperation(updated)}
+                        />
                     </div>
                 )}
 

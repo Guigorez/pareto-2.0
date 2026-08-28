@@ -13,7 +13,7 @@ export default function PurchasesPage() {
     return (
         <div className="bg-white w-full">
             <PurchasesExplorer 
-                operations={operations} 
+                operations={operations || []} 
                 isLoading={isLoading} 
                 onRefresh={refetch}
             />

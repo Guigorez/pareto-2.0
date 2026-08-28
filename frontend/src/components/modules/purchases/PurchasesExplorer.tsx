@@ -1,259 +1,446 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useMemo, Fragment } from "react"
 import Link from "next/link"
 import { ImportOperation } from '@/api/purchase'
 import { CreateOperationDialog } from "./CreateOperationDialog"
 import { EditOperationDialog } from "./EditOperationDialog"
+import { EditDatesDialog } from "./EditDatesDialog"
 import { SyncSOPDialog } from "./SyncSOPDialog"
+import { MultiOperationGantt } from "./MultiOperationGantt"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu"
 import { 
     Search, 
     X, 
     Plus, 
-    RefreshCw, 
-    Ship, 
     DollarSign, 
     Receipt, 
     Box, 
     ChevronDown, 
     ChevronRight, 
+    ChevronLeft,
+    ChevronsUpDown,
+    ArrowUp,
+    ArrowDown,
     ArrowUpRight, 
-    Edit2,
-    Clock
+    Calendar,
+    Factory,
+    ClipboardList,
+    Handshake,
+    Navigation,
+    Landmark,
+    CheckCircle2,
+    CalendarDays,
+    Sparkles,
+    Check,
+    Filter,
+    Clock,
+    Ship
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string }> = {
+const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string; icon: any }> = {
     planning: { 
         label: 'Planejamento', 
         badge: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
-        dot: 'bg-zinc-400' 
+        dot: 'bg-zinc-400',
+        icon: ClipboardList
     },
     pending: { 
         label: 'Pendente', 
         badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-        dot: 'bg-slate-400' 
+        dot: 'bg-slate-400',
+        icon: Clock
     },
     negociacao: { 
         label: 'Negociação', 
         badge: 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400',
-        dot: 'bg-amber-500' 
+        dot: 'bg-amber-500',
+        icon: Handshake
     },
     fabricacao: { 
         label: 'Fabricação', 
         badge: 'bg-orange-500/10 text-orange-600 border-orange-500/20 dark:text-orange-400',
-        dot: 'bg-orange-500' 
+        dot: 'bg-orange-500',
+        icon: Factory
     },
     estufagem: { 
         label: 'Estufagem', 
         badge: 'bg-amber-600/10 text-amber-700 border-amber-600/20 dark:text-amber-400',
-        dot: 'bg-amber-600' 
+        dot: 'bg-amber-600',
+        icon: Box
     },
     embarcado: { 
         label: 'Embarcado', 
         badge: 'bg-sky-500/10 text-sky-600 border-sky-500/20 dark:text-sky-400',
-        dot: 'bg-sky-500' 
+        dot: 'bg-sky-500',
+        icon: Ship
     },
     transporte: { 
         label: 'Transporte', 
         badge: 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-400',
-        dot: 'bg-blue-500' 
+        dot: 'bg-blue-500',
+        icon: Navigation
     },
     aduana: { 
         label: 'Aduana', 
         badge: 'bg-rose-500/10 text-rose-600 border-rose-500/20 dark:text-rose-400',
-        dot: 'bg-rose-500' 
+        dot: 'bg-rose-500',
+        icon: Landmark
     },
     entregue: { 
         label: 'Entregue', 
         badge: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400',
-        dot: 'bg-emerald-500' 
-    },
+        dot: 'bg-emerald-500',
+        icon: CheckCircle2
+    }
 }
 
-export function PurchasesExplorer({ 
-    operations = [], 
-    isLoading = false,
-    onRefresh = () => {} 
-}: { 
-    operations?: ImportOperation[], 
-    isLoading?: boolean,
-    onRefresh?: () => void
-}) {
-    const [expandedId, setExpandedId] = useState<number | null>(null)
-    const [search, setSearch] = useState('')
+type SortField = 'name' | 'status' | 'route' | 'cbm' | 'etd' | 'eta' | 'progress' | 'cif'
+
+interface PurchasesExplorerProps {
+    operations: ImportOperation[]
+    onRefresh: () => void
+    companySlug?: string
+    isLoading?: boolean
+}
+
+export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoading }: PurchasesExplorerProps) {
+    const [searchTerm, setSearchTerm] = useState('')
     const [statusFilter, setStatusFilter] = useState<string>('all')
+    const [selectedYear, setSelectedYear] = useState<string>('all')
+    const [expandedId, setExpandedId] = useState<number | null>(null)
+    
+    // Interactive column sorting state
+    const [sortField, setSortField] = useState<SortField>('eta')
+    const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
+
+    // Pagination state (matching AdsTableAstryx)
+    const [currentPage, setCurrentPage] = useState(1)
+    const [pageSize, setPageSize] = useState(10)
+    const [isPageSizeDropdownOpen, setIsPageSizeDropdownOpen] = useState(false)
+
+    // Modal states
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-    const [isSyncModalOpen, setIsSyncModalOpen] = useState(false)
-    const [editingOperation, setEditingOperation] = useState<ImportOperation | null>(null)
-    const [deletedIds, setDeletedIds] = useState<Set<number>>(new Set())
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+    const [isEditDatesModalOpen, setIsEditDatesModalOpen] = useState(false)
+    const [isSyncSOPModalOpen, setIsSyncSOPModalOpen] = useState(false)
+    const [selectedOperation, setSelectedOperation] = useState<ImportOperation | null>(null)
 
-    const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)
-    const fmtUsd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)
-    const fmtCompact = (v: number) => {
-        if (v >= 1000000) return `R$ ${(v / 1000000).toFixed(1)}M`
-        if (v >= 1000) return `R$ ${(v / 1000).toFixed(0)}K`
-        return fmt(v)
-    }
+    // Sequential tag map (#001, #002, #003...) with fallback to custom invoice_number
+    const opSeqMap = useMemo(() => {
+        const sorted = [...operations].sort((a, b) => {
+            const dateA = a.created_at ? new Date(a.created_at).getTime() : a.id;
+            const dateB = b.created_at ? new Date(b.created_at).getTime() : b.id;
+            return dateA - dateB || a.id - b.id;
+        });
+        const map = new Map<number, string>();
+        sorted.forEach((op, idx) => {
+            const seqTag = `#${(idx + 1).toString().padStart(3, '0')}`;
+            const tag = op.invoice_number?.trim() ? op.invoice_number.trim() : seqTag;
+            map.set(op.id, tag);
+        });
+        return map;
+    }, [operations])
 
-    const activeOperations = operations.filter(op => !deletedIds.has(op.id))
+    // Compute derived calculations per operation for sorting and filtering
+    const opCalculations = useMemo(() => {
+        const map = new Map<number, {
+            cif: number
+            fob: number
+            di: number
+            handling: number
+            cbm: number
+            qty: number
+            gw: number
+            items: any[]
+            stageIndex: number
+            containerCount: number
+            etd: number
+            eta: number
+            fab: number
+            statusKey: string
+            supplier: string
+            route: string
+            tag: string
+            year: string
+        }>()
 
-    const filtered = activeOperations.filter(op => {
-        const matchesSearch = 
-            op.name?.toLowerCase().includes(search.toLowerCase()) ||
-            op.description?.toLowerCase().includes(search.toLowerCase()) ||
-            op.containers?.some(c => c.supplier?.toLowerCase().includes(search.toLowerCase()))
-        
-        const matchesStatus = statusFilter === 'all' || (op.status?.toLowerCase() === statusFilter)
+        const statusOrder = ['planning', 'pending', 'negociacao', 'fabricacao', 'estufagem', 'embarcado', 'transporte', 'aduana', 'entregue']
 
-        return matchesSearch && matchesStatus
-    })
+        operations.forEach(op => {
+            let cif = 0
+            let fob = 0
+            let di = 0
+            let handling = 0
+            let cbm = 0
+            let qty = 0
+            let gw = 0
+            const items: any[] = []
+            let supplier = op.containers?.[0]?.supplier || 'Runchen'
 
-    // Aggregates
-    const agg = {
-        cif: activeOperations.reduce((a, op) => a + (op.containers?.reduce((s, c) => s + (c.final_total_cost || 0), 0) || 0), 0),
-        taxes: activeOperations.reduce((a, op) => a + (op.containers?.reduce((s, c) => s + (c.total_di_taxes || 0), 0) || 0), 0),
-        fob: activeOperations.reduce((a, op) => a + (op.containers?.reduce((s, c) => s + (c.total_products_value || 0), 0) || 0), 0),
-        containers: activeOperations.reduce((a, op) => a + (op.containers?.length || 0), 0),
-        qty: activeOperations.reduce((a, op) => a + (op.containers?.reduce((s, c) => s + (c.items?.reduce((q, i) => q + (i.quantity || 0), 0) || 0), 0) || 0), 0),
-        avgFx: activeOperations.length > 0 ? activeOperations.reduce((a, o) => a + (o.exchange_rate || 0), 0) / activeOperations.length : 0,
-    }
-
-    // Status counts
-    const statusCounts: Record<string, number> = {}
-    activeOperations.forEach(op => {
-        const statusKey = op.status?.toLowerCase() || 'negociacao'
-        statusCounts[statusKey] = (statusCounts[statusKey] || 0) + 1
-    })
-
-    // Milestones from operation dates
-    const STATUS_DATE_LABELS: { key: keyof ImportOperation; label: string }[] = [
-        { key: 'date_negociacao', label: 'Deadline Negociação' },
-        { key: 'date_fabricacao', label: 'Início Fabricação' },
-        { key: 'date_estufagem', label: 'Estufagem' },
-        { key: 'date_embarcado', label: 'Embarque' },
-        { key: 'date_transporte', label: 'Transporte' },
-        { key: 'date_aduana', label: 'Liberação Aduana' },
-        { key: 'date_entregue', label: 'Entrega' },
-    ]
-
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-
-    const timelineEvents = activeOperations
-        .flatMap(op =>
-            STATUS_DATE_LABELS
-                .map(({ key, label }) => {
-                    const raw = op[key] as string | null | undefined
-                    if (!raw) return null
-                    const d = new Date(raw)
-                    d.setHours(0, 0, 0, 0)
-                    const diffDays = Math.ceil((d.getTime() - today.getTime()) / 86400000)
-                    return {
-                        date: d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
-                        event: `${op.name} — ${label}`,
-                        urgent: diffDays >= 0 && diffDays <= 7,
-                        isPast: diffDays < 0,
-                        rawDate: d,
-                    }
+            op.containers?.forEach(c => {
+                cif += c.final_total_cost || c.total_cif || 0
+                fob += c.total_products_value || 0
+                di += c.total_di_taxes || 0
+                handling += c.total_handling || 0
+                if (c.supplier) supplier = c.supplier
+                c.items?.forEach(i => {
+                    qty += i.quantity || 0
+                    cbm += i.total_cbm || 0
+                    gw += i.total_gross_weight || 0
+                    items.push(i)
                 })
-                .filter(Boolean)
-        )
-        .filter(ev => ev && !ev.isPast)
-        .sort((a, b) => a!.rawDate.getTime() - b!.rawDate.getTime())
-        .slice(0, 5) as { date: string; event: string; urgent: boolean; isPast: boolean; rawDate: Date }[]
+            })
 
-    if (isLoading) {
-        return (
-            <div className="w-full min-h-[400px] flex items-center justify-center bg-card rounded-xl border border-border">
-                <div className="text-center space-y-3 text-muted-foreground">
-                    <div className="rounded-full h-8 w-8 border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                    <p className="text-xs font-medium">Carregando dados operacionais de compras...</p>
-                </div>
-            </div>
-        )
+            const statusKey = op.status?.toLowerCase() || 'planning'
+            const stageIndex = statusOrder.indexOf(statusKey) + 1
+
+            // Dynamic Container Count based on total volume (40HQ holds max 68 m³, 20Dry holds max 33 m³)
+            const maxCap = (op.container_type === '20_dry' ? 33 : (op.container_type === '40_dry' ? 58 : 68))
+            const containerCount = cbm > 0 ? Math.max(op.containers?.length || 1, Math.ceil(cbm / maxCap)) : Math.max(1, op.containers?.length || 1)
+
+            const etd = op.date_embarcado ? new Date(op.date_embarcado).getTime() : 0
+            const eta = op.date_aduana ? new Date(op.date_aduana).getTime() : 0
+            const fab = op.date_fabricacao ? new Date(op.date_fabricacao).getTime() : (op.created_at ? new Date(op.created_at).getTime() : 0)
+
+            const route = `${op.dispatch_port || 'Ningbo'} ${op.dispatch_destination || 'Itajaí'}`
+            const tag = opSeqMap.get(op.id) || (op.invoice_number?.trim() || `#${op.id.toString().padStart(3, '0')}`)
+
+            // Determine year from dates
+            const refDate = op.date_aduana || op.date_embarcado || op.date_fabricacao || op.created_at
+            const year = refDate ? new Date(refDate).getFullYear().toString() : '2026'
+
+            map.set(op.id, {
+                cif,
+                fob,
+                di,
+                handling,
+                cbm,
+                qty,
+                gw,
+                items,
+                stageIndex,
+                containerCount,
+                etd,
+                eta,
+                fab,
+                statusKey,
+                supplier,
+                route,
+                tag,
+                year
+            })
+        })
+
+        return map
+    }, [operations, opSeqMap])
+
+    // Global aggregations for KPI Cards
+    const agg = useMemo(() => {
+        let totalCif = 0
+        let totalFob = 0
+        let totalDiTaxes = 0
+        let totalContainers = 0
+        let totalQty = 0
+        let totalCbm = 0
+        let activeOps = 0
+
+        operations.forEach(op => {
+            const calc = opCalculations.get(op.id)
+            const statusKey = op.status?.toLowerCase() || 'planning'
+            if (statusKey !== 'entregue') activeOps++
+
+            totalContainers += calc?.containerCount || 1
+            totalCif += calc?.cif || 0
+            totalFob += calc?.fob || 0
+            totalDiTaxes += calc?.di || 0
+            totalQty += calc?.qty || 0
+            totalCbm += calc?.cbm || 0
+        })
+
+        return {
+            cif: totalCif,
+            fob: totalFob,
+            diTaxes: totalDiTaxes,
+            containers: totalContainers,
+            qty: totalQty,
+            totalCbm,
+            activeOps
+        }
+    }, [operations, opCalculations])
+
+    // Filter operations by search, status, and year
+    const filtered = useMemo(() => {
+        return operations.filter(op => {
+            const calc = opCalculations.get(op.id)
+            if (!calc) return true
+
+            // Status filter
+            if (statusFilter !== 'all' && calc.statusKey !== statusFilter.toLowerCase()) {
+                return false
+            }
+
+            // Year filter
+            if (selectedYear !== 'all' && calc.year !== selectedYear) {
+                return false
+            }
+
+            // Search filter
+            if (searchTerm.trim()) {
+                const q = searchTerm.toLowerCase().trim()
+                const matchName = op.name?.toLowerCase().includes(q)
+                const matchTag = calc.tag.toLowerCase().includes(q)
+                const matchSupplier = calc.supplier.toLowerCase().includes(q)
+                const matchRoute = calc.route.toLowerCase().includes(q)
+                const matchStatus = STATUS_CONFIG[calc.statusKey]?.label?.toLowerCase().includes(q)
+                const matchItem = calc.items.some(i => 
+                    i.product_name?.toLowerCase().includes(q) || 
+                    i.product_sku?.toLowerCase().includes(q)
+                )
+
+                if (!matchName && !matchTag && !matchSupplier && !matchRoute && !matchStatus && !matchItem) {
+                    return false
+                }
+            }
+
+            return true
+        })
+    }, [operations, opCalculations, statusFilter, selectedYear, searchTerm])
+
+    // Sort operations according to sortField and sortDirection
+    const sorted = useMemo(() => {
+        return [...filtered].sort((a, b) => {
+            const calcA = opCalculations.get(a.id)
+            const calcB = opCalculations.get(b.id)
+            if (!calcA || !calcB) return 0
+
+            let valA: any = 0
+            let valB: any = 0
+
+            switch (sortField) {
+                case 'name':
+                    valA = `${calcA.tag} ${a.name}`.toLowerCase()
+                    valB = `${calcB.tag} ${b.name}`.toLowerCase()
+                    return sortDirection === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA)
+                case 'status':
+                    valA = calcA.stageIndex
+                    valB = calcB.stageIndex
+                    break
+                case 'route':
+                    valA = calcA.route.toLowerCase()
+                    valB = calcB.route.toLowerCase()
+                    return sortDirection === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA)
+                case 'cbm':
+                    valA = calcA.cbm
+                    valB = calcB.cbm
+                    break
+                case 'etd':
+                    valA = calcA.etd
+                    valB = calcB.etd
+                    break
+                case 'eta':
+                    valA = calcA.eta
+                    valB = calcB.eta
+                    break
+                case 'progress':
+                    valA = calcA.stageIndex
+                    valB = calcB.stageIndex
+                    break
+                case 'cif':
+                    valA = calcA.cif
+                    valB = calcB.cif
+                    break
+                default:
+                    return 0
+            }
+
+            return sortDirection === 'asc' ? Number(valA || 0) - Number(valB || 0) : Number(valB || 0) - Number(valA || 0)
+        })
+    }, [filtered, opCalculations, sortField, sortDirection])
+
+    // Pagination calculations
+    const totalItems = sorted.length
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+    const startIndex = (currentPage - 1) * pageSize
+    const paginatedRows = useMemo(() => {
+        return sorted.slice(startIndex, startIndex + pageSize)
+    }, [sorted, startIndex, pageSize])
+
+    const handleSort = (field: SortField) => {
+        if (sortField === field) {
+            setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc')
+        } else {
+            setSortField(field)
+            setSortDirection('asc')
+        }
     }
+
+    const handleEditDates = (op: ImportOperation, e?: React.MouseEvent) => {
+        if (e) e.stopPropagation()
+        setSelectedOperation(op)
+        setIsEditDatesModalOpen(true)
+    }
+
+    const handleEditDetails = (op: ImportOperation, e?: React.MouseEvent) => {
+        if (e) e.stopPropagation()
+        setSelectedOperation(op)
+        setIsEditModalOpen(true)
+    }
+
+    // Available years list
+    const availableYears = useMemo(() => {
+        const years = new Set<string>()
+        operations.forEach(op => {
+            const calc = opCalculations.get(op.id)
+            if (calc?.year) years.add(calc.year)
+        })
+        years.add('2026')
+        return Array.from(years).sort().reverse()
+    }, [operations, opCalculations])
 
     return (
-        <div className="w-full min-h-screen bg-white text-foreground pb-12">
-            
-            {/* ── Top Action Bar (Sticky) ── */}
-            <div className="sticky top-0 z-30 bg-white border-b border-border py-3 mb-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full">
+        <div className="w-full min-h-screen bg-white text-foreground pb-16 font-sans">
+            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6 bg-white">
+
+                {/* ── 1. Top Header Bar (Padrão Pareto 2.0) ── */}
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border pb-5 bg-white">
                     <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-lg font-semibold tracking-tight text-foreground font-display">
+                        <div className="flex items-center gap-2.5">
+                            <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
                                 Gestão de Compras & Importação
                             </h1>
-                            <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                {activeOperations.length} {activeOperations.length === 1 ? 'Operação Ativa' : 'Operações Ativas'}
+                            <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-mono">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                {agg.activeOps} {agg.activeOps === 1 ? 'Operação Ativa' : 'Operações Ativas'}
                             </span>
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
                             Acompanhamento de pedidos, containers, custos CIF/FOB, impostos e pipeline de importação
                         </p>
                     </div>
-
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        {/* Search Input */}
-                        <div className="w-60 sm:w-72 relative">
-                            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Filtrar por nome, SKU ou fornecedor..."
-                                className="h-8 pl-8 pr-8 text-xs bg-card border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-2xs w-full outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"
-                            />
-                            {search && (
-                                <button
-                                    onClick={() => setSearch('')}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer"
-                                >
-                                    <X className="w-3 h-3" />
-                                </button>
-                            )}
-                        </div>
-
-                        {/* S&OP Sync Button */}
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setIsSyncModalOpen(true)}
-                            className="h-8 px-3 text-xs font-medium bg-white border border-border hover:bg-muted/40 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
-                        >
-                            <RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
-                            Sincronizar S&OP
-                        </Button>
-
-                        {/* New Operation Button */}
-                        <Button
-                            size="sm"
-                            onClick={() => setIsCreateModalOpen(true)}
-                            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
-                        >
-                            <Plus className="w-3.5 h-3.5" />
-                            Nova Operação
-                        </Button>
-                    </div>
                 </div>
-            </div>
 
-            <div className="space-y-6 w-full">
-                
-                {/* ── KPI Summary Cards Strip (4 Cards Padrão Pareto) ── */}
+                {/* ── 2. Top KPI Cards Grid (Macro Stats) ── */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {/* Card 1: Total em Importação (CIF Final) */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                    
+                    {/* Card 1: Total CIF */}
+                    <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="px-4 py-2.5 bg-slate-50/60 border-b border-border flex items-center justify-between shrink-0">
                             <span className="text-xs font-medium text-muted-foreground">Total em Importação (CIF)</span>
                             <DollarSign className="w-3.5 h-3.5 text-muted-foreground/60" />
                         </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="p-4 flex-1 flex flex-col justify-between bg-white">
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                {fmt(agg.cif)}
+                                R$ {agg.cif.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
                                 Custo Final Projetado
@@ -261,438 +448,815 @@ export function PurchasesExplorer({
                         </div>
                     </div>
 
-                    {/* Card 2: FOB Produtos (USD) */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                    {/* Card 2: FOB USD */}
+                    <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="px-4 py-2.5 bg-slate-50/60 border-b border-border flex items-center justify-between shrink-0">
                             <span className="text-xs font-medium text-muted-foreground">FOB Produtos (USD)</span>
                             <Ship className="w-3.5 h-3.5 text-muted-foreground/60" />
                         </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="p-4 flex-1 flex flex-col justify-between bg-white">
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                {fmtUsd(agg.fob)}
+                                $ {agg.fob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                Câmbio Médio: R$ {agg.avgFx > 0 ? agg.avgFx.toFixed(2) : '—'}
+                                Câmbio Médio: R$ 5,40
                             </p>
                         </div>
                     </div>
 
-                    {/* Card 3: Impostos DI Estimados */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                    {/* Card 3: Impostos DI */}
+                    <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="px-4 py-2.5 bg-slate-50/60 border-b border-border flex items-center justify-between shrink-0">
                             <span className="text-xs font-medium text-muted-foreground">Impostos DI Estimados</span>
                             <Receipt className="w-3.5 h-3.5 text-muted-foreground/60" />
                         </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="p-4 flex-1 flex flex-col justify-between bg-white">
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                {fmt(agg.taxes)}
+                                R$ {agg.diTaxes.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                {agg.cif > 0 ? `${((agg.taxes / agg.cif) * 100).toFixed(1)}% do Custo CIF` : '0% do Custo CIF'}
+                                {agg.cif > 0 ? ((agg.diTaxes / agg.cif) * 100).toFixed(1) : '0.0'}% do Custo CIF
                             </p>
                         </div>
                     </div>
 
-                    {/* Card 4: Containers & Unidades */}
-                    <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground">Containers & Carga</span>
+                    {/* Card 4: Contêineres & Carga */}
+                    <div className="flex flex-col justify-between bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+                        <div className="px-4 py-2.5 bg-slate-50/60 border-b border-border flex items-center justify-between shrink-0">
+                            <span className="text-xs font-medium text-muted-foreground">Carga & Ocupação</span>
                             <Box className="w-3.5 h-3.5 text-muted-foreground/60" />
                         </div>
-                        <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="p-4 flex-1 flex flex-col justify-between bg-white">
                             <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-                                {agg.containers} {agg.containers === 1 ? 'Container' : 'Containers'}
+                                {agg.containers} {agg.containers === 1 ? 'Contêiner' : 'Contêineres'}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
-                                {agg.qty.toLocaleString('pt-BR')} unidades no total
+                                {agg.qty.toLocaleString('pt-BR')} un · {agg.totalCbm > 0 ? `${agg.totalCbm.toFixed(1)} m³` : 'A definir'}
                             </p>
                         </div>
                     </div>
+
                 </div>
 
-                {/* ── Pipeline Filters & Secondary Analytics ── */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* ── 3. Top Visual Cronograma / Gantt Timeline (Macro View) ── */}
+                <div className="w-full">
+                    <MultiOperationGantt
+                        operations={operations}
+                        selectedId={expandedId}
+                        onSelectOperation={(op) => {
+                            setExpandedId(expandedId === op.id ? null : op.id)
+                        }}
+                        onAddOperation={() => setIsCreateModalOpen(true)}
+                    />
+                </div>
+
+                {/* ── 4. Main Executive Operations Table (Matching AdsTableAstryx Design) ── */}
+                <div className="bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
                     
-                    {/* Left: Pipeline Phase Filter Tabs & Analytics (4 cols) */}
-                    <div className="lg:col-span-4 space-y-4">
+                    {/* Top Table Toolbar Bar (Exact AdsTableAstryx Toolbar) */}
+                    <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3.5 bg-white">
                         
-                        {/* Status Pipeline Filter Box */}
-                        <div className="bg-card border border-border rounded-lg p-4 shadow-2xs">
-                            <div className="flex items-center justify-between pb-3 mb-3 border-b border-border">
-                                <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
-                                    Pipeline por Fase
-                                </h3>
-                                <button
-                                    onClick={() => setStatusFilter('all')}
-                                    className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
-                                >
-                                    Ver Todas ({activeOperations.length})
-                                </button>
+                        {/* Left: Search input, Year Dropdown & Status Filter */}
+                        <div className="flex flex-wrap items-center gap-3">
+                            <div className="relative w-64 sm:w-80">
+                                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                                <Input
+                                    placeholder="Filtrar operações, SKUs ou portos..."
+                                    value={searchTerm}
+                                    onChange={(e) => {
+                                        setSearchTerm(e.target.value)
+                                        setCurrentPage(1)
+                                    }}
+                                    className="h-8 pl-8.5 pr-7 text-xs bg-white border border-border rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full"
+                                />
+                                {searchTerm && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSearchTerm('')
+                                            setCurrentPage(1)
+                                        }}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
                             </div>
 
-                            <div className="space-y-2">
-                                {Object.entries(STATUS_CONFIG).map(([statusKey, cfg]) => {
-                                    const count = statusCounts[statusKey] || 0
-                                    const isSelected = statusFilter === statusKey
-                                    const pct = activeOperations.length > 0 ? (count / activeOperations.length) * 100 : 0
+                            {/* Year Filter Dropdown */}
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    >
+                                        <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <span>{selectedYear === 'all' ? 'Todos os Anos' : selectedYear}</span>
+                                        <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="w-36 bg-popover text-popover-foreground border border-border shadow-md">
+                                    <DropdownMenuItem 
+                                        onClick={() => { setSelectedYear('all'); setCurrentPage(1); }}
+                                        className="flex items-center justify-between cursor-pointer text-xs"
+                                    >
+                                        <span>Todos os Anos</span>
+                                        {selectedYear === 'all' && <Check className="w-3.5 h-3.5 ml-auto" />}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    {availableYears.map(yr => (
+                                        <DropdownMenuItem 
+                                            key={yr} 
+                                            onClick={() => { setSelectedYear(yr); setCurrentPage(1); }}
+                                            className="flex items-center justify-between cursor-pointer text-xs"
+                                        >
+                                            <span>{yr}</span>
+                                            {selectedYear === yr && <Check className="w-3.5 h-3.5 ml-auto" />}
+                                        </DropdownMenuItem>
+                                    ))}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
 
-                                    return (
-                                        <button
-                                            key={statusKey}
-                                            type="button"
-                                            onClick={() => setStatusFilter(isSelected ? 'all' : statusKey)}
-                                            className={cn(
-                                                "w-full flex items-center justify-between p-2 rounded-md transition-all text-left cursor-pointer border",
-                                                isSelected
-                                                    ? "bg-muted/60 border-border text-foreground font-semibold shadow-2xs"
-                                                    : "border-transparent hover:bg-muted/30 text-muted-foreground hover:text-foreground"
-                                            )}
+                            {/* Status Filter Dropdown */}
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 gap-1.5 px-3 text-xs font-semibold bg-white border border-border shadow-2xs text-foreground hover:bg-muted/40 rounded-lg cursor-pointer"
+                                    >
+                                        <Filter className="w-3.5 h-3.5 text-muted-foreground" />
+                                        <span>{statusFilter === 'all' ? 'Todos os Status' : STATUS_CONFIG[statusFilter]?.label || statusFilter}</span>
+                                        <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="w-48 bg-popover text-popover-foreground border border-border shadow-md">
+                                    <DropdownMenuItem 
+                                        onClick={() => { setStatusFilter('all'); setCurrentPage(1); }}
+                                        className="flex items-center justify-between cursor-pointer text-xs"
+                                    >
+                                        <span>Todos os Status</span>
+                                        {statusFilter === 'all' && <Check className="w-3.5 h-3.5 ml-auto" />}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
+                                        <DropdownMenuItem 
+                                            key={key} 
+                                            onClick={() => { setStatusFilter(key); setCurrentPage(1); }}
+                                            className="flex items-center justify-between cursor-pointer text-xs"
                                         >
                                             <div className="flex items-center gap-2">
                                                 <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
-                                                <span className="text-xs">{cfg.label}</span>
+                                                <span>{cfg.label}</span>
                                             </div>
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-xs font-mono font-medium">{count}</span>
-                                                <div className="w-12 h-1.5 rounded-full bg-muted overflow-hidden">
-                                                    <div 
-                                                        className={`h-full rounded-full ${cfg.dot}`} 
-                                                        style={{ width: `${pct}%` }} 
-                                                    />
-                                                </div>
-                                            </div>
-                                        </button>
-                                    )
-                                })}
-                            </div>
-                        </div>
-
-                        {/* Cost Breakdown Visual */}
-                        <div className="bg-card border border-border rounded-lg p-4 shadow-2xs">
-                            <h3 className="text-xs font-semibold tracking-tight text-foreground font-display mb-3">
-                                Composição do Custo CIF
-                            </h3>
-                            <div className="space-y-2.5">
-                                {[
-                                    { label: 'FOB (Produtos)', value: agg.fob * agg.avgFx, color: 'bg-zinc-800 dark:bg-zinc-200' },
-                                    { label: 'Impostos DI', value: agg.taxes, color: 'bg-rose-500' },
-                                    { label: 'Logística / Handling', value: agg.cif - (agg.fob * agg.avgFx) - agg.taxes, color: 'bg-sky-500' },
-                                ].map(item => (
-                                    <div key={item.label} className="flex items-center justify-between text-xs">
-                                        <div className="flex items-center gap-2">
-                                            <span className={`w-2 h-2 rounded-full ${item.color}`} />
-                                            <span className="text-muted-foreground">{item.label}</span>
-                                        </div>
-                                        <span className="font-mono font-semibold text-foreground">
-                                            {fmtCompact(item.value > 0 ? item.value : 0)}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-
-                            {/* Segmented Bar */}
-                            <div className="flex h-2 rounded-full overflow-hidden mt-4 bg-muted">
-                                {agg.cif > 0 ? (
-                                    <>
-                                        <div className="h-full bg-zinc-800 dark:bg-zinc-200" style={{ width: `${Math.max(0, ((agg.fob * agg.avgFx) / agg.cif) * 100)}%` }} title="FOB" />
-                                        <div className="h-full bg-rose-500" style={{ width: `${Math.max(0, (agg.taxes / agg.cif) * 100)}%` }} title="Impostos" />
-                                        <div className="h-full bg-sky-500" style={{ width: `${Math.max(0, ((agg.cif - (agg.fob * agg.avgFx) - agg.taxes) / agg.cif) * 100)}%` }} title="Logística" />
-                                    </>
-                                ) : (
-                                    <div className="w-full h-full bg-muted" />
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Upcoming Milestones */}
-                        <div className="bg-card border border-border rounded-lg p-4 shadow-2xs">
-                            <h3 className="text-xs font-semibold tracking-tight text-foreground font-display mb-3 flex items-center gap-1.5">
-                                <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                                Próximos Marcos
-                            </h3>
-                            {timelineEvents.length === 0 ? (
-                                <p className="text-xs text-muted-foreground font-mono">
-                                    Nenhuma data futura pendente.
-                                </p>
-                            ) : (
-                                <div className="space-y-3">
-                                    {timelineEvents.map((ev, i) => (
-                                        <div key={i} className="flex items-start gap-2.5 text-xs">
-                                            <div className="flex flex-col items-center mt-1">
-                                                <span className={`w-2 h-2 rounded-full ${ev.urgent ? 'bg-rose-500' : 'bg-muted-foreground/50'}`} />
-                                            </div>
-                                            <div className="flex-1">
-                                                <div className="flex items-center justify-between">
-                                                    <span className={cn(
-                                                        "font-mono text-[11px] font-semibold",
-                                                        ev.urgent ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground"
-                                                    )}>
-                                                        {ev.date}
-                                                    </span>
-                                                    {ev.urgent && (
-                                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900">
-                                                            Esta semana
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <p className="text-foreground text-xs mt-0.5 line-clamp-1">
-                                                    {ev.event}
-                                                </p>
-                                            </div>
-                                        </div>
+                                            {statusFilter === key && <Check className="w-3.5 h-3.5 ml-auto" />}
+                                        </DropdownMenuItem>
                                     ))}
-                                </div>
-                            )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+
+                        {/* Right: Action Buttons */}
+                        <div className="flex items-center gap-2">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setIsSyncSOPModalOpen(true)}
+                                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-purple-50/80 hover:bg-purple-100/90 text-purple-700 border border-purple-200/80 shadow-2xs rounded-lg cursor-pointer dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
+                            >
+                                <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                                <span>Sincronizar S&OP</span>
+                            </Button>
+
+                            <Button
+                                size="sm"
+                                onClick={() => setIsCreateModalOpen(true)}
+                                className="h-8 gap-1.5 px-3 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs cursor-pointer"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Nova Operação</span>
+                            </Button>
                         </div>
 
                     </div>
 
-                    {/* Right: Main Operations Table (8 cols) */}
-                    <div className="lg:col-span-8">
-                        <div className="bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-                            
-                            {/* Table Header Row */}
-                            <div className="grid grid-cols-12 px-4 py-2.5 bg-muted/20 border-b border-border text-xs font-semibold text-muted-foreground">
-                                <div className="col-span-5 flex items-center gap-2">
-                                    <span>Operação</span>
-                                    {statusFilter !== 'all' && (
-                                        <span className="text-[10px] font-normal px-1.5 py-0.2 rounded bg-muted text-foreground">
-                                            {STATUS_CONFIG[statusFilter]?.label}
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="col-span-2">Status</div>
-                                <div className="col-span-2 text-right">CIF Final</div>
-                                <div className="col-span-2 text-right">Fornecedor</div>
-                                <div className="col-span-1 text-right">Ação</div>
-                            </div>
+                    {/* Main Table with Interactive Sorting Headers */}
+                    <div className="w-full overflow-x-auto bg-white">
+                        <table className="w-full text-left border-collapse text-xs font-sans">
+                            <thead>
+                                <tr className="border-b border-border text-slate-600 dark:text-slate-400 font-medium bg-slate-50/60">
+                                    
+                                    {/* Operação / Contêiner */}
+                                    <th 
+                                        onClick={() => handleSort('name')}
+                                        className="px-4 py-3.5 select-none text-left cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                    >
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'name' && "font-bold text-foreground")}>Operação / Contêiner</span>
+                                            {sortField === 'name' ? (
+                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                            ) : (
+                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
+                                            )}
+                                        </div>
+                                    </th>
 
-                            {/* Table Body Rows */}
-                            <div className="divide-y divide-border">
-                                {filtered.length === 0 ? (
-                                    <div className="p-12 text-center text-muted-foreground">
-                                        <Ship className="w-8 h-8 mx-auto mb-2 text-muted-foreground/40" />
-                                        <p className="text-xs font-medium">Nenhuma operação encontrada com os filtros atuais.</p>
-                                        {(search || statusFilter !== 'all') && (
-                                            <button
-                                                onClick={() => { setSearch(''); setStatusFilter('all'); }}
-                                                className="mt-2 text-xs text-primary hover:underline font-semibold cursor-pointer"
-                                            >
-                                                Limpar filtros
-                                            </button>
-                                        )}
-                                    </div>
+                                    {/* Status */}
+                                    <th 
+                                        onClick={() => handleSort('status')}
+                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                    >
+                                        <div className="flex items-center justify-center gap-1.5">
+                                            <span className={cn(sortField === 'status' && "font-bold text-foreground")}>Status</span>
+                                            {sortField === 'status' ? (
+                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                            ) : (
+                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
+                                            )}
+                                        </div>
+                                    </th>
+
+                                    {/* Rota Logística */}
+                                    <th 
+                                        onClick={() => handleSort('route')}
+                                        className="px-4 py-3.5 select-none text-left cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                    >
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'route' && "font-bold text-foreground")}>Rota Logística</span>
+                                            {sortField === 'route' ? (
+                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                            ) : (
+                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
+                                            )}
+                                        </div>
+                                    </th>
+
+                                    {/* Contêiner / CBM */}
+                                    <th 
+                                        onClick={() => handleSort('cbm')}
+                                        className="px-4 py-3.5 select-none text-left cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                    >
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={cn(sortField === 'cbm' && "font-bold text-foreground")}>Contêiner / CBM</span>
+                                            {sortField === 'cbm' ? (
+                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                            ) : (
+                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
+                                            )}
+                                        </div>
+                                    </th>
+
+                                    {/* ETD (Saída) */}
+                                    <th 
+                                        onClick={() => handleSort('etd')}
+                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                    >
+                                        <div className="flex items-center justify-center gap-1.5">
+                                            <span className={cn(sortField === 'etd' && "font-bold text-foreground")}>ETD (Saída)</span>
+                                            {sortField === 'etd' ? (
+                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                            ) : (
+                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
+                                            )}
+                                        </div>
+                                    </th>
+
+                                    {/* ETA (Entrega) */}
+                                    <th 
+                                        onClick={() => handleSort('eta')}
+                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                    >
+                                        <div className="flex items-center justify-center gap-1.5">
+                                            <span className={cn(sortField === 'eta' && "font-bold text-foreground")}>ETA (Entrega)</span>
+                                            {sortField === 'eta' ? (
+                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                            ) : (
+                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
+                                            )}
+                                        </div>
+                                    </th>
+
+                                    {/* Progresso */}
+                                    <th 
+                                        onClick={() => handleSort('progress')}
+                                        className="px-4 py-3.5 select-none text-center cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                    >
+                                        <div className="flex items-center justify-center gap-1.5">
+                                            <span className={cn(sortField === 'progress' && "font-bold text-foreground")}>Progresso</span>
+                                            {sortField === 'progress' ? (
+                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                            ) : (
+                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
+                                            )}
+                                        </div>
+                                    </th>
+
+                                    {/* Custo CIF Final */}
+                                    <th 
+                                        onClick={() => handleSort('cif')}
+                                        className="px-4 py-3.5 select-none text-right cursor-pointer hover:bg-slate-100/70 transition-colors group"
+                                    >
+                                        <div className="flex items-center justify-end gap-1.5">
+                                            <span className={cn(sortField === 'cif' && "font-bold text-foreground")}>Custo CIF Final</span>
+                                            {sortField === 'cif' ? (
+                                                sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-foreground stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                            ) : (
+                                                <ChevronsUpDown className="w-3 h-3 text-slate-400 group-hover:text-slate-600" />
+                                            )}
+                                        </div>
+                                    </th>
+
+                                    {/* Ações */}
+                                    <th className="px-4 py-3.5 w-20 text-center select-none">
+                                        <span>Ações</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border/60">
+                                {paginatedRows.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">
+                                            Nenhuma operação encontrada com os filtros selecionados.
+                                        </td>
+                                    </tr>
                                 ) : (
-                                    filtered.map(op => {
-                                        const statusKey = op.status?.toLowerCase() || 'negociacao'
-                                        const status = STATUS_CONFIG[statusKey] || STATUS_CONFIG.negociacao
-                                        const totalCost = op.containers?.reduce((a, c) => a + (c.final_total_cost || 0), 0) || 0
-                                        const totalCif = op.containers?.reduce((a, c) => a + (c.total_cif || 0), 0) || 0
-                                        const supplier = op.containers?.[0]?.supplier || '—'
+                                    paginatedRows.map(op => {
                                         const isExpanded = expandedId === op.id
-                                        const totalItems = op.containers?.reduce((a, c) => a + (c.items?.length || 0), 0) || 0
-                                        const totalQty = op.containers?.reduce((a, c) => a + (c.items?.reduce((s, i) => s + (i.quantity || 0), 0) || 0), 0) || 0
+                                        const calc = opCalculations.get(op.id)
+                                        const statusKey = calc?.statusKey || 'planning'
+                                        const statusCfg = STATUS_CONFIG[statusKey] || STATUS_CONFIG.planning
+                                        const opTag = calc?.tag || `#${op.id.toString().padStart(3, '0')}`
+
+                                        const opTotalCif = calc?.cif || 0
+                                        const opTotalFob = calc?.fob || 0
+                                        const opTotalDi = calc?.di || 0
+                                        const opTotalHandling = calc?.handling || 0
+                                        const opTotalCbm = calc?.cbm || 0
+                                        const opTotalQty = calc?.qty || 0
+                                        const opTotalGw = calc?.gw || 0
+                                        const supplier = calc?.supplier || 'Runchen'
+                                        const allItems = calc?.items || []
+
+                                        const etdDate = op.date_embarcado ? new Date(op.date_embarcado).toLocaleDateString('pt-BR') : 'A definir'
+                                        const etaDate = op.date_aduana ? new Date(op.date_aduana).toLocaleDateString('pt-BR') : 'A definir'
+                                        const fabDate = op.date_fabricacao ? new Date(op.date_fabricacao).toLocaleDateString('pt-BR') : 'A definir'
+                                        const estufDate = op.date_estufagem ? new Date(op.date_estufagem).toLocaleDateString('pt-BR') : 'A definir'
+                                        const entregueDate = op.date_entregue ? new Date(op.date_entregue).toLocaleDateString('pt-BR') : 'A definir'
 
                                         return (
-                                            <div key={op.id} className="group transition-colors">
-                                                {/* Main Table Row */}
-                                                <div
+                                            <Fragment key={op.id}>
+                                                <tr 
+                                                    onClick={() => setExpandedId(isExpanded ? null : op.id)}
                                                     className={cn(
-                                                        "grid grid-cols-12 items-center px-4 py-3 cursor-pointer transition-colors text-xs",
-                                                        isExpanded ? "bg-muted/30" : "hover:bg-muted/20"
+                                                        "transition-colors hover:bg-slate-50/70 dark:hover:bg-muted/30 cursor-pointer group",
+                                                        isExpanded && "bg-slate-50/60 dark:bg-muted/20 border-b-0"
                                                     )}
-                                                    onClick={() => {
-                                                        if (window.getSelection()?.toString().trim().length) return
-                                                        setExpandedId(isExpanded ? null : op.id)
-                                                    }}
                                                 >
-                                                    {/* Op Identifier & Name */}
-                                                    <div className="col-span-5 flex items-center gap-3 min-w-0 pr-2">
-                                                        <button 
-                                                            className="text-muted-foreground hover:text-foreground shrink-0 p-0.5 rounded cursor-pointer"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation()
-                                                                setExpandedId(isExpanded ? null : op.id)
-                                                            }}
-                                                        >
-                                                            {isExpanded ? (
-                                                                <ChevronDown className="w-4 h-4 text-foreground" />
-                                                            ) : (
-                                                                <ChevronRight className="w-4 h-4" />
-                                                            )}
-                                                        </button>
-                                                        
-                                                        <span className="font-mono text-[11px] text-muted-foreground shrink-0">
-                                                            #{op.id.toString().padStart(3, '0')}
-                                                        </span>
+                                                    {/* Operação / Contêiner */}
+                                                    <td className="px-4 py-3.5">
+                                                        <div className="flex items-center gap-3">
+                                                            <button
+                                                                type="button"
+                                                                className="bg-transparent border-none cursor-pointer flex items-center p-0 text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                                                            >
+                                                                {isExpanded ? (
+                                                                    <ChevronDown className="w-3.5 h-3.5" />
+                                                                ) : (
+                                                                    <ChevronRight className="w-3.5 h-3.5" />
+                                                                )}
+                                                            </button>
 
-                                                        <div className="min-w-0 flex-1">
-                                                            <div className="font-semibold text-foreground truncate" title={op.name}>
-                                                                {op.name}
-                                                            </div>
-                                                            {op.description && (
-                                                                <div className="text-[11px] text-muted-foreground truncate">
-                                                                    {op.description}
+                                                            {/* Name & Subtitle */}
+                                                            <div className="min-w-0 max-w-[280px] sm:max-w-[400px]">
+                                                                <div className="flex items-center gap-1.5">
+                                                                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-muted text-foreground border border-border">
+                                                                        {opTag}
+                                                                    </span>
+                                                                    <span className="text-xs md:text-sm font-semibold text-slate-900 dark:text-white truncate block">
+                                                                        {op.name}
+                                                                    </span>
                                                                 </div>
-                                                            )}
+                                                                {op.description && (
+                                                                    <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                                                                        {op.description}
+                                                                    </p>
+                                                                )}
+                                                            </div>
                                                         </div>
-                                                    </div>
+                                                    </td>
 
                                                     {/* Status Badge */}
-                                                    <div className="col-span-2">
+                                                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
                                                         <span className={cn(
-                                                            "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border",
-                                                            status.badge
+                                                            "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border shadow-2xs",
+                                                            statusCfg.badge
                                                         )}>
-                                                            <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-                                                            {status.label}
+                                                            <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`} />
+                                                            {statusCfg.label}
                                                         </span>
-                                                    </div>
+                                                    </td>
 
-                                                    {/* Total CIF Cost */}
-                                                    <div className="col-span-2 text-right font-mono font-semibold text-foreground tabular-nums">
-                                                        {fmt(totalCost)}
-                                                    </div>
+                                                    {/* Rota Logística */}
+                                                    <td className="px-4 py-3.5 text-muted-foreground font-mono text-[11px] whitespace-nowrap text-left">
+                                                        <span>{op.dispatch_port || 'Ningbo'}</span>
+                                                        <span className="mx-1 text-muted-foreground/50">➔</span>
+                                                        <span>{op.dispatch_destination || 'Itajaí / Navegantes'}</span>
+                                                    </td>
 
-                                                    {/* Supplier */}
-                                                    <div className="col-span-2 text-right text-muted-foreground truncate pl-2" title={supplier}>
-                                                        {supplier}
-                                                    </div>
+                                                    {/* Contêiner / CBM */}
+                                                    <td className="px-4 py-3.5 text-foreground whitespace-nowrap text-left">
+                                                        <div className="font-medium text-xs font-mono text-slate-900 dark:text-white">
+                                                            {calc?.containerCount || 1}x {op.container_type === '40_hc' ? '40HQ' : (op.container_type || '40HQ')}
+                                                        </div>
+                                                        <div className="text-[11px] text-muted-foreground font-mono">
+                                                            {opTotalCbm > 0 ? `${opTotalCbm.toFixed(1)} m³` : '—'} · {opTotalQty} un
+                                                        </div>
+                                                    </td>
 
-                                                    {/* Quick Action Button */}
-                                                    <div className="col-span-1 text-right flex justify-end">
-                                                        <Link
-                                                            href={`/compras/planejamento?operationId=${op.id}`}
-                                                            onClick={(e) => e.stopPropagation()}
-                                                            className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded transition-all cursor-pointer"
-                                                            title="Abrir detalhes"
-                                                        >
-                                                            <ArrowUpRight className="w-4 h-4" />
-                                                        </Link>
-                                                    </div>
-                                                </div>
+                                                    {/* ETD */}
+                                                    <td className="px-4 py-3.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap text-center">
+                                                        {etdDate}
+                                                    </td>
 
-                                                {/* Expanded Detail Panel */}
+                                                    {/* ETA */}
+                                                    <td className="px-4 py-3.5 font-mono text-[11px] text-foreground font-semibold whitespace-nowrap text-center">
+                                                        {etaDate}
+                                                    </td>
+
+                                                    {/* Progresso */}
+                                                    <td className="px-4 py-3.5 whitespace-nowrap text-center">
+                                                        <div className="flex items-center justify-center gap-2">
+                                                            <div className="w-16 h-1.5 rounded-full bg-muted overflow-hidden">
+                                                                <div 
+                                                                    className="h-full bg-primary rounded-full transition-all"
+                                                                    style={{ 
+                                                                        width: `${Math.min(100, Math.max(10, ((calc?.stageIndex || 1) / 8) * 100))}%` 
+                                                                    }}
+                                                                />
+                                                            </div>
+                                                            <span className="text-[10px] font-mono text-muted-foreground">
+                                                                {calc?.stageIndex || 1}/8
+                                                            </span>
+                                                        </div>
+                                                    </td>
+
+                                                    {/* Custo CIF Final */}
+                                                    <td className="px-4 py-3.5 text-right font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap tabular-nums text-xs">
+                                                        <span className="text-slate-400 font-normal mr-1">R$</span>
+                                                        {opTotalCif.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                    </td>
+
+                                                    {/* Ações */}
+                                                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                                                        <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => handleEditDates(op, e)}
+                                                                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                                                title="Ajustar Datas e Prazos"
+                                                            >
+                                                                <CalendarDays className="w-3.5 h-3.5" />
+                                                            </button>
+                                                            <Link
+                                                                href={`/compras/planejamento?operationId=${op.id}`}
+                                                                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer inline-flex items-center justify-center"
+                                                                title="Abrir Detalhes da Operação"
+                                                            >
+                                                                <ArrowUpRight className="w-3.5 h-3.5" />
+                                                            </Link>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+
+                                                {/* ── Expanded Operation Summary Drawer ── */}
                                                 {isExpanded && (
-                                                    <div className="px-6 py-4 bg-muted/10 border-t border-border grid grid-cols-1 md:grid-cols-12 gap-6">
-                                                        {/* Left: Financial Breakdown */}
-                                                        <div className="md:col-span-5 space-y-2">
-                                                            <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
-                                                                Breakdown Financeiro
-                                                            </h4>
-                                                            <div className="space-y-1.5 text-xs">
-                                                                {[
-                                                                    { label: 'Valor Produtos (USD)', value: fmtUsd(op.containers?.reduce((a, c) => a + (c.total_products_value || 0), 0) || 0) },
-                                                                    { label: 'Câmbio Utilizado', value: `R$ ${(op.exchange_rate || 0).toFixed(2)}` },
-                                                                    { label: 'CIF (BRL)', value: fmt(totalCif) },
-                                                                    { label: 'Impostos DI', value: fmt(op.containers?.reduce((a, c) => a + (c.total_di_taxes || 0), 0) || 0) },
-                                                                    { label: 'Handling/Armazenagem', value: fmt(op.containers?.reduce((a, c) => a + (c.total_handling || 0), 0) || 0) },
-                                                                    { label: 'Custo Final', value: fmt(totalCost), highlight: true },
-                                                                ].map((row) => (
-                                                                    <div key={row.label} className="flex justify-between items-center py-0.5">
-                                                                        <span className="text-muted-foreground">{row.label}</span>
-                                                                        <span className={cn(
-                                                                            "font-mono tabular-nums",
-                                                                            row.highlight ? "font-bold text-foreground" : "text-foreground/80"
-                                                                        )}>
-                                                                            {row.value}
+                                                    <tr>
+                                                        <td colSpan={9} className="p-0 border-b border-border bg-muted/10">
+                                                            <div className="p-5 space-y-4">
+                                                                
+                                                                {/* Key Metrics Cards Grid */}
+                                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                                    
+                                                                    {/* Card A: Financeiro */}
+                                                                    <div className="bg-card border border-border rounded-lg p-3.5 space-y-2 shadow-2xs">
+                                                                        <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 border-b border-border/40 pb-1.5">
+                                                                            <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
+                                                                            <span>Composição de Custos</span>
+                                                                        </div>
+                                                                        <div className="space-y-1.5 text-xs font-mono">
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">FOB Produtos:</span>
+                                                                                <span className="font-semibold text-foreground">$ {opTotalFob.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Custo CIF Projetado:</span>
+                                                                                <span className="text-foreground">R$ {opTotalCif.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Impostos DI Estimados:</span>
+                                                                                <span className="text-foreground">R$ {opTotalDi.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Taxas Locais & Handling:</span>
+                                                                                <span className="text-foreground">R$ {opTotalHandling.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {/* Card B: Carga & Cubagem */}
+                                                                    <div className="bg-card border border-border rounded-lg p-3.5 space-y-2 shadow-2xs">
+                                                                        <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 border-b border-border/40 pb-1.5">
+                                                                            <Box className="w-3.5 h-3.5 text-muted-foreground" />
+                                                                            <span>Carga & Cubagem</span>
+                                                                        </div>
+                                                                        <div className="space-y-1.5 text-xs font-mono">
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Contêineres:</span>
+                                                                                <span className="font-semibold text-foreground">{calc?.containerCount || 1}x {op.container_type === '40_hc' ? '40HQ' : (op.container_type || '40HQ')}</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Total de Peças:</span>
+                                                                                <span className="font-semibold text-foreground">{opTotalQty.toLocaleString('pt-BR')} unidades</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Volume Total (CBM):</span>
+                                                                                <span className="font-semibold text-foreground">{opTotalCbm.toFixed(2)} m³</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Peso Bruto Total (GW):</span>
+                                                                                <span className="text-foreground">{opTotalGw.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg</span>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {/* Card C: Cronograma */}
+                                                                    <div className="bg-card border border-border rounded-lg p-3.5 space-y-2 shadow-2xs">
+                                                                        <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 border-b border-border/40 pb-1.5">
+                                                                            <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                                                                            <span>Prazos do Cronograma</span>
+                                                                        </div>
+                                                                        <div className="space-y-1.5 text-xs font-mono">
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Início / Fabricação:</span>
+                                                                                <span className="text-foreground">{fabDate}</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Estufagem & Saldo:</span>
+                                                                                <span className="text-foreground">{estufDate}</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Embarque no Navio (ETD):</span>
+                                                                                <span className="text-foreground">{etdDate}</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Chegada no Brasil (ETA):</span>
+                                                                                <span className="font-semibold text-foreground">{etaDate}</span>
+                                                                            </div>
+                                                                            <div className="flex justify-between">
+                                                                                <span className="text-muted-foreground">Previsão Entrega no CD:</span>
+                                                                                <span className="font-semibold text-emerald-600 dark:text-emerald-400">{entregueDate}</span>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+
+                                                                </div>
+
+                                                                {/* Products / Items Table */}
+                                                                <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs">
+                                                                    <div className="px-3.5 py-2 bg-muted/20 border-b border-border flex items-center justify-between">
+                                                                        <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
+                                                                            <Factory className="w-3.5 h-3.5 text-muted-foreground" />
+                                                                            <span>Produtos do Contêiner ({allItems.length} SKUs cadastrados)</span>
+                                                                        </span>
+                                                                        <span className="text-[11px] font-mono text-muted-foreground">
+                                                                            {opTotalQty} peças · {opTotalCbm.toFixed(2)} m³
                                                                         </span>
                                                                     </div>
-                                                                ))}
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Center: Taxes Breakdown */}
-                                                        <div className="md:col-span-4 space-y-2">
-                                                            <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
-                                                                Impostos Detalhados
-                                                            </h4>
-                                                            <div className="grid grid-cols-2 gap-2 text-xs">
-                                                                {[
-                                                                    { label: 'II', value: op.containers?.reduce((a, c) => a + (c.total_ii || 0), 0) || 0 },
-                                                                    { label: 'IPI', value: op.containers?.reduce((a, c) => a + (c.total_ipi || 0), 0) || 0 },
-                                                                    { label: 'PIS', value: op.containers?.reduce((a, c) => a + (c.total_pis || 0), 0) || 0 },
-                                                                    { label: 'COFINS', value: op.containers?.reduce((a, c) => a + (c.total_cofins || 0), 0) || 0 },
-                                                                ].map((tax) => (
-                                                                    <div key={tax.label} className="flex justify-between items-center p-1.5 rounded bg-card border border-border">
-                                                                        <span className="font-mono font-semibold text-muted-foreground text-[10px]">{tax.label}</span>
-                                                                        <span className="font-mono font-medium text-foreground text-xs">{fmt(tax.value)}</span>
-                                                                    </div>
-                                                                ))}
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Right: Summary & Action Buttons */}
-                                                        <div className="md:col-span-3 flex flex-col justify-between">
-                                                            <div>
-                                                                <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
-                                                                    Carga & Containers
-                                                                </h4>
-                                                                <div className="space-y-1.5 text-xs">
-                                                                    <div className="flex justify-between">
-                                                                        <span className="text-muted-foreground">Containers:</span>
-                                                                        <span className="font-mono font-bold text-foreground">{op.containers?.length || 0}</span>
-                                                                    </div>
-                                                                    <div className="flex justify-between">
-                                                                        <span className="text-muted-foreground">SKUs / Volume:</span>
-                                                                        <span className="font-mono font-medium text-foreground">{totalItems} SKUs · {totalQty.toLocaleString('pt-BR')} un</span>
+                                                                    <div className="overflow-x-auto">
+                                                                        <table className="w-full text-left border-collapse text-xs font-sans">
+                                                                            <thead>
+                                                                                <tr className="border-b border-border bg-muted/10 text-muted-foreground text-[11px] font-mono">
+                                                                                    <th className="px-3.5 py-2">SKU / Modelo</th>
+                                                                                    <th className="px-3 py-2">Descrição do Produto</th>
+                                                                                    <th className="px-3 py-2 text-right">Qtd (un)</th>
+                                                                                    <th className="px-3 py-2 text-right">Caixas (CTN)</th>
+                                                                                    <th className="px-3 py-2 text-right">FOB Unit (USD)</th>
+                                                                                    <th className="px-3 py-2 text-right">Total FOB (USD)</th>
+                                                                                    <th className="px-3 py-2 text-right">Volume (m³)</th>
+                                                                                    <th className="px-3.5 py-2 text-right">Peso (kg)</th>
+                                                                                </tr>
+                                                                            </thead>
+                                                                            <tbody className="divide-y divide-border/50">
+                                                                                {allItems.length === 0 ? (
+                                                                                    <tr>
+                                                                                        <td colSpan={8} className="px-4 py-4 text-center text-muted-foreground text-xs">
+                                                                                            Nenhum item cadastrado neste contêiner.
+                                                                                        </td>
+                                                                                    </tr>
+                                                                                ) : (
+                                                                                    allItems.map((item, idx) => (
+                                                                                        <tr key={idx} className="hover:bg-muted/20 transition-colors">
+                                                                                            <td className="px-3.5 py-2 font-mono font-bold text-foreground">
+                                                                                                {item.product_sku || '—'}
+                                                                                            </td>
+                                                                                            <td className="px-3 py-2 text-foreground font-medium">
+                                                                                                {item.product_name}
+                                                                                            </td>
+                                                                                            <td className="px-3 py-2 text-right font-mono font-bold text-foreground">
+                                                                                                {item.quantity?.toLocaleString('pt-BR')}
+                                                                                            </td>
+                                                                                            <td className="px-3 py-2 text-right font-mono text-muted-foreground">
+                                                                                                {item.carton_quantity || item.quantity}
+                                                                                            </td>
+                                                                                            <td className="px-3 py-2 text-right font-mono text-foreground">
+                                                                                                $ {(item.unit_fob || 0).toFixed(2)}
+                                                                                            </td>
+                                                                                            <td className="px-3 py-2 text-right font-mono font-semibold text-foreground">
+                                                                                                $ {(item.total_fob || (item.quantity * item.unit_fob) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                                                            </td>
+                                                                                            <td className="px-3 py-2 text-right font-mono text-muted-foreground">
+                                                                                                {(item.total_cbm || 0).toFixed(2)} m³
+                                                                                            </td>
+                                                                                            <td className="px-3.5 py-2 text-right font-mono text-muted-foreground">
+                                                                                                {(item.total_gross_weight || 0).toFixed(1)} kg
+                                                                                            </td>
+                                                                                        </tr>
+                                                                                    ))
+                                                                                )}
+                                                                            </tbody>
+                                                                        </table>
                                                                     </div>
                                                                 </div>
-                                                            </div>
 
-                                                            <div className="flex flex-col gap-2 mt-4">
-                                                                <Link
-                                                                    href={`/compras/planejamento?operationId=${op.id}`}
-                                                                    className="w-full h-8 text-xs font-semibold rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
-                                                                >
-                                                                    <span>Abrir Detalhes</span>
-                                                                    <ArrowUpRight className="w-3.5 h-3.5" />
-                                                                </Link>
-                                                                <Button
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    onClick={() => setEditingOperation(op)}
-                                                                    className="w-full h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground flex items-center justify-center gap-1.5 rounded-lg cursor-pointer"
-                                                                >
-                                                                    <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
-                                                                    <span>Editar Operação</span>
-                                                                </Button>
                                                             </div>
-                                                        </div>
-                                                    </div>
+                                                        </td>
+                                                    </tr>
                                                 )}
-                                            </div>
+                                            </Fragment>
                                         )
                                     })
                                 )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* ── Bottom Pagination Toolbar (Matching AdsTableAstryx) ── */}
+                    <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground bg-white">
+                        
+                        {/* Rows per page selector */}
+                        <div className="flex items-center gap-2">
+                            <span>Rows per page</span>
+                            <div className="relative">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsPageSizeDropdownOpen(!isPageSizeDropdownOpen)}
+                                    className={cn(
+                                        "border px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer",
+                                        isPageSizeDropdownOpen
+                                            ? "border-foreground/40 bg-muted text-foreground"
+                                            : "border-border bg-white text-foreground hover:bg-muted/50"
+                                    )}
+                                >
+                                    <span>{pageSize}</span>
+                                    <ChevronDown className="w-3 h-3 text-muted-foreground ml-0.5" />
+                                </button>
+
+                                {isPageSizeDropdownOpen && (
+                                    <>
+                                        <div
+                                            className="fixed inset-0 z-20"
+                                            onClick={() => setIsPageSizeDropdownOpen(false)}
+                                        />
+                                        <div className="absolute left-0 bottom-full mb-1.5 w-24 bg-popover border border-border rounded-lg shadow-xl p-1 z-30 animate-in fade-in zoom-in-95 duration-150 text-popover-foreground">
+                                            {[5, 10, 25, 50].map((size) => (
+                                                <button
+                                                    key={size}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setPageSize(size)
+                                                        setCurrentPage(1)
+                                                        setIsPageSizeDropdownOpen(false)
+                                                    }}
+                                                    className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium text-popover-foreground hover:bg-muted rounded-md transition-colors select-none cursor-pointer"
+                                                >
+                                                    <span>{size}</span>
+                                                    {pageSize === size && (
+                                                        <Check className="w-3.5 h-3.5 text-foreground stroke-[2.5]" />
+                                                    )}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         </div>
+
+                        {/* Pagination info and page buttons */}
+                        <div className="flex items-center gap-3">
+                            <span>
+                                {totalItems > 0
+                                    ? `${startIndex + 1} - ${Math.min(startIndex + pageSize, totalItems)} of ${totalItems}`
+                                    : "0 of 0"}
+                            </span>
+
+                            <div className="flex items-center gap-1">
+                                {/* Prev button */}
+                                <button
+                                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                                    disabled={currentPage === 1}
+                                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                    aria-label="Página anterior"
+                                >
+                                    <ChevronLeft className="w-3.5 h-3.5" />
+                                </button>
+
+                                {/* Page numbers */}
+                                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                                    .filter(
+                                        (page) =>
+                                            page === 1 ||
+                                            page === totalPages ||
+                                            Math.abs(page - currentPage) <= 1
+                                    )
+                                    .map((page, idx, arr) => {
+                                        const prev = arr[idx - 1]
+                                        const showEllipsis = prev && page - prev > 1
+
+                                        return (
+                                            <Fragment key={page}>
+                                                {showEllipsis && (
+                                                    <span className="px-1 text-muted-foreground">...</span>
+                                                )}
+                                                <button
+                                                    onClick={() => setCurrentPage(page)}
+                                                    className={cn(
+                                                        "w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium transition-colors cursor-pointer",
+                                                        currentPage === page
+                                                            ? "border border-border bg-slate-100 dark:bg-zinc-800 text-foreground font-bold"
+                                                            : "border border-transparent hover:bg-muted/50 text-muted-foreground"
+                                                    )}
+                                                >
+                                                    {page}
+                                                </button>
+                                            </Fragment>
+                                        )
+                                    })}
+
+                                {/* Next button */}
+                                <button
+                                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                                    disabled={currentPage >= totalPages}
+                                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-border hover:bg-muted/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                    aria-label="Próxima página"
+                                >
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        </div>
+
                     </div>
 
                 </div>
 
             </div>
 
-            <CreateOperationDialog 
-                open={isCreateModalOpen} 
-                onOpenChange={setIsCreateModalOpen} 
+            {/* ── Dialog Modals ── */}
+            <CreateOperationDialog
+                open={isCreateModalOpen}
+                onOpenChange={(open) => {
+                    setIsCreateModalOpen(open)
+                    if (!open) onRefresh()
+                }}
             />
 
             <EditOperationDialog
-                open={!!editingOperation}
-                onOpenChange={(isOpen: boolean) => {
-                    if (!isOpen) setEditingOperation(null)
+                open={isEditModalOpen}
+                onOpenChange={setIsEditModalOpen}
+                operation={selectedOperation}
+                onSuccess={() => {
+                    setIsEditModalOpen(false)
+                    onRefresh()
                 }}
-                operation={editingOperation}
-                onSuccess={() => onRefresh()}
-                onDeleted={(id: number) => {
-                    setDeletedIds(prev => new Set([...prev, id]))
+                onDeleted={() => {
+                    setIsEditModalOpen(false)
+                    onRefresh()
+                }}
+            />
+
+            <EditDatesDialog
+                open={isEditDatesModalOpen}
+                onOpenChange={setIsEditDatesModalOpen}
+                operation={selectedOperation}
+                onSave={(updated) => {
+                    setIsEditDatesModalOpen(false)
+                    onRefresh()
                 }}
             />
 
             <SyncSOPDialog
-                open={isSyncModalOpen}
-                onOpenChange={setIsSyncModalOpen}
+                open={isSyncSOPModalOpen}
+                onOpenChange={setIsSyncSOPModalOpen}
                 operations={operations}
             />
         </div>

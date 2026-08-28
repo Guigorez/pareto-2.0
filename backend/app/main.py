@@ -1,5 +1,9 @@
 from contextlib import asynccontextmanager
-import sentry_sdk
+try:
+    import sentry_sdk
+except ImportError:
+    sentry_sdk = None
+
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,7 +17,7 @@ from app.core.database import init_db
 from app.core.logging import setup_logging
 from app.core.time import utcnow
 
-if settings.SENTRY_DSN:
+if sentry_sdk and settings.SENTRY_DSN:
     sentry_sdk.init(
         dsn=settings.SENTRY_DSN,
         traces_sample_rate=1.0,

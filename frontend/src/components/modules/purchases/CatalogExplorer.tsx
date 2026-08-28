@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { 
     Package, Plus, Search, Trash2, Edit2, Save, AlertTriangle, 
-    Globe, FileText, DollarSign, Layers, CheckCircle2 
+    Globe, FileText, DollarSign, Layers, CheckCircle2, Factory, Wrench, X, Calculator
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -126,17 +126,34 @@ export function CatalogExplorer() {
     useEffect(() => {
         loadData()
     }, [])
+    // Calculate Carton CBM for item
+    const getCartonCbm = (item: PurchaseItem) => {
+        if (item.carton_length && item.carton_width && item.carton_height) {
+            return (item.carton_length * item.carton_width * item.carton_height) / 1_000_000
+        }
+        return 0
+    }
 
-    const filteredCatalog = catalog.filter(item => 
-        (item.product_name || "").toLowerCase().includes(search.toLowerCase()) ||
-        (item.ncm_code || "").toLowerCase().includes(search.toLowerCase()) ||
-        (item.supplier || "").toLowerCase().includes(search.toLowerCase()) ||
-        (item.description || "").toLowerCase().includes(search.toLowerCase())
-    )
+    const [selectedSupplierFilter, setSelectedSupplierFilter] = useState<string>("all")
+
+    const filteredCatalog = catalog.filter(item => {
+        const matchesSearch = (item.product_name || "").toLowerCase().includes(search.toLowerCase()) ||
+            (item.ncm_code || "").toLowerCase().includes(search.toLowerCase()) ||
+            (item.supplier || "").toLowerCase().includes(search.toLowerCase()) ||
+            (item.description || "").toLowerCase().includes(search.toLowerCase()) ||
+            (item.product_sku || "").toLowerCase().includes(search.toLowerCase()) ||
+            (item.sku_127v || "").toLowerCase().includes(search.toLowerCase()) ||
+            (item.sku_220v || "").toLowerCase().includes(search.toLowerCase())
+
+        const matchesSupplier = selectedSupplierFilter === "all" || item.supplier === selectedSupplierFilter
+
+        return matchesSearch && matchesSupplier
+    })
 
     // Aggregates
     const totalItems = catalog.length
-    const uniqueSuppliers = new Set(catalog.map(item => item.supplier).filter(Boolean)).size
+    const uniqueSuppliersList = Array.from(new Set(catalog.map(item => item.supplier).filter(Boolean)))
+    const uniqueSuppliers = uniqueSuppliersList.length
     const avgFob = catalog.length > 0 
         ? catalog.reduce((acc, item) => acc + (item.unit_fob || 0), 0) / catalog.length 
         : 0
@@ -179,7 +196,7 @@ export function CatalogExplorer() {
             sku_127v: "",
             sku_220v: "",
             sku_bivolt: "",
-            variants: []
+            photo_url: ""
         })
         setIsSheetOpen(true)
     }
@@ -190,237 +207,320 @@ export function CatalogExplorer() {
     }
 
     const handleSave = async () => {
-        if (!editingProduct) return
-        if (!editingProduct.product_name || editingProduct.product_name.trim() === "") {
-            toast.error("Por favor, preencha o nome do produto.")
-            return
-        }
-        if (!editingProduct.ncm_code) {
-            toast.error("Por favor, preencha o NCM.")
+        if (!editingProduct || !editingProduct.product_name) {
+            toast.error("O nome do produto é obrigatório.")
             return
         }
 
         setIsSaving(true)
         try {
-            // Only send editable fields — strip calculated/read-only fields
-            const payload: any = {
-                product_name: editingProduct.product_name,
-                product_code: editingProduct.product_code,
-                ncm_code: editingProduct.ncm_code,
-                supplier: editingProduct.supplier,
-                description: editingProduct.description,
-                photo_url: editingProduct.photo_url,
-                quantity: editingProduct.quantity,
-                unit_fob: editingProduct.unit_fob,
-                unit_exw: editingProduct.unit_exw,
-                sale_price: editingProduct.sale_price,
-                quantity_per_carton: editingProduct.quantity_per_carton,
-                carton_length: editingProduct.carton_length,
-                carton_width: editingProduct.carton_width,
-                carton_height: editingProduct.carton_height,
-                carton_net_weight: editingProduct.carton_net_weight,
-                carton_gross_weight: editingProduct.carton_gross_weight,
-                voltage_mode: editingProduct.voltage_mode,
-                voltage: editingProduct.voltage,
-                sku_127v: editingProduct.sku_127v,
-                sku_220v: editingProduct.sku_220v,
-                sku_bivolt: editingProduct.sku_bivolt,
-            }
-
             if (editingProduct.id) {
-                // Update
-                await updateProductInCatalog(editingProduct.id, payload)
-                toast.success(`Produto "${editingProduct.product_name}" atualizado com sucesso!`)
+                await updateProductInCatalog(editingProduct.id, editingProduct)
+                toast.success("Produto atualizado com sucesso!")
             } else {
-                // Create
-                await addProductToCatalog(payload)
-                toast.success(`Produto "${editingProduct.product_name}" adicionado ao catálogo!`)
+                await addProductToCatalog(editingProduct)
+                toast.success("Produto adicionado ao catálogo!")
             }
             setIsSheetOpen(false)
             setEditingProduct(null)
             loadData()
-        } catch (e: any) {
-            console.error("Failed to save product", e?.response?.status, e?.response?.data, e)
-            toast.error(e?.response?.data?.detail || "Erro ao salvar produto.")
+        } catch (e) {
+            console.error("Failed to save product", e)
+            toast.error("Erro ao salvar produto no catálogo.")
         } finally {
             setIsSaving(false)
         }
     }
 
-    const handleDelete = async (id: number) => {
+    const handleDelete = async (id?: number) => {
+        if (!id) return
         try {
             await deleteProductFromCatalog(id)
-            toast.success("Produto excluído com sucesso.")
+            toast.success("Produto removido do catálogo.")
             setProductToDelete(null)
             loadData()
         } catch (e) {
             console.error("Failed to delete product", e)
-            toast.error("Erro ao excluir produto.")
+            toast.error("Erro ao remover produto.")
         }
     }
 
     if (isLoading) {
         return (
-            <div className="flex h-96 items-center justify-center bg-white rounded-xl border border-slate-200">
-                <div className="text-[11px] font-mono text-slate-400 animate-pulse uppercase tracking-widest flex flex-col items-center gap-3">
-                    <div className="w-6 h-6 border-2 border-slate-300 border-t-slate-800 rounded-full animate-spin"></div>
-                    Carregando catálogo de produtos...
+            <div className="p-12 space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {[1, 2, 3, 4].map(i => (
+                        <div key={i} className="h-20 bg-muted/40 animate-pulse rounded-xl border border-border" />
+                    ))}
                 </div>
+                <div className="h-96 bg-muted/30 animate-pulse rounded-xl border border-border" />
             </div>
         )
     }
 
     return (
-        <div className="w-full bg-white pt-11">
-            {/* Header / Sub-Toolbar */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/30 gap-4">
-                <div className="flex items-center gap-4">
-                    <h2 className="text-[14px] font-bold tracking-tight text-slate-900 uppercase">
-                        Catálogo de Produtos
-                    </h2>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
-                        {filteredCatalog.length} PRODUTOS
-                    </span>
-                </div>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <input
-                            type="text"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Buscar por nome, fornecedor, NCM..."
-                            className="h-9 pl-9 pr-4 text-[12px] rounded-lg border border-slate-200 outline-none w-full sm:w-[280px] transition-all focus:border-slate-400 placeholder:text-slate-400"
-                        />
+        <div className="w-full space-y-5">
+            {/* ── 1. Top KPI Summary Cards (Pareto 2.0) ── */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Package className="w-3.5 h-3.5 text-blue-500" />
+                        <span>Produtos Cadastrados</span>
                     </div>
-                    <Button 
-                        onClick={handleOpenCreate}
-                        className="h-9 px-4 text-[11px] font-bold uppercase tracking-widest text-white bg-slate-950 hover:bg-slate-800 rounded-lg transition-all shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap"
-                    >
-                        <Plus className="w-4 h-4" />
-                        Novo Produto
-                    </Button>
+                    <div className="text-xl font-bold font-display text-foreground mt-1 tabular-nums">
+                        {totalItems}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">SKUs catalogados</div>
+                </div>
+
+                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Factory className="w-3.5 h-3.5 text-primary" />
+                        <span>Fabricantes Vinculados</span>
+                    </div>
+                    <div className="text-xl font-bold font-display text-foreground mt-1 tabular-nums">
+                        {uniqueSuppliers}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Parceiros mapeados</div>
+                </div>
+
+                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Média FOB Unitário</span>
+                    </div>
+                    <div className="text-xl font-bold font-display text-foreground mt-1 font-mono tabular-nums">
+                        $ {avgFob.toFixed(2)}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Preço médio de fábrica</div>
+                </div>
+
+                <div className="bg-card border border-border/80 rounded-xl p-4 shadow-2xs">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Média Preço de Venda</span>
+                    </div>
+                    <div className="text-xl font-bold font-display text-foreground mt-1 font-mono tabular-nums">
+                        R$ {avgSalePrice.toFixed(2)}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium">Ticket médio mercado</div>
                 </div>
             </div>
 
-            {/* Layout Grid */}
-            <div className="grid grid-cols-12">
-                {/* Stats Sidebar */}
-                <div className="col-span-12 lg:col-span-3 bg-slate-50/20 border-r border-slate-100 p-6 space-y-6">
-                    <div className="space-y-4">
-                        <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Visão Geral</h3>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
-                                <span className="text-[9px] font-bold text-slate-400 uppercase">Cadastrados</span>
-                                <p className="text-xl font-black text-slate-800 mt-1">{totalItems}</p>
-                            </div>
-                            <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
-                                <span className="text-[9px] font-bold text-slate-400 uppercase">Fabricantes</span>
-                                <p className="text-xl font-black text-slate-800 mt-1">{uniqueSuppliers}</p>
-                            </div>
-                        </div>
+            {/* ── 2. Toolbar & Controls ── */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card border border-border rounded-xl p-3.5 shadow-2xs">
+                <div className="flex items-center gap-2.5 flex-wrap flex-1">
+                    {/* Search Input */}
+                    <div className="relative min-w-[240px] max-w-sm">
+                        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Buscar produto, SKU, NCM, fabricante..."
+                            className="h-8 pl-8 pr-7 text-xs bg-background border-border shadow-2xs"
+                        />
+                        {search && (
+                            <button
+                                onClick={() => setSearch("")}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        )}
                     </div>
 
-                    <Separator className="bg-slate-200/60" />
+                    {/* Filter by Supplier */}
+                    {uniqueSuppliersList.length > 0 && (
+                        <select
+                            value={selectedSupplierFilter}
+                            onChange={(e) => setSelectedSupplierFilter(e.target.value)}
+                            className="h-8 px-2.5 text-xs rounded-lg border border-border bg-background text-foreground shadow-2xs outline-none cursor-pointer"
+                        >
+                            <option value="all">Todos os Fabricantes ({uniqueSuppliersList.length})</option>
+                            {uniqueSuppliersList.map(s => (
+                                <option key={s} value={s}>{s}</option>
+                            ))}
+                        </select>
+                    )}
 
-                    <div className="space-y-3">
-                        <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Médias Globais</h3>
-                        <div className="space-y-2">
-                            <div className="flex justify-between items-center py-1">
-                                <span className="text-[11px] text-slate-500">Média FOB Unit.</span>
-                                <span className="text-[12px] font-mono font-bold text-slate-800">
-                                    USD {avgFob.toFixed(2)}
-                                </span>
-                            </div>
-                            <div className="flex justify-between items-center py-1">
-                                <span className="text-[11px] text-slate-500">Média Preço Venda</span>
-                                <span className="text-[12px] font-mono font-bold text-slate-800">
-                                    R$ {avgSalePrice.toFixed(2)}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <Separator className="bg-slate-200/60" />
-
-                    <div className="bg-amber-50/50 border border-amber-200/60 p-4 rounded-xl space-y-2">
-                        <div className="flex items-center gap-2 text-amber-800">
-                            <AlertTriangle className="w-4 h-4" />
-                            <span className="text-xs font-bold">Catálogo de Produtos</span>
-                        </div>
-                        <p className="text-[10px] text-amber-700/80 leading-relaxed font-medium">
-                            Os produtos listados aqui servem como templates pré-cadastrados. Ao adicionar um produto em uma operação de importação ou na simulação, você poderá puxar estes dados automaticamente.
-                        </p>
-                    </div>
+                    <span className="text-[11px] font-medium text-muted-foreground pl-1 tabular-nums">
+                        {filteredCatalog.length} de {totalItems} produtos
+                    </span>
                 </div>
 
-                {/* Products Table/Grid */}
-                <div className="col-span-12 lg:col-span-9">
-                    {filteredCatalog.length === 0 ? (
-                        <div className="p-16 text-center">
-                            <Package className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                            <h3 className="text-sm font-bold text-slate-800">Nenhum produto cadastrado</h3>
-                            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                                Crie um novo produto para iniciar o seu catálogo de importação ou mude os filtros de busca.
-                            </p>
-                            <Button onClick={handleOpenCreate} variant="outline" size="sm" className="mt-4 text-xs font-bold">
-                                Adicionar Primeiro Produto
-                            </Button>
-                        </div>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left border-collapse">
-                                <thead>
-                                    <tr className="border-b border-slate-100 bg-slate-50/50 text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                                        <th className="px-6 py-3">Produto</th>
-                                        <th className="px-6 py-3">NCM</th>
-                                        <th className="px-6 py-3">Fabricante</th>
-                                        <th className="px-6 py-3 text-right">FOB Unit (USD)</th>
-                                        <th className="px-6 py-3 text-right">Venda Unit (R$)</th>
-                                        <th className="px-6 py-3 text-center">Ações</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                    {filteredCatalog.map(product => (
-                                        <tr key={product.id} className="hover:bg-slate-50/50 transition-colors group">
-                                            <td className="px-6 py-4">
+                {/* New Product Action Button */}
+                <Button 
+                    onClick={handleOpenCreate}
+                    className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer shrink-0"
+                >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Novo Produto</span>
+                </Button>
+            </div>
+
+            {/* ── 3. Full-Width Products Table ── */}
+            <div className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden">
+                {filteredCatalog.length === 0 ? (
+                    <div className="p-16 text-center">
+                        <Package className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
+                        <h3 className="text-sm font-semibold text-foreground">Nenhum produto encontrado</h3>
+                        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                            {search || selectedSupplierFilter !== "all" 
+                                ? "Tente ajustar os termos da busca ou os filtros aplicados." 
+                                : "Comece cadastrando os primeiros produtos do catálogo de importação."}
+                        </p>
+                        <Button 
+                            onClick={handleOpenCreate} 
+                            className="mt-4 h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs gap-1.5 cursor-pointer"
+                        >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Adicionar Produto</span>
+                        </Button>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="border-b border-border bg-muted/20 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                    <th className="px-4 py-3">Produto & Identificação</th>
+                                    <th className="px-4 py-3">Voltagem / SKUs</th>
+                                    <th className="px-4 py-3">NCM</th>
+                                    <th className="px-4 py-3">Embalagem & CBM</th>
+                                    <th className="px-4 py-3">Fabricante</th>
+                                    <th className="px-4 py-3 text-right">FOB Unit.</th>
+                                    <th className="px-4 py-3 text-right">Venda Sugerida</th>
+                                    <th className="px-4 py-3 text-center">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border/60">
+                                {filteredCatalog.map(product => {
+                                    const cbm = getCartonCbm(product)
+                                    return (
+                                        <tr key={product.id} className="hover:bg-muted/30 transition-colors group">
+                                            {/* Product & Photo */}
+                                            <td className="px-4 py-3.5">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-8 h-8 rounded bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                                                    <div className="w-9 h-9 rounded-lg bg-muted/40 border border-border/80 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
                                                         {product.photo_url ? (
-                                                            <img src={product.photo_url} alt={product.product_name} className="w-full h-full object-cover rounded" />
+                                                            <img src={product.photo_url} alt={product.product_name} className="w-full h-full object-cover" />
                                                         ) : (
-                                                            <Package className="w-4 h-4 text-slate-400" />
+                                                            <Package className="w-4 h-4 text-muted-foreground/60" />
                                                         )}
                                                     </div>
-                                                    <div>
-                                                        <div className="text-[13px] font-bold text-slate-900 line-clamp-1">{product.product_name}</div>
-                                                        {product.description && (
-                                                            <div className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{product.description}</div>
+                                                    <div className="min-w-0">
+                                                        <div className="text-xs font-bold text-foreground font-display line-clamp-1" title={product.product_name}>
+                                                            {product.product_name}
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5 mt-0.5">
+                                                            {product.product_code && (
+                                                                <span className="text-[10px] font-mono text-muted-foreground bg-muted/50 px-1 rounded border border-border/60">
+                                                                    Cód: {product.product_code}
+                                                                </span>
+                                                            )}
+                                                            {product.product_sku && (
+                                                                <span className="text-[10px] font-mono text-primary font-semibold">
+                                                                    {product.product_sku}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </td>
+
+                                            {/* Voltage & Specific SKUs */}
+                                            <td className="px-4 py-3.5">
+                                                <div className="flex flex-col gap-1">
+                                                    <div className="flex items-center gap-1 flex-wrap">
+                                                        {product.sku_127v && (
+                                                            <span className="text-[9px] font-mono font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800">
+                                                                127V: {product.sku_127v}
+                                                            </span>
+                                                        )}
+                                                        {product.sku_220v && (
+                                                            <span className="text-[9px] font-mono font-semibold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 px-1.5 py-0.2 rounded border border-purple-200 dark:border-purple-800">
+                                                                220V: {product.sku_220v}
+                                                            </span>
+                                                        )}
+                                                        {product.sku_bivolt && (
+                                                            <span className="text-[9px] font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-200 dark:border-emerald-800">
+                                                                BIVOLT: {product.sku_bivolt}
+                                                            </span>
+                                                        )}
+                                                        {!product.sku_127v && !product.sku_220v && !product.sku_bivolt && (
+                                                            <span className="text-[10px] text-muted-foreground font-mono">
+                                                                {product.voltage || "Padrão"}
+                                                            </span>
                                                         )}
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4">
-                                                <span className="text-xs font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200/60">
-                                                    {product.ncm_code}
-                                                </span>
+
+                                            {/* NCM */}
+                                            <td className="px-4 py-3.5">
+                                                {product.ncm_code ? (
+                                                    <span className="text-[11px] font-mono bg-muted/50 text-foreground px-2 py-0.5 rounded border border-border/80 font-medium">
+                                                        {product.ncm_code}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">—</span>
+                                                )}
                                             </td>
-                                            <td className="px-6 py-4 text-xs font-semibold text-slate-600">
-                                                {product.supplier || product.exporter || "—"}
+
+                                            {/* Packaging & CBM */}
+                                            <td className="px-4 py-3.5">
+                                                <div className="text-xs space-y-0.5">
+                                                    <div className="font-mono text-[11px] font-semibold text-foreground flex items-center gap-1">
+                                                        <span>{cbm > 0 ? `${cbm.toFixed(3)} m³` : "—"}</span>
+                                                        <span className="text-muted-foreground font-normal">/ cx</span>
+                                                    </div>
+                                                    <div className="text-[10px] text-muted-foreground font-medium">
+                                                        {product.quantity_per_carton || 1} un/cx
+                                                        {product.carton_gross_weight ? ` • ${product.carton_gross_weight} kg` : ""}
+                                                    </div>
+                                                </div>
                                             </td>
-                                            <td className="px-6 py-4 text-right font-mono font-bold text-slate-800">
-                                                USD {product.unit_fob?.toFixed(2) || "0.00"}
+
+                                            {/* Supplier / Factory */}
+                                            <td className="px-4 py-3.5">
+                                                <div className="min-w-0">
+                                                    <div className="text-xs font-semibold text-foreground truncate" title={product.supplier || ''}>
+                                                        {product.supplier || "—"}
+                                                    </div>
+                                                    {product.mold_supplier && (
+                                                        <div className="text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5 truncate">
+                                                            <Wrench className="w-2.5 h-2.5 shrink-0" />
+                                                            <span>Molde: {product.mold_supplier}</span>
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </td>
-                                            <td className="px-6 py-4 text-right font-mono font-bold text-blue-600">
-                                                R$ {product.sale_price?.toFixed(2) || "0.00"}
+
+                                            {/* FOB Unit USD */}
+                                            <td className="px-4 py-3.5 text-right">
+                                                <div className="font-mono font-bold text-xs text-foreground tabular-nums">
+                                                    $ {(product.unit_fob || 0).toFixed(2)}
+                                                </div>
+                                                <span className="text-[10px] text-muted-foreground uppercase font-semibold">USD</span>
                                             </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center justify-center gap-2">
+
+                                            {/* Sale Price BRL */}
+                                            <td className="px-4 py-3.5 text-right">
+                                                <div className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 tabular-nums">
+                                                    R$ {(product.sale_price || 0).toFixed(2)}
+                                                </div>
+                                                <span className="text-[10px] text-muted-foreground uppercase font-semibold">BRL</span>
+                                            </td>
+
+                                            {/* Actions */}
+                                            <td className="px-4 py-3.5">
+                                                <div className="flex items-center justify-center gap-1">
                                                     <Button 
                                                         size="sm" 
                                                         variant="ghost" 
                                                         onClick={() => handleOpenEdit(product)}
-                                                        className="h-8 w-8 p-0 text-slate-500 hover:text-slate-900"
+                                                        className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
+                                                        title="Editar produto"
                                                     >
                                                         <Edit2 className="w-3.5 h-3.5" />
                                                     </Button>
@@ -428,69 +528,79 @@ export function CatalogExplorer() {
                                                         size="sm" 
                                                         variant="ghost" 
                                                         onClick={() => setProductToDelete(product)}
-                                                        className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                                                        className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 rounded-md cursor-pointer"
+                                                        title="Excluir produto"
                                                     >
                                                         <Trash2 className="w-3.5 h-3.5" />
                                                     </Button>
                                                 </div>
                                             </td>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </div>
+                                    )
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </div>
 
-            {/* Edit / Create Sheet */}
+            {/* ── 4. Edit / Create Sheet (Drawer) ── */}
             <Sheet open={isSheetOpen} onOpenChange={(open) => !open && setIsSheetOpen(false)}>
-                <SheetContent side="right" className="w-[90vw] sm:max-w-xl overflow-y-auto bg-white">
+                <SheetContent side="right" className="w-[90vw] sm:max-w-xl overflow-y-auto bg-card border-l border-border text-foreground p-6">
                     {editingProduct && (
-                        <div className="flex flex-col h-full">
-                            <SheetHeader className="mb-6 border-b pb-4">
-                                <SheetTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
-                                    <Package className="w-5 h-5 text-slate-500" />
-                                    {editingProduct.id ? "Editar Produto do Catálogo" : "Novo Produto no Catálogo"}
-                                </SheetTitle>
-                                <SheetDescription>
-                                    Preencha os campos para salvar as especificações padrão do item.
-                                </SheetDescription>
+                        <div className="flex flex-col h-full space-y-6">
+                            <SheetHeader className="border-b border-border pb-4">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
+                                        <Package className="w-4 h-4 text-primary" />
+                                    </div>
+                                    <div>
+                                        <SheetTitle className="text-base font-bold text-foreground font-display">
+                                            {editingProduct.id ? "Editar Produto do Catálogo" : "Novo Produto no Catálogo"}
+                                        </SheetTitle>
+                                        <SheetDescription className="text-xs text-muted-foreground">
+                                            Especificações técnicas, dimensões de caixa e premissas de custo.
+                                        </SheetDescription>
+                                    </div>
+                                </div>
                             </SheetHeader>
 
-                            <div className="flex-1 space-y-5 pb-8">
-                                {/* Informações Básicas */}
-                                <div className="space-y-4 bg-slate-50/50 p-4 rounded-xl border border-slate-200/60">
-                                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Informações Básicas</h3>
-                                    
-                                    <div className="grid grid-cols-3 gap-4">
-                                        <div className="col-span-2 space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">Nome do Produto *</Label>
+                            <div className="flex-1 space-y-4 pb-6">
+                                {/* 1. Identificação */}
+                                <div className="bg-muted/20 border border-border/70 rounded-xl p-4 space-y-3">
+                                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                                        <Package className="w-3 h-3 text-primary" />
+                                        <span>Identificação Básica</span>
+                                    </div>
+
+                                    <div className="grid grid-cols-3 gap-3">
+                                        <div className="col-span-2 space-y-1">
+                                            <Label className="text-xs font-semibold text-foreground">Nome do Produto *</Label>
                                             <Input 
                                                 value={editingProduct.product_name || ""} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, product_name: e.target.value })}
-                                                placeholder="Ex: Liquidificador Turbo 1000W"
-                                                className="bg-white"
+                                                placeholder="Ex: Air Fryer 12L Digital"
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-medium"
                                             />
                                         </div>
-                                        <div className="col-span-1 space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">Cód. Produto</Label>
+                                        <div className="col-span-1 space-y-1">
+                                            <Label className="text-xs font-semibold text-foreground">Cód. Interno</Label>
                                             <Input 
                                                 value={editingProduct.product_code || ""} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, product_code: e.target.value })}
-                                                placeholder="Ex: 5012"
-                                                className="bg-white"
+                                                placeholder="Ex: AF-12L"
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-mono"
                                             />
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">Fabricante / Fornecedor</Label>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-foreground">Fabricante / Fornecedor</Label>
                                             <select
                                                 value={editingProduct.supplier || ""}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, supplier: e.target.value })}
-                                                className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-950"
+                                                className="flex h-8 w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs shadow-2xs outline-none cursor-pointer font-medium"
                                             >
                                                 <option value="">Selecione a Fábrica...</option>
                                                 {factories.map(f => (
@@ -498,172 +608,195 @@ export function CatalogExplorer() {
                                                 ))}
                                             </select>
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">Fabricante do Molde (Opcional)</Label>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-foreground">Ferramentaria de Molde</Label>
                                             <select
                                                 value={editingProduct.mold_supplier || ""}
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, mold_supplier: e.target.value })}
-                                                className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm transition-colors outline-none focus-visible:ring-1 focus-visible:ring-slate-950"
+                                                className="flex h-8 w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs shadow-2xs outline-none cursor-pointer font-medium"
                                             >
-                                                <option value="">Selecione o Fornecedor de Molde...</option>
+                                                <option value="">Selecione o Molde...</option>
                                                 {moldFactories.map(f => (
                                                     <option key={f.id} value={f.name}>{f.name}</option>
                                                 ))}
                                             </select>
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">NCM *</Label>
+                                    </div>
+
+                                    <div className="grid grid-cols-3 gap-3">
+                                        <div className="col-span-1 space-y-1">
+                                            <Label className="text-xs font-semibold text-foreground">NCM *</Label>
                                             <Input 
                                                 value={editingProduct.ncm_code || ""} 
                                                 onChange={(e) => setEditingProduct({ ...editingProduct, ncm_code: e.target.value })}
-                                                placeholder="Ex: 8516.79.90"
-                                                className="bg-white font-mono"
+                                                placeholder="Ex: 85167920"
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-mono font-bold"
+                                            />
+                                        </div>
+                                        <div className="col-span-2 space-y-1">
+                                            <Label className="text-xs font-semibold text-foreground">URL da Imagem / Foto</Label>
+                                            <Input 
+                                                value={editingProduct.photo_url || ""} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, photo_url: e.target.value })}
+                                                placeholder="https://..."
+                                                className="h-8 text-xs bg-background border-border shadow-2xs"
                                             />
                                         </div>
                                     </div>
 
-                                    <div className="space-y-1.5">
-                                        <Label className="text-xs font-semibold text-slate-700">Descrição</Label>
+                                    <div className="space-y-1">
+                                        <Label className="text-xs font-semibold text-foreground">Descrição Técnica</Label>
                                         <Input 
                                             value={editingProduct.description || ""} 
                                             onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
-                                            placeholder="Detalhes adicionais, especificações técnicas..."
-                                            className="bg-white"
-                                        />
-                                    </div>
-
-                                    <div className="space-y-1.5">
-                                        <Label className="text-xs font-semibold text-slate-700">URL da Foto</Label>
-                                        <Input 
-                                            value={editingProduct.photo_url || ""} 
-                                            onChange={(e) => setEditingProduct({ ...editingProduct, photo_url: e.target.value })}
-                                            placeholder="https://..."
-                                            className="bg-white"
+                                            placeholder="Ex: 1800W, visor digital touch, acabamento inox..."
+                                            className="h-8 text-xs bg-background border-border shadow-2xs"
                                         />
                                     </div>
                                 </div>
 
-                                {/* Custos e Preços */}
-                                <div className="space-y-4 bg-slate-50/50 p-4 rounded-xl border border-slate-200/60">
-                                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Custos & Viabilidade</h3>
-                                    
-                                    <div className="grid grid-cols-3 gap-4">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">FOB Unit. (USD)</Label>
-                                            <Input 
-                                                type="number" step="0.01"
-                                                value={editingProduct.unit_fob || 0} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, unit_fob: Number(e.target.value) })}
-                                                className="bg-white font-mono"
-                                            />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">Preço Venda (R$)</Label>
-                                            <Input 
-                                                type="number" step="0.10"
-                                                value={editingProduct.sale_price || 0} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, sale_price: Number(e.target.value) })}
-                                                className="bg-white font-mono border-blue-200 text-blue-600 focus-visible:ring-blue-500 font-bold"
-                                            />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">Qtd por Caixa</Label>
-                                            <Input 
-                                                type="number"
-                                                value={editingProduct.quantity_per_carton || 1} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, quantity_per_carton: Number(e.target.value) })}
-                                                className="bg-white font-mono"
-                                            />
-                                        </div>
+                                {/* 2. Voltagens & SKUs */}
+                                <div className="bg-muted/20 border border-border/70 rounded-xl p-4 space-y-3">
+                                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                                        <span className="flex items-center gap-1.5">
+                                            <Layers className="w-3 h-3 text-blue-500" />
+                                            <span>SKUs por Voltagem</span>
+                                        </span>
+                                        <span className="text-[10px] font-mono text-muted-foreground">
+                                            {systemSkus.length} SKUs no sistema
+                                        </span>
                                     </div>
-                                </div>
 
-                                {/* Dimensões da Caixa (Carton) */}
-                                <div className="space-y-4 bg-slate-50/50 p-4 rounded-xl border border-slate-200/60">
-                                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Embalagem (Master Carton)</h3>
-                                    
                                     <div className="grid grid-cols-3 gap-3">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-[10px] font-semibold text-slate-500">COMPRIMENTO (CM)</Label>
-                                            <Input 
-                                                type="number"
-                                                value={editingProduct.carton_length || 0} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_length: Number(e.target.value) })}
-                                                className="bg-white font-mono"
-                                            />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-[10px] font-semibold text-slate-500">LARGURA (CM)</Label>
-                                            <Input 
-                                                type="number"
-                                                value={editingProduct.carton_width || 0} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_width: Number(e.target.value) })}
-                                                className="bg-white font-mono"
-                                            />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-[10px] font-semibold text-slate-500">ALTURA (CM)</Label>
-                                            <Input 
-                                                type="number"
-                                                value={editingProduct.carton_height || 0} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_height: Number(e.target.value) })}
-                                                className="bg-white font-mono"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">Peso Líq. Caixa (KG)</Label>
-                                            <Input 
-                                                type="number" step="0.1"
-                                                value={editingProduct.carton_net_weight || 0} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_net_weight: Number(e.target.value) })}
-                                                className="bg-white font-mono"
-                                            />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">Peso Bruto Caixa (KG)</Label>
-                                            <Input 
-                                                type="number" step="0.1"
-                                                value={editingProduct.carton_gross_weight || 0} 
-                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_gross_weight: Number(e.target.value) })}
-                                                className="bg-white font-mono"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Voltagens e SKUs */}
-                                <div className="space-y-4 bg-slate-50/50 p-4 rounded-xl border border-slate-200/60">
-                                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Especificação de Voltagem e SKUs (Total: {systemSkus.length})</h3>
-                                    
-                                    <div className="grid grid-cols-3 gap-4">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">SKU 127V</Label>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-blue-600 dark:text-blue-400">SKU 127V</Label>
                                             <AutocompleteInput 
                                                 value={editingProduct.sku_127v || ""} 
                                                 onChange={(val) => handleSkuChange('sku_127v', val)}
                                                 options={systemSkus}
-                                                placeholder="Ex: SKU-127"
+                                                placeholder="Ex: AF12L-127"
                                             />
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">SKU 220V</Label>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-purple-600 dark:text-purple-400">SKU 220V</Label>
                                             <AutocompleteInput 
                                                 value={editingProduct.sku_220v || ""} 
                                                 onChange={(val) => handleSkuChange('sku_220v', val)}
                                                 options={systemSkus}
-                                                placeholder="Ex: SKU-220"
+                                                placeholder="Ex: AF12L-220"
                                             />
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-semibold text-slate-700">SKU Bivolt</Label>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">SKU Bivolt</Label>
                                             <AutocompleteInput 
                                                 value={editingProduct.sku_bivolt || ""} 
                                                 onChange={(val) => handleSkuChange('sku_bivolt', val)}
                                                 options={systemSkus}
-                                                placeholder="Ex: SKU-BIVOLT"
+                                                placeholder="Ex: AF12L-BIV"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* 3. Embalagem & Cubagem */}
+                                <div className="bg-muted/20 border border-border/70 rounded-xl p-4 space-y-3">
+                                    <div className="flex items-center justify-between">
+                                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                                            <Calculator className="w-3 h-3 text-amber-600" />
+                                            <span>Dimensões de Caixa (Master Carton)</span>
+                                        </div>
+                                        {editingProduct.carton_length && editingProduct.carton_width && editingProduct.carton_height ? (
+                                            <span className="text-[10px] font-mono font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
+                                                CBM: {((editingProduct.carton_length * editingProduct.carton_width * editingProduct.carton_height) / 1_000_000).toFixed(4)} m³
+                                            </span>
+                                        ) : null}
+                                    </div>
+
+                                    <div className="grid grid-cols-4 gap-2.5">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Qtd / Caixa</Label>
+                                            <Input 
+                                                type="number"
+                                                value={editingProduct.quantity_per_carton || 1} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, quantity_per_carton: Number(e.target.value) })}
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-mono font-bold"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Comp. (cm)</Label>
+                                            <Input 
+                                                type="number"
+                                                value={editingProduct.carton_length || 0} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_length: Number(e.target.value) })}
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-mono"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Larg. (cm)</Label>
+                                            <Input 
+                                                type="number"
+                                                value={editingProduct.carton_width || 0} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_width: Number(e.target.value) })}
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-mono"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase">Alt. (cm)</Label>
+                                            <Input 
+                                                type="number"
+                                                value={editingProduct.carton_height || 0} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_height: Number(e.target.value) })}
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-mono"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3 pt-1">
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-foreground">Peso Líquido (kg)</Label>
+                                            <Input 
+                                                type="number" step="0.1"
+                                                value={editingProduct.carton_net_weight || 0} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_net_weight: Number(e.target.value) })}
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-mono"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-foreground">Peso Bruto (kg)</Label>
+                                            <Input 
+                                                type="number" step="0.1"
+                                                value={editingProduct.carton_gross_weight || 0} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, carton_gross_weight: Number(e.target.value) })}
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-mono"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* 4. Custos e Preços */}
+                                <div className="bg-muted/20 border border-border/70 rounded-xl p-4 space-y-3">
+                                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                                        <DollarSign className="w-3 h-3 text-emerald-600" />
+                                        <span>Preços de Referência</span>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-foreground">FOB Unitário (USD)</Label>
+                                            <Input 
+                                                type="number" step="0.01"
+                                                value={editingProduct.unit_fob || 0} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, unit_fob: Number(e.target.value) })}
+                                                className="h-8 text-xs bg-background border-border shadow-2xs font-mono font-bold"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-semibold text-blue-600 dark:text-blue-400">Preço Venda Sugerido (R$)</Label>
+                                            <Input 
+                                                type="number" step="0.10"
+                                                value={editingProduct.sale_price || 0} 
+                                                onChange={(e) => setEditingProduct({ ...editingProduct, sale_price: Number(e.target.value) })}
+                                                className="h-8 text-xs bg-background border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 shadow-2xs font-mono font-bold"
                                             />
                                         </div>
                                     </div>
@@ -671,31 +804,31 @@ export function CatalogExplorer() {
                             </div>
 
                             {/* Drawer Footer Actions */}
-                            <div className="border-t pt-4 mt-auto flex items-center justify-end gap-3 bg-white sticky bottom-0 z-10 py-4">
+                            <div className="border-t border-border pt-4 mt-auto flex items-center justify-end gap-2.5 bg-card sticky bottom-0 z-10 py-3">
                                 <Button 
                                     variant="outline" 
                                     onClick={() => {
                                         setIsSheetOpen(false)
                                         setEditingProduct(null)
                                     }}
-                                    className="h-10 text-xs font-bold uppercase tracking-wider rounded-lg"
+                                    className="h-8 px-4 text-xs font-semibold cursor-pointer"
                                 >
                                     Cancelar
                                 </Button>
                                 <Button 
                                     onClick={handleSave} 
                                     disabled={isSaving}
-                                    className="h-10 bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider rounded-lg px-6 flex items-center gap-2 shadow-sm"
+                                    className="h-8 px-5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg shadow-2xs flex items-center gap-1.5 cursor-pointer"
                                 >
                                     {isSaving ? (
                                         <>
-                                            <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                                            Salvando...
+                                            <span className="w-3 h-3 border-2 border-white dark:border-zinc-950 border-t-transparent rounded-full animate-spin"></span>
+                                            <span>Salvando...</span>
                                         </>
                                     ) : (
                                         <>
-                                            <Save className="w-4 h-4" />
-                                            Salvar Produto
+                                            <Save className="w-3.5 h-3.5" />
+                                            <span>Salvar Produto</span>
                                         </>
                                     )}
                                 </Button>
@@ -705,24 +838,23 @@ export function CatalogExplorer() {
                 </SheetContent>
             </Sheet>
 
-            {/* Confirm Delete Dialog */}
+            {/* ── 5. Confirm Delete Modal (Pareto Standard) ── */}
             {productToDelete && (
-                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in-0">
-                    <div className="bg-white rounded-2xl border border-slate-200 p-6 max-w-sm w-full shadow-2xl space-y-4 animate-in zoom-in-95">
-                        <div className="flex items-center gap-3 text-rose-600">
-                            <AlertTriangle className="w-6 h-6" />
-                            <h3 className="font-black text-slate-900 text-base uppercase">Excluir Produto?</h3>
+                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in-0">
+                    <div className="bg-card border border-border rounded-xl p-6 max-w-sm w-full shadow-xl space-y-4 animate-in zoom-in-95">
+                        <div className="flex items-center gap-2.5 text-destructive">
+                            <AlertTriangle className="w-5 h-5" />
+                            <h3 className="font-bold text-foreground text-sm font-display">Excluir Produto do Catálogo?</h3>
                         </div>
-                        <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                            Você tem certeza que deseja remover <strong className="text-slate-800">"{productToDelete.product_name}"</strong> do catálogo?
-                            Esta ação não pode ser desfeita e removerá o item das sugestões de pesquisa rápida.
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                            Tem certeza que deseja remover <strong>"{productToDelete.product_name}"</strong>? O item deixará de aparecer nas sugestões rápidas de contêineres.
                         </p>
-                        <div className="flex items-center justify-end gap-3 pt-2">
+                        <div className="flex items-center justify-end gap-2 pt-2">
                             <Button 
                                 variant="outline" 
                                 size="sm"
                                 onClick={() => setProductToDelete(null)}
-                                className="text-xs font-bold"
+                                className="h-8 text-xs font-semibold cursor-pointer"
                             >
                                 Cancelar
                             </Button>
@@ -730,7 +862,7 @@ export function CatalogExplorer() {
                                 variant="destructive" 
                                 size="sm"
                                 onClick={() => handleDelete(productToDelete.id)}
-                                className="text-xs font-bold bg-rose-600 hover:bg-rose-700"
+                                className="h-8 text-xs font-semibold bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
                             >
                                 Sim, Excluir
                             </Button>

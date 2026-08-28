@@ -409,7 +409,6 @@ function PlanningContent() {
 
     const TABS = [
         { id: 'overview', label: 'Visão Geral', icon: Activity, count: null },
-        { id: 'produtos', label: 'Produtos', icon: Package, count: (activeOrder?.items || []).length },
         { id: 'premissas', label: 'Premissas', icon: SlidersHorizontal, count: null },
         { id: 'preco_definitivo', label: 'Preço Definitivo', icon: DollarSign, count: null },
         { id: 'financeiro', label: 'Financeiro', icon: Receipt, count: null },
@@ -679,7 +678,7 @@ function PlanningContent() {
                 </div>
 
                 {/* Base de Cálculo Segmented Toggle */}
-                {(currentTab === 'overview' || currentTab === 'produtos') && activeOperation && (
+                {currentTab === 'overview' && activeOperation && (
                     <div className="flex items-center gap-2 py-2 self-end sm:self-auto">
                         <span className="text-[11px] text-muted-foreground font-medium hidden sm:inline">Base de Cálculo:</span>
                         <div className={cn(
@@ -724,7 +723,7 @@ function PlanningContent() {
             </div>
 
             {/* ── Mode Notice Banner (Visual Cue Strip) ── */}
-            {(currentTab === 'overview' || currentTab === 'produtos') && (
+            {currentTab === 'overview' && (
                 <div className={cn(
                     "flex items-center justify-between px-3.5 py-2 rounded-lg border text-xs mb-6 transition-all",
                     isDefinitiveMode 
@@ -769,10 +768,10 @@ function PlanningContent() {
                 </div>
             )}
 
-            {/* ── 4. Main Content Area (Visão Geral & Produtos / Sub-Views) ── */}
+            {/* ── 4. Main Content Area (Visão Geral / Sub-Views) ── */}
             <div className="w-full">
                 
-                {(currentTab === 'overview' || currentTab === 'produtos') && (
+                {currentTab === 'overview' && (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                         
                         {/* ── Left Column (2/3 width - 8 cols) ── */}
