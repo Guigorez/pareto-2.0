@@ -1,0 +1,53 @@
+name: Pareto SRE Observer
+
+on:
+  schedule:
+    # Every four hours, offset from the existing ERP jobs to conserve CI minutes.
+    - cron: "17 */4 * * *"
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: pareto-sre-observer
+  cancel-in-progress: true
+
+jobs:
+  observe:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Collect deterministic SRE signals
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          SRE_BACKEND_URL: ${{ vars.SRE_BACKEND_URL || 'https://pareto-backend-3c4k.onrender.com' }}
+          SRE_SENTRY_QUERY: ${{ vars.SRE_SENTRY_QUERY || 'is:unresolved lastSeen:-24h' }}
+          SRE_HEALTH_TIMEOUT_SECONDS: ${{ vars.SRE_HEALTH_TIMEOUT_SECONDS || '60' }}
+          SRE_MAIN_BRANCH: main
+        run: python scripts/sre_observer.py --output-dir sre-output
+
+      - name: Upload SRE report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pareto-sre-report-${{ github.run_id }}
+          path: sre-output/
+          retention-days: 30

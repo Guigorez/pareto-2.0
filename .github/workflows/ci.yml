@@ -21,6 +21,8 @@ jobs:
           python-version: "3.11"
       - name: Check repository hygiene
         run: python scripts/check_repository_hygiene.py
+      - name: Test repository automation
+        run: python -m unittest discover -s scripts/tests -p "test_*.py" -v
       - name: Validate Docker Compose
         run: |
           cp .env.example .env
