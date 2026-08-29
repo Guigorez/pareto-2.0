@@ -9,7 +9,11 @@ import {
     Moon,
     Coffee,
     Briefcase,
-    Sun
+    Sun,
+    Ship,
+    Zap,
+    Calendar,
+    MessageSquare
 } from 'lucide-react'
 import {
     Tooltip,
@@ -108,7 +112,7 @@ export function MarketSourcingHeaderTicker() {
             let statusLabel = 'Fora de Expediente'
             let statusBadge = 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
             let dotColor = 'bg-zinc-400'
-            let hint = 'Fábricas e escritórios na China estão fechados (madrugada/noite).'
+            let hint = 'Fábricas e escritórios na China fechados (noite/madrugada).'
 
             const isWeekend = weekday === 'SÁB' || weekday === 'DOM' || weekday === 'SAB'
 
@@ -117,35 +121,35 @@ export function MarketSourcingHeaderTicker() {
                 statusLabel = 'Fim de Semana'
                 statusBadge = 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
                 dotColor = 'bg-amber-500'
-                hint = 'Fim de semana na China. Atendimento somente sob demanda.'
+                hint = 'Fim de semana na China. Atendimento de fábricas somente sob plantão.'
             } else if (totalMinutes >= 540 && totalMinutes < 720) {
                 // 09:00 - 12:00
                 status = 'open'
                 statusLabel = 'Expediente Ativo'
                 statusBadge = 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                 dotColor = 'bg-emerald-500'
-                hint = 'Expediente comercial (Manhã). Fábricas e agentes online no WeChat!'
+                hint = 'Expediente comercial ativo (Manhã). Fábricas e agentes online no WeChat!'
             } else if (totalMinutes >= 720 && totalMinutes < 810) {
                 // 12:00 - 13:30
                 status = 'lunch'
                 statusLabel = 'Almoço na China'
                 statusBadge = 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
                 dotColor = 'bg-amber-500'
-                hint = 'Horário de almoço na China (12h - 13h30). Respostas podem demorar.'
+                hint = 'Horário de almoço na China (12h - 13h30). Respostas podem demorar um pouco.'
             } else if (totalMinutes >= 810 && totalMinutes < 1080) {
                 // 13:30 - 18:00
                 status = 'open'
                 statusLabel = 'Expediente Ativo'
                 statusBadge = 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                 dotColor = 'bg-emerald-500'
-                hint = 'Expediente comercial (Tarde). Fábricas e despachantes em plena operação!'
+                hint = 'Expediente comercial ativo (Tarde). Fábricas e despachantes em plena operação!'
             } else if (totalMinutes >= 1080 && totalMinutes < 1260) {
                 // 18:00 - 21:00
                 status = 'extended'
-                statusLabel = 'Horário Estendido'
+                statusLabel = 'Plantão / Noite'
                 statusBadge = 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
                 dotColor = 'bg-blue-500'
-                hint = 'Início da noite na China. Alguns contatos comerciais ainda respondem.'
+                hint = 'Início da noite na China. Vendedores comerciais ainda checam mensagens.'
             }
 
             return {
@@ -220,13 +224,13 @@ export function MarketSourcingHeaderTicker() {
                         </div>
                     </div>
                 </TooltipTrigger>
-                <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3 max-w-xs space-y-2 bg-popover text-popover-foreground border-border shadow-md">
-                    <div className="flex items-center justify-between border-b border-border/60 pb-1.5">
+                <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 max-w-xs space-y-2 bg-popover text-popover-foreground border-border shadow-md rounded-xl">
+                    <div className="flex items-center justify-between border-b border-border/60 pb-2">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-foreground font-display">
                             <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
                             <span>Dólar Comercial (USD/BRL)</span>
                         </div>
-                        <span className="text-[10px] font-mono text-muted-foreground">Tempo Real</span>
+                        <span className="text-[10px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/60">Ao Vivo</span>
                     </div>
 
                     {dollarInfo ? (
@@ -237,11 +241,11 @@ export function MarketSourcingHeaderTicker() {
                             </div>
                             <div className="flex justify-between items-center text-muted-foreground">
                                 <span>Máxima do Dia:</span>
-                                <span className="text-foreground">R$ {dollarInfo.high}</span>
+                                <span className="text-foreground font-semibold">R$ {dollarInfo.high}</span>
                             </div>
                             <div className="flex justify-between items-center text-muted-foreground">
                                 <span>Mínima do Dia:</span>
-                                <span className="text-foreground">R$ {dollarInfo.low}</span>
+                                <span className="text-foreground font-semibold">R$ {dollarInfo.low}</span>
                             </div>
                             <div className="flex justify-between items-center text-muted-foreground">
                                 <span>Variação Diária:</span>
@@ -249,8 +253,9 @@ export function MarketSourcingHeaderTicker() {
                                     {dollarInfo.pctChange}
                                 </span>
                             </div>
-                            <div className="text-[9px] text-muted-foreground/80 pt-1 border-t border-border/40 font-sans">
-                                Atualizado às {dollarInfo.date ? dollarInfo.date.split(' ')[1] : 'agora'}
+                            <div className="text-[10px] text-muted-foreground/80 pt-1.5 border-t border-border/40 font-sans flex items-center justify-between">
+                                <span>Última cotação:</span>
+                                <span className="font-mono font-medium">{dollarInfo.date ? dollarInfo.date.split(' ')[1] : 'Agora'}</span>
                             </div>
                         </div>
                     ) : (
@@ -259,7 +264,7 @@ export function MarketSourcingHeaderTicker() {
                 </TooltipContent>
             </Tooltip>
 
-            {/* ── 2. China / Beijing Clock & Sourcing Status ── */}
+            {/* ── 2. China / Beijing Clock & Sourcing Hubs ── */}
             {chinaTimeInfo && (
                 <Tooltip>
                     <TooltipTrigger asChild>
@@ -283,24 +288,38 @@ export function MarketSourcingHeaderTicker() {
                             </span>
                         </div>
                     </TooltipTrigger>
-                    <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3 max-w-xs space-y-2 bg-popover text-popover-foreground border-border shadow-md">
-                        <div className="flex items-center justify-between border-b border-border/60 pb-1.5">
+                    <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 w-80 space-y-2.5 bg-popover text-popover-foreground border-border shadow-md rounded-xl">
+                        {/* Header */}
+                        <div className="flex items-center justify-between border-b border-border/60 pb-2">
                             <div className="flex items-center gap-1.5 text-xs font-bold text-foreground font-display">
-                                <span>🇨🇳 Fuso da China (Pequim / CST)</span>
+                                <Ship className="w-3.5 h-3.5 text-blue-500" />
+                                <span>Fuso dos Portos da China</span>
                             </div>
-                            <span className="text-[10px] font-mono text-muted-foreground">UTC+8</span>
+                            <span className="text-[10px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/60">
+                                CST (UTC+8)
+                            </span>
                         </div>
 
-                        <div className="space-y-1.5 text-xs">
+                        {/* Ports List */}
+                        <div className="flex items-center gap-1 flex-wrap text-[10px] font-medium text-muted-foreground">
+                            <span className="px-1.5 py-0.5 rounded bg-muted/50 border border-border/50 text-foreground font-semibold">Ningbo</span>
+                            <span className="px-1.5 py-0.5 rounded bg-muted/50 border border-border/50 text-foreground font-semibold">Shanghai</span>
+                            <span className="px-1.5 py-0.5 rounded bg-muted/50 border border-border/50 text-foreground font-semibold">Shenzhen</span>
+                            <span className="px-1.5 py-0.5 rounded bg-muted/50 border border-border/50 text-foreground font-semibold">Yiwu</span>
+                            <span className="text-[9px] text-muted-foreground ml-auto font-mono">+11h vs Brasil</span>
+                        </div>
+
+                        {/* Live Time & Status */}
+                        <div className="bg-muted/20 border border-border/60 rounded-lg p-2.5 space-y-1.5">
                             <div className="flex justify-between items-center font-mono">
-                                <span className="text-muted-foreground">Horário Exato:</span>
+                                <span className="text-xs text-muted-foreground">Horário em Ningbo/China:</span>
                                 <span className="font-bold text-foreground tabular-nums text-sm">
-                                    {chinaTimeInfo.timeStr} ({chinaTimeInfo.weekday})
+                                    {chinaTimeInfo.timeStr} <span className="text-xs text-muted-foreground">({chinaTimeInfo.weekday})</span>
                                 </span>
                             </div>
 
-                            <div className="flex items-center justify-between pt-1">
-                                <span className="text-muted-foreground text-xs">Expediente Comercial:</span>
+                            <div className="flex items-center justify-between pt-1 border-t border-border/40">
+                                <span className="text-muted-foreground text-xs">Status do Expediente:</span>
                                 <span className={cn(
                                     "text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1",
                                     chinaTimeInfo.statusBadge
@@ -309,11 +328,30 @@ export function MarketSourcingHeaderTicker() {
                                     {chinaTimeInfo.statusLabel}
                                 </span>
                             </div>
-
-                            <p className="text-[11px] text-muted-foreground leading-relaxed pt-1.5 border-t border-border/40">
-                                {chinaTimeInfo.hint}
-                            </p>
                         </div>
+
+                        {/* Sourcing Golden Windows */}
+                        <div className="space-y-1 text-[11px]">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                                <Zap className="w-3 h-3 text-amber-500" />
+                                <span>Janela de Ouro no WeChat (Horário BR):</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+                                <div className="bg-muted/30 p-1.5 rounded border border-border/50">
+                                    <span className="font-bold text-emerald-600 dark:text-emerald-400 block">22h às 02h (BRT)</span>
+                                    <span className="text-muted-foreground text-[9px]">Manhã na China (Ao Vivo)</span>
+                                </div>
+                                <div className="bg-muted/30 p-1.5 rounded border border-border/50">
+                                    <span className="font-bold text-blue-600 dark:text-blue-400 block">07h às 09h (BRT)</span>
+                                    <span className="text-muted-foreground text-[9px]">Fim de Tarde / Fechamento</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Hint footer */}
+                        <p className="text-[10px] text-muted-foreground leading-relaxed pt-1.5 border-t border-border/40 font-medium">
+                            {chinaTimeInfo.hint}
+                        </p>
                     </TooltipContent>
                 </Tooltip>
             )}
