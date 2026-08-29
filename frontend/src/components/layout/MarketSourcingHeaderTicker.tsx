@@ -3,17 +3,8 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { 
-    DollarSign, 
     ArrowUpRight, 
-    ArrowDownRight,
-    Moon,
-    Coffee,
-    Briefcase,
-    Sun,
-    Ship,
-    Zap,
-    Calendar,
-    MessageSquare
+    ArrowDownRight
 } from 'lucide-react'
 import {
     Tooltip,
@@ -109,9 +100,8 @@ export function MarketSourcingHeaderTicker() {
             const totalMinutes = hour * 60 + minute
 
             let status: 'open' | 'lunch' | 'extended' | 'closed' = 'closed'
-            let statusLabel = 'Fora de Expediente'
-            let statusBadge = 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'
-            let dotColor = 'bg-zinc-400'
+            let statusLabel = 'Fechado'
+            let statusColor = 'text-zinc-500'
             let hint = 'Fábricas e escritórios na China fechados (noite/madrugada).'
 
             const isWeekend = weekday === 'SÁB' || weekday === 'DOM' || weekday === 'SAB'
@@ -119,36 +109,27 @@ export function MarketSourcingHeaderTicker() {
             if (isWeekend) {
                 status = 'closed'
                 statusLabel = 'Fim de Semana'
-                statusBadge = 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                dotColor = 'bg-amber-500'
+                statusColor = 'text-amber-600 dark:text-amber-400'
                 hint = 'Fim de semana na China. Atendimento de fábricas somente sob plantão.'
             } else if (totalMinutes >= 540 && totalMinutes < 720) {
-                // 09:00 - 12:00
                 status = 'open'
-                statusLabel = 'Expediente Ativo'
-                statusBadge = 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                dotColor = 'bg-emerald-500'
+                statusLabel = 'Aberto'
+                statusColor = 'text-emerald-600 dark:text-emerald-400'
                 hint = 'Expediente comercial ativo (Manhã). Fábricas e agentes online no WeChat!'
             } else if (totalMinutes >= 720 && totalMinutes < 810) {
-                // 12:00 - 13:30
                 status = 'lunch'
-                statusLabel = 'Almoço na China'
-                statusBadge = 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                dotColor = 'bg-amber-500'
-                hint = 'Horário de almoço na China (12h - 13h30). Respostas podem demorar um pouco.'
+                statusLabel = 'Almoço'
+                statusColor = 'text-amber-600 dark:text-amber-400'
+                hint = 'Horário de almoço na China (12h - 13h30). Respostas podem demorar.'
             } else if (totalMinutes >= 810 && totalMinutes < 1080) {
-                // 13:30 - 18:00
                 status = 'open'
-                statusLabel = 'Expediente Ativo'
-                statusBadge = 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                dotColor = 'bg-emerald-500'
+                statusLabel = 'Aberto'
+                statusColor = 'text-emerald-600 dark:text-emerald-400'
                 hint = 'Expediente comercial ativo (Tarde). Fábricas e despachantes em plena operação!'
             } else if (totalMinutes >= 1080 && totalMinutes < 1260) {
-                // 18:00 - 21:00
                 status = 'extended'
-                statusLabel = 'Plantão / Noite'
-                statusBadge = 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
-                dotColor = 'bg-blue-500'
+                statusLabel = 'Plantão'
+                statusColor = 'text-blue-600 dark:text-blue-400'
                 hint = 'Início da noite na China. Vendedores comerciais ainda checam mensagens.'
             }
 
@@ -159,8 +140,7 @@ export function MarketSourcingHeaderTicker() {
                 hour,
                 status,
                 statusLabel,
-                statusBadge,
-                dotColor,
+                statusColor,
                 hint
             }
         } catch (e) {
@@ -168,7 +148,7 @@ export function MarketSourcingHeaderTicker() {
         }
     }, [now])
 
-    // Dollar formatting
+    // Dollar formatting (Visão Importadora: Dólar subindo é RUIM/VERMELHO, Dólar caindo é BOM/VERDE)
     const dollarInfo = useMemo(() => {
         if (!dollarQuote) return null
         const bid = parseFloat(dollarQuote.bid)
@@ -176,7 +156,7 @@ export function MarketSourcingHeaderTicker() {
         const high = parseFloat(dollarQuote.high)
         const low = parseFloat(dollarQuote.low)
         const pctChange = parseFloat(dollarQuote.pctChange)
-        const isPositive = pctChange >= 0
+        const wentUp = pctChange > 0
 
         return {
             bid: bid.toFixed(4),
@@ -184,53 +164,43 @@ export function MarketSourcingHeaderTicker() {
             ask: ask.toFixed(4),
             high: high.toFixed(4),
             low: low.toFixed(4),
-            pctChange: (isPositive ? '+' : '') + pctChange.toFixed(2) + '%',
-            isPositive,
+            pctChange: (wentUp ? '+' : '') + pctChange.toFixed(2) + '%',
+            wentUp,
+            isFavorable: pctChange < 0,
             date: dollarQuote.create_date
         }
     }, [dollarQuote])
 
     return (
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground px-2 py-1 rounded-lg hover:bg-muted/30 transition-colors shrink-0 cursor-default select-none">
             
-            {/* ── 1. USD / BRL Live Ticker ── */}
+            {/* ── 1. USD / BRL Ticker ── */}
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/40 transition-colors cursor-pointer text-xs shadow-2xs group">
-                        <div className="w-4 h-4 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                            <DollarSign className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
-                        </div>
-
-                        <div className="flex items-center gap-1 font-mono">
-                            <span className="text-[11px] font-bold text-foreground tabular-nums">
-                                {dollarInfo ? `R$ ${dollarInfo.shortBid}` : (isLoadingDollar ? '---' : 'R$ 5.60')}
+                    <div className="flex items-center gap-1.5 hover:text-foreground transition-colors cursor-default select-none text-left">
+                        <span className="text-[10px] font-bold text-muted-foreground tracking-tight">USD</span>
+                        <span className="font-bold text-foreground tabular-nums">
+                            {dollarInfo ? dollarInfo.shortBid : (isLoadingDollar ? '---' : '5.60')}
+                        </span>
+                        {dollarInfo && (
+                            <span className={cn(
+                                "text-[10px] font-semibold tabular-nums flex items-center",
+                                dollarInfo.wentUp ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+                            )}>
+                                {dollarInfo.wentUp ? <ArrowUpRight className="w-2.5 h-2.5 mr-0.5 inline" /> : <ArrowDownRight className="w-2.5 h-2.5 mr-0.5 inline" />}
+                                {dollarInfo.pctChange}
                             </span>
-
-                            {dollarInfo && (
-                                <span className={cn(
-                                    "text-[10px] font-semibold flex items-center tabular-nums px-1 py-0.2 rounded",
-                                    dollarInfo.isPositive 
-                                        ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40" 
-                                        : "text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40"
-                                )}>
-                                    {dollarInfo.isPositive ? (
-                                        <ArrowUpRight className="w-2.5 h-2.5 mr-0.5" />
-                                    ) : (
-                                        <ArrowDownRight className="w-2.5 h-2.5 mr-0.5" />
-                                    )}
-                                    {dollarInfo.pctChange}
-                                </span>
-                            )}
-                        </div>
+                        )}
                     </div>
                 </TooltipTrigger>
-                <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 max-w-xs space-y-2 bg-popover text-popover-foreground border-border shadow-md rounded-xl">
+                <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 max-w-xs space-y-2 bg-popover text-popover-foreground border-border shadow-md rounded-xl cursor-default select-none">
                     <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-foreground font-display">
-                            <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Dólar Comercial (USD/BRL)</span>
-                        </div>
-                        <span className="text-[10px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/60">Ao Vivo</span>
+                        <span className="text-xs font-bold text-foreground font-display">
+                            Dólar Comercial (USD/BRL)
+                        </span>
+                        <span className="text-[10px] font-mono text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded border border-border/60">
+                            Ao Vivo
+                        </span>
                     </div>
 
                     {dollarInfo ? (
@@ -241,15 +211,15 @@ export function MarketSourcingHeaderTicker() {
                             </div>
                             <div className="flex justify-between items-center text-muted-foreground">
                                 <span>Máxima do Dia:</span>
-                                <span className="text-foreground font-semibold">R$ {dollarInfo.high}</span>
+                                <span className="text-foreground font-medium">R$ {dollarInfo.high}</span>
                             </div>
                             <div className="flex justify-between items-center text-muted-foreground">
                                 <span>Mínima do Dia:</span>
-                                <span className="text-foreground font-semibold">R$ {dollarInfo.low}</span>
+                                <span className="text-foreground font-medium">R$ {dollarInfo.low}</span>
                             </div>
                             <div className="flex justify-between items-center text-muted-foreground">
                                 <span>Variação Diária:</span>
-                                <span className={dollarInfo.isPositive ? "text-emerald-600 font-bold" : "text-rose-600 font-bold"}>
+                                <span className={dollarInfo.wentUp ? "text-rose-600 font-bold" : "text-emerald-600 font-bold"}>
                                     {dollarInfo.pctChange}
                                 </span>
                             </div>
@@ -264,92 +234,69 @@ export function MarketSourcingHeaderTicker() {
                 </TooltipContent>
             </Tooltip>
 
-            {/* ── 2. China / Beijing Clock & Sourcing Hubs ── */}
+            {/* ── Center Subtle Pipe Separator ── */}
+            <span className="text-border/90 select-none">|</span>
+
+            {/* ── 2. China Clock & Status ── */}
             {chinaTimeInfo && (
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border/80 bg-muted/20 hover:bg-muted/40 transition-colors cursor-pointer text-xs shadow-2xs group">
-                            <span className="text-xs leading-none shrink-0">🇨🇳</span>
-
-                            <div className="flex items-center gap-1 font-mono">
-                                <span className="text-[11px] font-bold text-foreground tabular-nums">
-                                    {chinaTimeInfo.shortTimeStr}
-                                </span>
-                                <span className="text-[10px] text-muted-foreground uppercase font-semibold hidden md:inline">
-                                    {chinaTimeInfo.weekday}
-                                </span>
-                            </div>
-
-                            <span className="relative flex h-2 w-2 ml-0.5">
-                                {chinaTimeInfo.status === 'open' && (
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                )}
-                                <span className={cn("relative inline-flex rounded-full h-2 w-2", chinaTimeInfo.dotColor)}></span>
+                        <div className="flex items-center gap-1.5 hover:text-foreground transition-colors cursor-default select-none text-left">
+                            <span className="text-[10px] font-bold text-muted-foreground tracking-tight">CN</span>
+                            <span className="font-bold text-foreground tabular-nums">
+                                {chinaTimeInfo.shortTimeStr}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground uppercase font-medium hidden sm:inline">
+                                {chinaTimeInfo.weekday}
+                            </span>
+                            <span className={cn("text-[10px] font-semibold", chinaTimeInfo.statusColor)}>
+                                ({chinaTimeInfo.statusLabel})
                             </span>
                         </div>
                     </TooltipTrigger>
-                    <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 w-80 space-y-2.5 bg-popover text-popover-foreground border-border shadow-md rounded-xl">
-                        {/* Header */}
+                    <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 w-76 space-y-2.5 bg-popover text-popover-foreground border-border shadow-md rounded-xl cursor-default select-none">
                         <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-foreground font-display">
-                                <Ship className="w-3.5 h-3.5 text-blue-500" />
-                                <span>Fuso dos Portos da China</span>
-                            </div>
-                            <span className="text-[10px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/60">
-                                CST (UTC+8)
+                            <span className="text-xs font-bold text-foreground font-display">
+                                Fuso Horário da China
+                            </span>
+                            <span className="text-[10px] font-mono text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded border border-border/60">
+                                UTC+8 • +11h BR
                             </span>
                         </div>
 
-                        {/* Ports List */}
-                        <div className="flex items-center gap-1 flex-wrap text-[10px] font-medium text-muted-foreground">
-                            <span className="px-1.5 py-0.5 rounded bg-muted/50 border border-border/50 text-foreground font-semibold">Ningbo</span>
-                            <span className="px-1.5 py-0.5 rounded bg-muted/50 border border-border/50 text-foreground font-semibold">Shanghai</span>
-                            <span className="px-1.5 py-0.5 rounded bg-muted/50 border border-border/50 text-foreground font-semibold">Shenzhen</span>
-                            <span className="px-1.5 py-0.5 rounded bg-muted/50 border border-border/50 text-foreground font-semibold">Yiwu</span>
-                            <span className="text-[9px] text-muted-foreground ml-auto font-mono">+11h vs Brasil</span>
-                        </div>
-
-                        {/* Live Time & Status */}
-                        <div className="bg-muted/20 border border-border/60 rounded-lg p-2.5 space-y-1.5">
+                        <div className="space-y-1.5 text-xs">
                             <div className="flex justify-between items-center font-mono">
-                                <span className="text-xs text-muted-foreground">Horário em Ningbo/China:</span>
-                                <span className="font-bold text-foreground tabular-nums text-sm">
-                                    {chinaTimeInfo.timeStr} <span className="text-xs text-muted-foreground">({chinaTimeInfo.weekday})</span>
+                                <span className="text-muted-foreground">Horário na China:</span>
+                                <span className="font-bold text-foreground tabular-nums">
+                                    {chinaTimeInfo.timeStr} <span className="text-xs font-medium text-muted-foreground">({chinaTimeInfo.weekday})</span>
                                 </span>
                             </div>
 
-                            <div className="flex items-center justify-between pt-1 border-t border-border/40">
+                            <div className="flex items-center justify-between">
                                 <span className="text-muted-foreground text-xs">Status do Expediente:</span>
-                                <span className={cn(
-                                    "text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1",
-                                    chinaTimeInfo.statusBadge
-                                )}>
-                                    <span className={cn("w-1.5 h-1.5 rounded-full", chinaTimeInfo.dotColor)} />
+                                <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border border-border bg-muted/40", chinaTimeInfo.statusColor)}>
                                     {chinaTimeInfo.statusLabel}
                                 </span>
                             </div>
                         </div>
 
-                        {/* Sourcing Golden Windows */}
-                        <div className="space-y-1 text-[11px]">
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                                <Zap className="w-3 h-3 text-amber-500" />
-                                <span>Janela de Ouro no WeChat (Horário BR):</span>
+                        <div className="pt-2 border-t border-border/40 space-y-1.5">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                Janela de Negociação no WeChat (Horário BR)
                             </div>
                             <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                                <div className="bg-muted/30 p-1.5 rounded border border-border/50">
-                                    <span className="font-bold text-emerald-600 dark:text-emerald-400 block">22h às 02h (BRT)</span>
+                                <div className="bg-muted/20 p-2 rounded-lg border border-border/60">
+                                    <span className="font-bold text-foreground block">22h às 02h (BRT)</span>
                                     <span className="text-muted-foreground text-[9px]">Manhã na China (Ao Vivo)</span>
                                 </div>
-                                <div className="bg-muted/30 p-1.5 rounded border border-border/50">
-                                    <span className="font-bold text-blue-600 dark:text-blue-400 block">07h às 09h (BRT)</span>
-                                    <span className="text-muted-foreground text-[9px]">Fim de Tarde / Fechamento</span>
+                                <div className="bg-muted/20 p-2 rounded-lg border border-border/60">
+                                    <span className="font-bold text-foreground block">07h às 09h (BRT)</span>
+                                    <span className="text-muted-foreground text-[9px]">Fim de Tarde (Fechamento)</span>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Hint footer */}
-                        <p className="text-[10px] text-muted-foreground leading-relaxed pt-1.5 border-t border-border/40 font-medium">
+                        <p className="text-[10px] text-muted-foreground leading-relaxed pt-1.5 border-t border-border/40">
                             {chinaTimeInfo.hint}
                         </p>
                     </TooltipContent>

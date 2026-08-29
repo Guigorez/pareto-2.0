@@ -10,19 +10,45 @@ import { useSidebar } from "@/providers/SidebarProvider";
 import { useSandbox } from "@/providers/SandboxProvider";
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider";
 import { cn } from "@/lib/utils";
-import { FlaskConical, X } from "lucide-react";
+import { X } from "lucide-react";
+import { GlobalFocusBar } from "@/features/work-management/global-focus-bar";
+import { localDateKey } from "@/features/work-management/my-day-api";
+import { useMyDay } from "@/features/work-management/use-my-day";
+import { PERMISSIONS } from "@/config/permissions";
 
 export default function MainLayoutWrapper({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { isLoading } = useUserContext();
+  const { isLoading, currentUser, activeCompanySlug } = useUserContext();
   const pathname = usePathname();
   const { isCollapsed: manualCollapsed } = useSidebar();
-  const { isSandbox, scenario, setScenario, toggleSandbox, currentScenarioMeta } = useSandbox();
+  const { isSandbox, setScenario, currentScenarioMeta } = useSandbox();
   const { config } = useThemeCustomizer();
   const [mounted, setMounted] = useState(false);
+  const focusDate = localDateKey();
+
+  // The focus query lives in the application frame so an active session remains
+  // visible while the user navigates between modules. React Query shares this
+  // exact cache entry with Meu Dia and the task widget.
+  const isAuthRoute = pathname.startsWith("/login");
+  const isWidgetRoute = pathname.startsWith("/widget");
+  const canUseFocus = Boolean(
+    currentUser && (
+      currentUser.is_superuser ||
+      currentUser.role === "admin" ||
+      currentUser.permissions?.some(
+        (permission) => permission.resource === PERMISSIONS.PAGE_TASKS && permission.can_view,
+      )
+    ),
+  );
+  const focusQuery = useMyDay(focusDate, {
+    enabled: mounted && !isLoading && Boolean(activeCompanySlug) && canUseFocus && !isAuthRoute && !isWidgetRoute,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  const focusActive = Boolean(focusQuery.data?.active_session);
 
   useEffect(() => {
     setMounted(true);
@@ -41,10 +67,7 @@ export default function MainLayoutWrapper({
     );
   }
 
-  // As rotas de auth (login) não devem ter sidebar
-  const isAuthRoute = pathname.startsWith("/login");
-
-  if (isAuthRoute) {
+  if (isAuthRoute || isWidgetRoute) {
     return <>{children}</>;
   }
 
@@ -57,6 +80,7 @@ export default function MainLayoutWrapper({
     pathname.startsWith("/vendas/planejamento") ||
     pathname.startsWith("/marketing") ||
     pathname.startsWith("/compras") ||
+    pathname.startsWith("/tarefas") ||
     pathname === "/vendas/assistencia" ||
     pathname === "/vendas";
 
@@ -80,8 +104,9 @@ export default function MainLayoutWrapper({
 
   return (
     <div
+      data-focus-active={focusActive ? "true" : "false"}
       className={cn(
-        "flex min-h-screen bg-background w-full max-w-[100vw] transition-all duration-300",
+        "pareto-focus-shell flex min-h-screen bg-background w-full max-w-[100vw] transition-all duration-300",
         sidebarVariant === "inset" && "p-0 md:p-3 gap-0 md:gap-2.5",
         sidebarVariant === "sidebar" && "p-0 gap-0",
         sidebarVariant === "floating" && "p-0 md:p-4 gap-0 md:gap-4"
@@ -108,6 +133,12 @@ export default function MainLayoutWrapper({
         )}
       >
         <Header />
+
+        <GlobalFocusBar
+          date={focusDate}
+          state={focusQuery.data}
+          dataUpdatedAt={focusQuery.dataUpdatedAt}
+        />
 
         {/* Sandbox Mode Banner */}
         {isSandbox && (

@@ -2,7 +2,7 @@ from typing import AsyncGenerator, Generator
 
 from fastapi import HTTPException, Request, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.core.database import get_tenant_session
 
@@ -69,6 +69,55 @@ def get_current_user(request: Request) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="Não autenticado.")
     return user
+
+
+async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
+    """Resolve the authoritative task actor from authenticated server context.
+
+    Task routes historically accepted ``X-User-*`` headers from the browser.
+    Those headers are useful only as legacy client metadata and must not decide
+    authorization.  This helper derives the identity from ``CompanyMiddleware``
+    and loads the user's role and teams from the database instead.
+    """
+    user = get_current_user(request)
+    company = getattr(request.state, "company", None)
+    if not company or not company.get("id"):
+        raise HTTPException(status_code=400, detail="Contexto de empresa não fornecido.")
+
+    actor_id = user.get("id")
+    if not actor_id:
+        raise HTTPException(status_code=401, detail="Identidade do usuário não fornecida.")
+
+    role_name = user.get("role")
+    role_id = user.get("role_id")
+    if not role_name and role_id:
+        from app.modules.auth.models import Role
+
+        role_result = await db.execute(select(Role.name).where(Role.id == role_id))
+        role_name = role_result.scalar_one_or_none()
+
+    normalized_role = str(role_name or "user").strip().lower()
+    if user.get("is_superuser"):
+        normalized_role = "admin"
+
+    from app.modules.auth.models import TeamCompany, TeamMember
+
+    team_result = await db.execute(
+        select(TeamMember.team_id)
+        .join(TeamCompany, TeamCompany.team_id == TeamMember.team_id)
+        .where(
+            TeamMember.user_id == actor_id,
+            TeamCompany.company_id == company["id"],
+        )
+    )
+    team_ids = [str(team_id) for team_id in team_result.scalars().all()]
+
+    return {
+        "id": str(actor_id),
+        "role": normalized_role,
+        "team_ids": team_ids,
+        "is_superuser": bool(user.get("is_superuser")),
+    }
 
 class RequirePermission:
     """

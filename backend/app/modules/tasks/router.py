@@ -7,13 +7,18 @@ FastAPI endpoints for task and calendar event CRUD operations.
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_tenant_db as get_async_session
+from app.core.dependencies import (
+    get_tenant_db as get_async_session,
+    resolve_task_actor,
+)
 from app.core.time import utcnow
 from app.modules.tasks import service
 from app.modules.tasks.schemas import (
+    BoardCreate,
+    BoardResponse,
     BoardColumnCreate,
     BoardColumnResponse,
     BoardColumnUpdate,
@@ -21,34 +26,119 @@ from app.modules.tasks.schemas import (
     CalendarEventResponse,
     CalendarEventUpdate,
     TaskCreate,
+    TaskTagCreate,
+    TaskTagResponse,
     TaskUpdate,
+    UserSchema,
 )
 
 router = APIRouter()
 
 
 # =============================================================================
+# BOARD ENDPOINTS
+# =============================================================================
+
+@router.get("/boards", response_model=List[BoardResponse])
+async def list_boards(
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """List boards available in the current company."""
+    await resolve_task_actor(request, db)
+    return await service.get_boards(db, request.state.company["id"])
+
+
+@router.post("/boards", response_model=BoardResponse, status_code=201)
+async def create_board(
+    request: Request,
+    board_data: BoardCreate,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Create a new task board."""
+    actor = await resolve_task_actor(request, db)
+    try:
+        return await service.create_board(
+            db,
+            request.state.company["id"],
+            board_data,
+            actor_role=actor["role"],
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+def _assert_team_access(actor: dict, team_id: Optional[str]) -> None:
+    """Reject direct access to a team outside the authenticated membership."""
+    is_admin = actor["is_superuser"] or actor["role"] == "admin"
+    if team_id and not is_admin and team_id not in actor["team_ids"]:
+        raise HTTPException(status_code=403, detail="Usuário não pertence à equipe informada.")
+
+
+# =============================================================================
 # TASK ENDPOINTS
 # =============================================================================
+
+@router.get("/supervisors", response_model=List[UserSchema])
+async def list_supervisors(
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """List supervisors available for optional task oversight."""
+    await resolve_task_actor(request, db)
+    return await service.get_supervisors(db, request.state.company["id"])
+
+
+@router.get("/tags", response_model=List[TaskTagResponse])
+async def list_task_tags(
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """List label definitions available in the active company."""
+    await resolve_task_actor(request, db)
+    return await service.get_task_tags(db, request.state.company["id"])
+
+
+@router.post("/tags", response_model=TaskTagResponse, status_code=201)
+async def create_task_tag(
+    request: Request,
+    tag_data: TaskTagCreate,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Create a colored label for the active company."""
+    actor = await resolve_task_actor(request, db)
+    try:
+        return await service.create_task_tag(
+            db,
+            request.state.company["id"],
+            tag_data,
+            actor_role=actor["role"],
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 @router.get("/tasks")
 async def list_tasks(
     request: Request,
     status: Optional[str] = Query(None, description="Filter by status"),
     due_date: Optional[str] = Query(None, description="Filter by due date (YYYY-MM-DD)"),
-    scope: Optional[str] = Query(None, description="Scope: general, team, personal"),
-    owner_id: Optional[str] = Query(None, description="Owner ID (personal scope)"),
+    scope: Optional[str] = Query(None, description="Scope: general, team, private"),
+    owner_id: Optional[str] = Query(None, description="Legacy owner filter; private scope is always current user"),
     team_id: Optional[str] = Query(None, description="Team ID (team scope)"),
-    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
-    x_team_id: Optional[str] = Header(None, alias="X-Team-Id"),
-    x_user_role: Optional[str] = Header(None, alias="X-User-Role"),
-    x_user_teams: Optional[str] = Header(None, alias="X-User-Teams"),
     db: AsyncSession = Depends(get_async_session),
 ):
     """Get all tasks, optionally filtered."""
-    effective_owner_id = owner_id or x_user_id
-    effective_team_id = team_id or x_team_id
-    actor_teams = x_user_teams.split(",") if x_user_teams else None
+    actor = await resolve_task_actor(request, db)
+    if scope == "team":
+        _assert_team_access(actor, team_id)
+
+    # Never allow a caller to select another user's private tasks.  The query
+    # parameter is retained only for backward-compatible URL shapes.
+    effective_owner_id = actor["id"] if scope in {None, "personal", "private"} else None
     tasks = await service.get_tasks(
         db,
         request.state.company["id"],
@@ -56,9 +146,11 @@ async def list_tasks(
         due_date=due_date,
         scope=scope,
         owner_id=effective_owner_id,
-        team_id=effective_team_id,
-        actor_role=x_user_role,
-        actor_teams=actor_teams,
+        team_id=team_id,
+        actor_role=actor["role"],
+        actor_teams=actor["team_ids"],
+        actor_id=actor["id"],
+        actor_is_superuser=actor["is_superuser"] or actor["role"] == "admin",
     )
     return [service.task_to_response(t) for t in tasks]
 
@@ -70,8 +162,15 @@ async def get_task(
     db: AsyncSession = Depends(get_async_session)
 ):
     """Get a specific task by ID."""
+    actor = await resolve_task_actor(request, db)
     task = await service.get_task_by_id(db, task_id, request.state.company["id"])
-    if not task:
+    if not task or not service.can_view_task(
+        task,
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        actor_teams=actor["team_ids"],
+        actor_is_superuser=actor["is_superuser"],
+    ):
         raise HTTPException(status_code=404, detail="Task not found")
     return service.task_to_response(task)
 
@@ -80,21 +179,18 @@ async def get_task(
 async def create_task(
     request: Request,
     task_data: TaskCreate,
-    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
-    x_user_role: Optional[str] = Header(None, alias="X-User-Role"),
-    x_user_teams: Optional[str] = Header(None, alias="X-User-Teams"),
     db: AsyncSession = Depends(get_async_session)
 ):
     """Create a new task."""
+    actor = await resolve_task_actor(request, db)
     try:
-        actor_teams = x_user_teams.split(",") if x_user_teams else None
         task = await service.create_task(
             db,
             request.state.company["id"],
             task_data,
-            actor_id=x_user_id,
-            actor_role=x_user_role,
-            actor_teams=actor_teams,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
@@ -108,24 +204,20 @@ async def update_task(
     task_id: int,
     request: Request,
     task_data: TaskUpdate,
-    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
-    x_team_id: Optional[str] = Header(None, alias="X-Team-Id"),
-    x_user_role: Optional[str] = Header(None, alias="X-User-Role"),
-    x_user_teams: Optional[str] = Header(None, alias="X-User-Teams"),
     db: AsyncSession = Depends(get_async_session),
 ):
     """Update an existing task."""
+    actor = await resolve_task_actor(request, db)
     try:
-        actor_teams = x_user_teams.split(",") if x_user_teams else None
         task = await service.update_task(
             db,
             task_id,
             request.state.company["id"],
             task_data,
-            actor_id=x_user_id,
-            actor_team_id=x_team_id,
-            actor_role=x_user_role,
-            actor_teams=actor_teams,
+            actor_id=actor["id"],
+            actor_team_id=None,
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
@@ -142,26 +234,20 @@ async def update_task(
 async def lock_task(
     task_id: int,
     request: Request,
-    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
-    x_team_id: Optional[str] = Header(None, alias="X-Team-Id"),
-    x_user_role: Optional[str] = Header(None, alias="X-User-Role"),
-    x_user_teams: Optional[str] = Header(None, alias="X-User-Teams"),
     db: AsyncSession = Depends(get_async_session),
 ):
     """Lock a task for editing by current user."""
-    if not x_user_id:
-        raise HTTPException(status_code=400, detail="X-User-Id header required")
+    actor = await resolve_task_actor(request, db)
     try:
-        actor_teams = x_user_teams.split(",") if x_user_teams else None
         task = await service.update_task(
             db,
             task_id,
             request.state.company["id"],
-            TaskUpdate(edit_lock_user_id=x_user_id, edit_lock_at=utcnow()),
-            actor_id=x_user_id,
-            actor_team_id=x_team_id,
-            actor_role=x_user_role,
-            actor_teams=actor_teams,
+            TaskUpdate(edit_lock_user_id=actor["id"], edit_lock_at=utcnow()),
+            actor_id=actor["id"],
+            actor_team_id=None,
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
@@ -176,19 +262,14 @@ async def lock_task(
 async def unlock_task(
     task_id: int,
     request: Request,
-    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
-    x_team_id: Optional[str] = Header(None, alias="X-Team-Id"),
-    x_user_role: Optional[str] = Header(None, alias="X-User-Role"),
-    x_user_teams: Optional[str] = Header(None, alias="X-User-Teams"),
     db: AsyncSession = Depends(get_async_session),
 ):
     """Unlock a task if current user holds the lock."""
-    if not x_user_id:
-        raise HTTPException(status_code=400, detail="X-User-Id header required")
+    actor = await resolve_task_actor(request, db)
     task = await service.get_task_by_id(db, task_id, request.state.company["id"])
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
-    if task.edit_lock_user_id != x_user_id:
+    if task.edit_lock_user_id != actor["id"]:
         raise HTTPException(status_code=403, detail="Not lock owner")
     task.edit_lock_user_id = None
     task.edit_lock_at = None
@@ -201,23 +282,19 @@ async def unlock_task(
 async def delete_task(
     task_id: int,
     request: Request,
-    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
-    x_team_id: Optional[str] = Header(None, alias="X-Team-Id"),
-    x_user_role: Optional[str] = Header(None, alias="X-User-Role"),
-    x_user_teams: Optional[str] = Header(None, alias="X-User-Teams"),
     db: AsyncSession = Depends(get_async_session),
 ):
     """Delete a task."""
+    actor = await resolve_task_actor(request, db)
     try:
-        actor_teams = x_user_teams.split(",") if x_user_teams else None
         deleted = await service.delete_task(
             db,
             task_id,
             request.state.company["id"],
-            actor_id=x_user_id,
-            actor_team_id=x_team_id,
-            actor_role=x_user_role,
-            actor_teams=actor_teams,
+            actor_id=actor["id"],
+            actor_team_id=None,
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))

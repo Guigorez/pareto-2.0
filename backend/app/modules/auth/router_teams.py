@@ -1,13 +1,13 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import RequirePermission
+from app.core.dependencies import RequirePermission, get_current_user
 from app.core.permissions import PermissionsRegistry
-from app.modules.auth.models import Team, TeamMember
+from app.modules.auth.models import Team, TeamCompany, TeamMember
 
 router = APIRouter()
 
@@ -20,6 +20,40 @@ class TeamResponse(BaseModel):
     name: str
     description: str | None = None
     member_count: int = 0
+
+
+@router.get("/mine", response_model=List[TeamResponse])
+async def list_my_teams(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Return only teams the authenticated user belongs to."""
+    stmt = (
+        select(Team)
+        .join(TeamCompany, TeamCompany.team_id == Team.id)
+        .where(TeamCompany.company_id == request.state.company["id"])
+    )
+    is_admin = current_user.get("is_superuser") or str(current_user.get("role", "")).lower() == "admin"
+    if not is_admin:
+        stmt = stmt.join(TeamMember, TeamMember.team_id == Team.id).where(
+            TeamMember.user_id == current_user["id"]
+        )
+    stmt = stmt.order_by(Team.name)
+    result = await db.execute(stmt)
+    teams = result.scalars().all()
+
+    response = []
+    for team in teams:
+        count_stmt = select(TeamMember).where(TeamMember.team_id == team.id)
+        count_result = await db.execute(count_stmt)
+        response.append({
+            "id": team.id,
+            "name": team.name,
+            "description": team.description,
+            "member_count": len(count_result.scalars().all()),
+        })
+    return response
 
 @router.get("/", response_model=List[TeamResponse])
 async def list_teams(db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view"))):

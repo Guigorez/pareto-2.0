@@ -36,7 +36,7 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
 
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("7c8d9e0f1234",)
+        assert version == ("d3e4f5a6b7c8",)
         unique_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sale_items')").fetchall()
@@ -47,6 +47,18 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             for row in connection.execute("PRAGMA index_list('sales')").fetchall()
         }
         assert "ix_sales_company_issue_date" in sales_indexes
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        assert {"daily_plans", "daily_plan_items", "focus_sessions", "task_activity", "task_assignees", "task_boards", "task_tags", "task_focus_plans", "microsoft_integrations"} <= tables
+        task_columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info('tasks')").fetchall()
+        }
+        assert "board_id" in task_columns
 
 
 def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> None:
@@ -68,6 +80,12 @@ def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> Non
         f"engine=create_engine('sqlite:///{database_url}'); "
         "SQLModel.metadata.create_all(engine); "
         "connection=engine.connect(); "
+        "connection.execute(text('DROP TABLE IF EXISTS task_assignees')); "
+        "connection.execute(text('DROP TABLE IF EXISTS task_activity')); "
+        "connection.execute(text('DROP TABLE IF EXISTS focus_sessions')); "
+        "connection.execute(text('DROP TABLE IF EXISTS daily_plan_items')); "
+        "connection.execute(text('DROP TABLE IF EXISTS daily_plans')); "
+        "connection.execute(text('DROP TABLE IF EXISTS task_focus_plans')); "
         "connection.execute(text('CREATE TABLE alembic_version "
         "(version_num VARCHAR(32) NOT NULL)')); "
         "connection.execute(text('DROP INDEX IF EXISTS ix_sales_company_issue_date')); "
@@ -106,7 +124,7 @@ def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> Non
     assert result.returncode == 0, result.stderr or result.stdout
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("7c8d9e0f1234",)
+        assert version == ("d3e4f5a6b7c8",)
         sales_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sales')").fetchall()

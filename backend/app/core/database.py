@@ -31,7 +31,7 @@ from app.core.config import settings
 
 # Once this revision is applied, the public schema no longer needs the legacy
 # ALTER TABLE fallback during every application startup.
-LEGACY_SCHEMA_MIGRATION_REVISION = "7c8d9e0f1234"
+LEGACY_SCHEMA_MIGRATION_REVISION = "a0b1c2d3e4f5"
 
 # =============================================================================
 # 1. APP DATABASE - ASYNC ENGINE (CRUD Operations)
@@ -179,12 +179,14 @@ def register_sqlmodel_metadata() -> None:
     import app.modules.finance.marketplace.models  # noqa: F401
     import app.modules.finance.models  # noqa: F401
     import app.modules.inventory.models  # noqa: F401
+    import app.modules.integrations.microsoft.models  # noqa: F401
     import app.modules.mercado_livre.models  # noqa: F401
     import app.modules.notifications.models  # noqa: F401
     import app.modules.purchase.models  # noqa: F401
     import app.modules.refunds.models  # noqa: F401
     import app.modules.rma.models  # noqa: F401
     import app.modules.sales.models  # noqa: F401
+    import app.modules.tasks.focus_models  # noqa: F401
     import app.modules.tasks.models  # noqa: F401
 
     import app.core.company  # noqa: F401
@@ -290,6 +292,15 @@ async def init_db():
             await conn.execute(text(
                 "ALTER TABLE purchase_definitive_cost ADD COLUMN IF NOT EXISTS dynamic_costs JSONB DEFAULT '{}'::jsonb"
             ))
+            # Task boards were introduced after some databases had already
+            # been created by SQLModel. Keep startup compatible until the
+            # Alembic revision is applied in every environment.
+            await conn.execute(text(
+                "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS board_id INTEGER"
+            ))
+            await conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_tasks_board_id ON tasks (board_id)"
+            ))
             
             print("[DB INIT] PostgreSQL sale_items + sales columns ensured.")
 
@@ -358,6 +369,15 @@ async def init_db():
                 
             try:
                 await conn.execute(text("ALTER TABLE purchase_definitive_cost ADD COLUMN dynamic_costs JSON DEFAULT '{}'"))
+            except Exception:
+                pass
+
+            try:
+                await conn.execute(text("ALTER TABLE tasks ADD COLUMN board_id INTEGER"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_tasks_board_id ON tasks (board_id)"))
             except Exception:
                 pass
 

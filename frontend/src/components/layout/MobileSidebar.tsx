@@ -32,6 +32,7 @@ import {
   Zap,
   Target,
   Home, 
+  Columns3,
   BarChart2, 
   BarChart3,
   SlidersHorizontal,
@@ -53,10 +54,10 @@ import {
   Globe, 
   List, 
   Users, 
-  CheckSquare, 
   Settings, 
   Search,
   ChevronDown,
+  History,
   Boxes,
   MoreHorizontal,
   Bell,
@@ -89,12 +90,21 @@ import {
   Bot
 } from "lucide-react";
 
-const baseNavGroups = [
+  const baseNavGroups = [
   {
     category: "",
     items: [
       { label: "Home", href: "/home", icon: Home, permission: PERMISSIONS.PAGE_HOME },
-      { label: "Tarefas", href: "/tarefas", icon: CheckSquare, permission: PERMISSIONS.PAGE_TASKS },
+    ],
+  },
+  {
+    category: "Tarefas",
+    items: [
+      { label: "Kanban", href: "/tarefas", icon: Columns3, permission: PERMISSIONS.PAGE_TASKS },
+      { label: "To Do / Meu dia", href: "/tarefas/meu-dia", icon: List, permission: PERMISSIONS.PAGE_TASKS },
+      { label: "Calendário", href: "/tarefas/calendario", icon: CalendarDays, permission: PERMISSIONS.PAGE_TASKS },
+      { label: "Histórico", href: "/tarefas/historico", icon: History, permission: PERMISSIONS.PAGE_TASKS },
+      { label: "Widget", href: "/widget", icon: LayoutDashboard, permission: PERMISSIONS.PAGE_TASKS },
     ],
   },
   {
@@ -156,7 +166,7 @@ const BETA_ALLOWED_ROUTES = [
   "/financeiro/lancamentos",
   "/financeiro/marketplaces",
   "/vendas/lisalog",
-  "/tarefas",
+  "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico", "/widget",
   "/configuracoes",
   "/marketing",
   "/compras",
@@ -221,6 +231,11 @@ export function MobileSidebar() {
     if (href === "/financeiro") {
       const financeSiblings = ["/financeiro/lancamentos", "/financeiro/marketplaces"];
       return pathname === "/financeiro" || (pathname.startsWith("/financeiro") && !financeSiblings.some(s => pathname.startsWith(s)));
+    }
+
+    if (href === "/tarefas") {
+      const taskSiblings = ["/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico"];
+      return pathname === "/tarefas" || (pathname.startsWith("/tarefas") && !taskSiblings.some(s => pathname.startsWith(s)));
     }
 
     return pathname.startsWith(href);

@@ -146,12 +146,16 @@ from app.modules.sales.router import router as sales_router
 from app.modules.sales.sync_router import router as sales_sync_router
 from app.modules.search.router import router as search_router
 from app.modules.tasks.router import router as tasks_router
+from app.modules.tasks.focus_router import router as tasks_focus_router
+
+from app.modules.cron.router import router as cron_router
 
 from app.modules.cron.router import router as cron_router
 from app.modules.mercado_livre.router import router as mercado_livre_router
 from app.modules.rma.router import router as rma_router
 from app.modules.guilhermina.router import router as guilhermina_router
 from app.modules.nala.router import router as nala_router
+from app.modules.integrations.microsoft.router import router as microsoft_router
 
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
 app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])
@@ -166,17 +170,17 @@ app.include_router(operation_router, prefix=f"{settings.API_V1_STR}/purchase/ope
 app.include_router(factory_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchase Factories"])
 app.include_router(etiquetas_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchase Etiquetas"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
+app.include_router(tasks_focus_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks Focus"])
 app.include_router(rma_router, prefix=f"{settings.API_V1_STR}/rma", tags=["RMA / Assistência Técnica"])
 from app.modules.auth.router_companies import router as auth_companies_router
 from app.modules.auth.router_members import router as members_router
 from app.modules.auth.router_teams import router as teams_router
+from app.modules.admin.router_companies import router as admin_companies_router
 
+app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
 app.include_router(members_router, prefix=f"{settings.API_V1_STR}/members", tags=["Members"])
 app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles"])
 app.include_router(teams_router, prefix=f"{settings.API_V1_STR}/teams", tags=["Teams"])
-app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
-from app.modules.admin.router_companies import router as admin_companies_router
-
 app.include_router(admin_companies_router, prefix=f"{settings.API_V1_STR}/admin/companies", tags=["Admin Companies"])
 app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
 app.include_router(search_router, prefix=f"{settings.API_V1_STR}/search", tags=["Search"])
@@ -189,6 +193,7 @@ app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", ta
 app.include_router(mercado_livre_router, prefix=f"{settings.API_V1_STR}/ml", tags=["Mercado Livre"])
 app.include_router(guilhermina_router, prefix=f"{settings.API_V1_STR}", tags=["Guilhermina Megatron AI"])
 app.include_router(nala_router, prefix=f"{settings.API_V1_STR}", tags=["Nala AI - Compras & COMEX"])
+app.include_router(microsoft_router, prefix=f"{settings.API_V1_STR}", tags=["Integrations - Microsoft"])
 
 # Force reload to apply router changes
 @app.get("/")
@@ -199,5 +204,3 @@ async def root():
         "version": "2.4.0",
         "docs": "/docs"
     }
-
-# touch

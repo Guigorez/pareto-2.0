@@ -8,17 +8,21 @@ import json
 from datetime import datetime, timedelta
 from typing import Any, List, Optional, cast
 
+from sqlalchemy import exists, func, or_, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.time import utcnow
-from app.modules.tasks.models import BoardColumn, CalendarEvent, Task
+from app.modules.tasks.focus_models import TaskActivity
+from app.modules.tasks.models import BoardColumn, CalendarEvent, Task, TaskAssignee, TaskBoard, TaskTag
 from app.modules.tasks.schemas import (
+    BoardCreate,
     BoardColumnCreate,
     BoardColumnUpdate,
     CalendarEventCreate,
     CalendarEventUpdate,
     TaskCreate,
+    TaskTagCreate,
     TaskUpdate,
 )
 
@@ -47,6 +51,193 @@ def deserialize_json_field(data: Optional[str], default=None):
         return default if default is not None else []
 
 
+def normalize_tags(tags: Optional[list[str]]) -> list[str]:
+    """Trim and de-duplicate task labels while preserving their casing."""
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for value in tags or []:
+        cleaned = " ".join(str(value).strip().split())
+        if not cleaned:
+            continue
+        key = cleaned.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        normalized.append(cleaned)
+    return normalized
+
+
+async def _sync_normalized_assignees(
+    db: AsyncSession,
+    task_id: int,
+    assignees: Optional[list[Any]],
+) -> None:
+    """Keep the normalized assignment table aligned with the legacy JSON.
+
+    The JSON projection is retained for backwards-compatible responses, but
+    all new writes also become queryable rows. Existing rows are backfilled by
+    the migration and malformed legacy entries are simply ignored.
+    """
+    result = await db.execute(select(TaskAssignee).where(TaskAssignee.task_id == task_id))
+    for existing in result.scalars().all():
+        await db.delete(existing)
+    await db.flush()
+
+    seen_ids: set[str] = set()
+    for index, assignee in enumerate(assignees or []):
+        payload = assignee.model_dump() if hasattr(assignee, "model_dump") else assignee
+        if not isinstance(payload, dict) or not payload.get("id"):
+            continue
+        user_id = str(payload["id"])
+        if user_id in seen_ids:
+            continue
+        seen_ids.add(user_id)
+        db.add(TaskAssignee(
+            task_id=task_id,
+            user_id=user_id,
+            role=str(payload.get("role") or ("primary" if index == 0 else "collaborator")),
+        ))
+    await db.flush()
+
+
+async def _ensure_supervisor_for_company(
+    db: AsyncSession,
+    supervisor_id: str,
+    company_id: int,
+) -> None:
+    """Ensure a selected supervisor belongs to the active company.
+
+    Supervisors are regular users with a supervisor/manager role.  The
+    membership check deliberately accepts either a direct company membership
+    or membership in a team linked to the company, matching the task access
+    model used elsewhere in this module.
+    """
+    result = await db.execute(
+        text(
+            """
+            SELECT u.id
+            FROM "user" AS u
+            LEFT JOIN roles AS r ON r.id = u.role_id
+            LEFT JOIN user_companies AS uc
+              ON uc.user_id = u.id AND uc.company_id = :company_id
+            WHERE u.id = :user_id
+              AND (
+                lower(COALESCE(r.name, '')) LIKE '%supervisor%'
+                OR lower(COALESCE(r.name, '')) LIKE '%gerente%'
+                OR lower(COALESCE(uc.role, '')) LIKE '%supervisor%'
+                OR lower(COALESCE(uc.role, '')) LIKE '%gerente%'
+              )
+              AND (
+                uc.user_id IS NOT NULL
+                OR EXISTS (
+                  SELECT 1
+                  FROM team_members AS tm
+                  JOIN team_companies AS tc ON tc.team_id = tm.team_id
+                  WHERE tm.user_id = u.id AND tc.company_id = :company_id
+                )
+              )
+            LIMIT 1
+            """
+        ),
+        {"user_id": str(supervisor_id), "company_id": company_id},
+    )
+    if result.scalar_one_or_none() is None:
+        raise ValueError("Supervisor não encontrado na empresa atual.")
+
+
+async def _validate_supervisor_assignees(
+    db: AsyncSession,
+    assignees: Optional[list[Any]],
+    company_id: int,
+) -> None:
+    """Validate every assignee explicitly marked with the supervisor role."""
+    for assignee in assignees or []:
+        payload = assignee.model_dump() if hasattr(assignee, "model_dump") else assignee
+        if not isinstance(payload, dict) or str(payload.get("role") or "").lower() != "supervisor":
+            continue
+        supervisor_id = payload.get("id")
+        if supervisor_id:
+            await _ensure_supervisor_for_company(db, str(supervisor_id), company_id)
+
+
+async def get_supervisors(db: AsyncSession, company_id: int) -> list[dict[str, Any]]:
+    """Return safe, role-filtered supervisor options for task assignment."""
+    result = await db.execute(
+        text(
+            """
+            SELECT
+              u.id,
+              COALESCE(NULLIF(u.name, ''), 'Supervisor') AS name,
+              u.image AS avatar,
+              'supervisor' AS role
+            FROM "user" AS u
+            LEFT JOIN roles AS r ON r.id = u.role_id
+            LEFT JOIN user_companies AS uc
+              ON uc.user_id = u.id AND uc.company_id = :company_id
+            WHERE (
+              lower(COALESCE(r.name, '')) LIKE '%supervisor%'
+              OR lower(COALESCE(r.name, '')) LIKE '%gerente%'
+              OR lower(COALESCE(uc.role, '')) LIKE '%supervisor%'
+              OR lower(COALESCE(uc.role, '')) LIKE '%gerente%'
+            )
+            AND (
+              uc.user_id IS NOT NULL
+              OR EXISTS (
+                SELECT 1
+                FROM team_members AS tm
+                JOIN team_companies AS tc ON tc.team_id = tm.team_id
+                WHERE tm.user_id = u.id AND tc.company_id = :company_id
+              )
+            )
+            ORDER BY lower(COALESCE(NULLIF(u.name, ''), 'Supervisor'))
+            """
+        ),
+        {"company_id": company_id},
+    )
+    return [dict(row._mapping) for row in result.fetchall()]
+
+
+async def get_task_tags(db: AsyncSession, company_id: int) -> List[TaskTag]:
+    """List the active company's label definitions."""
+    result = await db.execute(
+        select(TaskTag)
+        .where(cast(Any, TaskTag.company_id) == company_id)
+        .order_by(cast(Any, TaskTag.title))
+    )
+    return list(result.scalars().all())
+
+
+async def create_task_tag(
+    db: AsyncSession,
+    company_id: int,
+    tag_data: TaskTagCreate,
+    actor_role: Optional[str] = None,
+) -> TaskTag:
+    """Create a company label, rejecting case-insensitive duplicates."""
+    if actor_role == "supervisor":
+        raise PermissionError("Supervisor cannot create tags")
+
+    title = " ".join(tag_data.title.strip().split())
+    if not title:
+        raise ValueError("Tag title is required")
+    color = tag_data.color.strip().lower()
+
+    existing = await db.execute(
+        select(TaskTag).where(
+            cast(Any, TaskTag.company_id) == company_id,
+            func.lower(cast(Any, TaskTag.title)) == title.casefold(),
+        )
+    )
+    if existing.scalar_one_or_none() is not None:
+        raise ValueError("Já existe uma etiqueta com esse título.")
+
+    tag = TaskTag(company_id=company_id, title=title, color=color)
+    db.add(tag)
+    await db.flush()
+    await db.refresh(tag)
+    return tag
+
+
 # =============================================================================
 # TASK CRUD
 # =============================================================================
@@ -61,6 +252,8 @@ async def get_tasks(
     team_id: Optional[str] = None,
     actor_role: Optional[str] = None,
     actor_teams: Optional[List[str]] = None,
+    actor_id: Optional[str] = None,
+    actor_is_superuser: bool = False,
 ) -> List[Task]:
     """Get all tasks, optionally filtered by status or due_date."""
     query = select(Task).where(cast(Any, Task.company_id) == company_id).order_by(cast(Any, Task.created_at).desc())
@@ -78,31 +271,64 @@ async def get_tasks(
                 cast(Any, Task.visibility_scope) == "team",
                 cast(Any, Task.team_id) == team_id,
             )
+        elif actor_is_superuser or actor_role == "admin":
+            query = query.where(cast(Any, Task.visibility_scope) == "team")
         elif actor_teams:
             query = query.where(
                 cast(Any, Task.visibility_scope) == "team",
                 cast(Any, Task.team_id).in_(actor_teams),
             )
-    elif scope == "personal" and owner_id:
+    elif scope in {"personal", "private"} and owner_id:
         query = query.where(
-            cast(Any, Task.visibility_scope) == "personal",
+            cast(Any, Task.visibility_scope).in_(["personal", "private"]),
             cast(Any, Task.owner_id) == owner_id,
         )
     elif scope is None:
-        # Default: show all non-personal plus own personal
-        if owner_id:
-            query = query.where(
-                (cast(Any, Task.visibility_scope) != "personal")
-                | ((cast(Any, Task.visibility_scope) == "personal") & (cast(Any, Task.owner_id) == owner_id))
+        # Meu dia must not leak another team's work.  General tasks are shared;
+        # team tasks are limited to the actor's memberships; private tasks are
+        # limited to the actor even when the actor is an administrator.
+        visibility_clauses = [cast(Any, Task.visibility_scope) == "general"]
+        if actor_is_superuser:
+            visibility_clauses.append(cast(Any, Task.visibility_scope) == "team")
+        elif actor_teams or actor_id:
+            team_visibility = []
+            if actor_teams:
+                team_visibility.append(cast(Any, Task.team_id).in_(actor_teams))
+            if actor_id:
+                # ``assignees`` is a legacy JSON text column.  Keep explicit
+                # cross-team assignments visible in Meu dia until it is
+                # replaced by the normalized task_assignees table.
+                team_visibility.extend(
+                    cast(Any, Task.assignees).contains(token)
+                    for token in (
+                        f'"id": "{actor_id}"',
+                        f'"id":"{actor_id}"',
+                    )
+                )
+                team_visibility.append(
+                    exists(
+                        select(TaskAssignee.task_id).where(
+                            TaskAssignee.task_id == Task.id,
+                            TaskAssignee.user_id == actor_id,
+                        )
+                    )
+                )
+            visibility_clauses.append(
+                (cast(Any, Task.visibility_scope) == "team")
+                & or_(*team_visibility)
             )
-        else:
-            query = query.where(cast(Any, Task.visibility_scope) != "personal")
+        if owner_id:
+            visibility_clauses.append(
+                cast(Any, Task.visibility_scope).in_(["personal", "private"])
+                & (cast(Any, Task.owner_id) == owner_id)
+            )
+        query = query.where(or_(*visibility_clauses))
 
-    if scope == "personal":
+    if scope in {"personal", "private"}:
         # Personal scope requires user ID and prevents seeing others' tasks
         if owner_id:
              query = query.where(
-                cast(Any, Task.visibility_scope) == "personal",
+                cast(Any, Task.visibility_scope).in_(["personal", "private"]),
                 cast(Any, Task.owner_id) == owner_id,
             )
         else:
@@ -122,6 +348,50 @@ async def get_task_by_id(db: AsyncSession, task_id: int, company_id: int) -> Opt
     return result.scalar_one_or_none()
 
 
+def can_view_task(
+    task: Task,
+    actor_id: Optional[str],
+    actor_role: Optional[str] = None,
+    actor_teams: Optional[List[str]] = None,
+    actor_is_superuser: bool = False,
+) -> bool:
+    """Return whether an authenticated actor may see a task.
+
+    This check deliberately treats private tasks as private even for an
+    administrator.  Company administration and personal content are separate
+    concerns; exposing a private task must be an explicit product decision.
+    """
+    scope = task.visibility_scope
+
+    if scope in {"personal", "private"}:
+        return bool(actor_id and actor_id == task.owner_id)
+
+    if scope == "general":
+        return True
+
+    if scope == "team":
+        if actor_is_superuser or actor_role == "admin":
+            return True
+        if actor_teams and task.team_id in actor_teams:
+            return True
+        return _actor_is_assignee(task, actor_id)
+
+    return False
+
+
+def _actor_is_assignee(task: Task, actor_id: Optional[str]) -> bool:
+    if not actor_id or not task.assignees:
+        return False
+    try:
+        assignees_list = json.loads(task.assignees)
+    except (json.JSONDecodeError, TypeError):
+        return False
+    return any(
+        isinstance(assignee, dict) and str(assignee.get("id")) == str(actor_id)
+        for assignee in assignees_list
+    )
+
+
 async def create_task(
     db: AsyncSession,
     company_id: int,
@@ -134,18 +404,28 @@ async def create_task(
     if actor_role == "supervisor":
         raise PermissionError("Supervisor cannot create tasks")
 
-    _validate_visibility(task_data.visibility_scope, task_data.owner_id, task_data.team_id)
+    owner_id = task_data.owner_id
+    if task_data.visibility_scope in {"personal", "private"} and not owner_id and actor_id:
+        # The session is authoritative; clients should not need to know the
+        # internal user id to create a private task for themselves.
+        owner_id = actor_id
 
-    if task_data.visibility_scope == "personal" and actor_id and task_data.owner_id != actor_id:
+    _validate_visibility(task_data.visibility_scope, owner_id, task_data.team_id)
+
+    if task_data.visibility_scope in {"personal", "private"} and actor_id and owner_id != actor_id:
         raise PermissionError("Cannot create personal task for another user")
 
-    if actor_role != "admin" and task_data.visibility_scope != "personal":
+    if actor_role != "admin" and task_data.visibility_scope not in {"personal", "private"}:
         if task_data.team_id and actor_teams and task_data.team_id not in actor_teams:
             raise PermissionError("Cannot create task outside your teams")
+    if task_data.board_id is not None:
+        await _get_board_for_company(db, task_data.board_id, company_id)
+    await _validate_supervisor_assignees(db, task_data.assignees, company_id)
     # Serialize JSON fields to strings
     task = Task(
         company_id=company_id,
         title=task_data.title,
+        board_id=task_data.board_id,
         description=task_data.description,
         status=task_data.status,
         priority=task_data.priority,
@@ -153,14 +433,25 @@ async def create_task(
         due_date=task_data.due_date,
         project=task_data.project,
         visibility_scope=task_data.visibility_scope,
-        owner_id=task_data.owner_id,
+        owner_id=owner_id,
         team_id=task_data.team_id,
-        tags=serialize_json_field(task_data.tags),
+        tags=serialize_json_field(normalize_tags(task_data.tags)),
         assignees=serialize_json_field([a.model_dump() for a in (task_data.assignees or [])]),
         subtasks=serialize_json_field([s.model_dump() for s in (task_data.subtasks or [])]),
     )
     db.add(task)
     await db.flush()
+    if task.id is not None:
+        await _sync_normalized_assignees(db, task.id, task_data.assignees)
+        if actor_id:
+            db.add(TaskActivity(
+                company_id=company_id,
+                task_id=task.id,
+                actor_id=actor_id,
+                event_type="task_created",
+                source_client="web",
+                to_status=task.status,
+            ))
     await db.refresh(task)
     return task
 
@@ -188,13 +479,21 @@ async def update_task(
         raise RuntimeError("Task is locked by another user")
     
     update_data = task_data.model_dump(exclude_unset=True)
+
+    if "board_id" in update_data and update_data["board_id"] is not None:
+        await _get_board_for_company(db, update_data["board_id"], company_id)
     
     # Track if status is changing to/from done
     old_status = task.status
+    old_priority = task.priority
+    old_scope = task.visibility_scope
+    old_owner_id = task.owner_id
+    old_team_id = task.team_id
+    old_assignees = deserialize_json_field(task.assignees, [])
     new_status = update_data.get('status', old_status)
     
     # Update simple fields
-    for field in ['title', 'description', 'status', 'priority', 'start_date', 'due_date', 'project', 'visibility_scope', 'owner_id', 'team_id']:
+    for field in ['title', 'board_id', 'description', 'status', 'priority', 'start_date', 'due_date', 'project', 'visibility_scope', 'owner_id', 'team_id']:
         if field in update_data:
             setattr(task, field, update_data[field])
 
@@ -209,17 +508,75 @@ async def update_task(
     
     # Handle JSON fields
     if 'tags' in update_data and update_data['tags'] is not None:
-        task.tags = serialize_json_field(update_data['tags'])
+        task.tags = serialize_json_field(normalize_tags(update_data['tags']))
     if 'assignees' in update_data and update_data['assignees'] is not None:
         assignees = update_data.get("assignees")
+        await _validate_supervisor_assignees(db, assignees, company_id)
         task.assignees = serialize_json_field([
             a.model_dump() if hasattr(a, "model_dump") else a for a in (assignees or [])
         ])
+        if task.id is not None:
+            await _sync_normalized_assignees(db, task.id, assignees)
     if 'subtasks' in update_data and update_data['subtasks'] is not None:
         subtasks = update_data.get("subtasks")
         task.subtasks = serialize_json_field([
             s.model_dump() if hasattr(s, "model_dump") else s for s in (subtasks or [])
         ])
+
+    if actor_id and task.id is not None and new_status != old_status:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=actor_id,
+            event_type="task_status_changed",
+            source_client="web",
+            from_status=old_status,
+            to_status=new_status,
+        ))
+
+    if actor_id and task.id is not None and "priority" in update_data and task.priority != old_priority:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=actor_id,
+            event_type="task_priority_changed",
+            source_client="web",
+            payload=serialize_json_field({"from": old_priority, "to": task.priority}),
+        ))
+
+    if actor_id and task.id is not None and any(
+        field in update_data and getattr(task, field) != old_value
+        for field, old_value in (
+            ("visibility_scope", old_scope),
+            ("owner_id", old_owner_id),
+            ("team_id", old_team_id),
+        )
+    ):
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=actor_id,
+            event_type="task_ownership_changed",
+            source_client="web",
+            payload=serialize_json_field({
+                "from": {"scope": old_scope, "owner_id": old_owner_id, "team_id": old_team_id},
+                "to": {"scope": task.visibility_scope, "owner_id": task.owner_id, "team_id": task.team_id},
+            }),
+        ))
+
+    if actor_id and task.id is not None and "assignees" in update_data:
+        new_assignees = deserialize_json_field(task.assignees, [])
+        old_ids = sorted(str(item.get("id")) for item in old_assignees if isinstance(item, dict) and item.get("id"))
+        new_ids = sorted(str(item.get("id")) for item in new_assignees if isinstance(item, dict) and item.get("id"))
+        if old_ids != new_ids:
+            db.add(TaskActivity(
+                company_id=company_id,
+                task_id=task.id,
+                actor_id=actor_id,
+                event_type="task_assignees_changed",
+                source_client="web",
+                payload=serialize_json_field({"from": old_ids, "to": new_ids}),
+            ))
     
     if actor_id is not None:
         task.edit_lock_user_id = actor_id
@@ -264,6 +621,7 @@ def task_to_response(task: Task) -> dict:
     return {
         "id": task.id,
         "title": task.title,
+        "board_id": task.board_id,
         "description": task.description,
         "status": task.status,
         "priority": task.priority,
@@ -285,9 +643,9 @@ def task_to_response(task: Task) -> dict:
 
 
 def _validate_visibility(scope: str, owner_id: Optional[str], team_id: Optional[str]) -> None:
-    if scope not in {"general", "team", "personal"}:
+    if scope not in {"general", "team", "personal", "private"}:
         raise ValueError("invalid visibility scope")
-    if scope == "personal" and not owner_id:
+    if scope in {"personal", "private"} and not owner_id:
         raise ValueError("owner_id is required for personal scope")
     if scope == "team" and not team_id:
         raise ValueError("team_id is required for team scope")
@@ -301,20 +659,13 @@ def _can_edit_task(
     actor_teams: Optional[List[str]],
 ) -> bool:
     # 1. Personal Scope: SACRED - Only owner can edit
-    if task.visibility_scope == "personal":
+    if task.visibility_scope in {"personal", "private"}:
         return actor_id is not None and actor_id == task.owner_id
 
     # 2. Assignee Cross-Team Rule: If you are assigned, you can edit
     # Parse assignees JSON string to check if actor is in it
-    if actor_id and task.assignees:
-        try:
-            assignees_list = json.loads(task.assignees)
-            # Check if actor_id is in the list of assignees (assuming list of objects with 'id')
-            for assignee in assignees_list:
-                if isinstance(assignee, dict) and assignee.get("id") == actor_id:
-                    return True
-        except (json.JSONDecodeError, TypeError):
-            pass
+    if _actor_is_assignee(task, actor_id):
+        return True
 
     # 3. Supervisor: Global Read-Only
     if actor_role == "supervisor":
@@ -427,6 +778,59 @@ async def delete_event(db: AsyncSession, event_id: int, company_id: int) -> bool
     await db.delete(event)
     await db.flush()
     return True
+
+
+# =============================================================================
+# BOARD CRUD
+# =============================================================================
+
+async def get_boards(db: AsyncSession, company_id: int) -> List[TaskBoard]:
+    """List active boards belonging to the current company."""
+    result = await db.execute(
+        select(TaskBoard)
+        .where(cast(Any, TaskBoard.company_id) == company_id)
+        .order_by(cast(Any, TaskBoard.created_at))
+    )
+    return list(result.scalars().all())
+
+
+async def _get_board_for_company(db: AsyncSession, board_id: int, company_id: int) -> TaskBoard:
+    """Resolve a board within the tenant and reject cross-company IDs."""
+    result = await db.execute(
+        select(TaskBoard).where(
+            cast(Any, TaskBoard.id) == board_id,
+            cast(Any, TaskBoard.company_id) == company_id,
+        )
+    )
+    board = result.scalar_one_or_none()
+    if board is None:
+        raise ValueError("Board not found for this company")
+    return board
+
+
+async def create_board(
+    db: AsyncSession,
+    company_id: int,
+    board_data: BoardCreate,
+    actor_role: Optional[str] = None,
+) -> TaskBoard:
+    """Create a named board for the current company."""
+    if actor_role == "supervisor":
+        raise PermissionError("Supervisor cannot create boards")
+
+    name = board_data.name.strip()
+    if not name:
+        raise ValueError("Board name is required")
+
+    board = TaskBoard(
+        company_id=company_id,
+        name=name,
+        description=(board_data.description.strip() or None) if board_data.description else None,
+    )
+    db.add(board)
+    await db.flush()
+    await db.refresh(board)
+    return board
 
 
 # =============================================================================

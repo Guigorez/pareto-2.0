@@ -1,6 +1,6 @@
 export const PERMISSIONS = {
   PAGE_HOME: 'Geral / Home',
-  PAGE_TASKS: 'Geral / Tarefas',
+  PAGE_TASKS: 'Geral / Trabalho',
   
   PAGE_SALES_DASHBOARD: 'Vendas / Vendas',
   PAGE_SALES_GOALS: 'Vendas / Luneta',

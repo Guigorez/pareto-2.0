@@ -30,12 +30,7 @@
   },
   "src/app/home/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    }
-  },
-  "src/app/tarefas/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 1
     }
   },
   "src/app/vendas/assistencia/page.tsx": {
@@ -332,48 +327,6 @@
   "src/components/modules/sales/sop/types.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/components/modules/tasks/BoardView.tsx": {
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 1
-    },
-    "react/no-unescaped-entities": {
-      "count": 6
-    }
-  },
-  "src/components/modules/tasks/CalendarEventModal.tsx": {
-    "prefer-const": {
-      "count": 1
-    },
-    "react-hooks/purity": {
-      "count": 1
-    }
-  },
-  "src/components/modules/tasks/CreateTaskModal.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/modules/tasks/TaskModal.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "react-hooks/preserve-manual-memoization": {
-      "count": 2
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/modules/tasks/TaskQuickModal.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/modules/tasks/TeamSchedule.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
     }
   },
   "src/components/ui/smart-calendar.tsx": {

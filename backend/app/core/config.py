@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     WHATSAPP_INSTANCE: str = "guilhermina"
     WHATSAPP_TO: str = ""
 
+    # Microsoft Graph Integration (Teams & Outlook Calendar)
+    MICROSOFT_CLIENT_ID: str = ""
+    MICROSOFT_CLIENT_SECRET: str = ""
+    MICROSOFT_TENANT_ID: str = ""
+    MICROSOFT_REDIRECT_URI: str = "http://localhost:8000/api/v1/integrations/microsoft/callback"
+    FRONTEND_URL: str = "http://localhost:3000"
+
     # CORS
     BACKEND_CORS_ORIGINS: Union[list[str], str] = [
         "http://localhost:3000",

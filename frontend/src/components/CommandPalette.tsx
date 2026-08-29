@@ -7,7 +7,7 @@ import {
     Settings,
     Container,
     LayoutDashboard,
-    ListTodo,
+    Columns3,
     Loader2,
     Package,
     ShoppingCart,
@@ -26,7 +26,9 @@ import {
     FileText,
     Star,
     History,
-    Zap
+    Zap,
+    Target,
+    AppWindow
 } from "lucide-react"
 
 import {
@@ -64,7 +66,10 @@ const STATIC_PAGES = [
     { id: 'nav_finance', title: 'Posição Consolidada', subtitle: 'Visão geral de caixa, tesouraria e capital imobilizado', url: '/financeiro', icon: PiggyBank, color: 'text-emerald-500', synonyms: ['financeiro', 'finance', 'caixa', 'tesouraria', 'consolidado'] },
     { id: 'nav_finance_postings', title: 'Lançamentos', subtitle: 'Movimentações de entrada e saída de caixa', url: '/financeiro/lancamentos', icon: Receipt, color: 'text-emerald-500', synonyms: ['lançamentos', 'movimentações', 'despesas', 'entradas', 'saídas'] },
     { id: 'nav_finance_marketplaces', title: 'Conciliação de Marketplaces', subtitle: 'Extrator e conciliação de custos por marketplace', url: '/financeiro/marketplaces', icon: Store, color: 'text-emerald-500', synonyms: ['marketplaces', 'conciliação', 'extrator', 'custos', 'taxas'] },
-    { id: 'nav_tasks', title: 'Tarefas', subtitle: 'Quadro de tarefas e projetos', url: '/tarefas', icon: ListTodo, color: 'text-amber-500', synonyms: ['tarefas', 'tasks', 'projetos', 'to do'] },
+    { id: 'nav_work', title: 'Kanban de tarefas', subtitle: 'Quadro, tabela e lista', url: '/tarefas', icon: Columns3, color: 'text-blue-500', synonyms: ['tarefas', 'trabalho', 'kanban', 'projetos', 'to do'] },
+    { id: 'nav_my_day', title: 'Meu dia', subtitle: 'Compromissos e foco', url: '/tarefas/meu-dia', icon: Target, color: 'text-amber-500', synonyms: ['to do', 'foco', 'hoje', 'tarefas do dia'] },
+    { id: 'nav_widget', title: 'Widget do Meu dia', subtitle: 'Superfície compacta para desktop', url: '/widget', icon: AppWindow, color: 'text-blue-500', synonyms: ['widget', 'desktop', 'janela', 'foco compacto'] },
+    { id: 'nav_calendar', title: 'Calendário de trabalho', subtitle: 'Prazos e agenda unificada', url: '/tarefas/calendario', icon: CalendarDays, color: 'text-violet-500', synonyms: ['agenda', 'calendário', 'prazos'] },
     { id: 'nav_settings', title: 'Configurações', subtitle: 'Preferências e contas do Pareto', url: '/configuracoes', icon: Settings, color: 'text-slate-500', synonyms: ['configurações', 'settings', 'ajustes'] },
     
     // Abas Compras
@@ -149,7 +154,7 @@ export function CommandPalette() {
             setLoading(true)
             try {
                 const res = await axios.get<{ results: SearchResult[] }>(`http://localhost:8000/api/v1/search?q=${encodeURIComponent(query)}`)
-                setResults(res.data.results)
+                setResults(res.data.results.filter((result) => result.type !== "task"))
             } catch (err) {
                 console.error("Search failed:", err)
             } finally {
@@ -181,7 +186,6 @@ export function CommandPalette() {
 
     const operations = results.filter(r => r.type === "operation")
     const containers = results.filter(r => r.type === "container")
-    const tasks = results.filter(r => r.type === "task")
     const products = results.filter(r => r.type === "product")
     const sales = results.filter(r => r.type === "sale")
 
@@ -444,26 +448,6 @@ export function CommandPalette() {
                                     </CommandGroup>
                                 )}
 
-                                {tasks.length > 0 && (
-                                    <CommandGroup heading="Minhas Tarefas" className="mb-4">
-                                        {tasks.map(tk => (
-                                            <CommandItem
-                                                key={tk.id}
-                                                value={tk.id}
-                                                onSelect={() => runCommand(() => router.push(tk.url))}
-                                                className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-50 aria-selected:bg-slate-50 dark:hover:bg-slate-800/50 dark:aria-selected:bg-slate-800/50 cursor-pointer transition-colors"
-                                            >
-                                                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-amber-50/50 dark:bg-amber-900/20 text-amber-600">
-                                                    <ListTodo className="h-4 w-4" />
-                                                </div>
-                                                <div className="flex flex-col">
-                                                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{tk.title}</span>
-                                                    <span className="text-[11px] text-amber-600/80 font-medium">Status: {tk.subtitle}</span>
-                                                </div>
-                                            </CommandItem>
-                                        ))}
-                                    </CommandGroup>
-                                )}
                                 {products.length > 0 && (
                                     <CommandGroup heading="Produtos (Estoque)" className="mb-4">
                                         {products.map(p => (

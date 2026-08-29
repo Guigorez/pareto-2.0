@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect, useMemo } from "react";
 import {
   Home,
-  CheckSquare,
+  Columns3,
+  ListTodo,
   TrendingUp,
   Boxes,
   LineChart,
@@ -30,6 +31,7 @@ import {
   CalendarRange,
   Truck,
   CalendarDays,
+  AppWindow,
   MousePointerClick,
   Sparkles,
   Container,
@@ -40,6 +42,7 @@ import {
   Menu,
   ChevronDown,
   ChevronsUpDown,
+  History,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -66,12 +69,24 @@ const baseNavGroups = [
     category: "",
     items: [
       { label: "Home", href: "/home", icon: Home, permission: PERMISSIONS.PAGE_HOME },
-      { label: "Tarefas", href: "/tarefas", icon: CheckSquare, permission: PERMISSIONS.PAGE_TASKS },
     ],
   },
   {
     category: "Menu",
     items: [
+      {
+        label: "Tarefas",
+        href: "/tarefas",
+        icon: Columns3,
+        permission: PERMISSIONS.PAGE_TASKS,
+        children: [
+          { label: "Kanban", href: "/tarefas", icon: Columns3, permission: PERMISSIONS.PAGE_TASKS },
+          { label: "To Do / Meu dia", href: "/tarefas/meu-dia", icon: ListTodo, permission: PERMISSIONS.PAGE_TASKS },
+          { label: "Calendário", href: "/tarefas/calendario", icon: CalendarDays, permission: PERMISSIONS.PAGE_TASKS },
+          { label: "Histórico", href: "/tarefas/historico", icon: History, permission: PERMISSIONS.PAGE_TASKS },
+          { label: "Widget", href: "/widget", icon: AppWindow, permission: PERMISSIONS.PAGE_TASKS },
+        ],
+      },
       {
         label: "Vendas",
         icon: TrendingUp,
@@ -139,7 +154,7 @@ const BETA_ALLOWED_ROUTES = [
   "/home", "/vendas", "/vendas/estrategia", "/vendas/luneta",
   "/vendas/viabilidade-margem", "/vendas/inventario", "/financeiro", "/financeiro/relatorios",
   "/financeiro/lancamentos", "/financeiro/marketplaces",
-  "/vendas/lisalog", "/tarefas", "/configuracoes",
+  "/vendas/lisalog", "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico", "/widget", "/configuracoes",
   "/marketing", "/compras", "/compras/gestao",
   "/compras/catalogo", "/compras/impostos",
   "/compras/pesquisa-importacao", "/compras/fabricas", "/vendas/planejamento",
@@ -182,6 +197,23 @@ function NavItem({ item, isActive, isCollapsed }: { item: any, isActive: (href: 
   const Icon = item.icon;
 
   if (hasChildren) {
+    if (isCollapsed && item.href) {
+      return (
+        <li>
+          <Link
+            href={item.href}
+            className={cn(
+              "flex items-center justify-center rounded-md p-2 transition-colors",
+              isChildActive ? "bg-primary/12 text-primary dark:bg-primary/20" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+            title={item.label}
+          >
+            {Icon && <Icon className="w-4 h-4 shrink-0" />}
+          </Link>
+        </li>
+      )
+    }
+
     return (
       <li className="flex flex-col">
         <button
@@ -330,6 +362,11 @@ export function Sidebar() {
     if (href === "/financeiro") {
       const siblings = ["/financeiro/lancamentos", "/financeiro/marketplaces"];
       return pathname === "/financeiro" || (pathname.startsWith("/financeiro") && !siblings.some(s => pathname.startsWith(s)));
+    }
+
+    if (href === "/tarefas") {
+      const siblings = ["/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico"];
+      return pathname === "/tarefas" || (pathname.startsWith("/tarefas") && !siblings.some(s => pathname.startsWith(s)));
     }
 
     return pathname.startsWith(href);

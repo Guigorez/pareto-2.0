@@ -7,9 +7,39 @@ SQLModel ORM models for persisting tasks and calendar events.
 from datetime import date, datetime
 from typing import ClassVar, Optional
 
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, SQLModel, UniqueConstraint
 
 from app.core.time import utcnow
+
+
+class TaskBoard(SQLModel, table=True):
+    """A named workspace that groups tasks into an operational board."""
+
+    __tablename__: ClassVar[str] = "task_boards"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    name: str = Field(max_length=120)
+    description: Optional[str] = Field(default=None, max_length=500)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class TaskTag(SQLModel, table=True):
+    """Company-owned label definition used to classify task work."""
+
+    __tablename__: ClassVar[str] = "task_tags"
+    __table_args__ = (
+        UniqueConstraint("company_id", "title", name="uq_task_tag_company_title"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    title: str = Field(max_length=80)
+    color: str = Field(default="#64748b", max_length=7)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
 
 class Task(SQLModel, table=True):
     """Task model for Kanban board persistence."""
@@ -30,6 +60,7 @@ class Task(SQLModel, table=True):
     completed_at: Optional[datetime] = Field(default=None)  # When task was marked as done
     
     # Organization
+    board_id: Optional[int] = Field(default=None, foreign_key="task_boards.id", index=True)
     project: Optional[str] = Field(default=None, max_length=100)
     tags: Optional[str] = Field(default=None)  # JSON string stored as text
 
@@ -53,6 +84,27 @@ class Task(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+class TaskAssignee(SQLModel, table=True):
+    """Normalized task assignments.
+
+    ``Task.assignees`` remains as a compatibility projection while existing
+    data is migrated. Authorization-aware queries can use this table without
+    parsing client-shaped JSON.
+    """
+
+    __tablename__: ClassVar[str] = "task_assignees"
+    __table_args__ = (
+        UniqueConstraint("task_id", "user_id", name="uq_task_assignee_user"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    task_id: int = Field(foreign_key="tasks.id", index=True)
+    user_id: str = Field(index=True, max_length=64)
+    role: str = Field(default="collaborator", max_length=24)  # primary, collaborator, supervisor
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 class CalendarEvent(SQLModel, table=True):
     """Calendar event model for meetings, reminders, etc."""
     __tablename__: ClassVar[str] = "calendar_events"
@@ -71,6 +123,11 @@ class CalendarEvent(SQLModel, table=True):
     # Type: meeting, reminder, task, other
     event_type: str = Field(default="other")
     color: Optional[str] = Field(default=None, max_length=20)
+    
+    # Video conferencing & External Sync
+    meet_url: Optional[str] = Field(default=None)
+    platform: Optional[str] = Field(default=None, max_length=50)
+    external_id: Optional[str] = Field(default=None, max_length=255, index=True)
     
     # Metadata
     created_at: datetime = Field(default_factory=utcnow)

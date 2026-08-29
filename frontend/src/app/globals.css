@@ -376,6 +376,50 @@ input[type=number] {
   -moz-appearance: textfield;
 }
 
+/* Global Focus Mode -------------------------------------------------------
+   The active session changes the application surface, not only the timer.
+   Tokens are scoped to the authenticated app frame, so login and widget keep
+   their own appearance while every product module receives the same signal. */
+.pareto-focus-shell {
+  --focus-glow: transparent;
+  background-image: radial-gradient(circle at 50% 0%, var(--focus-glow), transparent 42rem);
+}
+
+.pareto-focus-shell[data-focus-active="true"] {
+  --background: #f3f7fc;
+  --card: #ffffff;
+  --primary: #0a72ef;
+  --primary-foreground: #ffffff;
+  --ring: #0a72ef;
+  --sidebar-accent: #edf5ff;
+  --sidebar-accent-foreground: #0f3d6e;
+  --focus-glow: rgba(10, 114, 239, 0.11);
+}
+
+.dark .pareto-focus-shell[data-focus-active="true"] {
+  --background: #0d121a;
+  --card: #121923;
+  --primary: #60a5fa;
+  --primary-foreground: #07111f;
+  --ring: #60a5fa;
+  --sidebar: #0d121a;
+  --sidebar-accent: #17263a;
+  --sidebar-accent-foreground: #dbeafe;
+  --focus-glow: rgba(59, 130, 246, 0.13);
+}
+
+.sepia .pareto-focus-shell[data-focus-active="true"] {
+  --background: #f1f4f0;
+  --card: #fbfdfb;
+  --primary: #2563a5;
+  --primary-foreground: #ffffff;
+  --ring: #2563a5;
+  --sidebar: #f7faf7;
+  --sidebar-accent: #e6eef5;
+  --sidebar-accent-foreground: #183b5b;
+  --focus-glow: rgba(37, 99, 165, 0.1);
+}
+
 /* Hide scrollbar for Chrome, Safari and Opera */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

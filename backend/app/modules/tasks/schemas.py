@@ -7,7 +7,7 @@ Pydantic schemas for request/response validation.
 from datetime import date, datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 # =============================================================================
 # USER SCHEMAS (embedded in tasks)
@@ -17,6 +17,7 @@ class UserSchema(BaseModel):
     id: str
     name: str
     avatar: Optional[str] = None
+    role: Optional[str] = None
 
 
 class SubtaskSchema(BaseModel):
@@ -31,6 +32,7 @@ class SubtaskSchema(BaseModel):
 
 class TaskBase(BaseModel):
     title: str
+    board_id: Optional[int] = None
     description: Optional[str] = None
     status: str = "todo"
     priority: str = "medium"
@@ -55,6 +57,7 @@ class TaskCreate(TaskBase):
 
 class TaskUpdate(BaseModel):
     """Schema for updating a task (all fields optional)."""
+    board_id: Optional[int] = None
     title: Optional[str] = None
     description: Optional[str] = None
     status: Optional[str] = None
@@ -82,6 +85,44 @@ class TaskResponse(TaskBase):
 
 
 # =============================================================================
+# BOARD SCHEMAS
+# =============================================================================
+
+class BoardCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+
+
+class BoardResponse(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# =============================================================================
+# TAG SCHEMAS
+# =============================================================================
+
+class TaskTagCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    color: str = Field(default="#64748b", pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class TaskTagResponse(BaseModel):
+    id: int
+    title: str
+    color: str
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# =============================================================================
 # CALENDAR EVENT SCHEMAS
 # =============================================================================
 
@@ -92,6 +133,8 @@ class CalendarEventBase(BaseModel):
     end_date: datetime
     event_type: str = "other"  # meeting, reminder, task, other
     color: Optional[str] = None
+    meet_url: Optional[str] = None
+    platform: Optional[str] = None
 
 
 class CalendarEventCreate(CalendarEventBase):
@@ -107,6 +150,8 @@ class CalendarEventUpdate(BaseModel):
     end_date: Optional[datetime] = None
     event_type: Optional[str] = None
     color: Optional[str] = None
+    meet_url: Optional[str] = None
+    platform: Optional[str] = None
 
 
 class CalendarEventResponse(CalendarEventBase):

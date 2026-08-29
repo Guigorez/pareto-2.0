@@ -1,13 +1,20 @@
 'use client'
 
 import { createContext, useCallback, useContext, useMemo, useEffect, useRef, useState } from 'react'
-import { User } from '@/components/modules/tasks/types'
 import { useUser, useClerk, useAuth } from '@clerk/nextjs'
 import { toast } from 'sonner'
 import Cookies from 'js-cookie'
 import api from '@/services/api'
 
 type UserRole = 'admin' | 'supervisor' | 'user' | 'gerente'
+
+interface UserIdentity {
+  id: string
+  name: string
+  email?: string
+  avatar: string
+  teams?: string[]
+}
 
 interface UserPermission {
   resource: string
@@ -45,7 +52,7 @@ interface ProfileUpdate {
   avatar?: string
 }
 
-export interface AppUser extends User {
+export interface AppUser extends UserIdentity {
   nickname: string
   role: UserRole
   language?: string

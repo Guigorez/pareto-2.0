@@ -4,11 +4,9 @@ import React, { useEffect, useState } from "react"
 import { startOfMonth, endOfMonth } from "date-fns"
 import { useSalesDashboard } from "@/hooks/use-sales"
 import { useInventory } from "@/hooks/use-inventory"
-import * as tasksApi from "@/api/tasks"
-import { Task, CalendarEvent } from "@/components/modules/tasks/types"
 import { useUserContext } from "@/context/UserContext"
 import { fetchHomeHub, HomeHubData } from "@/api/home"
-import { Loader2, Activity, AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts"
 import { useThemeCustomizer } from "@/providers/ThemeCustomizerProvider"
 import { formatCurrency } from "@/lib/utils"
@@ -25,77 +23,33 @@ export default function Home() {
     const { data: salesData, isLoading: isSalesLoading } = useSalesDashboard({ startDate, endDate })
     const { data: inventoryData, isLoading: isInventoryLoading } = useInventory(1000)
 
-    const [tasks, setTasks] = useState<Task[]>([])
-    const [events, setEvents] = useState<CalendarEvent[]>([])
     const [hubData, setHubData] = useState<HomeHubData | null>(null)
-    const [isTasksLoading, setIsTasksLoading] = useState(true)
+    const [isHubLoading, setIsHubLoading] = useState(true)
 
     // Interactive State for Focus Lens
-    const [activeLens, setActiveLens] = useState<'none' | 'sales' | 'alerts' | 'tasks'>('none')
-    const toggleLens = (lens: 'sales' | 'alerts' | 'tasks') => {
+    const [activeLens, setActiveLens] = useState<'none' | 'sales' | 'alerts'>('none')
+    const toggleLens = (lens: 'sales' | 'alerts') => {
         if (activeLens === lens) setActiveLens('none')
         else setActiveLens(lens)
     }
 
     useEffect(() => {
-        const fetchTasksData = async () => {
+        const loadHomeHub = async () => {
             if (!currentUser?.id) return
 
             try {
-                const headers = {
-                    'X-User-Id': currentUser.id,
-                    'X-Team-Id': (currentUser.teams?.[0] || 'team_default'),
-                    'X-User-Role': currentUser.role || 'user',
-                    'X-User-Teams': (currentUser.teams || []).join(',')
-                }
-
-                const [apiTasks, apiEvents, hubRes] = await Promise.all([
-                    tasksApi.fetchTasks(undefined, headers),
-                    tasksApi.fetchEvents(),
-                    fetchHomeHub()
-                ])
-
-                const convertedTasks: Task[] = apiTasks.map(t => ({
-                    id: String(t.id),
-                    title: t.title,
-                    description: t.description,
-                    status: t.status as any,
-                    priority: t.priority as any,
-                    startDate: t.start_date || '',
-                    dueDate: t.due_date || '',
-                    assignees: [],
-                    tags: [],
-                    project: t.project,
-                    visibilityScope: t.visibility_scope as any,
-                    ownerId: t.owner_id,
-                    teamId: t.team_id,
-                    subtasks: []
-                }))
-
-                const convertedEvents: CalendarEvent[] = apiEvents.map(e => ({
-                    id: String(e.id),
-                    title: e.title,
-                    description: e.description,
-                    startDate: e.start_date,
-                    endDate: e.end_date,
-                    type: e.event_type as any,
-                    color: e.color
-                }))
-
-                setTasks(convertedTasks)
-                setEvents(convertedEvents)
-                setHubData(hubRes)
+                setHubData(await fetchHomeHub())
             } catch (error) {
-                console.error("Failed to load tasks for Home", error)
+                console.error("Failed to load Home hub", error)
             } finally {
-                setIsTasksLoading(false)
+                setIsHubLoading(false)
             }
         }
 
-        fetchTasksData()
+        void loadHomeHub()
     }, [currentUser?.id])
 
-    const isLoading = isSalesLoading || isInventoryLoading || isTasksLoading
+    const isLoading = isSalesLoading || isInventoryLoading || isHubLoading
 
     if (isLoading) {
         return (
@@ -109,7 +63,6 @@ export default function Home() {
     }
 
     // Processed Data
-    const urgentTasks = tasks.filter(t => t.status === 'todo' || t.status === 'in_progress').slice(0, 3)
     const stockAlerts = inventoryData?.filter(i => i.quantity <= 0) || []
     const chartData = salesData?.kpi_series?.total_revenue || [
         { date: '2026-06-20', value: 1200 },
@@ -224,47 +177,6 @@ export default function Home() {
                                     ))}
                                     {stockAlerts.length === 0 && (
                                         <p className="text-sm text-muted-foreground italic">Nenhuma ruptura identificada.</p>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        {urgentTasks.length > 0 ? (
-                            <p>
-                                Para organizar seu dia, separamos as pendências operacionais urgentes no seu{' '}
-                                <button 
-                                    onClick={() => toggleLens('tasks')}
-                                    className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'tasks' ? 'text-blue-600 border-blue-600' : 'text-foreground border-slate-300 hover:text-blue-600 hover:border-blue-600'}`}
-                                >
-                                    quadro de tarefas
-                                </button>.
-                            </p>
-                        ) : (
-                            <p>
-                                Você não possui ações pendentes urgentes, mas pode revisar seu planejamento diário no{' '}
-                                <button 
-                                    onClick={() => toggleLens('tasks')}
-                                    className={`font-medium transition-colors border-b border-dashed pb-0.5 ${activeLens === 'tasks' ? 'text-blue-600 border-blue-600' : 'text-foreground border-slate-300 hover:text-blue-600 hover:border-blue-600'}`}
-                                >
-                                    quadro de tarefas
-                                </button>.
-                            </p>
-                        )}
-
-                        {/* Expanding Lens: Tasks */}
-                        <div className={`overflow-hidden transition-all duration-500 ease-in-out ${activeLens === 'tasks' ? 'max-h-[500px] opacity-100 mt-8' : 'max-h-0 opacity-0 m-0'}`}>
-                            <div className="p-6 bg-card border border-border shadow-2xs rounded-xl text-left">
-                                <div className="space-y-3">
-                                    {urgentTasks.map((task, i) => (
-                                        <div key={i} className="flex items-center gap-4 group cursor-pointer p-3 -mx-3 rounded-lg hover:bg-background transition-colors border border-transparent hover:border-slate-200">
-                                            <button className="w-5 h-5 rounded-full border border-slate-300 flex items-center justify-center text-transparent hover:border-blue-600 hover:text-blue-600 transition-colors">
-                                                <CheckCircle2 className="w-3 h-3" />
-                                            </button>
-                                            <span className="text-base text-secondary-foreground group-hover:text-foreground">{task.title}</span>
-                                        </div>
-                                    ))}
-                                    {urgentTasks.length === 0 && (
-                                        <p className="text-sm text-muted-foreground italic">Nenhuma ação pendente.</p>
                                     )}
                                 </div>
                             </div>

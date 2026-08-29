@@ -102,7 +102,7 @@ export function Header() {
 
       {/* Right side: Live Market Indicators + Actions + Sandbox + Notifications + Customizer + User */}
       <div className="flex items-center gap-1.5 sm:gap-2">
-        {/* Live USD/BRL Quote & China Time Ticker */}
+        {/* Live USD/BRL Quote & China Time Ticker (Opção 3 Fintech Clean) */}
         <MarketSourcingHeaderTicker />
 
         <div className="hidden sm:block h-4 w-px bg-border/60 mx-0.5" />
