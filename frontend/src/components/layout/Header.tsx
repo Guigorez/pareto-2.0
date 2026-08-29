@@ -22,6 +22,7 @@ import {
 import { NotificationMenu } from "./NotificationMenu"
 import { SandboxMenu } from "./SandboxMenu"
 import { ThemeCustomizer } from "./ThemeCustomizer"
+import { MarketSourcingHeaderTicker } from "./MarketSourcingHeaderTicker"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -99,8 +100,13 @@ export function Header() {
         </button>
       </div>
 
-      {/* Right side: Actions + Sandbox Mode + Notifications + Theme Customizer + User */}
+      {/* Right side: Live Market Indicators + Actions + Sandbox + Notifications + Customizer + User */}
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Live USD/BRL Quote & China Time Ticker */}
+        <MarketSourcingHeaderTicker />
+
+        <div className="hidden sm:block h-4 w-px bg-border/60 mx-0.5" />
+
         {/* Sandbox Test Mode Trigger */}
         <SandboxMenu />
 
