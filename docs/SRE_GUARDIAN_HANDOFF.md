@@ -4,12 +4,14 @@ Atualizado em: 30 de agosto de 2026
 
 Status: fundação publicada na `main`; Sentry, GitHub Actions e Render ativados
 e validados em produção. A primeira rodada real do observador foi concluída com
-sucesso; resta corrigir o CI preexistente do frontend e configurar o Antigravity.
+sucesso. O CI preexistente do frontend já foi corrigido na `main`; resta
+confirmar a nova rodada e configurar o Antigravity no computador principal.
 
 Branch operacional: `main`
 
 Commits relevantes: `1da12c4` (merge da fundação), `4111b65` (rollout de
-produção) e `f1bf0d9` (logs de aplicação no Sentry).
+produção), `f1bf0d9` (logs de aplicação no Sentry) e `80038b1` (correção do CI
+do frontend).
 
 ## 1. Objetivo
 
@@ -267,10 +269,14 @@ timeout foi elevado para 60 segundos e a execução seguinte respondeu normalmen
   commit `f1bf0d9`.
 - A execução `Pareto SRE Observer #4` concluiu com sucesso em 30 de agosto;
   health e Sentry ficaram `ok`, sem abrir Issue SRE. O estado geral foi marcado
-  como `critical` somente porque o CI mais recente da `main` falhou no frontend.
-- Esse CI reportou 78 erros e 502 warnings de lint já existentes no frontend;
+  como `critical` somente porque ela avaliou o CI anterior da `main`.
+- O CI anterior reportou 78 erros e 502 warnings de lint no frontend;
   `hygiene` e `backend` passaram. A falha não foi causada pela configuração do
   Sentry.
+- O frontend foi corrigido no commit `80038b1`. `npm run lint` passou com 0
+  erros (504 warnings dentro do limite configurado) e `npm run typecheck` passou
+  localmente. O resultado do workflow disparado por esse commit ainda precisa
+  ser confirmado no GitHub.
 
 Os valores do token e da DSN não são documentados nem exibidos neste arquivo.
 
@@ -289,10 +295,16 @@ Branch operacional publicada:
 main
 ```
 
-Último commit de observabilidade:
+Último commit da ativação de observabilidade:
 
 ```text
 f1bf0d9
+```
+
+Correção mais recente do CI do frontend:
+
+```text
+80038b1
 ```
 
 Repositório:
@@ -303,21 +315,26 @@ https://github.com/Guigorez/pareto-2.0
 
 O PR da fundação já foi integrado à `main`. A primeira execução real do
 observador (`Run #4`) ocorreu automaticamente após a configuração dos secrets,
-gerou o artefato e terminou com sucesso.
+gerou o artefato e terminou com sucesso. O workflow continua programado para
+rodar a cada quatro horas e após cada CI da `main`, sem consumir créditos de IA.
 
 ## 8. Pendências restantes
 
 ### Etapa A — GitHub
 
-1. Corrigir o CI preexistente do frontend ou decidir explicitamente como tratar
-   esse baseline.
-2. Opcionalmente executar **Run workflow** na branch `main` depois que o CI
-   estiver verde.
+1. Confirmar no GitHub que o CI disparado pelo commit `80038b1` terminou verde.
+2. Confirmar a execução do `Pareto SRE Observer` disparada depois desse CI.
 3. Conferir o resumo, `report.md`, `report.json` e o resultado da consulta ao
    Sentry.
 4. Confirmar que o workflow saudável não abriu a Issue `[SRE] Pareto incident
    inbox`.
-5. Em Billing/Actions, manter o limite de gastos igual a zero.
+5. Opcionalmente executar **Run workflow** na branch `main` para antecipar essa
+   validação, caso o acesso ao GitHub esteja disponível.
+6. Em Billing/Actions, manter o limite de gastos igual a zero.
+
+Essas confirmações podem ser feitas pelo navegador e não dependem do PC
+principal. O monitoramento cloud já está ativo; não há outra configuração de
+IA ou de secrets necessária nesta etapa.
 
 ### Etapa B — Sentry
 

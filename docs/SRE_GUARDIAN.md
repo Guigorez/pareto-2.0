@@ -35,10 +35,14 @@ Em 30 de agosto de 2026, a ativação de produção foi concluída:
 - Sentry recebeu trace/span e logs de aplicação, incluindo `api.started`.
 - A execução `Pareto SRE Observer #4` concluiu com sucesso, gerou o artefato e
   confirmou health e Sentry como `ok`, sem abrir Issue SRE.
-- O estado geral dessa execução ficou `critical` apenas porque o CI mais recente
-  da `main` falhou no frontend com 78 erros e 502 warnings de lint; os jobs
-  `hygiene` e `backend` passaram. Isso é um problema preexistente e independente
-  da ativação do Sentry.
+- O estado geral dessa execução ficou `critical` apenas porque ela avaliou o CI
+  anterior da `main`, que falhou no frontend com 78 erros e 502 warnings de lint;
+  os jobs `hygiene` e `backend` passaram. Isso era independente da ativação do
+  Sentry.
+- O CI do frontend foi corrigido e publicado na `main` pelo commit `80038b1`.
+  As validações locais `npm run lint` (0 erros) e `npm run typecheck` passaram;
+  ainda falta confirmar no GitHub o resultado do workflow disparado por esse
+  commit e a execução correspondente do observador.
 
 Os valores do token e da DSN ficam apenas nos respectivos cofres de secrets e
 não são registrados neste documento.
@@ -64,10 +68,15 @@ repository variable `SRE_SENTRY_QUERY` no futuro.
 O `GITHUB_TOKEN` é fornecido automaticamente pelo Actions e possui somente
 `actions:read`, `contents:read` e `issues:write` neste workflow.
 
-Depois de corrigir o CI do frontend, uma execução manual de **Pareto SRE Observer
-> Run workflow** na branch `main` pode ser usada como validação adicional. A
-primeira execução automatizada já foi concluída com sucesso.
-Confira o resumo e o artefato antes de ativar o Scheduled Task do Antigravity.
+O observador já está ativo na nuvem: roda a cada quatro horas e também depois
+do CI da `main`. Portanto, não é necessário configurar outra automação nem usar
+IA para manter a observação funcionando. Uma execução manual de **Pareto SRE
+Observer > Run workflow** na branch `main` é opcional e serve apenas para
+antecipar a confirmação após o commit `80038b1`.
+
+O único item operacional que permanece dependente do computador principal é a
+configuração do Scheduled Task do Antigravity, além da autenticação local do
+`gh` que o agente usará para criar branches e PRs.
 
 ## Configuração do Antigravity 2.0
 
