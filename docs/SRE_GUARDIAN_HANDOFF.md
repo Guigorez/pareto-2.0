@@ -5,8 +5,8 @@ Atualizado em: 30 de agosto de 2026
 Status: fundação publicada na `main`; Sentry, GitHub Actions e Render ativados
 e validados em produção. A primeira rodada real do observador foi concluída com
 sucesso. O CI preexistente do frontend já foi corrigido na `main` e as rodadas
-seguintes confirmaram o estado `healthy`; resta configurar o Antigravity no
-computador principal.
+seguintes confirmaram o estado `healthy`; resta configurar a ponte local do
+Antigravity e o Scheduled Task corretivo do Jules.
 
 Branch operacional: `main`
 
@@ -21,13 +21,15 @@ Criar um processo de SRE para o Pareto que:
 - observe produção periodicamente e após alterações na `main`;
 - reúna sinais do health check, GitHub Actions e Sentry;
 - documente incidentes de forma deduplicada e auditável;
-- permita que o Antigravity investigue e proponha correções em PRs;
+- permita que o Jules investigue e proponha correções em PRs, com Antigravity
+  atuando como ponte local de sincronização;
 - nunca faça merge, deploy, migration ou mudanças críticas sozinho;
 - use somente a quota incluída no Google AI Pro;
 - não use Gemini API, Vertex AI, OpenRouter ou créditos adicionais.
 
 O desenho separa observação e correção. O observador é determinístico e não usa
-IA. O Antigravity só entra depois que um incidente relevante já foi filtrado.
+IA. O Jules entra depois que um incidente relevante é filtrado; o Antigravity
+mantém apenas a ponte local de checkpoint ou atua como alternativa.
 
 ## 2. Arquitetura implementada
 
@@ -37,13 +39,12 @@ Sentry ──────────────────────┼─>
 CI da main ──────────────────┘           │
                                         ├─> resumo do workflow
                                         ├─> artefatos report.md/report.json
-                                        └─> Issue SRE deduplicada
-                                                     │
-                                                     v
-                                      Antigravity Scheduled Task
-                                                     │
-                                                     v
-                                      worktree + testes + draft PR
+                                        └─> Issue SRE deduplicada ────────┐
+                                                                          v
+Antigravity local checkpoint ──> codex/jules-sync ──> Jules Scheduled Task
+                                                            │
+                                                            v
+                                                  worktree + testes + draft PR
 ```
 
 ### Frequência
@@ -185,7 +186,7 @@ novo, ele atualiza e reabre a mesma Issue.
 
 - O GitHub Actions não chama IA.
 - O prompt proíbe Gemini API, Vertex AI e OpenRouter.
-- O Antigravity deve usar a conta vinculada ao Google AI Pro.
+- Jules e Antigravity devem usar a conta vinculada ao Google AI Pro.
 - O fallback para créditos adicionais deve permanecer desativado:
 
 ```json
@@ -201,7 +202,7 @@ Se a quota incluída acabar, a tarefa deve parar e aguardar a renovação.
 - Manter o limite de gastos do GitHub Actions em zero.
 - Manter proteção da `main` e revisão humana obrigatória.
 - Não conceder `contents: write` ao workflow observador.
-- O Antigravity pode criar branch, commit e draft PR, mas nunca merge.
+- Jules ou Antigravity podem criar branch, commit e draft PR, mas nunca merge.
 
 ### Sentry
 
@@ -408,7 +409,27 @@ da `main` estiver verde:
 
 O `gh` é necessário para o Antigravity ler a Issue, comentar e abrir o draft PR.
 
-### Etapa D — Antigravity 2.0
+### Etapa D — Jules (recomendado)
+
+O Jules é o agente corretivo preferencial porque trabalha em uma VM na nuvem e
+aceita uma branch específica do repositório. A fonte de trabalho será a branch
+`codex/jules-sync`, publicada pelo checkpoint local do Antigravity.
+
+1. Acessar `https://jules.google.com/` com a conta Google AI Pro.
+2. Conectar somente o repositório `Guigorez/pareto-2.0`.
+3. Criar a Scheduled Task diária para `09:00`.
+4. Selecionar `codex/jules-sync` como branch de trabalho, quando o seletor do
+   repositório for exibido.
+5. Usar o prompt de `docs/jules/PARETO_SRE_SCHEDULE_PROMPT.md`.
+6. Publicar correções somente como branch/PR contra `main`; nunca fazer merge ou
+   deploy automaticamente.
+
+O Jules deve trabalhar somente sobre um checkpoint recente. Se a branch não
+existir ou não tiver sido atualizada antes da janela da tarefa, ele deve parar e
+informar que o sincronizador local não executou. Não é necessário usar a API do
+Jules nem criar API key para esse fluxo web.
+
+### Etapa E — Antigravity 2.0 (alternativa local)
 
 1. Confirmar que o projeto `Pareto` aponta para o repositório correto.
 2. Confirmar que a conta ativa possui Google AI Pro.
@@ -436,7 +457,7 @@ Scheduled Tasks executam com Flash. A tarefa deve fazer triagem e mudanças
 pequenas. Incidentes complexos devem resultar em documentação e pedido de revisão,
 não em tentativa arriscada de correção.
 
-### Etapa E — Teste de ponta a ponta
+### Etapa F — Teste de ponta a ponta
 
 Não simular erro em produção. Usar uma Issue controlada ou alterar temporariamente
 o endpoint apenas em uma branch de teste.

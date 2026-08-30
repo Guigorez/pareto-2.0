@@ -1,8 +1,9 @@
 # Pareto SRE Guardian
 
 O SRE Guardian separa observação determinística de correção com IA. O GitHub
-Actions monitora produção sem consumir créditos de modelo. O Antigravity só é
-acionado para incidentes filtrados e usa exclusivamente a quota do Google AI Pro.
+Actions monitora produção sem consumir créditos de modelo. O Jules é o agente
+corretivo preferencial; o Antigravity atua como ponte local e alternativa de
+execução, sempre usando exclusivamente a quota do Google AI Pro.
 
 ## Fluxo
 
@@ -13,8 +14,9 @@ acionado para incidentes filtrados e usa exclusivamente a quota do Google AI Pro
 3. Toda execução gera `report.md` e `report.json` no resumo/artefato do workflow.
 4. Quando o conjunto de incidentes muda, o workflow cria ou atualiza a Issue
    `[SRE] Pareto incident inbox`, marcada com `sre-guardian` e `antigravity`.
-5. O Scheduled Task do Antigravity tria essa Issue em worktree isolado e, quando
-   houver correção segura e verificável, abre um PR. Nunca faz merge ou deploy.
+5. O Jules Scheduled Task (ou o Antigravity como alternativa local) tria essa
+   Issue em ambiente isolado e, quando houver correção segura e verificável,
+   abre um PR. Nunca faz merge ou deploy.
 
 O coletor não envia prompts nem chama APIs de IA. Dados do Sentry são limitados a
 metadados de grupos e passam por sanitização básica; stack traces completos e
@@ -76,9 +78,30 @@ IA para manter a observação funcionando. A validação pós-correção foi
 confirmada pelos workflows #7, #8 e #9; uma execução manual de **Pareto SRE
 Observer > Run workflow** permanece opcional.
 
-O único item operacional que permanece dependente do computador principal é a
-configuração do Scheduled Task do Antigravity, além da autenticação local do
-`gh` que o agente usará para criar branches e PRs.
+Para usar o Jules como agente corretivo, ainda é necessário configurar no
+computador principal a ponte local que publica a branch `codex/jules-sync`.
+Essa ponte depende do Antigravity, do Git e da autenticação local do GitHub.
+
+## Ponte local para o Jules
+
+O Jules trabalha sobre o conteúdo publicado no GitHub; ele não enxerga mudanças
+que permanecem apenas no disco local. Para eliminar esse esquecimento, o
+Antigravity deve executar uma tarefa diária alguns minutos antes do Jules:
+
+1. Executar `python scripts/jules_checkpoint.py --push --branch codex/jules-sync`.
+2. Criar um checkpoint usando índice Git temporário, sem mudar a branch ativa.
+3. Recusar secrets, arquivos de credencial, branch `main` e operações destrutivas.
+4. Publicar somente a branch `codex/jules-sync`.
+
+O prompt está em
+`docs/antigravity/PARETO_JULES_CHECKPOINT_PROMPT.md`. A Scheduled Task do Jules
+deve usar essa branch como origem e o prompt em
+`docs/jules/PARETO_SRE_SCHEDULE_PROMPT.md`. A margem recomendada é de 15 minutos;
+cinco minutos também é possível, desde que o Jules confirme que o checkpoint foi
+publicado antes de trabalhar.
+
+Essa ponte não publica em `main`, não faz merge e não dispara correção de código.
+Ela existe apenas para backup e para manter o contexto do Jules sincronizado.
 
 ## Configuração do Antigravity 2.0
 
