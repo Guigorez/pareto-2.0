@@ -550,7 +550,7 @@ export function MultiOperationGantt({
                     {/* Operation Rows (Chronological) */}
                     {parsedOps.length === 0 ? (
                         <div className="py-12 text-center text-xs text-muted-foreground relative z-10">
-                            Nenhuma operação ativa encontrada no período. Clique em <strong>"Ver Todos"</strong> para ver o histórico anual.
+                            Nenhuma operação ativa encontrada no período. Clique em <strong>&quot;Ver Todos&quot;</strong> para ver o histórico anual.
                         </div>
                     ) : (
                         parsedOps.map(({ operation, startDate, endDate, totalOpDays, phaseSegments, currentPhase, activeIdx, isInactive, progress, supplier }) => {

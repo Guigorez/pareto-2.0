@@ -47,6 +47,15 @@ interface MeetingPreviewCardProps {
   onDelete?: (entryId: string) => void
 }
 
+const EMPTY_CALENDAR_ENTRY: CalendarEntry = {
+  id: "",
+  source: "event",
+  title: "",
+  start_at: "",
+  end_at: "",
+  all_day: false,
+}
+
 export function MeetingPreviewCard({
   entry,
   open,
@@ -59,39 +68,39 @@ export function MeetingPreviewCard({
   const [aiNotetaking, setAiNotetaking] = useState(true)
   const [rsvpStatus, setRsvpStatus] = useState<"yes" | "no" | "maybe">("yes")
 
-  if (!entry) return null
+  const entryData = entry ?? EMPTY_CALENDAR_ENTRY
 
-  const isTeams = entry.platform === "microsoft_teams" || entry.meet_url?.includes("teams")
-  const isMeet = entry.platform === "google_meet" || entry.meet_url?.includes("meet.google")
+  const isTeams = entryData.platform === "microsoft_teams" || entryData.meet_url?.includes("teams")
+  const isMeet = entryData.platform === "google_meet" || entryData.meet_url?.includes("meet.google")
 
   // Relative header time
   const headerTimeText = useMemo(() => {
     try {
-      const start = parseISO(entry.start_at)
+      const start = parseISO(entryData.start_at)
       const timeStr = format(start, "HH:mm")
       if (isToday(start)) return "Hoje, " + timeStr
       if (isTomorrow(start)) return "Amanhã, " + timeStr
       return format(start, "dd 'de' MMM", { locale: ptBR }) + ", " + timeStr
     } catch {
-      return entry.start_at
+      return entryData.start_at
     }
-  }, [entry.start_at])
+  }, [entryData.start_at])
 
   // Full date text
   const dateFormatted = useMemo(() => {
     try {
-      const start = parseISO(entry.start_at)
+      const start = parseISO(entryData.start_at)
       return format(start, "EEEE, dd MMM yyyy", { locale: ptBR })
     } catch {
-      return entry.start_at
+      return entryData.start_at
     }
-  }, [entry.start_at])
+  }, [entryData.start_at])
 
   // Time & Duration
   const { timeRangeText, durationText } = useMemo(() => {
     try {
-      const start = parseISO(entry.start_at)
-      const end = parseISO(entry.end_at)
+      const start = parseISO(entryData.start_at)
+      const end = parseISO(entryData.end_at)
       const startStr = format(start, "HH:mm")
       const endStr = format(end, "HH:mm")
       const diffMin = Math.max(0, differenceInMinutes(end, start))
@@ -112,23 +121,23 @@ export function MeetingPreviewCard({
     } catch {
       return { timeRangeText: "Horário flexível", durationText: "30m", startStr: "00:00", endStr: "00:00" }
     }
-  }, [entry.start_at, entry.end_at])
+  }, [entryData.start_at, entryData.end_at])
 
   // Sample or actual participants
   const participants: CalendarParticipant[] = useMemo(() => {
-    if (entry.participants && entry.participants.length > 0) {
-      return entry.participants
+    if (entryData.participants && entryData.participants.length > 0) {
+      return entryData.participants
     }
     return [
       { id: "1", name: "Clara Mendes", status: "confirmed" },
       { id: "2", name: "Guilherme Rezende", status: "confirmed" },
       { id: "3", name: "Equipe Pareto", status: "pending" },
     ]
-  }, [entry.participants])
+  }, [entryData.participants])
 
   const handleCopyLink = () => {
-    if (entry.meet_url) {
-      navigator.clipboard.writeText(entry.meet_url)
+    if (entryData.meet_url) {
+      navigator.clipboard.writeText(entryData.meet_url)
       toast.success("Link da reunião copiado!")
     } else {
       toast.info("Nenhum link de sala disponível.")
@@ -142,11 +151,13 @@ export function MeetingPreviewCard({
     if (status === "maybe") toast.info("Resposta marcada como Talvez.")
   }
 
+  if (!entry) return null
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-full max-w-[420px] p-0 overflow-hidden border-border bg-card text-foreground rounded-2xl shadow-2xl gap-0">
         <DialogHeader className="sr-only">
-          <DialogTitle>{entry.title}</DialogTitle>
+          <DialogTitle>{entryData.title}</DialogTitle>
           <DialogDescription>Detalhes da reunião e controle de presença</DialogDescription>
         </DialogHeader>
 
@@ -175,7 +186,7 @@ export function MeetingPreviewCard({
 
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-foreground truncate leading-tight tracking-tight">
-                  {entry.title}
+                  {entryData.title}
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5 capitalize">
                   {headerTimeText}
@@ -252,9 +263,9 @@ export function MeetingPreviewCard({
               <Link2 className="size-3.5" />
               <span>Link da Sala</span>
             </div>
-            {entry.meet_url ? (
+            {entryData.meet_url ? (
               <a
-                href={entry.meet_url}
+                href={entryData.meet_url}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-card px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs hover:border-primary/50 hover:bg-muted/30 transition-all cursor-pointer group"
@@ -395,7 +406,7 @@ export function MeetingPreviewCard({
           </button>
           {isDescriptionExpanded && (
             <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-              {entry.description || "Alinhamento operacional de prioridades, validação de metas e acompanhamento de métricas do Pareto."}
+              {entryData.description || "Alinhamento operacional de prioridades, validação de metas e acompanhamento de métricas do Pareto."}
             </p>
           )}
         </div>
@@ -445,10 +456,10 @@ export function MeetingPreviewCard({
           </div>
 
           <div className="flex items-center gap-1">
-            {entry.meet_url && (
+            {entryData.meet_url && (
               <Button
                 size="sm"
-                onClick={() => window.open(entry.meet_url, "_blank")}
+                onClick={() => window.open(entryData.meet_url, "_blank")}
                 className={cn(
                   "h-8 px-3 text-xs font-semibold gap-1.5 shadow-2xs cursor-pointer",
                   isTeams
@@ -472,7 +483,7 @@ export function MeetingPreviewCard({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44 text-xs">
-                {entry.meet_url && (
+                {entryData.meet_url && (
                   <DropdownMenuItem onClick={handleCopyLink} className="gap-2 cursor-pointer">
                     <Copy className="size-3.5 text-muted-foreground" />
                     <span>Copiar link</span>
@@ -487,7 +498,7 @@ export function MeetingPreviewCard({
                 <DropdownMenuSeparator />
                 {onDelete && (
                   <DropdownMenuItem
-                    onClick={() => { onOpenChange(false); onDelete(entry.id); }}
+                    onClick={() => { onOpenChange(false); onDelete(entryData.id); }}
                     className="gap-2 text-destructive focus:text-destructive cursor-pointer"
                   >
                     <Trash2 className="size-3.5" />

@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useMemo, useEffect } from "react"
+import React, { useState, useMemo } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { 
     getFactories, 
@@ -58,11 +58,6 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
     const [activeTab, setActiveTab] = useState<"products" | "molds">(initialTab)
     const [isFormOpen, setIsFormOpen] = useState(false)
 
-    useEffect(() => {
-        if (initialTab) {
-            setActiveTab(initialTab)
-        }
-    }, [initialTab])
     const [editingFactory, setEditingFactory] = useState<SupplierFactory | null>(null)
     const [editingMold, setEditingMold] = useState<MoldFactory | null>(null)
     const [deletingItem, setDeletingItem] = useState<{ id: number; name: string; type: "factory" | "mold" } | null>(null)
@@ -117,10 +112,13 @@ export function FactoriesExplorer({ initialTab = "products", hideHeader = false 
     }
 
     const handleCopyBankDetails = (factory: SupplierFactory | MoldFactory, idKey: string) => {
+        const accountNumber = 'beneficiary_account' in factory
+            ? factory.beneficiary_account
+            : (factory as SupplierFactory).beneficiary_account_number
         const text = [
             `Beneficiário: ${factory.beneficiary_name || 'N/I'}`,
             `Banco: ${factory.beneficiary_bank || 'N/I'}`,
-            `Conta: ${(factory as any).beneficiary_account_number || (factory as any).beneficiary_account || 'N/I'}`,
+            `Conta: ${accountNumber || 'N/I'}`,
             `SWIFT: ${factory.swift_code || 'N/I'}`,
             `Endereço Banco: ${factory.beneficiary_bank_address || 'N/I'}`
         ].join('\n')

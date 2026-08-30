@@ -40,6 +40,14 @@ import api from "@/services/api"
 import { usePurchaseConfigs } from "@/hooks/use-app-config"
 import { PdfUploader } from "./components/PdfUploader"
 
+interface ExtractedPurchaseData {
+    exchange_rate?: number
+    freight_value?: number
+    insurance_value?: number
+    thc_value?: number
+    siscomex_value?: number
+}
+
 /* ═══════════════════════════════════════════════════════
    SEARCHABLE DROPDOWNS (CLEAN MODERN FLOATING MENUS)
    ═══════════════════════════════════════════════════════ */
@@ -424,10 +432,10 @@ export default function QuickPurchasePage() {
         { id: 'cbm_40nor', label: "40' NOR", defaultCbm: 67.5 },
         { id: 'cbm_20reefer', label: "20' Reefer", defaultCbm: 28.3 },
         { id: 'cbm_40reefer', label: "40' Reefer", defaultCbm: 59.3 },
-    ]
+    ] as const
     const [selectedContainerId, setSelectedContainerId] = useState('cbm_40hc')
     const selectedOption = containerOptions.find(o => o.id === selectedContainerId) || containerOptions[2]
-    const containerCapacity = (purchaseConfigs as Record<string, any>)[selectedContainerId] as number || selectedOption.defaultCbm
+    const containerCapacity = purchaseConfigs[selectedOption.id] || selectedOption.defaultCbm
 
     const [collapsedItems, setCollapsedItems] = useState<Record<number, boolean>>({})
 
@@ -808,7 +816,7 @@ export default function QuickPurchasePage() {
         }
     }
 
-    const handlePdfExtracted = (extractedData: any) => {
+    const handlePdfExtracted = (extractedData: ExtractedPurchaseData) => {
         if (extractedData) {
             setPremissas(prev => ({
                 ...prev,
@@ -858,7 +866,7 @@ export default function QuickPurchasePage() {
                                 <SelectContent align="end">
                                     {containerOptions.map(opt => (
                                         <SelectItem key={opt.id} value={opt.id} className="text-xs">
-                                            {opt.label} ({(purchaseConfigs as Record<string, any>)[opt.id] || opt.defaultCbm} m³)
+                                            {opt.label} ({purchaseConfigs[opt.id] || opt.defaultCbm} m³)
                                         </SelectItem>
                                     ))}
                                 </SelectContent>

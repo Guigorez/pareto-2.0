@@ -9,7 +9,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Separator } from "@/components/ui/separator"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Wrench, Building2, Ship, Landmark } from "lucide-react"
+import { Wrench, Building2, Ship, Landmark, type LucideIcon } from "lucide-react"
 
 interface MoldFormDialogProps {
     open: boolean
@@ -107,7 +107,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
         mutation.mutate(data)
     }
 
-    const SectionTitle = ({ title, icon: Icon }: { title: string; icon?: any }) => (
+    const SectionTitle = ({ title, icon: Icon }: { title: string; icon?: LucideIcon }) => (
         <div className="flex items-center gap-3 mt-6 mb-3">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 {Icon && <Icon className="w-3.5 h-3.5 text-amber-600" />}

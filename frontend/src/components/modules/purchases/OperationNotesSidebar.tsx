@@ -263,8 +263,8 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
             setEditingNoteId(null);
             setEditContent('');
             toast.success("Mensagem editada com sucesso!");
-        } catch (e: any) {
-            const errMsg = e?.response?.data?.detail || "Erro ao editar mensagem.";
+        } catch (e: unknown) {
+            const errMsg = e instanceof Error ? e.message : "Erro ao editar mensagem.";
             toast.error(errMsg);
         } finally {
             setIsUpdating(false);
@@ -550,7 +550,7 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                                 className="text-left text-[11px] p-2 rounded-lg bg-card border border-border hover:border-primary/40 hover:bg-primary/5 transition-all text-muted-foreground hover:text-foreground cursor-pointer flex items-center gap-2"
                             >
                                 <Ship className="w-3 h-3 text-blue-500 shrink-0" />
-                                <span className="truncate">"Fábrica confirmou prontidão..."</span>
+                                <span className="truncate">&quot;Fábrica confirmou prontidão...&quot;</span>
                             </button>
                             <button
                                 type="button"
@@ -558,7 +558,7 @@ export function OperationNotesSidebar({ operationId }: OperationNotesSidebarProp
                                 className="text-left text-[11px] p-2 rounded-lg bg-card border border-border hover:border-primary/40 hover:bg-primary/5 transition-all text-muted-foreground hover:text-foreground cursor-pointer flex items-center gap-2"
                             >
                                 <DollarSign className="w-3 h-3 text-emerald-500 shrink-0" />
-                                <span className="truncate">"Comprovante de sinal emitido..."</span>
+                                <span className="truncate">&quot;Comprovante de sinal emitido...&quot;</span>
                             </button>
                         </div>
                     </div>

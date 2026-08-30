@@ -35,6 +35,19 @@ export interface SiscomexTax {
     value: number;
 }
 
+export type PurchaseCostCategory = 'origem' | 'nacionalizacao' | 'outros';
+export type PurchaseCostCurrency = 'BRL' | 'USD' | '%';
+
+export interface PurchaseCustomCost {
+    id: string;
+    name: string;
+    category: PurchaseCostCategory;
+    currency: PurchaseCostCurrency;
+    value: number;
+    isAuto?: boolean;
+    isRemovable?: boolean;
+}
+
 // --- Import Operation (The "Pasta" or "Processo") ---
 export interface ImportOperation {
     id: number;
@@ -97,7 +110,7 @@ export interface ImportOperation {
     date_aduana?: string | null;
     date_entregue?: string | null;
     // Dynamic Costs & Layout
-    custom_costs?: any[];
+    custom_costs?: PurchaseCustomCost[];
 
     containers?: PurchaseOrder[]; // Relations
     items?: PurchaseItem[];
@@ -395,7 +408,10 @@ export interface PurchaseItemCreate {
     variants?: PurchaseItemVariantCreate[];
 }
 
-export type PurchaseItemUpdate = Partial<PurchaseItemCreate>;
+export type PurchaseItemVariantUpdate = PurchaseItemVariantCreate & { id?: number };
+export type PurchaseItemUpdate = Omit<Partial<PurchaseItemCreate>, 'variants'> & {
+    variants?: PurchaseItemVariantUpdate[];
+};
 
 
 // --- Orders ---
@@ -442,12 +458,12 @@ export async function createOperationItem(operationId: number, item: PurchaseIte
 }
 
 // Update Item
-export async function updateItem(orderId: number, itemId: number, item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
+export async function updateItem(orderId: number, itemId: number, item: PurchaseItemUpdate, headers?: Record<string, string>): Promise<PurchaseItem> {
     const response = await api.patch<PurchaseItem>(`/purchase/orders/${orderId}/items/${itemId}`, item, { headers });
     return response.data;
 }
 
-export async function updateOperationItem(operationId: number, itemId: number, item: Partial<PurchaseItem>, headers?: Record<string, string>): Promise<PurchaseItem> {
+export async function updateOperationItem(operationId: number, itemId: number, item: PurchaseItemUpdate, headers?: Record<string, string>): Promise<PurchaseItem> {
     const response = await api.patch<PurchaseItem>(`/purchase/operations/${operationId}/items/${itemId}`, item, { headers });
     return response.data;
 }

@@ -2,7 +2,7 @@
 
 import { useState, useMemo, Fragment } from "react"
 import Link from "next/link"
-import { ImportOperation } from '@/api/purchase'
+import { ImportOperation, PurchaseItem } from '@/api/purchase'
 import { CreateOperationDialog } from "./CreateOperationDialog"
 import { EditOperationDialog } from "./EditOperationDialog"
 import { EditDatesDialog } from "./EditDatesDialog"
@@ -43,11 +43,12 @@ import {
     Check,
     Filter,
     Clock,
-    Ship
+    Ship,
+    type LucideIcon
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string; icon: any }> = {
+const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string; icon: LucideIcon }> = {
     planning: { 
         label: 'Planejamento', 
         badge: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
@@ -161,7 +162,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
             cbm: number
             qty: number
             gw: number
-            items: any[]
+            items: PurchaseItem[]
             stageIndex: number
             containerCount: number
             etd: number
@@ -184,7 +185,7 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
             let cbm = 0
             let qty = 0
             let gw = 0
-            const items: any[] = []
+            const items: PurchaseItem[] = []
             let supplier = op.containers?.[0]?.supplier || 'Runchen'
 
             op.containers?.forEach(c => {
@@ -323,8 +324,8 @@ export function PurchasesExplorer({ operations, onRefresh, companySlug, isLoadin
             const calcB = opCalculations.get(b.id)
             if (!calcA || !calcB) return 0
 
-            let valA: any = 0
-            let valB: any = 0
+            let valA: string | number = 0
+            let valB: string | number = 0
 
             switch (sortField) {
                 case 'name':

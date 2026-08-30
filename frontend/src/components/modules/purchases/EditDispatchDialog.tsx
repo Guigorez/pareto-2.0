@@ -32,7 +32,12 @@ const CONTAINER_TYPES = [
     { id: 'lcl', label: "LCL (Carga Fracionada)" },
 ];
 
-const LabeledInput = ({ label, icon: Icon, className, ...props }: any) => (
+interface LabeledInputProps extends React.ComponentProps<typeof Input> {
+    label?: string;
+    icon?: React.ComponentType<{ className?: string }>;
+}
+
+const LabeledInput = ({ label, icon: Icon, className, ...props }: LabeledInputProps) => (
     <div className="space-y-1 w-full">
         {label && (
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
@@ -139,7 +144,7 @@ export function EditDispatchDialog({
                                     label="Nome da Operação / Contêiner"
                                     icon={Ship}
                                     value={name}
-                                    onChange={(e: any) => setName(e.target.value)}
+                                    onChange={(e) => setName(e.target.value)}
                                     placeholder="Ex: Container #2 — Linha Beleza"
                                 />
                             </div>
@@ -172,7 +177,7 @@ export function EditDispatchDialog({
                                 label="Operador Logístico / Despachante"
                                 icon={Building2}
                                 value={company}
-                                onChange={(e: any) => setCompany(e.target.value)}
+                                onChange={(e) => setCompany(e.target.value)}
                                 placeholder="Ex: Lisa Logistics, GNH, Allog"
                             />
 
@@ -180,7 +185,7 @@ export function EditDispatchDialog({
                                 label="Assessor / Responsável"
                                 icon={User}
                                 value={assessor}
-                                onChange={(e: any) => setAssessor(e.target.value)}
+                                onChange={(e) => setAssessor(e.target.value)}
                                 placeholder="Ex: Ricardo, Mariana"
                             />
                         </div>
@@ -196,7 +201,7 @@ export function EditDispatchDialog({
                                 label="Porto de Entrada / Desembaraço"
                                 icon={Anchor}
                                 value={port}
-                                onChange={(e: any) => setPort(e.target.value)}
+                                onChange={(e) => setPort(e.target.value)}
                                 placeholder="Ex: Porto de Navegantes (SC), Santos (SP)"
                             />
 
@@ -204,7 +209,7 @@ export function EditDispatchDialog({
                                 label="Destino Final / Centro de Dist."
                                 icon={MapPin}
                                 value={destination}
-                                onChange={(e: any) => setDestination(e.target.value)}
+                                onChange={(e) => setDestination(e.target.value)}
                                 placeholder="Ex: CD Lisa, CD Itajaí"
                             />
                         </div>

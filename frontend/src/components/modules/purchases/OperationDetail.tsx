@@ -145,6 +145,7 @@ export default function OperationDetail({ operationId, initialTab = 'premissas' 
                 {initialTab === 'premissas' && (
                     <div className="pt-2 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <OperationDynamicPremissas
+                            key={operation.id}
                             operation={operation}
                             onChange={(updated) => setOperation(updated)}
                         />

@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { ImportOperation } from '@/api/purchase';
+import React, { useState, useMemo, useCallback } from 'react';
+import { ImportOperation, PurchaseCustomCost } from '@/api/purchase';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,15 +38,7 @@ import {
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
-export interface DynamicCostItem {
-    id: string;
-    name: string;
-    category: 'origem' | 'nacionalizacao' | 'outros';
-    currency: 'BRL' | 'USD' | '%';
-    value: number;
-    isAuto?: boolean;
-    isRemovable?: boolean;
-}
+export type DynamicCostItem = PurchaseCustomCost;
 
 export interface CostTemplate {
     id: string;
@@ -105,14 +97,44 @@ const PRESET_TEMPLATES: CostTemplate[] = [
 
 const STORAGE_TEMPLATES_KEY = 'pareto_cost_templates_v2';
 
+function readSavedTemplates(): CostTemplate[] {
+    if (typeof window === 'undefined') return [];
+
+    try {
+        const raw = window.localStorage.getItem(STORAGE_TEMPLATES_KEY);
+        if (!raw) return [];
+
+        const parsed: unknown = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed as CostTemplate[] : [];
+    } catch (err) {
+        console.error('Erro ao ler templates salvos:', err);
+        return [];
+    }
+}
+
+function getInitialItems(operation: ImportOperation): DynamicCostItem[] {
+    if (operation.custom_costs && operation.custom_costs.length > 0) {
+        return operation.custom_costs;
+    }
+
+    const operationFields = operation as unknown as Record<string, unknown>;
+    return DEFAULT_PREMISSAS_ITEMS.map(item => {
+        const opVal = operationFields[item.id];
+        return {
+            ...item,
+            value: typeof opVal === 'number' ? opVal : item.value
+        };
+    });
+}
+
 interface Props {
     operation: ImportOperation;
     onChange: (updated: ImportOperation) => void;
 }
 
 export function OperationDynamicPremissas({ operation, onChange }: Props) {
-    const [items, setItems] = useState<DynamicCostItem[]>([]);
-    const [savedTemplates, setSavedTemplates] = useState<CostTemplate[]>([]);
+    const [items, setItems] = useState<DynamicCostItem[]>(() => getInitialItems(operation));
+    const [savedTemplates, setSavedTemplates] = useState<CostTemplate[]>(readSavedTemplates);
     const [activeTemplateName, setActiveTemplateName] = useState<string>('Padrão Marítimo');
 
     // Add Custom Cost Dialog State
@@ -126,44 +148,11 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
     const [isSaveTemplateOpen, setIsSaveTemplateOpen] = useState(false);
     const [newTemplateName, setNewTemplateName] = useState('');
 
-    // Load templates from localStorage
-    useEffect(() => {
-        try {
-            const raw = localStorage.getItem(STORAGE_TEMPLATES_KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed)) {
-                    setSavedTemplates(parsed);
-                }
-            }
-        } catch (err) {
-            console.error('Erro ao ler templates salvos:', err);
-        }
-    }, []);
-
-    // Initialize items from operation.custom_costs or fallback to DEFAULT_PREMISSAS_ITEMS mapped with operation values
-    useEffect(() => {
-        if (operation.custom_costs && Array.isArray(operation.custom_costs) && operation.custom_costs.length > 0) {
-            setItems(operation.custom_costs);
-            return;
-        }
-
-        // Initialize from operation legacy fields
-        const initial = DEFAULT_PREMISSAS_ITEMS.map(item => {
-            const opVal = (operation as any)[item.id];
-            return {
-                ...item,
-                value: typeof opVal === 'number' ? opVal : item.value
-            };
-        });
-        setItems(initial);
-    }, [operation.id]); // Only re-init when operation ID changes
-
     // Sync items back to operation object (both legacy fields and custom_costs)
     const syncToOperation = useCallback((newItems: DynamicCostItem[]) => {
         setItems(newItems);
 
-        const updatedOp = { ...operation, custom_costs: newItems } as any;
+        const updatedOp = { ...operation, custom_costs: newItems } as ImportOperation & Record<string, unknown>;
         newItems.forEach(item => {
             // If the item id matches a known legacy field, update it
             if (item.id in operation || [
@@ -581,7 +570,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                 <Label className="text-xs font-medium">Categoria</Label>
                                 <select
                                     value={targetCategory}
-                                    onChange={(e) => setTargetCategory(e.target.value as any)}
+                                    onChange={(e) => setTargetCategory(e.target.value as DynamicCostItem['category'])}
                                     className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs shadow-2xs"
                                 >
                                     <option value="origem">1. Câmbio e Origem</option>
@@ -594,7 +583,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                                 <Label className="text-xs font-medium">Moeda / Tipo</Label>
                                 <select
                                     value={newCostCurrency}
-                                    onChange={(e) => setNewCostCurrency(e.target.value as any)}
+                                    onChange={(e) => setNewCostCurrency(e.target.value as DynamicCostItem['currency'])}
                                     className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs shadow-2xs"
                                 >
                                     <option value="BRL">R$ (Reais)</option>
@@ -674,13 +663,10 @@ interface CostItemRowProps {
 
 function CostItemRow({ item, onChange, onRemove }: CostItemRowProps) {
     const [isFocused, setIsFocused] = useState(false);
-    const [localStr, setLocalStr] = useState(item.value === 0 || item.value == null ? '' : item.value.toString());
-
-    useEffect(() => {
-        if (!isFocused) {
-            setLocalStr(item.value === 0 || item.value == null ? '' : item.value.toString());
-        }
-    }, [item.value, isFocused]);
+    const [localStr, setLocalStr] = useState<string | null>(null);
+    const inputValue = item.isAuto
+        ? (item.value || 0)
+        : (isFocused && localStr !== null ? localStr : (item.value === 0 || item.value == null ? '' : item.value.toString()));
 
     const prefix = item.currency === 'USD' ? 'US$' : item.currency === '%' ? '%' : 'R$';
 
@@ -712,18 +698,22 @@ function CostItemRow({ item, onChange, onRemove }: CostItemRowProps) {
                 <Input
                     type="number"
                     step="0.01"
-                    value={item.isAuto ? (item.value || 0) : localStr}
+                    value={inputValue}
                     readOnly={item.isAuto}
                     onChange={(e) => {
                         setLocalStr(e.target.value);
                         const num = parseFloat(e.target.value);
                         onChange(isNaN(num) ? 0 : num);
                     }}
-                    onFocus={() => setIsFocused(true)}
+                    onFocus={() => {
+                        setIsFocused(true);
+                        setLocalStr(item.value === 0 || item.value == null ? '' : item.value.toString());
+                    }}
                     onBlur={() => {
                         setIsFocused(false);
-                        const num = parseFloat(localStr);
+                        const num = parseFloat(localStr ?? '');
                         onChange(isNaN(num) ? 0 : num);
+                        setLocalStr(null);
                     }}
                     placeholder="0,00"
                     className={cn(

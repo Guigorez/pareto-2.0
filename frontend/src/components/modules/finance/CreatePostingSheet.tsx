@@ -257,7 +257,7 @@ export function CreatePostingSheet({
             } else {
                 toast.success("Arquivo anexado com sucesso!");
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error("Erro na extração de boleto:", err);
             toast.error("Não foi possível ler o documento automaticamente.");
         } finally {
