@@ -33,6 +33,12 @@ Em 30 de agosto de 2026, a ativação de produção foi concluída:
 - `backend/app/main.py` usa `enable_logs=True` desde o commit `f1bf0d9`.
 - Deploy corrigido concluído com sucesso; `/health` respondeu HTTP 200.
 - Sentry recebeu trace/span e logs de aplicação, incluindo `api.started`.
+- A execução `Pareto SRE Observer #4` concluiu com sucesso, gerou o artefato e
+  confirmou health e Sentry como `ok`, sem abrir Issue SRE.
+- O estado geral dessa execução ficou `critical` apenas porque o CI mais recente
+  da `main` falhou no frontend com 78 erros e 502 warnings de lint; os jobs
+  `hygiene` e `backend` passaram. Isso é um problema preexistente e independente
+  da ativação do Sentry.
 
 Os valores do token e da DSN ficam apenas nos respectivos cofres de secrets e
 não são registrados neste documento.
@@ -58,8 +64,9 @@ repository variable `SRE_SENTRY_QUERY` no futuro.
 O `GITHUB_TOKEN` é fornecido automaticamente pelo Actions e possui somente
 `actions:read`, `contents:read` e `issues:write` neste workflow.
 
-Depois de configurar os secrets, execute **Pareto SRE Observer > Run workflow**
-na branch `main` (essa é a pendência operacional atual).
+Depois de corrigir o CI do frontend, uma execução manual de **Pareto SRE Observer
+> Run workflow** na branch `main` pode ser usada como validação adicional. A
+primeira execução automatizada já foi concluída com sucesso.
 Confira o resumo e o artefato antes de ativar o Scheduled Task do Antigravity.
 
 ## Configuração do Antigravity 2.0

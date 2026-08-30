@@ -3,7 +3,8 @@
 Atualizado em: 30 de agosto de 2026
 
 Status: fundação publicada na `main`; Sentry, GitHub Actions e Render ativados
-e validados em produção. Falta executar uma rodada manual do observador.
+e validados em produção. A primeira rodada real do observador foi concluída com
+sucesso; resta corrigir o CI preexistente do frontend e configurar o Antigravity.
 
 Branch operacional: `main`
 
@@ -264,6 +265,12 @@ timeout foi elevado para 60 segundos e a execução seguinte respondeu normalmen
 - Sentry recebeu um trace/span e logs de aplicação, incluindo `api.started`.
 - O código `backend/app/main.py` foi atualizado com `enable_logs=True` no
   commit `f1bf0d9`.
+- A execução `Pareto SRE Observer #4` concluiu com sucesso em 30 de agosto;
+  health e Sentry ficaram `ok`, sem abrir Issue SRE. O estado geral foi marcado
+  como `critical` somente porque o CI mais recente da `main` falhou no frontend.
+- Esse CI reportou 78 erros e 502 warnings de lint já existentes no frontend;
+  `hygiene` e `backend` passaram. A falha não foi causada pela configuração do
+  Sentry.
 
 Os valores do token e da DSN não são documentados nem exibidos neste arquivo.
 
@@ -294,15 +301,18 @@ Repositório:
 https://github.com/Guigorez/pareto-2.0
 ```
 
-O PR da fundação já foi integrado à `main`. O workflow de observação ainda não
-foi executado manualmente após a configuração dos secrets.
+O PR da fundação já foi integrado à `main`. A primeira execução real do
+observador (`Run #4`) ocorreu automaticamente após a configuração dos secrets,
+gerou o artefato e terminou com sucesso.
 
 ## 8. Pendências restantes
 
 ### Etapa A — GitHub
 
-1. Abrir **Actions > Pareto SRE Observer**.
-2. Executar **Run workflow** na branch `main`.
+1. Corrigir o CI preexistente do frontend ou decidir explicitamente como tratar
+   esse baseline.
+2. Opcionalmente executar **Run workflow** na branch `main` depois que o CI
+   estiver verde.
 3. Conferir o resumo, `report.md`, `report.json` e o resultado da consulta ao
    Sentry.
 4. Confirmar que o workflow saudável não abriu a Issue `[SRE] Pareto incident
@@ -335,7 +345,9 @@ Consulta padrão:
 is:unresolved lastSeen:-24h
 ```
 
-Depois dos secrets, falta apenas executar a primeira rodada manual:
+Os secrets já foram configurados e a primeira rodada automatizada já foi
+executada com sucesso. Uma rodada manual adicional é opcional depois que o CI
+da `main` estiver verde:
 
 1. abrir **Actions > Pareto SRE Observer**;
 2. executar **Run workflow** manualmente;
