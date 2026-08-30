@@ -1,8 +1,9 @@
 # Pareto — Especificação de auditoria
 
 Status: fundação implementada; tarefas, calendário, financeiro, compras,
-inventário, anúncios e integrações Microsoft instrumentados; validação no
-ambiente principal pendente.
+inventário, anúncios e integrações Microsoft instrumentados; migration e seed
+aplicados no banco principal; validação visual e observabilidade externa
+pendentes.
 
 ## Objetivo
 
@@ -205,9 +206,11 @@ documentos e notas.
 2. Regenerar o contrato `openapi.json` e os tipos do frontend.
 3. Executar Ruff, testes backend e build do frontend.
 4. Aplicar `alembic upgrade head` no banco antes de liberar as rotas que
-   gravam auditoria.
+   gravam auditoria. Concluído no banco principal em 30/08/2026; revisão
+   confirmada em `20260829210000 (head)`.
 5. Executar o seed seguro/backfill de permissões para que administradores existentes
    recebam `Sistema / Auditoria`, mantendo a leitura restrita a administradores.
+   Concluído no banco principal; papéis customizados foram preservados.
 
 ## Validação local
 
@@ -226,7 +229,5 @@ separadamente antes de tratar a suíte completa como verde.
 Também foram regenerados e verificados `openapi.json` e
 `frontend/src/generated/api-schema.d.ts`; o CI agora valida o contrato da API,
 a geração dos tipos e a cadeia de migrations em SQLite. Ainda não foram
-executados neste computador: `alembic upgrade head` em banco real,
-execução do seed/backfill seguro em ambiente real, configuração de
-retenção/alertas no provedor de logs e validação visual da página no ambiente
-principal.
+Ainda faltam configuração de retenção/alertas no provedor de logs e validação
+visual da página no ambiente principal.
