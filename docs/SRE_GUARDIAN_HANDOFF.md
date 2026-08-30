@@ -1,12 +1,14 @@
 # Handoff — Pareto SRE Guardian
 
-Atualizado em: 29 de agosto de 2026
+Atualizado em: 30 de agosto de 2026
 
-Status: fundação implementada e publicada em branch; ativação pendente
+Status: fundação publicada na `main`; Sentry, GitHub Actions e Render ativados
+e validados em produção. Falta executar uma rodada manual do observador.
 
-Branch: `codex/sre-guardian-foundation`
+Branch operacional: `main`
 
-Commit-base da implementação: `603287b9cb6e931ae813c8b80a361360c3d57790`
+Commits relevantes: `1da12c4` (merge da fundação), `4111b65` (rollout de
+produção) e `f1bf0d9` (logs de aplicação no Sentry).
 
 ## 1. Objetivo
 
@@ -243,6 +245,28 @@ Estado geral: healthy
 O primeiro teste com timeout de 20 segundos encontrou cold start do Render. O
 timeout foi elevado para 60 segundos e a execução seguinte respondeu normalmente.
 
+### Ativação do Sentry — 30 de agosto de 2026
+
+- Organização Sentry: `guigorez`.
+- Projeto criado: `pareto-backend`, plataforma FastAPI.
+- Produtos ativados: Error Monitoring, Logs e Tracing.
+- Integração interna criada: `Pareto SRE Observer`.
+- Permissão da integração: Issue & Event em modo Read (`event:read`); nenhuma
+  permissão de escrita foi concedida.
+- GitHub Actions configurado com os secrets `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`
+  e `SENTRY_PROJECT`.
+- Render configurado com `SENTRY_DSN` no serviço de produção
+  `pareto-backend`.
+- O primeiro rebuild falhou porque a DSN foi transferida com duas barras
+  invertidas extras no final. O valor foi corrigido e o rebuild seguinte
+  concluiu com sucesso.
+- Health em produção após a correção: HTTP 200.
+- Sentry recebeu um trace/span e logs de aplicação, incluindo `api.started`.
+- O código `backend/app/main.py` foi atualizado com `enable_logs=True` no
+  commit `f1bf0d9`.
+
+Os valores do token e da DSN não são documentados nem exibidos neste arquivo.
+
 ### Isolamento do repositório
 
 - As mudanças Focus não foram adicionadas ao commit.
@@ -252,66 +276,52 @@ timeout foi elevado para 60 segundos e a execução seguinte respondeu normalmen
 
 ## 7. Estado atual na nuvem
 
-Branch publicada:
+Branch operacional publicada:
 
 ```text
-codex/sre-guardian-foundation
+main
 ```
 
-Commit-base:
+Último commit de observabilidade:
 
 ```text
-603287b9cb6e931ae813c8b80a361360c3d57790
+f1bf0d9
 ```
 
-Link para criar o PR:
+Repositório:
 
 ```text
-https://github.com/Guigorez/pareto-2.0/pull/new/codex/sre-guardian-foundation
+https://github.com/Guigorez/pareto-2.0
 ```
 
-O push da branch dispara o workflow `CI`, mas o resultado não pôde ser consultado
-porque:
+O PR da fundação já foi integrado à `main`. O workflow de observação ainda não
+foi executado manualmente após a configuração dos secrets.
 
-- o repositório é privado;
-- o GitHub CLI não está instalado nesta máquina;
-- o navegador disponível não possui sessão autenticada;
-- credenciais do Git Credential Manager não foram extraídas por segurança.
-
-Nenhum PR foi criado até o momento.
-
-## 8. Pendências para segunda-feira
+## 8. Pendências restantes
 
 ### Etapa A — GitHub
 
-1. Entrar no GitHub com a conta que possui acesso ao repositório.
-2. Abrir:
-
-   ```text
-   https://github.com/Guigorez/pareto-2.0/pull/new/codex/sre-guardian-foundation
-   ```
-
-3. Criar o PR com título sugerido:
-
-   ```text
-   feat(sre): adicionar observador determinístico e ponte Antigravity
-   ```
-
-4. Conferir os jobs `hygiene`, `backend` e `frontend`.
-5. Confirmar que `Test repository automation` executou os sete testes.
-6. Corrigir qualquer falha antes do merge.
-7. Manter o PR sem auto-merge e revisar os seis arquivos originais mais este
-   handoff.
-8. Fazer merge somente depois do CI aprovado.
-9. Em Billing/Actions, confirmar limite de gastos igual a zero.
+1. Abrir **Actions > Pareto SRE Observer**.
+2. Executar **Run workflow** na branch `main`.
+3. Conferir o resumo, `report.md`, `report.json` e o resultado da consulta ao
+   Sentry.
+4. Confirmar que o workflow saudável não abriu a Issue `[SRE] Pareto incident
+   inbox`.
+5. Em Billing/Actions, manter o limite de gastos igual a zero.
 
 ### Etapa B — Sentry
 
-Em **GitHub > Repository > Settings > Secrets and variables > Actions**, criar:
+Concluída em 30 de agosto de 2026. Em **Sentry > Settings > Custom
+Integrations**, foi criada a integração interna `Pareto SRE Observer` com
+somente leitura de Issue & Event. Em **GitHub > Repository > Settings > Secrets
+and variables > Actions**, foram criados:
 
-- `SENTRY_AUTH_TOKEN`: token exclusivo com `event:read`;
-- `SENTRY_ORG`: slug da organização;
-- `SENTRY_PROJECT`: slug do projeto backend.
+- `SENTRY_AUTH_TOKEN`: token exclusivo da integração interna, somente leitura;
+- `SENTRY_ORG`: `guigorez`;
+- `SENTRY_PROJECT`: `pareto-backend`.
+
+No Render, `SENTRY_DSN` já está configurada no serviço backend de produção e o
+serviço foi redeployado com sucesso.
 
 Opcionalmente criar variables:
 
@@ -325,7 +335,7 @@ Consulta padrão:
 is:unresolved lastSeen:-24h
 ```
 
-Depois dos secrets:
+Depois dos secrets, falta apenas executar a primeira rodada manual:
 
 1. abrir **Actions > Pareto SRE Observer**;
 2. executar **Run workflow** manualmente;

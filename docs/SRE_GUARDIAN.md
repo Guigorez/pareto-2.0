@@ -20,6 +20,23 @@ O coletor não envia prompts nem chama APIs de IA. Dados do Sentry são limitado
 metadados de grupos e passam por sanitização básica; stack traces completos e
 eventos de usuário não são copiados para o GitHub.
 
+## Estado atual
+
+Em 30 de agosto de 2026, a ativação de produção foi concluída:
+
+- Projeto Sentry `pareto-backend` criado na organização `guigorez` com FastAPI,
+  Error Monitoring, Logs e Tracing.
+- Integração interna `Pareto SRE Observer` criada com Issue & Event em modo
+  Read (`event:read`).
+- GitHub Actions possui `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` e `SENTRY_PROJECT`.
+- Render possui `SENTRY_DSN` no serviço backend de produção.
+- `backend/app/main.py` usa `enable_logs=True` desde o commit `f1bf0d9`.
+- Deploy corrigido concluído com sucesso; `/health` respondeu HTTP 200.
+- Sentry recebeu trace/span e logs de aplicação, incluindo `api.started`.
+
+Os valores do token e da DSN ficam apenas nos respectivos cofres de secrets e
+não são registrados neste documento.
+
 ## Configuração do GitHub
 
 Em **Settings > Secrets and variables > Actions**, crie os seguintes repository
@@ -41,7 +58,8 @@ repository variable `SRE_SENTRY_QUERY` no futuro.
 O `GITHUB_TOKEN` é fornecido automaticamente pelo Actions e possui somente
 `actions:read`, `contents:read` e `issues:write` neste workflow.
 
-Depois de configurar os secrets, execute **Pareto SRE Observer > Run workflow**.
+Depois de configurar os secrets, execute **Pareto SRE Observer > Run workflow**
+na branch `main` (essa é a pendência operacional atual).
 Confira o resumo e o artefato antes de ativar o Scheduled Task do Antigravity.
 
 ## Configuração do Antigravity 2.0
