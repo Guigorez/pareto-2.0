@@ -4,14 +4,15 @@ Atualizado em: 30 de agosto de 2026
 
 Status: fundação publicada na `main`; Sentry, GitHub Actions e Render ativados
 e validados em produção. A primeira rodada real do observador foi concluída com
-sucesso. O CI preexistente do frontend já foi corrigido na `main`; resta
-confirmar a nova rodada e configurar o Antigravity no computador principal.
+sucesso. O CI preexistente do frontend já foi corrigido na `main` e as rodadas
+seguintes confirmaram o estado `healthy`; resta configurar o Antigravity no
+computador principal.
 
 Branch operacional: `main`
 
 Commits relevantes: `1da12c4` (merge da fundação), `4111b65` (rollout de
-produção), `f1bf0d9` (logs de aplicação no Sentry) e `80038b1` (correção do CI
-do frontend).
+produção), `f1bf0d9` (logs de aplicação no Sentry), `80038b1` (correção do CI
+do frontend) e `61e366f` (atualização das actions para Node.js 24).
 
 ## 1. Objetivo
 
@@ -275,8 +276,12 @@ timeout foi elevado para 60 segundos e a execução seguinte respondeu normalmen
   Sentry.
 - O frontend foi corrigido no commit `80038b1`. `npm run lint` passou com 0
   erros (504 warnings dentro do limite configurado) e `npm run typecheck` passou
-  localmente. O resultado do workflow disparado por esse commit ainda precisa
-  ser confirmado no GitHub.
+  localmente. O CI #16 e o CI #17 passaram.
+- As actions do CI/SRE foram atualizadas no commit `61e366f` para versões atuais
+  com runtime Node.js 24. O CI #18 passou e o observador #8 terminou `healthy`,
+  sem annotations.
+- A rodada #8 confirmou `/health` com HTTP 200, Sentry sem grupos não
+  resolvidos e CI `success`.
 
 Os valores do token e da DSN não são documentados nem exibidos neste arquivo.
 
@@ -307,6 +312,12 @@ Correção mais recente do CI do frontend:
 80038b1
 ```
 
+Atualização de runtime das actions:
+
+```text
+61e366f
+```
+
 Repositório:
 
 ```text
@@ -317,19 +328,20 @@ O PR da fundação já foi integrado à `main`. A primeira execução real do
 observador (`Run #4`) ocorreu automaticamente após a configuração dos secrets,
 gerou o artefato e terminou com sucesso. O workflow continua programado para
 rodar a cada quatro horas e após cada CI da `main`, sem consumir créditos de IA.
+Após a correção do CI e a atualização das actions, as rodadas #7 e #8 também
+terminaram com sucesso; a #8 ficou `healthy` em todas as verificações.
 
 ## 8. Pendências restantes
 
 ### Etapa A — GitHub
 
-1. Confirmar no GitHub que o CI disparado pelo commit `80038b1` terminou verde.
-2. Confirmar a execução do `Pareto SRE Observer` disparada depois desse CI.
-3. Conferir o resumo, `report.md`, `report.json` e o resultado da consulta ao
-   Sentry.
-4. Confirmar que o workflow saudável não abriu a Issue `[SRE] Pareto incident
-   inbox`.
-5. Opcionalmente executar **Run workflow** na branch `main` para antecipar essa
-   validação, caso o acesso ao GitHub esteja disponível.
+Concluída na nuvem:
+
+1. CI #16, CI #17 e CI #18 terminaram verdes.
+2. Os observadores #7 e #8 terminaram com sucesso; o #8 ficou `healthy`.
+3. O resumo e o artefato foram gerados; health, CI e Sentry ficaram `ok`.
+4. Nenhuma Issue `[SRE] Pareto incident inbox` foi aberta para estado saudável.
+5. O warning de runtime Node.js 20 foi removido com `61e366f`.
 6. Em Billing/Actions, manter o limite de gastos igual a zero.
 
 Essas confirmações podem ser feitas pelo navegador e não dependem do PC
