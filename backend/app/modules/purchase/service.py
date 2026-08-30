@@ -37,7 +37,7 @@ async def get_ncm_tax_by_code(db: AsyncSession, ncm_code: str) -> Optional[NcmTa
 async def create_ncm_tax(db: AsyncSession, ncm_data: NcmTaxCreate) -> NcmTax:
     ncm = NcmTax.model_validate(ncm_data)
     db.add(ncm)
-    await db.commit()
+    await db.flush()
     await db.refresh(ncm)
     return ncm
 
@@ -69,7 +69,7 @@ async def update_ncm_tax(db: AsyncSession, ncm_code: str, ncm_data: NcmTaxUpdate
             .values(ncm_code=new_code)
         )
     
-    await db.commit()
+    await db.flush()
     await db.refresh(ncm)
     return ncm
 
@@ -82,7 +82,7 @@ async def delete_ncm_tax(db: AsyncSession, ncm_code: str) -> bool:
     if not ncm:
         return False
     await db.delete(ncm)
-    await db.commit()
+    await db.flush()
     return True
 
 # =============================================================================
@@ -108,7 +108,7 @@ async def update_import_cost(db: AsyncSession, cost_id: int, cost_data: ImportCo
         setattr(cost, key, value)
     
     db.add(cost)
-    await db.commit()
+    await db.flush()
     await db.refresh(cost)
     return cost
 
@@ -123,7 +123,7 @@ async def create_order(
 ) -> PurchaseOrder:
     order = PurchaseOrder(company_id=company_id, **order_data.model_dump())
     db.add(order)
-    await db.commit()
+    await db.flush()
     # Re-fetch with items loaded (selectinload) for safe serialization
     return await get_order(db, order.id)
 
@@ -148,11 +148,11 @@ async def update_order(db: AsyncSession, order_id: int, order_data: PurchaseOrde
         setattr(order, key, value)
     
     db.add(order)
-    await db.commit()
+    await db.flush()
     await db.refresh(order)
     
     # Recalculate everything after basic info update (especially if exchange_rate changed)
-    await recalculate_order(db, order_id)
+    await recalculate_order(db, order_id, commit=False)
     return await get_order(db, order_id)
 
 async def delete_order(db: AsyncSession, order_id: int) -> bool:
@@ -160,7 +160,7 @@ async def delete_order(db: AsyncSession, order_id: int) -> bool:
     if not order: return False
     
     await db.delete(order)
-    await db.commit()
+    await db.flush()
     return True
 
 def calculate_siscomex(n: int) -> float:
@@ -283,7 +283,12 @@ async def recalculate_operation(
     return op
 
 
-async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[PurchaseOrder]:
+async def recalculate_order(
+    db: AsyncSession,
+    order_id: int,
+    *,
+    commit: bool = True,
+) -> Optional[PurchaseOrder]:
     """
     Core Logic: Recalculate all totals, allocated costs, and taxes.
     Ensures operation-wide distribution across all containers.
@@ -296,7 +301,7 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
     if not order: return None
 
     if order.operation_id:
-        await recalculate_operation(db, order.operation_id)
+        await recalculate_operation(db, order.operation_id, commit=commit)
         res = await db.execute(select(PurchaseOrder).where(PurchaseOrder.id == order_id))
         return res.scalars().first()
 
@@ -307,7 +312,8 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
         order.total_import_cost = 0
         order.final_total_cost = 0
         db.add(order)
-        await db.commit()
+        if commit:
+            await db.commit()
         return order
 
     configs_res = await db.execute(select(AppConfig))
@@ -335,8 +341,9 @@ async def recalculate_order(db: AsyncSession, order_id: int) -> Optional[Purchas
     order.total_handling = sum(i.handling_cost for i in all_items)
     db.add(order)
 
-    await db.commit()
-    await db.refresh(order)
+    if commit:
+        await db.commit()
+        await db.refresh(order)
     return order
 
 async def create_purchase_item(db: AsyncSession, item_data: PurchaseItemCreate, company_id: int) -> PurchaseItem:
@@ -363,9 +370,8 @@ async def create_purchase_item(db: AsyncSession, item_data: PurchaseItemCreate, 
         # Use weighted average selling price
         total_sale = sum(v.quantity * v.selling_price for v in variants_data)
         item.sale_price = round(total_sale / total_qty, 2) if total_qty > 0 else 0.0
-    
     db.add(item)
-    await db.commit()
+    await db.flush()
     await db.refresh(item)
     
     # Create variant records
@@ -381,14 +387,14 @@ async def create_purchase_item(db: AsyncSession, item_data: PurchaseItemCreate, 
                 sku=getattr(v_data, 'sku', None),
             )
             db.add(variant)
-        await db.commit()
+        await db.flush()
         await db.refresh(item)
     
     if item.operation_id:
-        await recalculate_operation(db, item.operation_id)
+        await recalculate_operation(db, item.operation_id, commit=False)
         await db.refresh(item)
     elif item.order_id:
-        await recalculate_order(db, item.order_id)
+        await recalculate_order(db, item.order_id, commit=False)
         await db.refresh(item)
         
     return item
@@ -456,13 +462,13 @@ async def update_purchase_item(db: AsyncSession, item_id: int, item_data: Purcha
             item.pis_tax_rate = ncm.pis_rate
             item.cofins_tax_rate = ncm.cofins_rate
             item.icms_rate = ncm.icms_rate
-            
+
     db.add(item)
-    await db.commit()
+    await db.flush()
     if item.operation_id or operation_id:
-        await recalculate_operation(db, item.operation_id or operation_id)
+        await recalculate_operation(db, item.operation_id or operation_id, commit=False)
     elif item.order_id or order_id:
-        await recalculate_order(db, item.order_id or order_id)
+        await recalculate_order(db, item.order_id or order_id, commit=False)
     
     # Reload item with variants to prevent MissingGreenlet on Pydantic serialization
     stmt = select(PurchaseItem).where(PurchaseItem.id == item.id).options(selectinload(PurchaseItem.variants))
@@ -494,11 +500,11 @@ async def delete_purchase_item(db: AsyncSession, item_id: int, order_id: Optiona
         await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id == item_id))
         await db.delete(item)
         
-    await db.commit()
+    await db.flush()
     if target_op_id:
-        await recalculate_operation(db, target_op_id)
+        await recalculate_operation(db, target_op_id, commit=False)
     elif target_order_id:
-        await recalculate_order(db, target_order_id)
+        await recalculate_order(db, target_order_id, commit=False)
     return True
 
 # =============================================================================
@@ -584,7 +590,7 @@ async def update_catalog_item(db: AsyncSession, item_id: int, item_data: Purchas
             item.icms_rate = ncm.icms_rate
             
     db.add(item)
-    await db.commit()
+    await db.flush()
     
     stmt = select(PurchaseItem).where(PurchaseItem.id == item.id).options(selectinload(PurchaseItem.variants))
     res = await db.execute(stmt)
@@ -604,5 +610,5 @@ async def delete_catalog_item(db: AsyncSession, item_id: int, company_id: int) -
     await db.execute(delete(PurchaseItemVariant).where(PurchaseItemVariant.item_id == item_id))
     
     await db.delete(item)
-    await db.commit()
+    await db.flush()
     return True

@@ -80,7 +80,7 @@ const STATIC_PAGES = [
     // Abas Configurações
     { id: 'tab_settings_general', title: 'Informações Gerais (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=geral', icon: Settings, color: 'text-slate-400', synonyms: ['geral'] },
     { id: 'tab_settings_profile', title: 'Meu Perfil (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=perfil', icon: Settings, color: 'text-slate-400', synonyms: ['perfil', 'perfil', 'conta'] },
-    { id: 'tab_settings_team', title: 'Equipe (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=usuarios-equipes', icon: Settings, color: 'text-slate-400', synonyms: ['equipe', 'team', 'usuários', 'membros'] },
+    { id: 'tab_settings_team', title: 'Organização & Acessos (Aba)', subtitle: 'Configurações', url: '/configuracoes?tab=organizacao-acessos', icon: Settings, color: 'text-slate-400', synonyms: ['equipe', 'team', 'usuários', 'membros', 'permissões', 'responsabilidades'] },
 ]
 
 const QUICK_ACTIONS = [

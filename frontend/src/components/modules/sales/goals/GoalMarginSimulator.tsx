@@ -509,10 +509,10 @@ export function GoalMarginSimulator({
                                             <div className="absolute inset-0 flex items-center justify-center opacity-[0.05] dark:opacity-[0.15] pointer-events-none z-0 overflow-hidden mix-blend-multiply dark:mix-blend-screen">
                                                 <img
                                                     src={
-                                                        marketplace === 'ML' ? '/images/meli_logo_cropped.png' :
-                                                            marketplace === 'SHOPEE' ? '/images/shopee_logo2_cropped.png' :
-                                                                marketplace === 'AMAZON' ? '/images/amazon_logo_cropped.png' :
-                                                                    '/images/magalu_logo_cropped.png'
+                                                        marketplace === 'ML' ? '/logos/mercado-libre.svg' :
+                                                            marketplace === 'SHOPEE' ? '/logos/shopee.svg' :
+                                                                marketplace === 'AMAZON' ? '/logos/amazon.svg' :
+                                                                    '/logos/magalu.svg'
                                                     }
                                                     alt="Watermark"
                                                     className={cn(

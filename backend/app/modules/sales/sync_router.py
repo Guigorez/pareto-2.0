@@ -11,10 +11,14 @@ import time
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from app.core.context import company_context
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from pydantic import BaseModel
+
+from app.core.dependencies import get_tenant_db
+from app.modules.audit.service import audit_request_context, record_audit_event
 
 router = APIRouter()
 
@@ -37,6 +41,7 @@ class SyncStatusResponse(BaseModel):
 async def resync_range(
     request: Request,
     background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_tenant_db),
     start_date: date = Query(..., description="Data inicial (ex: 2024-01-01)"),
     end_date: date = Query(..., description="Data final (ex: 2025-12-31)"),
     include_cancellations: bool = Query(
@@ -73,6 +78,21 @@ async def resync_range(
             company_context.reset(token)
 
     background_tasks.add_task(sync_wrapper)
+
+    record_audit_event(
+        db,
+        company_id=company_id,
+        action="sales.sync_queued",
+        entity_type="sales_sync",
+        entity_label_snapshot=f"{start_date.isoformat()} to {end_date.isoformat()}",
+        changes={
+            "start_date": start_date,
+            "end_date": end_date,
+            "include_cancellations": include_cancellations,
+        },
+        metadata={"trigger": "manual", "status": "queued"},
+        **audit_request_context(request),
+    )
 
     return {
         "message": f"Re-sync em fila: {start_date} até {end_date}",

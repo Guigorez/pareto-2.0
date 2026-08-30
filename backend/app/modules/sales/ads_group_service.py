@@ -54,7 +54,12 @@ class AdsGroupService:
         return list(session.execute(query).scalars().all())
 
     @staticmethod
-    def create_group(session: Session, company_id: int, payload: AdsProductGroupCreate) -> AdsProductGroup:
+    def create_group(
+        session: Session,
+        company_id: int,
+        payload: AdsProductGroupCreate,
+        commit: bool = True,
+    ) -> AdsProductGroup:
         clean_code = payload.code.strip().upper()
         existing = session.execute(
             select(AdsProductGroup).where(
@@ -78,12 +83,20 @@ class AdsGroupService:
             shopee_product_id=payload.shopee_product_id.strip() if getattr(payload, 'shopee_product_id', None) else None,
         )
         session.add(group)
-        session.commit()
-        session.refresh(group)
+        session.flush()
+        if commit:
+            session.commit()
+            session.refresh(group)
         return group
 
     @staticmethod
-    def update_group(session: Session, company_id: int, group_id: int, payload: AdsProductGroupUpdate) -> AdsProductGroup:
+    def update_group(
+        session: Session,
+        company_id: int,
+        group_id: int,
+        payload: AdsProductGroupUpdate,
+        commit: bool = True,
+    ) -> AdsProductGroup:
         group = session.get(AdsProductGroup, group_id)
         if not group or group.company_id != company_id:
             raise ValueError("Grupo ADS nao encontrado")
@@ -104,8 +117,10 @@ class AdsGroupService:
         group.updated_at = utcnow()
 
         session.add(group)
-        session.commit()
-        session.refresh(group)
+        session.flush()
+        if commit:
+            session.commit()
+            session.refresh(group)
         return group
 
     @staticmethod
@@ -121,7 +136,13 @@ class AdsGroupService:
         return list(session.execute(query).scalars().all())
 
     @staticmethod
-    def add_group_item(session: Session, company_id: int, group_id: int, payload: AdsProductGroupItemCreate) -> AdsProductGroupItem:
+    def add_group_item(
+        session: Session,
+        company_id: int,
+        group_id: int,
+        payload: AdsProductGroupItemCreate,
+        commit: bool = True,
+    ) -> AdsProductGroupItem:
         group = session.get(AdsProductGroup, group_id)
         if not group or group.company_id != company_id:
             raise ValueError("Grupo ADS nao encontrado")
@@ -150,8 +171,10 @@ class AdsGroupService:
             is_primary=payload.is_primary,
         )
         session.add(item)
-        session.commit()
-        session.refresh(item)
+        session.flush()
+        if commit:
+            session.commit()
+            session.refresh(item)
         return item
 
     @staticmethod
@@ -160,6 +183,7 @@ class AdsGroupService:
         company_id: int,
         item_id: int,
         payload: AdsProductGroupItemUpdate,
+        commit: bool = True,
     ) -> AdsProductGroupItem:
         item = session.get(AdsProductGroupItem, item_id)
         if not item or item.company_id != company_id:
@@ -174,21 +198,35 @@ class AdsGroupService:
         item.updated_at = utcnow()
 
         session.add(item)
-        session.commit()
-        session.refresh(item)
+        session.flush()
+        if commit:
+            session.commit()
+            session.refresh(item)
         return item
 
     @staticmethod
-    def delete_group_item(session: Session, company_id: int, item_id: int) -> bool:
+    def delete_group_item(
+        session: Session,
+        company_id: int,
+        item_id: int,
+        commit: bool = True,
+    ) -> bool:
         item = session.get(AdsProductGroupItem, item_id)
         if not item or item.company_id != company_id:
             return False
         session.delete(item)
-        session.commit()
+        session.flush()
+        if commit:
+            session.commit()
         return True
 
     @staticmethod
-    def delete_group(session: Session, company_id: int, group_id: int) -> bool:
+    def delete_group(
+        session: Session,
+        company_id: int,
+        group_id: int,
+        commit: bool = True,
+    ) -> bool:
         group = session.get(AdsProductGroup, group_id)
         if not group or group.company_id != company_id:
             return False
@@ -256,5 +294,7 @@ class AdsGroupService:
 
         # 5. Delete the group itself
         session.delete(group)
-        session.commit()
+        session.flush()
+        if commit:
+            session.commit()
         return True

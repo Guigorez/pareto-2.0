@@ -1,24 +1,51 @@
+"use client";
+
 import { FinancialPosting } from "@/types/finance";
 import { TableRow, TableCell } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { ArrowUpRight, ArrowDownRight, Tag } from "lucide-react";
+import { 
+    ArrowUpRight, 
+    ArrowDownRight, 
+    Tag, 
+    MoreHorizontal, 
+    Eye, 
+    Edit2, 
+    Trash2, 
+    CheckCircle2, 
+    RotateCcw 
+} from "lucide-react";
+import {
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 interface PostingRowProps {
     posting: FinancialPosting;
     isSelected: boolean;
+    visibleColumns?: { [key: string]: boolean };
     onToggleSelect: (id: number) => void;
     onSelect: (posting: FinancialPosting) => void;
+    onEdit?: (posting: FinancialPosting) => void;
+    onDelete?: (posting: FinancialPosting) => void;
+    onToggleStatus?: (posting: FinancialPosting) => void;
     getStatus: (posting: FinancialPosting) => { label: string; color: string; indicator: string; bg?: string };
 }
 
 export function PostingRow({
     posting,
     isSelected,
+    visibleColumns = { date: true, description: true, beneficiary: true, status: true, amount: true },
     onToggleSelect,
     onSelect,
+    onEdit,
+    onDelete,
+    onToggleStatus,
     getStatus
 }: PostingRowProps) {
     const status = getStatus(posting);
@@ -31,6 +58,23 @@ export function PostingRow({
     };
 
     const isReceivable = posting.type === 'receivable';
+    const isPaid = posting.status === 'paid';
+
+    let formattedDate = "—";
+    let formattedDayOfWeek = "";
+    if (posting.due_date) {
+        try {
+            const parsed = new Date(posting.due_date + "T00:00:00");
+            if (!isNaN(parsed.getTime())) {
+                formattedDate = format(parsed, "dd/MM/yyyy");
+                formattedDayOfWeek = format(parsed, "EEEE", { locale: ptBR });
+            }
+        } catch {
+            formattedDate = posting.due_date;
+        }
+    }
+
+    const categoryDisplayName = posting.category_name || (posting as { category?: { name?: string } }).category?.name;
 
     return (
         <TableRow
@@ -40,6 +84,7 @@ export function PostingRow({
             )}
             onClick={() => onSelect(posting)}
         >
+            {/* Multi-select Checkbox */}
             <TableCell className="w-[48px] px-4 py-3.5 text-center">
                 <div className="flex items-center justify-center">
                     <Checkbox
@@ -52,74 +97,152 @@ export function PostingRow({
             </TableCell>
             
             {/* Vencimento */}
-            <TableCell className="px-4 py-3.5 whitespace-nowrap">
-                <div className="flex flex-col">
-                    <span className="text-foreground font-mono font-medium text-xs tabular-nums">
-                        {format(new Date(posting.due_date + "T00:00:00"), "dd/MM/yyyy")}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground capitalize">
-                        {format(new Date(posting.due_date + "T00:00:00"), "EEEE", { locale: ptBR })}
-                    </span>
-                </div>
-            </TableCell>
+            {visibleColumns.date && (
+                <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                    <div className="flex flex-col">
+                        <span className="text-foreground font-mono font-semibold text-xs tabular-nums">
+                            {formattedDate}
+                        </span>
+                        {formattedDayOfWeek && (
+                            <span className="text-[10px] text-muted-foreground capitalize font-medium">
+                                {formattedDayOfWeek}
+                            </span>
+                        )}
+                    </div>
+                </TableCell>
+            )}
 
             {/* Descrição & Categoria */}
-            <TableCell className="px-4 py-3.5">
-                <div className="flex items-center gap-2.5 max-w-[340px]">
-                    <div className={cn(
-                        "w-6 h-6 rounded-md flex items-center justify-center shrink-0 shadow-2xs border",
-                        isReceivable 
-                            ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400" 
-                            : "bg-zinc-100 dark:bg-zinc-800 border-border text-muted-foreground"
-                    )}>
-                        {isReceivable ? (
-                            <ArrowDownRight className="w-3.5 h-3.5" />
-                        ) : (
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                        )}
+            {visibleColumns.description && (
+                <TableCell className="px-4 py-3.5">
+                    <div className="flex items-center gap-2.5 max-w-[340px]">
+                        <div className={cn(
+                            "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-2xs border",
+                            isReceivable 
+                                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400" 
+                                : "bg-zinc-100 dark:bg-zinc-800 border-border text-muted-foreground"
+                        )}>
+                            {isReceivable ? (
+                                <ArrowDownRight className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                                <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground" />
+                            )}
+                        </div>
+                        <div className="min-w-0">
+                            <span className="text-foreground font-semibold text-xs truncate block" title={posting.title}>
+                                {posting.title.replace(/\s\(\d+\/\d+\)$/, "")}
+                            </span>
+                            {categoryDisplayName && (
+                                <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5 font-medium">
+                                    <Tag className="w-2.5 h-2.5" />
+                                    <span className="truncate">{categoryDisplayName}</span>
+                                </div>
+                            )}
+                        </div>
                     </div>
-                    <div className="min-w-0">
-                        <span className="text-foreground font-semibold text-xs truncate block" title={posting.title}>
-                            {posting.title.replace(/\s\(\d+\/\d+\)$/, "")}
-                        </span>
-                        {(posting.category_name || (posting as any).category?.name) && (
-                            <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
-                                <Tag className="w-2.5 h-2.5" />
-                                <span className="truncate">{posting.category_name || (posting as any).category?.name}</span>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </TableCell>
+                </TableCell>
+            )}
 
-            {/* Favorecido */}
-            <TableCell className="px-4 py-3.5">
-                <span className="text-muted-foreground font-medium text-xs truncate block max-w-[200px]" title={posting.beneficiary}>
-                    {posting.beneficiary || "—"}
-                </span>
-            </TableCell>
-
-            {/* Status */}
-            <TableCell className="px-4 py-3.5 whitespace-nowrap">
-                <div className={cn(
-                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shadow-2xs",
-                    status.bg || "bg-muted/50 border-border"
-                )}>
-                    <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", status.indicator)} />
-                    <span className={cn(status.color)}>
-                        {status.label}
+            {/* Favorecido / Fornecedor */}
+            {visibleColumns.beneficiary && (
+                <TableCell className="px-4 py-3.5">
+                    <span className="text-muted-foreground font-medium text-xs truncate block max-w-[200px]" title={posting.beneficiary}>
+                        {posting.beneficiary || "—"}
                     </span>
-                </div>
-            </TableCell>
+                </TableCell>
+            )}
+
+            {/* Status Badge */}
+            {visibleColumns.status && (
+                <TableCell className="px-4 py-3.5 whitespace-nowrap">
+                    <div className={cn(
+                        "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shadow-2xs",
+                        status.bg || "bg-muted/50 border-border"
+                    )}>
+                        <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", status.indicator)} />
+                        <span className={cn(status.color)}>
+                            {status.label}
+                        </span>
+                    </div>
+                </TableCell>
+            )}
 
             {/* Valor */}
-            <TableCell className="px-4 py-3.5 text-right whitespace-nowrap">
-                <span className={cn(
-                    "font-mono tabular-nums text-xs font-bold",
-                    isReceivable ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
-                )}>
-                    {isReceivable ? '+' : '-'}{formatCurrency(posting.amount)}
-                </span>
+            {visibleColumns.amount && (
+                <TableCell className="px-4 py-3.5 text-right whitespace-nowrap">
+                    <span className={cn(
+                        "font-mono tabular-nums text-xs font-bold",
+                        isReceivable ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
+                    )}>
+                        {isReceivable ? '+' : '-'}{formatCurrency(posting.amount)}
+                    </span>
+                </TableCell>
+            )}
+
+            {/* Ações (··· Dropdown Menu) */}
+            <TableCell className="px-4 py-3.5 text-center w-[48px]" onClick={(e) => e.stopPropagation()}>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <button
+                            type="button"
+                            className="w-7 h-7 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                            title="Ações do lançamento"
+                        >
+                            <MoreHorizontal className="w-4 h-4" />
+                        </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-44 text-xs font-medium">
+                        <DropdownMenuItem 
+                            onClick={() => onSelect(posting)} 
+                            className="gap-2 cursor-pointer"
+                        >
+                            <Eye className="w-3.5 h-3.5 text-muted-foreground" />
+                            <span>Ver Detalhes</span>
+                        </DropdownMenuItem>
+
+                        {onEdit && (
+                            <DropdownMenuItem 
+                                onClick={() => onEdit(posting)} 
+                                className="gap-2 cursor-pointer"
+                            >
+                                <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
+                                <span>Editar</span>
+                            </DropdownMenuItem>
+                        )}
+
+                        {onToggleStatus && (
+                            <DropdownMenuItem 
+                                onClick={() => onToggleStatus(posting)} 
+                                className="gap-2 cursor-pointer"
+                            >
+                                {isPaid ? (
+                                    <>
+                                        <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                                        <span>Marcar como Pendente</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                        <span>Marcar como Pago</span>
+                                    </>
+                                )}
+                            </DropdownMenuItem>
+                        )}
+
+                        {onDelete && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem 
+                                    onClick={() => onDelete(posting)} 
+                                    className="gap-2 text-rose-600 focus:text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/40 cursor-pointer"
+                                >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Excluir</span>
+                                </DropdownMenuItem>
+                            </>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </TableCell>
         </TableRow>
     );

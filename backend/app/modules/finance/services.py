@@ -57,7 +57,7 @@ class FinanceService:
             created = True
 
         if created:
-            await session.commit()
+            await session.flush()
             existing = (
                 await session.execute(
                     select(DRESubcategoryDefinition).where(
@@ -91,7 +91,7 @@ class FinanceService:
     ) -> DRESubcategoryDefinition:
         db_item = DRESubcategoryDefinition(company_id=company_id, **data.model_dump())
         session.add(db_item)
-        await session.commit()
+        await session.flush()
         await session.refresh(db_item)
         return db_item
 
@@ -105,7 +105,7 @@ class FinanceService:
             setattr(db_item, key, value)
         db_item.updated_at = utcnow()
         session.add(db_item)
-        await session.commit()
+        await session.flush()
         await session.refresh(db_item)
         return db_item
 
@@ -115,7 +115,7 @@ class FinanceService:
         db_item: DRESubcategoryDefinition,
     ) -> None:
         await session.delete(db_item)
-        await session.commit()
+        await session.flush()
 
     @staticmethod
     async def validate_dre_subcategory(
@@ -179,7 +179,7 @@ class FinanceService:
                 if i == 0:
                     main_posting = db_posting
             
-            await session.commit()
+            await session.flush()
             if main_posting:
                 await session.refresh(main_posting)
             return main_posting or FinancialPosting(
@@ -204,7 +204,7 @@ class FinanceService:
             db_posting.attachments = json.dumps(attachments)
             
             session.add(db_posting)
-            await session.commit()
+            await session.flush()
             await session.refresh(db_posting)
             return db_posting
 
@@ -256,7 +256,7 @@ class FinanceService:
                 changed = True
         
         if changed:
-            await session.commit()
+            await session.flush()
 
         return postings
 
@@ -296,7 +296,7 @@ class FinanceService:
             
         db_posting.updated_at = utcnow()
         session.add(db_posting)
-        await session.commit()
+        await session.flush()
         await session.refresh(db_posting)
         return db_posting
 
@@ -304,7 +304,7 @@ class FinanceService:
     @staticmethod
     async def delete_posting(session: AsyncSession, db_posting: FinancialPosting):
         await session.delete(db_posting)
-        await session.commit()
+        await session.flush()
 
     @staticmethod
     async def list_by_recurrence(session: AsyncSession, recurrence_id: str, company_id: int) -> List[FinancialPosting]:
@@ -320,7 +320,7 @@ class CategoryService:
     async def create_category(session: AsyncSession, category_in: CategoryCreate, company_id: int) -> FinancialCategory:
         db_category = FinancialCategory(**category_in.model_dump(), company_id=company_id)
         session.add(db_category)
-        await session.commit()
+        await session.flush()
         await session.refresh(db_category)
         return db_category
 
@@ -356,13 +356,13 @@ class CategoryService:
         
         db_category.updated_at = utcnow()
         session.add(db_category)
-        await session.commit()
+        await session.flush()
         await session.refresh(db_category)
         return db_category
 
     @staticmethod
     async def delete_category(session: AsyncSession, db_category: FinancialCategory):
         await session.delete(db_category)
-        await session.commit()
+        await session.flush()
 
 

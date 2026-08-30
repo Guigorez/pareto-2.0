@@ -91,22 +91,22 @@ interface MetricOverrides {
 }
 
 const AVAILABLE_BANKS = [
-    { id: 'santander', name: 'Santander', color: '#ec0000', logo: 'S', logoUrl: '/logos/santander.png' },
-    { id: 'caixa', name: 'Caixa Econômica', color: '#005ca9', logo: 'CEF', logoUrl: '/logos/caixa.png' },
-    { id: 'nubank', name: 'Nubank', color: '#8A05BE', logo: 'N', logoUrl: '' },
-    { id: 'itau', name: 'Itaú', color: '#ec7000', logo: 'I', logoUrl: '' },
-    { id: 'bradesco', name: 'Bradesco', color: '#cc092f', logo: 'B', logoUrl: '' },
-    { id: 'inter', name: 'Banco Inter', color: '#ff7a00', logo: 'IN', logoUrl: '' },
-    { id: 'c6', name: 'C6 Bank', color: '#242424', logo: 'C6', logoUrl: '' },
-    { id: 'bb', name: 'Banco do Brasil', color: '#003882', logo: 'BB', logoUrl: '' },
-    { id: 'btg', name: 'BTG Pactual', color: '#11263c', logo: 'BTG', logoUrl: '' },
+    { id: 'santander', name: 'Santander', color: '#c00000', logo: 'S', logoUrl: '/logos/santander.svg' },
+    { id: 'caixa', name: 'Caixa Econômica', color: '#004f93', logo: 'CEF', logoUrl: '/logos/caixa.svg' },
+    { id: 'nubank', name: 'Nubank', color: '#7706a5', logo: 'NU', logoUrl: '/logos/nubank.svg' },
+    { id: 'itau', name: 'Itaú', color: '#e05900', logo: 'I', logoUrl: '' },
+    { id: 'bradesco', name: 'Bradesco', color: '#b30829', logo: 'B', logoUrl: '' },
+    { id: 'inter', name: 'Banco Inter', color: '#ea6400', logo: 'IN', logoUrl: '' },
+    { id: 'c6', name: 'C6 Bank', color: '#1f1f1f', logo: 'C6', logoUrl: '' },
+    { id: 'bb', name: 'Banco do Brasil', color: '#002f73', logo: 'BB', logoUrl: '' },
+    { id: 'btg', name: 'BTG Pactual', color: '#0f2033', logo: 'BTG', logoUrl: '' },
     { id: 'sicoob', name: 'Sicoob', color: '#003641', logo: 'SCB', logoUrl: '' },
     { id: 'sicredi', name: 'Sicredi', color: '#006837', logo: 'SIC', logoUrl: '' },
 ];
 
 const INITIAL_BANK_ACCOUNTS: BankAccount[] = [
-  { id: 1, bankId: 'santander', bankName: 'Santander', accountNumber: '•••• 7788', balance: 180000, color: '#ec0000', logo: '', logoUrl: '/logos/santander.png', brand: 'Mastercard', description: 'Conta Matriz' },
-  { id: 2, bankId: 'caixa', bankName: 'Caixa Econômica', accountNumber: '•••• 9876', balance: 15000, color: '#005ca9', logo: '', logoUrl: '/logos/caixa.png', brand: 'Elo', description: 'Reserva Operacional' },
+  { id: 1, bankId: 'santander', bankName: 'Santander', accountNumber: '•••• •••• •••• 7788', balance: 180000, color: '#c00000', logo: '', logoUrl: '/logos/santander.svg', brand: 'Mastercard', description: 'Conta Matriz' },
+  { id: 2, bankId: 'caixa', bankName: 'Caixa Econômica', accountNumber: '•••• •••• •••• 9876', balance: 15000, color: '#004f93', logo: '', logoUrl: '/logos/caixa.svg', brand: 'Elo', description: 'Reserva Operacional' },
 ];
 
 const CONTAINER_ACTIVE_STATUSES = ['fabricacao', 'estufagem', 'embarcado', 'transporte', 'aduana'];
@@ -145,6 +145,112 @@ function CustomChartTooltip({ active, payload, label }: CustomChartTooltipProps)
         );
     }
     return null;
+}
+
+function GrowthBadge({ deltaPct, inverse = false }: { deltaPct: number; inverse?: boolean }) {
+    const isZero = Math.abs(deltaPct) < 0.01;
+    const isPositive = deltaPct > 0;
+    const isGood = inverse ? !isPositive : isPositive;
+
+    if (isZero) {
+        return (
+            <span className="inline-flex items-center text-[10px] font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-md border border-border" title="Comparado ao mês anterior">
+                0.0%
+            </span>
+        );
+    }
+
+    if (isGood) {
+        return (
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40" title={`${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}% vs. mês anterior`}>
+                <ArrowUpRight className="w-3 h-3" />
+                {deltaPct >= 0 ? '+' : ''}{deltaPct.toFixed(1)}%
+            </span>
+        );
+    }
+
+    return (
+        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded-md border border-rose-200/60 dark:border-rose-800/40" title={`${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}% vs. mês anterior`}>
+            <ArrowDownRight className="w-3 h-3" />
+            {deltaPct >= 0 ? '+' : ''}{deltaPct.toFixed(1)}%
+        </span>
+    );
+}
+
+/* ── Realistic Card Subcomponents ── */
+
+function RealisticEmvChip() {
+    return (
+        <div className="relative w-10 h-7.5 rounded-[5px] bg-gradient-to-br from-[#f8e79b] via-[#e5b342] to-[#ab7c1c] p-[1.5px] shadow-[0_2px_4px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.7)] border border-[#a47619] shrink-0">
+            <div className="w-full h-full rounded-[3px] border border-[#835c0d]/50 relative overflow-hidden flex flex-col justify-between bg-gradient-to-tr from-[#d49e29]/40 to-[#ffefa8]/40">
+                {/* Horizontal dividing line */}
+                <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1px] bg-[#75530b]/60 shadow-[0_0.5px_0_rgba(255,255,255,0.3)]" />
+                {/* Vertical left and right lines */}
+                <div className="absolute left-[30%] top-0 bottom-0 w-[1px] bg-[#75530b]/60 shadow-[0.5px_0_0_rgba(255,255,255,0.3)]" />
+                <div className="absolute right-[30%] top-0 bottom-0 w-[1px] bg-[#75530b]/60 shadow-[0.5px_0_0_rgba(255,255,255,0.3)]" />
+                {/* Center contact pad */}
+                <div className="absolute left-[30%] right-[30%] top-[25%] bottom-[25%] rounded-[2px] border border-[#75530b]/60 bg-gradient-to-br from-[#ffe594]/60 to-[#bf8a20]/60" />
+            </div>
+        </div>
+    );
+}
+
+function ContactlessWaveIcon({ className = "w-4 h-4 text-white/80" }: { className?: string }) {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className={className}>
+            <path d="M8.5 16.5a6 6 0 0 1 0-9" />
+            <path d="M12 19a10 10 0 0 0 0-14" />
+            <path d="M15.5 21.5a14 14 0 0 0 0-19" />
+        </svg>
+    );
+}
+
+function CardBrandBadge({ brand }: { brand?: string }) {
+    const b = (brand || "mastercard").toLowerCase();
+
+    if (b.includes("visa")) {
+        return (
+            <div className="flex items-center">
+                <Image 
+                    src="/logos/visa.svg" 
+                    alt="Visa" 
+                    width={48} 
+                    height={20} 
+                    unoptimized 
+                    className="h-4.5 w-auto object-contain brightness-0 invert drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]" 
+                />
+            </div>
+        );
+    }
+
+    if (b.includes("elo")) {
+        return (
+            <div className="flex items-center">
+                <Image 
+                    src="/logos/elo.svg" 
+                    alt="Elo" 
+                    width={36} 
+                    height={36} 
+                    unoptimized 
+                    className="h-6 w-auto object-contain rounded-[4px] drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" 
+                />
+            </div>
+        );
+    }
+
+    // Default: Official Mastercard SVG Logo from /logos/mastercard.svg
+    return (
+        <div className="flex items-center">
+            <Image 
+                src="/logos/mastercard.svg" 
+                alt="Mastercard" 
+                width={48} 
+                height={34} 
+                unoptimized 
+                className="h-7 w-auto object-contain drop-shadow-[0_2px_5px_rgba(0,0,0,0.6)]" 
+            />
+        </div>
+    );
 }
 
 export default function FinanceDashboardPage() {
@@ -192,7 +298,16 @@ export default function FinanceDashboardPage() {
             }
             const savedAccounts = localStorage.getItem("financeiro_bank_accounts");
             if (savedAccounts) {
-                setAccounts(JSON.parse(savedAccounts));
+                const parsedAccounts: BankAccount[] = JSON.parse(savedAccounts);
+                // Upgrade any legacy .png logoUrl to new crisp .svg from /logos/
+                const upgradedAccounts = parsedAccounts.map(acc => {
+                    const match = AVAILABLE_BANKS.find(b => b.id === acc.bankId);
+                    if (match && match.logoUrl) {
+                        return { ...acc, logoUrl: match.logoUrl };
+                    }
+                    return acc;
+                });
+                setAccounts(upgradedAccounts);
             }
         } catch (e) {
             console.error("Failed to load saved finance data:", e);
@@ -366,7 +481,9 @@ export default function FinanceDashboardPage() {
 
         return {
             currentMonthIncome,
+            prevMonthIncome,
             currentMonthExpense,
+            prevMonthExpense,
             incomeDeltaPct,
             expenseDeltaPct,
             totalFutureReceivables,
@@ -395,7 +512,9 @@ export default function FinanceDashboardPage() {
 
     const {
         currentMonthIncome,
+        prevMonthIncome,
         currentMonthExpense,
+        prevMonthExpense,
         incomeDeltaPct,
         expenseDeltaPct,
         totalFutureReceivables,
@@ -459,12 +578,12 @@ export default function FinanceDashboardPage() {
             id: Date.now(),
             bankId: selectedBank.id,
             bankName: selectedBank.name,
-            accountNumber: formData.accountNumber || '•••• 0000',
+            accountNumber: formData.accountNumber || '•••• •••• •••• 0000',
             balance: Number(formData.balance) || 0,
             color: selectedBank.color,
             logo: selectedBank.logo,
             logoUrl: selectedBank.logoUrl,
-            brand: 'Mastercard',
+            brand: formData.brand || 'Mastercard',
             description: formData.description,
         };
         const updated = [...accounts, newAccount];
@@ -486,7 +605,8 @@ export default function FinanceDashboardPage() {
                 logo: selectedBank.logo,
                 logoUrl: selectedBank.logoUrl,
             } : {}),
-            accountNumber: formData.accountNumber || selectedAccount.accountNumber || '•••• 0000',
+            accountNumber: formData.accountNumber || selectedAccount.accountNumber || '•••• •••• •••• 0000',
+            brand: formData.brand || selectedAccount.brand || 'Mastercard',
             description: formData.description,
             ...(formData.balance !== undefined && !isNaN(Number(formData.balance)) ? { balance: Number(formData.balance) } : {}),
         };
@@ -571,7 +691,7 @@ export default function FinanceDashboardPage() {
         <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
             
             {/* ── 1. Top Header Executivo ── */}
-            <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
+            <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-2.5 flex-wrap">
@@ -629,93 +749,68 @@ export default function FinanceDashboardPage() {
                    ═════════════════════════════════════════════════════════════════════ */}
                 <div className="lg:col-span-8 space-y-6">
                     
-                    {/* ── A. Top 3 Executive KPI Cards Banner ── */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {/* ── A. Top 3 Executive KPI Cards Banner (Pareto Standard Style) ── */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 w-full items-stretch">
                         
                         {/* Card 1: Receitas do Mês */}
-                        <div className="bg-card border border-border rounded-xl p-5 shadow-2xs flex flex-col justify-between hover:border-border/80 transition-colors">
-                            <div>
-                                <div className="flex items-center justify-between gap-2 mb-2">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                                        Receitas do Mês
-                                    </span>
-                                    <div className="w-6 h-6 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
-                                        <ArrowDownRight className="w-3.5 h-3.5" />
-                                    </div>
-                                </div>
-                                <div className="text-2xl font-bold font-display tracking-tight text-foreground tabular-nums">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground">Receitas do Mês</span>
+                                <GrowthBadge deltaPct={incomeDeltaPct} />
+                            </div>
+                            <div className="p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                     {showBalances ? formatCurrency(currentMonthIncome) : 'R$ ••••••••'}
                                 </div>
-                            </div>
-                            <div className="flex items-center justify-between mt-3 text-xs pt-2.5 border-t border-border">
-                                <span className="text-muted-foreground">vs. mês anterior</span>
-                                <span className={cn(
-                                    "font-bold flex items-center gap-0.5 tabular-nums text-[11px]",
-                                    incomeDeltaPct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-                                )}>
-                                    {incomeDeltaPct >= 0 ? '+' : ''}{incomeDeltaPct.toFixed(1)}%
-                                </span>
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    Mês anterior: {showBalances ? formatCurrency(prevMonthIncome) : '••••'}
+                                </p>
                             </div>
                         </div>
 
                         {/* Card 2: Despesas do Mês */}
-                        <div className="bg-card border border-border rounded-xl p-5 shadow-2xs flex flex-col justify-between hover:border-border/80 transition-colors">
-                            <div>
-                                <div className="flex items-center justify-between gap-2 mb-2">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                                        Despesas do Mês
-                                    </span>
-                                    <div className="w-6 h-6 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-500/20">
-                                        <ArrowUpRight className="w-3.5 h-3.5" />
-                                    </div>
-                                </div>
-                                <div className="text-2xl font-bold font-display tracking-tight text-foreground tabular-nums">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground">Despesas do Mês</span>
+                                <GrowthBadge deltaPct={expenseDeltaPct} inverse />
+                            </div>
+                            <div className="p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                     {showBalances ? formatCurrency(currentMonthExpense) : 'R$ ••••••••'}
                                 </div>
-                            </div>
-                            <div className="flex items-center justify-between mt-3 text-xs pt-2.5 border-t border-border">
-                                <span className="text-muted-foreground">vs. mês anterior</span>
-                                <span className={cn(
-                                    "font-bold flex items-center gap-0.5 tabular-nums text-[11px]",
-                                    expenseDeltaPct <= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-                                )}>
-                                    {expenseDeltaPct >= 0 ? '+' : ''}{expenseDeltaPct.toFixed(1)}%
-                                </span>
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    Mês anterior: {showBalances ? formatCurrency(prevMonthExpense) : '••••'}
+                                </p>
                             </div>
                         </div>
 
                         {/* Card 3: Disponibilidade Líquida */}
-                        <div className="bg-card border border-border rounded-xl p-5 shadow-2xs flex flex-col justify-between hover:border-border/80 transition-colors">
-                            <div>
-                                <div className="flex items-center justify-between gap-2 mb-2">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                                        Disponibilidade Líquida
-                                    </span>
-                                    <button 
-                                        onClick={() => setIsPatrimonioDetailsOpen(true)}
-                                        className="text-[10px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center gap-0.5 font-semibold bg-muted/60 px-2 py-0.5 rounded-md border border-border"
-                                        title="Ver detalhes de patrimônio consolidado"
-                                    >
-                                        <span>5 Pilares</span>
-                                        <ChevronRight className="w-3 h-3" />
-                                    </button>
-                                </div>
-                                <div className="text-2xl font-bold font-display tracking-tight text-foreground tabular-nums">
+                        <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                            <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                                <span className="text-xs font-medium text-muted-foreground">Disponibilidade Líquida</span>
+                                <button 
+                                    onClick={() => setIsPatrimonioDetailsOpen(true)}
+                                    className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground bg-muted/40 hover:text-foreground px-1.5 py-0.5 rounded-md border border-border transition-colors cursor-pointer"
+                                    title="Ver detalhes dos 5 Pilares de Patrimônio"
+                                >
+                                    <span>5 Pilares</span>
+                                    <ChevronRight className="w-3 h-3" />
+                                </button>
+                            </div>
+                            <div className="p-4 flex-1 flex flex-col justify-between">
+                                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                                     {showBalances ? formatCurrency(capitalLiquido) : 'R$ ••••••••'}
                                 </div>
-                            </div>
-                            <div className="flex items-center justify-between mt-3 text-xs pt-2.5 border-t border-border">
-                                <span className="text-muted-foreground">Patrimônio Global:</span>
-                                <span className="font-bold text-foreground tabular-nums text-[11px]">
-                                    {showBalances ? formatCurrency(patrimonioTotal) : 'R$ ••••••••'}
-                                </span>
+                                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                                    Patrimônio Global: {showBalances ? formatCurrency(patrimonioTotal) : '••••'}
+                                </p>
                             </div>
                         </div>
 
                     </div>
 
                     {/* ── B. Earning & Cash Flow Chart Card ── */}
-                    <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
                             <div>
                                 <div className="flex items-center gap-2">
@@ -786,7 +881,7 @@ export default function FinanceDashboardPage() {
                     </div>
 
                     {/* ── C. Transaction History (Extrato & Log de Lançamentos) ── */}
-                    <div className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden">
+                    <div className="bg-card border border-border rounded-lg shadow-2xs overflow-hidden">
                         <div className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
                                 <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-2">
@@ -954,8 +1049,8 @@ export default function FinanceDashboardPage() {
                    ═════════════════════════════════════════════════════════════════════ */}
                 <div className="lg:col-span-4 space-y-6">
                     
-                    {/* ── 1. My Card / Conta Bancária Ativa ── */}
-                    <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+                    {/* ── 1. My Card / Conta Bancária Ativa (Fiel a Cartão Real com SVGs) ── */}
+                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-1.5">
@@ -976,61 +1071,82 @@ export default function FinanceDashboardPage() {
                             </Button>
                         </div>
 
-                        {/* Bank Card UI */}
+                        {/* Authentic Bank Card UI */}
                         {currentAccount && (
-                            <div className="relative group">
+                            <div className="relative group select-none">
                                 <div 
-                                    className="w-full aspect-[1.58/1] rounded-xl p-4 sm:p-5 text-white flex flex-col justify-between shadow-md relative overflow-hidden transition-all duration-300"
+                                    className="w-full aspect-[1.586/1] rounded-2xl p-5 text-white flex flex-col justify-between shadow-lg relative overflow-hidden transition-all duration-300 border border-white/15"
                                     style={{
-                                        background: `linear-gradient(135deg, ${currentAccount.color || '#18181b'} 0%, #18181b 100%)`,
+                                        background: `linear-gradient(135deg, ${currentAccount.color || '#18181b'} 0%, #1e1e24 45%, #111115 100%)`,
                                     }}
                                 >
-                                    <div className="absolute inset-0 bg-gradient-to-tr from-white/10 to-transparent pointer-events-none" />
-                                    
-                                    {/* Top Card Bar */}
-                                    <div className="flex items-center justify-between relative z-10">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-md flex items-center justify-center p-1 border border-white/20">
+                                    {/* Holographic light reflections & textures */}
+                                    <div className="absolute inset-0 bg-gradient-to-tr from-white/[0.08] via-transparent to-black/30 pointer-events-none" />
+                                    <div className="absolute -right-16 -top-16 w-56 h-56 bg-white/[0.07] rounded-full blur-2xl pointer-events-none" />
+                                    <div className="absolute -left-16 -bottom-16 w-48 h-48 bg-black/40 rounded-full blur-xl pointer-events-none" />
+                                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.12),transparent_60%)] pointer-events-none" />
+
+                                    {/* ── Top Row: Bank Info + Contactless NFC ── */}
+                                    <div className="flex items-start justify-between relative z-10">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-sm border border-white/20 shrink-0">
                                                 {currentAccount.logoUrl ? (
-                                                    <Image src={currentAccount.logoUrl} alt={currentAccount.bankName} width={28} height={28} unoptimized className="w-full h-full object-contain" />
+                                                    <Image 
+                                                        src={currentAccount.logoUrl} 
+                                                        alt={currentAccount.bankName} 
+                                                        width={32} 
+                                                        height={32} 
+                                                        unoptimized 
+                                                        className="w-full h-full object-contain" 
+                                                    />
                                                 ) : (
-                                                    <span className="font-bold text-xs">{currentAccount.logo || 'B'}</span>
+                                                    <span className="font-bold text-xs text-zinc-900">{currentAccount.logo || 'B'}</span>
                                                 )}
                                             </div>
                                             <div>
-                                                <span className="font-bold text-xs tracking-wide block">{currentAccount.bankName}</span>
-                                                <span className="text-[9px] text-white/70 tracking-wider uppercase font-medium">{currentAccount.description || 'Conta Corrente'}</span>
+                                                <span className="font-bold text-sm tracking-tight block text-white drop-shadow-xs">
+                                                    {currentAccount.bankName}
+                                                </span>
+                                                <span className="text-[10px] text-white/70 font-medium tracking-wider uppercase font-mono">
+                                                    {currentAccount.description || 'Conta Corrente'}
+                                                </span>
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="text-[9px] font-mono text-white/70 uppercase">CONTA</span>
-                                            <div className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center text-white/80">
-                                                <Landmark className="w-3 h-3" />
-                                            </div>
+                                        <div className="flex items-center gap-2">
+                                            <ContactlessWaveIcon className="w-4.5 h-4.5 text-white/80 rotate-90 drop-shadow-xs" />
+                                            <span className="text-[9px] font-mono font-bold tracking-widest text-white/80 uppercase px-1.5 py-0.5 rounded bg-white/10 border border-white/15 backdrop-blur-xs">
+                                                DEBIT
+                                            </span>
                                         </div>
                                     </div>
 
-                                    {/* Card Middle */}
-                                    <div className="my-auto relative z-10 flex items-center gap-3">
-                                        <div className="w-8 h-5 rounded bg-amber-400/80 border border-amber-300 flex items-center justify-center shadow-inner opacity-90">
-                                            <div className="w-full h-[1px] bg-amber-600/40 my-0.5" />
-                                        </div>
-                                        <div className="font-mono text-sm tracking-[0.2em] font-medium text-white/90 drop-shadow-sm">
-                                            {currentAccount.accountNumber || '•••• •••• •••• 0000'}
+                                    {/* ── Middle Row: EMV Chip & Formatted Card Number ── */}
+                                    <div className="relative z-10 flex items-center gap-3.5 my-auto">
+                                        <RealisticEmvChip />
+                                        <div className="font-mono text-base sm:text-lg tracking-[0.22em] font-semibold text-white/95 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] tabular-nums">
+                                            {currentAccount.accountNumber || '•••• •••• •••• 7788'}
                                         </div>
                                     </div>
 
-                                    {/* Card Bottom */}
+                                    {/* ── Bottom Row: Holder Name, Valid Thru & Brand Logo ── */}
                                     <div className="flex items-end justify-between relative z-10 pt-1">
-                                        <div>
-                                            <div className="text-[8px] text-white/60 uppercase tracking-widest font-bold">Titular</div>
-                                            <div className="text-[11px] font-bold uppercase tracking-wider text-white">PARETO GLOBAL</div>
-                                        </div>
-                                        <div className="text-right">
-                                            <div className="font-bold text-xs italic text-white/90">
-                                                {currentAccount.brand || 'Mastercard'}
+                                        <div className="space-y-0.5">
+                                            <div className="text-[7.5px] text-white/60 uppercase tracking-widest font-bold font-mono">
+                                                TITULAR
                                             </div>
+                                            <div className="text-xs font-bold uppercase tracking-wider text-white font-mono drop-shadow-xs">
+                                                PARETO GLOBAL
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-3.5">
+                                            <div className="text-right font-mono">
+                                                <div className="text-[7px] text-white/60 uppercase tracking-widest leading-none">VALID THRU</div>
+                                                <div className="text-[11px] font-bold text-white/90 leading-tight drop-shadow-xs">12/29</div>
+                                            </div>
+
+                                            <CardBrandBadge brand={currentAccount.brand} />
                                         </div>
                                     </div>
                                 </div>
@@ -1040,7 +1156,7 @@ export default function FinanceDashboardPage() {
                                     <div className="flex items-center justify-between mt-3 px-1">
                                         <button 
                                             onClick={() => setActiveAccountIdx(prev => (prev > 0 ? prev - 1 : accounts.length - 1))}
-                                            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
+                                            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer font-medium transition-colors"
                                         >
                                             <ChevronLeft className="w-3.5 h-3.5" />
                                             <span>Anterior</span>
@@ -1052,8 +1168,8 @@ export default function FinanceDashboardPage() {
                                                     key={acc.id} 
                                                     onClick={() => setActiveAccountIdx(idx)}
                                                     className={cn(
-                                                        "w-2 h-2 rounded-full transition-all cursor-pointer",
-                                                        activeAccountIdx === idx ? "bg-zinc-900 dark:bg-white w-4" : "bg-muted-foreground/30 hover:bg-muted-foreground/60"
+                                                        "h-1.5 rounded-full transition-all cursor-pointer",
+                                                        activeAccountIdx === idx ? "bg-zinc-900 dark:bg-white w-5" : "bg-muted-foreground/30 hover:bg-muted-foreground/60 w-1.5"
                                                     )}
                                                 />
                                             ))}
@@ -1061,7 +1177,7 @@ export default function FinanceDashboardPage() {
 
                                         <button 
                                             onClick={() => setActiveAccountIdx(prev => (prev < accounts.length - 1 ? prev + 1 : 0))}
-                                            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
+                                            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer font-medium transition-colors"
                                         >
                                             <span>Próximo</span>
                                             <ChevronRight className="w-3.5 h-3.5" />
@@ -1116,7 +1232,7 @@ export default function FinanceDashboardPage() {
                     </div>
 
                     {/* ── 2. Mini Asset Breakdown (5 Pilares de Patrimônio - Diretamente Abaixo do Cartão) ── */}
-                    <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-3.5">
+                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-3.5">
                         <div className="flex items-center justify-between pb-3 border-b border-border">
                             <div>
                                 <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-1.5">
@@ -1229,7 +1345,7 @@ export default function FinanceDashboardPage() {
                     </div>
 
                     {/* ── 3. Recent Activity & Urgent Alerts ── */}
-                    <div className="bg-card border border-border rounded-xl p-5 shadow-2xs space-y-4">
+                    <div className="bg-card border border-border rounded-lg p-5 shadow-2xs space-y-4">
                         <div className="flex items-center justify-between pb-3 border-b border-border">
                             <div>
                                 <h3 className="font-bold text-sm text-foreground font-display flex items-center gap-1.5">
@@ -1241,7 +1357,7 @@ export default function FinanceDashboardPage() {
 
                             <Link href="/financeiro/lancamentos" className="text-xs text-muted-foreground hover:text-foreground font-medium flex items-center gap-0.5">
                                 <span>Ver tudo</span>
-                                <ChevronRight className="w-3.5 h-3.5" />
+                                <ChevronRight className="w-3 h-3" />
                             </Link>
                         </div>
 
@@ -1312,7 +1428,14 @@ export default function FinanceDashboardPage() {
                     <div className="grid gap-3.5 py-4">
                         <div className="space-y-1.5">
                             <Label htmlFor="bankSelect" className="text-[11px] font-medium text-foreground">Instituição Bancária</Label>
-                            <Select value={formData.bankId} onValueChange={(val) => setFormData({...formData, bankId: val})}>
+                            <Select value={formData.bankId} onValueChange={(val) => {
+                                const selected = AVAILABLE_BANKS.find(b => b.id === val);
+                                setFormData({
+                                    ...formData, 
+                                    bankId: val,
+                                    color: selected?.color || formData.color,
+                                });
+                            }}>
                                 <SelectTrigger id="bankSelect" className="h-8 text-xs bg-background border-border shadow-2xs w-full rounded-lg">
                                     <SelectValue placeholder="Selecione um banco..." />
                                 </SelectTrigger>
@@ -1320,8 +1443,10 @@ export default function FinanceDashboardPage() {
                                     {AVAILABLE_BANKS.map(bank => (
                                         <SelectItem key={bank.id} value={bank.id} className="cursor-pointer text-xs">
                                             <div className="flex items-center gap-2">
-                                                <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px]" style={{ backgroundColor: bank.color, color: '#fff' }}>
-                                                    {bank.logoUrl ? <Image src={bank.logoUrl} alt={bank.name} width={16} height={16} unoptimized className="w-full h-full object-contain p-[1px] bg-white rounded-full" /> : bank.logo}
+                                                <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-[1px] shadow-xs">
+                                                    {bank.logoUrl ? (
+                                                        <Image src={bank.logoUrl} alt={bank.name} width={16} height={16} unoptimized className="w-full h-full object-contain" />
+                                                    ) : bank.logo}
                                                 </div>
                                                 {bank.name}
                                             </div>
@@ -1330,9 +1455,24 @@ export default function FinanceDashboardPage() {
                                 </SelectContent>
                             </Select>
                         </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="brandSelect" className="text-[11px] font-medium text-foreground">Bandeira do Cartão</Label>
+                            <Select value={formData.brand || 'Mastercard'} onValueChange={(val) => setFormData({...formData, brand: val})}>
+                                <SelectTrigger id="brandSelect" className="h-8 text-xs bg-background border-border shadow-2xs w-full rounded-lg">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent usePortal={false} className="bg-card border-border shadow-md rounded-lg">
+                                    <SelectItem value="Mastercard" className="text-xs">Mastercard</SelectItem>
+                                    <SelectItem value="Visa" className="text-xs">Visa</SelectItem>
+                                    <SelectItem value="Elo" className="text-xs">Elo</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
                         <div className="space-y-1.5">
                             <Label htmlFor="accountNumber" className="text-[11px] font-medium text-foreground">Identificador / 4 últimos dígitos</Label>
-                            <Input id="accountNumber" placeholder="•••• 1234" className="h-8 text-xs bg-background border-border shadow-2xs font-mono rounded-lg" value={formData.accountNumber || ''} onChange={(e) => setFormData({...formData, accountNumber: e.target.value})} />
+                            <Input id="accountNumber" placeholder="•••• •••• •••• 1234" className="h-8 text-xs bg-background border-border shadow-2xs font-mono rounded-lg" value={formData.accountNumber || ''} onChange={(e) => setFormData({...formData, accountNumber: e.target.value})} />
                         </div>
                         <div className="space-y-1.5">
                             <Label htmlFor="description" className="text-[11px] font-medium text-foreground">Descrição / Finalidade</Label>
@@ -1370,8 +1510,10 @@ export default function FinanceDashboardPage() {
                                     {AVAILABLE_BANKS.map(bank => (
                                         <SelectItem key={bank.id} value={bank.id} className="cursor-pointer text-xs">
                                             <div className="flex items-center gap-2">
-                                                <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px]" style={{ backgroundColor: bank.color, color: '#fff' }}>
-                                                    {bank.logoUrl ? <Image src={bank.logoUrl} alt={bank.name} width={16} height={16} unoptimized className="w-full h-full object-contain p-[1px] bg-white rounded-full" /> : bank.logo}
+                                                <div className="w-4 h-4 rounded-full flex items-center justify-center font-bold text-[8px] bg-white p-[1px] shadow-xs">
+                                                    {bank.logoUrl ? (
+                                                        <Image src={bank.logoUrl} alt={bank.name} width={16} height={16} unoptimized className="w-full h-full object-contain" />
+                                                    ) : bank.logo}
                                                 </div>
                                                 {bank.name}
                                             </div>
@@ -1380,9 +1522,24 @@ export default function FinanceDashboardPage() {
                                 </SelectContent>
                             </Select>
                         </div>
+
                         <div className="space-y-1.5">
-                            <Label htmlFor="edit-accountNumber" className="text-[11px] font-medium text-foreground">Número da Conta</Label>
-                            <Input id="edit-accountNumber" placeholder="•••• 1234" className="h-8 text-xs bg-background border-border shadow-2xs font-mono rounded-lg" value={formData.accountNumber || ''} onChange={(e) => setFormData({...formData, accountNumber: e.target.value})} />
+                            <Label htmlFor="editBrandSelect" className="text-[11px] font-medium text-foreground">Bandeira do Cartão</Label>
+                            <Select value={formData.brand || selectedAccount?.brand || 'Mastercard'} onValueChange={(val) => setFormData({...formData, brand: val})}>
+                                <SelectTrigger id="editBrandSelect" className="h-8 text-xs bg-background border-border shadow-2xs w-full rounded-lg">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent usePortal={false} className="bg-card border-border shadow-md rounded-lg">
+                                    <SelectItem value="Mastercard" className="text-xs">Mastercard</SelectItem>
+                                    <SelectItem value="Visa" className="text-xs">Visa</SelectItem>
+                                    <SelectItem value="Elo" className="text-xs">Elo</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="edit-accountNumber" className="text-[11px] font-medium text-foreground">Número do Cartão / Conta</Label>
+                            <Input id="edit-accountNumber" placeholder="•••• •••• •••• 1234" className="h-8 text-xs bg-background border-border shadow-2xs font-mono rounded-lg" value={formData.accountNumber || ''} onChange={(e) => setFormData({...formData, accountNumber: e.target.value})} />
                         </div>
                         <div className="space-y-1.5">
                             <Label htmlFor="edit-description" className="text-[11px] font-medium text-foreground">Descrição</Label>

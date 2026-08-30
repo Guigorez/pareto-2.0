@@ -28,7 +28,8 @@ class GoalsService:
         company_id: int,
         products_data: List[Dict],
         status: str = "draft",
-        author: str = "Matheus"
+        author: str = "Matheus",
+        commit: bool = True,
     ) -> SmartGoal:
 
         # 1. Get or Create Goal
@@ -54,8 +55,7 @@ class GoalsService:
         if not goal:
             goal = SmartGoal(year=year, month=month, company_id=company_id, status=status)
             session.add(goal)
-            session.commit()
-            session.refresh(goal)
+            session.flush()
             
             # Log goal creation
             log_entry = GoalActivityLog(
@@ -150,12 +150,20 @@ class GoalsService:
         goal.target_items = total_items
         session.add(goal)
         
-        session.commit()
-        session.refresh(goal)
+        session.flush()
+        if commit:
+            session.commit()
+            session.refresh(goal)
         return goal
 
     @staticmethod
-    def delete_goal(session: Session, year: int, month: int, company_id: int) -> bool:
+    def delete_goal(
+        session: Session,
+        year: int,
+        month: int,
+        company_id: int,
+        commit: bool = True,
+    ) -> bool:
         goal = GoalsService.get_goal_by_period(session, year, month, company_id)
 
         if not goal:
@@ -169,7 +177,9 @@ class GoalsService:
                 
             # Delete the goal itself
             session.delete(goal)
-            session.commit()
+            session.flush()
+            if commit:
+                session.commit()
             return True
         return False
 
@@ -712,7 +722,8 @@ class GoalsService:
         old_value: Optional[str] = None,
         new_value: Optional[str] = None,
         author: str = "Matheus",
-        description: Optional[str] = None
+        description: Optional[str] = None,
+        commit: bool = True,
     ) -> GoalActivityLog:
         log = GoalActivityLog(
             company_id=company_id,
@@ -727,8 +738,10 @@ class GoalsService:
             description=description
         )
         session.add(log)
-        session.commit()
-        session.refresh(log)
+        session.flush()
+        if commit:
+            session.commit()
+            session.refresh(log)
         return log
 
     @staticmethod

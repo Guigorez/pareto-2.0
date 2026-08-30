@@ -1,61 +1,50 @@
+"use client";
+
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    DialogHeader,
-} from "@/components/ui/dialog";
-import { FinancialPosting, PostingCreate, PostingUpdate, PostingType, Attachment, DRESubcategory } from "@/types/finance";
+    Sheet,
+    SheetContent,
+    SheetClose,
+    SheetHeader,
+    SheetTitle,
+    SheetDescription,
+} from "@/components/ui/sheet";
+import { FinancialPosting, BoletoParseResponse } from "@/types/finance";
+import { decodeBoleto } from "@/lib/boleto-utils";
 import api from "@/services/api";
 import { format, startOfMonth, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
-    Plus,
-    QrCode,
-    CloudUpload,
+    X,
     Check,
-    FileText,
-    Trash2,
-    Loader2,
-    ChevronsUpDown,
-    ChevronDown,
-    ChevronUp,
-    ArrowRight,
-    ArrowLeft,
-    ArrowUpRight,
-    ArrowDownRight,
-    CheckCircle2,
-    Calendar,
     Copy,
     ExternalLink,
-    FileDown,
-    LayoutList,
-    Smartphone,
-    XCircle
+    Landmark,
+    CreditCard,
+    ClipboardCheck,
+    ChevronDown,
+    ChevronRight,
+    DollarSign,
+    Loader2,
+    Sparkles,
+    Calendar,
+    Paperclip,
+    User,
+    TrendingUp,
+    ShieldCheck,
+    MessageSquare,
+    Clock,
+    FileText,
+    UploadCloud
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useForm, Controller } from "react-hook-form";
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories, useCreateCategory } from "@/hooks/use-finance";
-import { useAppConfig } from "@/hooks/use-app-config";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories } from "@/hooks/use-finance";
 import { toast } from "sonner";
-import { useState, useMemo, useEffect } from "react";
-import { cn, downloadFile } from "@/lib/utils";
-import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-} from "@/components/ui/command";
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/components/ui/popover";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-// removed unused astryx components
+import { cn } from "@/lib/utils";
 
 interface CreatePostingSheetProps {
     open: boolean;
@@ -63,81 +52,17 @@ interface CreatePostingSheetProps {
     editPosting?: FinancialPosting | null;
 }
 
-const createPostingSchema = z.object({
-    type: z.enum(["payable", "receivable"]),
-    title: z.string().min(1, "Título é obrigatório"),
-    category_id: z.number().nullable(),
-    dre_subcategory: z.string().nullable(),
-    competence_date: z.string().nullable(),
-    due_date: z.string().min(1, "Vencimento é obrigatório"),
-    amount: z.string().min(1, "Valor é obrigatório"),
-    fines: z.string().optional(),
-    interest: z.string().optional(),
-    beneficiary: z.string().min(1, "Favorecido é obrigatório"),
-    payment_method: z.string().optional().nullable(),
-    payment_pix_key: z.string().optional().nullable(),
-    payment_bank: z.string().optional().nullable(),
-    payment_agency: z.string().optional().nullable(),
-    payment_account: z.string().optional().nullable(),
-    barcode: z.string().optional(),
-    observation: z.string().optional(),
-    is_recurrent: z.boolean(),
-    recurrence_count: z.string().optional(),
-    recurrence_period: z.string(),
-    attachments: z.array(z.object({
-        name: z.string(),
-        url: z.string()
-    })),
-});
-
-type CreatePostingForm = z.infer<typeof createPostingSchema>;
-
-function defaultCompetenceDate(): string {
-    return format(startOfMonth(subMonths(new Date(), 1)), "yyyy-MM-dd");
+interface ApprovalItem {
+    id: string;
+    field: string;
+    label: string;
+    value: string;
+    status: 'accepted' | 'pending' | 'rejected';
+    timestamp?: string;
 }
 
-function dateToMonthValue(value?: string | null): string {
-    if (!value) return "";
-    return value.slice(0, 7);
-}
-
-function monthValueToDate(value?: string | null): string | null {
-    if (!value) return null;
-    return `${value}-01`;
-}
-
-function parseFormattedAmount(value?: string | null): number {
-    if (!value) return 0;
-    const cleanValue = value.toString().replace(/\./g, "").replace(",", ".");
-    const parsed = parseFloat(cleanValue);
-    return isNaN(parsed) ? 0 : parsed;
-}
-
-function numberToFormString(value: number | undefined | null): string {
-    if (value == null || value === 0) return "";
-    const fixed = Number(value).toFixed(2);
-    const [intPart, decPart] = fixed.split(".");
-    const intFormatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    return `${intFormatted},${decPart}`;
-}
-
-const LEGACY_INTEREST_CODES = new Set([
-    "juros_pronampe_caixa",
-    "juros_pronampe_santander",
-    "juros_bndes_santander",
-    "juros_emprestimo_caixa_fgi",
-    "juros_pronampe",
-]);
-
-const MAIN_CATEGORIES = [
-    "Assinaturas",
-    "Contabilidade",
-    "Logistica",
-    "Marketing",
-    "Pessoal",
-    "Tecnologia e Sistemas",
-    "Terceirizado"
-];
+type PaymentMethodType = 'boleto' | 'pix' | 'transferencia';
+type BottomTabType = 'timeline' | 'audit' | 'comments';
 
 export function CreatePostingSheet({
     open,
@@ -148,704 +73,957 @@ export function CreatePostingSheet({
 
     const { mutateAsync: createPosting, isPending: isCreating } = useCreatePosting();
     const { mutateAsync: updatePosting, isPending: isUpdating } = useUpdatePosting();
-    const isPending = isCreating || isUpdating;
-
-    const { data: categories = [], isLoading: isLoadingCategories } = useCategories();
-    const { mutate: createCategory } = useCreateCategory();
+    const { data: categories = [] } = useCategories();
     const { data: dreSubcategories = [] } = useDRESubcategories();
-    const whatsappTemplateConfigTransferencia = useAppConfig('whatsapp_posting_template_transferencia');
-    const whatsappTemplateConfigPix = useAppConfig('whatsapp_posting_template_pix');
-    const whatsappTemplateConfigBoleto = useAppConfig('whatsapp_posting_template_boleto');
 
-    // Auto-create missing main categories
+    // Form State
+    const [type, setType] = useState<"payable" | "receivable">("payable");
+    const [title, setTitle] = useState("");
+    const [amount, setAmount] = useState("0,00");
+    const [dueDate, setDueDate] = useState(format(new Date(), "yyyy-MM-dd"));
+    const [competenceDate, setCompetenceDate] = useState(format(startOfMonth(subMonths(new Date(), 1)), "yyyy-MM"));
+    const [isRecurrent, setIsRecurrent] = useState(false);
+    const [recurrencePeriod, setRecurrencePeriod] = useState("monthly");
+    const [recurrenceCount, setRecurrenceCount] = useState("12");
+    const [categoryId, setCategoryId] = useState<number | null>(null);
+    const [dreSubcategory, setDreSubcategory] = useState<string | null>(null);
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("boleto");
+    const [beneficiary, setBeneficiary] = useState("");
+    const [pixKey, setPixKey] = useState("");
+    const [bankName, setBankName] = useState("");
+    const [agency, setAgency] = useState("");
+    const [account, setAccount] = useState("");
+    const [barcode, setBarcode] = useState("");
+    const [observation, setObservation] = useState("");
+    const [attachments, setAttachments] = useState<Array<{ name: string; url: string }>>([]);
+
+    // Accordions Open States
+    const [openSection, setOpenSection] = useState<'payment' | 'categories' | 'details' | null>('details');
+
+    // Bottom tab active
+    const [bottomTab, setBottomTab] = useState<BottomTabType>("timeline");
+
+    // Approvals State (PDF Extractor)
+    const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
+    const [isExtracting, setIsExtracting] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
+    const prevOpenRef = useRef(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    // Sync state: Only reset on transition from closed to open
     useEffect(() => {
-        if (isLoadingCategories || categories.length === 0) return;
-        const existingNames = categories.map(c => c.name.toLowerCase());
-        const missing = MAIN_CATEGORIES.filter(name => !existingNames.includes(name.toLowerCase()));
-        
-        if (missing.length > 0) {
-            missing.forEach(name => {
-                createCategory({ name, color: "#444444" });
-            });
-        }
-    }, [categories, isLoadingCategories, createCategory]);
-
-    const [isUploading, setIsUploading] = useState(false);
-    const [showAdditionalFees, setShowAdditionalFees] = useState(false);
-
-    const [openCategory, setOpenCategory] = useState(false);
-    const [categorySearch, setCategorySearch] = useState("");
-    const [openDRESubcategory, setOpenDRESubcategory] = useState(false);
-    const [dreSubcategorySearch, setDRESubcategorySearch] = useState("");
-    const [isOthersOpen, setIsOthersOpen] = useState(false);
-
-
-    const form = useForm<CreatePostingForm>({
-        resolver: zodResolver(createPostingSchema),
-        defaultValues: {
-            type: "payable",
-            title: "",
-            category_id: null,
-            dre_subcategory: null,
-            competence_date: dateToMonthValue(defaultCompetenceDate()),
-            due_date: format(new Date(), "yyyy-MM-dd"),
-            amount: "",
-            fines: "",
-            interest: "",
-            beneficiary: "",
-            payment_method: "transferencia",
-            payment_pix_key: "",
-            payment_bank: "",
-            payment_agency: "",
-            payment_account: "",
-            barcode: "",
-            observation: "",
-            is_recurrent: false,
-            recurrence_count: "1",
-            recurrence_period: "monthly",
-            attachments: [],
-        },
-    });
-
-    const resetForm = () => {
-        setShowAdditionalFees(false);
-        form.reset({
-            type: "payable",
-            title: "",
-            category_id: null,
-            dre_subcategory: null,
-            competence_date: dateToMonthValue(defaultCompetenceDate()),
-            due_date: format(new Date(), "yyyy-MM-dd"),
-            amount: "",
-            fines: "",
-            interest: "",
-            beneficiary: "",
-            payment_method: "transferencia",
-            payment_pix_key: "",
-            payment_bank: "",
-            payment_agency: "",
-            payment_account: "",
-            barcode: "",
-            observation: "",
-            is_recurrent: false,
-            recurrence_count: "1",
-            recurrence_period: "monthly",
-            attachments: [],
-        });
-    };
-
-    useEffect(() => {
-        if (open) {
+        if (!prevOpenRef.current && open) {
             if (editPosting) {
-                const hasFees = (editPosting.fines ?? 0) > 0 || (editPosting.interest ?? 0) > 0;
-                setShowAdditionalFees(hasFees);
-
-                form.reset({
-                    type: editPosting.type as "payable" | "receivable",
-                    title: editPosting.title,
-                    category_id: editPosting.category_id ?? null,
-                    dre_subcategory: editPosting.dre_subcategory ?? null,
-                    competence_date: dateToMonthValue(editPosting.competence_date ?? defaultCompetenceDate()),
-                    due_date: editPosting.due_date,
-                    amount: numberToFormString(editPosting.amount),
-                    fines: numberToFormString(editPosting.fines),
-                    interest: numberToFormString(editPosting.interest),
-                    beneficiary: editPosting.beneficiary,
-                    payment_method: editPosting.payment_method ?? "transferencia",
-                    payment_pix_key: editPosting.payment_pix_key ?? "",
-                    payment_bank: editPosting.payment_bank ?? "",
-                    payment_agency: editPosting.payment_agency ?? "",
-                    payment_account: editPosting.payment_account ?? "",
-                    barcode: editPosting.barcode ?? "",
-                    observation: editPosting.observation ?? "",
-                    is_recurrent: false,
-                    recurrence_count: "1",
-                    recurrence_period: "monthly",
-                    attachments: editPosting.attachments ?? [],
-                });
+                setType(editPosting.type as "payable" | "receivable");
+                setTitle(editPosting.title || "");
+                setAmount(String(editPosting.amount || "0,00"));
+                setDueDate(editPosting.due_date || format(new Date(), "yyyy-MM-dd"));
+                setCompetenceDate(editPosting.competence_date ? editPosting.competence_date.slice(0, 7) : format(startOfMonth(subMonths(new Date(), 1)), "yyyy-MM"));
+                setCategoryId(editPosting.category_id || null);
+                setDreSubcategory(editPosting.dre_subcategory || null);
+                setBeneficiary(editPosting.beneficiary || "");
+                setBarcode(editPosting.barcode || "");
+                setPixKey(editPosting.payment_pix_key || "");
+                setBankName(editPosting.payment_bank || "");
+                setAgency(editPosting.payment_agency || "");
+                setAccount(editPosting.payment_account || "");
+                setObservation(editPosting.observation || "");
+                setAttachments(editPosting.attachments || []);
+                const method = (editPosting.payment_method as PaymentMethodType) || (editPosting.barcode ? "boleto" : editPosting.payment_pix_key ? "pix" : "transferencia");
+                setPaymentMethod(method);
+                setApprovals([]);
             } else {
-                resetForm();
+                setType("payable");
+                setTitle("");
+                setAmount("0,00");
+                setDueDate(format(new Date(), "yyyy-MM-dd"));
+                setCompetenceDate(format(startOfMonth(subMonths(new Date(), 1)), "yyyy-MM"));
+                setIsRecurrent(false);
+                setCategoryId(null);
+                setDreSubcategory(null);
+                setPaymentMethod("boleto");
+                setBeneficiary("");
+                setPixKey("");
+                setBankName("");
+                setAgency("");
+                setAccount("");
+                setBarcode("");
+                setObservation("");
+                setAttachments([]);
+                setApprovals([]);
             }
         }
-    }, [open, editPosting, form]);
+        prevOpenRef.current = open;
+    }, [open, editPosting]);
 
-    const attachments = form.watch("attachments");
-
-    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
+    // Handle PDF / Boleto File Processing
+    const processFile = async (file: File) => {
         if (file.size > 5 * 1024 * 1024) {
             toast.error("Arquivo muito grande. Máximo de 5MB.");
             return;
         }
 
+        setIsExtracting(true);
+        const formData = new FormData();
+        formData.append("file", file);
+
         try {
-            setIsUploading(true);
-            const formData = new FormData();
-            formData.append("file", file);
+            const response = await api.post<BoletoParseResponse>("/finance/parse-boleto", formData);
+            const parsed = response.data;
 
-            const response = await api.post<Attachment>("/finance/upload", formData, {
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                },
-            });
+            const newAttachments = [...attachments];
+            if (parsed.attachment) {
+                newAttachments.push(parsed.attachment);
+            } else {
+                newAttachments.push({ name: file.name, url: "#" });
+            }
+            setAttachments(newAttachments);
 
-            const newAttachment = response.data;
-            const currentAttachments = form.getValues("attachments");
-            form.setValue("attachments", [...currentAttachments, newAttachment]);
-            toast.success("Arquivo enviado com sucesso!");
-        } catch (error) {
-            console.error("Upload error:", error);
-            toast.error("Erro ao enviar arquivo.");
+            const boleto = parsed.boleto;
+            if (boleto) {
+                const nowTimestamp = format(new Date(), "dd MMM, yyyy • HH:mm", { locale: ptBR });
+                const newApprovals: ApprovalItem[] = [];
+
+                // 1. Título / Favorecido
+                if (boleto.beneficiary || boleto.bank_name) {
+                    const suggestedTitle = boleto.beneficiary 
+                        ? `Boleto - ${boleto.beneficiary}` 
+                        : `Boleto ${boleto.bank_name || ""}`.trim();
+                    setTitle(suggestedTitle);
+                    if (boleto.beneficiary) setBeneficiary(boleto.beneficiary);
+                    newApprovals.push({
+                        id: 'title',
+                        field: 'title',
+                        label: 'Título',
+                        value: suggestedTitle,
+                        status: 'accepted',
+                        timestamp: nowTimestamp
+                    });
+                }
+
+                // 2. Valor
+                const numAmount = typeof boleto.amount === 'number' 
+                    ? boleto.amount 
+                    : parseFloat(String(boleto.amount || "0").replace(',', '.'));
+
+                if (numAmount && !isNaN(numAmount) && numAmount > 0) {
+                    const formatted = numAmount.toFixed(2).replace('.', ',');
+                    setAmount(formatted);
+                    newApprovals.push({
+                        id: 'amount',
+                        field: 'amount',
+                        label: 'Valor',
+                        value: `R$ ${formatted}`,
+                        status: 'accepted',
+                        timestamp: nowTimestamp
+                    });
+                }
+
+                // 3. Vencimento
+                if (boleto.due_date) {
+                    setDueDate(boleto.due_date);
+                    const formattedDate = format(new Date(boleto.due_date + "T00:00:00"), "dd/MM/yyyy");
+                    newApprovals.push({
+                        id: 'dueDate',
+                        field: 'dueDate',
+                        label: 'Vencimento',
+                        value: formattedDate,
+                        status: 'accepted',
+                        timestamp: nowTimestamp
+                    });
+                }
+
+                // 4. Linha Digitável
+                if (boleto.barcode_formatted || boleto.barcode) {
+                    const bc = boleto.barcode_formatted || boleto.barcode;
+                    setBarcode(bc);
+                    setPaymentMethod('boleto');
+                    newApprovals.push({
+                        id: 'barcode',
+                        field: 'barcode',
+                        label: 'Linha Digitável',
+                        value: bc,
+                        status: 'accepted',
+                        timestamp: nowTimestamp
+                    });
+                }
+
+                if (boleto.bank_name) {
+                    setBankName(boleto.bank_name);
+                }
+
+                setApprovals(newApprovals);
+                toast.success("Boleto identificado! Dados extraídos e preenchidos.");
+            } else {
+                toast.success("Arquivo anexado com sucesso!");
+            }
+        } catch (err: any) {
+            console.error("Erro na extração de boleto:", err);
+            toast.error("Não foi possível ler o documento automaticamente.");
         } finally {
-            setIsUploading(false);
-            e.target.value = "";
+            setIsExtracting(false);
+            if (fileInputRef.current) fileInputRef.current.value = "";
         }
     };
 
-    const removeAttachment = (index: number) => {
-        const currentAttachments = form.getValues("attachments");
-        const newAttachments = currentAttachments.filter((_, i) => i !== index);
-        form.setValue("attachments", newAttachments);
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        await processFile(file);
     };
 
-    const onSubmit = async (data: CreatePostingForm) => {
-        try {
-            const amountFloat = parseFormattedAmount(data.amount);
-            const finesFloat = parseFormattedAmount(data.fines);
-            const interestFloat = parseFormattedAmount(data.interest);
+    const handleDrop = async (e: React.DragEvent) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) {
+            await processFile(file);
+        }
+    };
 
-            if (isNaN(amountFloat)) {
-                toast.error("Valor inválido");
-                return;
+    // Toggle individual approval item
+    const handleToggle = (item: ApprovalItem) => {
+        if (item.status === 'accepted') {
+            // Desmarcar
+            setApprovals(prev => prev.map(a => a.id === item.id ? { ...a, status: 'rejected' } : a));
+            if (item.field === 'title') {
+                setTitle("");
+                setBeneficiary("");
             }
+            if (item.field === 'amount') setAmount("0,00");
+            if (item.field === 'dueDate') setDueDate(format(new Date(), "yyyy-MM-dd"));
+            if (item.field === 'barcode') setBarcode("");
+            toast.info(`Campo "${item.label}" desmarcado.`);
+        } else {
+            // Marcar / Aceitar
+            handleAccept(item);
+        }
+    };
 
+    // Accept an approval item
+    const handleAccept = (item: ApprovalItem) => {
+        if (item.field === 'title') {
+            setTitle(item.value);
+            const match = item.value.replace(/^Boleto\s*-\s*/i, '');
+            if (match) setBeneficiary(match);
+        }
+        if (item.field === 'amount') {
+            const raw = item.value.replace(/[^\d,\.]/g, '');
+            setAmount(raw);
+        }
+        if (item.field === 'dueDate') {
+            if (item.value.includes('/')) {
+                const [d, m, y] = item.value.split('/');
+                setDueDate(`${y}-${m}-${d}`);
+            } else {
+                setDueDate(item.value);
+            }
+        }
+        if (item.field === 'barcode') {
+            setBarcode(item.value);
+            setPaymentMethod('boleto');
+        }
+
+        setApprovals(prev => prev.map(a => a.id === item.id ? { 
+            ...a, 
+            status: 'accepted', 
+            timestamp: format(new Date(), "dd MMM, yyyy • HH:mm", { locale: ptBR }) 
+        } : a));
+        toast.success(`Campo "${item.label}" aplicado!`);
+    };
+
+    // Reject an approval item
+    const handleReject = (item: ApprovalItem) => {
+        setApprovals(prev => prev.map(a => a.id === item.id ? { ...a, status: 'rejected' } : a));
+    };
+
+    const handleAcceptAll = () => {
+        approvals.forEach(item => {
+            if (item.status !== 'accepted') {
+                handleAccept(item);
+            }
+        });
+        toast.success("Todos os campos foram aplicados!");
+    };
+
+    const handleDeselectAll = () => {
+        setApprovals(prev => prev.map(a => ({ ...a, status: 'rejected' })));
+        setTitle("");
+        setBeneficiary("");
+        setAmount("0,00");
+        setDueDate(format(new Date(), "yyyy-MM-dd"));
+        setBarcode("");
+        toast.info("Todos os campos foram desmarcados.");
+    };
+
+    const acceptedCount = approvals.filter(a => a.status === 'accepted').length;
+    const allAccepted = approvals.length > 0 && acceptedCount === approvals.length;
+
+    // Handle Barcode
+    const handleBarcodeChange = (val: string) => {
+        setBarcode(val);
+        const clean = val.replace(/\D/g, "");
+        if (clean.length === 47 || clean.length === 48) {
+            const decoded = decodeBoleto(clean);
+            if (decoded) {
+                if (decoded.amount) setAmount(String(decoded.amount));
+                if (decoded.due_date) setDueDate(decoded.due_date);
+                toast.success("Linha digitável validada!");
+            }
+        }
+    };
+
+    // Submit
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (!title.trim()) {
+            toast.error("Por favor, informe a descrição / título.");
+            return;
+        }
+
+        const numAmount = parseFloat(amount.replace(/\./g, "").replace(",", ".")) || parseFloat(amount);
+        if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
+            toast.error("Por favor, informe um valor válido.");
+            return;
+        }
+
+        const payload = {
+            type,
+            title: title.trim(),
+            amount: numAmount,
+            due_date: dueDate,
+            competence_date: competenceDate ? `${competenceDate}-01` : null,
+            category_id: categoryId,
+            dre_subcategory: dreSubcategory,
+            beneficiary: beneficiary.trim() || title.trim(),
+            payment_method: paymentMethod,
+            payment_pix_key: paymentMethod === 'pix' ? pixKey : null,
+            payment_bank: paymentMethod === 'transferencia' ? bankName : null,
+            payment_agency: paymentMethod === 'transferencia' ? agency : null,
+            payment_account: paymentMethod === 'transferencia' ? account : null,
+            barcode: paymentMethod === 'boleto' ? barcode : null,
+            observation: observation.trim(),
+            attachments,
+            is_recurrent: isRecurrent,
+            recurrence_period: isRecurrent ? recurrencePeriod : undefined,
+            recurrence_count: isRecurrent ? recurrenceCount : undefined,
+        };
+
+        try {
             if (isEditMode && editPosting) {
-                const payload: PostingUpdate = {
-                    type: data.type as PostingType,
-                    title: data.title,
-                    category_id: data.category_id,
-                    dre_subcategory: (data.dre_subcategory as DRESubcategory | null) ?? null,
-                    competence_date: monthValueToDate(data.competence_date),
-                    due_date: data.due_date,
-                    amount: amountFloat,
-                    fines: finesFloat,
-                    interest: interestFloat,
-                    beneficiary: data.beneficiary,
-                    payment_method: data.payment_method || null,
-                    payment_pix_key: data.payment_pix_key || null,
-                    payment_bank: data.payment_bank || null,
-                    payment_agency: data.payment_agency || null,
-                    payment_account: data.payment_account || null,
-                    barcode: data.barcode || null,
-                    observation: data.observation || null,
-                    attachments: data.attachments || [],
-                };
                 await updatePosting({ id: editPosting.id, data: payload });
                 toast.success("Lançamento atualizado com sucesso!");
-                onOpenChange(false);
             } else {
-                const payload: PostingCreate = {
-                    type: data.type as PostingType,
-                    title: data.title,
-                    category_id: data.category_id,
-                    dre_subcategory: (data.dre_subcategory as DRESubcategory | null) ?? null,
-                    competence_date: monthValueToDate(data.competence_date),
-                    due_date: data.due_date,
-                    amount: amountFloat,
-                    fines: finesFloat,
-                    interest: interestFloat,
-                    beneficiary: data.beneficiary,
-                    payment_method: data.payment_method || undefined,
-                    payment_pix_key: data.payment_pix_key || undefined,
-                    payment_bank: data.payment_bank || undefined,
-                    payment_agency: data.payment_agency || undefined,
-                    payment_account: data.payment_account || undefined,
-                    barcode: data.barcode || undefined,
-                    observation: data.observation || undefined,
-                    recurrence: data.is_recurrent ? {
-                        count: parseInt(data.recurrence_count || "1"),
-                        period: data.recurrence_period,
-                    } : undefined,
-                    attachments: data.attachments || []
-                };
                 await createPosting(payload);
                 toast.success("Lançamento criado com sucesso!");
-                onOpenChange(false);
             }
-        } catch (error) {
-            toast.error(isEditMode ? "Erro ao atualizar" : "Erro ao criar");
-            console.error(error);
+            onOpenChange(false);
+        } catch {
+            toast.error("Erro ao salvar lançamento financeiro.");
         }
     };
 
-    const handleAmountChange = (val: string, onChange: (value: string) => void) => {
-        let value = val.replace(/\D/g, "");
-        if (!value) return onChange("");
-        value = (parseInt(value) / 100).toFixed(2) + "";
-        value = value.replace(".", ",");
-        value = value.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-        onChange(value);
-    };
-
-    const selectedCategoryId = form.watch("category_id");
-    const selectedCategoryName = categories.find(c => c.id === selectedCategoryId)?.name ?? null;
-    const selectedDRESubcategoryCode = form.watch("dre_subcategory");
-    const selectedDRESubcategory = selectedDRESubcategoryCode === "impostos_real"
-        ? { code: "impostos_real", label: "Impostos (Real Pago)", block: "revenue_special" }
-        : dreSubcategories.find(item => item.code === selectedDRESubcategoryCode) ?? null;
-    const visibleDRESubcategories = dreSubcategories.filter((item) => !LEGACY_INTEREST_CODES.has(item.code));
-    const dreGroups = [
-        {
-            key: "cogs",
-            label: "Bloco do Produto",
-            items: visibleDRESubcategories.filter(item => item.block === "cogs"),
-        },
-        {
-            key: "variable",
-            label: "Bloco de Vendas",
-            items: visibleDRESubcategories.filter(item => item.block === "variable"),
-        },
-        {
-            key: "fixed",
-            label: "Bloco de Estrutura",
-            items: visibleDRESubcategories.filter(item => item.block === "fixed"),
-        },
-        {
-            key: "financial",
-            label: "Bloco Financeiro",
-            items: visibleDRESubcategories.filter(item => item.block === "financial"),
-        },
-        {
-            key: "special",
-            label: "Especiais",
-            items: [{ id: -1, code: "impostos_real", label: "Impostos (Real Pago)", block: "revenue_special", sort_order: 999, is_active: true }],
-        },
-    ].filter(group => group.items.length > 0);
-
-
-
-    const handleCopyWhatsApp = () => {
-        const amountFormatted = new Intl.NumberFormat("pt-BR", {
-            style: "currency",
-            currency: "BRL",
-        }).format(parseFormattedAmount(values.amount));
-        
-        const dateFormatted = values.due_date ? format(new Date(values.due_date + "T00:00:00"), "dd/MM/yyyy") : "-";
-        const categoryName = categories.find(c => c.id === values.category_id)?.name || "-";
-        
-        const method = values.payment_method || "transferencia";
-        const tpl = method === "transferencia" 
-            ? whatsappTemplateConfigTransferencia?.value || "*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nBanco: {{bank}}\nAgência: {{agency}}\nConta: {{account}}\n\n~{{observation}}~"
-            : method === "pix"
-            ? whatsappTemplateConfigPix?.value || "*{{title}}*\n\nValor de *{{amount}}*\nVencimento em *{{due_date}}*\n\nFavorecido: {{beneficiary}}\nChave PIX: {{pix_key}}\n\n~{{observation}}~"
-            : whatsappTemplateConfigBoleto?.value || "*{{title}}*\nVencimento: *{{due_date}}*\n\n> {{observation}}\n\nValor: *{{amount}}*\n{{barcode}}";
-        
-        const message = tpl
-            .replace(/\{\{title\}\}/g, values.title || "Novo Lançamento")
-            .replace(/\{\{amount\}\}/g, amountFormatted)
-            .replace(/\{\{due_date\}\}/g, dateFormatted)
-            .replace(/\{\{beneficiary\}\}/g, values.beneficiary || "-")
-            .replace(/\{\{category\}\}/g, categoryName)
-            .replace(/\{\{barcode\}\}/g, values.barcode || "-")
-            .replace(/\{\{pix_key\}\}/g, values.payment_pix_key || "-")
-            .replace(/\{\{bank\}\}/g, values.payment_bank || "-")
-            .replace(/\{\{agency\}\}/g, values.payment_agency || "-")
-            .replace(/\{\{account\}\}/g, values.payment_account || "-")
-            .replace(/\{\{observation\}\}/g, values.observation || "-");
-        
-        navigator.clipboard.writeText(message);
-        toast.success("Mensagem copiada para o WhatsApp!");
-    };
-
-    const values = form.getValues();
+    const formattedAmount = useMemo(() => {
+        const num = parseFloat(amount.replace(/\./g, "").replace(",", ".")) || parseFloat(amount) || 0;
+        return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(num);
+    }, [amount]);
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-3xl bg-white dark:bg-[#222222] text-gray-700 dark:text-gray-200 p-6 md:p-8 border border-gray-200 dark:border-[#333] rounded-xl shadow-2xl overflow-y-auto max-h-[90vh] flex flex-col gap-6 focus:outline-none">
-                <div className="text-center">
-                    <DialogTitle className="font-headline-lg text-2xl text-black dark:text-white font-bold tracking-tight">
-                        {isEditMode ? "Editar Lançamento" : "Lançamento"}
-                    </DialogTitle>
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent 
+                side="right" 
+                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                className={cn(
+                    "w-full sm:max-w-[480px] md:max-w-[520px] p-6 pt-4 bg-card text-foreground border-l border-border flex flex-col h-full overflow-y-auto font-sans shadow-2xl space-y-0",
+                    isDragging && "ring-2 ring-primary ring-inset bg-muted/30"
+                )}
+                showCloseButton={false}
+            >
+                {/* ── Accessible Title & Description for Screen Readers ── */}
+                <SheetHeader className="sr-only">
+                    <SheetTitle>{isEditMode ? `Editar Lançamento #${editPosting?.id}` : 'Novo Lançamento Financeiro'}</SheetTitle>
+                    <SheetDescription>Formulário para registro e conciliação de contas a pagar e despesas financeiras.</SheetDescription>
+                </SheetHeader>
+
+                {/* ── Top Close Button (Absolute top right) ── */}
+                <div className="absolute top-4 right-4 z-10">
+                    <SheetClose asChild>
+                        <Button 
+                            variant="ghost"
+                            size="icon-xs"
+                            className="cursor-pointer text-muted-foreground hover:text-foreground size-7"
+                        >
+                            <X className="size-4" />
+                        </Button>
+                    </SheetClose>
                 </div>
-                
-                <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
-                    <div className="space-y-3">
 
-                            {/* SECTION: Descrição */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <div className="flex flex-col gap-1">
-                                    <label className="text-xs text-gray-600 dark:text-gray-300">Titulo</label>
-                                    <Controller
-                                        name="title"
-                                        control={form.control}
-                                        render={({ field, fieldState: { error } }) => (
-                                            <div className="relative flex flex-col">
-                                                <div className="relative">
-                                                    <input {...field}  type="text" placeholder="Ex: Conta de Luz" className={cn("bg-transparent border rounded-md px-3 py-1 text-sm text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-0 transition-colors w-full h-8 dark:[color-scheme:dark]", error ? "border-red-600 dark:border-red-500 pr-8 rounded-b-none" : "border-gray-300 dark:border-[#444] focus:border-gray-400 hover:border-gray-400")} />
-                                                    {error && <XCircle className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-[#c81e1e] dark:text-red-500" />}
-                                                </div>
-                                                {error && <div className="bg-[#fde8e8] dark:bg-red-900/20 text-[#c81e1e] dark:text-red-400 text-xs px-3 py-1 rounded-b-md">{error.message}</div>}
-                                            </div>
-                                        )}
-                                    />
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <label className="text-xs text-gray-600 dark:text-gray-300">Valor</label>
-                                    <Controller
-                                        name="amount"
-                                        control={form.control}
-                                        render={({ field, fieldState: { error } }) => (
-                                            <div className="relative flex flex-col">
-                                                <div className="relative">
-                                                    <input {...field} onChange={(e) => handleAmountChange(e.target.value, field.onChange)} type="tel" placeholder="R$ 1000,00" className={cn("bg-transparent border rounded-md px-3 py-1 text-sm text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-0 transition-colors w-full h-8 dark:[color-scheme:dark]", error ? "border-red-600 dark:border-red-500 pr-8 rounded-b-none" : "border-gray-300 dark:border-[#444] focus:border-gray-400 hover:border-gray-400")} />
-                                                    {error && <XCircle className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-[#c81e1e] dark:text-red-500" />}
-                                                </div>
-                                                {error && <div className="bg-[#fde8e8] dark:bg-red-900/20 text-[#c81e1e] dark:text-red-400 text-xs px-3 py-1 rounded-b-md">{error.message}</div>}
-                                            </div>
-                                        )}
-                                    />
-                                </div>
-                                <div className="grid grid-cols-2 gap-2 md:col-span-1">
-                                    <div className="flex flex-col gap-1">
-                                        <label className="text-xs text-gray-600 dark:text-gray-300">Vencimento</label>
-                                        <Controller
-                                        name="due_date"
-                                        control={form.control}
-                                        render={({ field, fieldState: { error } }) => (
-                                            <div className="relative flex flex-col">
-                                                <div className="relative">
-                                                    <input {...field}  type="date" placeholder="" className={cn("bg-transparent border rounded-md px-3 py-1 text-sm text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-0 transition-colors w-full h-8 dark:[color-scheme:dark]", error ? "border-red-600 dark:border-red-500 pr-8 rounded-b-none" : "border-gray-300 dark:border-[#444] focus:border-gray-400 hover:border-gray-400")} />
-                                                    {error && <XCircle className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-[#c81e1e] dark:text-red-500" />}
-                                                </div>
-                                                {error && <div className="bg-[#fde8e8] dark:bg-red-900/20 text-[#c81e1e] dark:text-red-400 text-xs px-3 py-1 rounded-b-md">{error.message}</div>}
-                                            </div>
-                                        )}
-                                    />
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <label className="text-xs text-gray-600 dark:text-gray-300">Competência</label>
-                                        <Controller
-                                            name="competence_date"
-                                            control={form.control}
-                                            render={({ field }) => (
-                                                <input {...field} value={field.value || ""} type="month" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-3 py-1 text-sm text-gray-400 dark:text-gray-500 dark:text-gray-400 hover:border-gray-400 hover:text-black dark:text-white transition-colors focus:outline-none focus:ring-0 w-full h-8 dark:[color-scheme:dark]" />
-                                            )}
-                                        />
-                                    </div>
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <div className="flex items-center justify-between h-8 mt-[18px]">
-                                        <label className="flex items-center gap-3 cursor-pointer group">
-                                            <Controller
-                                                name="is_recurrent"
-                                                control={form.control}
-                                                render={({ field }) => (
-                                                    <input 
-                                                        type="checkbox" 
-                                                        className="form-checkbox text-gray-400 dark:text-gray-500 dark:text-gray-400 bg-transparent border-gray-400 dark:border-[#555] rounded focus:ring-0 focus:ring-offset-0" 
-                                                        checked={field.value} 
-                                                        onChange={(e) => field.onChange(e.target.checked)} 
-                                                    />
-                                                )}
-                                            />
-                                            <span className="text-xs text-gray-600 dark:text-gray-300 group-hover:text-black dark:text-white transition-colors">Recorrência</span>
-                                        </label>
+                {/* ── 2. Large Hero Amount + Extrator de PDF Button (Pareto Standard) ── */}
+                <div className="pt-2 pb-4 space-y-1 border-b border-border/40 pr-8">
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <span className="text-3xl font-bold text-foreground tracking-tight tabular-nums font-mono">
+                            {formattedAmount}
+                        </span>
 
-                                        {form.watch("is_recurrent") && (
-                                            <div className="flex items-center gap-2">
-                                                <Controller
-                                                    name="recurrence_period"
-                                                    control={form.control}
-                                                    render={({ field }) => (
-                                                        <select 
-                                                            {...field} 
-                                                            className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-2 py-1 text-xs text-black dark:text-white focus:border-gray-400 focus:ring-0 transition-colors h-8 dark:[color-scheme:dark]"
-                                                        >
-                                                            <option value="weekly">Semanal</option>
-                                                            <option value="monthly">Mensal</option>
-                                                            <option value="yearly">Anual</option>
-                                                        </select>
-                                                    )}
-                                                />
-                                                <Controller
-                                                    name="recurrence_count"
-                                                    control={form.control}
-                                                    render={({ field }) => (
-                                                        <div className="flex items-center gap-1.5">
-                                                            <span className="text-xs text-gray-400 dark:text-gray-500 dark:text-gray-400">Vezes:</span>
-                                                            <input 
-                                                                {...field} 
-                                                                type="number" 
-                                                                min="1"
-                                                                className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-2 py-1 text-xs text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors w-16 h-8 dark:[color-scheme:dark]" 
-                                                            />
-                                                        </div>
-                                                    )}
-                                                />
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* SECTION: Categoria DRE */}
-                            <div className="flex flex-col gap-2">
-                                <label className="text-xs text-gray-600 dark:text-gray-300">Categoria do DRE</label>
-                                <div className="columns-2 sm:columns-3 gap-x-4">
-                                    <Controller
-                                        name="dre_subcategory"
-                                        control={form.control}
-                                        render={({ field }) => (
-                                            <>
-                                                {dreGroups.flatMap(g => g.items).sort((a, b) => a.label.localeCompare(b.label)).map((item) => (
-                                                    <div key={item.code} className="break-inside-avoid mb-2">
-                                                        <label className="flex items-center gap-2 cursor-pointer group">
-                                                            <input 
-                                                                type="radio" 
-                                                                name="dre_subcategory" 
-                                                                value={item.code} 
-                                                                checked={field.value === item.code}
-                                                                onChange={() => field.onChange(item.code)}
-                                                                className="form-radio h-3.5 w-3.5 text-gray-600 dark:text-gray-400 bg-transparent border-gray-400 dark:border-[#555] focus:ring-0 focus:ring-offset-0 dark:[color-scheme:dark]" 
-                                                            />
-                                                            <span className="text-xs text-gray-600 dark:text-gray-300 group-hover:text-black dark:text-white transition-colors">{item.label}</span>
-                                                        </label>
-                                                    </div>
-                                                ))}
-                                            </>
-                                        )}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* SECTION: Categorias / Tags (Popover) */}
-                            <div className="flex flex-col gap-2 relative">
-                                <label className="text-xs text-gray-600 dark:text-gray-300">Categoria</label>
-                                <div className="flex flex-wrap gap-2">
-                                    <Controller
-                                        name="category_id"
-                                        control={form.control}
-                                        render={({ field }) => {
-                                            const mainCategoryNamesLower = MAIN_CATEGORIES.map(n => n.toLowerCase());
-                                            const visibleCategories = categories
-                                                .filter(c => mainCategoryNamesLower.includes(c.name.toLowerCase()))
-                                                .sort((a, b) => a.name.localeCompare(b.name));
-                                            const isSelectedOthers = field.value && !visibleCategories.find(c => c.id === field.value);
-                                            
-                                            return (
-                                            <>
-                                                {visibleCategories.map(cat => (
-                                                    <label key={cat.id} className="cursor-pointer">
-                                                        <input 
-                                                            type="radio" 
-                                                            name="category_id" 
-                                                            value={cat.id} 
-                                                            checked={field.value === cat.id} 
-                                                            onChange={() => field.onChange(cat.id)}
-                                                            className="peer sr-only" 
-                                                        />
-                                                        <span className="inline-block text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-[#2a2a2a] peer-checked:bg-blue-100 peer-checked:text-blue-700 dark:peer-checked:bg-white dark:peer-checked:text-black transition-colors hover:bg-gray-200 dark:hover:bg-[#333] rounded-md px-2 py-1 text-[11px] font-medium">
-                                                            {cat.name}
-                                                        </span>
-                                                    </label>
-                                                ))}
-
-                                                <Popover open={openCategory} onOpenChange={setOpenCategory}>
-                                                    <PopoverTrigger asChild>
-                                                        <button 
-                                                            type="button" 
-                                                            className={cn(
-                                                                "inline-flex items-center gap-1 transition-colors hover:bg-gray-200 dark:hover:bg-[#333] rounded-md px-2 py-1 text-[11px] font-medium",
-                                                                isSelectedOthers ? "bg-blue-100 text-blue-700 dark:bg-white dark:text-black" : "text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-[#2a2a2a]"
-                                                            )}
-                                                        >
-                                                            {isSelectedOthers ? selectedCategoryName : "Outros"}
-                                                            <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
-                                                        </button>
-                                                    </PopoverTrigger>
-                                                    <PopoverContent className="w-[300px] p-0 bg-gray-50 dark:bg-[#2a2a2a] border-gray-300 dark:border-[#444] text-gray-600 dark:text-gray-300" align="start">
-                                                        <Command className="bg-gray-50 dark:bg-[#2a2a2a]">
-                                                            <CommandInput placeholder="Buscar categoria..." value={categorySearch} onValueChange={setCategorySearch} className="text-gray-700 dark:text-gray-200" />
-                                                            <CommandList>
-                                                                <CommandEmpty className="py-2 px-2 text-sm text-center text-gray-400 dark:text-gray-500">Nenhuma categoria encontrada.</CommandEmpty>
-                                                                <CommandGroup>
-                                                                    {categories.map((cat) => (
-                                                                        <CommandItem
-                                                                            key={cat.id}
-                                                                            value={cat.name}
-                                                                            className="hover:bg-[#333] hover:text-black dark:text-white data-[selected=true]:bg-[#333] data-[selected=true]:text-black dark:text-white text-gray-600 dark:text-gray-300"
-                                                                            onSelect={() => {
-                                                                                field.onChange(cat.id);
-                                                                                setOpenCategory(false);
-                                                                                setCategorySearch("");
-                                                                            }}
-                                                                        >
-                                                                            <div className="flex items-center gap-2 flex-1">
-                                                                                <Check className={cn("h-4 w-4", cat.id === field.value ? "opacity-100" : "opacity-0")} />
-                                                                                <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
-                                                                                <span className="truncate">{cat.name}</span>
-                                                                            </div>
-                                                                        </CommandItem>
-                                                                    ))}
-                                                                </CommandGroup>
-                                                            </CommandList>
-                                                        </Command>
-                                                    </PopoverContent>
-                                                </Popover>
-                                            </>
-                                            )
-                                        }}
-                                    />
-                                </div>
-                            </div>
-                            {/* Dropdowns (Payment Methods & Bank details dummy) */}
-                            <div className="flex flex-col gap-6">
-                                <Controller
-                                    name="payment_method"
-                                    control={form.control}
-                                    render={({ field }) => (
-                                        <Tabs defaultValue="transferencia" value={field.value || "transferencia"} onValueChange={(value) => field.onChange(value)} className="w-full flex flex-col gap-3">
-                                            <div className="flex items-center gap-4 border-b border-gray-200 dark:border-[#333] w-full mb-0 pb-0">
-                                                <label className="text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap mb-0 mt-1">Forma de Pagamento:</label>
-                                                <TabsList variant="line" className="flex gap-2 justify-start bg-transparent p-0 h-auto rounded-none flex-1">
-                                                <TabsTrigger value="transferencia" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-black dark:data-[state=active]:text-white text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-transparent rounded-none border-b-2 border-transparent dark:data-[state=active]:border-b-white px-2 py-1.5 text-xs font-medium transition-all">
-                                                    Transferência
-                                                </TabsTrigger>
-                                                <TabsTrigger value="pix" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-black dark:data-[state=active]:text-white text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-transparent rounded-none border-b-2 border-transparent dark:data-[state=active]:border-b-white px-2 py-1.5 text-xs font-medium transition-all">
-                                                    PIX
-                                                </TabsTrigger>
-                                                <TabsTrigger value="boleto" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-black dark:data-[state=active]:text-white text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-transparent rounded-none border-b-2 border-transparent dark:data-[state=active]:border-b-white px-2 py-1.5 text-xs font-medium transition-all">
-                                                    Boleto
-                                                </TabsTrigger>
-                                            </TabsList>
-                                            </div>
-                                            
-                                            <TabsContent value="transferencia" className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-4 outline-none">
-                                                <div className="flex flex-col gap-2">
-                                                    <Controller
-                                                        name="beneficiary"
-                                                        control={form.control}
-                                                        render={({ field }) => (
-                                                            <input {...field} type="text" placeholder="Beneficiário" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
-                                                        )}
-                                                    />
-                                                </div>
-                                                <div className="flex flex-col gap-2">
-                                                    <Controller
-                                                        name="payment_bank"
-                                                        control={form.control}
-                                                        render={({ field }) => (
-                                                            <input {...field} value={field.value || ""} type="text" placeholder="Banco" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
-                                                        )}
-                                                    />
-                                                </div>
-                                                <div className="grid grid-cols-2 gap-2">
-                                                    <div className="flex flex-col gap-2">
-                                                        <Controller
-                                                            name="payment_agency"
-                                                            control={form.control}
-                                                            render={({ field }) => (
-                                                                <input {...field} value={field.value || ""} type="text" placeholder="Agência" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8 w-full" />
-                                                            )}
-                                                        />
-                                                    </div>
-                                                    <div className="flex flex-col gap-2">
-                                                        <Controller
-                                                            name="payment_account"
-                                                            control={form.control}
-                                                            render={({ field }) => (
-                                                                <input {...field} value={field.value || ""} type="text" placeholder="Conta" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8 w-full" />
-                                                            )}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </TabsContent>
-
-                                            <TabsContent value="pix" className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-4 outline-none">
-                                                <div className="flex flex-col gap-2">
-                                                    <Controller
-                                                        name="beneficiary"
-                                                        control={form.control}
-                                                        render={({ field }) => (
-                                                            <input {...field} type="text" placeholder="Beneficiário" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
-                                                        )}
-                                                    />
-                                                </div>
-                                                <div className="flex flex-col gap-2">
-                                                    <Controller
-                                                        name="payment_pix_key"
-                                                        control={form.control}
-                                                        render={({ field }) => (
-                                                            <input {...field} value={field.value || ""} type="text" placeholder="Chave PIX" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
-                                                        )}
-                                                    />
-                                                </div>
-                                            </TabsContent>
-
-                                            <TabsContent value="boleto" className="mt-2 grid grid-cols-1 gap-4 outline-none">
-                                                <div className="flex flex-col gap-2">
-                                                    <Controller
-                                                        name="barcode"
-                                                        control={form.control}
-                                                        render={({ field }) => (
-                                                            <input {...field} value={field.value || ""} type="text" placeholder="Código de Barras" className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-1.5 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors h-8" />
-                                                        )}
-                                                    />
-                                                </div>
-                                            </TabsContent>
-                                        </Tabs>
-                                    )}
-                                />
-                            </div>
-
-                            {/* Textarea */}
-                            <div className="flex flex-col gap-1.5">
-                                <label className="text-sm text-gray-600 dark:text-gray-300">Observações</label>
-                                <textarea 
-                                    rows={4} 
-                                    placeholder="Detalhes adicionais sobre o lançamento" 
-                                    className="bg-transparent border border-gray-300 dark:border-[#444] rounded-md px-4 py-3 text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-gray-400 focus:ring-0 transition-colors resize-y"
-                                    {...form.register("observation")}
-                                ></textarea>
-                            </div>
-
-
-
-                            {/* Submit Button */}
-                            <div className="flex flex-col gap-3 mt-4">
-                                <Button 
-                                    onClick={form.handleSubmit(onSubmit)} 
-                                    disabled={isPending} 
-                                    className="w-full bg-black text-white dark:bg-white dark:text-black font-medium rounded-md hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-white focus:ring-offset-2 dark:focus:ring-offset-[#222] py-1.5 text-sm"
-                                >
-                                    {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                                    {isEditMode ? "Salvar Alterações" : "Enviar"}
-                                </Button>
-                            </div>
+                        <div>
+                            <input 
+                                ref={fileInputRef} 
+                                type="file" 
+                                accept="application/pdf,image/*" 
+                                className="hidden" 
+                                onChange={handleFileUpload} 
+                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => fileInputRef.current?.click()}
+                                disabled={isExtracting}
+                                className="gap-1.5 text-xs font-semibold shadow-2xs border-border cursor-pointer bg-card hover:bg-muted"
+                            >
+                                {isExtracting ? (
+                                    <Loader2 className="size-3.5 animate-spin text-primary" />
+                                ) : (
+                                    <Sparkles className="size-3.5 text-amber-500 dark:text-amber-400" />
+                                )}
+                                <span>{isExtracting ? "Extraindo..." : "Extrator de PDF"}</span>
+                            </Button>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Calendar className="size-3.5" />
+                        <span>{format(new Date(dueDate + "T00:00:00"), "dd 'de' MMMM, yyyy", { locale: ptBR })}</span>
+                        <span>•</span>
+                        <span className="font-mono">Competência: {competenceDate}</span>
                     </div>
                 </div>
 
-            </DialogContent>
-        </Dialog>
+                {/* ── 3. Accordion Section Rows (Pareto Standard Cards) ── */}
+                <div className="space-y-3 pb-5">
+                    
+                    {/* 1. Forma de Pagamento */}
+                    <div className="rounded-xl border border-border overflow-hidden bg-card transition-all shadow-2xs">
+                        <button
+                            type="button"
+                            onClick={() => setOpenSection(openSection === 'payment' ? null : 'payment')}
+                            className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className="size-8 rounded-lg border border-border bg-card text-foreground flex items-center justify-center shadow-2xs shrink-0">
+                                    <Landmark className="size-4 text-foreground" />
+                                </div>
+                                <div>
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                                        Forma de Pagamento
+                                    </h4>
+                                    <p className="text-[11px] text-muted-foreground capitalize">
+                                        {paymentMethod === 'transferencia' ? 'Transferência Bancária' : paymentMethod.toUpperCase()}
+                                    </p>
+                                </div>
+                            </div>
+                            <ChevronRight className={cn("size-4 text-muted-foreground transition-transform duration-200", openSection === 'payment' && "rotate-90")} />
+                        </button>
+
+                        {openSection === 'payment' && (
+                            <div className="p-4 pt-0 border-t border-border/60 space-y-3.5 text-xs bg-muted/15">
+                                {/* Segmented Control de Forma de Pagamento */}
+                                <div className="grid grid-cols-3 gap-1 p-1 bg-muted/40 rounded-lg mt-3 font-semibold text-center border border-border">
+                                    {(['boleto', 'pix', 'transferencia'] as const).map(m => (
+                                        <button
+                                            key={m}
+                                            type="button"
+                                            onClick={() => setPaymentMethod(m)}
+                                            className={cn(
+                                                "py-1.5 rounded-md text-xs transition-all capitalize cursor-pointer font-medium",
+                                                paymentMethod === m 
+                                                    ? "bg-card text-foreground shadow-2xs font-semibold" 
+                                                    : "text-muted-foreground hover:text-foreground"
+                                            )}
+                                        >
+                                            {m === 'transferencia' ? 'Transferência' : m.toUpperCase()}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                {paymentMethod === 'boleto' && (
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs text-foreground font-medium">Código de Barras / Linha Digitável</Label>
+                                        <Input
+                                            placeholder="34191.09008 61000.123456..."
+                                            value={barcode}
+                                            onChange={(e) => handleBarcodeChange(e.target.value)}
+                                            className="h-9 text-xs font-mono"
+                                        />
+                                    </div>
+                                )}
+
+                                {paymentMethod === 'pix' && (
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs text-foreground font-medium">Beneficiário</Label>
+                                            <Input
+                                                placeholder="Nome ou Razão Social"
+                                                value={beneficiary}
+                                                onChange={(e) => setBeneficiary(e.target.value)}
+                                                className="h-9 text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs text-foreground font-medium">Chave PIX</Label>
+                                            <Input
+                                                placeholder="CNPJ, E-mail, Telefone..."
+                                                value={pixKey}
+                                                onChange={(e) => setPixKey(e.target.value)}
+                                                className="h-9 text-xs font-mono"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {paymentMethod === 'transferencia' && (
+                                    <div className="grid grid-cols-3 gap-3">
+                                        <div className="col-span-3 space-y-1.5">
+                                            <Label className="text-xs text-foreground font-medium">Beneficiário</Label>
+                                            <Input
+                                                placeholder="Nome ou Razão Social"
+                                                value={beneficiary}
+                                                onChange={(e) => setBeneficiary(e.target.value)}
+                                                className="h-9 text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs text-foreground font-medium">Banco</Label>
+                                            <Input
+                                                placeholder="Ex: Santander"
+                                                value={bankName}
+                                                onChange={(e) => setBankName(e.target.value)}
+                                                className="h-9 text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs text-foreground font-medium">Agência</Label>
+                                            <Input
+                                                placeholder="0000"
+                                                value={agency}
+                                                onChange={(e) => setAgency(e.target.value)}
+                                                className="h-9 text-xs font-mono"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs text-foreground font-medium">Conta</Label>
+                                            <Input
+                                                placeholder="00000-0"
+                                                value={account}
+                                                onChange={(e) => setAccount(e.target.value)}
+                                                className="h-9 text-xs font-mono"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 2. Classificação & DRE */}
+                    <div className="rounded-xl border border-border overflow-hidden bg-card transition-all shadow-2xs">
+                        <button
+                            type="button"
+                            onClick={() => setOpenSection(openSection === 'categories' ? null : 'categories')}
+                            className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className="size-8 rounded-lg border border-border bg-card text-foreground flex items-center justify-center shadow-2xs shrink-0">
+                                    <CreditCard className="size-4 text-foreground" />
+                                </div>
+                                <div>
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                                        Classificação & DRE
+                                    </h4>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        {categoryId ? categories.find(c => c.id === categoryId)?.name || 'Categoria selecionada' : 'Plano de Contas & Competência'}
+                                    </p>
+                                </div>
+                            </div>
+                            <ChevronRight className={cn("size-4 text-muted-foreground transition-transform duration-200", openSection === 'categories' && "rotate-90")} />
+                        </button>
+
+                        {openSection === 'categories' && (
+                            <div className="p-4 pt-0 border-t border-border/60 space-y-3.5 text-xs bg-muted/15">
+                                <div className="grid grid-cols-2 gap-3 mt-3">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs text-foreground font-medium">Categoria (Plano de Contas)</Label>
+                                        <Select
+                                            value={categoryId ? String(categoryId) : ""}
+                                            onValueChange={(val) => setCategoryId(val ? Number(val) : null)}
+                                        >
+                                            <SelectTrigger className="h-9 w-full text-xs">
+                                                <SelectValue placeholder="Selecione..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {categories.map(c => (
+                                                    <SelectItem key={c.id} value={String(c.id)} className="text-xs">
+                                                        {c.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs text-foreground font-medium">Categoria do DRE</Label>
+                                        <Select
+                                            value={dreSubcategory || ""}
+                                            onValueChange={(val) => setDreSubcategory(val || null)}
+                                        >
+                                            <SelectTrigger className="h-9 w-full text-xs">
+                                                <SelectValue placeholder="Selecione..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {dreSubcategories.map(d => (
+                                                    <SelectItem key={d.code} value={d.code} className="text-xs">
+                                                        {d.label}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+
+                                <div className="pt-2 border-t border-border/40">
+                                    <label className="flex items-center gap-2 text-xs font-semibold text-foreground cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={isRecurrent}
+                                            onChange={(e) => setIsRecurrent(e.target.checked)}
+                                            className="rounded border-border size-3.5 accent-primary"
+                                        />
+                                        <span>Recorrência (Parcelamento Mensal)</span>
+                                    </label>
+
+                                    {isRecurrent && (
+                                        <div className="grid grid-cols-2 gap-3 mt-2.5">
+                                            <Select value={recurrencePeriod} onValueChange={setRecurrencePeriod}>
+                                                <SelectTrigger className="h-9 w-full text-xs">
+                                                    <SelectValue placeholder="Periodicidade" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="monthly" className="text-xs">Mensal</SelectItem>
+                                                    <SelectItem value="weekly" className="text-xs">Semanal</SelectItem>
+                                                    <SelectItem value="yearly" className="text-xs">Anual</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <Input
+                                                type="number"
+                                                min="2"
+                                                max="60"
+                                                value={recurrenceCount}
+                                                onChange={(e) => setRecurrenceCount(e.target.value)}
+                                                placeholder="Nº de parcelas"
+                                                className="h-9 text-xs font-mono"
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 3. Detalhes da Transação */}
+                    <div className="rounded-xl border border-border overflow-hidden bg-card transition-all shadow-2xs">
+                        <button
+                            type="button"
+                            onClick={() => setOpenSection(openSection === 'details' ? null : 'details')}
+                            className="w-full p-3.5 flex items-center justify-between hover:bg-muted/30 cursor-pointer select-none text-left"
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className="size-8 rounded-lg border border-border bg-card text-foreground flex items-center justify-center shadow-2xs shrink-0">
+                                    <ClipboardCheck className="size-4 text-foreground" />
+                                </div>
+                                <div>
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                                        Detalhes da Transação
+                                    </h4>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        {title ? title : 'Valores, descrição e comprovantes'}
+                                    </p>
+                                </div>
+                            </div>
+                            <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-200", openSection !== 'details' && "-rotate-90")} />
+                        </button>
+
+                        {openSection === 'details' && (
+                            <div className="p-4 pt-0 border-t border-border/60 bg-muted/15 space-y-3.5">
+                                {/* Grid de Informações Básicas */}
+                                <div className="space-y-3 mt-3">
+                                    {/* Linha 1: Valor */}
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs text-foreground font-medium">Valor (R$)</Label>
+                                        <Input
+                                            value={amount}
+                                            onChange={(e) => setAmount(e.target.value)}
+                                            placeholder="0,00"
+                                            className="h-9 text-xs font-mono font-semibold"
+                                        />
+                                    </div>
+
+                                    {/* Linha 2: Descrição */}
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs text-foreground font-medium">Descrição / Título</Label>
+                                        <Input
+                                            value={title}
+                                            onChange={(e) => setTitle(e.target.value)}
+                                            placeholder="Ex: Conta de Energia CEMIG ou Pagamento Fornecedor"
+                                            className="h-9 text-xs"
+                                        />
+                                    </div>
+
+                                    {/* Linha 3: Favorecido */}
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs text-foreground font-medium">Favorecido / Fornecedor</Label>
+                                        <Input
+                                            value={beneficiary}
+                                            onChange={(e) => setBeneficiary(e.target.value)}
+                                            placeholder="Nome do credor ou cliente"
+                                            className="h-9 text-xs"
+                                        />
+                                    </div>
+
+                                    {/* Linha 4: Datas */}
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs text-foreground font-medium">Data de Vencimento</Label>
+                                            <Input
+                                                type="date"
+                                                value={dueDate}
+                                                onChange={(e) => setDueDate(e.target.value)}
+                                                className="h-9 text-xs font-mono"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs text-foreground font-medium">Mês de Competência</Label>
+                                            <Input
+                                                type="month"
+                                                value={competenceDate}
+                                                onChange={(e) => setCompetenceDate(e.target.value)}
+                                                className="h-9 text-xs font-mono"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Linha 5: Anexos e Comprovantes */}
+                                    <div className="space-y-1.5 pt-1">
+                                        <Label className="text-xs text-foreground font-medium">Anexos & Comprovantes</Label>
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            {attachments.map((att, idx) => (
+                                                <a 
+                                                    key={idx}
+                                                    href={att.url} 
+                                                    target="_blank" 
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground bg-card px-2.5 py-1.5 rounded-lg border border-border shadow-2xs hover:border-primary/40 transition-colors"
+                                                >
+                                                    <FileText className="size-3.5 text-primary" />
+                                                    <span className="truncate max-w-[150px]">{att.name || 'Boleto.pdf'}</span>
+                                                    <ExternalLink className="size-3 text-muted-foreground" />
+                                                </a>
+                                            ))}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => fileInputRef.current?.click()}
+                                                className="gap-1.5 text-xs font-semibold shadow-2xs border-border"
+                                            >
+                                                <UploadCloud className="size-3.5" />
+                                                <span>+ Anexar Boleto/PDF</span>
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                </div>
+
+                {/* ── 4. Approvals / Extração Inteligente (Pareto Standard) ── */}
+                <div className="space-y-2.5 pb-5">
+                    <div className="flex items-center justify-between">
+                        <div className="text-xs font-bold uppercase tracking-wider text-foreground">
+                            <span>Revisão do Extrator</span>
+                        </div>
+                        {approvals.length > 0 && (
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={allAccepted ? handleDeselectAll : handleAcceptAll}
+                                    className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                                >
+                                    {allAccepted ? "Desmarcar Todos" : "Aceitar Todos"}
+                                </button>
+                                <span className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground shadow-2xs">
+                                    {acceptedCount}/{approvals.length}
+                                </span>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="rounded-xl border border-border bg-card p-3.5 space-y-2 shadow-2xs">
+                        {approvals.length === 0 ? (
+                            <div className="text-center py-4 space-y-1 text-xs text-muted-foreground">
+                                <FileText className="size-5 mx-auto text-muted-foreground/50 mb-1" />
+                                <p className="font-medium text-foreground">Nenhum documento lido no momento</p>
+                                <p className="text-[11px] text-muted-foreground">
+                                    Clique em <span className="font-semibold text-foreground">Extrator de PDF</span> no topo ou anexe um boleto para preencher os dados automaticamente.
+                                </p>
+                            </div>
+                        ) : (
+                            approvals.map((item, idx) => {
+                                const isAccepted = item.status === 'accepted';
+                                return (
+                                    <div 
+                                        key={item.id}
+                                        onClick={() => handleToggle(item)}
+                                        className={cn(
+                                            "flex items-center justify-between text-xs gap-2.5 p-2 rounded-lg cursor-pointer transition-all select-none group",
+                                            isAccepted 
+                                                ? "hover:bg-muted/40" 
+                                                : "bg-muted/20 opacity-60 hover:opacity-100 hover:bg-muted/40",
+                                            idx > 0 && "border-t border-border/30 pt-2"
+                                        )}
+                                        title={isAccepted ? "Clique para desmarcar este campo" : "Clique para aplicar este campo"}
+                                    >
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className={cn(
+                                                "size-4 rounded flex items-center justify-center shrink-0 transition-colors shadow-2xs",
+                                                isAccepted 
+                                                    ? "bg-primary text-primary-foreground" 
+                                                    : "border border-border bg-card text-transparent"
+                                            )}>
+                                                <Check className="size-2.5 stroke-[3]" />
+                                            </div>
+                                            <span className={cn(
+                                                "truncate text-xs",
+                                                isAccepted ? "font-semibold text-foreground" : "font-normal text-muted-foreground line-through"
+                                            )}>
+                                                {item.label} &gt; {item.value}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            {isAccepted ? (
+                                                <>
+                                                    <span className="text-muted-foreground font-mono text-[10px] group-hover:hidden">
+                                                        {item.timestamp || "Aplicado"}
+                                                    </span>
+                                                    <span className="hidden group-hover:inline-flex text-destructive font-semibold text-[10px]">
+                                                        Desmarcar
+                                                    </span>
+                                                </>
+                                            ) : (
+                                                <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground group-hover:text-primary group-hover:border-primary/40">
+                                                    Desmarcado
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
+                </div>
+
+                {/* ── 5. Bottom Card with Tabs (Pareto Standard) ── */}
+                <div className="rounded-xl border border-border bg-card p-4 space-y-4 mb-6 shadow-2xs">
+                    {/* Tab Navigation */}
+                    <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+                        {[
+                            { key: 'timeline', label: 'Linha do Tempo', icon: Clock },
+                            { key: 'audit', label: 'Auditoria', icon: ShieldCheck },
+                            { key: 'comments', label: 'Comentários', icon: MessageSquare },
+                        ].map(t => {
+                            const IconComponent = t.icon;
+                            return (
+                                <button
+                                    key={t.key}
+                                    type="button"
+                                    onClick={() => setBottomTab(t.key as BottomTabType)}
+                                    className={cn(
+                                        "flex-1 py-1.5 rounded-md text-xs transition-all cursor-pointer font-medium flex items-center justify-center gap-1.5",
+                                        bottomTab === t.key 
+                                            ? "bg-card text-foreground shadow-2xs font-semibold" 
+                                            : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    <IconComponent className="size-3" />
+                                    <span className="truncate">{t.label}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* Tab Content */}
+                    <div className="space-y-3 text-xs">
+                        <div className="flex items-start gap-3">
+                            <div className="size-6 rounded-lg border border-border bg-card text-foreground flex items-center justify-center text-[10px] mt-0.5 shrink-0 shadow-2xs">
+                                <User className="size-3 text-primary" />
+                            </div>
+                            <div className="space-y-0.5 min-w-0">
+                                <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                    <span>Lançamento Criado no Sistema</span>
+                                    <span className="text-muted-foreground font-normal">· Clara Mendes</span>
+                                </div>
+                                <div className="text-[11px] text-muted-foreground font-mono">
+                                    {format(new Date(), "dd MMM, yyyy • HH:mm", { locale: ptBR })}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-start gap-3">
+                            <div className="size-6 rounded-lg border border-border bg-card text-foreground flex items-center justify-center text-[10px] mt-0.5 shrink-0 shadow-2xs">
+                                <TrendingUp className="size-3 text-emerald-500" />
+                            </div>
+                            <div className="space-y-0.5 min-w-0">
+                                <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                    <span>Impacto no Fluxo de Caixa</span>
+                                    <span className="text-muted-foreground font-normal">· Previsão Financeira</span>
+                                </div>
+                                <div className="text-[11px] text-muted-foreground font-mono">Mês de Competência: {competenceDate}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* ── 6. Bottom Submit Controls (Pareto Standard) ── */}
+                <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-border">
+                    <SheetClose asChild>
+                        <Button 
+                            variant="outline" 
+                            type="button"
+                            className="h-9 px-4 text-xs font-semibold rounded-lg bg-card border-border hover:bg-muted text-foreground shadow-2xs cursor-pointer"
+                        >
+                            Cancelar
+                        </Button>
+                    </SheetClose>
+
+                    <Button
+                        type="button"
+                        onClick={handleSubmit}
+                        disabled={isCreating || isUpdating}
+                        className="h-9 px-6 text-xs font-semibold rounded-lg cursor-pointer shadow-2xs"
+                    >
+                        {isCreating || isUpdating ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                            <span>{isEditMode ? 'Atualizar Lançamento' : 'Criar Lançamento'}</span>
+                        )}
+                    </Button>
+                </div>
+
+            </SheetContent>
+        </Sheet>
     );
 }
-
-function ReviewRow({ label, value, isHighlight, last }: { label: string; value: React.ReactNode; isHighlight?: boolean; last?: boolean }) {
-    return (
-        <div className={cn(
-            "grid grid-cols-1 md:grid-cols-3 py-3 px-5 md:gap-x-12 items-center transition-all hover:bg-gray-50 dark:hover:bg-gray-800/40 group/row",
-            !last && "border-b border-gray-100 dark:border-gray-900"
-        )}>
-            <span className="text-xs font-medium text-gray-400 dark:text-gray-500 dark:text-gray-400 dark:text-gray-500 dark:text-gray-400 mb-0.5 md:mb-0 transition-colors uppercase tracking-wider">{label}</span>
-            <div className={cn(
-                "md:col-span-2 text-sm font-semibold text-gray-900 dark:text-black dark:text-white",
-                isHighlight && "text-sm font-bold text-[#1e2952] dark:text-blue-400"
-            )}>
-                {value}
-            </div>
-        </div>
-    );
-}
-

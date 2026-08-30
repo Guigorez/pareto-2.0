@@ -188,6 +188,8 @@ def register_sqlmodel_metadata() -> None:
     import app.modules.sales.models  # noqa: F401
     import app.modules.tasks.focus_models  # noqa: F401
     import app.modules.tasks.models  # noqa: F401
+    import app.modules.organization.models  # noqa: F401
+    import app.modules.audit.models  # noqa: F401
 
     import app.core.company  # noqa: F401
 
@@ -386,11 +388,16 @@ async def init_db():
     async with async_session_factory() as session:
         from sqlmodel import select
         from app.core.company import Company
+        from app.modules.organization.capabilities import ensure_default_capabilities
         
         # Get all companies
         companies_stmt = select(Company).where(Company.is_active == True)
         companies_res = await session.execute(companies_stmt)
         active_companies = companies_res.scalars().all()
+
+        # Keep the capability catalog available for the organization admin
+        # UI. Definitions are additive and never overwrite custom metadata.
+        await ensure_default_capabilities(session)
         
         # 1. Ensure all company schemas have the latest tables and columns
         schemas_to_sync = ["public"] + [c.schema_name for c in active_companies if c.schema_name and c.schema_name != "public"]

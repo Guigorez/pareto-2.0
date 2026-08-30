@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFil
 from sqlmodel import Session
 
 from app.core.dependencies import get_tenant_db_sync
+from app.modules.audit.service import audit_request_context, record_audit_event_sync
 from app.modules.sales.schemas import (
     AdSpendBatchCreate,
     AdSpendWeeklyCreate,
@@ -26,7 +27,54 @@ from app.modules.sales.ads_group_service import AdsGroupService
 from app.modules.sales.ads_snapshot_service import AdsSnapshotService
 from app.modules.sales.ads_safety_service import AdsSafetyService
 from app.modules.sales.ads_upload_service import AdsUploadService
+from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem, AdSpend
+
 router = APIRouter(tags=["ADS / Marketing"])
+
+
+def _audit_sync_context(request: Request) -> dict:
+    return audit_request_context(request)
+
+
+def _group_audit_snapshot(group) -> Optional[dict]:
+    if not group:
+        return None
+    return {
+        "code": group.code,
+        "name": group.name,
+        "channel": group.channel,
+        "marketplace": group.marketplace,
+        "allocation_rule": group.allocation_rule,
+        "status": group.status,
+        "shopee_product_id": group.shopee_product_id,
+    }
+
+
+def _group_item_audit_snapshot(item) -> Optional[dict]:
+    if not item:
+        return None
+    return {
+        "group_id": item.group_id,
+        "product_sku": item.product_sku,
+        "allocation_weight": item.allocation_weight,
+        "is_primary": item.is_primary,
+    }
+
+
+def _spend_entry_summary(entries) -> dict:
+    dates = [str(entry.spend_date)[:10] for entry in entries]
+    skus = list(dict.fromkeys(entry.product_sku.strip() for entry in entries))
+    return {
+        "entry_count": len(entries),
+        "sku_count": len(skus),
+        "sku_sample": skus[:25],
+        "date_range": {
+            "from": min(dates) if dates else None,
+            "to": max(dates) if dates else None,
+        },
+        "spent_total": sum(entry.spent or 0 for entry in entries),
+        "budget_total": sum(entry.budget or 0 for entry in entries),
+    }
 
 
 @router.post("/upload/shopee", summary="Upload Shopee Ads CSV")
@@ -38,7 +86,22 @@ async def upload_shopee_csv(
     company_id = request.state.company["id"]
     if not file.filename.endswith(".csv"):
         raise HTTPException(400, "Arquivo deve ser um CSV.")
-    return await AdsUploadService.process_shopee_csv(session, company_id, file)
+    result = await AdsUploadService.process_shopee_csv(session, company_id, file)
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.ads_csv_uploaded",
+        entity_type="ad_spend",
+        entity_label_snapshot=file.filename,
+        changes={
+            "period": result.get("period"),
+            "inserted_count": result.get("inserted_count", 0),
+            "unmapped_count": len(result.get("unmapped_products", [])),
+        },
+        metadata={"filename": file.filename, "format": "csv", "provider": "shopee"},
+        **_audit_sync_context(request),
+    )
+    return result
 
 
 def get_default_date_range(start: Optional[date] = None, end: Optional[date] = None):
@@ -65,7 +128,18 @@ def create_ads_group(
 ):
     company_id = request.state.company["id"]
     try:
-        return AdsGroupService.create_group(session, company_id, payload)
+        group = AdsGroupService.create_group(session, company_id, payload, commit=False)
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="sales.ads_group_created",
+            entity_type="ads_product_group",
+            entity_id=group.id,
+            entity_label_snapshot=group.code,
+            changes={"after": _group_audit_snapshot(group)},
+            **_audit_sync_context(request),
+        )
+        return group
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -78,8 +152,26 @@ def update_ads_group(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
+    before = _group_audit_snapshot(session.get(AdsProductGroup, group_id))
     try:
-        return AdsGroupService.update_group(session, company_id, group_id, payload)
+        group = AdsGroupService.update_group(
+            session, company_id, group_id, payload, commit=False
+        )
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="sales.ads_group_updated",
+            entity_type="ads_product_group",
+            entity_id=group.id,
+            entity_label_snapshot=group.code,
+            changes={
+                "fields": sorted(payload.model_fields_set),
+                "before": before,
+                "after": _group_audit_snapshot(group),
+            },
+            **_audit_sync_context(request),
+        )
+        return group
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
@@ -92,9 +184,21 @@ def delete_ads_group(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
-    deleted = AdsGroupService.delete_group(session, company_id, group_id)
+    before_obj = session.get(AdsProductGroup, group_id)
+    before = _group_audit_snapshot(before_obj)
+    deleted = AdsGroupService.delete_group(session, company_id, group_id, commit=False)
     if not deleted:
         raise HTTPException(status_code=404, detail="Grupo ADS não encontrado")
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.ads_group_deleted",
+        entity_type="ads_product_group",
+        entity_id=group_id,
+        entity_label_snapshot=before_obj.code if before_obj else None,
+        changes={"before": before},
+        **_audit_sync_context(request),
+    )
     return {"ok": True}
 
 @router.get("/groups/{group_id}/items", response_model=List[AdsProductGroupItemResponse])
@@ -116,7 +220,20 @@ def add_ads_group_item(
 ):
     company_id = request.state.company["id"]
     try:
-        return AdsGroupService.add_group_item(session, company_id, group_id, payload)
+        item = AdsGroupService.add_group_item(
+            session, company_id, group_id, payload, commit=False
+        )
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="sales.ads_group_item_created",
+            entity_type="ads_product_group_item",
+            entity_id=item.id,
+            entity_label_snapshot=item.product_sku,
+            changes={"after": _group_item_audit_snapshot(item)},
+            **_audit_sync_context(request),
+        )
+        return item
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -129,8 +246,26 @@ def update_ads_group_item(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
+    before = _group_item_audit_snapshot(session.get(AdsProductGroupItem, item_id))
     try:
-        return AdsGroupService.update_group_item(session, company_id, item_id, payload)
+        item = AdsGroupService.update_group_item(
+            session, company_id, item_id, payload, commit=False
+        )
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="sales.ads_group_item_updated",
+            entity_type="ads_product_group_item",
+            entity_id=item.id,
+            entity_label_snapshot=item.product_sku,
+            changes={
+                "fields": sorted(payload.model_fields_set),
+                "before": before,
+                "after": _group_item_audit_snapshot(item),
+            },
+            **_audit_sync_context(request),
+        )
+        return item
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
@@ -142,9 +277,22 @@ def delete_ads_group_item(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
-    deleted = AdsGroupService.delete_group_item(session, company_id, item_id)
+    before = session.get(AdsProductGroupItem, item_id)
+    deleted = AdsGroupService.delete_group_item(
+        session, company_id, item_id, commit=False
+    )
     if not deleted:
         raise HTTPException(status_code=404, detail="Item do grupo ADS nao encontrado")
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.ads_group_item_deleted",
+        entity_type="ads_product_group_item",
+        entity_id=item_id,
+        entity_label_snapshot=before.product_sku if before else None,
+        changes={"before": _group_item_audit_snapshot(before)},
+        **_audit_sync_context(request),
+    )
     return {"ok": True}
 
 
@@ -168,7 +316,18 @@ def batch_upsert_ad_spend(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
-    return AdsService.upsert_batch(session, company_id, payload.entries)
+    results = AdsService.upsert_batch(
+        session, company_id, payload.entries, commit=False
+    )
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.ad_spend_batch_upserted",
+        entity_type="ad_spend",
+        changes=_spend_entry_summary(payload.entries),
+        **_audit_sync_context(request),
+    )
+    return results
 
 
 @router.post("/spend/weekly", response_model=List[AdSpendResponse])
@@ -181,7 +340,26 @@ def batch_upsert_weekly(
     Creates/Updates 7 daily records from a single weekly budget.
     """
     company_id = request.state.company["id"]
-    return AdsService.upsert_weekly(session, company_id, entry)
+    results = AdsService.upsert_weekly(session, company_id, entry, commit=False)
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.ad_spend_week_updated",
+        entity_type="ad_spend",
+        entity_label_snapshot=entry.product_sku.strip(),
+        changes={
+            "product_sku": entry.product_sku.strip(),
+            "channel": entry.channel,
+            "marketplace": entry.marketplace,
+            "week_start_date": str(entry.week_start_date)[:10],
+            "ads_group_id": entry.ads_group_id,
+            "orders_with_ads": entry.orders_with_ads,
+            "total_orders": entry.total_orders,
+            "generated_rows": len(results),
+        },
+        **_audit_sync_context(request),
+    )
+    return results
 
 
 @router.delete("/spend/weekly")
@@ -209,6 +387,22 @@ def delete_weekly_spend(
         channel,
         ws_date,
         ads_group_id=ads_group_id,
+        commit=False,
+    )
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.ad_spend_week_deleted",
+        entity_type="ad_spend",
+        entity_label_snapshot=product_sku.strip(),
+        changes={
+            "product_sku": product_sku.strip(),
+            "channel": channel,
+            "week_start_date": str(ws_date),
+            "ads_group_id": ads_group_id,
+            "deleted_count": count,
+        },
+        **_audit_sync_context(request),
     )
     return {"ok": True, "deleted_count": count}
 
@@ -264,9 +458,28 @@ def delete_ad_spend(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
-    success = AdsService.delete_spend(session, company_id, spend_id)
+    before = session.get(AdSpend, spend_id)
+    success = AdsService.delete_spend(session, company_id, spend_id, commit=False)
     if not success:
         raise HTTPException(status_code=404, detail="Registro não encontrado")
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.ad_spend_deleted",
+        entity_type="ad_spend",
+        entity_id=spend_id,
+        entity_label_snapshot=before.product_sku if before else None,
+        changes={
+            "before": {
+                "product_sku": before.product_sku if before else None,
+                "channel": before.channel if before else None,
+                "spend_date": str(before.spend_date) if before else None,
+                "budget": before.budget if before else None,
+                "spent": before.spent if before else None,
+            }
+        },
+        **_audit_sync_context(request),
+    )
     return {"ok": True}
 
 

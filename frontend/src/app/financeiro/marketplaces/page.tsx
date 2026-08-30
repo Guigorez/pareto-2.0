@@ -123,7 +123,7 @@ export default function MarketplacePage() {
     upload({ marketplace: "auto" as MarketplaceKey, file }, {
       onSuccess: (result) => setLastResult(result)
     });
-  }, [upload]);
+  }, [upload, setLastResult]);
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -160,13 +160,13 @@ export default function MarketplacePage() {
   return (
     <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
       
-      {/* ── 1. Top Header Executivo & Submodule Navigation ── */}
-      <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
+      {/* ── 1. Top Header Executivo ── */}
+      <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-                Marketplaces & Repasses
+                Conciliação & Repasses de Marketplaces
               </h1>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 flex items-center gap-1.5 shadow-2xs">
                 <Store className="w-3 h-3 text-amber-600" />
@@ -187,49 +187,6 @@ export default function MarketplacePage() {
               />
             </div>
           </div>
-        </div>
-
-        {/* Submodule Navigation Links (ERP Bar) */}
-        <div className="flex items-center gap-1.5 mt-5 pt-4 border-t border-border overflow-x-auto pb-1 text-xs">
-          <Link 
-            href="/financeiro" 
-            className="px-3 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center gap-1.5 shrink-0 transition-colors"
-          >
-            <Landmark className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>Visão Geral & Bancos</span>
-          </Link>
-
-          <Link 
-            href="/financeiro/lancamentos" 
-            className="px-3 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center gap-1.5 shrink-0 transition-colors"
-          >
-            <ReceiptText className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>Lançamentos & Contas</span>
-          </Link>
-
-          <Link 
-            href="/financeiro/dre" 
-            className="px-3 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center gap-1.5 shrink-0 transition-colors"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>DRE Gerencial</span>
-          </Link>
-
-          <Link 
-            href="/financeiro/marketplaces" 
-            className="px-3 py-1.5 font-semibold rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 flex items-center gap-1.5 shrink-0 shadow-2xs"
-          >
-            <Store className="w-3.5 h-3.5" />
-            <span>Marketplaces & Repasses</span>
-          </Link>
-
-          <Link 
-            href="/financeiro/categories" 
-            className="px-3 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center gap-1.5 shrink-0 transition-colors"
-          >
-            <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>Plano de Contas</span>
-          </Link>
         </div>
       </div>
 
@@ -268,78 +225,73 @@ export default function MarketplacePage() {
       {innerTab === "summary" && (
         <div className="space-y-6 animate-in fade-in duration-300">
           
-          {/* 4 KPI Global Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* 4 KPI Global Summary Cards (Pareto Standard) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-stretch">
             {/* Faturamento Consolidado */}
-            <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Faturamento Consolidado
-                </span>
-                <div className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-border flex items-center justify-center">
-                  <DollarSign className="w-3.5 h-3.5" />
+            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+              <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                <span className="text-xs font-medium text-muted-foreground">Faturamento Consolidado</span>
+                <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
+              </div>
+              <div className="p-4 flex-1 flex flex-col justify-between">
+                <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
+                  {fmt(globalSummaryStats.totalFaturamento)}
                 </div>
+                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                  Soma bruta de vendas multicanal
+                </p>
               </div>
-              <div className="text-xl font-bold font-display text-foreground tabular-nums">
-                {fmt(globalSummaryStats.totalFaturamento)}
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Soma bruta de vendas multicanal
-              </p>
             </div>
 
             {/* Total Fretes */}
-            <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Frete Retido
-                </span>
-                <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
-                  <Truck className="w-3.5 h-3.5" />
+            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+              <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                <span className="text-xs font-medium text-muted-foreground">Frete Retido</span>
+                <Truck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div className="p-4 flex-1 flex flex-col justify-between">
+                <div className="text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400 font-display tabular-nums">
+                  {fmt(globalSummaryStats.totalFrete)}
                 </div>
+                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                  {globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalFrete / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% do faturamento bruto
+                </p>
               </div>
-              <div className="text-xl font-bold font-display text-amber-600 dark:text-amber-400 tabular-nums">
-                {fmt(globalSummaryStats.totalFrete)}
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                {globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalFrete / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% do faturamento bruto
-              </p>
             </div>
 
             {/* Total Comissões */}
-            <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Comissões & Taxas
-                </span>
-                <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center">
-                  <Percent className="w-3.5 h-3.5" />
+            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+              <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                <span className="text-xs font-medium text-muted-foreground">Comissões & Taxas</span>
+                <Percent className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+              </div>
+              <div className="p-4 flex-1 flex flex-col justify-between">
+                <div className="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 font-display tabular-nums">
+                  -{fmt(globalSummaryStats.totalComissoes)}
                 </div>
+                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                  {globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalComissoes / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% de taxa média
+                </p>
               </div>
-              <div className="text-xl font-bold font-display text-rose-600 dark:text-rose-400 tabular-nums">
-                -{fmt(globalSummaryStats.totalComissoes)}
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                {globalSummaryStats.totalFaturamento > 0 ? ((globalSummaryStats.totalComissoes / globalSummaryStats.totalFaturamento) * 100).toFixed(1) : 0}% de taxa média
-              </p>
             </div>
 
             {/* Lucro Líquido Repassado */}
-            <div className="bg-card border border-border rounded-xl p-4 shadow-2xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Lucro Líquido Repassado
+            <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+              <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                <span className="text-xs font-medium text-muted-foreground">Lucro Líquido Repassado</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40">
+                  <TrendingUp className="w-3 h-3" />
+                  {globalSummaryStats.margemMedia.toFixed(1)}% margem
                 </span>
-                <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
-                  <TrendingUp className="w-3.5 h-3.5" />
+              </div>
+              <div className="p-4 flex-1 flex flex-col justify-between">
+                <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-display tabular-nums">
+                  {fmt(globalSummaryStats.totalLucro)}
                 </div>
+                <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                  Margem média consolidada
+                </p>
               </div>
-              <div className="text-xl font-bold font-display text-emerald-600 dark:text-emerald-400 tabular-nums">
-                {fmt(globalSummaryStats.totalLucro)}
-              </div>
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
-                Margem média: {globalSummaryStats.margemMedia.toFixed(1)}%
-              </p>
             </div>
           </div>
 
@@ -414,7 +366,7 @@ export default function MarketplacePage() {
                 <div className="col-span-full border border-border bg-card rounded-xl p-12 text-center text-muted-foreground shadow-2xs">
                   <Store className="w-8 h-8 mx-auto text-muted-foreground/50 mb-2" />
                   <p className="text-xs font-semibold">Nenhum dado consolidado encontrado para o período de {format(selectedDate, "MMMM 'de' yyyy", { locale: ptBR })}.</p>
-                  <p className="text-[11px] text-muted-foreground mt-1">Faça o upload do extrato na aba "Auditoria & Consolidação".</p>
+                  <p className="text-[11px] text-muted-foreground mt-1">Faça o upload do extrato na aba &quot;Auditoria &amp; Consolidação&quot;.</p>
                 </div>
               )}
             </div>

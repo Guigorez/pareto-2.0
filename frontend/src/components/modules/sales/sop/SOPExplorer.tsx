@@ -12,6 +12,7 @@ import {
 import { SOPTabBar } from "./SOPTabBar";
 import { SOPKPIStrip } from "./SOPKPIStrip";
 import { SOPTable } from "./SOPTable";
+import { SOPFinancialOverview } from "./SOPFinancialOverview";
 import { AddProductDialog } from "./AddProductDialog";
 import { 
   NalaPlanningDrawer, 
@@ -41,6 +42,7 @@ export default function SOPExplorer() {
     year: number;
     month: number;
     target_qty?: number;
+    target_price?: number;
     planned_purchase_qty?: number;
   }>>(new Map());
   
@@ -191,7 +193,7 @@ export default function SOPExplorer() {
       };
     });
 
-    setMatrixData({ rows: updatedRows });
+    setMatrixData({ ...matrixData, rows: updatedRows });
     setIsNalaPreviewActive(false);
     toast.success("Sugestões da Nala aceitas com sucesso! Clique em Salvar para gravar no banco.");
   };
@@ -384,11 +386,17 @@ export default function SOPExplorer() {
     
     // Add to pending updates
     const key = `${materialId}-${year}-${month}`;
-    const existing = pendingUpdates.get(key) || { material_id: materialId, year, month };
-    if (updates.target_qty !== undefined) existing.target_qty = updates.target_qty;
-    if (updates.planned_purchase_qty !== undefined) existing.planned_purchase_qty = updates.planned_purchase_qty;
-    
-    setPendingUpdates(new Map(pendingUpdates).set(key, existing));
+    setPendingUpdates((prev) => {
+      const next = new Map(prev);
+      const existing = {
+        ...(next.get(key) || { material_id: materialId, year, month }),
+      };
+      if (updates.target_qty !== undefined) existing.target_qty = updates.target_qty;
+      if (updates.target_price !== undefined) existing.target_price = updates.target_price;
+      if (updates.planned_purchase_qty !== undefined) existing.planned_purchase_qty = updates.planned_purchase_qty;
+      next.set(key, existing);
+      return next;
+    });
   };
 
   const handleSave = async () => {
@@ -517,6 +525,13 @@ export default function SOPExplorer() {
               monthsCount={activeSheet.end_month - activeSheet.start_month + 1 + (activeSheet.end_year - activeSheet.start_year) * 12}
               rows={matrixData.rows}
             />
+
+            {matrixData.financials && (
+              <SOPFinancialOverview
+                financials={matrixData.financials}
+                isStale={pendingUpdates.size > 0 || isNalaPreviewActive}
+              />
+            )}
             
             <div className="border border-border rounded-lg bg-card shadow-2xs overflow-hidden flex flex-col">
               <SOPTabBar 

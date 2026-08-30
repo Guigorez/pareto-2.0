@@ -19,7 +19,8 @@ ALL_PERMISSIONS = [
     "Compras / Pedidos",
     "Financeiro / Lançamentos",
     "Tarefas / Board",
-    "Configurações / Usuários"
+    "Configurações / Usuários",
+    "Sistema / Auditoria",
 ]
 
 # Define Default Roles and their Access
@@ -66,48 +67,58 @@ DEFAULT_ROLES = [
 
 async def seed_roles():
     async with async_session_factory() as session:
-        print("🌱 Seeding Roles and Micro-Permissions...")
-        
-        # 1. Wipe existing roles (Cascade deletes permissions)
-        # Note: Users with these roles will have role_id set to NULL if configured, 
-        # or we might need to handle them. For now, we assume dev env reset.
-        print("   - Cleaning up old roles...")
-        existing_roles = await session.execute(select(Role))
-        for role in existing_roles.scalars().all():
-            await session.delete(role)
-        
-        await session.commit()
+        print("Seeding roles and micro-permissions safely...")
 
-        # 2. Create new Roles
+        # Upsert only the roles and permissions owned by this seed. Existing
+        # custom roles, assignments, and permissions are intentionally kept.
         for role_data in DEFAULT_ROLES:
-            print(f"   - Creating Role: {role_data['name']}")
-            role = Role(
-                name=role_data['name'],
-                description=role_data['description']
+            result = await session.execute(
+                select(Role).where(Role.name == role_data["name"])
             )
-            session.add(role)
-            await session.flush() # Flush to get ID
-            
-            # 3. Add Permissions
-            perms_to_add = []
+            role = result.scalar_one_or_none()
+            if role is None:
+                role = Role(
+                    name=role_data["name"],
+                    description=role_data["description"],
+                )
+                session.add(role)
+                await session.flush()
+                print(f"   - Created role: {role.name}")
+            else:
+                role.description = role_data["description"]
+                print(f"   - Updated role: {role.name}")
+
             if role_data["permissions"] == ["*"]:
-                # Admin gets everything
                 perms_to_add = ALL_PERMISSIONS
             else:
                 perms_to_add = role_data["permissions"]
-            
+
             for resource_name in perms_to_add:
-                perm = RolePermission(
-                    role_id=role.id,
-                    resource=resource_name,
-                    can_view=True,
-                    can_edit=True, # Default to full access for now
-                    can_delete=True
+                result = await session.execute(
+                    select(RolePermission).where(
+                        RolePermission.role_id == role.id,
+                        RolePermission.resource == resource_name,
+                    )
                 )
-                session.add(perm)
-        
+                permissions = result.scalars().all()
+                if not permissions:
+                    session.add(
+                        RolePermission(
+                            role_id=role.id,
+                            resource=resource_name,
+                            can_view=True,
+                            can_edit=True,
+                            can_delete=True,
+                        )
+                    )
+                else:
+                    for permission in permissions:
+                        permission.can_view = True
+                        permission.can_edit = True
+                        permission.can_delete = True
+
         await session.commit()
-        print("✅ Seeding Complete! Roles updated.")
+        print("Seeding complete. Default roles and permissions are up to date.")
 
 if __name__ == "__main__":
     asyncio.run(seed_roles())

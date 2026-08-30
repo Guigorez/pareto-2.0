@@ -33,6 +33,7 @@ export interface SOPMonthData {
     planned_purchase_qty: number;
     projected_stock: number;
     revenue: number;
+    price_source?: "manual" | "purchase_catalog" | "missing";
 }
 
 export interface SOPMatrixRow {
@@ -46,6 +47,88 @@ export interface SOPMatrixRow {
 
 export interface SOPMatrixResponse {
     rows: SOPMatrixRow[];
+    financials?: SOPFinancialsResponse;
+}
+
+export interface SOPPurchasePremises {
+    exchange_rate: number;
+    freight_value: number;
+    insurance_value: number;
+    thc_value: number;
+    siscomex_value: number;
+    extra_cost: number;
+    freight_agent_fee: number;
+    merchant_marine_tax: number;
+    storage_fee: number;
+    li_licensing_fee: number;
+    li_emission_fee: number;
+    pro_employment_fund: number;
+    customs_broker_fee: number;
+    national_transport_cost: number;
+    lisa_reception_fee: number;
+    icms_fixed_cost: number;
+    inspection_fee: number;
+    advisory_fee: number;
+    container_capacity_cbm: number;
+    source: string;
+    payment_split: {
+        first_payment_pct: number;
+        mold_pct: number;
+    };
+}
+
+export interface SOPMonthlyFinance {
+    year: number;
+    month: number;
+    sales_qty: number;
+    planned_purchase_qty: number;
+    gross_revenue: number;
+    net_revenue: number;
+    cmv: number;
+    commission_cost: number;
+    freight_cost: number;
+    tax_cost: number;
+    ads_cost: number;
+    logistics_cost: number;
+    fixed_cost: number;
+    tax_credit: number;
+    operating_profit: number;
+    operating_margin_pct: number;
+    first_payment: number;
+    mold: number;
+    nationalization: number;
+    total_import_cash: number;
+    cash_after_purchases: number;
+    cumulative_cash_flow: number;
+    stock_units: number;
+    rupture_count: number;
+    unmatched_products: number;
+}
+
+export interface SOPFinancialSummary {
+    sales_qty: number;
+    planned_purchase_qty: number;
+    gross_revenue: number;
+    net_revenue: number;
+    cmv: number;
+    sales_costs: number;
+    tax_credit: number;
+    operating_profit: number;
+    operating_margin_pct: number;
+    first_payment: number;
+    mold: number;
+    nationalization: number;
+    total_import_cash: number;
+    cash_after_purchases: number;
+    ending_stock_units: number;
+    total_ruptures: number;
+    unmatched_products: number;
+}
+
+export interface SOPFinancialsResponse {
+    summary: SOPFinancialSummary;
+    monthly: SOPMonthlyFinance[];
+    premises: SOPPurchasePremises;
 }
 
 export interface NalaMonthlyAdjustment {

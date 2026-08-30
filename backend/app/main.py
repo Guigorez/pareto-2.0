@@ -4,18 +4,24 @@ try:
 except ImportError:
     sentry_sdk = None
 
+import time
 import structlog
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.core.database import init_db
 from app.core.logging import setup_logging
 from app.core.time import utcnow
+from app.core.auth_middleware import CompanyMiddleware
+from app.core.request_context import RequestContextMiddleware
 
 if sentry_sdk and settings.SENTRY_DSN:
     sentry_sdk.init(
@@ -59,30 +65,27 @@ app.add_middleware(SlowAPIMiddleware)
 @app.get("/health")
 async def health_check():
     return {"status": "ok", "timestamp": utcnow().isoformat()}
+
 # --- MIDDLEWARES ---
 
 # 1. Company Middleware (Inner - Contexto)
-from app.core.auth_middleware import CompanyMiddleware
-
 app.add_middleware(CompanyMiddleware)
 
 # 2. CORS (Outer - Security Headers)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[str(origin) for origin in settings.BACKEND_CORS_ORIGINS],
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Total-Records", "X-Process-Time"],
+    expose_headers=["X-Total-Records", "X-Process-Time", "X-Request-ID"],
 )
 
-# 3. Exception Handling (Global)
-from fastapi import Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
+# 3. Request correlation for logs, Sentry and audit events
+app.add_middleware(RequestContextMiddleware)
 
-
+# 4. Exception Handling (Global)
 @app.exception_handler(SQLAlchemyError)
 async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
     logger.exception("api.database_error", path=request.url.path)
@@ -110,10 +113,7 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"message": "Erro interno do servidor", "path": request.url.path},
     )
 
-# 4. Custom timing header (Outermost - for observability)
-import time
-
-
+# 5. Custom timing header (Outermost - for observability)
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.time()
@@ -147,8 +147,7 @@ from app.modules.sales.sync_router import router as sales_sync_router
 from app.modules.search.router import router as search_router
 from app.modules.tasks.router import router as tasks_router
 from app.modules.tasks.focus_router import router as tasks_focus_router
-
-from app.modules.cron.router import router as cron_router
+from app.modules.audit.router import router as audit_router
 
 from app.modules.cron.router import router as cron_router
 from app.modules.mercado_livre.router import router as mercado_livre_router
@@ -171,16 +170,19 @@ app.include_router(factory_router, prefix=f"{settings.API_V1_STR}/purchase", tag
 app.include_router(etiquetas_router, prefix=f"{settings.API_V1_STR}/purchase", tags=["Purchase Etiquetas"])
 app.include_router(tasks_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks"])
 app.include_router(tasks_focus_router, prefix=f"{settings.API_V1_STR}/tasks", tags=["Tasks Focus"])
+app.include_router(audit_router, prefix=f"{settings.API_V1_STR}/audit", tags=["Audit"])
 app.include_router(rma_router, prefix=f"{settings.API_V1_STR}/rma", tags=["RMA / Assistência Técnica"])
 from app.modules.auth.router_companies import router as auth_companies_router
 from app.modules.auth.router_members import router as members_router
 from app.modules.auth.router_teams import router as teams_router
+from app.modules.organization.router import router as organization_router
 from app.modules.admin.router_companies import router as admin_companies_router
 
 app.include_router(auth_companies_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Auth Companies"])
 app.include_router(members_router, prefix=f"{settings.API_V1_STR}/members", tags=["Members"])
 app.include_router(roles_router, prefix=f"{settings.API_V1_STR}/roles", tags=["Roles"])
 app.include_router(teams_router, prefix=f"{settings.API_V1_STR}/teams", tags=["Teams"])
+app.include_router(organization_router, prefix=f"{settings.API_V1_STR}/organization", tags=["Organization & Access"])
 app.include_router(admin_companies_router, prefix=f"{settings.API_V1_STR}/admin/companies", tags=["Admin Companies"])
 app.include_router(config_router, prefix=f"{settings.API_V1_STR}/config", tags=["Configuration"])
 app.include_router(search_router, prefix=f"{settings.API_V1_STR}/search", tags=["Search"])
@@ -195,7 +197,6 @@ app.include_router(guilhermina_router, prefix=f"{settings.API_V1_STR}", tags=["G
 app.include_router(nala_router, prefix=f"{settings.API_V1_STR}", tags=["Nala AI - Compras & COMEX"])
 app.include_router(microsoft_router, prefix=f"{settings.API_V1_STR}", tags=["Integrations - Microsoft"])
 
-# Force reload to apply router changes
 @app.get("/")
 async def root():
     return {

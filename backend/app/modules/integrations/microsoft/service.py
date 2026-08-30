@@ -177,7 +177,12 @@ class MicrosoftGraphService:
         return integration.access_token
 
     async def sync_calendar_events(
-        self, db: AsyncSession, company_id: int, start_date: datetime, end_date: datetime
+        self,
+        db: AsyncSession,
+        company_id: int,
+        start_date: datetime,
+        end_date: datetime,
+        commit: bool = True,
     ) -> int:
         """Fetch all Outlook / Teams meetings from Microsoft Graph and persist in calendar_events."""
         token = await self.get_valid_access_token(db, company_id)
@@ -277,7 +282,8 @@ class MicrosoftGraphService:
         if integ:
             integ.last_synced_at = now
 
-        await db.commit()
+        if commit:
+            await db.commit()
         return synced_count
 
     async def create_teams_meeting(
@@ -288,6 +294,7 @@ class MicrosoftGraphService:
         start_time: datetime,
         end_time: datetime,
         description: Optional[str] = None,
+        commit: bool = True,
     ) -> Dict[str, Any]:
         """Create an online Microsoft Teams meeting via Graph API and persist in calendar."""
         token = await self.get_valid_access_token(db, company_id)
@@ -330,8 +337,10 @@ class MicrosoftGraphService:
             updated_at=now,
         )
         db.add(event)
-        await db.commit()
-        await db.refresh(event)
+        await db.flush()
+        if commit:
+            await db.commit()
+            await db.refresh(event)
 
         return {
             "id": str(event.id),

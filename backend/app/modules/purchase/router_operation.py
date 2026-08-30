@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_tenant_db as get_async_session
 from app.core.time import utcnow
+from app.modules.audit.service import audit_request_context, record_audit_event
 from app.modules.notifications.models import Notification
 from app.modules.purchase.models import (
     ImportOperation,
@@ -34,6 +35,30 @@ from app.modules.purchase import service
 # Prefix handled in main.py
 router = APIRouter(tags=["Purchase Operations"])
 logger = logging.getLogger(__name__)
+
+
+def _operation_audit_snapshot(operation) -> dict:
+    return {
+        "name": operation.name,
+        "status": operation.status,
+        "container_type": operation.container_type,
+        "calculation_mode": operation.calculation_mode,
+        "invoice_number": operation.invoice_number,
+        "exchange_rate": operation.exchange_rate,
+    }
+
+
+def _operation_item_audit_snapshot(item) -> dict:
+    return {
+        "product_name": item.product_name,
+        "product_code": item.product_code,
+        "product_sku": item.product_sku,
+        "ncm_code": item.ncm_code,
+        "quantity": item.quantity,
+        "unit_fob": item.unit_fob,
+        "operation_id": item.operation_id,
+        "order_id": item.order_id,
+    }
 
 
 async def _require_company_operation(
@@ -99,7 +124,18 @@ async def add_operation_item(request: Request, operation_id: int, item: Purchase
         PurchaseItem.company_id == company["id"],
     ).options(selectinload(PurchaseItem.variants))
     res = await db.execute(stmt)
-    return res.scalars().first()
+    created = res.scalars().first()
+    record_audit_event(
+        db,
+        company_id=company["id"],
+        action="purchase.item_created",
+        entity_type="purchase_item",
+        entity_id=created.id,
+        entity_label_snapshot=created.product_name,
+        changes=_operation_item_audit_snapshot(created),
+        **audit_request_context(request),
+    )
+    return created
 
 @router.patch("/{operation_id}/items/{item_id}", response_model=PurchaseItemResponse)
 async def update_operation_item(request: Request, operation_id: int, item_id: int, item_update: PurchaseItemUpdate, db: AsyncSession = Depends(get_async_session)):
@@ -108,7 +144,16 @@ async def update_operation_item(request: Request, operation_id: int, item_id: in
     
     op_res = await db.execute(select(ImportOperation).where(ImportOperation.id == operation_id, ImportOperation.company_id == company["id"]))
     if not op_res.scalars().first(): raise HTTPException(status_code=404, detail="Operation not found")
-    
+    item_res = await db.execute(
+        select(PurchaseItem).where(
+            PurchaseItem.id == item_id,
+            PurchaseItem.operation_id == operation_id,
+            PurchaseItem.company_id == company["id"],
+        )
+    )
+    existing = item_res.scalars().first()
+    if not existing: raise HTTPException(status_code=404, detail="Item not found")
+    before = _operation_item_audit_snapshot(existing)
     updated = await service.update_purchase_item(db, item_id, item_update, operation_id=operation_id)
     if not updated: raise HTTPException(status_code=404, detail="Item not found")
     
@@ -117,7 +162,22 @@ async def update_operation_item(request: Request, operation_id: int, item_id: in
         PurchaseItem.company_id == company["id"],
     ).options(selectinload(PurchaseItem.variants))
     res = await db.execute(stmt)
-    return res.scalars().first()
+    updated_item = res.scalars().first()
+    record_audit_event(
+        db,
+        company_id=company["id"],
+        action="purchase.item_updated",
+        entity_type="purchase_item",
+        entity_id=item_id,
+        entity_label_snapshot=updated_item.product_name,
+        changes={
+            "before": before,
+            "requested": item_update.model_dump(exclude_unset=True, exclude={"variants"}),
+            "after": _operation_item_audit_snapshot(updated_item),
+        },
+        **audit_request_context(request),
+    )
+    return updated_item
 
 @router.delete("/{operation_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_operation_item(request: Request, operation_id: int, item_id: int, keep_in_catalog: bool = False, db: AsyncSession = Depends(get_async_session)):
@@ -126,7 +186,30 @@ async def delete_operation_item(request: Request, operation_id: int, item_id: in
     
     op_res = await db.execute(select(ImportOperation).where(ImportOperation.id == operation_id, ImportOperation.company_id == company["id"]))
     if not op_res.scalars().first(): raise HTTPException(status_code=404, detail="Operation not found")
-    
+    item_res = await db.execute(
+        select(PurchaseItem).where(
+            PurchaseItem.id == item_id,
+            PurchaseItem.operation_id == operation_id,
+            PurchaseItem.company_id == company["id"],
+        )
+    )
+    item = item_res.scalars().first()
+    if not item: raise HTTPException(status_code=404, detail="Item not found")
+    snapshot = _operation_item_audit_snapshot(item)
+    record_audit_event(
+        db,
+        company_id=company["id"],
+        action=(
+            "purchase.item_detached_from_operation"
+            if keep_in_catalog
+            else "purchase.item_deleted"
+        ),
+        entity_type="purchase_item",
+        entity_id=item_id,
+        entity_label_snapshot=item.product_name,
+        changes={**snapshot, "keep_in_catalog": keep_in_catalog},
+        **audit_request_context(request),
+    )
     deleted = await service.delete_purchase_item(db, item_id, operation_id=operation_id, keep_in_catalog=keep_in_catalog)
     if not deleted: raise HTTPException(status_code=404, detail="Item not found")
     return None
@@ -138,6 +221,17 @@ async def create_operation(request: Request, operation: ImportOperationBase, db:
     op_dict["company_id"] = company_id
     db_operation = ImportOperation(**op_dict)
     db.add(db_operation)
+    await db.flush()
+    record_audit_event(
+        db,
+        company_id=company_id,
+        action="purchase.operation_created",
+        entity_type="import_operation",
+        entity_id=db_operation.id,
+        entity_label_snapshot=db_operation.name,
+        changes=_operation_audit_snapshot(db_operation),
+        **audit_request_context(request),
+    )
     await db.commit()
     await db.refresh(db_operation)
     
@@ -151,7 +245,6 @@ async def create_operation(request: Request, operation: ImportOperationBase, db:
     )
     result = await db.execute(stmt)
     db_operation = result.scalars().first()
-    
     return db_operation
 
 @router.get("/{operation_id}", response_model=ImportOperationResponse)
@@ -206,7 +299,7 @@ async def update_operation(request: Request, operation_id: int, operation_update
     
     if not db_operation:
         raise HTTPException(status_code=404, detail="Operação não encontrada")
-    
+    before = _operation_audit_snapshot(db_operation)
     operation_data = operation_update.dict(exclude_unset=True)
     
     from datetime import datetime
@@ -238,6 +331,20 @@ async def update_operation(request: Request, operation_id: int, operation_update
         db_operation = await service.recalculate_operation(db, operation_id, commit=False)
         if not db_operation:
             raise HTTPException(status_code=404, detail="Operação não encontrada")
+        record_audit_event(
+            db,
+            company_id=company_id,
+            action="purchase.operation_updated",
+            entity_type="import_operation",
+            entity_id=operation_id,
+            entity_label_snapshot=db_operation.name,
+            changes={
+                "before": before,
+                "requested": operation_data,
+                "after": _operation_audit_snapshot(db_operation),
+            },
+            **audit_request_context(request),
+        )
         await db.commit()
     except Exception as e:
         await db.rollback()
@@ -259,7 +366,17 @@ async def delete_operation(request: Request, operation_id: int, db: AsyncSession
     db_operation = result.scalars().first()
     if not db_operation:
         raise HTTPException(status_code=404, detail="Operation not found")
-    
+    snapshot = _operation_audit_snapshot(db_operation)
+    record_audit_event(
+        db,
+        company_id=company_id,
+        action="purchase.operation_deleted",
+        entity_type="import_operation",
+        entity_id=operation_id,
+        entity_label_snapshot=db_operation.name,
+        changes=snapshot,
+        **audit_request_context(request),
+    )
     # Cascade manual deletion to avoid IntegrityErrors
     # 1. Notes
     await db.execute(delete(OperationNote).where(OperationNote.operation_id == operation_id))
@@ -325,11 +442,23 @@ async def link_container(request: Request, operation_id: int, container_id: int,
     
     container.operation_id = operation_id
     db.add(container)
-    await db.commit()
+    await db.flush()
     
     # Recalculate container costs now that it is linked to an operation
-    await recalculate_order(db, container_id)
-    
+    await recalculate_order(db, container_id, commit=False)
+
+    record_audit_event(
+        db,
+        company_id=company_id,
+        action="purchase.container_linked",
+        entity_type="purchase_order",
+        entity_id=container_id,
+        entity_label_snapshot=container.name,
+        changes={"operation_id": operation_id},
+        **audit_request_context(request),
+    )
+    await db.commit()
+
     return {"ok": True}
 
 
@@ -373,6 +502,7 @@ async def upsert_definitive_costs(
     stmt = select(OperationDefinitiveCost).where(OperationDefinitiveCost.operation_id == operation_id)
     result = await db.execute(stmt)
     costs = result.scalars().first()
+    before_fields = sorted(body.keys())
     
     if costs:
         for key, value in body.items():
@@ -382,15 +512,32 @@ async def upsert_definitive_costs(
         costs = OperationDefinitiveCost(operation_id=operation_id, **{k: v for k, v in body.items() if k not in ('id', 'operation_id')})
         db.add(costs)
     
-    await db.commit()
-    await db.refresh(costs)
+    await db.flush()
 
     container_result = await db.execute(
         select(PurchaseOrder.id).where(PurchaseOrder.operation_id == operation_id)
     )
-    for container_id in container_result.scalars().all():
-        await recalculate_order(db, container_id)
+    container_ids = container_result.scalars().all()
+    for container_id in container_ids:
+        await recalculate_order(db, container_id, commit=False)
 
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="purchase.definitive_costs_updated",
+        entity_type="operation_definitive_cost",
+        entity_id=costs.id,
+        entity_label_snapshot=str(operation_id),
+        changes={
+            "fields": before_fields,
+            "operation_id": operation_id,
+            "recalculated_containers": len(container_ids),
+        },
+        **audit_request_context(request),
+    )
+
+    await db.commit()
+    await db.refresh(costs)
     return costs
 
 
@@ -430,6 +577,21 @@ async def upload_document(
         file_url=f'{settings.API_V1_STR}/purchase/operations/documents/file/{safe_name}'
     )
     db.add(doc)
+    await db.flush()
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="purchase.operation_document_uploaded",
+        entity_type="operation_document",
+        entity_id=doc.id,
+        entity_label_snapshot=doc.file_name,
+        changes={
+            "operation_id": operation_id,
+            "doc_type": doc_type,
+            "file_name": doc.file_name,
+        },
+        **audit_request_context(request),
+    )
     await db.commit()
     await db.refresh(doc)
     return doc
@@ -483,6 +645,20 @@ async def delete_document(
         pass
     
     await db.delete(doc)
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="purchase.operation_document_deleted",
+        entity_type="operation_document",
+        entity_id=document_id,
+        entity_label_snapshot=doc.file_name,
+        changes={
+            "operation_id": doc.operation_id,
+            "file_name": doc.file_name,
+            "doc_type": doc.doc_type,
+        },
+        **audit_request_context(request),
+    )
     await db.commit()
     return {'ok': True}
 
@@ -562,6 +738,20 @@ async def create_note(
     except Exception as e:
         print(f"Error parsing mentions: {e}")
 
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="purchase.operation_note_created",
+        entity_type="operation_note",
+        entity_id=new_note.id,
+        entity_label_snapshot=op.name,
+        changes={
+            "operation_id": operation_id,
+            "content_length": len(note.content or ""),
+            "mentions_length": len(note.mentions or ""),
+        },
+        **audit_request_context(request),
+    )
     await db.commit()
     await db.refresh(new_note)
     return new_note
@@ -596,6 +786,16 @@ async def delete_note(
         raise HTTPException(status_code=403, detail="Apenas o autor pode excluir esta mensagem")
 
     await db.delete(note)
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="purchase.operation_note_deleted",
+        entity_type="operation_note",
+        entity_id=note_id,
+        entity_label_snapshot=str(operation_id),
+        changes={"operation_id": operation_id},
+        **audit_request_context(request),
+    )
     await db.commit()
     return {"ok": True}
 
@@ -645,9 +845,32 @@ async def update_note(
             detail="O tempo limite de 2 minutos para edição desta mensagem expirou."
         )
 
+    previous_content_length = len(note.content or "")
+    previous_mentions_length = len(note.mentions or "")
     note.content = note_data.content
     note.mentions = note_data.mentions
     db.add(note)
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="purchase.operation_note_updated",
+        entity_type="operation_note",
+        entity_id=note_id,
+        entity_label_snapshot=str(operation_id),
+        changes={
+            "operation_id": operation_id,
+            "fields": ["content", "mentions"],
+            "content_length": {
+                "before": previous_content_length,
+                "after": len(note_data.content or ""),
+            },
+            "mentions_length": {
+                "before": previous_mentions_length,
+                "after": len(note_data.mentions or ""),
+            },
+        },
+        **audit_request_context(request),
+    )
     await db.commit()
     await db.refresh(note)
     return note

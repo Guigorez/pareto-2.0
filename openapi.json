@@ -1,6 +1,261 @@
 {
   "components": {
     "schemas": {
+      "AccessGrantResponse": {
+        "properties": {
+          "capability": {
+            "title": "Capability",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "capability",
+          "scope",
+          "source_type"
+        ],
+        "title": "AccessGrantResponse",
+        "type": "object"
+      },
+      "AccessRoleCreate": {
+        "properties": {
+          "capability_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Capability Ids",
+            "type": "array"
+          },
+          "default_scope": {
+            "default": "company",
+            "enum": [
+              "own",
+              "team",
+              "company",
+              "global"
+            ],
+            "title": "Default Scope",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 80,
+            "minLength": 2,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "AccessRoleCreate",
+        "type": "object"
+      },
+      "AccessRoleResponse": {
+        "properties": {
+          "capability_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Capability Ids",
+            "type": "array"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "default_scope": {
+            "title": "Default Scope",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_system": {
+            "title": "Is System",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "slug",
+          "name",
+          "default_scope",
+          "is_system",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AccessRoleResponse",
+        "type": "object"
+      },
+      "AccessRoleUpdate": {
+        "properties": {
+          "capability_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capability Ids"
+          },
+          "default_scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "own",
+                  "team",
+                  "company",
+                  "global"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Scope"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "AccessRoleUpdate",
+        "type": "object"
+      },
       "AdSpendBatchCreate": {
         "properties": {
           "entries": {
@@ -1448,6 +1703,200 @@
         "title": "Attachment",
         "type": "object"
       },
+      "AuditEventPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEventResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AuditEventPage",
+        "type": "object"
+      },
+      "AuditEventResponse": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "actor_name_snapshot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name Snapshot"
+          },
+          "actor_type": {
+            "title": "Actor Type",
+            "type": "string"
+          },
+          "agent_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Run Id"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deployment_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Sha"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "entity_label_snapshot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Label Snapshot"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "source_client": {
+            "title": "Source Client",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "company_id",
+          "actor_type",
+          "action",
+          "entity_type",
+          "outcome",
+          "source_client",
+          "created_at"
+        ],
+        "title": "AuditEventResponse",
+        "type": "object"
+      },
       "AvailableProductResponse": {
         "properties": {
           "barcode": {
@@ -1486,6 +1935,25 @@
           "product_name"
         ],
         "title": "AvailableProductResponse",
+        "type": "object"
+      },
+      "BlockCommand": {
+        "properties": {
+          "reason": {
+            "default": "Bloqueio registrado no Modo Foco",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "source_client": {
+            "default": "web",
+            "maxLength": 24,
+            "title": "Source Client",
+            "type": "string"
+          }
+        },
+        "title": "BlockCommand",
         "type": "object"
       },
       "BoardColumnCreate": {
@@ -1610,6 +2078,71 @@
         "title": "BoardColumnUpdate",
         "type": "object"
       },
+      "BoardCreate": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BoardCreate",
+        "type": "object"
+      },
+      "BoardResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BoardResponse",
+        "type": "object"
+      },
       "Body_assign_user_to_company_api_v1_admin_companies__company_id__users_post": {
         "properties": {
           "role": {
@@ -1654,6 +2187,34 @@
           "file"
         ],
         "title": "Body_extract_pdf_api_v1_purchase_operations_extract_pdf_post",
+        "type": "object"
+      },
+      "Body_parse_boleto_api_v1_finance_boletos_parse_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_boleto_api_v1_finance_boletos_parse_post",
+        "type": "object"
+      },
+      "Body_parse_boleto_api_v1_finance_parse_boleto_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_boleto_api_v1_finance_parse_boleto_post",
         "type": "object"
       },
       "Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post": {
@@ -1724,6 +2285,151 @@
           "file"
         ],
         "title": "Body_upload_shopee_csv_api_v1_ads_upload_shopee_post",
+        "type": "object"
+      },
+      "BoletoData": {
+        "properties": {
+          "amount": {
+            "default": "0.0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "bank_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Code"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "barcode": {
+            "title": "Barcode",
+            "type": "string"
+          },
+          "barcode_44": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barcode 44"
+          },
+          "barcode_formatted": {
+            "title": "Barcode Formatted",
+            "type": "string"
+          },
+          "beneficiary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beneficiary"
+          },
+          "cnpj": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cnpj"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "is_valid": {
+            "default": true,
+            "title": "Is Valid",
+            "type": "boolean"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "barcode",
+          "barcode_formatted"
+        ],
+        "title": "BoletoData",
+        "type": "object"
+      },
+      "BoletoParseResponse": {
+        "properties": {
+          "attachment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attachment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "boleto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoletoData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "title": "BoletoParseResponse",
         "type": "object"
       },
       "BulkVisibilityPayload": {
@@ -1831,6 +2537,28 @@
             "title": "Event Type",
             "type": "string"
           },
+          "meet_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meet Url"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
           "start_date": {
             "format": "date-time",
             "title": "Start Date",
@@ -1892,6 +2620,28 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "meet_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meet Url"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
           },
           "start_date": {
             "format": "date-time",
@@ -1967,6 +2717,28 @@
             ],
             "title": "Event Type"
           },
+          "meet_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meet Url"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -1992,6 +2764,55 @@
           }
         },
         "title": "CalendarEventUpdate",
+        "type": "object"
+      },
+      "CapabilityResponse": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "implemented": {
+            "title": "Implemented",
+            "type": "boolean"
+          },
+          "is_sensitive": {
+            "title": "Is Sensitive",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "resource": {
+            "title": "Resource",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "resource",
+          "action",
+          "is_sensitive",
+          "implemented"
+        ],
+        "title": "CapabilityResponse",
         "type": "object"
       },
       "CategoryCreate": {
@@ -2574,6 +3395,246 @@
         "title": "ConsolidationUnmatchedSale",
         "type": "object"
       },
+      "CoverageAssignmentInput": {
+        "properties": {
+          "mode": {
+            "default": "share",
+            "enum": [
+              "share",
+              "replace",
+              "read_only"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "title": "Responsibility Id",
+            "type": "integer"
+          },
+          "target_user_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Target User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "responsibility_id",
+          "target_user_id"
+        ],
+        "title": "CoverageAssignmentInput",
+        "type": "object"
+      },
+      "CoverageCreate": {
+        "properties": {
+          "absent_user_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Absent User Id",
+            "type": "string"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageAssignmentInput"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "absent_user_id",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "CoverageCreate",
+        "type": "object"
+      },
+      "CoverageResponse": {
+        "properties": {
+          "absent_user_id": {
+            "title": "Absent User Id",
+            "type": "string"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageAssignmentInput"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "absent_user_id",
+          "starts_at",
+          "ends_at",
+          "status",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CoverageResponse",
+        "type": "object"
+      },
+      "CreateTeamsMeetingRequest": {
+        "description": "Request payload to generate an online Microsoft Teams meeting.",
+        "properties": {
+          "attendees": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attendees"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_time": {
+            "format": "date-time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "start_time": {
+            "format": "date-time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "start_time",
+          "end_time"
+        ],
+        "title": "CreateTeamsMeetingRequest",
+        "type": "object"
+      },
+      "CreateTeamsMeetingResponse": {
+        "description": "Response returned when an online Teams meeting is created.",
+        "properties": {
+          "end_time": {
+            "format": "date-time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "join_url": {
+            "title": "Join Url",
+            "type": "string"
+          },
+          "start_time": {
+            "format": "date-time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "join_url",
+          "start_time",
+          "end_time"
+        ],
+        "title": "CreateTeamsMeetingResponse",
+        "type": "object"
+      },
       "DREBlock": {
         "description": "One of the 5 main DRE blocks.",
         "properties": {
@@ -3061,6 +4122,67 @@
         "title": "DailyMetricPoint",
         "type": "object"
       },
+      "DailyPlanItemResponse": {
+        "properties": {
+          "commitment_status": {
+            "title": "Commitment Status",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "scheduled_end_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled End At"
+          },
+          "scheduled_start_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskResponse"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "position",
+          "commitment_status",
+          "source",
+          "task"
+        ],
+        "title": "DailyPlanItemResponse",
+        "type": "object"
+      },
       "DashboardKPIs": {
         "properties": {
           "average_cost": {
@@ -3164,6 +4286,54 @@
         "title": "DashboardResponse",
         "type": "object"
       },
+      "EffectiveAccessResponse": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "evaluated_at": {
+            "format": "date-time",
+            "title": "Evaluated At",
+            "type": "string"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/AccessGrantResponse"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "team_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Team Ids",
+            "type": "array"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "company_id",
+          "team_ids",
+          "capabilities",
+          "grants",
+          "evaluated_at"
+        ],
+        "title": "EffectiveAccessResponse",
+        "type": "object"
+      },
       "ElasticityPoint": {
         "properties": {
           "avg_ticket": {
@@ -3257,6 +4427,463 @@
           "year"
         ],
         "title": "ExportPurchaseRequest",
+        "type": "object"
+      },
+      "FocusCommand": {
+        "properties": {
+          "local_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Date"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source_client": {
+            "default": "web",
+            "maxLength": 24,
+            "title": "Source Client",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "title": "FocusCommand",
+        "type": "object"
+      },
+      "FocusCompletionCriterion": {
+        "properties": {
+          "completed": {
+            "default": false,
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "required": {
+            "default": true,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "FocusCompletionCriterion",
+        "type": "object"
+      },
+      "FocusCopilotSuggestionResponse": {
+        "description": "An explainable, non-persisted focus plan proposal from the copilot.",
+        "properties": {
+          "completion_criteria": {
+            "items": {
+              "$ref": "#/components/schemas/FocusCompletionCriterion"
+            },
+            "title": "Completion Criteria",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/FocusEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "model": {
+            "default": "google/gemini-3.7-flash",
+            "title": "Model",
+            "type": "string"
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Action"
+          },
+          "objective": {
+            "title": "Objective",
+            "type": "string"
+          },
+          "provider": {
+            "default": "gemini",
+            "title": "Provider",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Risks",
+            "type": "array"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "objective",
+          "rationale"
+        ],
+        "title": "FocusCopilotSuggestionResponse",
+        "type": "object"
+      },
+      "FocusEvidence": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "FocusEvidence",
+        "type": "object"
+      },
+      "FocusSessionResponse": {
+        "properties": {
+          "elapsed_seconds": {
+            "title": "Elapsed Seconds",
+            "type": "integer"
+          },
+          "focus_plan": {
+            "$ref": "#/components/schemas/TaskFocusPlanResponse"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source_client": {
+            "title": "Source Client",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskResponse"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "started_at",
+          "elapsed_seconds",
+          "source_client",
+          "task",
+          "focus_plan"
+        ],
+        "title": "FocusSessionResponse",
+        "type": "object"
+      },
+      "FocusStateResponse": {
+        "properties": {
+          "active_session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FocusSessionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blocked_items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskResponse"
+            },
+            "title": "Blocked Items",
+            "type": "array"
+          },
+          "completed_items": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPlanItemResponse"
+            },
+            "title": "Completed Items",
+            "type": "array"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "next_items": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPlanItemResponse"
+            },
+            "title": "Next Items",
+            "type": "array"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "timezone",
+          "plan_id",
+          "server_time"
+        ],
+        "title": "FocusStateResponse",
+        "type": "object"
+      },
+      "FunctionAssignmentCreate": {
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "function_id": {
+            "title": "Function Id",
+            "type": "integer"
+          },
+          "is_primary": {
+            "default": false,
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "function_id"
+        ],
+        "title": "FunctionAssignmentCreate",
+        "type": "object"
+      },
+      "FunctionAssignmentResponse": {
+        "properties": {
+          "assigned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned By"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "function_id": {
+            "title": "Function Id",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "user_id",
+          "function_id",
+          "is_primary",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "FunctionAssignmentResponse",
         "type": "object"
       },
       "GapReportItem": {
@@ -3674,6 +5301,21 @@
             "default": "40_hc",
             "title": "Container Type"
           },
+          "custom_costs": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Costs"
+          },
           "customs_broker_fee": {
             "default": 0.0,
             "title": "Customs Broker Fee",
@@ -3980,6 +5622,21 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "custom_costs": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Costs"
           },
           "customs_broker_fee": {
             "default": 0.0,
@@ -4306,6 +5963,21 @@
             ],
             "default": "40_hc",
             "title": "Container Type"
+          },
+          "custom_costs": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Costs"
           },
           "customs_broker_fee": {
             "anyOf": [
@@ -5816,6 +7488,95 @@
         "title": "MemberUpdate",
         "type": "object"
       },
+      "MicrosoftStatusResponse": {
+        "description": "Status of the Microsoft 365 / Teams connection.",
+        "properties": {
+          "auth_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Url"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "tenant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id"
+          }
+        },
+        "required": [
+          "connected"
+        ],
+        "title": "MicrosoftStatusResponse",
+        "type": "object"
+      },
+      "MicrosoftSyncResponse": {
+        "description": "Result of calendar sync from Microsoft Graph.",
+        "properties": {
+          "events_synced": {
+            "title": "Events Synced",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "synced_at": {
+            "format": "date-time",
+            "title": "Synced At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "events_synced",
+          "synced_at"
+        ],
+        "title": "MicrosoftSyncResponse",
+        "type": "object"
+      },
       "MoldFactoryCreate": {
         "properties": {
           "authorized_signatory": {
@@ -6663,6 +8424,145 @@
         "title": "OperationNoteResponse",
         "type": "object"
       },
+      "OrganizationFunctionCreate": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 80,
+            "minLength": 2,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "OrganizationFunctionCreate",
+        "type": "object"
+      },
+      "OrganizationFunctionResponse": {
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 80,
+            "minLength": 2,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "title": "Slug",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "id",
+          "company_id",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OrganizationFunctionResponse",
+        "type": "object"
+      },
+      "OrganizationFunctionUpdate": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "OrganizationFunctionUpdate",
+        "type": "object"
+      },
       "PermissionResponse": {
         "properties": {
           "can_delete": {
@@ -6727,6 +8627,94 @@
           "resource"
         ],
         "title": "PermissionSchema",
+        "type": "object"
+      },
+      "PlanItemCreate": {
+        "properties": {
+          "position": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "scheduled_end_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled End At"
+          },
+          "scheduled_start_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start At"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "title": "PlanItemCreate",
+        "type": "object"
+      },
+      "PlanItemScheduleUpdate": {
+        "properties": {
+          "scheduled_end_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled End At"
+          },
+          "scheduled_start_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start At"
+          }
+        },
+        "title": "PlanItemScheduleUpdate",
+        "type": "object"
+      },
+      "PlanReorder": {
+        "description": "Replace positions without allowing the client to change ownership.",
+        "properties": {
+          "task_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Task Ids",
+            "type": "array"
+          }
+        },
+        "title": "PlanReorder",
         "type": "object"
       },
       "PostingCreate": {
@@ -10530,6 +12518,69 @@
         "title": "PurchaseOrderUpdate",
         "type": "object"
       },
+      "QuickCaptureCreate": {
+        "description": "Create a private task and commit it to the actor's daily plan.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "local_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Date"
+          },
+          "position": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "priority": {
+            "default": "medium",
+            "maxLength": 24,
+            "title": "Priority",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "QuickCaptureCreate",
+        "type": "object"
+      },
       "RecurrenceCreate": {
         "properties": {
           "count": {
@@ -10579,6 +12630,345 @@
           "orders_volume"
         ],
         "title": "RegionPerformance",
+        "type": "object"
+      },
+      "ResponsibilityAssignmentCreate": {
+        "properties": {
+          "assignment_kind": {
+            "default": "permanent",
+            "enum": [
+              "permanent",
+              "temporary"
+            ],
+            "title": "Assignment Kind",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "responsibility_id": {
+            "title": "Responsibility Id",
+            "type": "integer"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "responsibility_id"
+        ],
+        "title": "ResponsibilityAssignmentCreate",
+        "type": "object"
+      },
+      "ResponsibilityCreate": {
+        "properties": {
+          "capability_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Capability Ids",
+            "type": "array"
+          },
+          "default_scope": {
+            "default": "team",
+            "enum": [
+              "own",
+              "team",
+              "company",
+              "global"
+            ],
+            "title": "Default Scope",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "function_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Id"
+          },
+          "is_sensitive": {
+            "default": false,
+            "title": "Is Sensitive",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 100,
+            "minLength": 2,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "title": "Slug",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "ResponsibilityCreate",
+        "type": "object"
+      },
+      "ResponsibilityResponse": {
+        "properties": {
+          "capability_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Capability Ids",
+            "type": "array"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "default_scope": {
+            "title": "Default Scope",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "function_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_sensitive": {
+            "title": "Is Sensitive",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "slug",
+          "name",
+          "default_scope",
+          "is_sensitive",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ResponsibilityResponse",
+        "type": "object"
+      },
+      "ResponsibilityUpdate": {
+        "properties": {
+          "capability_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capability Ids"
+          },
+          "default_scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "own",
+                  "team",
+                  "company",
+                  "global"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Scope"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "function_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Id"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "is_sensitive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Sensitive"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "title": "ResponsibilityUpdate",
         "type": "object"
       },
       "RmaTicketCreate": {
@@ -10946,6 +13336,55 @@
         "title": "RmaTicketUpdate",
         "type": "object"
       },
+      "RoleAssignmentCreate": {
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role_id": {
+            "title": "Role Id",
+            "type": "integer"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "role_id"
+        ],
+        "title": "RoleAssignmentCreate",
+        "type": "object"
+      },
       "RoleCreate": {
         "properties": {
           "description": {
@@ -11043,8 +13482,215 @@
         "title": "RoleUpdate",
         "type": "object"
       },
+      "SOPFinancialSummary": {
+        "properties": {
+          "cash_after_purchases": {
+            "default": 0.0,
+            "title": "Cash After Purchases",
+            "type": "number"
+          },
+          "cmv": {
+            "default": 0.0,
+            "title": "Cmv",
+            "type": "number"
+          },
+          "ending_stock_units": {
+            "default": 0.0,
+            "title": "Ending Stock Units",
+            "type": "number"
+          },
+          "first_payment": {
+            "default": 0.0,
+            "title": "First Payment",
+            "type": "number"
+          },
+          "gross_revenue": {
+            "default": 0.0,
+            "title": "Gross Revenue",
+            "type": "number"
+          },
+          "mold": {
+            "default": 0.0,
+            "title": "Mold",
+            "type": "number"
+          },
+          "nationalization": {
+            "default": 0.0,
+            "title": "Nationalization",
+            "type": "number"
+          },
+          "net_revenue": {
+            "default": 0.0,
+            "title": "Net Revenue",
+            "type": "number"
+          },
+          "operating_margin_pct": {
+            "default": 0.0,
+            "title": "Operating Margin Pct",
+            "type": "number"
+          },
+          "operating_profit": {
+            "default": 0.0,
+            "title": "Operating Profit",
+            "type": "number"
+          },
+          "planned_purchase_qty": {
+            "default": 0,
+            "title": "Planned Purchase Qty",
+            "type": "integer"
+          },
+          "sales_costs": {
+            "default": 0.0,
+            "title": "Sales Costs",
+            "type": "number"
+          },
+          "sales_qty": {
+            "default": 0,
+            "title": "Sales Qty",
+            "type": "integer"
+          },
+          "tax_credit": {
+            "default": 0.0,
+            "title": "Tax Credit",
+            "type": "number"
+          },
+          "total_import_cash": {
+            "default": 0.0,
+            "title": "Total Import Cash",
+            "type": "number"
+          },
+          "total_ruptures": {
+            "default": 0,
+            "title": "Total Ruptures",
+            "type": "integer"
+          },
+          "unmatched_products": {
+            "default": 0,
+            "title": "Unmatched Products",
+            "type": "integer"
+          }
+        },
+        "title": "SOPFinancialSummary",
+        "type": "object"
+      },
+      "SOPFinancialsResponse": {
+        "properties": {
+          "monthly": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SOPMonthlyFinance"
+            },
+            "title": "Monthly",
+            "type": "array"
+          },
+          "premises": {
+            "$ref": "#/components/schemas/SOPPurchasePremises",
+            "default": {
+              "advisory_fee": 0.0,
+              "container_capacity_cbm": 0.0,
+              "customs_broker_fee": 0.0,
+              "exchange_rate": 0.0,
+              "extra_cost": 0.0,
+              "freight_agent_fee": 0.0,
+              "freight_value": 0.0,
+              "icms_fixed_cost": 0.0,
+              "inspection_fee": 0.0,
+              "insurance_value": 0.0,
+              "li_emission_fee": 0.0,
+              "li_licensing_fee": 0.0,
+              "lisa_reception_fee": 0.0,
+              "merchant_marine_tax": 0.0,
+              "national_transport_cost": 0.0,
+              "payment_split": {
+                "first_payment_pct": 30.0,
+                "mold_pct": 70.0
+              },
+              "pro_employment_fund": 0.0,
+              "siscomex_value": 0.0,
+              "source": "quick_purchase_premissas",
+              "storage_fee": 0.0,
+              "thc_value": 0.0
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SOPFinancialSummary",
+            "default": {
+              "cash_after_purchases": 0.0,
+              "cmv": 0.0,
+              "ending_stock_units": 0.0,
+              "first_payment": 0.0,
+              "gross_revenue": 0.0,
+              "mold": 0.0,
+              "nationalization": 0.0,
+              "net_revenue": 0.0,
+              "operating_margin_pct": 0.0,
+              "operating_profit": 0.0,
+              "planned_purchase_qty": 0,
+              "sales_costs": 0.0,
+              "sales_qty": 0,
+              "tax_credit": 0.0,
+              "total_import_cash": 0.0,
+              "total_ruptures": 0,
+              "unmatched_products": 0
+            }
+          }
+        },
+        "title": "SOPFinancialsResponse",
+        "type": "object"
+      },
       "SOPMatrixResponse": {
         "properties": {
+          "financials": {
+            "$ref": "#/components/schemas/SOPFinancialsResponse",
+            "default": {
+              "monthly": [],
+              "premises": {
+                "advisory_fee": 0.0,
+                "container_capacity_cbm": 0.0,
+                "customs_broker_fee": 0.0,
+                "exchange_rate": 0.0,
+                "extra_cost": 0.0,
+                "freight_agent_fee": 0.0,
+                "freight_value": 0.0,
+                "icms_fixed_cost": 0.0,
+                "inspection_fee": 0.0,
+                "insurance_value": 0.0,
+                "li_emission_fee": 0.0,
+                "li_licensing_fee": 0.0,
+                "lisa_reception_fee": 0.0,
+                "merchant_marine_tax": 0.0,
+                "national_transport_cost": 0.0,
+                "payment_split": {
+                  "first_payment_pct": 30.0,
+                  "mold_pct": 70.0
+                },
+                "pro_employment_fund": 0.0,
+                "siscomex_value": 0.0,
+                "source": "quick_purchase_premissas",
+                "storage_fee": 0.0,
+                "thc_value": 0.0
+              },
+              "summary": {
+                "cash_after_purchases": 0.0,
+                "cmv": 0.0,
+                "ending_stock_units": 0.0,
+                "first_payment": 0.0,
+                "gross_revenue": 0.0,
+                "mold": 0.0,
+                "nationalization": 0.0,
+                "net_revenue": 0.0,
+                "operating_margin_pct": 0.0,
+                "operating_profit": 0.0,
+                "planned_purchase_qty": 0,
+                "sales_costs": 0.0,
+                "sales_qty": 0,
+                "tax_credit": 0.0,
+                "total_import_cash": 0.0,
+                "total_ruptures": 0,
+                "unmatched_products": 0
+              }
+            }
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/SOPMatrixRow"
@@ -11122,6 +13768,11 @@
             "title": "Planned Purchase Qty",
             "type": "integer"
           },
+          "price_source": {
+            "default": "manual",
+            "title": "Price Source",
+            "type": "string"
+          },
           "projected_stock": {
             "title": "Projected Stock",
             "type": "integer"
@@ -11158,6 +13809,139 @@
         "title": "SOPMonthData",
         "type": "object"
       },
+      "SOPMonthlyFinance": {
+        "properties": {
+          "ads_cost": {
+            "default": 0.0,
+            "title": "Ads Cost",
+            "type": "number"
+          },
+          "cash_after_purchases": {
+            "default": 0.0,
+            "title": "Cash After Purchases",
+            "type": "number"
+          },
+          "cmv": {
+            "default": 0.0,
+            "title": "Cmv",
+            "type": "number"
+          },
+          "commission_cost": {
+            "default": 0.0,
+            "title": "Commission Cost",
+            "type": "number"
+          },
+          "cumulative_cash_flow": {
+            "default": 0.0,
+            "title": "Cumulative Cash Flow",
+            "type": "number"
+          },
+          "first_payment": {
+            "default": 0.0,
+            "title": "First Payment",
+            "type": "number"
+          },
+          "fixed_cost": {
+            "default": 0.0,
+            "title": "Fixed Cost",
+            "type": "number"
+          },
+          "freight_cost": {
+            "default": 0.0,
+            "title": "Freight Cost",
+            "type": "number"
+          },
+          "gross_revenue": {
+            "default": 0.0,
+            "title": "Gross Revenue",
+            "type": "number"
+          },
+          "logistics_cost": {
+            "default": 0.0,
+            "title": "Logistics Cost",
+            "type": "number"
+          },
+          "mold": {
+            "default": 0.0,
+            "title": "Mold",
+            "type": "number"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "nationalization": {
+            "default": 0.0,
+            "title": "Nationalization",
+            "type": "number"
+          },
+          "net_revenue": {
+            "default": 0.0,
+            "title": "Net Revenue",
+            "type": "number"
+          },
+          "operating_margin_pct": {
+            "default": 0.0,
+            "title": "Operating Margin Pct",
+            "type": "number"
+          },
+          "operating_profit": {
+            "default": 0.0,
+            "title": "Operating Profit",
+            "type": "number"
+          },
+          "planned_purchase_qty": {
+            "default": 0,
+            "title": "Planned Purchase Qty",
+            "type": "integer"
+          },
+          "rupture_count": {
+            "default": 0,
+            "title": "Rupture Count",
+            "type": "integer"
+          },
+          "sales_qty": {
+            "default": 0,
+            "title": "Sales Qty",
+            "type": "integer"
+          },
+          "stock_units": {
+            "default": 0.0,
+            "title": "Stock Units",
+            "type": "number"
+          },
+          "tax_cost": {
+            "default": 0.0,
+            "title": "Tax Cost",
+            "type": "number"
+          },
+          "tax_credit": {
+            "default": 0.0,
+            "title": "Tax Credit",
+            "type": "number"
+          },
+          "total_import_cash": {
+            "default": 0.0,
+            "title": "Total Import Cash",
+            "type": "number"
+          },
+          "unmatched_products": {
+            "default": 0,
+            "title": "Unmatched Products",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "month"
+        ],
+        "title": "SOPMonthlyFinance",
+        "type": "object"
+      },
       "SOPMoveProductRequest": {
         "properties": {
           "target_sheet_id": {
@@ -11169,6 +13953,123 @@
           "target_sheet_id"
         ],
         "title": "SOPMoveProductRequest",
+        "type": "object"
+      },
+      "SOPPurchasePremises": {
+        "properties": {
+          "advisory_fee": {
+            "default": 0.0,
+            "title": "Advisory Fee",
+            "type": "number"
+          },
+          "container_capacity_cbm": {
+            "default": 0.0,
+            "title": "Container Capacity Cbm",
+            "type": "number"
+          },
+          "customs_broker_fee": {
+            "default": 0.0,
+            "title": "Customs Broker Fee",
+            "type": "number"
+          },
+          "exchange_rate": {
+            "default": 0.0,
+            "title": "Exchange Rate",
+            "type": "number"
+          },
+          "extra_cost": {
+            "default": 0.0,
+            "title": "Extra Cost",
+            "type": "number"
+          },
+          "freight_agent_fee": {
+            "default": 0.0,
+            "title": "Freight Agent Fee",
+            "type": "number"
+          },
+          "freight_value": {
+            "default": 0.0,
+            "title": "Freight Value",
+            "type": "number"
+          },
+          "icms_fixed_cost": {
+            "default": 0.0,
+            "title": "Icms Fixed Cost",
+            "type": "number"
+          },
+          "inspection_fee": {
+            "default": 0.0,
+            "title": "Inspection Fee",
+            "type": "number"
+          },
+          "insurance_value": {
+            "default": 0.0,
+            "title": "Insurance Value",
+            "type": "number"
+          },
+          "li_emission_fee": {
+            "default": 0.0,
+            "title": "Li Emission Fee",
+            "type": "number"
+          },
+          "li_licensing_fee": {
+            "default": 0.0,
+            "title": "Li Licensing Fee",
+            "type": "number"
+          },
+          "lisa_reception_fee": {
+            "default": 0.0,
+            "title": "Lisa Reception Fee",
+            "type": "number"
+          },
+          "merchant_marine_tax": {
+            "default": 0.0,
+            "title": "Merchant Marine Tax",
+            "type": "number"
+          },
+          "national_transport_cost": {
+            "default": 0.0,
+            "title": "National Transport Cost",
+            "type": "number"
+          },
+          "payment_split": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {
+              "first_payment_pct": 30.0,
+              "mold_pct": 70.0
+            },
+            "title": "Payment Split",
+            "type": "object"
+          },
+          "pro_employment_fund": {
+            "default": 0.0,
+            "title": "Pro Employment Fund",
+            "type": "number"
+          },
+          "siscomex_value": {
+            "default": 0.0,
+            "title": "Siscomex Value",
+            "type": "number"
+          },
+          "source": {
+            "default": "quick_purchase_premissas",
+            "title": "Source",
+            "type": "string"
+          },
+          "storage_fee": {
+            "default": 0.0,
+            "title": "Storage Fee",
+            "type": "number"
+          },
+          "thc_value": {
+            "default": 0.0,
+            "title": "Thc Value",
+            "type": "number"
+          }
+        },
+        "title": "SOPPurchasePremises",
         "type": "object"
       },
       "SOPReorderProductsRequest": {
@@ -12865,6 +15766,180 @@
         "title": "TargetUpdateRequest",
         "type": "object"
       },
+      "TaskActivityFeedResponse": {
+        "description": "An authorized activity record with its task projection for the feed.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payload"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source_client": {
+            "title": "Source Client",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "task_title": {
+            "title": "Task Title",
+            "type": "string"
+          },
+          "to_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Status"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "actor_id",
+          "event_type",
+          "source_client",
+          "created_at",
+          "task_title"
+        ],
+        "title": "TaskActivityFeedResponse",
+        "type": "object"
+      },
+      "TaskActivityResponse": {
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payload"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source_client": {
+            "title": "Source Client",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "to_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Status"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "actor_id",
+          "event_type",
+          "source_client",
+          "created_at"
+        ],
+        "title": "TaskActivityResponse",
+        "type": "object"
+      },
       "TaskCreate": {
         "description": "Schema for creating a new task.",
         "properties": {
@@ -12875,6 +15950,17 @@
             },
             "title": "Assignees",
             "type": "array"
+          },
+          "board_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Id"
           },
           "completed_at": {
             "anyOf": [
@@ -13021,6 +16107,403 @@
         "title": "TaskCreate",
         "type": "object"
       },
+      "TaskFocusPlanResponse": {
+        "properties": {
+          "completion_criteria": {
+            "items": {
+              "$ref": "#/components/schemas/FocusCompletionCriterion"
+            },
+            "title": "Completion Criteria",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/FocusEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Action"
+          },
+          "objective": {
+            "title": "Objective",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "objective",
+          "source",
+          "version",
+          "created_by",
+          "updated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskFocusPlanResponse",
+        "type": "object"
+      },
+      "TaskFocusPlanUpdate": {
+        "properties": {
+          "completion_criteria": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FocusCompletionCriterion"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Criteria"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FocusEvidence"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Action"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objective"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manual",
+                  "ai",
+                  "imported"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "title": "TaskFocusPlanUpdate",
+        "type": "object"
+      },
+      "TaskResponse": {
+        "description": "Schema for task response.",
+        "properties": {
+          "assignees": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UserSchema"
+            },
+            "title": "Assignees",
+            "type": "array"
+          },
+          "board_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Id"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "edit_lock_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Lock At"
+          },
+          "edit_lock_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Lock User Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "priority": {
+            "default": "medium",
+            "title": "Priority",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "status": {
+            "default": "todo",
+            "title": "Status",
+            "type": "string"
+          },
+          "subtasks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SubtaskSchema"
+            },
+            "title": "Subtasks",
+            "type": "array"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "visibility_scope": {
+            "default": "general",
+            "title": "Visibility Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskResponse",
+        "type": "object"
+      },
+      "TaskTagCreate": {
+        "properties": {
+          "color": {
+            "default": "#64748b",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Color",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "TaskTagCreate",
+        "type": "object"
+      },
+      "TaskTagResponse": {
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "color",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskTagResponse",
+        "type": "object"
+      },
       "TaskUpdate": {
         "description": "Schema for updating a task (all fields optional).",
         "properties": {
@@ -13037,6 +16520,17 @@
               }
             ],
             "title": "Assignees"
+          },
+          "board_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Id"
           },
           "description": {
             "anyOf": [
@@ -13229,6 +16723,136 @@
         "title": "TeamCreate",
         "type": "object"
       },
+      "TeamMembershipCreate": {
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "membership_role": {
+            "default": "member",
+            "maxLength": 32,
+            "minLength": 2,
+            "title": "Membership Role",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team_id"
+        ],
+        "title": "TeamMembershipCreate",
+        "type": "object"
+      },
+      "TeamMembershipResponse": {
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "membership_role": {
+            "title": "Membership Role",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "team_id",
+          "user_id",
+          "membership_role",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TeamMembershipResponse",
+        "type": "object"
+      },
       "TeamResponse": {
         "properties": {
           "description": {
@@ -13263,6 +16887,195 @@
         "title": "TeamResponse",
         "type": "object"
       },
+      "UnifiedCalendarEntryResponse": {
+        "description": "A task or event projected into the shared calendar timeline.",
+        "properties": {
+          "all_day": {
+            "default": false,
+            "title": "All Day",
+            "type": "boolean"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_at": {
+            "format": "date-time",
+            "title": "End At",
+            "type": "string"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "event_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Type"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "event",
+            "enum": [
+              "event",
+              "deadline",
+              "planned_block"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "meet_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meet Url"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "start_at": {
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "visibility_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility Scope"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "title",
+          "start_at",
+          "end_at"
+        ],
+        "title": "UnifiedCalendarEntryResponse",
+        "type": "object"
+      },
+      "UnifiedCalendarResponse": {
+        "description": "The canonical calendar projection shared by web and widget clients.",
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/UnifiedCalendarEntryResponse"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "UnifiedCalendarResponse",
+        "type": "object"
+      },
       "UserSchema": {
         "properties": {
           "avatar": {
@@ -13283,6 +17096,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
           }
         },
         "required": [
@@ -14884,6 +18708,334 @@
         ]
       }
     },
+    "/api/v1/audit/events": {
+      "get": {
+        "operationId": "list_audit_events_api_v1_audit_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 24,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "request_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Request Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Audit Events",
+        "tags": [
+          "Audit"
+        ]
+      }
+    },
+    "/api/v1/audit/events/{event_id}": {
+      "get": {
+        "operationId": "get_audit_event_api_v1_audit_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Audit Event",
+        "tags": [
+          "Audit"
+        ]
+      }
+    },
+    "/api/v1/audit/requests/{request_id}": {
+      "get": {
+        "operationId": "list_request_audit_events_api_v1_audit_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Request Audit Events",
+        "tags": [
+          "Audit"
+        ]
+      }
+    },
     "/api/v1/auth/me/companies": {
       "get": {
         "description": "Retorna as empresas vinculadas ao usuário atual.\nUsado no frontend (Sidebar) para popular o Company Switcher.\nConsidera os acessos diretos e os acessos via time.",
@@ -15520,6 +19672,47 @@
         "summary": "Sync Status",
         "tags": [
           "Cron Jobs"
+        ]
+      }
+    },
+    "/api/v1/finance/boletos/parse": {
+      "post": {
+        "operationId": "parse_boleto_api_v1_finance_boletos_parse_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_boleto_api_v1_finance_boletos_parse_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoletoParseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Parse Boleto",
+        "tags": [
+          "Finance"
         ]
       }
     },
@@ -16867,6 +21060,47 @@
         ]
       }
     },
+    "/api/v1/finance/parse-boleto": {
+      "post": {
+        "operationId": "parse_boleto_api_v1_finance_parse_boleto_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_boleto_api_v1_finance_parse_boleto_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoletoParseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Parse Boleto",
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/v1/finance/postings": {
       "get": {
         "operationId": "list_postings_api_v1_finance_postings_get",
@@ -17459,6 +21693,249 @@
         "summary": "Get Home Hub",
         "tags": [
           "Home Dashboard"
+        ]
+      }
+    },
+    "/api/v1/integrations/microsoft/authorize": {
+      "get": {
+        "description": "Return the Microsoft Entra OAuth 2.0 authorization URL.",
+        "operationId": "get_microsoft_auth_url_api_v1_integrations_microsoft_authorize_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Microsoft Auth Url",
+        "tags": [
+          "Integrations - Microsoft",
+          "Integrations - Microsoft"
+        ]
+      }
+    },
+    "/api/v1/integrations/microsoft/callback": {
+      "get": {
+        "description": "Handle Microsoft OAuth 2.0 callback, exchange code for tokens, and redirect to frontend.",
+        "operationId": "microsoft_oauth_callback_api_v1_integrations_microsoft_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error_description",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error Description"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Microsoft Oauth Callback",
+        "tags": [
+          "Integrations - Microsoft",
+          "Integrations - Microsoft"
+        ]
+      }
+    },
+    "/api/v1/integrations/microsoft/create-meeting": {
+      "post": {
+        "description": "Create an official online Microsoft Teams meeting and persist to calendar.",
+        "operationId": "create_microsoft_teams_meeting_api_v1_integrations_microsoft_create_meeting_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamsMeetingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateTeamsMeetingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Microsoft Teams Meeting",
+        "tags": [
+          "Integrations - Microsoft",
+          "Integrations - Microsoft"
+        ]
+      }
+    },
+    "/api/v1/integrations/microsoft/status": {
+      "get": {
+        "description": "Return whether Microsoft 365 is connected and last sync timestamp.",
+        "operationId": "get_microsoft_status_api_v1_integrations_microsoft_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicrosoftStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Microsoft Status",
+        "tags": [
+          "Integrations - Microsoft",
+          "Integrations - Microsoft"
+        ]
+      }
+    },
+    "/api/v1/integrations/microsoft/sync": {
+      "post": {
+        "description": "Force an on-demand sync with Microsoft Graph calendar.",
+        "operationId": "sync_microsoft_calendar_api_v1_integrations_microsoft_sync_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days_back",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 60,
+              "minimum": 0,
+              "title": "Days Back",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days_forward",
+            "required": false,
+            "schema": {
+              "default": 35,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days Forward",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicrosoftSyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Microsoft Calendar",
+        "tags": [
+          "Integrations - Microsoft",
+          "Integrations - Microsoft"
         ]
       }
     },
@@ -19087,6 +23564,885 @@
         "summary": "Mark Read",
         "tags": [
           "Notifications"
+        ]
+      }
+    },
+    "/api/v1/organization/access/me": {
+      "get": {
+        "operationId": "get_my_access_api_v1_organization_access_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectiveAccessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Access",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/access/users/{user_id}": {
+      "get": {
+        "operationId": "get_user_access_api_v1_organization_access_users__user_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectiveAccessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get User Access",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/capabilities": {
+      "get": {
+        "operationId": "list_capabilities_api_v1_organization_capabilities_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CapabilityResponse"
+                  },
+                  "title": "Response List Capabilities Api V1 Organization Capabilities Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Capabilities",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/coverage": {
+      "get": {
+        "description": "Return recent coverage plans with their responsibility distribution.",
+        "operationId": "list_coverage_api_v1_organization_coverage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CoverageResponse"
+                  },
+                  "title": "Response List Coverage Api V1 Organization Coverage Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Coverage",
+        "tags": [
+          "Organization & Access"
+        ]
+      },
+      "post": {
+        "operationId": "create_coverage_api_v1_organization_coverage_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverageCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Coverage",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/coverage/{coverage_id}/activate": {
+      "post": {
+        "operationId": "activate_coverage_api_v1_organization_coverage__coverage_id__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "coverage_id",
+            "required": true,
+            "schema": {
+              "title": "Coverage Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate Coverage",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/functions": {
+      "get": {
+        "operationId": "list_functions_api_v1_organization_functions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizationFunctionResponse"
+                  },
+                  "title": "Response List Functions Api V1 Organization Functions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Functions",
+        "tags": [
+          "Organization & Access"
+        ]
+      },
+      "post": {
+        "operationId": "create_function_api_v1_organization_functions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationFunctionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationFunctionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Function",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/functions/{function_id}": {
+      "put": {
+        "operationId": "update_function_api_v1_organization_functions__function_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "function_id",
+            "required": true,
+            "schema": {
+              "title": "Function Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationFunctionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationFunctionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Function",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/responsibilities": {
+      "get": {
+        "operationId": "list_responsibilities_api_v1_organization_responsibilities_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResponsibilityResponse"
+                  },
+                  "title": "Response List Responsibilities Api V1 Organization Responsibilities Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Responsibilities",
+        "tags": [
+          "Organization & Access"
+        ]
+      },
+      "post": {
+        "operationId": "create_responsibility_api_v1_organization_responsibilities_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponsibilityCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Responsibility",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/responsibilities/{responsibility_id}": {
+      "put": {
+        "operationId": "update_responsibility_api_v1_organization_responsibilities__responsibility_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "responsibility_id",
+            "required": true,
+            "schema": {
+              "title": "Responsibility Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponsibilityUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponsibilityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Responsibility",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/roles": {
+      "get": {
+        "operationId": "list_access_roles_api_v1_organization_roles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccessRoleResponse"
+                  },
+                  "title": "Response List Access Roles Api V1 Organization Roles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Access Roles",
+        "tags": [
+          "Organization & Access"
+        ]
+      },
+      "post": {
+        "operationId": "create_access_role_api_v1_organization_roles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRoleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRoleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Access Role",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/roles/{role_id}": {
+      "put": {
+        "operationId": "update_access_role_api_v1_organization_roles__role_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "title": "Role Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRoleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRoleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Access Role",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/users/{user_id}/functions": {
+      "get": {
+        "operationId": "list_user_functions_api_v1_organization_users__user_id__functions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FunctionAssignmentResponse"
+                  },
+                  "title": "Response List User Functions Api V1 Organization Users  User Id  Functions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List User Functions",
+        "tags": [
+          "Organization & Access"
+        ]
+      },
+      "post": {
+        "operationId": "assign_user_function_api_v1_organization_users__user_id__functions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FunctionAssignmentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FunctionAssignmentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign User Function",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/users/{user_id}/responsibilities": {
+      "post": {
+        "operationId": "assign_responsibility_api_v1_organization_users__user_id__responsibilities_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponsibilityAssignmentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Responsibility",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/users/{user_id}/roles": {
+      "post": {
+        "operationId": "assign_role_api_v1_organization_users__user_id__roles_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleAssignmentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Role",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/users/{user_id}/teams": {
+      "get": {
+        "operationId": "list_user_team_memberships_api_v1_organization_users__user_id__teams_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamMembershipResponse"
+                  },
+                  "title": "Response List User Team Memberships Api V1 Organization Users  User Id  Teams Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List User Team Memberships",
+        "tags": [
+          "Organization & Access"
+        ]
+      },
+      "post": {
+        "operationId": "assign_user_team_api_v1_organization_users__user_id__teams_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamMembershipCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamMembershipResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign User Team",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
+    "/api/v1/organization/users/{user_id}/teams/{team_id}": {
+      "delete": {
+        "operationId": "remove_user_team_api_v1_organization_users__user_id__teams__team_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove User Team",
+        "tags": [
+          "Organization & Access"
         ]
       }
     },
@@ -20755,6 +26111,66 @@
           }
         },
         "summary": "Delete Note",
+        "tags": [
+          "Purchase Operations",
+          "Purchase Operations"
+        ]
+      },
+      "put": {
+        "operationId": "update_note_api_v1_purchase_operations__operation_id__notes__note_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operation_id",
+            "required": true,
+            "schema": {
+              "title": "Operation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "title": "Note Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperationNoteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationNoteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Note",
         "tags": [
           "Purchase Operations",
           "Purchase Operations"
@@ -24332,6 +29748,231 @@
         ]
       }
     },
+    "/api/v1/tasks/activity": {
+      "get": {
+        "description": "Return the authorized operational history for the current company.",
+        "operationId": "activity_feed_api_v1_tasks_activity_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskActivityFeedResponse"
+                  },
+                  "title": "Response Activity Feed Api V1 Tasks Activity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activity Feed",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/boards": {
+      "get": {
+        "description": "List boards available in the current company.",
+        "operationId": "list_boards_api_v1_tasks_boards_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BoardResponse"
+                  },
+                  "title": "Response List Boards Api V1 Tasks Boards Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Boards",
+        "tags": [
+          "Tasks"
+        ]
+      },
+      "post": {
+        "description": "Create a new task board.",
+        "operationId": "create_board_api_v1_tasks_boards_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Board",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/calendar": {
+      "get": {
+        "description": "Return the canonical calendar projection for web and widget clients.",
+        "operationId": "unified_calendar_api_v1_tasks_calendar_get",
+        "parameters": [
+          {
+            "description": "Início do intervalo (YYYY-MM-DD)",
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "description": "Início do intervalo (YYYY-MM-DD)",
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Fim inclusivo do intervalo (YYYY-MM-DD)",
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "description": "Fim inclusivo do intervalo (YYYY-MM-DD)",
+              "format": "date",
+              "title": "End",
+              "type": "string"
+            }
+          },
+          {
+            "description": "general, team, personal ou private",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "general, team, personal ou private",
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnifiedCalendarResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unified Calendar",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
     "/api/v1/tasks/columns": {
       "get": {
         "description": "Get all board columns (seeds defaults if empty).",
@@ -24727,6 +30368,723 @@
         ]
       }
     },
+    "/api/v1/tasks/focus-state": {
+      "get": {
+        "operationId": "focus_state_api_v1_tasks_focus_state_get",
+        "parameters": [
+          {
+            "description": "Data local do plano (YYYY-MM-DD)",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data local do plano (YYYY-MM-DD)",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Focus State",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/focus/complete": {
+      "post": {
+        "operationId": "complete_focus_api_v1_tasks_focus_complete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Focus",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/focus/pause": {
+      "post": {
+        "operationId": "pause_focus_api_v1_tasks_focus_pause_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FocusCommand"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Focus",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/focus/start": {
+      "post": {
+        "operationId": "start_focus_api_v1_tasks_focus_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Focus",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/focus/switch": {
+      "post": {
+        "operationId": "switch_focus_api_v1_tasks_focus_switch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Focus",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/my-day": {
+      "get": {
+        "operationId": "focus_state_api_v1_tasks_my_day_get",
+        "parameters": [
+          {
+            "description": "Data local do plano (YYYY-MM-DD)",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data local do plano (YYYY-MM-DD)",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Focus State",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/my-day/candidates": {
+      "get": {
+        "operationId": "my_day_candidates_api_v1_tasks_my_day_candidates_get",
+        "parameters": [
+          {
+            "description": "Data local do plano (YYYY-MM-DD)",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data local do plano (YYYY-MM-DD)",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskResponse"
+                  },
+                  "title": "Response My Day Candidates Api V1 Tasks My Day Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Day Candidates",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/my-day/items": {
+      "post": {
+        "operationId": "add_my_day_item_api_v1_tasks_my_day_items_post",
+        "parameters": [
+          {
+            "description": "Data local do plano (YYYY-MM-DD)",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data local do plano (YYYY-MM-DD)",
+              "title": "Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanItemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyPlanItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add My Day Item",
+        "tags": [
+          "Tasks Focus"
+        ]
+      },
+      "put": {
+        "operationId": "reorder_my_day_api_v1_tasks_my_day_items_put",
+        "parameters": [
+          {
+            "description": "Data local do plano (YYYY-MM-DD)",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data local do plano (YYYY-MM-DD)",
+              "title": "Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanReorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder My Day",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/my-day/items/{task_id}": {
+      "delete": {
+        "operationId": "remove_my_day_item_api_v1_tasks_my_day_items__task_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Data local do plano (YYYY-MM-DD)",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data local do plano (YYYY-MM-DD)",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove My Day Item",
+        "tags": [
+          "Tasks Focus"
+        ]
+      },
+      "patch": {
+        "operationId": "update_my_day_item_schedule_api_v1_tasks_my_day_items__task_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Data local do plano (YYYY-MM-DD)",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data local do plano (YYYY-MM-DD)",
+              "title": "Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanItemScheduleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update My Day Item Schedule",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/my-day/quick-capture": {
+      "post": {
+        "operationId": "quick_capture_api_v1_tasks_my_day_quick_capture_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuickCaptureCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quick Capture",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/supervisors": {
+      "get": {
+        "description": "List supervisors available for optional task oversight.",
+        "operationId": "list_supervisors_api_v1_tasks_supervisors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserSchema"
+                  },
+                  "title": "Response List Supervisors Api V1 Tasks Supervisors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Supervisors",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/tags": {
+      "get": {
+        "description": "List label definitions available in the active company.",
+        "operationId": "list_task_tags_api_v1_tasks_tags_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskTagResponse"
+                  },
+                  "title": "Response List Task Tags Api V1 Tasks Tags Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Task Tags",
+        "tags": [
+          "Tasks"
+        ]
+      },
+      "post": {
+        "description": "Create a colored label for the active company.",
+        "operationId": "create_task_tag_api_v1_tasks_tags_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskTagCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskTagResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Task Tag",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/tasks/tasks": {
       "get": {
         "description": "Get all tasks, optionally filtered.",
@@ -24769,7 +31127,7 @@
             }
           },
           {
-            "description": "Scope: general, team, personal",
+            "description": "Scope: general, team, private",
             "in": "query",
             "name": "scope",
             "required": false,
@@ -24782,12 +31140,12 @@
                   "type": "null"
                 }
               ],
-              "description": "Scope: general, team, personal",
+              "description": "Scope: general, team, private",
               "title": "Scope"
             }
           },
           {
-            "description": "Owner ID (personal scope)",
+            "description": "Legacy owner filter; private scope is always current user",
             "in": "query",
             "name": "owner_id",
             "required": false,
@@ -24800,7 +31158,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Owner ID (personal scope)",
+              "description": "Legacy owner filter; private scope is always current user",
               "title": "Owner Id"
             }
           },
@@ -24820,70 +31178,6 @@
               ],
               "description": "Team ID (team scope)",
               "title": "Team Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Team-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Team-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Role"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Teams",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Teams"
             }
           }
         ],
@@ -24915,56 +31209,6 @@
       "post": {
         "description": "Create a new task.",
         "operationId": "create_task_api_v1_tasks_tasks_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-User-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Role"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Teams",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Teams"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -25013,70 +31257,6 @@
             "schema": {
               "title": "Task Id",
               "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Team-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Team-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Role"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Teams",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Teams"
             }
           }
         ],
@@ -25151,70 +31331,6 @@
               "title": "Task Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Team-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Team-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Role"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Teams",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Teams"
-            }
           }
         ],
         "requestBody": {
@@ -25266,70 +31382,6 @@
               "title": "Task Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Team-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Team-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Role"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Teams",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Teams"
-            }
           }
         ],
         "responses": {
@@ -25371,70 +31423,6 @@
               "title": "Task Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Team-Id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Team-Id"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Role"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-User-Teams",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-User-Teams"
-            }
           }
         ],
         "responses": {
@@ -25460,6 +31448,293 @@
         "summary": "Unlock Task",
         "tags": [
           "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/activity": {
+      "get": {
+        "operationId": "task_activity_api_v1_tasks__task_id__activity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskActivityResponse"
+                  },
+                  "title": "Response Task Activity Api V1 Tasks  Task Id  Activity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Task Activity",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/block": {
+      "post": {
+        "operationId": "block_task_api_v1_tasks__task_id__block_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Block Task",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/focus-plan": {
+      "get": {
+        "operationId": "get_focus_plan_api_v1_tasks__task_id__focus_plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFocusPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Focus Plan",
+        "tags": [
+          "Tasks Focus"
+        ]
+      },
+      "put": {
+        "operationId": "update_focus_plan_api_v1_tasks__task_id__focus_plan_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskFocusPlanUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFocusPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Focus Plan",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/focus-plan/suggest": {
+      "post": {
+        "description": "Suggest an execution plan without persisting or changing the task.",
+        "operationId": "suggest_focus_plan_api_v1_tasks__task_id__focus_plan_suggest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusCopilotSuggestionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Focus Plan",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/unblock": {
+      "post": {
+        "operationId": "unblock_task_api_v1_tasks__task_id__unblock_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unblock Task",
+        "tags": [
+          "Tasks Focus"
         ]
       }
     },
@@ -25522,6 +31797,32 @@
           }
         },
         "summary": "Create Team",
+        "tags": [
+          "Teams"
+        ]
+      }
+    },
+    "/api/v1/teams/mine": {
+      "get": {
+        "description": "Return only teams the authenticated user belongs to.",
+        "operationId": "list_my_teams_api_v1_teams_mine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamResponse"
+                  },
+                  "title": "Response List My Teams Api V1 Teams Mine Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List My Teams",
         "tags": [
           "Teams"
         ]

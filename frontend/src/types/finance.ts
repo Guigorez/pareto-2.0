@@ -127,3 +127,25 @@ export interface PostingFilters {
     offset?: number;
     limit?: number;
 }
+
+export interface BoletoData {
+    type: 'bancario' | 'concessionaria';
+    barcode: string;
+    barcode_formatted: string;
+    barcode_44?: string | null;
+    bank_code?: string | null;
+    bank_name?: string | null;
+    due_date?: string | null;
+    amount?: number;
+    beneficiary?: string | null;
+    cnpj?: string | null;
+    is_valid: boolean;
+}
+
+export interface BoletoParseResponse {
+    success: boolean;
+    message?: string | null;
+    attachment?: Attachment | null;
+    boleto?: BoletoData | null;
+}
+

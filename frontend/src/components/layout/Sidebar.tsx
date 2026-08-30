@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect, useMemo } from "react";
 import {
   Home,
@@ -29,6 +29,7 @@ import {
   BarChart3,
   SlidersHorizontal,
   CalendarRange,
+  CircleDollarSign,
   Truck,
   CalendarDays,
   AppWindow,
@@ -97,6 +98,7 @@ const baseNavGroups = [
           { label: "Luneta", href: "/vendas/luneta", icon: SlidersHorizontal, permission: PERMISSIONS.PAGE_SALES_GOALS },
           { label: "Viabilidade de Margem", href: "/vendas/viabilidade-margem", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
           { label: "Planejamento (S&OP)", href: "/vendas/planejamento", icon: CalendarRange, permission: PERMISSIONS.PAGE_SALES_SOP },
+          { label: "Planejamento 360", href: "/vendas/planejamento-v2", icon: CircleDollarSign, permission: PERMISSIONS.PAGE_SALES_SOP },
           { label: "Expedição", href: "/vendas/lisalog", icon: Truck, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
         ],
       },
@@ -143,6 +145,7 @@ const baseNavGroups = [
         permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
         children: [
           { label: "Configuração", href: "/configuracoes", icon: Settings, permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS },
+          { label: "Auditoria", href: "/configuracoes?tab=auditoria", icon: History, permission: PERMISSIONS.PAGE_SYSTEM_AUDIT },
         ],
       },
     ],
@@ -157,8 +160,8 @@ const BETA_ALLOWED_ROUTES = [
   "/vendas/lisalog", "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario", "/tarefas/historico", "/widget", "/configuracoes",
   "/marketing", "/compras", "/compras/gestao",
   "/compras/catalogo", "/compras/impostos",
-  "/compras/pesquisa-importacao", "/compras/fabricas", "/vendas/planejamento",
-  "/vendas/assistencia",
+  "/compras/pesquisa-importacao", "/compras/fabricas", "/vendas/planejamento", "/vendas/planejamento-v2",
+  "/vendas/assistencia", "/configuracoes?tab=auditoria",
 ];
 
 const filterBetaItem = (item: any): any => {
@@ -289,6 +292,7 @@ function NavItem({ item, isActive, isCollapsed }: { item: any, isActive: (href: 
 // ---------------------------------------------------------------------------
 export function Sidebar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { isCollapsed, toggleSidebar } = useSidebar();
   const { currentUser, logout, companies, activeCompany, handleCompanySwitch } = useUserContext();
   const { hasPermission } = useRBAC();
@@ -343,10 +347,21 @@ export function Sidebar() {
 
   // ---- Active route detection ----
   const isActive = (href: string) => {
+    if (href === "/configuracoes?tab=auditoria") {
+      return pathname === "/configuracoes" && searchParams.get("tab") === "auditoria";
+    }
+
+    if (href === "/configuracoes") {
+      return pathname === href && searchParams.get("tab") !== "auditoria";
+    }
+
     if (href === "/home") return pathname === "/" || pathname === "/home";
 
+    if (href === "/vendas/planejamento") return pathname === href;
+    if (href === "/vendas/planejamento-v2") return pathname.startsWith(href);
+
     if (href === "/vendas") {
-      const siblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog", "/vendas/assistencia"];
+      const siblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/planejamento-v2", "/vendas/lisalog", "/vendas/assistencia"];
       return pathname === "/vendas" || (pathname.startsWith("/vendas") && !siblings.some(s => pathname.startsWith(s)));
     }
 

@@ -2,17 +2,26 @@
 
 import { useEffect, useMemo, useState } from "react"
 import {
+  Bell,
   CalendarDays,
+  Calendar as CalendarIcon,
   Check,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Clock,
   ExternalLink,
+  Layers,
+  Link2,
   ListTodo,
   Loader2,
   Plus,
   RefreshCw,
+  Sparkles,
+  Users,
+  UserPlus,
   Video,
+  X,
 } from "lucide-react"
 import {
   addDays,
@@ -45,6 +54,7 @@ import { useUnifiedCalendar } from "./use-calendar"
 import type { CalendarEntry, VideoPlatform } from "./calendar-types"
 import { createCalendarEvent, fetchMicrosoftStatus, syncMicrosoftCalendar, type MicrosoftStatus } from "./calendar-api"
 import { WorkItemEditor } from "./work-item-editor"
+import { MeetingPreviewCard } from "./meeting-preview-card"
 import { useMyWorkTeams, useWorkItems, useWorkTags } from "./use-work-items"
 
 const WEEKDAYS_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
@@ -125,14 +135,38 @@ export default function CalendarWorkspace() {
   const [isSyncingGoogle, setIsSyncingGoogle] = useState(false)
   const [lastSyncTime, setLastSyncTime] = useState<string>("Agora há pouco")
 
+  // Preview Card state
+  const [previewEntry, setPreviewEntry] = useState<CalendarEntry | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
+
   // Event creation form
   const [newEventTitle, setNewEventTitle] = useState("")
   const [newEventDate, setNewEventDate] = useState(() => dateKey(new Date()))
   const [newEventStartTime, setNewEventStartTime] = useState("10:00")
-  const [newEventEndTime, setNewEventEndTime] = useState("11:00")
+  const [newEventEndTime, setNewEventEndTime] = useState("10:30")
   const [newEventCategory, setNewEventCategory] = useState("meetings")
   const [newEventPlatform, setNewEventPlatform] = useState<VideoPlatform>("microsoft_teams")
   const [newEventDescription, setNewEventDescription] = useState("")
+  const [newEventRecording, setNewEventRecording] = useState(true)
+  const [newEventAiNotetaking, setNewEventAiNotetaking] = useState(true)
+  const [newEventParticipants, setNewEventParticipants] = useState<string[]>(["Clara Mendes", "Guilherme Rezende"])
+
+  const createDurationText = useMemo(() => {
+    try {
+      const [sh, sm] = newEventStartTime.split(":").map(Number)
+      const [eh, em] = newEventEndTime.split(":").map(Number)
+      const diffMin = (eh * 60 + em) - (sh * 60 + sm)
+      if (diffMin <= 0) return "Horário inválido"
+      if (diffMin >= 60) {
+        const h = Math.floor(diffMin / 60)
+        const m = diffMin % 60
+        return m > 0 ? `${h}h ${m}m` : `${h}h`
+      }
+      return `${diffMin}m`
+    } catch {
+      return "30m"
+    }
+  }, [newEventStartTime, newEventEndTime])
 
   // Task Editor integration
   const [editorItem, setEditorItem] = useState<WorkItem | null>(null)
@@ -677,7 +711,8 @@ export default function CalendarWorkspace() {
                               if (entry.task_id) {
                                 handleOpenTaskEditor(entry.task_id)
                               } else {
-                                setActiveCardId(isActive ? null : entry.id)
+                                setPreviewEntry(entry)
+                                setPreviewOpen(true)
                               }
                             }}
                           >
@@ -701,16 +736,53 @@ export default function CalendarWorkspace() {
                                 </div>
 
                                 <div className="min-w-0 flex-1">
-                                  <p className="truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors leading-tight">
-                                    {entry.title}
-                                  </p>
-                                  <p className="font-mono text-[9px] text-muted-foreground mt-0.5">
-                                    {entryTimeRange(entry)}
-                                  </p>
-                                  <div className="mt-1 flex flex-wrap items-center gap-1">
-                                    {entry.kind === "planned_block" ? <span className="rounded bg-violet-500/10 px-1 py-0.5 text-[9px] font-semibold text-violet-700 dark:text-violet-300">Bloco planejado</span> : null}
-                                    {entry.kind === "deadline" ? <span className="rounded bg-emerald-500/10 px-1 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">Prazo</span> : null}
-                                    {conflictIds.has(entry.id) ? <span className="rounded bg-rose-500/10 px-1 py-0.5 text-[9px] font-semibold text-rose-700 dark:text-rose-300">Conflito</span> : null}
+                                  <div className="flex items-center justify-between gap-1">
+                                    <p className="truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors leading-tight">
+                                      {entry.title}
+                                    </p>
+                                    {entry.participants && entry.participants.length > 0 && (
+                                      <div className="flex items-center -space-x-1.5 shrink-0">
+                                        {entry.participants.slice(0, 2).map((p, idx) => (
+                                          <div
+                                            key={p.id || idx}
+                                            className="size-4 rounded-full border border-card bg-muted text-[7px] font-bold text-foreground flex items-center justify-center uppercase shadow-2xs"
+                                            title={p.name}
+                                          >
+                                            {p.name.charAt(0)}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 flex-wrap mt-0.5 text-[9px] font-mono text-muted-foreground">
+                                    <span>{entryTimeRange(entry)}</span>
+                                    {isTeams ? (
+                                      <span className="inline-flex items-center gap-0.5 font-sans font-semibold text-indigo-600 dark:text-indigo-400">
+                                        · Teams
+                                      </span>
+                                    ) : isMeet ? (
+                                      <span className="inline-flex items-center gap-0.5 font-sans font-semibold text-blue-600 dark:text-blue-400">
+                                        · Meet
+                                      </span>
+                                    ) : null}
+                                    {entry.category === "meetings" || entry.kind === "meeting" ? (
+                                      <span className="font-sans text-muted-foreground">· Reunião</span>
+                                    ) : null}
+                                    {entry.kind === "planned_block" ? (
+                                      <span className="rounded bg-violet-500/10 px-1 py-0.2 font-sans font-semibold text-violet-700 dark:text-violet-300">
+                                        Bloco
+                                      </span>
+                                    ) : null}
+                                    {entry.kind === "deadline" ? (
+                                      <span className="rounded bg-emerald-500/10 px-1 py-0.2 font-sans font-semibold text-emerald-700 dark:text-emerald-300">
+                                        Prazo
+                                      </span>
+                                    ) : null}
+                                    {conflictIds.has(entry.id) ? (
+                                      <span className="rounded bg-rose-500/10 px-1 py-0.2 font-sans font-semibold text-rose-700 dark:text-rose-300">
+                                        Conflito
+                                      </span>
+                                    ) : null}
                                   </div>
                                 </div>
                               </div>
@@ -856,7 +928,16 @@ export default function CalendarWorkspace() {
                         {dayEntries.slice(0, 3).map((entry) => (
                           <div
                             key={entry.id}
-                            className="truncate rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-foreground shadow-2xs flex items-center gap-1"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (entry.task_id) {
+                                handleOpenTaskEditor(entry.task_id)
+                              } else {
+                                setPreviewEntry(entry)
+                                setPreviewOpen(true)
+                              }
+                            }}
+                            className="truncate rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-foreground shadow-2xs flex items-center gap-1 hover:border-primary/50 cursor-pointer transition-colors"
                           >
                             <span className={cn("size-1.5 shrink-0 rounded-full", entry.platform === "microsoft_teams" ? "bg-indigo-500" : entry.meet_url ? "bg-blue-500" : "bg-emerald-500")} />
                             <span className="truncate">{entry.title}</span>
@@ -891,8 +972,16 @@ export default function CalendarWorkspace() {
                     return (
                       <div
                         key={entry.id}
+                        onClick={() => {
+                          if (entry.task_id) {
+                            handleOpenTaskEditor(entry.task_id)
+                          } else {
+                            setPreviewEntry(entry)
+                            setPreviewOpen(true)
+                          }
+                        }}
                         className={cn(
-                          "flex items-start gap-4 rounded-xl border border-border bg-card p-4 shadow-2xs hover:border-primary/40 transition-colors",
+                          "flex items-start gap-4 rounded-xl border border-border bg-card p-4 shadow-2xs hover:border-primary/40 transition-colors cursor-pointer",
                           entry.kind === "planned_block" && "border-violet-500/40 bg-violet-500/[0.025]",
                           conflictIds.has(entry.id) && "border-rose-500/60 bg-rose-500/[0.04]",
                         )}
@@ -1092,76 +1181,223 @@ export default function CalendarWorkspace() {
 
       {/* ── DIALOG DE NOVO EVENTO / REUNIÃO (TEAMS & GOOGLE MEET) ── */}
       <Dialog open={createEventOpen} onOpenChange={setCreateEventOpen}>
-        <DialogContent className="max-w-md border-border bg-card text-foreground">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
-              <CalendarDays className="size-4 text-primary" /> Novo Evento ou Reunião
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Agende um compromisso no calendário compartilhado. A sala de vídeo pode ser conectada depois.
-            </DialogDescription>
+        <DialogContent className="w-full max-w-[440px] p-0 overflow-hidden border-border bg-card text-foreground rounded-2xl shadow-2xl gap-0">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Novo Evento ou Reunião</DialogTitle>
+            <DialogDescription>Agende um compromisso corporativo</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreateEvent} className="space-y-3.5">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">Título do Evento</label>
+          {/* 1. TOP HEADER (Icon + Inline Title + Subtitle + Attendee Stack + Close) */}
+          <div className="p-4 border-b border-border/50 bg-card">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                {/* Platform Icon */}
+                <div
+                  className={cn(
+                    "size-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs transition-colors",
+                    newEventPlatform === "microsoft_teams"
+                      ? "bg-indigo-600 text-white shadow-indigo-500/20"
+                      : newEventPlatform === "google_meet"
+                      ? "bg-blue-600 text-white shadow-blue-500/20"
+                      : "bg-purple-600 text-white shadow-purple-500/20"
+                  )}
+                >
+                  {newEventPlatform === "microsoft_teams" ? (
+                    <img src="/logos/microsoft-teams.svg" alt="Teams" className="size-5 brightness-0 invert" />
+                  ) : newEventPlatform === "google_meet" ? (
+                    <img src="/logos/google-meet.svg" alt="Meet" className="size-5 brightness-0 invert" />
+                  ) : (
+                    <CalendarIcon className="size-5 text-white" />
+                  )}
+                </div>
+
+                {/* Title & Subtitle */}
+                <div className="min-w-0 flex-1">
+                  <Input
+                    value={newEventTitle}
+                    onChange={(e) => setNewEventTitle(e.target.value)}
+                    placeholder="Product demo with FinPay"
+                    className="h-6 border-none shadow-none text-sm font-bold p-0 focus-visible:ring-0 bg-transparent placeholder:text-muted-foreground/60 text-foreground"
+                    autoFocus
+                  />
+                  <p className="text-xs text-muted-foreground mt-0.5 capitalize">
+                    {newEventDate ? format(parseISO(`${newEventDate}T12:00:00`), "dd MMM", { locale: ptBR }) : "Hoje"}, {newEventStartTime}
+                  </p>
+                </div>
+              </div>
+
+              {/* Right: Avatar Stack & Close */}
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center -space-x-2 overflow-hidden py-1">
+                  {newEventParticipants.slice(0, 3).map((name, idx) => (
+                    <div
+                      key={idx}
+                      className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-bold text-foreground shadow-2xs ring-1 ring-border/40 uppercase"
+                      title={name}
+                    >
+                      {name.charAt(0)}
+                    </div>
+                  ))}
+                  {newEventParticipants.length > 3 && (
+                    <div className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[9px] font-bold text-muted-foreground">
+                      +{newEventParticipants.length - 3}
+                    </div>
+                  )}
+                </div>
+
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setCreateEventOpen(false)}
+                  className="size-7 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <form onSubmit={handleCreateEvent} className="p-4 space-y-2.5 text-xs">
+            {/* Row 1: Data (Lateral) */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-muted-foreground font-medium shrink-0">
+                <CalendarIcon className="size-3.5" />
+                <span>Data</span>
+              </div>
               <Input
-                value={newEventTitle}
-                onChange={(e) => setNewEventTitle(e.target.value)}
-                placeholder="Ex.: Alinhamento de Metas & Indicadores"
-                className="h-9 text-xs"
-                autoFocus
+                type="date"
+                value={newEventDate}
+                onChange={(e) => setNewEventDate(e.target.value)}
+                className="h-7 text-xs font-medium rounded-lg border border-border/80 bg-muted/30 px-2 py-1 w-auto font-sans shadow-2xs"
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">Data</label>
-                <Input
-                  type="date"
-                  value={newEventDate}
-                  onChange={(e) => setNewEventDate(e.target.value)}
-                  className="h-9 text-xs font-mono"
-                />
+            {/* Row 2: Horário (Lateral) */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-muted-foreground font-medium shrink-0">
+                <Clock className="size-3.5" />
+                <span>Horário</span>
               </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">Início</label>
+              <div className="flex items-center gap-1.5 font-mono text-xs">
                 <Input
                   type="time"
                   value={newEventStartTime}
                   onChange={(e) => setNewEventStartTime(e.target.value)}
-                  className="h-9 text-xs font-mono"
+                  className="h-7 w-18 px-1.5 font-mono text-xs rounded-lg border border-border/80 bg-muted/30 shadow-2xs"
                 />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">Término</label>
+                <span className="text-muted-foreground text-[10px]">às</span>
                 <Input
                   type="time"
                   value={newEventEndTime}
                   onChange={(e) => setNewEventEndTime(e.target.value)}
-                  className="h-9 text-xs font-mono"
+                  className="h-7 w-18 px-1.5 font-mono text-xs rounded-lg border border-border/80 bg-muted/30 shadow-2xs"
+                />
+                <span className="text-muted-foreground text-[11px] font-sans">
+                  ({createDurationText})
+                </span>
+              </div>
+            </div>
+
+            {/* Row 3: Plataforma (Lateral: Reunião | Meet | Teams | Presencial) */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-muted-foreground font-medium shrink-0">
+                <Link2 className="size-3.5" />
+                <span>Plataforma</span>
+              </div>
+              <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-0.5 shadow-2xs">
+                {[
+                  { key: "microsoft_teams" as VideoPlatform, label: "Teams", icon: "/logos/microsoft-teams.svg" },
+                  { key: "google_meet" as VideoPlatform, label: "Meet", icon: "/logos/google-meet.svg" },
+                  { key: "none" as VideoPlatform, label: "Presencial", icon: null },
+                ].map((item) => {
+                  const isSelected = newEventPlatform === item.key
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setNewEventPlatform(item.key)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                        isSelected
+                          ? item.key === "microsoft_teams"
+                            ? "bg-indigo-600 text-white shadow-2xs"
+                            : item.key === "google_meet"
+                            ? "bg-blue-600 text-white shadow-2xs"
+                            : "bg-primary text-primary-foreground shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                      )}
+                    >
+                      {item.icon ? (
+                        <img
+                          src={item.icon}
+                          alt={item.label}
+                          className={cn("size-3.5 object-contain", isSelected && "brightness-0 invert")}
+                        />
+                      ) : (
+                        <CalendarIcon className="size-3.5" />
+                      )}
+                      <span>{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Row 4: Notificação (Lateral) */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-muted-foreground font-medium shrink-0">
+                <Bell className="size-3.5" />
+                <span>Notificação</span>
+              </div>
+              <div className="rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs">
+                30 minutos antes
+              </div>
+            </div>
+
+            {/* Row 5: Gravação (Lateral) */}
+            <div className="flex items-center justify-between gap-3 pt-0.5">
+              <div className="flex items-center gap-2 text-muted-foreground font-medium shrink-0">
+                <Video className="size-3.5" />
+                <span>Gravação</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={cn("text-[11px] font-semibold", newEventRecording ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+                  {newEventRecording ? "On" : "Off"}
+                </span>
+                <Switch
+                  checked={newEventRecording}
+                  onCheckedChange={setNewEventRecording}
+                  className="scale-85 data-[state=checked]:bg-emerald-500 cursor-pointer"
                 />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">Plataforma de Videoconferência</label>
-              <Select value={newEventPlatform} onValueChange={(val: VideoPlatform) => setNewEventPlatform(val)}>
-                <SelectTrigger className="h-9 w-full text-xs">
-                  <SelectValue placeholder="Selecione a plataforma" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="microsoft_teams">🟣 Microsoft Teams</SelectItem>
-                  <SelectItem value="google_meet">🔵 Google Meet</SelectItem>
-                  <SelectItem value="none">⚪ Presencial / Sem Link de Vídeo</SelectItem>
-                </SelectContent>
-              </Select>
+            {/* Row 6: AI Notetaking (Lateral) */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-muted-foreground font-medium shrink-0">
+                <Sparkles className="size-3.5 text-amber-500" />
+                <span>AI Notetaking</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={cn("text-[11px] font-semibold", newEventAiNotetaking ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+                  {newEventAiNotetaking ? "On" : "Off"}
+                </span>
+                <Switch
+                  checked={newEventAiNotetaking}
+                  onCheckedChange={setNewEventAiNotetaking}
+                  className="scale-85 data-[state=checked]:bg-emerald-500 cursor-pointer"
+                />
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">Categoria</label>
+            {/* Row 7: Categoria (Lateral) */}
+            <div className="flex items-center justify-between gap-3 pt-0.5">
+              <div className="flex items-center gap-2 text-muted-foreground font-medium shrink-0">
+                <Layers className="size-3.5" />
+                <span>Categoria</span>
+              </div>
               <Select value={newEventCategory} onValueChange={setNewEventCategory}>
-                <SelectTrigger className="h-9 w-full text-xs">
+                <SelectTrigger className="h-7 w-auto min-w-[150px] text-xs font-mono rounded-lg border-border/80 bg-muted/40 shadow-2xs">
                   <SelectValue placeholder="Selecione a categoria" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1174,21 +1410,62 @@ export default function CalendarWorkspace() {
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">Descrição / Pauta (Opcional)</label>
+            {/* Participantes */}
+            <div className="pt-2 border-t border-border/50 space-y-2">
+              <p className="text-xs font-semibold text-foreground tracking-tight">
+                Participantes ({newEventParticipants.length})
+              </p>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {newEventParticipants.map((name) => (
+                  <div
+                    key={name}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/30 pl-1 pr-1.5 py-0.5 text-xs font-medium text-foreground shadow-2xs"
+                  >
+                    <div className="size-4.5 rounded-full bg-primary/15 text-primary flex items-center justify-center text-[9px] font-bold uppercase">
+                      {name.charAt(0)}
+                    </div>
+                    <span className="text-[11px] truncate max-w-[110px]">{name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setNewEventParticipants(prev => prev.filter(n => n !== name))}
+                      className="size-3.5 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="size-2.5" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const promptName = prompt("Nome do participante ou email:")
+                    if (promptName && promptName.trim() && !newEventParticipants.includes(promptName.trim())) {
+                      setNewEventParticipants(prev => [...prev, promptName.trim()])
+                    }
+                  }}
+                  className="size-6 rounded-full border border-dashed border-border hover:border-primary/50 text-muted-foreground hover:text-primary flex items-center justify-center text-xs cursor-pointer transition-colors shadow-2xs"
+                  title="Adicionar participante"
+                >
+                  <UserPlus className="size-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* Pauta & Descrição */}
+            <div className="pt-2 border-t border-border/50 space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">Pauta & Descrição (Opcional)</label>
               <Textarea
                 value={newEventDescription}
                 onChange={(e) => setNewEventDescription(e.target.value)}
-                placeholder="Objetivo da reunião, tópicos de discussão ou links..."
-                className="min-h-16 resize-none text-xs"
+                placeholder="Objetivo da reunião, tópicos de discussão ou contexto..."
+                className="min-h-16 resize-none text-xs rounded-xl"
               />
             </div>
 
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCreateEventOpen(false)}>
+            <DialogFooter className="pt-3 border-t border-border flex items-center justify-between">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCreateEventOpen(false)} className="text-xs">
                 Cancelar
               </Button>
-              <Button type="submit" disabled={!newEventTitle.trim()}>
+              <Button type="submit" size="sm" disabled={!newEventTitle.trim()} className="text-xs font-semibold shadow-2xs">
                 Criar Evento
               </Button>
             </DialogFooter>
@@ -1212,8 +1489,8 @@ export default function CalendarWorkspace() {
             {/* Card Microsoft Teams / 365 */}
             <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4 shadow-2xs">
               <div className="flex items-start gap-3">
-                <div className="flex size-9 items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-600">
-                  <Video className="size-4 text-indigo-600 dark:text-indigo-400" />
+                <div className="flex size-9 items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-1.5">
+                  <img src="/logos/microsoft-teams.svg" alt="Microsoft Teams" className="size-5 object-contain" />
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-foreground">Microsoft 365 / Teams</h4>
@@ -1254,8 +1531,8 @@ export default function CalendarWorkspace() {
             {/* Card Google Workspace / Meet */}
             <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4 shadow-2xs">
               <div className="flex items-start gap-3">
-                <div className="flex size-9 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-500/10 text-primary">
-                  <Video className="size-4 text-primary" />
+                <div className="flex size-9 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-500/10 p-1.5">
+                  <img src="/logos/google-meet.svg" alt="Google Meet" className="size-5 object-contain" />
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-foreground">Google Workspace / Meet</h4>
@@ -1302,6 +1579,26 @@ export default function CalendarWorkspace() {
         statusCounts={{}}
         open={editorOpen}
         onOpenChange={setEditorOpen}
+      />
+
+      {/* ── MEETING PREVIEW CARD (MODAL EXECUTIVO DE DETALHES DE REUNIÃO) ── */}
+      <MeetingPreviewCard
+        entry={previewEntry}
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        onEdit={(entry) => {
+          setNewEventTitle(entry.title)
+          setNewEventDate(entry.start_at.slice(0, 10))
+          setNewEventStartTime(entry.start_at.slice(11, 16) || "10:00")
+          setNewEventEndTime(entry.end_at.slice(11, 16) || "10:30")
+          setNewEventDescription(entry.description || "")
+          setNewEventPlatform(entry.platform || "microsoft_teams")
+          setCreateEventOpen(true)
+        }}
+        onDelete={() => {
+          toast.success("Evento removido da agenda.")
+          refetchCalendar()
+        }}
       />
     </div>
   )

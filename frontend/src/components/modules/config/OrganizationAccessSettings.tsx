@@ -1,0 +1,1131 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BriefcaseBusiness,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  Eye,
+  GitBranch,
+  KeyRound,
+  Loader2,
+  LockKeyhole,
+  Plus,
+  RefreshCcw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  UserRoundCog,
+  Users,
+  WandSparkles,
+  X,
+} from 'lucide-react'
+import { toast } from 'sonner'
+
+import { useMembers } from '@/hooks/use-members'
+import { useTeams } from '@/hooks/use-teams'
+import {
+  useAccessRoles,
+  useActivateCoverage,
+  useAssignAccessRole,
+  useAssignUserFunction,
+  useAssignResponsibility,
+  useAssignUserTeam,
+  useCoveragePlans,
+  useCreateCoverage,
+  useCreateAccessRole,
+  useCreateOrganizationFunction,
+  useCreateOperationalResponsibility,
+  useOrganizationCapabilities,
+  useOperationalResponsibilities,
+  useOrganizationFunctions,
+  useUserEffectiveAccess,
+  useUserFunctionAssignments,
+  useRemoveUserTeam,
+  useUserTeamMemberships,
+} from '@/hooks/use-organization'
+import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
+const scopeLabels: Record<string, string> = {
+  own: 'Próprio',
+  team: 'Equipe',
+  company: 'Empresa',
+  global: 'Global',
+}
+
+const capabilityResourceLabels: Record<string, string> = {
+  tasks: 'Tarefas',
+  teams: 'Equipes',
+  sales: 'Vendas',
+  marketing: 'Marketing',
+  operations: 'Operação',
+  inventory: 'Inventário',
+  procurement: 'Procurement e importação',
+  finance: 'Financeiro',
+  it: 'TI',
+  access: 'Organização e acessos',
+}
+
+const capabilityActionLabels: Record<string, string> = {
+  view_own: 'Visualizar próprias',
+  view_team: 'Visualizar equipe',
+  view_company: 'Visualizar empresa',
+  create: 'Criar',
+  edit: 'Editar',
+  create_edit: 'Criar/Editar',
+  assign: 'Atribuir',
+  change_priority: 'Alterar prioridade',
+  approve: 'Aprovar',
+  cancel: 'Cancelar',
+  audit: 'Auditar',
+  view: 'Visualizar',
+  manage: 'Gerenciar',
+  manage_labels: 'Gerenciar etiquetas',
+  manage_supplier: 'Gerenciar fornecedores',
+  update: 'Atualizar',
+  manage_members: 'Gerenciar membros',
+  manage_roles: 'Gerenciar papéis',
+  manage_responsibilities: 'Gerenciar responsabilidades',
+  manage_coverage: 'Gerenciar coberturas',
+  boards_manage: 'Gerenciar quadros',
+  columns_manage: 'Gerenciar colunas',
+  tags_manage: 'Gerenciar etiquetas',
+  calendar_manage: 'Gerenciar calendário',
+  activity_view: 'Consultar histórico',
+  focus_ai_suggest: 'Executar sugestão de foco',
+  block_manage: 'Gerenciar bloqueios',
+  sync: 'Sincronizar',
+  goals_manage: 'Gerenciar metas',
+  goals_activity: 'Registrar acompanhamento',
+  sop_manage: 'Gerenciar planejamento',
+  sop_export: 'Exportar compras planejadas',
+  margin_view: 'Consultar análise de margem',
+  ads_groups_manage: 'Gerenciar grupos ADS',
+  ads_spend_manage: 'Gerenciar gastos ADS',
+  ads_import: 'Importar gastos ADS',
+  ads_reprocess: 'Reprocessar anúncios',
+  ads_safety_manage: 'Gerenciar segurança ADS',
+  manage_visibility: 'Gerenciar visibilidade',
+  groups_manage: 'Gerenciar grupos',
+  orders_manage: 'Gerenciar pedidos',
+  operations_manage: 'Gerenciar operações',
+  documents_manage: 'Gerenciar documentos',
+  notes_manage: 'Gerenciar notas',
+  factories_manage: 'Gerenciar fábricas',
+  catalog_manage: 'Gerenciar catálogo',
+  taxes_manage: 'Gerenciar tributos',
+  simulate: 'Simular',
+  reports_export: 'Exportar relatórios',
+  labels_export: 'Exportar etiquetas',
+  sync_sop: 'Sincronizar com S&OP',
+  recurring_manage: 'Gerenciar recorrências',
+  categories_manage: 'Gerenciar categorias',
+  dre_manage: 'Gerenciar DRE',
+  boleto_parse: 'Ler boleto',
+  marketplace_manage: 'Gerenciar marketplaces',
+  marketplace_confirm: 'Confirmar consolidação',
+  lisalog_manage: 'Gerenciar LisaLog',
+  lisalog_export: 'Exportar LisaLog',
+  members_manage: 'Gerenciar pessoas',
+  teams_manage: 'Gerenciar equipes',
+  functions_manage: 'Gerenciar funções',
+  assignments_manage: 'Gerenciar atribuições',
+  export: 'Exportar',
+  execute_analysis: 'Executar análise',
+}
+
+function capabilityDisplayName(key: string) {
+  const [resource, action] = key.split('.')
+  if (resource === 'tasks' && ['view', 'view_own', 'view_team', 'view_company'].includes(action)) {
+    return 'Tarefas · Ver'
+  }
+  if (resource === 'tasks' && ['create', 'edit'].includes(action)) {
+    return 'Tarefas · Criar/Editar'
+  }
+  return `${capabilityResourceLabels[resource] || resource} · ${capabilityActionLabels[action] || action || key}`
+}
+
+const guidedSteps = [
+  { label: 'Pessoa e equipe', icon: Users },
+  { label: 'Função', icon: BriefcaseBusiness },
+  { label: 'Responsabilidades', icon: GitBranch },
+  { label: 'Papel', icon: KeyRound },
+  { label: 'Revisão', icon: CheckCircle2 },
+] as const
+
+function slugify(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function initials(name: string | null | undefined) {
+  return (name || '?')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('')
+}
+
+function toIsoOrUndefined(value: string) {
+  if (!value) return undefined
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
+}
+
+function formatDate(value: string | null | undefined) {
+  if (!value) return '—'
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
+}
+
+type CoverageDraftAssignment = {
+  responsibility_id: string
+  target_user_id: string
+  mode: 'share' | 'replace' | 'read_only'
+}
+
+type GuidedSetupDraft = {
+  memberId: string
+  teamId: string
+  teamRole: string
+  functionId: string
+  functionIsPrimary: boolean
+  responsibilityIds: number[]
+  roleId: string
+}
+
+type CapabilityOption = {
+  id: number
+  key: string
+  resource: string
+  action: string
+  description?: string | null
+  is_sensitive: boolean
+  implemented: boolean
+}
+
+type CapabilityDisplayRow = {
+  id: string
+  resource: string
+  title: string
+  detail?: string
+  actionLabel: string
+  capabilityIds: number[]
+  is_sensitive: boolean
+  fixed?: boolean
+  searchText: string
+}
+
+function CapabilitySelector({
+  capabilities,
+  selected,
+  onChange,
+}: {
+  capabilities: CapabilityOption[]
+  selected: number[]
+  onChange: (next: number[]) => void
+}) {
+  const [search, setSearch] = useState('')
+  const activeCapabilities = useMemo(
+    () => capabilities.filter((capability) => capability.implemented),
+    [capabilities],
+  )
+  const displayCapabilities = useMemo<CapabilityDisplayRow[]>(() => {
+    const rows: CapabilityDisplayRow[] = []
+    const taskCapabilities = capabilities.filter((capability) => capability.key.startsWith('tasks.'))
+    const taskCreateEditIds = taskCapabilities
+      .filter((capability) => capability.implemented && ['tasks.create', 'tasks.edit'].includes(capability.key))
+      .map((capability) => capability.id)
+
+    // Task visibility is a product rule, not a checkbox: every company
+    // member sees shared work, while private tasks remain owner-only.
+    if (taskCapabilities.length > 0) {
+      rows.push({
+        id: 'tasks.view',
+        resource: 'tasks',
+        title: 'Ver',
+        detail: 'Tarefas não privadas ficam visíveis para toda a empresa.',
+        actionLabel: 'Ver',
+        capabilityIds: [],
+        is_sensitive: false,
+        fixed: true,
+        searchText: 'tarefas ver visualizar visualizar tarefas empresa compartilhadas',
+      })
+      if (taskCreateEditIds.length > 0) {
+        rows.push({
+          id: 'tasks.create_edit',
+          resource: 'tasks',
+          title: 'Criar/Editar',
+          detail: 'Criar novas tarefas e alterar tarefas compartilhadas.',
+          actionLabel: 'Criar/Editar',
+          capabilityIds: taskCreateEditIds,
+          is_sensitive: false,
+          searchText: 'tarefas criar editar criar editar',
+        })
+      }
+    }
+
+    activeCapabilities
+      .filter((capability) => !capability.key.startsWith('tasks.'))
+      .forEach((capability) => {
+        const actionKey = capability.key.split('.')[1] || capability.key
+        rows.push({
+          id: `capability-${capability.id}`,
+          resource: capability.resource,
+          title: capability.description || capability.key,
+          detail: capability.key,
+          actionLabel: capabilityActionLabels[actionKey] || actionKey,
+          capabilityIds: [capability.id],
+          is_sensitive: capability.is_sensitive,
+          searchText: [capability.description, capability.key, capability.resource, actionKey].filter(Boolean).join(' '),
+        })
+      })
+
+    return rows
+  }, [activeCapabilities, capabilities])
+  const isRowChecked = (row: CapabilityDisplayRow) => row.fixed === true || (row.capabilityIds.length > 0 && row.capabilityIds.every((id) => selected.includes(id)))
+  const filteredCapabilities = useMemo(() => {
+    const normalizedSearch = search.trim().toLocaleLowerCase()
+    if (!normalizedSearch) return displayCapabilities
+    return displayCapabilities.filter((row) => row.searchText.toLocaleLowerCase().includes(normalizedSearch))
+  }, [displayCapabilities, search])
+  const grouped = filteredCapabilities.reduce<Record<string, CapabilityDisplayRow[]>>((acc, row) => {
+    acc[row.resource] = [...(acc[row.resource] || []), row]
+    return acc
+  }, {})
+  const configurableRows = displayCapabilities.filter((row) => !row.fixed)
+  const selectedConfigurableCount = configurableRows.filter(isRowChecked).length
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <Label className="text-xs font-semibold">Ações permitidas</Label>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Escolha apenas o que pode ser feito. A visualização de tarefas compartilhadas já é automática.
+          </p>
+        </div>
+        <Badge variant="secondary" className="w-fit text-[10px]">{displayCapabilities.some((row) => row.fixed) ? `Ver automático · ${selectedConfigurableCount} de ${configurableRows.length} configuráveis` : `${selectedConfigurableCount} de ${configurableRows.length} incluídas`}</Badge>
+      </div>
+      {displayCapabilities.length > 0 && <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar ação..." aria-label="Buscar ação" className="h-9 pl-9 text-xs" />
+      </div>}
+      {displayCapabilities.length > 0 ? (filteredCapabilities.length > 0 ? <div className="space-y-3">
+        {Object.entries(grouped).map(([group, items]) => {
+          const groupSelectedCount = items.filter(isRowChecked).length
+          return (
+            <div key={group} className="overflow-hidden rounded-xl border border-border/70">
+              <div className="flex items-center justify-between gap-3 border-b border-border/70 bg-muted/20 px-3 py-2.5">
+                <p className="text-xs font-semibold">{capabilityResourceLabels[group] || group}</p>
+                <Badge variant="outline" className="text-[10px]">{groupSelectedCount}/{items.length}</Badge>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left text-xs">
+                  <thead className="border-b border-border/60 bg-card text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <tr><th className="w-10 px-3 py-2" /><th className="px-3 py-2 font-semibold">Permissão</th><th className="w-44 px-3 py-2 font-semibold">Ação</th><th className="w-24 px-3 py-2 text-right font-semibold">Estado</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {items.map((row) => {
+                      const checked = isRowChecked(row)
+                      return (
+                        <tr key={row.id} className={cn('transition-colors', checked && 'bg-primary/[0.035]')}>
+                          <td className="px-3 py-3 align-top">
+                            {row.fixed ? <span className="inline-flex size-5 items-center justify-center rounded-md bg-primary text-primary-foreground" aria-label="Sempre ativo"><CheckCircle2 className="size-3.5" /></span> : <Checkbox id={row.id} checked={checked} onCheckedChange={(value) => {
+                              const next = value === true
+                                ? [...new Set([...selected, ...row.capabilityIds])]
+                                : selected.filter((id) => !row.capabilityIds.includes(id))
+                              onChange(next)
+                            }} aria-label={`Selecionar ${row.title}`} />}
+                          </td>
+                          <td className="px-3 py-3 align-top"><label htmlFor={row.fixed ? undefined : row.id} className={cn('block', !row.fixed && 'cursor-pointer')}><span className="flex items-center gap-1.5 font-medium text-foreground">{row.title}{row.is_sensitive && <LockKeyhole className="size-3 shrink-0 text-amber-600" />}</span>{row.detail && <span className={cn('mt-1 block text-[10px]', row.fixed ? 'text-muted-foreground' : 'font-mono text-muted-foreground')}>{row.detail}</span>}</label></td>
+                          <td className="px-3 py-3 align-top"><Badge variant="outline" className="font-normal">{row.actionLabel}</Badge></td>
+                          <td className="px-3 py-3 text-right align-top"><span className={cn('text-[10px] font-medium', checked ? 'text-primary' : 'text-muted-foreground')}>{row.fixed ? 'Sempre ativo' : checked ? 'Incluída' : 'Disponível'}</span></td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )
+        })}
+      </div> : <div className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhuma permissão encontrada para esta busca.</div>) : <div className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhuma capacidade está disponível para atribuição.</div>}
+      {capabilities.some((capability) => !capability.implemented) && (
+        <p className="text-[11px] text-muted-foreground">
+          Outras ações estão em planejamento e não aparecem aqui até serem implementadas.
+        </p>
+      )}
+    </div>
+  )
+}
+
+function FormActions({ onCancel, pending }: { onCancel: () => void; pending: boolean }) {
+  return (
+    <div className="flex justify-end gap-2 border-t border-border/70 pt-4">
+      <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={pending}>Cancelar</Button>
+      <Button type="submit" size="sm" disabled={pending} className="gap-1.5">
+        {pending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+        Salvar
+      </Button>
+    </div>
+  )
+}
+
+export function OrganizationAccessSettings() {
+  const membersQuery = useMembers()
+  const teamsQuery = useTeams()
+  const functionsQuery = useOrganizationFunctions()
+  const capabilitiesQuery = useOrganizationCapabilities()
+  const rolesQuery = useAccessRoles()
+  const responsibilitiesQuery = useOperationalResponsibilities()
+  const createFunction = useCreateOrganizationFunction()
+  const createRole = useCreateAccessRole()
+  const createResponsibility = useCreateOperationalResponsibility()
+  const assignAccessRole = useAssignAccessRole()
+  const assignUserFunction = useAssignUserFunction()
+  const assignResponsibility = useAssignResponsibility()
+  const assignUserTeam = useAssignUserTeam()
+  const removeUserTeam = useRemoveUserTeam()
+  const coveragePlansQuery = useCoveragePlans()
+  const createCoverage = useCreateCoverage()
+  const activateCoverage = useActivateCoverage()
+
+  const [functionFormOpen, setFunctionFormOpen] = useState(false)
+  const [roleFormOpen, setRoleFormOpen] = useState(false)
+  const [responsibilityFormOpen, setResponsibilityFormOpen] = useState(false)
+  const [selectedMemberId, setSelectedMemberId] = useState<string>()
+  const [functionAssignmentDraft, setFunctionAssignmentDraft] = useState({ function_id: '', is_primary: false, reason: '' })
+  const [teamAssignmentDraft, setTeamAssignmentDraft] = useState({ team_id: '', membership_role: 'member', reason: '' })
+  const [roleAssignmentDraft, setRoleAssignmentDraft] = useState({ role_id: '', starts_at: '', ends_at: '', reason: '' })
+  const [responsibilityAssignmentDraft, setResponsibilityAssignmentDraft] = useState({ responsibility_id: '', assignment_kind: 'permanent' as 'permanent' | 'temporary', starts_at: '', ends_at: '', reason: '' })
+  const [coverageDraft, setCoverageDraft] = useState({ absent_user_id: '', starts_at: '', ends_at: '', reason: '', assignments: [] as CoverageDraftAssignment[] })
+  const [lastCoverage, setLastCoverage] = useState<Awaited<ReturnType<typeof createCoverage.mutateAsync>>>()
+  const [guidedSetupOpen, setGuidedSetupOpen] = useState(false)
+  const [guidedStep, setGuidedStep] = useState(0)
+  const [guidedDraft, setGuidedDraft] = useState<GuidedSetupDraft>({
+    memberId: '',
+    teamId: '',
+    teamRole: 'member',
+    functionId: '',
+    functionIsPrimary: true,
+    responsibilityIds: [],
+    roleId: '',
+  })
+  const [functionDraft, setFunctionDraft] = useState({ name: '' })
+  const [roleDraft, setRoleDraft] = useState({ name: '', capability_ids: [] as number[] })
+  const [responsibilityDraft, setResponsibilityDraft] = useState({
+    name: '',
+    function_id: '',
+    capability_ids: [] as number[],
+  })
+
+  const members = membersQuery.data || []
+  const functions = functionsQuery.data || []
+  const teams = teamsQuery.data || []
+  const capabilities = useMemo(() => capabilitiesQuery.data || [], [capabilitiesQuery.data])
+  const implementedCapabilities = useMemo(
+    () => capabilities.filter((capability) => capability.implemented),
+    [capabilities],
+  )
+  const roles = rolesQuery.data || []
+  const responsibilities = responsibilitiesQuery.data || []
+  const coveragePlans = coveragePlansQuery.data || []
+  const selectedMember = members.find((member) => member.id === selectedMemberId)
+  const selectedMemberAccessQuery = useUserEffectiveAccess(selectedMemberId)
+  const selectedMemberFunctionsQuery = useUserFunctionAssignments(selectedMemberId)
+  const selectedMemberTeamsQuery = useUserTeamMemberships(selectedMemberId)
+  const loading = membersQuery.isLoading || teamsQuery.isLoading || functionsQuery.isLoading || capabilitiesQuery.isLoading || rolesQuery.isLoading || responsibilitiesQuery.isLoading || coveragePlansQuery.isLoading
+  const error = membersQuery.isError || teamsQuery.isError || functionsQuery.isError || capabilitiesQuery.isError || rolesQuery.isError || responsibilitiesQuery.isError || coveragePlansQuery.isError
+
+  const capabilityById = useMemo(() => new Map(capabilities.map((capability) => [capability.id, capability])), [capabilities])
+  const guidedMember = members.find((member) => member.id === guidedDraft.memberId)
+  const guidedTeam = teams.find((team) => String(team.id) === guidedDraft.teamId)
+  const guidedFunction = functions.find((item) => String(item.id) === guidedDraft.functionId)
+  const guidedRole = roles.find((item) => String(item.id) === guidedDraft.roleId)
+  const guidedResponsibilities = responsibilities.filter((item) => guidedDraft.responsibilityIds.includes(item.id))
+  const guidedPending = assignUserTeam.isPending || assignUserFunction.isPending || assignResponsibility.isPending || assignAccessRole.isPending
+
+  const resetGuidedSetup = () => {
+    setGuidedSetupOpen(false)
+    setGuidedStep(0)
+    setGuidedDraft({
+      memberId: '',
+      teamId: '',
+      teamRole: 'member',
+      functionId: '',
+      functionIsPrimary: true,
+      responsibilityIds: [],
+      roleId: '',
+    })
+  }
+
+  const openGuidedSetup = () => {
+    setGuidedStep(0)
+    setGuidedDraft({
+      memberId: selectedMemberId || '',
+      teamId: '',
+      teamRole: 'member',
+      functionId: '',
+      functionIsPrimary: true,
+      responsibilityIds: [],
+      roleId: '',
+    })
+    setGuidedSetupOpen(true)
+  }
+
+  const handleGuidedNext = () => {
+    if (guidedStep === 0 && !guidedDraft.memberId) {
+      toast.error('Selecione uma pessoa para continuar')
+      return
+    }
+    setGuidedStep((step) => Math.min(step + 1, guidedSteps.length - 1))
+  }
+
+  const handleGuidedApply = async () => {
+    if (!guidedDraft.memberId) return
+    try {
+      if (guidedDraft.teamId) {
+        await assignUserTeam.mutateAsync({
+          userId: guidedDraft.memberId,
+          team_id: Number(guidedDraft.teamId),
+          membership_role: guidedDraft.teamRole,
+          reason: 'Configuração guiada',
+        })
+      }
+      if (guidedDraft.functionId) {
+        await assignUserFunction.mutateAsync({
+          userId: guidedDraft.memberId,
+          function_id: Number(guidedDraft.functionId),
+          is_primary: guidedDraft.functionIsPrimary,
+          reason: 'Configuração guiada',
+        })
+      }
+      for (const responsibilityId of guidedDraft.responsibilityIds) {
+        await assignResponsibility.mutateAsync({
+          userId: guidedDraft.memberId,
+          responsibility_id: responsibilityId,
+          assignment_kind: 'permanent',
+          reason: 'Configuração guiada',
+        })
+      }
+      if (guidedDraft.roleId) {
+        await assignAccessRole.mutateAsync({
+          userId: guidedDraft.memberId,
+          role_id: Number(guidedDraft.roleId),
+          reason: 'Configuração guiada',
+        })
+      }
+      setSelectedMemberId(guidedDraft.memberId)
+      toast.success('Configuração aplicada à pessoa')
+      resetGuidedSetup()
+    } catch {
+      toast.error('Não foi possível concluir toda a configuração. Revise o mapa da pessoa antes de tentar novamente.')
+    }
+  }
+
+  const handleCreateFunction = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!functionDraft.name.trim()) return
+    try {
+      await createFunction.mutateAsync({
+        name: functionDraft.name.trim(),
+        slug: slugify(functionDraft.name),
+      })
+      toast.success('Função criada')
+      setFunctionDraft({ name: '' })
+      setFunctionFormOpen(false)
+    } catch {
+      toast.error('Não foi possível criar a função')
+    }
+  }
+
+  const handleCreateRole = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!roleDraft.name.trim()) return
+    try {
+      await createRole.mutateAsync({
+        name: roleDraft.name.trim(),
+        slug: slugify(roleDraft.name),
+        default_scope: 'company',
+        capability_ids: roleDraft.capability_ids,
+      })
+      toast.success('Papel criado')
+      setRoleDraft({ name: '', capability_ids: [] })
+      setRoleFormOpen(false)
+    } catch {
+      toast.error('Não foi possível criar o papel')
+    }
+  }
+
+  const handleCreateResponsibility = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!responsibilityDraft.name.trim()) return
+    try {
+      await createResponsibility.mutateAsync({
+        name: responsibilityDraft.name.trim(),
+        slug: slugify(responsibilityDraft.name),
+        function_id: responsibilityDraft.function_id ? Number(responsibilityDraft.function_id) : undefined,
+        default_scope: 'company',
+        is_sensitive: false,
+        capability_ids: responsibilityDraft.capability_ids,
+      })
+      toast.success('Responsabilidade criada')
+      setResponsibilityDraft({ name: '', function_id: '', capability_ids: [] })
+      setResponsibilityFormOpen(false)
+    } catch {
+      toast.error('Não foi possível criar a responsabilidade')
+    }
+  }
+
+  const handleAssignUserFunction = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!selectedMemberId || !functionAssignmentDraft.function_id) return
+    try {
+      await assignUserFunction.mutateAsync({
+        userId: selectedMemberId,
+        function_id: Number(functionAssignmentDraft.function_id),
+        is_primary: functionAssignmentDraft.is_primary,
+        reason: functionAssignmentDraft.reason || undefined,
+      })
+      toast.success('Função profissional vinculada')
+      setFunctionAssignmentDraft({ function_id: '', is_primary: false, reason: '' })
+    } catch {
+      toast.error('Não foi possível vincular a função profissional')
+    }
+  }
+
+  const handleAssignUserTeam = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!selectedMemberId || !teamAssignmentDraft.team_id) return
+    try {
+      await assignUserTeam.mutateAsync({
+        userId: selectedMemberId,
+        team_id: Number(teamAssignmentDraft.team_id),
+        membership_role: teamAssignmentDraft.membership_role,
+        reason: teamAssignmentDraft.reason || undefined,
+      })
+      toast.success('Pessoa vinculada à equipe')
+      setTeamAssignmentDraft({ team_id: '', membership_role: 'member', reason: '' })
+    } catch {
+      toast.error('Não foi possível vincular a equipe')
+    }
+  }
+
+  const handleRemoveUserTeam = async (teamId: number) => {
+    if (!selectedMemberId) return
+    try {
+      await removeUserTeam.mutateAsync({ userId: selectedMemberId, teamId })
+      toast.success('Vínculo de equipe removido')
+    } catch {
+      toast.error('Não foi possível remover o vínculo')
+    }
+  }
+
+  const handleAssignRole = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!selectedMemberId || !roleAssignmentDraft.role_id) return
+    try {
+      await assignAccessRole.mutateAsync({
+        userId: selectedMemberId,
+        role_id: Number(roleAssignmentDraft.role_id),
+        starts_at: toIsoOrUndefined(roleAssignmentDraft.starts_at),
+        ends_at: toIsoOrUndefined(roleAssignmentDraft.ends_at),
+        reason: roleAssignmentDraft.reason || undefined,
+      })
+      toast.success('Papel atribuído')
+      setRoleAssignmentDraft({ role_id: '', starts_at: '', ends_at: '', reason: '' })
+    } catch {
+      toast.error('Não foi possível atribuir o papel')
+    }
+  }
+
+  const handleAssignResponsibility = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!selectedMemberId || !responsibilityAssignmentDraft.responsibility_id) return
+    if (responsibilityAssignmentDraft.assignment_kind === 'temporary' && !responsibilityAssignmentDraft.ends_at) {
+      toast.error('A atribuição temporária precisa de uma data de fim')
+      return
+    }
+    try {
+      await assignResponsibility.mutateAsync({
+        userId: selectedMemberId,
+        responsibility_id: Number(responsibilityAssignmentDraft.responsibility_id),
+        assignment_kind: responsibilityAssignmentDraft.assignment_kind,
+        starts_at: toIsoOrUndefined(responsibilityAssignmentDraft.starts_at),
+        ends_at: toIsoOrUndefined(responsibilityAssignmentDraft.ends_at),
+        reason: responsibilityAssignmentDraft.reason || undefined,
+      })
+      toast.success('Responsabilidade atribuída')
+      setResponsibilityAssignmentDraft({ responsibility_id: '', assignment_kind: 'permanent', starts_at: '', ends_at: '', reason: '' })
+    } catch {
+      toast.error('Não foi possível atribuir a responsabilidade')
+    }
+  }
+
+  const handleCreateCoverage = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!coverageDraft.absent_user_id || !coverageDraft.starts_at || !coverageDraft.ends_at) {
+      toast.error('Selecione a pessoa ausente e o período da cobertura')
+      return
+    }
+    const startsAt = toIsoOrUndefined(coverageDraft.starts_at)
+    const endsAt = toIsoOrUndefined(coverageDraft.ends_at)
+    if (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt)) {
+      toast.error('O fim da cobertura deve ser posterior ao início')
+      return
+    }
+    if (coverageDraft.assignments.some((assignment) => !assignment.responsibility_id || !assignment.target_user_id)) {
+      toast.error('Complete todas as linhas de distribuição')
+      return
+    }
+    try {
+      const plan = await createCoverage.mutateAsync({
+        absent_user_id: coverageDraft.absent_user_id,
+        starts_at: startsAt,
+        ends_at: endsAt,
+        reason: coverageDraft.reason || undefined,
+        assignments: coverageDraft.assignments.map((assignment) => ({
+          responsibility_id: Number(assignment.responsibility_id),
+          target_user_id: assignment.target_user_id,
+          mode: assignment.mode,
+        })),
+      })
+      setLastCoverage(plan)
+      toast.success('Prévia de cobertura criada')
+      setCoverageDraft((draft) => ({ ...draft, assignments: [] }))
+    } catch {
+      toast.error('Não foi possível criar a cobertura')
+    }
+  }
+
+  const handleActivateCoverage = async () => {
+    if (!lastCoverage) return
+    try {
+      const plan = await activateCoverage.mutateAsync(lastCoverage.id)
+      setLastCoverage(plan)
+      toast.success('Cobertura ativada')
+    } catch {
+      toast.error('Não foi possível ativar a cobertura')
+    }
+  }
+
+  const addCoverageAssignment = () => {
+    setCoverageDraft((draft) => ({
+      ...draft,
+      assignments: [...draft.assignments, { responsibility_id: '', target_user_id: '', mode: 'share' }],
+    }))
+  }
+
+  const updateCoverageAssignment = (index: number, patch: Partial<CoverageDraftAssignment>) => {
+    setCoverageDraft((draft) => ({
+      ...draft,
+      assignments: draft.assignments.map((assignment, assignmentIndex) => assignmentIndex === index ? { ...assignment, ...patch } : assignment),
+    }))
+  }
+
+  const removeCoverageAssignment = (index: number) => {
+    setCoverageDraft((draft) => ({ ...draft, assignments: draft.assignments.filter((_assignment, assignmentIndex) => assignmentIndex !== index) }))
+  }
+
+  if (loading) {
+    return <div className="flex min-h-64 items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardContent className="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
+          <ShieldCheck className="size-7 text-amber-600" />
+          <p className="font-semibold">Não foi possível carregar a organização</p>
+          <p className="max-w-md text-xs text-muted-foreground">Verifique sua permissão de Configuração ou aplique a migração do módulo de organização.</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-border/70 bg-gradient-to-br from-card to-muted/20">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-xl">Organização & Acessos</CardTitle>
+                <Badge variant="secondary" className="gap-1 text-[10px] text-emerald-700">
+                  <span className="size-1.5 rounded-full bg-emerald-500" /> Base ativa
+                </Badge>
+              </div>
+              <CardDescription className="mt-2 max-w-2xl">
+                Defina responsabilidades que podem ser distribuídas entre pessoas e equipes. O backend calcula as permissões; esta tela apenas administra o mapa.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={openGuidedSetup}>
+                <WandSparkles className="size-3.5" /> Configuração guiada
+              </Button>
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground">
+                <Clock3 className="size-3.5 text-primary" />
+                Alterações auditadas
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-3 p-4 sm:grid-cols-4 sm:p-6">
+          {[
+            { label: 'Pessoas', value: members.length, icon: Users },
+            { label: 'Funções', value: functions.length, icon: BriefcaseBusiness },
+            { label: 'Responsabilidades', value: responsibilities.length, icon: UserRoundCog },
+            { label: 'Capacidades ativas', value: implementedCapabilities.length, icon: KeyRound },
+          ].map((item) => {
+            const Icon = item.icon
+            return (
+              <div key={item.label} className="rounded-lg border border-border/70 bg-muted/20 p-3">
+                <Icon className="mb-3 size-4 text-primary" />
+                <p className="text-2xl font-bold tracking-tight">{item.value}</p>
+                <p className="text-[11px] text-muted-foreground">{item.label}</p>
+              </div>
+            )
+          })}
+        </CardContent>
+      </Card>
+
+      {guidedSetupOpen && (
+        <Card className="overflow-hidden border-primary/30 shadow-sm">
+          <CardHeader className="border-b border-border/70 bg-primary/[0.03]">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base"><WandSparkles className="size-4 text-primary" /> Configuração guiada</CardTitle>
+                <CardDescription className="mt-1">Atribua o contexto de uma pessoa em poucos passos. Todas as etapas, exceto a pessoa, são opcionais.</CardDescription>
+              </div>
+              <Button type="button" variant="ghost" size="icon" className="size-8" onClick={resetGuidedSetup} aria-label="Fechar configuração guiada"><X className="size-4" /></Button>
+            </div>
+            <div className="grid gap-2 pt-3 sm:grid-cols-5">
+              {guidedSteps.map((step, index) => {
+                const Icon = step.icon
+                const active = guidedStep === index
+                const complete = guidedStep > index
+                return (
+                  <div key={step.label} className={cn('flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[11px]', active && 'border-primary/40 bg-primary/[0.06] text-primary', complete && 'border-emerald-200 bg-emerald-50/50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/10', !active && !complete && 'border-border/70 text-muted-foreground')}>
+                    {complete ? <CheckCircle2 className="size-3.5 shrink-0" /> : <Icon className="size-3.5 shrink-0" />}
+                    <span className="truncate">{step.label}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-5 p-4 sm:p-6">
+            {guidedStep === 0 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="guided-member">Pessoa</Label>
+                  <select id="guided-member" value={guidedDraft.memberId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, memberId: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">
+                    <option value="">Selecione uma pessoa</option>
+                    {members.filter((member) => member.is_active).map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}
+                  </select>
+                  <p className="text-[11px] text-muted-foreground">A configuração será aplicada somente a esta pessoa.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="guided-team">Equipe <span className="font-normal text-muted-foreground">(opcional)</span></Label>
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px]">
+                    <select id="guided-team" value={guidedDraft.teamId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamId: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30">
+                      <option value="">Sem equipe agora</option>
+                      {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+                    </select>
+                    <select aria-label="Papel na equipe" value={guidedDraft.teamRole} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, teamRole: event.target.value }))} disabled={!guidedDraft.teamId} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-1 focus-visible:ring-ring/30">
+                      <option value="member">Membro</option><option value="lead">Líder</option><option value="backup">Backup</option>
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">A equipe define o contexto de visibilidade, não concede todas as permissões.</p>
+                </div>
+              </div>
+            )}
+
+            {guidedStep === 1 && (
+              <div className="space-y-4">
+                <div><p className="text-sm font-semibold">Qual é a função profissional?</p><p className="mt-1 text-xs text-muted-foreground">É uma descrição do trabalho habitual; ela não concede acesso sozinha.</p></div>
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                  <div className="space-y-2"><Label htmlFor="guided-function">Função <span className="font-normal text-muted-foreground">(opcional)</span></Label><select id="guided-function" value={guidedDraft.functionId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, functionId: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Sem função agora</option>{functions.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                  <label className="flex h-9 items-center gap-2 text-xs"><Checkbox checked={guidedDraft.functionIsPrimary} onCheckedChange={(value) => setGuidedDraft((draft) => ({ ...draft, functionIsPrimary: value === true }))} disabled={!guidedDraft.functionId} /> Principal</label>
+                </div>
+                {!functions.length && <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhuma função foi criada no catálogo. Você pode pular esta etapa e criar a função na aba “Funções”.</p>}
+              </div>
+            )}
+
+            {guidedStep === 2 && (
+              <div className="space-y-4">
+                <div><p className="text-sm font-semibold">Quais atividades essa pessoa executa?</p><p className="mt-1 text-xs text-muted-foreground">Selecione uma ou mais responsabilidades. Elas serão atribuídas como permanentes; coberturas temporárias continuam na aba “Coberturas”.</p></div>
+                {responsibilities.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{responsibilities.filter((item) => item.is_active).map((item) => <label key={item.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-border/70 p-3 text-xs transition-colors hover:bg-muted/30"><Checkbox checked={guidedDraft.responsibilityIds.includes(item.id)} onCheckedChange={(value) => setGuidedDraft((draft) => ({ ...draft, responsibilityIds: value === true ? [...new Set([...draft.responsibilityIds, item.id])] : draft.responsibilityIds.filter((id) => id !== item.id) }))} /><span><span className="block font-medium">{item.name}</span><span className="mt-1 block text-[11px] text-muted-foreground">{item.description || 'Sem descrição'}</span></span></label>)}</div> : <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhuma responsabilidade foi criada no catálogo. Você pode pular esta etapa e criar uma na aba “Responsabilidades”.</p>}
+              </div>
+            )}
+
+            {guidedStep === 3 && (
+              <div className="space-y-4">
+                <div><p className="text-sm font-semibold">Qual pacote de acesso essa pessoa recebe?</p><p className="mt-1 text-xs text-muted-foreground">O papel reúne capacidades técnicas já implementadas. Ele pode ser reutilizado por outras pessoas.</p></div>
+                <div className="space-y-2"><Label htmlFor="guided-role">Papel <span className="font-normal text-muted-foreground">(opcional)</span></Label><select id="guided-role" value={guidedDraft.roleId} onChange={(event) => setGuidedDraft((draft) => ({ ...draft, roleId: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Sem papel novo agora</option>{roles.filter((role) => role.is_active).map((role) => <option key={role.id} value={role.id}>{role.name} · {scopeLabels[role.default_scope] || role.default_scope} · {role.capability_ids.length} capacidades</option>)}</select></div>
+                {!roles.length && <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Nenhum papel foi criado no catálogo. Você pode pular esta etapa e criar um na aba “Papéis”.</p>}
+              </div>
+            )}
+
+            {guidedStep === 4 && (
+              <div className="space-y-4">
+                <div><p className="text-sm font-semibold">Confira antes de aplicar</p><p className="mt-1 text-xs text-muted-foreground">Nada será alterado até você clicar em “Aplicar configuração”.</p></div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg border border-border/70 bg-muted/15 p-3 text-xs"><p className="font-semibold">Pessoa</p><p className="mt-1 text-muted-foreground">{guidedMember?.full_name || guidedMember?.email || '—'}</p><p className="mt-2 font-semibold">Equipe</p><p className="mt-1 text-muted-foreground">{guidedTeam ? `${guidedTeam.name} · ${guidedDraft.teamRole}` : 'Nenhuma alteração'}</p></div>
+                  <div className="rounded-lg border border-border/70 bg-muted/15 p-3 text-xs"><p className="font-semibold">Função</p><p className="mt-1 text-muted-foreground">{guidedFunction?.name || 'Nenhuma alteração'}</p><p className="mt-2 font-semibold">Papel</p><p className="mt-1 text-muted-foreground">{guidedRole?.name || 'Nenhuma alteração'}</p></div>
+                </div>
+                <div className="rounded-lg border border-border/70 p-3 text-xs"><p className="font-semibold">Responsabilidades ({guidedResponsibilities.length})</p>{guidedResponsibilities.length ? <div className="mt-2 flex flex-wrap gap-1.5">{guidedResponsibilities.map((item) => <Badge key={item.id} variant="secondary">{item.name}</Badge>)}</div> : <p className="mt-1 text-muted-foreground">Nenhuma alteração</p>}</div>
+                <p className="text-[11px] text-muted-foreground">A função é apenas descritiva. O acesso efetivo será recalculado pelo backend após a aplicação.</p>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between border-t border-border/70 pt-4">
+              <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => setGuidedStep((step) => Math.max(step - 1, 0))} disabled={guidedStep === 0 || guidedPending}><ArrowLeft className="size-3.5" /> Voltar</Button>
+              {guidedStep === guidedSteps.length - 1 ? <Button type="button" size="sm" className="gap-1.5" onClick={handleGuidedApply} disabled={guidedPending || !guidedDraft.memberId}>{guidedPending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Aplicar configuração</Button> : <Button type="button" size="sm" className="gap-1.5" onClick={handleGuidedNext} disabled={guidedPending}>{guidedStep === 0 && !guidedDraft.memberId ? 'Selecione uma pessoa' : 'Continuar'} <ArrowRight className="size-3.5" /></Button>}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Tabs defaultValue="people" className="space-y-4">
+        <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
+          <TabsTrigger value="people" className="gap-1.5"><Users className="size-3.5" /> Pessoas</TabsTrigger>
+          <TabsTrigger value="functions" className="gap-1.5"><BriefcaseBusiness className="size-3.5" /> Funções</TabsTrigger>
+          <TabsTrigger value="responsibilities" className="gap-1.5"><UserRoundCog className="size-3.5" /> Responsabilidades</TabsTrigger>
+          <TabsTrigger value="roles" className="gap-1.5"><KeyRound className="size-3.5" /> Papéis</TabsTrigger>
+          <TabsTrigger value="coverage" className="gap-1.5"><Clock3 className="size-3.5" /> Coberturas</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="people" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Pessoas cadastradas</CardTitle>
+              <CardDescription>Selecione uma pessoa para atribuir papéis e responsabilidades sem transformar a função profissional em permissão automática.</CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="divide-y divide-border/70">
+                {members.map((member) => {
+                  const selected = selectedMemberId === member.id
+                  return (
+                    <div key={member.id} className={cn('flex items-center gap-3 px-6 py-3.5 transition-colors', selected && 'bg-primary/[0.04]')}>
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{initials(member.full_name)}</div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{member.full_name || member.email}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">{member.nickname || member.email}</p>
+                      </div>
+                      <Badge variant="outline" className="hidden text-[10px] sm:inline-flex">{member.role_id ? `Papel legado #${member.role_id}` : 'Sem papel novo'}</Badge>
+                      <Button type="button" size="sm" variant={selected ? 'secondary' : 'outline'} className="gap-1.5" onClick={() => setSelectedMemberId(member.id)}>
+                        <UserPlus className="size-3.5" /> {selected ? 'Selecionada' : 'Configurar'}
+                      </Button>
+                    </div>
+                  )
+                })}
+                {members.length === 0 && <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma pessoa cadastrada.</div>}
+              </div>
+            </CardContent>
+          </Card>
+
+          {selectedMember && (
+            <Card className="overflow-hidden">
+              <CardHeader className="border-b border-border/70 bg-muted/15">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <CardTitle className="text-base">Mapa de {selectedMember.full_name || selectedMember.email}</CardTitle>
+                    <CardDescription className="mt-1">Atribuições novas têm origem, período e auditoria próprios.</CardDescription>
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => setSelectedMemberId(undefined)} aria-label="Fechar mapa"><X className="size-4" /></Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-5 p-4 sm:p-6">
+                <form onSubmit={handleAssignUserTeam} className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
+                  <div className="flex items-center gap-2"><Users className="size-4 text-primary" /><p className="text-sm font-semibold">Equipes da pessoa</p><span className="text-[11px] text-muted-foreground">(contexto de visibilidade)</span></div>
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,1fr)_auto] sm:items-end">
+                    <div className="space-y-2"><Label htmlFor="assignment-team">Equipe</Label><select id="assignment-team" value={teamAssignmentDraft.team_id} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, team_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma equipe</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-team-role">Papel na equipe</Label><select id="assignment-team-role" value={teamAssignmentDraft.membership_role} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, membership_role: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="member">Membro</option><option value="lead">Líder</option><option value="backup">Backup</option></select></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-team-reason">Observação (opcional)</Label><Input id="assignment-team-reason" value={teamAssignmentDraft.reason} onChange={(event) => setTeamAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: cobertura de férias" /></div>
+                    <Button type="submit" size="sm" className="gap-1.5" disabled={assignUserTeam.isPending || !teamAssignmentDraft.team_id}><Plus className="size-3.5" /> Vincular</Button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedMemberTeamsQuery.data?.map((membership) => <Badge key={membership.id} variant="secondary" className="gap-1.5">{teams.find((team) => team.id === membership.team_id)?.name || `Equipe #${membership.team_id}`} · {membership.membership_role}<button type="button" className="rounded-full text-muted-foreground transition-colors hover:text-destructive" onClick={() => handleRemoveUserTeam(membership.team_id)} disabled={removeUserTeam.isPending} aria-label="Remover vínculo de equipe"><Trash2 className="size-3" /></button></Badge>)}
+                    {!selectedMemberTeamsQuery.data?.length && <span className="text-[11px] text-muted-foreground">Nenhuma equipe vinculada pelo módulo novo.</span>}
+                  </div>
+                </form>
+
+                <form onSubmit={handleAssignUserFunction} className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
+                  <div className="flex items-center gap-2"><BriefcaseBusiness className="size-4 text-primary" /><p className="text-sm font-semibold">Funções profissionais da pessoa</p><span className="text-[11px] text-muted-foreground">(descritivas)</span></div>
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] sm:items-end">
+                    <div className="space-y-2"><Label htmlFor="assignment-function">Função</Label><select id="assignment-function" value={functionAssignmentDraft.function_id} onChange={(event) => setFunctionAssignmentDraft((draft) => ({ ...draft, function_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma função</option>{functions.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                    <label className="flex h-9 items-center gap-2 text-xs"><Checkbox checked={functionAssignmentDraft.is_primary} onCheckedChange={(value) => setFunctionAssignmentDraft((draft) => ({ ...draft, is_primary: value === true }))} /> Principal</label>
+                    <div className="space-y-2"><Label htmlFor="assignment-function-reason">Observação (opcional)</Label><Input id="assignment-function-reason" value={functionAssignmentDraft.reason} onChange={(event) => setFunctionAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: atua também em operação" /></div>
+                    <Button type="submit" size="sm" className="gap-1.5" disabled={assignUserFunction.isPending || !functionAssignmentDraft.function_id}><Plus className="size-3.5" /> Vincular</Button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">{selectedMemberFunctionsQuery.data?.map((assignment) => <Badge key={assignment.id} variant={assignment.is_primary ? 'secondary' : 'outline'}>{functions.find((item) => item.id === assignment.function_id)?.name || `Função #${assignment.function_id}`}{assignment.is_primary ? ' · principal' : ''}</Badge>)}{!selectedMemberFunctionsQuery.data?.length && <span className="text-[11px] text-muted-foreground">Nenhuma função profissional vinculada.</span>}</div>
+                </form>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <form onSubmit={handleAssignRole} className="space-y-3 rounded-xl border border-border/70 p-4">
+                    <div className="flex items-center gap-2"><KeyRound className="size-4 text-primary" /><p className="text-sm font-semibold">Atribuir papel empresarial</p></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-role">Papel</Label><select id="assignment-role" value={roleAssignmentDraft.role_id} onChange={(event) => setRoleAssignmentDraft((draft) => ({ ...draft, role_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione um papel</option>{roles.filter((role) => role.is_active).map((role) => <option key={role.id} value={role.id}>{role.name} · {scopeLabels[role.default_scope] || role.default_scope}</option>)}</select></div>
+                    <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="assignment-role-start">Início (opcional)</Label><Input id="assignment-role-start" type="datetime-local" value={roleAssignmentDraft.starts_at} onChange={(event) => setRoleAssignmentDraft((draft) => ({ ...draft, starts_at: event.target.value }))} /></div><div className="space-y-2"><Label htmlFor="assignment-role-end">Fim (opcional)</Label><Input id="assignment-role-end" type="datetime-local" value={roleAssignmentDraft.ends_at} onChange={(event) => setRoleAssignmentDraft((draft) => ({ ...draft, ends_at: event.target.value }))} /></div></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-role-reason">Motivo (opcional)</Label><Input id="assignment-role-reason" value={roleAssignmentDraft.reason} onChange={(event) => setRoleAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: cobertura de férias" /></div>
+                    <Button type="submit" size="sm" className="w-full gap-1.5" disabled={assignAccessRole.isPending || !roleAssignmentDraft.role_id}><Plus className="size-3.5" /> Atribuir papel</Button>
+                  </form>
+
+                  <form onSubmit={handleAssignResponsibility} className="space-y-3 rounded-xl border border-border/70 p-4">
+                    <div className="flex items-center gap-2"><GitBranch className="size-4 text-primary" /><p className="text-sm font-semibold">Atribuir responsabilidade</p></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-responsibility">Responsabilidade</Label><select id="assignment-responsibility" value={responsibilityAssignmentDraft.responsibility_id} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, responsibility_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma responsabilidade</option>{responsibilities.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                    <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="assignment-kind">Tipo</Label><select id="assignment-kind" value={responsibilityAssignmentDraft.assignment_kind} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, assignment_kind: event.target.value as 'permanent' | 'temporary' }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="permanent">Permanente</option><option value="temporary">Temporária</option></select></div><div className="space-y-2"><Label htmlFor="assignment-responsibility-end">Fim (opcional)</Label><Input id="assignment-responsibility-end" type="datetime-local" value={responsibilityAssignmentDraft.ends_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, ends_at: event.target.value }))} /></div></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-responsibility-start">Início (opcional)</Label><Input id="assignment-responsibility-start" type="datetime-local" value={responsibilityAssignmentDraft.starts_at} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, starts_at: event.target.value }))} /></div>
+                    <div className="space-y-2"><Label htmlFor="assignment-responsibility-reason">Motivo (opcional)</Label><Input id="assignment-responsibility-reason" value={responsibilityAssignmentDraft.reason} onChange={(event) => setResponsibilityAssignmentDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: responsabilidade principal" /></div>
+                    <Button type="submit" size="sm" className="w-full gap-1.5" disabled={assignResponsibility.isPending || !responsibilityAssignmentDraft.responsibility_id}><Plus className="size-3.5" /> Atribuir responsabilidade</Button>
+                  </form>
+                </div>
+
+                <div className="rounded-xl border border-border/70 bg-muted/15 p-4">
+                  <div className="mb-3 flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">Acesso efetivo agora</p><p className="text-[11px] text-muted-foreground">Calculado pelo backend a partir dos vínculos ativos.</p></div><Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => selectedMemberAccessQuery.refetch()} disabled={selectedMemberAccessQuery.isFetching}><RefreshCcw className={cn('size-3.5', selectedMemberAccessQuery.isFetching && 'animate-spin')} /> Atualizar</Button></div>
+                  {selectedMemberAccessQuery.isLoading ? <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Calculando...</div> : selectedMemberAccessQuery.isError ? <p className="text-xs text-amber-700">Não foi possível calcular o acesso desta pessoa.</p> : <>
+                    <div className="flex flex-wrap gap-1.5">{Array.from(new Set(selectedMemberAccessQuery.data?.capabilities || [])).map((capability) => <Badge key={capability} variant="secondary" className="text-[10px]">{capabilityDisplayName(capability)}</Badge>)}{!selectedMemberAccessQuery.data?.capabilities.length && <span className="text-xs text-muted-foreground">Nenhuma capacidade nova atribuída.</span>}</div>
+                    {!!selectedMemberAccessQuery.data?.grants.length && <div className="mt-4 grid gap-2 sm:grid-cols-2">{selectedMemberAccessQuery.data.grants.map((grant, index) => <div key={`${grant.capability}-${grant.source_type}-${grant.source_id || index}`} className="flex items-start gap-2 rounded-lg border border-border/60 bg-card p-2.5 text-[11px]"><Eye className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /><span><span className="block font-semibold">{capabilityDisplayName(grant.capability)}</span><span className="text-muted-foreground">{grant.source_name || grant.source_type} · {scopeLabels[grant.scope] || grant.scope}</span></span></div>)}</div>}
+                  </>}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="functions" className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold">Funções profissionais</h2>
+              <p className="text-xs text-muted-foreground">Contexto organizacional; função não concede acesso sozinha.</p>
+            </div>
+            <Button size="sm" className="gap-1.5" onClick={() => setFunctionFormOpen((open) => !open)}><Plus className="size-3.5" /> Nova função</Button>
+          </div>
+
+          {functionFormOpen && (
+            <Card>
+              <CardHeader><CardTitle className="text-sm">Criar função</CardTitle><CardDescription>Informe como essa atuação é conhecida na empresa. O identificador técnico é gerado automaticamente.</CardDescription></CardHeader>
+              <CardContent>
+                <form onSubmit={handleCreateFunction} className="space-y-4">
+                  <div className="space-y-2"><Label htmlFor="function-name">Nome</Label><Input id="function-name" value={functionDraft.name} onChange={(event) => setFunctionDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder="Ex.: Supervisor Financeiro" /></div>
+                  <FormActions onCancel={() => setFunctionFormOpen(false)} pending={createFunction.isPending} />
+                </form>
+              </CardContent>
+            </Card>
+          )}
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {functions.map((item) => (
+              <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
+                <CardContent className="flex items-center justify-between gap-3 p-4"><p className="font-semibold">{item.name}</p><Badge variant={item.is_active ? 'secondary' : 'outline'}>{item.is_active ? 'Ativa' : 'Inativa'}</Badge></CardContent>
+              </Card>
+            ))}
+            {functions.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma função criada ainda.</CardContent></Card>}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="responsibilities" className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div><h2 className="text-base font-bold">Responsabilidades redistribuíveis</h2><p className="text-xs text-muted-foreground">A unidade que pode ser compartilhada ou coberta durante ausências.</p></div>
+            <Button size="sm" className="gap-1.5" onClick={() => setResponsibilityFormOpen((open) => !open)}><Plus className="size-3.5" /> Nova responsabilidade</Button>
+          </div>
+
+          {responsibilityFormOpen && (
+            <Card>
+              <CardHeader><CardTitle className="text-sm">Criar responsabilidade</CardTitle><CardDescription>Defina a atividade e associe somente as capacidades necessárias para executá-la. O identificador técnico é gerado automaticamente.</CardDescription></CardHeader>
+              <CardContent>
+                <form onSubmit={handleCreateResponsibility} className="space-y-5">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2"><Label htmlFor="responsibility-name">Nome</Label><Input id="responsibility-name" value={responsibilityDraft.name} onChange={(event) => setResponsibilityDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder="Ex.: Gerar etiquetas" /></div>
+                    <div className="space-y-2"><Label htmlFor="responsibility-function">Função relacionada</Label><select id="responsibility-function" value={responsibilityDraft.function_id} onChange={(event) => setResponsibilityDraft((draft) => ({ ...draft, function_id: event.target.value }))} className="flex h-8 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Nenhuma</option>{functions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                  </div>
+                  <CapabilitySelector capabilities={capabilities} selected={responsibilityDraft.capability_ids} onChange={(capability_ids) => setResponsibilityDraft((draft) => ({ ...draft, capability_ids }))} />
+                  <FormActions onCancel={() => setResponsibilityFormOpen(false)} pending={createResponsibility.isPending} />
+                </form>
+              </CardContent>
+            </Card>
+          )}
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {responsibilities.map((item) => (
+              <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
+                <CardContent className="p-4"><div className="flex items-center justify-between gap-3"><p className="font-semibold">{item.name}</p><Badge variant="secondary">{item.capability_ids.length} permissões</Badge></div><div className="mt-3 flex flex-wrap gap-1.5">{item.capability_ids.map((id) => <Badge key={id} variant="secondary" className="font-mono text-[10px]">{capabilityById.get(id)?.key || `cap:${id}`}</Badge>)}</div></CardContent>
+              </Card>
+            ))}
+            {responsibilities.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma responsabilidade criada ainda.</CardContent></Card>}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="roles" className="space-y-4">
+          <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-bold">Papéis empresariais</h2><p className="text-xs text-muted-foreground">Conjuntos reutilizáveis de capacidades, como gerência ou administração.</p></div><Button size="sm" className="gap-1.5" onClick={() => setRoleFormOpen((open) => !open)}><Plus className="size-3.5" /> Novo papel</Button></div>
+          {roleFormOpen && <Card><CardHeader><CardTitle className="text-sm">Criar papel</CardTitle><CardDescription>Escolha um nome e marque as permissões necessárias.</CardDescription></CardHeader><CardContent><form onSubmit={handleCreateRole} className="space-y-5"><div className="space-y-2"><Label htmlFor="role-name">Nome</Label><Input id="role-name" value={roleDraft.name} onChange={(event) => setRoleDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder="Ex.: Gerência" /></div><CapabilitySelector capabilities={capabilities} selected={roleDraft.capability_ids} onChange={(capability_ids) => setRoleDraft((draft) => ({ ...draft, capability_ids }))} /><FormActions onCancel={() => setRoleFormOpen(false)} pending={createRole.isPending} /></form></CardContent></Card>}
+          <div className="grid gap-3 md:grid-cols-2">{roles.map((item) => <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}><CardContent className="flex items-center justify-between gap-3 p-4"><div><p className="font-semibold">{item.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{item.capability_ids.length} permissões configuradas</p></div><Badge variant={item.is_system ? 'secondary' : 'outline'}>{item.is_system ? 'Sistema' : 'Ativo'}</Badge></CardContent></Card>)}{roles.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhum papel novo criado ainda.</CardContent></Card>}</div>
+        </TabsContent>
+
+        <TabsContent value="coverage" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-start justify-between gap-4">
+                <div><CardTitle className="flex items-center gap-2 text-base"><Clock3 className="size-4 text-primary" /> Coberturas temporárias</CardTitle><CardDescription className="mt-1">Monte uma prévia de distribuição para férias, afastamentos ou picos e só ative depois da revisão.</CardDescription></div>
+                <Badge variant="secondary" className="hidden gap-1 text-[10px] sm:inline-flex"><CalendarDays className="size-3" /> Expira automaticamente</Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreateCoverage} className="space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="space-y-2 lg:col-span-2"><Label htmlFor="coverage-absent">Pessoa ausente</Label><select id="coverage-absent" value={coverageDraft.absent_user_id} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, absent_user_id: event.target.value }))} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione uma pessoa</option>{members.map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}</select></div>
+                  <div className="space-y-2"><Label htmlFor="coverage-start">Início</Label><Input id="coverage-start" type="datetime-local" value={coverageDraft.starts_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, starts_at: event.target.value }))} required /></div>
+                  <div className="space-y-2"><Label htmlFor="coverage-end">Fim</Label><Input id="coverage-end" type="datetime-local" value={coverageDraft.ends_at} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, ends_at: event.target.value }))} required /></div>
+                </div>
+                <div className="space-y-2"><Label htmlFor="coverage-reason">Motivo (opcional)</Label><Input id="coverage-reason" value={coverageDraft.reason} onChange={(event) => setCoverageDraft((draft) => ({ ...draft, reason: event.target.value }))} placeholder="Ex.: férias do responsável por etiquetas" /></div>
+
+                <div className="space-y-3 rounded-xl border border-border/70 bg-muted/10 p-4">
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center"><div><p className="text-sm font-semibold">Distribuição de responsabilidades</p><p className="text-[11px] text-muted-foreground">Uma responsabilidade pode ser compartilhada entre várias pessoas.</p></div><Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={addCoverageAssignment}><Plus className="size-3.5" /> Adicionar linha</Button></div>
+                  {coverageDraft.assignments.map((assignment, index) => (
+                    <div key={`${index}-${assignment.responsibility_id}`} className="grid gap-3 rounded-lg border border-border/60 bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_150px_auto] sm:items-end">
+                      <div className="space-y-2"><Label htmlFor={`coverage-responsibility-${index}`}>Responsabilidade</Label><select id={`coverage-responsibility-${index}`} value={assignment.responsibility_id} onChange={(event) => updateCoverageAssignment(index, { responsibility_id: event.target.value })} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione</option>{responsibilities.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                      <div className="space-y-2"><Label htmlFor={`coverage-target-${index}`}>Cobertura</Label><select id={`coverage-target-${index}`} value={assignment.target_user_id} onChange={(event) => updateCoverageAssignment(index, { target_user_id: event.target.value })} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="">Selecione</option>{members.filter((member) => member.id !== coverageDraft.absent_user_id).map((member) => <option key={member.id} value={member.id}>{member.full_name || member.email}</option>)}</select></div>
+                      <div className="space-y-2"><Label htmlFor={`coverage-mode-${index}`}>Modo</Label><select id={`coverage-mode-${index}`} value={assignment.mode} onChange={(event) => updateCoverageAssignment(index, { mode: event.target.value as CoverageDraftAssignment['mode'] })} className="flex h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring/30"><option value="share">Compartilhar</option><option value="replace">Substituir</option><option value="read_only">Somente ler</option></select></div>
+                      <Button type="button" variant="ghost" size="icon" className="size-9 text-muted-foreground hover:text-destructive" onClick={() => removeCoverageAssignment(index)} aria-label="Remover linha"><X className="size-4" /></Button>
+                    </div>
+                  ))}
+                  {!coverageDraft.assignments.length && <div className="rounded-lg border border-dashed border-border p-5 text-center text-xs text-muted-foreground">Adicione pelo menos uma responsabilidade para gerar a prévia.</div>}
+                </div>
+
+                <div className="flex flex-col justify-end gap-2 sm:flex-row"><Button type="submit" className="gap-1.5" disabled={createCoverage.isPending || !coverageDraft.absent_user_id || !coverageDraft.assignments.length}>{createCoverage.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Criar prévia</Button></div>
+              </form>
+            </CardContent>
+          </Card>
+
+          {lastCoverage && (
+            <Card className="border-primary/30 bg-primary/[0.02]">
+              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="size-4 text-primary" /> Prévia pronta para revisão</CardTitle><CardDescription>Plano #{lastCoverage.id} · {formatDate(lastCoverage.starts_at)} até {formatDate(lastCoverage.ends_at)} · {lastCoverage.assignments.length} distribuição(ões)</CardDescription></CardHeader>
+              <CardContent className="space-y-3"><div className="space-y-2">{lastCoverage.assignments.map((assignment, index) => <div key={`${assignment.responsibility_id}-${assignment.target_user_id}-${index}`} className="flex flex-col gap-1 rounded-lg border border-border/60 bg-card p-3 text-xs sm:flex-row sm:items-center sm:justify-between"><span className="font-medium">{responsibilities.find((item) => item.id === assignment.responsibility_id)?.name || `Responsabilidade #${assignment.responsibility_id}`}</span><span className="text-muted-foreground">→ {members.find((member) => member.id === assignment.target_user_id)?.full_name || assignment.target_user_id} · {assignment.mode === 'share' ? 'Compartilhar' : assignment.mode === 'replace' ? 'Substituir' : 'Somente ler'}</span></div>)}</div><div className="flex flex-col justify-between gap-3 border-t border-border/70 pt-3 sm:flex-row sm:items-center"><span className="text-xs text-muted-foreground">Status: <strong className="text-foreground">{lastCoverage.status === 'active' ? 'Ativa' : 'Rascunho'}</strong></span><Button type="button" size="sm" className="gap-1.5" onClick={handleActivateCoverage} disabled={lastCoverage.status === 'active' || activateCoverage.isPending}>{activateCoverage.isPending && <Loader2 className="size-3.5 animate-spin" />}{lastCoverage.status === 'active' ? 'Cobertura ativa' : 'Ativar cobertura'}</Button></div></CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader><CardTitle className="text-base">Histórico recente</CardTitle><CardDescription>Planos anteriores ficam registrados para consulta e auditoria.</CardDescription></CardHeader>
+            <CardContent className="p-0"><div className="divide-y divide-border/70">{coveragePlans.slice(0, 8).map((plan) => <div key={plan.id} className="flex flex-col gap-2 px-6 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold">{members.find((member) => member.id === plan.absent_user_id)?.full_name || plan.absent_user_id}</p><p className="text-[11px] text-muted-foreground">{formatDate(plan.starts_at)} até {formatDate(plan.ends_at)} · {plan.assignments.length} distribuição(ões)</p></div><Badge variant={plan.status === 'active' ? 'secondary' : 'outline'}>{plan.status === 'active' ? 'Ativa' : plan.status === 'draft' ? 'Rascunho' : plan.status}</Badge></div>)}{coveragePlans.length === 0 && <div className="p-8 text-center text-xs text-muted-foreground">Nenhum plano de cobertura registrado.</div>}</div></CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

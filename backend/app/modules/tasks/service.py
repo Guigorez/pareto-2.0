@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.time import utcnow
+from app.modules.organization.authorization import EffectiveAccess
 from app.modules.tasks.focus_models import TaskActivity
 from app.modules.tasks.models import BoardColumn, CalendarEvent, Task, TaskAssignee, TaskBoard, TaskTag
 from app.modules.tasks.schemas import (
@@ -49,6 +50,58 @@ def deserialize_json_field(data: Optional[str], default=None):
         return json.loads(data)
     except (json.JSONDecodeError, TypeError):
         return default if default is not None else []
+
+
+def _organization_task_allows(
+    organization_access: Optional[EffectiveAccess],
+    task: Optional[Task],
+    capability: str,
+    *,
+    actor_id: Optional[str] = None,
+) -> bool:
+    """Evaluate an explicit task capability without weakening privacy."""
+
+    if organization_access is None:
+        return False
+    if task is None:
+        return organization_access.allows(capability, target_scope="company")
+
+    scope = task.visibility_scope
+    if scope in {"personal", "private"}:
+        if not actor_id or task.owner_id != actor_id:
+            return False
+        target_scope = "own"
+        target_owner_id = actor_id
+        target_team_id = None
+    elif scope == "team":
+        target_scope = "team"
+        target_owner_id = None
+        target_team_id = task.team_id
+    else:
+        target_scope = "company"
+        target_owner_id = None
+        target_team_id = None
+
+    if organization_access.allows(
+        capability,
+        target_scope=target_scope,
+        target_team_id=target_team_id,
+        target_owner_id=target_owner_id,
+    ):
+        return True
+
+    # Keep the old view keys readable for legacy grants during migration. New
+    # assignments use only create/edit; shared-task visibility is handled by
+    # ``can_view_task`` as a product rule.
+    if capability == "tasks.view":
+        suffix = {"own": "own", "team": "team", "company": "company"}[target_scope]
+        return organization_access.allows(
+            f"tasks.view_{suffix}",
+            target_scope=target_scope,
+            target_team_id=target_team_id,
+            target_owner_id=target_owner_id,
+        )
+    return False
 
 
 def normalize_tags(tags: Optional[list[str]]) -> list[str]:
@@ -254,6 +307,7 @@ async def get_tasks(
     actor_teams: Optional[List[str]] = None,
     actor_id: Optional[str] = None,
     actor_is_superuser: bool = False,
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> List[Task]:
     """Get all tasks, optionally filtered by status or due_date."""
     query = select(Task).where(cast(Any, Task.company_id) == company_id).order_by(cast(Any, Task.created_at).desc())
@@ -266,57 +320,22 @@ async def get_tasks(
     if scope == "general":
         query = query.where(cast(Any, Task.visibility_scope) == "general")
     elif scope == "team":
+        # Team is a filter, not a visibility boundary. Everyone in the
+        # company may see non-private work; ``team_id`` only narrows the list.
+        query = query.where(cast(Any, Task.visibility_scope) == "team")
         if team_id:
-            query = query.where(
-                cast(Any, Task.visibility_scope) == "team",
-                cast(Any, Task.team_id) == team_id,
-            )
-        elif actor_is_superuser or actor_role == "admin":
-            query = query.where(cast(Any, Task.visibility_scope) == "team")
-        elif actor_teams:
-            query = query.where(
-                cast(Any, Task.visibility_scope) == "team",
-                cast(Any, Task.team_id).in_(actor_teams),
-            )
+            query = query.where(cast(Any, Task.team_id) == team_id)
     elif scope in {"personal", "private"} and owner_id:
         query = query.where(
             cast(Any, Task.visibility_scope).in_(["personal", "private"]),
             cast(Any, Task.owner_id) == owner_id,
         )
     elif scope is None:
-        # Meu dia must not leak another team's work.  General tasks are shared;
-        # team tasks are limited to the actor's memberships; private tasks are
-        # limited to the actor even when the actor is an administrator.
-        visibility_clauses = [cast(Any, Task.visibility_scope) == "general"]
-        if actor_is_superuser:
-            visibility_clauses.append(cast(Any, Task.visibility_scope) == "team")
-        elif actor_teams or actor_id:
-            team_visibility = []
-            if actor_teams:
-                team_visibility.append(cast(Any, Task.team_id).in_(actor_teams))
-            if actor_id:
-                # ``assignees`` is a legacy JSON text column.  Keep explicit
-                # cross-team assignments visible in Meu dia until it is
-                # replaced by the normalized task_assignees table.
-                team_visibility.extend(
-                    cast(Any, Task.assignees).contains(token)
-                    for token in (
-                        f'"id": "{actor_id}"',
-                        f'"id":"{actor_id}"',
-                    )
-                )
-                team_visibility.append(
-                    exists(
-                        select(TaskAssignee.task_id).where(
-                            TaskAssignee.task_id == Task.id,
-                            TaskAssignee.user_id == actor_id,
-                        )
-                    )
-                )
-            visibility_clauses.append(
-                (cast(Any, Task.visibility_scope) == "team")
-                & or_(*team_visibility)
-            )
+        # The default list contains all shared work. Private/personal tasks
+        # remain restricted to their owner and are added below.
+        visibility_clauses = [
+            cast(Any, Task.visibility_scope).in_(["general", "team"]),
+        ]
         if owner_id:
             visibility_clauses.append(
                 cast(Any, Task.visibility_scope).in_(["personal", "private"])
@@ -336,7 +355,21 @@ async def get_tasks(
              return []
     
     result = await db.execute(query)
-    return list(result.scalars().all())
+    tasks = list(result.scalars().all())
+    if organization_access:
+        tasks = [
+            task
+            for task in tasks
+            if can_view_task(
+                task,
+                actor_id=actor_id,
+                actor_role=actor_role,
+                actor_teams=actor_teams,
+                actor_is_superuser=actor_is_superuser,
+                organization_access=organization_access,
+            )
+        ]
+    return tasks
 
 
 async def get_task_by_id(db: AsyncSession, task_id: int, company_id: int) -> Optional[Task]:
@@ -354,6 +387,7 @@ def can_view_task(
     actor_role: Optional[str] = None,
     actor_teams: Optional[List[str]] = None,
     actor_is_superuser: bool = False,
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> bool:
     """Return whether an authenticated actor may see a task.
 
@@ -366,17 +400,10 @@ def can_view_task(
     if scope in {"personal", "private"}:
         return bool(actor_id and actor_id == task.owner_id)
 
-    if scope == "general":
-        return True
-
-    if scope == "team":
-        if actor_is_superuser or actor_role == "admin":
-            return True
-        if actor_teams and task.team_id in actor_teams:
-            return True
-        return _actor_is_assignee(task, actor_id)
-
-    return False
+    # Shared company work is visible to every authenticated company member.
+    # Permissions decide who may create/edit it; they do not hide the work
+    # queue from the people who need to coordinate around it.
+    return scope in {"general", "team"}
 
 
 def _actor_is_assignee(task: Task, actor_id: Optional[str]) -> bool:
@@ -399,9 +426,14 @@ async def create_task(
     actor_id: Optional[str] = None,
     actor_role: Optional[str] = None,
     actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> Task:
     """Create a new task."""
-    if actor_role == "supervisor":
+    can_create_with_new_access = bool(
+        organization_access
+        and organization_access.allows("tasks.create", target_scope="company")
+    )
+    if actor_role == "supervisor" and not can_create_with_new_access:
         raise PermissionError("Supervisor cannot create tasks")
 
     owner_id = task_data.owner_id
@@ -417,7 +449,16 @@ async def create_task(
 
     if actor_role != "admin" and task_data.visibility_scope not in {"personal", "private"}:
         if task_data.team_id and actor_teams and task_data.team_id not in actor_teams:
-            raise PermissionError("Cannot create task outside your teams")
+            can_create_for_team = bool(
+                organization_access
+                and organization_access.allows(
+                    "tasks.create",
+                    target_scope="team",
+                    target_team_id=task_data.team_id,
+                )
+            )
+            if not can_create_for_team:
+                raise PermissionError("Cannot create task outside your teams")
     if task_data.board_id is not None:
         await _get_board_for_company(db, task_data.board_id, company_id)
     await _validate_supervisor_assignees(db, task_data.assignees, company_id)
@@ -465,13 +506,14 @@ async def update_task(
     actor_team_id: Optional[str] = None,
     actor_role: Optional[str] = None,
     actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> Optional[Task]:
     """Update an existing task."""
     task = await get_task_by_id(db, task_id, company_id)
     if not task:
         return None
 
-    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams):
+    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
         raise PermissionError("Not allowed to edit this task")
 
     now = utcnow()
@@ -595,12 +637,13 @@ async def delete_task(
     actor_team_id: Optional[str] = None,
     actor_role: Optional[str] = None,
     actor_teams: Optional[List[str]] = None,
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> bool:
     """Delete a task by ID."""
     task = await get_task_by_id(db, task_id, company_id)
     if not task:
         return False
-    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams):
+    if not _can_edit_task(task, actor_id, actor_team_id, actor_role, actor_teams, organization_access):
         raise PermissionError("Not allowed to delete this task")
 
     now = utcnow()
@@ -657,10 +700,19 @@ def _can_edit_task(
     actor_team_id: Optional[str],
     actor_role: Optional[str],
     actor_teams: Optional[List[str]],
+    organization_access: Optional[EffectiveAccess] = None,
 ) -> bool:
     # 1. Personal Scope: SACRED - Only owner can edit
     if task.visibility_scope in {"personal", "private"}:
         return actor_id is not None and actor_id == task.owner_id
+
+    if organization_access and _organization_task_allows(
+        organization_access,
+        task,
+        "tasks.edit",
+        actor_id=actor_id,
+    ):
+        return True
 
     # 2. Assignee Cross-Team Rule: If you are assigned, you can edit
     # Parse assignees JSON string to check if actor is in it

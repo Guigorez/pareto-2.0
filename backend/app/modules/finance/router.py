@@ -1,20 +1,28 @@
 import json
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.dependencies import get_tenant_db as get_async_session
 from app.core.time import utcnow
+from app.modules.audit.service import audit_request_context, record_audit_event
 from app.modules.sales.product_filters import is_animoshop_company
 
+from .boleto_parser import (
+    decodificar_linha_digitavel,
+    extrair_dados_boleto_de_pdf,
+)
 from .models import FinancialPosting, PostingStatus, PostingType
 from .schemas import (
     Attachment,
+    BoletoData,
+    BoletoParseResponse,
     CategoryCreate,
     CategoryRead,
     CategoryUpdate,
@@ -33,6 +41,50 @@ router = APIRouter()
 
 UPLOAD_DIR = Path("uploads/finance")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+_AUDIT_POSTING_FIELDS = (
+    "type",
+    "title",
+    "category_id",
+    "dre_subcategory",
+    "competence_date",
+    "due_date",
+    "payment_date",
+    "amount",
+    "fines",
+    "interest",
+    "status",
+    "beneficiary",
+    "payment_method",
+)
+
+
+def _posting_audit_snapshot(posting: FinancialPosting) -> dict:
+    return {
+        field: getattr(posting, field)
+        for field in _AUDIT_POSTING_FIELDS
+        if getattr(posting, field, None) is not None
+    }
+
+
+def _posting_payload_for_audit(payload: PostingCreate | PostingUpdate) -> dict:
+    values = payload.model_dump(exclude_unset=True)
+    return {
+        field: values[field]
+        for field in _AUDIT_POSTING_FIELDS
+        if field in values
+    }
+
+
+def _dre_subcategory_audit_snapshot(item) -> dict:
+    return {
+        "code": item.code,
+        "label": item.label,
+        "block": item.block,
+        "sort_order": item.sort_order,
+        "is_active": item.is_active,
+    }
+
 
 def _map_to_schema(posting: FinancialPosting, category_map: Dict[int, str]) -> PostingRead:
     # Manual mapping to handle attachments JSON -> List[Attachment]
@@ -60,6 +112,16 @@ async def create_posting(
 ):
     company_id = request.state.company["id"]
     posting = await FinanceService.create_posting(session, posting_in, company_id)
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.posting_created",
+        entity_type="financial_posting",
+        entity_id=posting.id,
+        entity_label_snapshot=posting.title,
+        changes=_posting_audit_snapshot(posting),
+        **audit_request_context(request),
+    )
     category_map = await FinanceService.get_category_map(session, company_id)
     return _map_to_schema(posting, category_map)
 
@@ -116,8 +178,22 @@ async def update_posting(
     posting = await FinanceService.get_posting(session, posting_id, company_id)
     if not posting:
         raise HTTPException(status_code=404, detail="Posting not found")
-    
+    before = _posting_audit_snapshot(posting)
     updated_posting = await FinanceService.update_posting(session, posting, posting_in)
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.posting_updated",
+        entity_type="financial_posting",
+        entity_id=updated_posting.id,
+        entity_label_snapshot=updated_posting.title,
+        changes={
+            "before": before,
+            "requested": _posting_payload_for_audit(posting_in),
+            "after": _posting_audit_snapshot(updated_posting),
+        },
+        **audit_request_context(request),
+    )
     category_map = await FinanceService.get_category_map(session, company_id)
     return _map_to_schema(updated_posting, category_map)
 
@@ -131,7 +207,17 @@ async def delete_posting(
     posting = await FinanceService.get_posting(session, posting_id, company_id)
     if not posting:
         raise HTTPException(status_code=404, detail="Posting not found")
-    
+    snapshot = _posting_audit_snapshot(posting)
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.posting_deleted",
+        entity_type="financial_posting",
+        entity_id=posting_id,
+        entity_label_snapshot=snapshot.get("title"),
+        changes=snapshot,
+        **audit_request_context(request),
+    )
     await FinanceService.delete_posting(session, posting)
     return {"message": "Posting deleted successfully"}
 
@@ -144,7 +230,18 @@ async def create_category(
     session: AsyncSession = Depends(get_async_session)
 ):
     company_id = request.state.company["id"]
-    return await CategoryService.create_category(session, category_in, company_id)
+    category = await CategoryService.create_category(session, category_in, company_id)
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.category_created",
+        entity_type="financial_category",
+        entity_id=category.id,
+        entity_label_snapshot=category.name,
+        changes={"name": category.name, "color": category.color},
+        **audit_request_context(request),
+    )
+    return category
 
 
 @router.get("/categories", response_model=List[CategoryRead])
@@ -172,7 +269,18 @@ async def create_dre_subcategory(
     session: AsyncSession = Depends(get_async_session),
 ):
     company_id = request.state.company["id"]
-    return await FinanceService.create_dre_subcategory(session, company_id, payload)
+    item = await FinanceService.create_dre_subcategory(session, company_id, payload)
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.dre_subcategory_created",
+        entity_type="dre_subcategory",
+        entity_id=item.id,
+        entity_label_snapshot=item.label,
+        changes=_dre_subcategory_audit_snapshot(item),
+        **audit_request_context(request),
+    )
+    return item
 
 
 @router.put("/dre/subcategories/{subcategory_id}", response_model=DRESubcategoryRead)
@@ -186,7 +294,23 @@ async def update_dre_subcategory(
     item = await FinanceService.get_dre_subcategory(session, company_id, subcategory_id)
     if not item:
         raise HTTPException(status_code=404, detail="DRE subcategory not found")
-    return await FinanceService.update_dre_subcategory(session, item, payload)
+    before = _dre_subcategory_audit_snapshot(item)
+    updated = await FinanceService.update_dre_subcategory(session, item, payload)
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.dre_subcategory_updated",
+        entity_type="dre_subcategory",
+        entity_id=updated.id,
+        entity_label_snapshot=updated.label,
+        changes={
+            "before": before,
+            "requested": payload.model_dump(exclude_unset=True),
+            "after": _dre_subcategory_audit_snapshot(updated),
+        },
+        **audit_request_context(request),
+    )
+    return updated
 
 
 @router.delete("/dre/subcategories/{subcategory_id}")
@@ -199,6 +323,17 @@ async def delete_dre_subcategory(
     item = await FinanceService.get_dre_subcategory(session, company_id, subcategory_id)
     if not item:
         raise HTTPException(status_code=404, detail="DRE subcategory not found")
+    snapshot = _dre_subcategory_audit_snapshot(item)
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.dre_subcategory_deleted",
+        entity_type="dre_subcategory",
+        entity_id=subcategory_id,
+        entity_label_snapshot=item.label,
+        changes=snapshot,
+        **audit_request_context(request),
+    )
     await FinanceService.delete_dre_subcategory(session, item)
     return {"message": "DRE subcategory deleted successfully"}
 
@@ -227,7 +362,23 @@ async def update_category(
     category = await CategoryService.get_category(session, category_id, company_id)
     if not category:
         raise HTTPException(status_code=404, detail="Category not found")
-    return await CategoryService.update_category(session, category, category_in)
+    before = {"name": category.name, "color": category.color}
+    updated = await CategoryService.update_category(session, category, category_in)
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.category_updated",
+        entity_type="financial_category",
+        entity_id=updated.id,
+        entity_label_snapshot=updated.name,
+        changes={
+            "before": before,
+            "requested": category_in.model_dump(exclude_unset=True),
+            "after": {"name": updated.name, "color": updated.color},
+        },
+        **audit_request_context(request),
+    )
+    return updated
 
 
 @router.delete("/categories/{category_id}")
@@ -240,7 +391,17 @@ async def delete_category(
     category = await CategoryService.get_category(session, category_id, company_id)
     if not category:
         raise HTTPException(status_code=404, detail="Category not found")
-    
+    snapshot = {"name": category.name, "color": category.color}
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="finance.category_deleted",
+        entity_type="financial_category",
+        entity_id=category_id,
+        entity_label_snapshot=snapshot["name"],
+        changes=snapshot,
+        **audit_request_context(request),
+    )
     await CategoryService.delete_category(session, category)
     return {"message": "Category deleted successfully"}
 
@@ -335,6 +496,46 @@ async def upload_file(
     filename = f"{timestamp}_{safe_filename}"
     file_path = company_dir / filename
     
+    content_bytes = await file.read()
+    if len(content_bytes) > MAX_SIZE:
+        raise HTTPException(status_code=400, detail="Arquivo muito grande (máx 5MB)")
+
+    with open(file_path, "wb") as buffer:
+        buffer.write(content_bytes)
+
+    return Attachment(
+        name=safe_filename,
+        url=f"{settings.API_V1_STR}/finance/uploads/{company_id}/{filename}"
+    )
+
+
+@router.post("/parse-boleto", response_model=BoletoParseResponse)
+@router.post("/boletos/parse", response_model=BoletoParseResponse)
+async def parse_boleto(
+    request: Request,
+    file: UploadFile = File(...),
+):
+    company_id = request.state.company["id"]
+
+    MAX_SIZE = 5 * 1024 * 1024  # 5MB
+    ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg"}
+
+    ext = Path(file.filename).suffix.lower() if file.filename else ""
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Extensão não permitida. Use: {', '.join(ALLOWED_EXTENSIONS)}"
+        )
+
+    company_dir = UPLOAD_DIR / str(company_id)
+    company_dir.mkdir(parents=True, exist_ok=True)
+
+    timestamp = int(utcnow().timestamp())
+    safe_filename = file.filename or "upload"
+    filename = f"{timestamp}_{safe_filename}"
+    file_path = company_dir / filename
+
+    content_bytes = bytearray()
     size = 0
     with open(file_path, "wb") as buffer:
         while chunk := await file.read(8192):
@@ -344,11 +545,48 @@ async def upload_file(
                 file_path.unlink()
                 raise HTTPException(status_code=400, detail="Arquivo muito grande (máx 5MB)")
             buffer.write(chunk)
-            
-    return Attachment(
-        name=safe_filename, 
+            content_bytes.extend(chunk)
+
+    attachment = Attachment(
+        name=safe_filename,
         url=f"{settings.API_V1_STR}/finance/uploads/{company_id}/{filename}"
     )
+
+    parsed_boleto_dict = None
+    if ext == ".pdf":
+        try:
+            parsed_boleto_dict = extrair_dados_boleto_de_pdf(bytes(content_bytes))
+        except Exception:
+            parsed_boleto_dict = None
+
+    if parsed_boleto_dict:
+        boleto_data = BoletoData(
+            type=parsed_boleto_dict["type"],
+            barcode=parsed_boleto_dict["barcode"],
+            barcode_formatted=parsed_boleto_dict["barcode_formatted"],
+            barcode_44=parsed_boleto_dict.get("barcode_44"),
+            bank_code=parsed_boleto_dict.get("bank_code"),
+            bank_name=parsed_boleto_dict.get("bank_name"),
+            due_date=date.fromisoformat(parsed_boleto_dict["due_date"]) if parsed_boleto_dict.get("due_date") else None,
+            amount=Decimal(str(parsed_boleto_dict.get("amount", 0.0))),
+            beneficiary=parsed_boleto_dict.get("beneficiary"),
+            cnpj=parsed_boleto_dict.get("cnpj"),
+            is_valid=parsed_boleto_dict.get("is_valid", True),
+        )
+        return BoletoParseResponse(
+            success=True,
+            message="Boleto identificado e decodificado com sucesso.",
+            attachment=attachment,
+            boleto=boleto_data,
+        )
+
+    return BoletoParseResponse(
+        success=True,
+        message="Arquivo anexado com sucesso (nenhum código de barras identificado automaticamente).",
+        attachment=attachment,
+        boleto=None,
+    )
+
 
 @router.get("/uploads/{company_id}/{filename}")
 async def get_uploaded_file(company_id: int, filename: str, request: Request):

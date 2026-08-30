@@ -5,7 +5,8 @@ import { GeneralSettings } from '@/components/modules/config/GeneralSettings'
 import { DataModelsSettings } from '@/components/modules/config/DataModelsSettings'
 import { ModuleSettings } from '@/components/modules/config/ModuleSettings'
 import { ProfileSettings } from '@/components/modules/config/ProfileSettings'
-import { UsersAndTeamsSettings } from '@/components/modules/config/UsersAndTeamsSettings'
+import { OrganizationAccessSettings } from '@/components/modules/config/OrganizationAccessSettings'
+import { AuditSettings } from '@/components/modules/config/AuditSettings'
 import { ImportacaoSettings } from '@/components/modules/config/ImportacaoSettings'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -18,7 +19,7 @@ import {
   Ship, 
   Layers, 
   Database, 
-  Users, 
+  ShieldCheck,
   ChevronRight,
   Sparkles,
   Sliders
@@ -50,7 +51,8 @@ export default function SettingsPage() {
       title: "Sistema",
       items: [
         { id: 'modelos-de-dados', label: "Modelos de Dados", icon: Database, desc: "Estruturas e tabelas" },
-        { id: 'usuarios-equipes', label: "Usuários & Equipes", icon: Users, desc: "Membros, papéis e times" }
+        { id: 'organizacao-acessos', label: "Organização & Acessos", icon: ShieldCheck, desc: "Pessoas, responsabilidades e coberturas" },
+        { id: 'auditoria', label: "Auditoria do Sistema", icon: ShieldCheck, desc: "Ações, alterações e rastreabilidade" }
       ]
     }
   ]
@@ -65,7 +67,8 @@ export default function SettingsPage() {
       case 'importacao': return <ImportacaoSettings />
       case 'modelos-de-dados': return <DataModelsSettings />
       case 'modulos': return <ModuleSettings />
-      case 'usuarios-equipes': return <UsersAndTeamsSettings />
+      case 'organizacao-acessos': return <OrganizationAccessSettings />
+      case 'auditoria': return <AuditSettings />
       default: return <ProfileSettings />
     }
   }

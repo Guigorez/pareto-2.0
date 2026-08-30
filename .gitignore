@@ -5,6 +5,9 @@ venv/
 venv_*/
 env/
 
+# Codex remote attachments
+.codex-remote-attachments/
+
 # Local environment files (examples remain versioned)
 **/.env
 **/.env.*

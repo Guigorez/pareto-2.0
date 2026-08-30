@@ -216,6 +216,7 @@ class ProductProfileService:
         company_id: int,
         product_sku: str,
         payload: ProductProfileUpsert,
+        commit: bool = True,
     ) -> ProductProfile:
         clean_sku = product_sku.strip()
         profile = ProductProfileService.get_profile(session, company_id, clean_sku)
@@ -283,8 +284,12 @@ class ProductProfileService:
                 session.add(inv_item)
 
         session.add(profile)
-        session.commit()
-        session.refresh(profile)
+        flush = getattr(session, "flush", None)
+        if callable(flush):
+            flush()
+        if commit:
+            session.commit()
+            session.refresh(profile)
         from app.modules.sales.analytics_service import AnalyticsService
         AnalyticsService.clear_cache()
         return profile
@@ -294,6 +299,7 @@ class ProductProfileService:
         session: Session,
         company_id: int,
         payload: BulkVisibilityPayload,
+        commit: bool = True,
     ) -> int:
         """Toggle visibility for multiple SKUs at once. Returns count of affected rows."""
         clean_skus = list(dict.fromkeys(sku.strip() for sku in payload.skus if sku.strip()))
@@ -321,7 +327,11 @@ class ProductProfileService:
             profile.updated_at = utcnow()
             session.add(profile)
             updated += 1
-        session.commit()
+        flush = getattr(session, "flush", None)
+        if callable(flush):
+            flush()
+        if commit:
+            session.commit()
         from app.modules.sales.analytics_service import AnalyticsService
         AnalyticsService.clear_cache()
         return updated

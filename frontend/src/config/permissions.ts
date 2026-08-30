@@ -20,6 +20,7 @@ export const PERMISSIONS = {
   PAGE_FINANCE_LISALOG: 'Financeiro / Extrato LisaLog',
 
   PAGE_SYSTEM_SETTINGS: 'Sistema / Configuração',
+  PAGE_SYSTEM_AUDIT: 'Sistema / Auditoria',
 } as const;
 
 export type PermissionResource = typeof PERMISSIONS[keyof typeof PERMISSIONS];

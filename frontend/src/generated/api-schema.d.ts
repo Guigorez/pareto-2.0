@@ -368,6 +368,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Audit Events */
+        get: operations["list_audit_events_api_v1_audit_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Audit Event */
+        get: operations["get_audit_event_api_v1_audit_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Request Audit Events */
+        get: operations["list_request_audit_events_api_v1_audit_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me/companies": {
         parameters: {
             query?: never;
@@ -651,6 +702,23 @@ export interface paths {
         get: operations["sync_status_api_v1_cron_sync_status_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/boletos/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse Boleto */
+        post: operations["parse_boleto_api_v1_finance_boletos_parse_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1052,6 +1120,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/parse-boleto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse Boleto */
+        post: operations["parse_boleto_api_v1_finance_parse_boleto_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/postings": {
         parameters: {
             query?: never;
@@ -1233,6 +1318,106 @@ export interface paths {
         get: operations["get_home_hub_api_v1_home_hub_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/microsoft/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Microsoft Auth Url
+         * @description Return the Microsoft Entra OAuth 2.0 authorization URL.
+         */
+        get: operations["get_microsoft_auth_url_api_v1_integrations_microsoft_authorize_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/microsoft/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Microsoft Oauth Callback
+         * @description Handle Microsoft OAuth 2.0 callback, exchange code for tokens, and redirect to frontend.
+         */
+        get: operations["microsoft_oauth_callback_api_v1_integrations_microsoft_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/microsoft/create-meeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Microsoft Teams Meeting
+         * @description Create an official online Microsoft Teams meeting and persist to calendar.
+         */
+        post: operations["create_microsoft_teams_meeting_api_v1_integrations_microsoft_create_meeting_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/microsoft/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Microsoft Status
+         * @description Return whether Microsoft 365 is connected and last sync timestamp.
+         */
+        get: operations["get_microsoft_status_api_v1_integrations_microsoft_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/microsoft/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Microsoft Calendar
+         * @description Force an on-demand sync with Microsoft Graph calendar.
+         */
+        post: operations["sync_microsoft_calendar_api_v1_integrations_microsoft_sync_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1810,6 +1995,287 @@ export interface paths {
         patch: operations["mark_read_api_v1_notifications__notification_id__read_patch"];
         trace?: never;
     };
+    "/api/v1/organization/access/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Access */
+        get: operations["get_my_access_api_v1_organization_access_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/access/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get User Access */
+        get: operations["get_user_access_api_v1_organization_access_users__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Capabilities */
+        get: operations["list_capabilities_api_v1_organization_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Coverage
+         * @description Return recent coverage plans with their responsibility distribution.
+         */
+        get: operations["list_coverage_api_v1_organization_coverage_get"];
+        put?: never;
+        /** Create Coverage */
+        post: operations["create_coverage_api_v1_organization_coverage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/coverage/{coverage_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Coverage */
+        post: operations["activate_coverage_api_v1_organization_coverage__coverage_id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/functions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Functions */
+        get: operations["list_functions_api_v1_organization_functions_get"];
+        put?: never;
+        /** Create Function */
+        post: operations["create_function_api_v1_organization_functions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/functions/{function_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Function */
+        put: operations["update_function_api_v1_organization_functions__function_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/responsibilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Responsibilities */
+        get: operations["list_responsibilities_api_v1_organization_responsibilities_get"];
+        put?: never;
+        /** Create Responsibility */
+        post: operations["create_responsibility_api_v1_organization_responsibilities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/responsibilities/{responsibility_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Responsibility */
+        put: operations["update_responsibility_api_v1_organization_responsibilities__responsibility_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Access Roles */
+        get: operations["list_access_roles_api_v1_organization_roles_get"];
+        put?: never;
+        /** Create Access Role */
+        post: operations["create_access_role_api_v1_organization_roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/roles/{role_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Access Role */
+        put: operations["update_access_role_api_v1_organization_roles__role_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/users/{user_id}/functions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List User Functions */
+        get: operations["list_user_functions_api_v1_organization_users__user_id__functions_get"];
+        put?: never;
+        /** Assign User Function */
+        post: operations["assign_user_function_api_v1_organization_users__user_id__functions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/users/{user_id}/responsibilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign Responsibility */
+        post: operations["assign_responsibility_api_v1_organization_users__user_id__responsibilities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign Role */
+        post: operations["assign_role_api_v1_organization_users__user_id__roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/users/{user_id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List User Team Memberships */
+        get: operations["list_user_team_memberships_api_v1_organization_users__user_id__teams_get"];
+        put?: never;
+        /** Assign User Team */
+        post: operations["assign_user_team_api_v1_organization_users__user_id__teams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization/users/{user_id}/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove User Team */
+        delete: operations["remove_user_team_api_v1_organization_users__user_id__teams__team_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase/costs": {
         parameters: {
             query?: never;
@@ -2234,7 +2700,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Update Note */
+        put: operations["update_note_api_v1_purchase_operations__operation_id__notes__note_id__put"];
         post?: never;
         /** Delete Note */
         delete: operations["delete_note_api_v1_purchase_operations__operation_id__notes__note_id__delete"];
@@ -3341,6 +3808,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity Feed
+         * @description Return the authorized operational history for the current company.
+         */
+        get: operations["activity_feed_api_v1_tasks_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/boards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Boards
+         * @description List boards available in the current company.
+         */
+        get: operations["list_boards_api_v1_tasks_boards_get"];
+        put?: never;
+        /**
+         * Create Board
+         * @description Create a new task board.
+         */
+        post: operations["create_board_api_v1_tasks_boards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unified Calendar
+         * @description Return the canonical calendar projection for web and widget clients.
+         */
+        get: operations["unified_calendar_api_v1_tasks_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/columns": {
         parameters: {
             query?: never;
@@ -3441,6 +3972,222 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/focus-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Focus State */
+        get: operations["focus_state_api_v1_tasks_focus_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/focus/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Focus */
+        post: operations["complete_focus_api_v1_tasks_focus_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/focus/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause Focus */
+        post: operations["pause_focus_api_v1_tasks_focus_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/focus/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Focus */
+        post: operations["start_focus_api_v1_tasks_focus_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/focus/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch Focus */
+        post: operations["switch_focus_api_v1_tasks_focus_switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/my-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Focus State */
+        get: operations["focus_state_api_v1_tasks_my_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/my-day/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Day Candidates */
+        get: operations["my_day_candidates_api_v1_tasks_my_day_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/my-day/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder My Day */
+        put: operations["reorder_my_day_api_v1_tasks_my_day_items_put"];
+        /** Add My Day Item */
+        post: operations["add_my_day_item_api_v1_tasks_my_day_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/my-day/items/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove My Day Item */
+        delete: operations["remove_my_day_item_api_v1_tasks_my_day_items__task_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update My Day Item Schedule */
+        patch: operations["update_my_day_item_schedule_api_v1_tasks_my_day_items__task_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/tasks/my-day/quick-capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quick Capture */
+        post: operations["quick_capture_api_v1_tasks_my_day_quick_capture_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/supervisors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Supervisors
+         * @description List supervisors available for optional task oversight.
+         */
+        get: operations["list_supervisors_api_v1_tasks_supervisors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task Tags
+         * @description List label definitions available in the active company.
+         */
+        get: operations["list_task_tags_api_v1_tasks_tags_get"];
+        put?: never;
+        /**
+         * Create Task Tag
+         * @description Create a colored label for the active company.
+         */
+        post: operations["create_task_tag_api_v1_tasks_tags_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/tasks": {
         parameters: {
             query?: never;
@@ -3533,6 +4280,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Task Activity */
+        get: operations["task_activity_api_v1_tasks__task_id__activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Block Task */
+        post: operations["block_task_api_v1_tasks__task_id__block_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/focus-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Focus Plan */
+        get: operations["get_focus_plan_api_v1_tasks__task_id__focus_plan_get"];
+        /** Update Focus Plan */
+        put: operations["update_focus_plan_api_v1_tasks__task_id__focus_plan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/focus-plan/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Focus Plan
+         * @description Suggest an execution plan without persisting or changing the task.
+         */
+        post: operations["suggest_focus_plan_api_v1_tasks__task_id__focus_plan_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unblock Task */
+        post: operations["unblock_task_api_v1_tasks__task_id__unblock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teams/": {
         parameters: {
             query?: never;
@@ -3545,6 +4381,26 @@ export interface paths {
         put?: never;
         /** Create Team */
         post: operations["create_team_api_v1_teams__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Teams
+         * @description Return only teams the authenticated user belongs to.
+         */
+        get: operations["list_my_teams_api_v1_teams_mine_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3589,6 +4445,82 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccessGrantResponse */
+        AccessGrantResponse: {
+            /** Capability */
+            capability: string;
+            /** Scope */
+            scope: string;
+            /** Source Id */
+            source_id?: string | null;
+            /** Source Name */
+            source_name?: string | null;
+            /** Source Type */
+            source_type: string;
+            /** Team Id */
+            team_id?: string | null;
+        };
+        /** AccessRoleCreate */
+        AccessRoleCreate: {
+            /** Capability Ids */
+            capability_ids?: number[];
+            /**
+             * Default Scope
+             * @default company
+             * @enum {string}
+             */
+            default_scope: "own" | "team" | "company" | "global";
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** AccessRoleResponse */
+        AccessRoleResponse: {
+            /** Capability Ids */
+            capability_ids?: number[];
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Default Scope */
+            default_scope: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Is System */
+            is_system: boolean;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AccessRoleUpdate */
+        AccessRoleUpdate: {
+            /** Capability Ids */
+            capability_ids?: number[] | null;
+            /** Default Scope */
+            default_scope?: ("own" | "team" | "company" | "global") | null;
+            /** Description */
+            description?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+        };
         /** AdSpendBatchCreate */
         AdSpendBatchCreate: {
             /** Entries */
@@ -4166,6 +5098,64 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** AuditEventPage */
+        AuditEventPage: {
+            /** Items */
+            items: components["schemas"]["AuditEventResponse"][];
+            /** Next Cursor */
+            next_cursor?: number | null;
+        };
+        /** AuditEventResponse */
+        AuditEventResponse: {
+            /** Action */
+            action: string;
+            /** Actor Id */
+            actor_id?: string | null;
+            /** Actor Name Snapshot */
+            actor_name_snapshot?: string | null;
+            /** Actor Type */
+            actor_type: string;
+            /** Agent Run Id */
+            agent_run_id?: string | null;
+            /** Changes */
+            changes?: {
+                [key: string]: unknown;
+            } | null;
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Deployment Sha */
+            deployment_sha?: string | null;
+            /** Entity Id */
+            entity_id?: string | null;
+            /** Entity Label Snapshot */
+            entity_label_snapshot?: string | null;
+            /** Entity Type */
+            entity_type: string;
+            /** Id */
+            id: number;
+            /** Metadata */
+            metadata?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Outcome */
+            outcome: string;
+            /** Reason */
+            reason?: string | null;
+            /** Request Id */
+            request_id?: string | null;
+            /** Source Client */
+            source_client: string;
+        };
         /** AvailableProductResponse */
         AvailableProductResponse: {
             /** Barcode */
@@ -4176,6 +5166,19 @@ export interface components {
             product_name: string;
             /** Sku */
             sku?: string | null;
+        };
+        /** BlockCommand */
+        BlockCommand: {
+            /**
+             * Reason
+             * @default Bloqueio registrado no Modo Foco
+             */
+            reason: string;
+            /**
+             * Source Client
+             * @default web
+             */
+            source_client: string;
         };
         /**
          * BoardColumnCreate
@@ -4227,6 +5230,32 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** BoardCreate */
+        BoardCreate: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+        };
+        /** BoardResponse */
+        BoardResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** Body_assign_user_to_company_api_v1_admin_companies__company_id__users_post */
         Body_assign_user_to_company_api_v1_admin_companies__company_id__users_post: {
             /**
@@ -4244,6 +5273,16 @@ export interface components {
         };
         /** Body_extract_pdf_api_v1_purchase_operations_extract_pdf_post */
         Body_extract_pdf_api_v1_purchase_operations_extract_pdf_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_parse_boleto_api_v1_finance_boletos_parse_post */
+        Body_parse_boleto_api_v1_finance_boletos_parse_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_parse_boleto_api_v1_finance_parse_boleto_post */
+        Body_parse_boleto_api_v1_finance_parse_boleto_post: {
             /** File */
             file: string;
         };
@@ -4271,6 +5310,46 @@ export interface components {
         Body_upload_shopee_csv_api_v1_ads_upload_shopee_post: {
             /** File */
             file: string;
+        };
+        /** BoletoData */
+        BoletoData: {
+            /**
+             * Amount
+             * @default 0.0
+             */
+            amount: string;
+            /** Bank Code */
+            bank_code?: string | null;
+            /** Bank Name */
+            bank_name?: string | null;
+            /** Barcode */
+            barcode: string;
+            /** Barcode 44 */
+            barcode_44?: string | null;
+            /** Barcode Formatted */
+            barcode_formatted: string;
+            /** Beneficiary */
+            beneficiary?: string | null;
+            /** Cnpj */
+            cnpj?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Is Valid
+             * @default true
+             */
+            is_valid: boolean;
+            /** Type */
+            type: string;
+        };
+        /** BoletoParseResponse */
+        BoletoParseResponse: {
+            attachment?: components["schemas"]["Attachment"] | null;
+            boleto?: components["schemas"]["BoletoData"] | null;
+            /** Message */
+            message?: string | null;
+            /** Success */
+            success: boolean;
         };
         /** BulkVisibilityPayload */
         BulkVisibilityPayload: {
@@ -4315,6 +5394,10 @@ export interface components {
              * @default other
              */
             event_type: string;
+            /** Meet Url */
+            meet_url?: string | null;
+            /** Platform */
+            platform?: string | null;
             /**
              * Start Date
              * Format: date-time
@@ -4349,6 +5432,10 @@ export interface components {
             event_type: string;
             /** Id */
             id: number;
+            /** Meet Url */
+            meet_url?: string | null;
+            /** Platform */
+            platform?: string | null;
             /**
              * Start Date
              * Format: date-time
@@ -4375,10 +5462,31 @@ export interface components {
             end_date?: string | null;
             /** Event Type */
             event_type?: string | null;
+            /** Meet Url */
+            meet_url?: string | null;
+            /** Platform */
+            platform?: string | null;
             /** Start Date */
             start_date?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** CapabilityResponse */
+        CapabilityResponse: {
+            /** Action */
+            action: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: number;
+            /** Implemented */
+            implemented: boolean;
+            /** Is Sensitive */
+            is_sensitive: boolean;
+            /** Key */
+            key: string;
+            /** Resource */
+            resource: string;
         };
         /** CategoryCreate */
         CategoryCreate: {
@@ -4637,6 +5745,119 @@ export interface components {
             /** Total Value */
             total_value: number;
         };
+        /** CoverageAssignmentInput */
+        CoverageAssignmentInput: {
+            /**
+             * Mode
+             * @default share
+             * @enum {string}
+             */
+            mode: "share" | "replace" | "read_only";
+            /** Responsibility Id */
+            responsibility_id: number;
+            /** Target User Id */
+            target_user_id: string;
+        };
+        /** CoverageCreate */
+        CoverageCreate: {
+            /** Absent User Id */
+            absent_user_id: string;
+            /** Assignments */
+            assignments?: components["schemas"]["CoverageAssignmentInput"][];
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /** CoverageResponse */
+        CoverageResponse: {
+            /** Absent User Id */
+            absent_user_id: string;
+            /** Assignments */
+            assignments?: components["schemas"]["CoverageAssignmentInput"][];
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Id */
+            id: number;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * CreateTeamsMeetingRequest
+         * @description Request payload to generate an online Microsoft Teams meeting.
+         */
+        CreateTeamsMeetingRequest: {
+            /** Attendees */
+            attendees?: string[] | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Subject */
+            subject: string;
+        };
+        /**
+         * CreateTeamsMeetingResponse
+         * @description Response returned when an online Teams meeting is created.
+         */
+        CreateTeamsMeetingResponse: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Id */
+            id: string;
+            /** Join Url */
+            join_url: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /** Subject */
+            subject: string;
+        };
         /**
          * DREBlock
          * @description One of the 5 main DRE blocks.
@@ -4856,6 +6077,24 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** DailyPlanItemResponse */
+        DailyPlanItemResponse: {
+            /** Commitment Status */
+            commitment_status: string;
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Scheduled End At */
+            scheduled_end_at?: string | null;
+            /** Scheduled Start At */
+            scheduled_start_at?: string | null;
+            /** Source */
+            source: string;
+            task: components["schemas"]["TaskResponse"];
+            /** Task Id */
+            task_id: number;
+        };
         /** DashboardKPIs */
         DashboardKPIs: {
             /** Average Cost */
@@ -4913,6 +6152,24 @@ export interface components {
             /** Top Products */
             top_products: components["schemas"]["ProductPerformance"][];
         };
+        /** EffectiveAccessResponse */
+        EffectiveAccessResponse: {
+            /** Capabilities */
+            capabilities: string[];
+            /** Company Id */
+            company_id: number;
+            /**
+             * Evaluated At
+             * Format: date-time
+             */
+            evaluated_at: string;
+            /** Grants */
+            grants: components["schemas"]["AccessGrantResponse"][];
+            /** Team Ids */
+            team_ids: string[];
+            /** User Id */
+            user_id: string;
+        };
         /** ElasticityPoint */
         ElasticityPoint: {
             /** Avg Ticket */
@@ -4950,6 +6207,171 @@ export interface components {
         ExportPurchaseRequest: {
             /** Year */
             year: number;
+        };
+        /** FocusCommand */
+        FocusCommand: {
+            /** Local Date */
+            local_date?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Source Client
+             * @default web
+             */
+            source_client: string;
+            /** Task Id */
+            task_id?: number | null;
+        };
+        /** FocusCompletionCriterion */
+        FocusCompletionCriterion: {
+            /**
+             * Completed
+             * @default false
+             */
+            completed: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Title */
+            title: string;
+        };
+        /**
+         * FocusCopilotSuggestionResponse
+         * @description An explainable, non-persisted focus plan proposal from the copilot.
+         */
+        FocusCopilotSuggestionResponse: {
+            /** Completion Criteria */
+            completion_criteria?: components["schemas"]["FocusCompletionCriterion"][];
+            /** Evidence */
+            evidence?: components["schemas"]["FocusEvidence"][];
+            /**
+             * Model
+             * @default google/gemini-3.7-flash
+             */
+            model: string;
+            /** Next Action */
+            next_action?: string | null;
+            /** Objective */
+            objective: string;
+            /**
+             * Provider
+             * @default gemini
+             */
+            provider: string;
+            /** Rationale */
+            rationale: string;
+            /** Risks */
+            risks?: string[];
+            /** Task Id */
+            task_id: number;
+        };
+        /** FocusEvidence */
+        FocusEvidence: {
+            /** Created At */
+            created_at?: string | null;
+            /** Id */
+            id: string;
+            /** Note */
+            note?: string | null;
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
+        };
+        /** FocusSessionResponse */
+        FocusSessionResponse: {
+            /** Elapsed Seconds */
+            elapsed_seconds: number;
+            focus_plan: components["schemas"]["TaskFocusPlanResponse"];
+            /** Id */
+            id: number;
+            /** Source Client */
+            source_client: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            task: components["schemas"]["TaskResponse"];
+            /** Task Id */
+            task_id: number;
+        };
+        /** FocusStateResponse */
+        FocusStateResponse: {
+            active_session?: components["schemas"]["FocusSessionResponse"] | null;
+            /** Blocked Items */
+            blocked_items?: components["schemas"]["TaskResponse"][];
+            /** Completed Items */
+            completed_items?: components["schemas"]["DailyPlanItemResponse"][];
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Next Items */
+            next_items?: components["schemas"]["DailyPlanItemResponse"][];
+            /** Plan Id */
+            plan_id: number;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+            /** Timezone */
+            timezone: string;
+        };
+        /** FunctionAssignmentCreate */
+        FunctionAssignmentCreate: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Function Id */
+            function_id: number;
+            /**
+             * Is Primary
+             * @default false
+             */
+            is_primary: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+        };
+        /** FunctionAssignmentResponse */
+        FunctionAssignmentResponse: {
+            /** Assigned By */
+            assigned_by?: string | null;
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Function Id */
+            function_id: number;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** User Id */
+            user_id: string;
         };
         /**
          * GapReportItem
@@ -5116,6 +6538,10 @@ export interface components {
              * @default 40_hc
              */
             container_type: string | null;
+            /** Custom Costs */
+            custom_costs?: {
+                [key: string]: unknown;
+            }[] | null;
             /**
              * Customs Broker Fee
              * @default 0
@@ -5277,6 +6703,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Custom Costs */
+            custom_costs?: {
+                [key: string]: unknown;
+            }[] | null;
             /**
              * Customs Broker Fee
              * @default 0
@@ -5434,6 +6864,10 @@ export interface components {
              * @default 40_hc
              */
             container_type: string | null;
+            /** Custom Costs */
+            custom_costs?: {
+                [key: string]: unknown;
+            }[] | null;
             /** Customs Broker Fee */
             customs_broker_fee?: number | null;
             /** Date Aduana */
@@ -5927,6 +7361,39 @@ export interface components {
             /** Nickname */
             nickname?: string | null;
         };
+        /**
+         * MicrosoftStatusResponse
+         * @description Status of the Microsoft 365 / Teams connection.
+         */
+        MicrosoftStatusResponse: {
+            /** Auth Url */
+            auth_url?: string | null;
+            /** Connected */
+            connected: boolean;
+            /** Email */
+            email?: string | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
+            /** Tenant Id */
+            tenant_id?: string | null;
+        };
+        /**
+         * MicrosoftSyncResponse
+         * @description Result of calendar sync from Microsoft Graph.
+         */
+        MicrosoftSyncResponse: {
+            /** Events Synced */
+            events_synced: number;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /**
+             * Synced At
+             * Format: date-time
+             */
+            synced_at: string;
+        };
         /** MoldFactoryCreate */
         MoldFactoryCreate: {
             /** Authorized Signatory */
@@ -6165,6 +7632,49 @@ export interface components {
             /** Operation Id */
             operation_id: number;
         };
+        /** OrganizationFunctionCreate */
+        OrganizationFunctionCreate: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** OrganizationFunctionResponse */
+        OrganizationFunctionResponse: {
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** OrganizationFunctionUpdate */
+        OrganizationFunctionUpdate: {
+            /** Description */
+            description?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+        };
         /** PermissionResponse */
         PermissionResponse: {
             /**
@@ -6208,6 +7718,35 @@ export interface components {
             can_view: boolean;
             /** Resource */
             resource: string;
+        };
+        /** PlanItemCreate */
+        PlanItemCreate: {
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /** Scheduled End At */
+            scheduled_end_at?: string | null;
+            /** Scheduled Start At */
+            scheduled_start_at?: string | null;
+            /** Task Id */
+            task_id: number;
+        };
+        /** PlanItemScheduleUpdate */
+        PlanItemScheduleUpdate: {
+            /** Scheduled End At */
+            scheduled_end_at?: string | null;
+            /** Scheduled Start At */
+            scheduled_start_at?: string | null;
+        };
+        /**
+         * PlanReorder
+         * @description Replace positions without allowing the client to change ownership.
+         */
+        PlanReorder: {
+            /** Task Ids */
+            task_ids?: number[];
         };
         /** PostingCreate */
         PostingCreate: {
@@ -7756,6 +9295,30 @@ export interface components {
             /** Supplier */
             supplier?: string | null;
         };
+        /**
+         * QuickCaptureCreate
+         * @description Create a private task and commit it to the actor's daily plan.
+         */
+        QuickCaptureCreate: {
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Local Date */
+            local_date?: string | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Priority
+             * @default medium
+             */
+            priority: string;
+            /** Title */
+            title: string;
+        };
         /** RecurrenceCreate */
         RecurrenceCreate: {
             /** Count */
@@ -7778,6 +9341,103 @@ export interface components {
             orders_volume: number;
             /** Region Name */
             region_name: string;
+        };
+        /** ResponsibilityAssignmentCreate */
+        ResponsibilityAssignmentCreate: {
+            /**
+             * Assignment Kind
+             * @default permanent
+             * @enum {string}
+             */
+            assignment_kind: "permanent" | "temporary";
+            /** Ends At */
+            ends_at?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Responsibility Id */
+            responsibility_id: number;
+            /** Starts At */
+            starts_at?: string | null;
+        };
+        /** ResponsibilityCreate */
+        ResponsibilityCreate: {
+            /** Capability Ids */
+            capability_ids?: number[];
+            /**
+             * Default Scope
+             * @default team
+             * @enum {string}
+             */
+            default_scope: "own" | "team" | "company" | "global";
+            /** Description */
+            description?: string | null;
+            /** Function Id */
+            function_id?: number | null;
+            /**
+             * Is Sensitive
+             * @default false
+             */
+            is_sensitive: boolean;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Team Id */
+            team_id?: number | null;
+        };
+        /** ResponsibilityResponse */
+        ResponsibilityResponse: {
+            /** Capability Ids */
+            capability_ids?: number[];
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Default Scope */
+            default_scope: string;
+            /** Description */
+            description?: string | null;
+            /** Function Id */
+            function_id?: number | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Sensitive */
+            is_sensitive: boolean;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Team Id */
+            team_id?: number | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ResponsibilityUpdate */
+        ResponsibilityUpdate: {
+            /** Capability Ids */
+            capability_ids?: number[] | null;
+            /** Default Scope */
+            default_scope?: ("own" | "team" | "company" | "global") | null;
+            /** Description */
+            description?: string | null;
+            /** Function Id */
+            function_id?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Is Sensitive */
+            is_sensitive?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Team Id */
+            team_id?: number | null;
         };
         /** RmaTicketCreate */
         RmaTicketCreate: {
@@ -7876,6 +9536,17 @@ export interface components {
             /** Technician */
             technician?: string | null;
         };
+        /** RoleAssignmentCreate */
+        RoleAssignmentCreate: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Role Id */
+            role_id: number;
+            /** Starts At */
+            starts_at?: string | null;
+        };
         /** RoleCreate */
         RoleCreate: {
             /** Description */
@@ -7909,8 +9580,206 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** SOPFinancialSummary */
+        SOPFinancialSummary: {
+            /**
+             * Cash After Purchases
+             * @default 0
+             */
+            cash_after_purchases: number;
+            /**
+             * Cmv
+             * @default 0
+             */
+            cmv: number;
+            /**
+             * Ending Stock Units
+             * @default 0
+             */
+            ending_stock_units: number;
+            /**
+             * First Payment
+             * @default 0
+             */
+            first_payment: number;
+            /**
+             * Gross Revenue
+             * @default 0
+             */
+            gross_revenue: number;
+            /**
+             * Mold
+             * @default 0
+             */
+            mold: number;
+            /**
+             * Nationalization
+             * @default 0
+             */
+            nationalization: number;
+            /**
+             * Net Revenue
+             * @default 0
+             */
+            net_revenue: number;
+            /**
+             * Operating Margin Pct
+             * @default 0
+             */
+            operating_margin_pct: number;
+            /**
+             * Operating Profit
+             * @default 0
+             */
+            operating_profit: number;
+            /**
+             * Planned Purchase Qty
+             * @default 0
+             */
+            planned_purchase_qty: number;
+            /**
+             * Sales Costs
+             * @default 0
+             */
+            sales_costs: number;
+            /**
+             * Sales Qty
+             * @default 0
+             */
+            sales_qty: number;
+            /**
+             * Tax Credit
+             * @default 0
+             */
+            tax_credit: number;
+            /**
+             * Total Import Cash
+             * @default 0
+             */
+            total_import_cash: number;
+            /**
+             * Total Ruptures
+             * @default 0
+             */
+            total_ruptures: number;
+            /**
+             * Unmatched Products
+             * @default 0
+             */
+            unmatched_products: number;
+        };
+        /** SOPFinancialsResponse */
+        SOPFinancialsResponse: {
+            /**
+             * Monthly
+             * @default []
+             */
+            monthly: components["schemas"]["SOPMonthlyFinance"][];
+            /**
+             * @default {
+             *       "advisory_fee": 0,
+             *       "container_capacity_cbm": 0,
+             *       "customs_broker_fee": 0,
+             *       "exchange_rate": 0,
+             *       "extra_cost": 0,
+             *       "freight_agent_fee": 0,
+             *       "freight_value": 0,
+             *       "icms_fixed_cost": 0,
+             *       "inspection_fee": 0,
+             *       "insurance_value": 0,
+             *       "li_emission_fee": 0,
+             *       "li_licensing_fee": 0,
+             *       "lisa_reception_fee": 0,
+             *       "merchant_marine_tax": 0,
+             *       "national_transport_cost": 0,
+             *       "payment_split": {
+             *         "first_payment_pct": 30,
+             *         "mold_pct": 70
+             *       },
+             *       "pro_employment_fund": 0,
+             *       "siscomex_value": 0,
+             *       "source": "quick_purchase_premissas",
+             *       "storage_fee": 0,
+             *       "thc_value": 0
+             *     }
+             */
+            premises: components["schemas"]["SOPPurchasePremises"];
+            /**
+             * @default {
+             *       "cash_after_purchases": 0,
+             *       "cmv": 0,
+             *       "ending_stock_units": 0,
+             *       "first_payment": 0,
+             *       "gross_revenue": 0,
+             *       "mold": 0,
+             *       "nationalization": 0,
+             *       "net_revenue": 0,
+             *       "operating_margin_pct": 0,
+             *       "operating_profit": 0,
+             *       "planned_purchase_qty": 0,
+             *       "sales_costs": 0,
+             *       "sales_qty": 0,
+             *       "tax_credit": 0,
+             *       "total_import_cash": 0,
+             *       "total_ruptures": 0,
+             *       "unmatched_products": 0
+             *     }
+             */
+            summary: components["schemas"]["SOPFinancialSummary"];
+        };
         /** SOPMatrixResponse */
         SOPMatrixResponse: {
+            /**
+             * @default {
+             *       "monthly": [],
+             *       "premises": {
+             *         "advisory_fee": 0,
+             *         "container_capacity_cbm": 0,
+             *         "customs_broker_fee": 0,
+             *         "exchange_rate": 0,
+             *         "extra_cost": 0,
+             *         "freight_agent_fee": 0,
+             *         "freight_value": 0,
+             *         "icms_fixed_cost": 0,
+             *         "inspection_fee": 0,
+             *         "insurance_value": 0,
+             *         "li_emission_fee": 0,
+             *         "li_licensing_fee": 0,
+             *         "lisa_reception_fee": 0,
+             *         "merchant_marine_tax": 0,
+             *         "national_transport_cost": 0,
+             *         "payment_split": {
+             *           "first_payment_pct": 30,
+             *           "mold_pct": 70
+             *         },
+             *         "pro_employment_fund": 0,
+             *         "siscomex_value": 0,
+             *         "source": "quick_purchase_premissas",
+             *         "storage_fee": 0,
+             *         "thc_value": 0
+             *       },
+             *       "summary": {
+             *         "cash_after_purchases": 0,
+             *         "cmv": 0,
+             *         "ending_stock_units": 0,
+             *         "first_payment": 0,
+             *         "gross_revenue": 0,
+             *         "mold": 0,
+             *         "nationalization": 0,
+             *         "net_revenue": 0,
+             *         "operating_margin_pct": 0,
+             *         "operating_profit": 0,
+             *         "planned_purchase_qty": 0,
+             *         "sales_costs": 0,
+             *         "sales_qty": 0,
+             *         "tax_credit": 0,
+             *         "total_import_cash": 0,
+             *         "total_ruptures": 0,
+             *         "unmatched_products": 0
+             *       }
+             *     }
+             */
+            financials: components["schemas"]["SOPFinancialsResponse"];
             /** Rows */
             rows: components["schemas"]["SOPMatrixRow"][];
         };
@@ -7941,6 +9810,11 @@ export interface components {
             physical_stock: number;
             /** Planned Purchase Qty */
             planned_purchase_qty: number;
+            /**
+             * Price Source
+             * @default manual
+             */
+            price_source: string;
             /** Projected Stock */
             projected_stock: number;
             /** Revenue */
@@ -7952,10 +9826,245 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** SOPMonthlyFinance */
+        SOPMonthlyFinance: {
+            /**
+             * Ads Cost
+             * @default 0
+             */
+            ads_cost: number;
+            /**
+             * Cash After Purchases
+             * @default 0
+             */
+            cash_after_purchases: number;
+            /**
+             * Cmv
+             * @default 0
+             */
+            cmv: number;
+            /**
+             * Commission Cost
+             * @default 0
+             */
+            commission_cost: number;
+            /**
+             * Cumulative Cash Flow
+             * @default 0
+             */
+            cumulative_cash_flow: number;
+            /**
+             * First Payment
+             * @default 0
+             */
+            first_payment: number;
+            /**
+             * Fixed Cost
+             * @default 0
+             */
+            fixed_cost: number;
+            /**
+             * Freight Cost
+             * @default 0
+             */
+            freight_cost: number;
+            /**
+             * Gross Revenue
+             * @default 0
+             */
+            gross_revenue: number;
+            /**
+             * Logistics Cost
+             * @default 0
+             */
+            logistics_cost: number;
+            /**
+             * Mold
+             * @default 0
+             */
+            mold: number;
+            /** Month */
+            month: number;
+            /**
+             * Nationalization
+             * @default 0
+             */
+            nationalization: number;
+            /**
+             * Net Revenue
+             * @default 0
+             */
+            net_revenue: number;
+            /**
+             * Operating Margin Pct
+             * @default 0
+             */
+            operating_margin_pct: number;
+            /**
+             * Operating Profit
+             * @default 0
+             */
+            operating_profit: number;
+            /**
+             * Planned Purchase Qty
+             * @default 0
+             */
+            planned_purchase_qty: number;
+            /**
+             * Rupture Count
+             * @default 0
+             */
+            rupture_count: number;
+            /**
+             * Sales Qty
+             * @default 0
+             */
+            sales_qty: number;
+            /**
+             * Stock Units
+             * @default 0
+             */
+            stock_units: number;
+            /**
+             * Tax Cost
+             * @default 0
+             */
+            tax_cost: number;
+            /**
+             * Tax Credit
+             * @default 0
+             */
+            tax_credit: number;
+            /**
+             * Total Import Cash
+             * @default 0
+             */
+            total_import_cash: number;
+            /**
+             * Unmatched Products
+             * @default 0
+             */
+            unmatched_products: number;
+            /** Year */
+            year: number;
+        };
         /** SOPMoveProductRequest */
         SOPMoveProductRequest: {
             /** Target Sheet Id */
             target_sheet_id: number;
+        };
+        /** SOPPurchasePremises */
+        SOPPurchasePremises: {
+            /**
+             * Advisory Fee
+             * @default 0
+             */
+            advisory_fee: number;
+            /**
+             * Container Capacity Cbm
+             * @default 0
+             */
+            container_capacity_cbm: number;
+            /**
+             * Customs Broker Fee
+             * @default 0
+             */
+            customs_broker_fee: number;
+            /**
+             * Exchange Rate
+             * @default 0
+             */
+            exchange_rate: number;
+            /**
+             * Extra Cost
+             * @default 0
+             */
+            extra_cost: number;
+            /**
+             * Freight Agent Fee
+             * @default 0
+             */
+            freight_agent_fee: number;
+            /**
+             * Freight Value
+             * @default 0
+             */
+            freight_value: number;
+            /**
+             * Icms Fixed Cost
+             * @default 0
+             */
+            icms_fixed_cost: number;
+            /**
+             * Inspection Fee
+             * @default 0
+             */
+            inspection_fee: number;
+            /**
+             * Insurance Value
+             * @default 0
+             */
+            insurance_value: number;
+            /**
+             * Li Emission Fee
+             * @default 0
+             */
+            li_emission_fee: number;
+            /**
+             * Li Licensing Fee
+             * @default 0
+             */
+            li_licensing_fee: number;
+            /**
+             * Lisa Reception Fee
+             * @default 0
+             */
+            lisa_reception_fee: number;
+            /**
+             * Merchant Marine Tax
+             * @default 0
+             */
+            merchant_marine_tax: number;
+            /**
+             * National Transport Cost
+             * @default 0
+             */
+            national_transport_cost: number;
+            /**
+             * Payment Split
+             * @default {
+             *       "first_payment_pct": 30,
+             *       "mold_pct": 70
+             *     }
+             */
+            payment_split: {
+                [key: string]: number;
+            };
+            /**
+             * Pro Employment Fund
+             * @default 0
+             */
+            pro_employment_fund: number;
+            /**
+             * Siscomex Value
+             * @default 0
+             */
+            siscomex_value: number;
+            /**
+             * Source
+             * @default quick_purchase_premissas
+             */
+            source: string;
+            /**
+             * Storage Fee
+             * @default 0
+             */
+            storage_fee: number;
+            /**
+             * Thc Value
+             * @default 0
+             */
+            thc_value: number;
         };
         /** SOPReorderProductsRequest */
         SOPReorderProductsRequest: {
@@ -8562,6 +10671,67 @@ export interface components {
             year: number;
         };
         /**
+         * TaskActivityFeedResponse
+         * @description An authorized activity record with its task projection for the feed.
+         */
+        TaskActivityFeedResponse: {
+            /** Actor Id */
+            actor_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Event Type */
+            event_type: string;
+            /** From Status */
+            from_status?: string | null;
+            /** Id */
+            id: number;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
+            /** Reason */
+            reason?: string | null;
+            /** Source Client */
+            source_client: string;
+            /** Task Id */
+            task_id: number;
+            /** Task Title */
+            task_title: string;
+            /** To Status */
+            to_status?: string | null;
+        };
+        /** TaskActivityResponse */
+        TaskActivityResponse: {
+            /** Actor Id */
+            actor_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Event Type */
+            event_type: string;
+            /** From Status */
+            from_status?: string | null;
+            /** Id */
+            id: number;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
+            /** Reason */
+            reason?: string | null;
+            /** Source Client */
+            source_client: string;
+            /** Task Id */
+            task_id: number;
+            /** To Status */
+            to_status?: string | null;
+        };
+        /**
          * TaskCreate
          * @description Schema for creating a new task.
          */
@@ -8571,6 +10741,8 @@ export interface components {
              * @default []
              */
             assignees: components["schemas"]["UserSchema"][];
+            /** Board Id */
+            board_id?: number | null;
             /** Completed At */
             completed_at?: string | null;
             /** Description */
@@ -8617,6 +10789,151 @@ export interface components {
              */
             visibility_scope: string;
         };
+        /** TaskFocusPlanResponse */
+        TaskFocusPlanResponse: {
+            /** Completion Criteria */
+            completion_criteria?: components["schemas"]["FocusCompletionCriterion"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /** Evidence */
+            evidence?: components["schemas"]["FocusEvidence"][];
+            /** Id */
+            id: number;
+            /** Next Action */
+            next_action?: string | null;
+            /** Objective */
+            objective: string;
+            /** Source */
+            source: string;
+            /** Task Id */
+            task_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string;
+            /** Version */
+            version: number;
+        };
+        /** TaskFocusPlanUpdate */
+        TaskFocusPlanUpdate: {
+            /** Completion Criteria */
+            completion_criteria?: components["schemas"]["FocusCompletionCriterion"][] | null;
+            /** Evidence */
+            evidence?: components["schemas"]["FocusEvidence"][] | null;
+            /** Next Action */
+            next_action?: string | null;
+            /** Objective */
+            objective?: string | null;
+            /** Source */
+            source?: ("manual" | "ai" | "imported") | null;
+        };
+        /**
+         * TaskResponse
+         * @description Schema for task response.
+         */
+        TaskResponse: {
+            /**
+             * Assignees
+             * @default []
+             */
+            assignees: components["schemas"]["UserSchema"][];
+            /** Board Id */
+            board_id?: number | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Edit Lock At */
+            edit_lock_at?: string | null;
+            /** Edit Lock User Id */
+            edit_lock_user_id?: string | null;
+            /** Id */
+            id: number;
+            /** Owner Id */
+            owner_id?: string | null;
+            /**
+             * Priority
+             * @default medium
+             */
+            priority: string;
+            /** Project */
+            project?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /**
+             * Status
+             * @default todo
+             */
+            status: string;
+            /**
+             * Subtasks
+             * @default []
+             */
+            subtasks: components["schemas"]["SubtaskSchema"][];
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+            /** Team Id */
+            team_id?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Visibility Scope
+             * @default general
+             */
+            visibility_scope: string;
+        };
+        /** TaskTagCreate */
+        TaskTagCreate: {
+            /**
+             * Color
+             * @default #64748b
+             */
+            color: string;
+            /** Title */
+            title: string;
+        };
+        /** TaskTagResponse */
+        TaskTagResponse: {
+            /** Color */
+            color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * TaskUpdate
          * @description Schema for updating a task (all fields optional).
@@ -8624,6 +10941,8 @@ export interface components {
         TaskUpdate: {
             /** Assignees */
             assignees?: components["schemas"]["UserSchema"][] | null;
+            /** Board Id */
+            board_id?: number | null;
             /** Description */
             description?: string | null;
             /** Due Date */
@@ -8660,6 +10979,51 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** TeamMembershipCreate */
+        TeamMembershipCreate: {
+            /** Ends At */
+            ends_at?: string | null;
+            /**
+             * Membership Role
+             * @default member
+             */
+            membership_role: string;
+            /** Reason */
+            reason?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Team Id */
+            team_id: number;
+        };
+        /** TeamMembershipResponse */
+        TeamMembershipResponse: {
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Membership Role */
+            membership_role: string;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Team Id */
+            team_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** User Id */
+            user_id: string;
+        };
         /** TeamResponse */
         TeamResponse: {
             /** Description */
@@ -8674,6 +11038,77 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * UnifiedCalendarEntryResponse
+         * @description A task or event projected into the shared calendar timeline.
+         */
+        UnifiedCalendarEntryResponse: {
+            /**
+             * All Day
+             * @default false
+             */
+            all_day: boolean;
+            /** Color */
+            color?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Event Id */
+            event_id?: number | null;
+            /** Event Type */
+            event_type?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default event
+             * @enum {string}
+             */
+            kind: "event" | "deadline" | "planned_block";
+            /** Meet Url */
+            meet_url?: string | null;
+            /** Platform */
+            platform?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Source */
+            source: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** Status */
+            status?: string | null;
+            /** Task Id */
+            task_id?: number | null;
+            /** Title */
+            title: string;
+            /** Visibility Scope */
+            visibility_scope?: string | null;
+        };
+        /**
+         * UnifiedCalendarResponse
+         * @description The canonical calendar projection shared by web and widget clients.
+         */
+        UnifiedCalendarResponse: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Entries */
+            entries?: components["schemas"]["UnifiedCalendarEntryResponse"][];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
         /** UserSchema */
         UserSchema: {
             /** Avatar */
@@ -8682,6 +11117,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Role */
+            role?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -9523,6 +11960,112 @@ export interface operations {
             };
         };
     };
+    list_audit_events_api_v1_audit_events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before_id?: number | null;
+                actor_id?: string | null;
+                actor_type?: string | null;
+                action?: string | null;
+                entity_type?: string | null;
+                entity_id?: string | null;
+                outcome?: string | null;
+                request_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audit_event_api_v1_audit_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_request_audit_events_api_v1_audit_requests__request_id__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before_id?: number | null;
+            };
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_my_companies_api_v1_auth_me_companies_get: {
         parameters: {
             query?: never;
@@ -9943,6 +12486,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_boleto_api_v1_finance_boletos_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_boleto_api_v1_finance_boletos_parse_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoletoParseResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10791,6 +13367,39 @@ export interface operations {
             };
         };
     };
+    parse_boleto_api_v1_finance_parse_boleto_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_boleto_api_v1_finance_parse_boleto_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoletoParseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_postings_api_v1_finance_postings_get: {
         parameters: {
             query?: {
@@ -11169,6 +13778,145 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_microsoft_auth_url_api_v1_integrations_microsoft_authorize_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    microsoft_oauth_callback_api_v1_integrations_microsoft_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+                error_description?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_microsoft_teams_meeting_api_v1_integrations_microsoft_create_meeting_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTeamsMeetingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateTeamsMeetingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_microsoft_status_api_v1_integrations_microsoft_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicrosoftStatusResponse"];
+                };
+            };
+        };
+    };
+    sync_microsoft_calendar_api_v1_integrations_microsoft_sync_post: {
+        parameters: {
+            query?: {
+                days_back?: number;
+                days_forward?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicrosoftSyncResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -12278,6 +15026,657 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_access_api_v1_organization_access_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveAccessResponse"];
+                };
+            };
+        };
+    };
+    get_user_access_api_v1_organization_access_users__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveAccessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_capabilities_api_v1_organization_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityResponse"][];
+                };
+            };
+        };
+    };
+    list_coverage_api_v1_organization_coverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageResponse"][];
+                };
+            };
+        };
+    };
+    create_coverage_api_v1_organization_coverage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverageCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_coverage_api_v1_organization_coverage__coverage_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coverage_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_functions_api_v1_organization_functions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationFunctionResponse"][];
+                };
+            };
+        };
+    };
+    create_function_api_v1_organization_functions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationFunctionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationFunctionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_function_api_v1_organization_functions__function_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                function_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationFunctionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationFunctionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_responsibilities_api_v1_organization_responsibilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponsibilityResponse"][];
+                };
+            };
+        };
+    };
+    create_responsibility_api_v1_organization_responsibilities_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponsibilityCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponsibilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_responsibility_api_v1_organization_responsibilities__responsibility_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                responsibility_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponsibilityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponsibilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_access_roles_api_v1_organization_roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRoleResponse"][];
+                };
+            };
+        };
+    };
+    create_access_role_api_v1_organization_roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessRoleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRoleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_access_role_api_v1_organization_roles__role_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessRoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRoleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_user_functions_api_v1_organization_users__user_id__functions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FunctionAssignmentResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_user_function_api_v1_organization_users__user_id__functions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FunctionAssignmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FunctionAssignmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_responsibility_api_v1_organization_users__user_id__responsibilities_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResponsibilityAssignmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_role_api_v1_organization_users__user_id__roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleAssignmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_user_team_memberships_api_v1_organization_users__user_id__teams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMembershipResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_user_team_api_v1_organization_users__user_id__teams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamMembershipCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMembershipResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_user_team_api_v1_organization_users__user_id__teams__team_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -13423,6 +16822,42 @@ export interface operations {
             header?: never;
             path: {
                 operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationNoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationNoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_note_api_v1_purchase_operations__operation_id__notes__note_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+                note_id: number;
             };
             cookie?: never;
         };
@@ -15767,6 +19202,128 @@ export interface operations {
             };
         };
     };
+    activity_feed_api_v1_tasks_activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                event_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskActivityFeedResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_boards_api_v1_tasks_boards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardResponse"][];
+                };
+            };
+        };
+    };
+    create_board_api_v1_tasks_boards_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unified_calendar_api_v1_tasks_calendar_get: {
+        parameters: {
+            query: {
+                /** @description Início do intervalo (YYYY-MM-DD) */
+                start: string;
+                /** @description Fim inclusivo do intervalo (YYYY-MM-DD) */
+                end: string;
+                /** @description general, team, personal ou private */
+                scope?: string | null;
+                team_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnifiedCalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_columns_api_v1_tasks_columns_get: {
         parameters: {
             query?: never;
@@ -16046,6 +19603,484 @@ export interface operations {
             };
         };
     };
+    focus_state_api_v1_tasks_focus_state_get: {
+        parameters: {
+            query?: {
+                /** @description Data local do plano (YYYY-MM-DD) */
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_focus_api_v1_tasks_focus_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_focus_api_v1_tasks_focus_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCommand"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_focus_api_v1_tasks_focus_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_focus_api_v1_tasks_focus_switch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    focus_state_api_v1_tasks_my_day_get: {
+        parameters: {
+            query?: {
+                /** @description Data local do plano (YYYY-MM-DD) */
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_day_candidates_api_v1_tasks_my_day_candidates_get: {
+        parameters: {
+            query?: {
+                /** @description Data local do plano (YYYY-MM-DD) */
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_my_day_api_v1_tasks_my_day_items_put: {
+        parameters: {
+            query?: {
+                /** @description Data local do plano (YYYY-MM-DD) */
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanReorder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_my_day_item_api_v1_tasks_my_day_items_post: {
+        parameters: {
+            query?: {
+                /** @description Data local do plano (YYYY-MM-DD) */
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_my_day_item_api_v1_tasks_my_day_items__task_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Data local do plano (YYYY-MM-DD) */
+                date?: string | null;
+            };
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_my_day_item_schedule_api_v1_tasks_my_day_items__task_id__patch: {
+        parameters: {
+            query?: {
+                /** @description Data local do plano (YYYY-MM-DD) */
+                date?: string | null;
+            };
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanItemScheduleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quick_capture_api_v1_tasks_my_day_quick_capture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickCaptureCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_supervisors_api_v1_tasks_supervisors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSchema"][];
+                };
+            };
+        };
+    };
+    list_task_tags_api_v1_tasks_tags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskTagResponse"][];
+                };
+            };
+        };
+    };
+    create_task_tag_api_v1_tasks_tags_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskTagCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskTagResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tasks_api_v1_tasks_tasks_get: {
         parameters: {
             query?: {
@@ -16053,19 +20088,14 @@ export interface operations {
                 status?: string | null;
                 /** @description Filter by due date (YYYY-MM-DD) */
                 due_date?: string | null;
-                /** @description Scope: general, team, personal */
+                /** @description Scope: general, team, private */
                 scope?: string | null;
-                /** @description Owner ID (personal scope) */
+                /** @description Legacy owner filter; private scope is always current user */
                 owner_id?: string | null;
                 /** @description Team ID (team scope) */
                 team_id?: string | null;
             };
-            header?: {
-                "X-User-Id"?: string | null;
-                "X-Team-Id"?: string | null;
-                "X-User-Role"?: string | null;
-                "X-User-Teams"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -16094,11 +20124,7 @@ export interface operations {
     create_task_api_v1_tasks_tasks_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-User-Id"?: string | null;
-                "X-User-Role"?: string | null;
-                "X-User-Teams"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -16162,12 +20188,7 @@ export interface operations {
     update_task_api_v1_tasks_tasks__task_id__put: {
         parameters: {
             query?: never;
-            header?: {
-                "X-User-Id"?: string | null;
-                "X-Team-Id"?: string | null;
-                "X-User-Role"?: string | null;
-                "X-User-Teams"?: string | null;
-            };
+            header?: never;
             path: {
                 task_id: number;
             };
@@ -16202,12 +20223,7 @@ export interface operations {
     delete_task_api_v1_tasks_tasks__task_id__delete: {
         parameters: {
             query?: never;
-            header?: {
-                "X-User-Id"?: string | null;
-                "X-Team-Id"?: string | null;
-                "X-User-Role"?: string | null;
-                "X-User-Teams"?: string | null;
-            };
+            header?: never;
             path: {
                 task_id: number;
             };
@@ -16236,12 +20252,7 @@ export interface operations {
     lock_task_api_v1_tasks_tasks__task_id__lock_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-User-Id"?: string | null;
-                "X-Team-Id"?: string | null;
-                "X-User-Role"?: string | null;
-                "X-User-Teams"?: string | null;
-            };
+            header?: never;
             path: {
                 task_id: number;
             };
@@ -16272,12 +20283,7 @@ export interface operations {
     unlock_task_api_v1_tasks_tasks__task_id__unlock_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-User-Id"?: string | null;
-                "X-Team-Id"?: string | null;
-                "X-User-Role"?: string | null;
-                "X-User-Teams"?: string | null;
-            };
+            header?: never;
             path: {
                 task_id: number;
             };
@@ -16292,6 +20298,202 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_activity_api_v1_tasks__task_id__activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskActivityResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    block_task_api_v1_tasks__task_id__block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_focus_plan_api_v1_tasks__task_id__focus_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskFocusPlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_focus_plan_api_v1_tasks__task_id__focus_plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskFocusPlanUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskFocusPlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_focus_plan_api_v1_tasks__task_id__focus_plan_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusCopilotSuggestionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unblock_task_api_v1_tasks__task_id__unblock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16354,6 +20556,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_teams_api_v1_teams_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"][];
                 };
             };
         };

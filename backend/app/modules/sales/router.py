@@ -9,9 +9,10 @@ import structlog
 from sqlmodel import Session, desc, select
 
 from app.core.dependencies import get_tenant_db_sync
+from app.modules.audit.service import audit_request_context, record_audit_event_sync
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.goals_service import GoalsService
-from app.modules.sales.models import Sale
+from app.modules.sales.models import SmartGoal, Sale
 from app.modules.sales.product_filters import (
     filter_items_excluding_products,
     is_animoshop_company,
@@ -38,6 +39,23 @@ from app.modules.sales.ads_agent.agent_service import run_daily_analysis
 router = APIRouter()
 router.include_router(sop_router)
 log = structlog.get_logger("sales")
+
+
+def _audit_sync_context(request: Request) -> dict:
+    return audit_request_context(request)
+
+
+def _goal_audit_snapshot(goal: Optional[SmartGoal]) -> Optional[dict]:
+    if not goal:
+        return None
+    return {
+        "year": goal.year,
+        "month": goal.month,
+        "status": goal.status,
+        "target_revenue": goal.target_revenue,
+        "target_items": goal.target_items,
+        "target_orders": goal.target_orders,
+    }
 
 class AdsAgentRequest(BaseModel):
     date: Optional[str] = None
@@ -67,6 +85,15 @@ async def trigger_ads_agent(
     try:
         company_id = request.state.company["id"]
         report = await run_daily_analysis(session, target_date, company_id)
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="agent.daily_analysis_run",
+            entity_type="sales_analysis",
+            entity_label_snapshot=str(target_date),
+            metadata={"agent": "guilhermina", "dispatch": False},
+            **_audit_sync_context(request),
+        )
         return {"date": target_date, "report": report}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -101,6 +128,15 @@ async def trigger_ads_agent_dispatch(
         )
         if not success:
             raise HTTPException(status_code=500, detail=msg)
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="agent.daily_analysis_dispatched",
+            entity_type="sales_analysis",
+            entity_label_snapshot=str(target_date),
+            metadata={"agent": "guilhermina", "channel": "whatsapp"},
+            **_audit_sync_context(request),
+        )
         return {"success": True, "date": target_date, "message": msg}
     except HTTPException:
         raise
@@ -296,6 +332,7 @@ async def _sync_with_new_session(company_id: int, year: int):
 async def sync_sales_bulk(
     request: Request,
     background_tasks: BackgroundTasks,
+    session: Session = Depends(get_tenant_db_sync),
     start_year: int = Query(..., description="Ano inicial (ex: 2024)"),
     end_year: int = Query(..., description="Ano final (ex: 2025)"),
 ):
@@ -326,6 +363,16 @@ async def sync_sales_bulk(
     background_tasks.add_task(sync_multiple_years)
 
     years_list = list(range(start_year, end_year + 1))
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sync_queued",
+        entity_type="sales_sync",
+        entity_label_snapshot=f"{start_year}-{end_year}",
+        changes={"years": years_list, "deprecated_endpoint": True},
+        metadata={"trigger": "manual", "status": "queued"},
+        **_audit_sync_context(request),
+    )
     return {
         "message": f"Sincronização em background (High-Performance) iniciada para os anos: {years_list}",
         "years": years_list,
@@ -340,6 +387,7 @@ async def sync_sales(
     year: int,
     request: Request,
     background_tasks: BackgroundTasks,
+    session: Session = Depends(get_tenant_db_sync),
 ):
     """
     [DEPRECATED] Use POST /sales/sync/resync-range com start_date/end_date.
@@ -350,6 +398,16 @@ async def sync_sales(
     company = request.state.company
     company_id = company["id"]
     background_tasks.add_task(_sync_with_new_session, company_id, year)
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sync_queued",
+        entity_type="sales_sync",
+        entity_label_snapshot=str(year),
+        changes={"year": year, "deprecated_endpoint": True},
+        metadata={"trigger": "manual", "status": "queued"},
+        **_audit_sync_context(request),
+    )
     return {
         "message": f"Sincronização de vendas de {year} iniciada em background.",
         "deprecated": True,
@@ -657,6 +715,9 @@ def save_goal_by_month(
     company_id = request.state.company["id"]
     products_data = data.get("products", [])
     status = data.get("status", "draft")
+    before = _goal_audit_snapshot(
+        GoalsService.get_goal_by_period(session, year, month, company_id)
+    )
     
     goal = GoalsService.save_goal(
         session=session,
@@ -664,7 +725,24 @@ def save_goal_by_month(
         month=month,
         company_id=company_id,
         products_data=products_data,
-        status=status
+        status=status,
+        commit=False,
+    )
+
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.goal_upserted",
+        entity_type="smart_goal",
+        entity_id=goal.id,
+        entity_label_snapshot=f"{year:04d}-{month:02d}",
+        changes={
+            "before": before,
+            "after": _goal_audit_snapshot(goal),
+            "product_count": len(products_data),
+            "status": status,
+        },
+        **_audit_sync_context(request),
     )
 
     return {"message": "Meta salva com sucesso", "goal_id": goal.id}
@@ -678,11 +756,24 @@ def delete_goal_by_month(
 ):
     """Remove metas de um mês específico."""
     company_id = request.state.company["id"]
-    success = GoalsService.delete_goal(session, year, month, company_id)
+    before = GoalsService.get_goal_by_period(session, year, month, company_id)
+    success = GoalsService.delete_goal(
+        session, year, month, company_id, commit=False
+    )
     if not success:
         from fastapi import HTTPException
 
         raise HTTPException(status_code=404, detail="Meta não encontrada")
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.goal_deleted",
+        entity_type="smart_goal",
+        entity_id=before.id if before else None,
+        entity_label_snapshot=f"{year:04d}-{month:02d}",
+        changes={"before": _goal_audit_snapshot(before)},
+        **_audit_sync_context(request),
+    )
     return {"message": "Meta removida com sucesso"}
 
 
@@ -719,7 +810,7 @@ def create_goal_activity_log(
     company_id = request.state.company["id"]
     period = f"{year:04d}-{month:02d}"
     
-    return GoalsService.create_activity_log(
+    log_entry = GoalsService.create_activity_log(
         session=session,
         company_id=company_id,
         period=period,
@@ -730,8 +821,24 @@ def create_goal_activity_log(
         old_value=data.get("old_value"),
         new_value=data.get("new_value"),
         author=data.get("author", "Matheus"),
-        description=data.get("description")
+        description=data.get("description"),
+        commit=False,
     )
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.goal_activity_log_created",
+        entity_type="goal_activity_log",
+        entity_id=log_entry.id,
+        entity_label_snapshot=log_entry.sku or period,
+        changes={
+            "action_type": log_entry.action_type,
+            "sku": log_entry.sku,
+            "week_number": log_entry.week_number,
+        },
+        **_audit_sync_context(request),
+    )
+    return log_entry
 
 
 @router.get("/goals/ai-analysis/{year}/{month}")

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
-import Link from "next/link";
+import { useState, useMemo } from "react";
 import { PostingList } from "@/components/modules/finance/PostingList";
 import { PostingDetailModal } from "@/components/modules/finance/PostingDetailModal";
 import { usePostings } from "@/hooks/use-finance";
@@ -9,35 +8,23 @@ import { FinancialPosting } from "@/types/finance";
 import { useSearchParams, useRouter } from "next/navigation";
 import { CreatePostingSheet } from "@/components/modules/finance/CreatePostingSheet";
 import { SmartMonthPicker } from "@/components/ui/smart-calendar";
-import { startOfMonth, endOfMonth, format, addMonths, subMonths, isBefore, isToday } from "date-fns";
+import { startOfMonth, endOfMonth, format, addMonths, subMonths, isBefore } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { 
     Tag, 
     ChevronDown, 
-    ChevronLeft,
-    ChevronRight,
+    ChevronLeft, 
+    ChevronRight, 
     Plus, 
     Edit2, 
-    Trash2,
-    Landmark,
-    ReceiptText,
-    FileSpreadsheet,
-    Store,
-    FolderTree,
-    Search,
-    X,
-    Filter,
-    ArrowUpRight,
-    ArrowDownRight,
-    AlertCircle,
-    Calendar,
-    CheckCircle2,
-    TrendingUp,
-    TrendingDown,
-    DollarSign
+    ArrowUpRight, 
+    ArrowDownRight, 
+    AlertCircle, 
+    Calendar, 
+    TrendingUp, 
+    TrendingDown 
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { CategoryManagementModal } from "@/components/modules/finance/CategoryManagementModal";
 import { cn } from "@/lib/utils";
 
@@ -49,125 +36,95 @@ export default function FinancePostingsPage() {
     const [selectedPosting, setSelectedPosting] = useState<FinancialPosting | null>(null);
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
-    const [editPosting, setEditPosting] = useState<FinancialPosting | null>(null);
     const [isEditOpen, setIsEditOpen] = useState(false);
-    const [activeTab, setActiveTab] = useState<"payable" | "receivable">("payable");
+    const [editPosting, setEditPosting] = useState<FinancialPosting | null>(null);
+    
+    // Category modal state
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
-    const [categoryModalMode, setCategoryModalMode] = useState<"list" | "create">("list");
-    const [searchQuery, setSearchQuery] = useState("");
-    const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "overdue" | "paid">("all");
-    const router = useRouter();
-
+    const [categoryModalMode, setCategoryModalMode] = useState<"create" | "list">("list");
     const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
-    const categoryDropdownRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        if (!isCategoryDropdownOpen) return;
-        const handleClickOutside = (event: MouseEvent) => {
-            if (categoryDropdownRef.current && !categoryDropdownRef.current.contains(event.target as Node)) {
-                setIsCategoryDropdownOpen(false);
-            }
-        };
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
-        };
-    }, [isCategoryDropdownOpen]);
+    // Selected Month & Type Filter
+    const [selectedMonth, setSelectedMonth] = useState<Date>(() => startOfMonth(new Date()));
+    const [activeTab, setActiveTab] = useState<"payable" | "receivable" | "all">("payable");
 
     const searchParams = useSearchParams();
-    const [selectedMonth, setSelectedMonth] = useState(startOfMonth(new Date()));
+    const router = useRouter();
 
-    const monthStart = format(startOfMonth(selectedMonth), "yyyy-MM-dd");
-    const monthEnd = format(endOfMonth(selectedMonth), "yyyy-MM-dd");
+    const dateRange = useMemo(() => {
+        const start = format(startOfMonth(selectedMonth), "yyyy-MM-dd");
+        const end = format(endOfMonth(selectedMonth), "yyyy-MM-dd");
+        return { start_date: start, end_date: end };
+    }, [selectedMonth]);
 
-    const monthFilters = {
-        limit: 1000,
-        start_date: monthStart,
-        end_date: monthEnd,
-    };
+    const { data: monthPostings = [], isLoading, error } = usePostings({
+        ...dateRange,
+        limit: 2000,
+    });
 
-    const { data: monthData, isLoading, error } = usePostings(monthFilters);
-
-    // Group postings by payable and receivable
-    const monthlyPayables = useMemo(() => monthData?.filter(p => p.type === "payable") || [], [monthData]);
-    const monthlyReceivables = useMemo(() => monthData?.filter(p => p.type === "receivable") || [], [monthData]);
-
-    // Financial calculations for the selected month
+    // Executive Summary Metrics (KPIs)
     const stats = useMemo(() => {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
-        // Payables stats
-        const totalPayableAmount = monthlyPayables.reduce((acc, p) => acc + p.amount, 0);
-        const paidPayables = monthlyPayables.filter(p => p.status === "paid");
-        const paidPayablesAmount = paidPayables.reduce((acc, p) => acc + p.amount, 0);
-        const pendingPayables = monthlyPayables.filter(p => p.status !== "paid");
-        const pendingPayablesAmount = pendingPayables.reduce((acc, p) => acc + p.amount, 0);
-        
-        // Receivables stats
-        const totalReceivableAmount = monthlyReceivables.reduce((acc, p) => acc + p.amount, 0);
-        const paidReceivables = monthlyReceivables.filter(p => p.status === "paid");
-        const paidReceivablesAmount = paidReceivables.reduce((acc, p) => acc + p.amount, 0);
-        const pendingReceivables = monthlyReceivables.filter(p => p.status !== "paid");
-        const pendingReceivablesAmount = pendingReceivables.reduce((acc, p) => acc + p.amount, 0);
+        let totalPayableAmount = 0;
+        let pendingPayablesAmount = 0;
+        let pendingPayablesCount = 0;
+        let overduePayablesAmount = 0;
+        let overduePayablesCount = 0;
+        let paidPayablesAmount = 0;
 
-        // Net Operating Balance for the month
-        const netOperatingResult = totalReceivableAmount - totalPayableAmount;
+        let totalReceivableAmount = 0;
+        let pendingReceivablesAmount = 0;
+        let pendingReceivablesCount = 0;
+        let paidReceivablesAmount = 0;
+        let paidReceivablesCount = 0;
 
-        // Overdue & Due Today Payables
-        const overduePayables = pendingPayables.filter(p => {
-            const d = new Date(p.due_date + "T00:00:00");
-            return isBefore(d, today) || isToday(d);
+        monthPostings.forEach((p) => {
+            const dueDate = p.due_date ? new Date(p.due_date + "T00:00:00") : null;
+            const isOverdue = dueDate && !isNaN(dueDate.getTime()) && isBefore(dueDate, today) && p.status !== "paid";
+
+            if (p.type === "payable") {
+                totalPayableAmount += p.amount;
+                if (p.status === "paid") {
+                    paidPayablesAmount += p.amount;
+                } else {
+                    pendingPayablesAmount += p.amount;
+                    pendingPayablesCount++;
+                    if (isOverdue) {
+                        overduePayablesAmount += p.amount;
+                        overduePayablesCount++;
+                    }
+                }
+            } else if (p.type === "receivable") {
+                totalReceivableAmount += p.amount;
+                if (p.status === "paid") {
+                    paidReceivablesAmount += p.amount;
+                    paidReceivablesCount++;
+                } else {
+                    pendingReceivablesAmount += p.amount;
+                    pendingReceivablesCount++;
+                }
+            }
         });
-        const overduePayablesAmount = overduePayables.reduce((acc, p) => acc + p.amount, 0);
+
+        const netOperatingResult = totalReceivableAmount - totalPayableAmount;
 
         return {
             totalPayableAmount,
-            paidPayablesCount: paidPayables.length,
-            paidPayablesAmount,
-            pendingPayablesCount: pendingPayables.length,
             pendingPayablesAmount,
-            totalReceivableAmount,
-            paidReceivablesCount: paidReceivables.length,
-            paidReceivablesAmount,
-            pendingReceivablesCount: pendingReceivables.length,
-            pendingReceivablesAmount,
-            netOperatingResult,
-            overduePayablesCount: overduePayables.length,
+            pendingPayablesCount,
             overduePayablesAmount,
+            overduePayablesCount,
+            paidPayablesAmount,
+            totalReceivableAmount,
+            pendingReceivablesAmount,
+            pendingReceivablesCount,
+            paidReceivablesAmount,
+            paidReceivablesCount,
+            netOperatingResult,
         };
-    }, [monthlyPayables, monthlyReceivables]);
-
-    // Active postings based on tab
-    const currentTabPostings = activeTab === "payable" ? monthlyPayables : monthlyReceivables;
-
-    // Filter active postings by search query and status filter
-    const filteredPostings = useMemo(() => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        return currentTabPostings.filter(p => {
-            // Text Search
-            if (searchQuery.trim()) {
-                const q = searchQuery.toLowerCase();
-                const titleMatch = p.title.toLowerCase().includes(q);
-                const beneficiaryMatch = (p.beneficiary || "").toLowerCase().includes(q);
-                const categoryMatch = (p.category_name || (p as any).category?.name || "").toLowerCase().includes(q);
-                if (!titleMatch && !beneficiaryMatch && !categoryMatch) return false;
-            }
-
-            // Status Filter
-            if (statusFilter === "all") return true;
-            if (statusFilter === "paid") return p.status === "paid";
-            if (statusFilter === "pending") return p.status !== "paid";
-            if (statusFilter === "overdue") {
-                if (p.status === "paid") return false;
-                const d = new Date(p.due_date + "T00:00:00");
-                return isBefore(d, today) || isToday(d);
-            }
-            return true;
-        });
-    }, [currentTabPostings, searchQuery, statusFilter]);
+    }, [monthPostings]);
 
     const isCreateOpenFromUrl = searchParams.get("create") === "true";
 
@@ -198,15 +155,11 @@ export default function FinancePostingsPage() {
         setSelectedMonth(prev => addMonths(prev, 1));
     };
 
-    const handleCurrentMonth = () => {
-        setSelectedMonth(startOfMonth(new Date()));
-    };
-
     return (
         <div className="min-h-screen bg-white text-foreground p-4 sm:p-6 lg:p-8 space-y-6">
             
-            {/* ── 1. Top Header Executivo & Submodule Navigation ── */}
-            <div className="bg-card border border-border rounded-xl p-5 shadow-2xs">
+            {/* ── 1. Top Header Executivo ── */}
+            <div className="bg-card border border-border rounded-lg p-5 shadow-2xs">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-2.5 flex-wrap">
@@ -254,7 +207,7 @@ export default function FinancePostingsPage() {
                         </div>
 
                         {/* Category Dropdown */}
-                        <div ref={categoryDropdownRef} className="relative">
+                        <div className="relative">
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -267,30 +220,36 @@ export default function FinancePostingsPage() {
                             </Button>
                             
                             {isCategoryDropdownOpen && (
-                                <div className="absolute right-0 top-full z-50 mt-1.5 w-48 rounded-xl border border-border bg-card p-1 shadow-lg animate-in fade-in-0 zoom-in-95 text-xs">
-                                    <button
-                                        onClick={() => {
-                                            setCategoryModalMode("create");
-                                            setIsCategoryModalOpen(true);
-                                            setIsCategoryDropdownOpen(false);
-                                        }}
-                                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
-                                    >
-                                        <Plus className="w-3.5 h-3.5 text-primary" />
-                                        <span>Adicionar Categoria</span>
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            setCategoryModalMode("list");
-                                            setIsCategoryModalOpen(true);
-                                            setIsCategoryDropdownOpen(false);
-                                        }}
-                                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
-                                    >
-                                        <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
-                                        <span>Gerenciar Categorias</span>
-                                    </button>
-                                </div>
+                                <>
+                                    <div 
+                                        className="fixed inset-0 z-20" 
+                                        onClick={() => setIsCategoryDropdownOpen(false)} 
+                                    />
+                                    <div className="absolute right-0 top-full z-30 mt-1.5 w-48 rounded-xl border border-border bg-card p-1 shadow-lg animate-in fade-in-0 zoom-in-95 text-xs">
+                                        <button
+                                            onClick={() => {
+                                                setCategoryModalMode("create");
+                                                setIsCategoryModalOpen(true);
+                                                setIsCategoryDropdownOpen(false);
+                                            }}
+                                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
+                                        >
+                                            <Plus className="w-3.5 h-3.5 text-primary" />
+                                            <span>Adicionar Categoria</span>
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                setCategoryModalMode("list");
+                                                setIsCategoryModalOpen(true);
+                                                setIsCategoryDropdownOpen(false);
+                                            }}
+                                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-foreground hover:bg-muted transition-colors text-left font-medium cursor-pointer"
+                                        >
+                                            <Edit2 className="w-3.5 h-3.5 text-muted-foreground" />
+                                            <span>Gerenciar Categorias</span>
+                                        </button>
+                                    </div>
+                                </>
                             )}
                         </div>
 
@@ -310,289 +269,128 @@ export default function FinancePostingsPage() {
                         </Button>
                     </div>
                 </div>
-
-                {/* Submodule Navigation Links (ERP Bar) */}
-                <div className="flex items-center gap-1.5 mt-5 pt-4 border-t border-border overflow-x-auto pb-1 text-xs">
-                    <Link 
-                        href="/financeiro" 
-                        className="px-3 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center gap-1.5 shrink-0 transition-colors"
-                    >
-                        <Landmark className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>Visão Geral & Bancos</span>
-                    </Link>
-
-                    <Link 
-                        href="/financeiro/lancamentos" 
-                        className="px-3 py-1.5 font-semibold rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 flex items-center gap-1.5 shrink-0 shadow-2xs"
-                    >
-                        <ReceiptText className="w-3.5 h-3.5" />
-                        <span>Lançamentos & Contas</span>
-                    </Link>
-
-                    <Link 
-                        href="/financeiro/dre" 
-                        className="px-3 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center gap-1.5 shrink-0 transition-colors"
-                    >
-                        <FileSpreadsheet className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>DRE Gerencial</span>
-                    </Link>
-
-                    <Link 
-                        href="/financeiro/marketplaces" 
-                        className="px-3 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center gap-1.5 shrink-0 transition-colors"
-                    >
-                        <Store className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>Marketplaces & Repasses</span>
-                    </Link>
-
-                    <Link 
-                        href="/financeiro/categories" 
-                        className="px-3 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center gap-1.5 shrink-0 transition-colors"
-                    >
-                        <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>Plano de Contas</span>
-                    </Link>
-                </div>
             </div>
 
-            {/* ── 2. 4 Executive Summary KPI Cards (Selected Month) ── */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* ── 2. 4 Executive Summary KPI Cards (Pareto Standard) ── */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-stretch">
                 {/* 1. Total A Pagar */}
-                <div className="bg-card border border-border rounded-xl p-4 shadow-2xs flex flex-col justify-between space-y-3">
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                            A Pagar (Mês)
+                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                        <span className="text-xs font-medium text-muted-foreground">Total a Pagar (Mês)</span>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.5 rounded-md border border-rose-200/60 dark:border-rose-800/40">
+                            <ArrowUpRight className="w-3 h-3" />
+                            {stats.pendingPayablesCount} pendentes
                         </span>
-                        <div className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-border flex items-center justify-center">
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                        </div>
                     </div>
-                    <div>
-                        <div className="text-xl font-bold font-display text-foreground tabular-nums">
+                    <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
                             {formatCurrency(stats.totalPayableAmount)}
                         </div>
-                        <div className="flex items-center gap-2 mt-1.5 text-[11px]">
-                            <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                                {stats.pendingPayablesCount} pendentes ({formatCurrency(stats.pendingPayablesAmount)})
-                            </span>
-                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                            Pendente: {formatCurrency(stats.pendingPayablesAmount)}
+                        </p>
                     </div>
                 </div>
 
                 {/* 2. Total A Receber */}
-                <div className="bg-card border border-border rounded-xl p-4 shadow-2xs flex flex-col justify-between space-y-3">
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                            A Receber (Mês)
+                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                        <span className="text-xs font-medium text-muted-foreground">Total a Receber (Mês)</span>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40">
+                            <ArrowDownRight className="w-3 h-3" />
+                            {stats.paidReceivablesCount} recebidos
                         </span>
-                        <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
-                            <ArrowDownRight className="w-3.5 h-3.5" />
-                        </div>
                     </div>
-                    <div>
-                        <div className="text-xl font-bold font-display text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-display tabular-nums">
                             {formatCurrency(stats.totalReceivableAmount)}
                         </div>
-                        <div className="flex items-center gap-2 mt-1.5 text-[11px]">
-                            <span className="text-emerald-700 dark:text-emerald-300 font-medium">
-                                {stats.paidReceivablesCount} recebidos ({formatCurrency(stats.paidReceivablesAmount)})
-                            </span>
-                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                            Liquidado: {formatCurrency(stats.paidReceivablesAmount)}
+                        </p>
                     </div>
                 </div>
 
-                {/* 3. Saldo Operacional Projetado */}
-                <div className="bg-card border border-border rounded-xl p-4 shadow-2xs flex flex-col justify-between space-y-3">
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                            Resultado Operacional
-                        </span>
-                        <div className={cn(
-                            "w-7 h-7 rounded-lg border flex items-center justify-center",
-                            stats.netOperatingResult >= 0 
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" 
-                                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                {/* 3. Resultado Operacional */}
+                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                        <span className="text-xs font-medium text-muted-foreground">Resultado Operacional</span>
+                        <span className={cn(
+                            "inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md border",
+                            stats.netOperatingResult >= 0
+                                ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/60 dark:border-emerald-800/40"
+                                : "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200/60 dark:border-rose-800/40"
                         )}>
-                            {stats.netOperatingResult >= 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-                        </div>
+                            {stats.netOperatingResult >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                            {stats.netOperatingResult >= 0 ? 'Superávit' : 'Déficit'}
+                        </span>
                     </div>
-                    <div>
+                    <div className="p-4 flex-1 flex flex-col justify-between">
                         <div className={cn(
-                            "text-xl font-bold font-display tabular-nums",
+                            "text-2xl font-bold tracking-tight font-display tabular-nums",
                             stats.netOperatingResult >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                         )}>
                             {stats.netOperatingResult >= 0 ? '+' : ''}{formatCurrency(stats.netOperatingResult)}
                         </div>
-                        <div className="mt-1.5 text-[11px] text-muted-foreground">
-                            Entradas vs Saídas do mês
-                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
+                            Entradas vs. Saídas do período
+                        </p>
                     </div>
                 </div>
 
-                {/* 4. Vencidos / Atenção */}
-                <div className="bg-card border border-border rounded-xl p-4 shadow-2xs flex flex-col justify-between space-y-3">
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                            Atenção / Vencidos
+                {/* 4. Atenção / Vencidos */}
+                <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
+                    <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
+                        <span className="text-xs font-medium text-muted-foreground">Atenção / Vencidos</span>
+                        <span className={cn(
+                            "inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md border",
+                            stats.overduePayablesCount > 0
+                                ? "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-200/60 dark:border-rose-800/40"
+                                : "text-muted-foreground bg-muted/40 border-border"
+                        )}>
+                            <AlertCircle className="w-3 h-3" />
+                            {stats.overduePayablesCount} títulos
                         </span>
-                        <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
-                            <AlertCircle className="w-3.5 h-3.5" />
-                        </div>
                     </div>
-                    <div>
-                        <div className="text-xl font-bold font-display text-foreground tabular-nums">
+                    <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div className={cn(
+                            "text-2xl font-bold tracking-tight font-display tabular-nums",
+                            stats.overduePayablesCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground"
+                        )}>
                             {stats.overduePayablesCount} títulos
                         </div>
-                        <div className="mt-1.5 text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
+                        <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
                             {formatCurrency(stats.overduePayablesAmount)} a regularizar
-                        </div>
+                        </p>
                     </div>
                 </div>
             </div>
 
-            {/* ── 3. Segmented Tabs & Filters Toolbar ── */}
-            <div className="space-y-4">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-card border border-border rounded-xl p-3 shadow-2xs">
-                    
-                    {/* Segmented Control Tabs */}
-                    <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-lg border border-border/80 w-fit">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab("payable")}
-                            className={cn(
-                                "flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer",
-                                activeTab === "payable"
-                                    ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
-                                    : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            <span>A Pagar</span>
-                            {stats.pendingPayablesCount > 0 && (
-                                <span className={cn(
-                                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold",
-                                    activeTab === "payable" ? "bg-white/20 text-white dark:bg-black/10 dark:text-black" : "bg-muted text-muted-foreground"
-                                )}>
-                                    {stats.pendingPayablesCount}
-                                </span>
-                            )}
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab("receivable")}
-                            className={cn(
-                                "flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer",
-                                activeTab === "receivable"
-                                    ? "bg-emerald-600 text-white shadow-2xs"
-                                    : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            <span>A Receber</span>
-                            {stats.pendingReceivablesCount > 0 && (
-                                <span className={cn(
-                                    "px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold",
-                                    activeTab === "receivable" ? "bg-white/20 text-white" : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                )}>
-                                    {stats.pendingReceivablesCount}
-                                </span>
-                            )}
-                        </button>
-                    </div>
-
-                    {/* Search & Status Filter Controls */}
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        {/* Search Input */}
-                        <div className="relative flex-1 sm:flex-initial">
-                            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                            <Input
-                                placeholder="Buscar por descrição, favorecido..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full sm:w-60 h-8 pl-8 pr-7 text-xs bg-background border-border shadow-2xs font-medium"
-                            />
-                            {searchQuery && (
-                                <button
-                                    onClick={() => setSearchQuery("")}
-                                    className="absolute right-2 top-2 text-muted-foreground hover:text-foreground cursor-pointer"
-                                >
-                                    <X className="w-3.5 h-3.5" />
-                                </button>
-                            )}
-                        </div>
-
-                        {/* Status Filter Buttons */}
-                        <div className="flex items-center gap-1 text-xs">
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter("all")}
-                                className={cn(
-                                    "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
-                                    statusFilter === "all"
-                                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 border-transparent shadow-2xs"
-                                        : "bg-background border-border text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                Todos
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter("pending")}
-                                className={cn(
-                                    "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
-                                    statusFilter === "pending"
-                                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 border-transparent shadow-2xs"
-                                        : "bg-background border-border text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                Pendentes
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter("overdue")}
-                                className={cn(
-                                    "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
-                                    statusFilter === "overdue"
-                                        ? "bg-rose-600 text-white border-transparent shadow-2xs"
-                                        : "bg-background border-border text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                                )}
-                            >
-                                Vencidos
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter("paid")}
-                                className={cn(
-                                    "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border",
-                                    statusFilter === "paid"
-                                        ? "bg-emerald-600 text-white border-transparent shadow-2xs"
-                                        : "bg-background border-border text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                                )}
-                            >
-                                Pagos
-                            </button>
-                        </div>
-                    </div>
+            {/* ── 3. Main Postings Data Table (Pareto Standard Table) ── */}
+            {error ? (
+                <div className="py-12 text-center text-rose-600 bg-rose-500/10 border border-rose-500/20 rounded-lg text-xs font-medium">
+                    Erro ao carregar os lançamentos financeiros.
                 </div>
-
-                {/* ── 4. Main Postings Table ── */}
-                {isLoading ? (
-                    <div className="py-16 text-center text-muted-foreground flex flex-col items-center gap-2 bg-card border border-border rounded-xl">
-                        <ReceiptText className="w-6 h-6 animate-spin text-primary" />
-                        <span className="text-xs font-semibold uppercase tracking-wider">Carregando lançamentos...</span>
-                    </div>
-                ) : error ? (
-                    <div className="py-12 text-center text-rose-600 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs font-medium">
-                        Erro ao carregar os lançamentos financeiros.
-                    </div>
-                ) : (
-                    <PostingList
-                        postings={filteredPostings}
-                        onSelectPosting={handleSelectPosting}
-                        onEditPosting={handleEditPosting}
-                        isLoading={isLoading}
-                    />
-                )}
-            </div>
+            ) : (
+                <PostingList
+                    postings={monthPostings}
+                    onSelectPosting={handleSelectPosting}
+                    onEditPosting={handleEditPosting}
+                    isLoading={isLoading}
+                    activeTab={activeTab}
+                    onTabChange={setActiveTab}
+                    onOpenCreate={() => {
+                        setIsCreateOpen(true);
+                        const params = new URLSearchParams(searchParams.toString());
+                        params.set("create", "true");
+                        router.push(`${window.location.pathname}?${params.toString()}`, { scroll: false });
+                    }}
+                    onOpenCategories={() => {
+                        setCategoryModalMode("list");
+                        setIsCategoryModalOpen(true);
+                    }}
+                />
+            )}
 
             {/* ── MODALS ── */}
             <PostingDetailModal

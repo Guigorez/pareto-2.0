@@ -8,6 +8,7 @@ from sqlmodel import Session, func, select
 
 from app.core.dependencies import get_tenant_db_sync
 from app.core.time import utcnow
+from app.modules.audit.service import audit_request_context, record_audit_event_sync
 from app.modules.inventory.hidden_filter import get_hidden_skus
 from app.modules.inventory.models import Inventory, ProductProfile, InventoryItemHistory
 from app.modules.inventory.product_profile_service import (
@@ -34,9 +35,67 @@ from app.modules.sales.schemas import (
     AdsProductGroupResponse,
 )
 from app.modules.sales.analytics_service import AnalyticsService
-from app.modules.sales.models import Sale
+from app.modules.sales.models import (
+    AdsProductGroup,
+    AdsProductGroupItem,
+    Sale,
+)
 
 router = APIRouter()
+
+
+def _audit_sync_context(request: Request) -> dict:
+    return audit_request_context(request)
+
+
+def _profile_audit_snapshot(profile: Optional[ProductProfile]) -> Optional[dict]:
+    if not profile:
+        return None
+    return {
+        "product_sku": profile.product_sku,
+        "display_name": profile.display_name,
+        "weight_kg": profile.weight_kg,
+        "height_cm": profile.height_cm,
+        "width_cm": profile.width_cm,
+        "length_cm": profile.length_cm,
+        "storage_cost_m2": profile.storage_cost_m2,
+        "units_per_pallet": profile.units_per_pallet,
+        "supplier_name": profile.supplier_name,
+        "supplier_moq": profile.supplier_moq,
+        "supplier_lead_time": profile.supplier_lead_time,
+        "ncm": profile.ncm,
+        "ean": profile.ean,
+        "qc_score": profile.qc_score,
+        "cost_price": profile.cost_price,
+        "tax_credit": profile.tax_credit,
+        "shopee_product_id": profile.shopee_product_id,
+        "is_hidden": profile.is_hidden,
+    }
+
+
+def _group_audit_snapshot(group) -> Optional[dict]:
+    if not group:
+        return None
+    return {
+        "code": group.code,
+        "name": group.name,
+        "channel": group.channel,
+        "marketplace": group.marketplace,
+        "allocation_rule": group.allocation_rule,
+        "status": group.status,
+        "shopee_product_id": group.shopee_product_id,
+    }
+
+
+def _group_item_audit_snapshot(item) -> Optional[dict]:
+    if not item:
+        return None
+    return {
+        "group_id": item.group_id,
+        "product_sku": item.product_sku,
+        "allocation_weight": item.allocation_weight,
+        "is_primary": item.is_primary,
+    }
 
 
 @router.get("/product-profiles/catalog", response_model=List[ProductProfileCatalogItem])
@@ -194,6 +253,21 @@ def create_inventory_entry(
             )
         )
 
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="inventory.stock_movement_created",
+        entity_type="inventory_item",
+        entity_id=item.material_id,
+        entity_label_snapshot=(item.sku or clean_sku).strip(),
+        changes={
+            "quantity": {"before": old_quantity, "after": new_quantity},
+            "cost_price": {"before": old_cost, "after": new_cost},
+            "quantity_added": payload.quantity,
+            "unit_cost": payload.unit_cost,
+        },
+        **_audit_sync_context(request),
+    )
     session.commit()
     from app.modules.sales.analytics_service import AnalyticsService
     AnalyticsService.clear_cache()
@@ -213,7 +287,27 @@ def upsert_product_profile(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
-    return ProductProfileService.upsert_profile(session, company_id, product_sku, payload)
+    before = _profile_audit_snapshot(
+        ProductProfileService.get_profile(session, company_id, product_sku)
+    )
+    profile = ProductProfileService.upsert_profile(
+        session, company_id, product_sku, payload, commit=False
+    )
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="inventory.product_profile_updated",
+        entity_type="product_profile",
+        entity_id=profile.id,
+        entity_label_snapshot=profile.product_sku,
+        changes={
+            "fields": sorted(payload.model_fields_set),
+            "before": before,
+            "after": _profile_audit_snapshot(profile),
+        },
+        **_audit_sync_context(request),
+    )
+    return profile
 
 
 @router.post("/product-profiles/bulk-visibility")
@@ -223,7 +317,23 @@ def bulk_toggle_visibility(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
-    count = ProductProfileService.bulk_toggle_visibility(session, company_id, payload)
+    count = ProductProfileService.bulk_toggle_visibility(
+        session, company_id, payload, commit=False
+    )
+    clean_skus = list(dict.fromkeys(sku.strip() for sku in payload.skus if sku.strip()))
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="inventory.product_visibility_bulk_updated",
+        entity_type="product_profile",
+        changes={
+            "is_hidden": payload.is_hidden,
+            "requested_sku_count": len(clean_skus),
+            "updated_count": count,
+            "sku_sample": clean_skus[:25],
+        },
+        **_audit_sync_context(request),
+    )
     return {"ok": True, "updated": count}
 
 
@@ -246,7 +356,18 @@ def create_product_group(
 ):
     company_id = request.state.company["id"]
     try:
-        return AdsGroupService.create_group(session, company_id, payload)
+        group = AdsGroupService.create_group(session, company_id, payload, commit=False)
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="inventory.product_group_created",
+            entity_type="ads_product_group",
+            entity_id=group.id,
+            entity_label_snapshot=group.code,
+            changes={"after": _group_audit_snapshot(group)},
+            **_audit_sync_context(request),
+        )
+        return group
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -270,7 +391,20 @@ def add_product_group_item(
 ):
     company_id = request.state.company["id"]
     try:
-        return AdsGroupService.add_group_item(session, company_id, group_id, payload)
+        item = AdsGroupService.add_group_item(
+            session, company_id, group_id, payload, commit=False
+        )
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="inventory.product_group_item_created",
+            entity_type="ads_product_group_item",
+            entity_id=item.id,
+            entity_label_snapshot=item.product_sku,
+            changes={"after": _group_item_audit_snapshot(item)},
+            **_audit_sync_context(request),
+        )
+        return item
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -283,8 +417,26 @@ def update_product_group_item(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
+    before = session.get(AdsProductGroupItem, item_id)
     try:
-        return AdsGroupService.update_group_item(session, company_id, item_id, payload)
+        item = AdsGroupService.update_group_item(
+            session, company_id, item_id, payload, commit=False
+        )
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="inventory.product_group_item_updated",
+            entity_type="ads_product_group_item",
+            entity_id=item.id,
+            entity_label_snapshot=item.product_sku,
+            changes={
+                "before": _group_item_audit_snapshot(before),
+                "after": _group_item_audit_snapshot(item),
+                "fields": sorted(payload.model_fields_set),
+            },
+            **_audit_sync_context(request),
+        )
+        return item
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
@@ -296,9 +448,22 @@ def delete_product_group_item(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
-    deleted = AdsGroupService.delete_group_item(session, company_id, item_id)
+    before = session.get(AdsProductGroupItem, item_id)
+    deleted = AdsGroupService.delete_group_item(
+        session, company_id, item_id, commit=False
+    )
     if not deleted:
         raise HTTPException(status_code=404, detail="Item do grupo nao encontrado")
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="inventory.product_group_item_deleted",
+        entity_type="ads_product_group_item",
+        entity_id=item_id,
+        entity_label_snapshot=before.product_sku if before else None,
+        changes={"before": _group_item_audit_snapshot(before)},
+        **_audit_sync_context(request),
+    )
     return {"ok": True}
 
 
@@ -309,9 +474,20 @@ def delete_product_group(
     session: Session = Depends(get_tenant_db_sync),
 ):
     company_id = request.state.company["id"]
-    deleted = AdsGroupService.delete_group(session, company_id, group_id)
+    before = session.get(AdsProductGroup, group_id)
+    deleted = AdsGroupService.delete_group(session, company_id, group_id, commit=False)
     if not deleted:
         raise HTTPException(status_code=404, detail="Grupo (campanha) nao encontrado")
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="inventory.product_group_deleted",
+        entity_type="ads_product_group",
+        entity_id=group_id,
+        entity_label_snapshot=before.code if before else None,
+        changes={"before": _group_audit_snapshot(before)},
+        **_audit_sync_context(request),
+    )
     return {"ok": True}
 
 @router.get("/analytics", response_model=InventoryAnalytics)

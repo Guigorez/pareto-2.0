@@ -171,3 +171,25 @@ class DRESubcategoryUpdate(BaseModel):
     block: Optional[str] = None
     sort_order: Optional[int] = None
     is_active: Optional[bool] = None
+
+
+class BoletoData(BaseModel):
+    type: str  # "bancario" | "concessionaria"
+    barcode: str
+    barcode_formatted: str
+    barcode_44: Optional[str] = None
+    bank_code: Optional[str] = None
+    bank_name: Optional[str] = None
+    due_date: Optional[date] = None
+    amount: Decimal = Decimal("0.0")
+    beneficiary: Optional[str] = None
+    cnpj: Optional[str] = None
+    is_valid: bool = True
+
+
+class BoletoParseResponse(BaseModel):
+    success: bool
+    message: Optional[str] = None
+    attachment: Optional[Attachment] = None
+    boleto: Optional[BoletoData] = None
+

@@ -28,10 +28,10 @@ const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 
 
 const MARKETPLACE_OPTIONS = [
   { id: 'GERAL', label: 'Geral / ERP', logo: undefined, bg: 'hover:border-zinc-500' },
-  { id: 'ML', label: 'Mercado Livre', logo: '/images/meli_logo_cropped.png', bg: 'hover:border-yellow-500' },
-  { id: 'SHOPEE', label: 'Shopee', logo: '/images/shopee_logo2_cropped.png', bg: 'hover:border-orange-500' },
-  { id: 'AMAZON', label: 'Amazon', logo: '/images/amazon_logo_cropped.png', bg: 'hover:border-amber-500' },
-  { id: 'MAGALU', label: 'Magalu', logo: '/images/magalu_logo_cropped.png', bg: 'hover:border-blue-500' },
+  { id: 'ML', label: 'Mercado Livre', logo: '/logos/mercado-libre.svg', bg: 'hover:border-yellow-500' },
+  { id: 'SHOPEE', label: 'Shopee', logo: '/logos/shopee.svg', bg: 'hover:border-orange-500' },
+  { id: 'AMAZON', label: 'Amazon', logo: '/logos/amazon.svg', bg: 'hover:border-amber-500' },
+  { id: 'MAGALU', label: 'Magalu', logo: '/logos/magalu.svg', bg: 'hover:border-blue-500' },
 ] as const
 
 export default function RevenueCalculatorPage() {

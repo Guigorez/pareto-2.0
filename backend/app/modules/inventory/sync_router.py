@@ -9,13 +9,15 @@ Provides API endpoints for:
 
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.context import company_context
 
 
 from app.core.dependencies import get_tenant_db as get_async_session
+from app.modules.audit.service import audit_request_context, record_audit_event
 
 router = APIRouter()
 
@@ -30,7 +32,8 @@ class InventorySyncStatusResponse(BaseModel):
 @router.post("/trigger")
 async def trigger_inventory_sync(
     request: Request,
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_async_session),
 ):
     """
     Manually trigger inventory sync (requires superuser).
@@ -48,6 +51,16 @@ async def trigger_inventory_sync(
             company_context.reset(token)
 
     background_tasks.add_task(sync_wrapper)
+
+    record_audit_event(
+        db,
+        company_id=company_id,
+        action="inventory.sync_queued",
+        entity_type="inventory_sync",
+        entity_label_snapshot="ERP inventory",
+        metadata={"trigger": "manual", "status": "queued"},
+        **audit_request_context(request),
+    )
 
     
     return {

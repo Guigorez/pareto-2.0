@@ -33,6 +33,7 @@ def _actor_can_view(task: Task, actor: dict) -> bool:
         actor_role=actor["role"],
         actor_teams=actor["team_ids"],
         actor_is_superuser=actor["is_superuser"] or actor["role"] == "admin",
+        organization_access=actor.get("organization_access"),
     )
 
 
@@ -44,6 +45,7 @@ def _actor_can_edit(task: Task, actor: dict) -> bool:
         actor_team_id=None,
         actor_role=actor["role"],
         actor_teams=actor["team_ids"],
+        organization_access=actor.get("organization_access"),
     )
 
 
@@ -366,6 +368,7 @@ async def get_plan_candidates(
         actor_teams=actor["team_ids"],
         owner_id=actor["id"],
         actor_is_superuser=actor["is_superuser"] or actor["role"] == "admin",
+        organization_access=actor.get("organization_access"),
     )
     priority_order = {"urgent": 0, "high": 1, "medium": 2, "low": 3}
     return sorted(
@@ -481,6 +484,7 @@ async def quick_capture_task(
         actor_id=actor["id"],
         actor_role=actor["role"],
         actor_teams=actor["team_ids"],
+        organization_access=actor.get("organization_access"),
     )
     plan_date = payload.local_date or utcnow().date()
     await add_plan_item(

@@ -186,6 +186,12 @@ export function SOPTable({
     onUpdateMonth(materialId, year, month, { target_qty: val });
   };
 
+  const handlePriceChange = (materialId: number, year: number, month: number, value: string) => {
+    const normalized = value.replace(",", ".");
+    const val = parseFloat(normalized);
+    onUpdateMonth(materialId, year, month, { target_price: Number.isFinite(val) ? val : 0 });
+  };
+
   const handlePurchaseChange = (materialId: number, year: number, month: number, value: string) => {
     const val = parseInt(value) || 0;
     onUpdateMonth(materialId, year, month, { planned_purchase_qty: val });
@@ -614,7 +620,38 @@ export function SOPTable({
                         {onAddMonth && <td className="border-border bg-muted/5"></td>}
                       </tr>
 
-                      {/* Sub-row 2: Estoque Projetado */}
+                      {/* Sub-row 2: Preço de Venda */}
+                      <tr className="hover:bg-muted/20 transition-colors border-b border-border/40">
+                        <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs text-muted-foreground font-medium">Preço de Venda</span>
+                            <span className="text-[9px] text-muted-foreground">{displayMonths.some(dm => dm.price_source === "purchase_catalog") ? "catálogo" : "manual"}</span>
+                          </div>
+                        </td>
+                        {displayMonths.map((dm, i) => (
+                          <td key={i} className="border-r border-border/70 px-1.5 py-0.5 text-center font-mono text-xs tabular-nums">
+                            {dm.isPast ? (
+                              <span className="text-muted-foreground">{dm.target_price > 0 ? `R$ ${dm.target_price.toFixed(2)}` : "—"}</span>
+                            ) : (
+                              <div className="relative flex items-center justify-center">
+                                <span className="pointer-events-none absolute left-1.5 text-[9px] text-muted-foreground">R$</span>
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={dm.target_price > 0 ? dm.target_price : ""}
+                                  onChange={(e) => handlePriceChange(row.material_id, dm.year, dm.month, e.target.value)}
+                                  className="w-full bg-transparent py-1 pl-5 pr-1 text-right text-xs font-mono font-medium text-foreground outline-none transition-colors hover:bg-muted/30 focus:bg-muted/50 rounded"
+                                  placeholder="0,00"
+                                  aria-label={`Preço de venda de ${row.product_name} em ${dm.month}/${dm.year}`}
+                                />
+                              </div>
+                            )}
+                          </td>
+                        ))}
+                        {onAddMonth && <td className="border-border bg-muted/5"></td>}
+                      </tr>
+
+                      {/* Sub-row 3: Estoque Projetado */}
                       <tr className="hover:bg-muted/20 transition-colors border-b border-border/40">
                         <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
                           <span className="text-xs text-muted-foreground font-medium">
@@ -646,7 +683,7 @@ export function SOPTable({
                         {onAddMonth && <td className="border-border bg-muted/5"></td>}
                       </tr>
 
-                      {/* Sub-row 3: Compras Planejadas */}
+                      {/* Sub-row 4: Compras Planejadas */}
                       <tr className="hover:bg-muted/20 transition-colors border-b border-border/60">
                         <td className="sticky left-0 bg-white dark:bg-[#09090b] group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 z-20 border-r border-border pl-10 pr-4 py-1.5 min-w-[320px] max-w-[320px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)] transition-colors">
                           <div className="flex items-center justify-between">

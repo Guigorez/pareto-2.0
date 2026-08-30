@@ -101,6 +101,7 @@ async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
         normalized_role = "admin"
 
     from app.modules.auth.models import TeamCompany, TeamMember
+    from app.modules.organization.access_service import resolve_effective_access
 
     team_result = await db.execute(
         select(TeamMember.team_id)
@@ -112,11 +113,20 @@ async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
     )
     team_ids = [str(team_id) for team_id in team_result.scalars().all()]
 
+    organization_access = await resolve_effective_access(
+        db,
+        company_id=int(company["id"]),
+        user_id=str(actor_id),
+        legacy_is_admin=normalized_role in {"admin", "administrator", "administrador"},
+    )
+    team_ids = sorted(set(team_ids).union(organization_access.team_ids))
+
     return {
         "id": str(actor_id),
         "role": normalized_role,
         "team_ids": team_ids,
         "is_superuser": bool(user.get("is_superuser")),
+        "organization_access": organization_access,
     }
 
 class RequirePermission:

@@ -54,6 +54,18 @@ jobs:
           SECRET_KEY: ci-only-secret
           DATABASE_URL: sqlite+aiosqlite:///./ci.db
         run: uv run python scripts/generate_openapi.py --check
+      - name: Validate migration chain on SQLite
+        env:
+          ENV: test
+          SECRET_KEY: ci-only-secret
+          DATABASE_URL: sqlite+aiosqlite:///./ci.db
+        run: uv run pytest tests/test_migrations.py -q
+      - name: Test audit foundation
+        env:
+          ENV: test
+          SECRET_KEY: ci-only-secret
+          DATABASE_URL: sqlite+aiosqlite:///./ci.db
+        run: uv run pytest tests/test_audit_foundation.py -q
 
   frontend:
     runs-on: ubuntu-latest

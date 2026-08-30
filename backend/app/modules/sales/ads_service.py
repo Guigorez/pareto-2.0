@@ -125,7 +125,12 @@ class AdsService:
         return clean_fallback
 
     @staticmethod
-    def upsert_batch(session: Session, company_id: int, entries: List[AdSpendCreate]) -> List[AdSpendResponse]:
+    def upsert_batch(
+        session: Session,
+        company_id: int,
+        entries: List[AdSpendCreate],
+        commit: bool = True,
+    ) -> List[AdSpendResponse]:
         results = []
         for entry in entries:
             # Ensure spend_date is a date object (SQLite requirement)
@@ -220,7 +225,9 @@ class AdsService:
                     ads_group_id=entry.ads_group_id
                 )
 
-        session.commit()
+        session.flush()
+        if commit:
+            session.commit()
         AnalyticsService.clear_cache()
         return [AdSpendResponse.model_validate(r) for r in results]
 
@@ -352,12 +359,19 @@ class AdsService:
         return [AdSpendResponse.model_validate(r) for r in records]
 
     @staticmethod
-    def delete_spend(session: Session, company_id: int, spend_id: int) -> bool:
+    def delete_spend(
+        session: Session,
+        company_id: int,
+        spend_id: int,
+        commit: bool = True,
+    ) -> bool:
         record = session.get(AdSpend, spend_id)
         if not record or record.company_id != company_id:
             return False
         session.delete(record)
-        session.commit()
+        session.flush()
+        if commit:
+            session.commit()
         AnalyticsService.clear_cache()
         return True
 
@@ -636,7 +650,12 @@ class AdsService:
         return results
 
     @staticmethod
-    def upsert_weekly(session: Session, company_id: int, entry: AdSpendWeeklyCreate) -> List[AdSpendResponse]:
+    def upsert_weekly(
+        session: Session,
+        company_id: int,
+        entry: AdSpendWeeklyCreate,
+        commit: bool = True,
+    ) -> List[AdSpendResponse]:
         """
         Divide weekly budget by 7 and upsert 7 daily records.
         """
@@ -692,7 +711,9 @@ class AdsService:
                 ads_category=entry.ads_category
             ))
 
-        return AdsService.upsert_batch(session, company_id, daily_entries)
+        return AdsService.upsert_batch(
+            session, company_id, daily_entries, commit=commit
+        )
 
     @staticmethod
     def get_weekly_grid(session: Session, company_id: int, week_start: date, product_sku: Optional[str] = None) -> List[AdSpendWeeklyGrid]:
@@ -1060,6 +1081,7 @@ class AdsService:
         channel: str,
         week_start: Union[date, str],
         ads_group_id: Optional[int] = None,
+        commit: bool = True,
     ) -> int:
         """
         Deletes all 7 daily records for a given SKU, channel and week.
@@ -1089,6 +1111,8 @@ class AdsService:
         count = len(records)
         for r in records:
             session.delete(r)
-        session.commit()
+        session.flush()
+        if commit:
+            session.commit()
         AnalyticsService.clear_cache()
         return count

@@ -21,3 +21,4 @@ class PermissionsRegistry(str, Enum):
     PAGE_FINANCE_LISALOG = 'Financeiro / Extrato LisaLog'
 
     PAGE_SYSTEM_SETTINGS = 'Sistema / Configuração'
+    PAGE_SYSTEM_AUDIT = 'Sistema / Auditoria'

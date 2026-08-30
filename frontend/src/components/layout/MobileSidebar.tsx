@@ -37,6 +37,7 @@ import {
   BarChart3,
   SlidersHorizontal,
   CalendarRange,
+  CircleDollarSign,
   CalendarDays,
   MousePointerClick,
   Sparkles,
@@ -115,6 +116,7 @@ import {
       { label: "Luneta", href: "/vendas/luneta", icon: SlidersHorizontal, permission: PERMISSIONS.PAGE_SALES_GOALS },
       { label: "Viabilidade de Margem", href: "/vendas/viabilidade-margem", icon: Calculator, permission: PERMISSIONS.PAGE_SALES_QUICK_GOAL },
       { label: "Planejamento (S&OP)", href: "/vendas/planejamento", icon: CalendarRange, permission: PERMISSIONS.PAGE_SALES_SOP },
+      { label: "Planejamento 360", href: "/vendas/planejamento-v2", icon: CircleDollarSign, permission: PERMISSIONS.PAGE_SALES_SOP },
       { label: "Expedição", href: "/vendas/lisalog", icon: Truck, permission: PERMISSIONS.PAGE_FINANCE_LISALOG },
     ],
   },
@@ -175,6 +177,7 @@ const BETA_ALLOWED_ROUTES = [
   "/compras/pesquisa-importacao",
   "/compras/fabricas",
   "/vendas/planejamento",
+  "/vendas/planejamento-v2",
   "/vendas/assistencia"
 ];
 
@@ -213,9 +216,12 @@ export function MobileSidebar() {
 
   const isActive = (href: string) => {
     if (href === "/home") return pathname === "/" || pathname === "/home";
+
+    if (href === "/vendas/planejamento") return pathname === href;
+    if (href === "/vendas/planejamento-v2") return pathname.startsWith(href);
     
     if (href === "/vendas") {
-      const salesSiblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/lisalog"];
+      const salesSiblings = ["/vendas/luneta", "/vendas/viabilidade-margem", "/vendas/inventario", "/vendas/planejamento", "/vendas/planejamento-v2", "/vendas/lisalog"];
       return pathname === "/vendas" || (pathname.startsWith("/vendas") && !salesSiblings.some(s => pathname.startsWith(s)));
     }
     

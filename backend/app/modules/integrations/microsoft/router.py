@@ -14,6 +14,7 @@ from sqlmodel import select
 from app.core.config import settings
 from app.core.database import get_async_session
 from app.core.deps import get_current_user
+from app.modules.audit.service import record_audit_event
 from app.modules.integrations.microsoft.models import MicrosoftIntegration
 from app.modules.integrations.microsoft.schemas import (
     CreateTeamsMeetingRequest,
@@ -40,6 +41,7 @@ async def get_microsoft_auth_url(
 
 @router.get("/callback")
 async def microsoft_oauth_callback(
+    request: Request,
     code: Optional[str] = None,
     state: Optional[str] = None,
     error: Optional[str] = None,
@@ -69,6 +71,18 @@ async def microsoft_oauth_callback(
             company_id=company_id,
             start_date=now - timedelta(days=7),
             end_date=now + timedelta(days=35),
+        )
+        record_audit_event(
+            db,
+            company_id=company_id,
+            action="integration.microsoft_connected",
+            entity_type="microsoft_integration",
+            entity_label_snapshot="Microsoft 365",
+            metadata={"initial_sync": True, "provider": "microsoft"},
+            actor_type="integration",
+            source_client="microsoft_oauth",
+            request_id=getattr(request.state, "request_id", None),
+            deployment_sha=getattr(request.state, "deployment_sha", None),
         )
         return RedirectResponse(url=f"{redirect_target}?sync=success&provider=microsoft")
     except Exception as exc:
@@ -125,6 +139,23 @@ async def sync_microsoft_calendar(
             company_id=company_id,
             start_date=start_dt,
             end_date=end_dt,
+            commit=False,
+        )
+        record_audit_event(
+            db,
+            company_id=company_id,
+            action="integration.microsoft_calendar_synced",
+            entity_type="microsoft_integration",
+            entity_label_snapshot="Microsoft 365",
+            changes={
+                "events_synced": count,
+                "start_date": start_dt,
+                "end_date": end_dt,
+            },
+            actor_type="integration",
+            source_client="microsoft_graph",
+            request_id=getattr(request.state, "request_id", None),
+            deployment_sha=getattr(request.state, "deployment_sha", None),
         )
         return MicrosoftSyncResponse(
             success=True,
@@ -152,6 +183,24 @@ async def create_microsoft_teams_meeting(
             start_time=payload.start_time,
             end_time=payload.end_time,
             description=payload.description,
+            commit=False,
+        )
+        record_audit_event(
+            db,
+            company_id=company_id,
+            action="integration.microsoft_teams_meeting_created",
+            entity_type="calendar_event",
+            entity_id=meeting.get("id"),
+            entity_label_snapshot=payload.subject,
+            changes={
+                "start_time": payload.start_time,
+                "end_time": payload.end_time,
+                "platform": "microsoft_teams",
+            },
+            actor_type="integration",
+            source_client="microsoft_graph",
+            request_id=getattr(request.state, "request_id", None),
+            deployment_sha=getattr(request.state, "deployment_sha", None),
         )
         return CreateTeamsMeetingResponse(**meeting)
     except Exception as exc:

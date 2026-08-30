@@ -30,6 +30,8 @@ from app.modules.refunds.models import *
 from app.modules.sales.models import *
 from app.modules.tasks.models import *
 from app.modules.tasks.focus_models import *
+from app.modules.organization.models import *
+from app.modules.audit.models import *
 from app.modules.mercado_livre.models import *
 from app.modules.rma.models import *
 from app.core.company import Company, UserCompany

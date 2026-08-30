@@ -7,14 +7,45 @@ import calendar
 
 from app.core.dependencies import get_tenant_db_sync
 from app.core.time import utcnow
+from app.modules.audit.service import audit_request_context, record_audit_event_sync
 from app.modules.sales.models import SaleItem, Sale, SOPTarget, SOPSheet, SOPSheetProduct
 from app.modules.inventory.models import Inventory, ProductProfile
+from app.modules.config.models import AppConfig
+from app.modules.purchase.models import PurchaseItem
+from app.modules.sales.sop_finance import calculate_sop_financials
 from app.modules.sales.schemas import (
     SOPSheetCreate, SOPSheetUpdate, SOPSheetResponse,
     SOPSheetProductCreate, SOPSheetProductResponse
 )
 
 router = APIRouter(prefix="/sop", tags=["S&OP"])
+
+
+def _audit_sync_context(request: Request) -> dict:
+    return audit_request_context(request)
+
+
+def _sheet_audit_snapshot(sheet: Optional[SOPSheet]) -> Optional[dict]:
+    if not sheet:
+        return None
+    return {
+        "name": sheet.name,
+        "start_year": sheet.start_year,
+        "start_month": sheet.start_month,
+        "end_year": sheet.end_year,
+        "end_month": sheet.end_month,
+        "display_order": sheet.display_order,
+    }
+
+
+def _sheet_product_audit_snapshot(product: Optional[SOPSheetProduct]) -> Optional[dict]:
+    if not product:
+        return None
+    return {
+        "sheet_id": product.sheet_id,
+        "material_id": product.material_id,
+        "display_order": product.display_order,
+    }
 
 # --- CRUD de Abas (SOPSheet) ---
 
@@ -46,6 +77,17 @@ def create_sheet(request: Request, data: SOPSheetCreate, session: Session = Depe
         display_order=max_order + 1
     )
     session.add(sheet)
+    session.flush()
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sop_sheet_created",
+        entity_type="sop_sheet",
+        entity_id=sheet.id,
+        entity_label_snapshot=sheet.name,
+        changes={"after": _sheet_audit_snapshot(sheet)},
+        **_audit_sync_context(request),
+    )
     session.commit()
     session.refresh(sheet)
     return sheet
@@ -56,6 +98,8 @@ def update_sheet(request: Request, sheet_id: int, data: SOPSheetUpdate, session:
     sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
     if not sheet:
         raise HTTPException(status_code=404, detail="Sheet not found")
+
+    before = _sheet_audit_snapshot(sheet)
         
     if data.name is not None:
         sheet.name = data.name
@@ -72,6 +116,20 @@ def update_sheet(request: Request, sheet_id: int, data: SOPSheetUpdate, session:
         
     sheet.updated_at = utcnow()
     session.add(sheet)
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sop_sheet_updated",
+        entity_type="sop_sheet",
+        entity_id=sheet.id,
+        entity_label_snapshot=sheet.name,
+        changes={
+            "fields": sorted(data.model_fields_set),
+            "before": before,
+            "after": _sheet_audit_snapshot(sheet),
+        },
+        **_audit_sync_context(request),
+    )
     session.commit()
     session.refresh(sheet)
     return sheet
@@ -82,12 +140,24 @@ def delete_sheet(request: Request, sheet_id: int, session: Session = Depends(get
     sheet = session.exec(select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)).first()
     if not sheet:
         raise HTTPException(status_code=404, detail="Sheet not found")
+
+    before = _sheet_audit_snapshot(sheet)
         
     # delete products
     session.exec(select(SOPSheetProduct).where(SOPSheetProduct.sheet_id == sheet.id)).all() # load them
     # actually execute delete
     session.query(SOPSheetProduct).filter(SOPSheetProduct.sheet_id == sheet.id).delete()
     session.delete(sheet)
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sop_sheet_deleted",
+        entity_type="sop_sheet",
+        entity_id=sheet_id,
+        entity_label_snapshot=sheet.name,
+        changes={"before": before},
+        **_audit_sync_context(request),
+    )
     session.commit()
     return {"status": "ok"}
 
@@ -125,6 +195,17 @@ def add_product_to_sheet(request: Request, sheet_id: int, data: SOPSheetProductC
         display_order=max_order + 1
     )
     session.add(sp)
+    session.flush()
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sop_sheet_product_added",
+        entity_type="sop_sheet_product",
+        entity_id=sp.id,
+        entity_label_snapshot=str(data.material_id),
+        changes={"after": _sheet_product_audit_snapshot(sp)},
+        **_audit_sync_context(request),
+    )
     session.commit()
     session.refresh(sp)
     return sp
@@ -138,7 +219,18 @@ def remove_product_from_sheet(request: Request, sheet_id: int, material_id: int,
         
     sp = session.exec(select(SOPSheetProduct).where(SOPSheetProduct.sheet_id == sheet_id, SOPSheetProduct.material_id == material_id)).first()
     if sp:
+        before = _sheet_product_audit_snapshot(sp)
         session.delete(sp)
+        record_audit_event_sync(
+            session,
+            company_id=company_id,
+            action="sales.sop_sheet_product_removed",
+            entity_type="sop_sheet_product",
+            entity_id=sp.id,
+            entity_label_snapshot=str(material_id),
+            changes={"before": before},
+            **_audit_sync_context(request),
+        )
         session.commit()
     return {"status": "ok"}
 
@@ -161,6 +253,7 @@ def reorder_products_in_sheet(
     if not sheet:
         raise HTTPException(status_code=404, detail="Sheet not found")
         
+    changed = 0
     for index, mat_id in enumerate(data.material_ids):
         sp = session.exec(
             select(SOPSheetProduct).where(SOPSheetProduct.sheet_id == sheet_id, SOPSheetProduct.material_id == mat_id)
@@ -168,6 +261,16 @@ def reorder_products_in_sheet(
         if sp:
             sp.display_order = index
             session.add(sp)
+            changed += 1
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sop_sheet_products_reordered",
+        entity_type="sop_sheet",
+        entity_id=sheet_id,
+        changes={"material_count": len(data.material_ids), "updated_count": changed},
+        **_audit_sync_context(request),
+    )
     session.commit()
     return {"status": "ok"}
 
@@ -190,6 +293,7 @@ def move_product_to_another_sheet(
     if not sp:
         raise HTTPException(status_code=404, detail="Product not found in current sheet")
         
+    before = _sheet_product_audit_snapshot(sp)
     existing_in_target = session.exec(select(SOPSheetProduct).where(SOPSheetProduct.sheet_id == data.target_sheet_id, SOPSheetProduct.material_id == material_id)).first()
     if existing_in_target:
         session.delete(sp)
@@ -201,6 +305,21 @@ def move_product_to_another_sheet(
         sp.display_order = max_order + 1
         session.add(sp)
         
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sop_sheet_product_moved",
+        entity_type="sop_sheet_product",
+        entity_id=sp.id,
+        entity_label_snapshot=str(material_id),
+        changes={
+            "before": before,
+            "source_sheet_id": sheet_id,
+            "target_sheet_id": data.target_sheet_id,
+            "removed_as_duplicate": bool(existing_in_target),
+        },
+        **_audit_sync_context(request),
+    )
     session.commit()
     return {"status": "ok"}
 
@@ -265,6 +384,7 @@ class SOPMonthData(BaseModel):
     planned_purchase_qty: int
     projected_stock: int
     revenue: float
+    price_source: str = "manual"
 
 class SOPMatrixRow(BaseModel):
     material_id: int
@@ -274,8 +394,87 @@ class SOPMatrixRow(BaseModel):
     unit_cost: float
     months: List[SOPMonthData]
 
+
+class SOPPurchasePremises(BaseModel):
+    exchange_rate: float = 0.0
+    freight_value: float = 0.0
+    insurance_value: float = 0.0
+    thc_value: float = 0.0
+    siscomex_value: float = 0.0
+    extra_cost: float = 0.0
+    freight_agent_fee: float = 0.0
+    merchant_marine_tax: float = 0.0
+    storage_fee: float = 0.0
+    li_licensing_fee: float = 0.0
+    li_emission_fee: float = 0.0
+    pro_employment_fund: float = 0.0
+    customs_broker_fee: float = 0.0
+    national_transport_cost: float = 0.0
+    lisa_reception_fee: float = 0.0
+    icms_fixed_cost: float = 0.0
+    inspection_fee: float = 0.0
+    advisory_fee: float = 0.0
+    container_capacity_cbm: float = 0.0
+    source: str = "quick_purchase_premissas"
+    payment_split: dict[str, float] = {"first_payment_pct": 30.0, "mold_pct": 70.0}
+
+
+class SOPMonthlyFinance(BaseModel):
+    year: int
+    month: int
+    sales_qty: int = 0
+    planned_purchase_qty: int = 0
+    gross_revenue: float = 0.0
+    net_revenue: float = 0.0
+    cmv: float = 0.0
+    commission_cost: float = 0.0
+    freight_cost: float = 0.0
+    tax_cost: float = 0.0
+    ads_cost: float = 0.0
+    logistics_cost: float = 0.0
+    fixed_cost: float = 0.0
+    tax_credit: float = 0.0
+    operating_profit: float = 0.0
+    operating_margin_pct: float = 0.0
+    first_payment: float = 0.0
+    mold: float = 0.0
+    nationalization: float = 0.0
+    total_import_cash: float = 0.0
+    cash_after_purchases: float = 0.0
+    cumulative_cash_flow: float = 0.0
+    stock_units: float = 0.0
+    rupture_count: int = 0
+    unmatched_products: int = 0
+
+
+class SOPFinancialSummary(BaseModel):
+    sales_qty: int = 0
+    planned_purchase_qty: int = 0
+    gross_revenue: float = 0.0
+    net_revenue: float = 0.0
+    cmv: float = 0.0
+    sales_costs: float = 0.0
+    tax_credit: float = 0.0
+    operating_profit: float = 0.0
+    operating_margin_pct: float = 0.0
+    first_payment: float = 0.0
+    mold: float = 0.0
+    nationalization: float = 0.0
+    total_import_cash: float = 0.0
+    cash_after_purchases: float = 0.0
+    ending_stock_units: float = 0.0
+    total_ruptures: int = 0
+    unmatched_products: int = 0
+
+
+class SOPFinancialsResponse(BaseModel):
+    summary: SOPFinancialSummary = SOPFinancialSummary()
+    monthly: List[SOPMonthlyFinance] = []
+    premises: SOPPurchasePremises = SOPPurchasePremises()
+
 class SOPMatrixResponse(BaseModel):
     rows: List[SOPMatrixRow]
+    financials: SOPFinancialsResponse = SOPFinancialsResponse()
 
 
 def get_months_in_range(start_year: int, start_month: int, end_year: int, end_month: int):
@@ -321,6 +520,31 @@ def get_sop_matrix(
     
     if not material_ids:
         return SOPMatrixResponse(rows=[])
+
+    # The purchase simulator persists its latest premises in AppConfig and its
+    # catalog is the source for fallback selling prices and import inputs.
+    config_rows = session.exec(
+        select(AppConfig).where(AppConfig.company_id == company_id)
+    ).all()
+    configs = {config.key: config.value for config in config_rows}
+    purchase_catalog = session.exec(
+        select(PurchaseItem)
+        .where(PurchaseItem.company_id == company_id)
+        .order_by(PurchaseItem.id.desc())
+    ).all()
+    product_profiles = session.exec(
+        select(ProductProfile).where(ProductProfile.company_id == company_id)
+    ).all()
+
+    catalog_by_sku = {}
+    catalog_by_name = {}
+    for catalog_item in purchase_catalog:
+        catalog_sku = (catalog_item.product_sku or "").strip()
+        catalog_name = (catalog_item.product_name or "").strip().lower()
+        if catalog_sku and catalog_sku not in catalog_by_sku:
+            catalog_by_sku[catalog_sku] = catalog_item
+        if catalog_name and catalog_name not in catalog_by_name:
+            catalog_by_name[catalog_name] = catalog_item
         
     # Busca infos do inventario
     inventory_items = session.exec(
@@ -398,7 +622,11 @@ def get_sop_matrix(
         for idx, (y, m) in enumerate(months_range):
             target = target_map.get((mat_id, y, m))
             t_qty = target.target_qty if target else 0
-            t_price = target.target_price if target else 0.0
+            catalog_item = catalog_by_sku.get(clean_sku) or catalog_by_name.get(display_name.strip().lower())
+            catalog_price = float(catalog_item.sale_price or 0.0) if catalog_item else 0.0
+            has_manual_price = bool(target and target.target_price > 0)
+            t_price = target.target_price if has_manual_price else catalog_price
+            price_source = "manual" if has_manual_price else ("purchase_catalog" if catalog_price > 0 else "missing")
             planned_purchase = target.planned_purchase_qty if target else 0
             
             c_qty = consolidated_map.get((mat_id, y, m), 0)
@@ -459,7 +687,8 @@ def get_sop_matrix(
                 physical_stock=available_stock,
                 planned_purchase_qty=planned_purchase,
                 projected_stock=available_stock,
-                revenue=rev
+                revenue=rev,
+                price_source=price_source,
             ))
             
         inv_item = inventory_map.get(mat_id)
@@ -473,8 +702,15 @@ def get_sop_matrix(
             unit_cost=unit_cost,
             months=months_data
         ))
-        
-    return SOPMatrixResponse(rows=rows)
+
+    financials = calculate_sop_financials(
+        rows=rows,
+        months=months_range,
+        catalog_items=purchase_catalog,
+        product_profiles=product_profiles,
+        configs=configs,
+    )
+    return SOPMatrixResponse(rows=rows, financials=financials)
 
 
 # --- Targets and Export ---
@@ -497,7 +733,8 @@ def save_sop_targets(
     session: Session = Depends(get_tenant_db_sync)
 ):
     company_id = request.state.company["id"]
-    
+    created_count = 0
+    changed_materials = []
     for update in payload.updates:
         target = session.exec(
             select(SOPTarget)
@@ -517,6 +754,7 @@ def save_sop_targets(
                 month=update.month,
             )
             session.add(target)
+            created_count += 1
             
         if update.target_qty is not None:
             target.target_qty = update.target_qty
@@ -526,7 +764,20 @@ def save_sop_targets(
             target.planned_purchase_qty = update.planned_purchase_qty
             
         target.updated_at = utcnow()
+        changed_materials.append(update.material_id)
 
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sop_targets_updated",
+        entity_type="sop_target",
+        changes={
+            "update_count": len(payload.updates),
+            "created_count": created_count,
+            "material_id_sample": list(dict.fromkeys(changed_materials))[:25],
+        },
+        **_audit_sync_context(request),
+    )
     session.commit()
     return {"status": "ok"}
 
@@ -629,6 +880,19 @@ def export_planned_purchases(
             
         operations_created += 1
         
+    record_audit_event_sync(
+        session,
+        company_id=company_id,
+        action="sales.sop_purchase_exported",
+        entity_type="purchase_operation",
+        changes={
+            "year": payload.year,
+            "operations_created": operations_created,
+            "items_created": items_created,
+            "source": "sop",
+        },
+        **_audit_sync_context(request),
+    )
     session.commit()
         
     return {
