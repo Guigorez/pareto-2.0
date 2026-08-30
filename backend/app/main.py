@@ -28,6 +28,7 @@ if sentry_sdk and settings.SENTRY_DSN:
         dsn=settings.SENTRY_DSN,
         traces_sample_rate=1.0,
         profiles_sample_rate=1.0,
+        enable_logs=True,
     )
 
 
