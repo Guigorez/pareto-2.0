@@ -41,10 +41,10 @@ Em 30 de agosto de 2026, a ativação de produção foi concluída:
   Sentry.
 - O CI do frontend foi corrigido e publicado na `main` pelo commit `80038b1`.
   As validações locais `npm run lint` (0 erros) e `npm run typecheck` passaram;
-- O GitHub confirmou o CI e o observador após essa correção: CI #16, CI #17 e
-  CI #18 passaram; o `Pareto SRE Observer #7` e o #8 terminaram `healthy`. A
-  última rodada confirmou health HTTP 200, Sentry sem grupos não resolvidos e
-  CI `success`, sem annotations.
+- O GitHub confirmou o CI e o observador após essa correção: CI #16, CI #17,
+  CI #18 e CI #19 passaram; o `Pareto SRE Observer #7`, #8 e #9 terminaram
+  `healthy`. A rodada mais recente confirmou health HTTP 200, Sentry sem
+  grupos não resolvidos, CI `success` e nenhum annotation.
 
 Os valores do token e da DSN ficam apenas nos respectivos cofres de secrets e
 não são registrados neste documento.
@@ -72,9 +72,9 @@ O `GITHUB_TOKEN` é fornecido automaticamente pelo Actions e possui somente
 
 O observador já está ativo na nuvem: roda a cada quatro horas e também depois
 do CI da `main`. Portanto, não é necessário configurar outra automação nem usar
-IA para manter a observação funcionando. A validação pós-correção já foi
-confirmada pelos workflows #7 e #8; uma execução manual de **Pareto SRE Observer
-> Run workflow** permanece opcional.
+IA para manter a observação funcionando. A validação pós-correção foi
+confirmada pelos workflows #7, #8 e #9; uma execução manual de **Pareto SRE
+Observer > Run workflow** permanece opcional.
 
 O único item operacional que permanece dependente do computador principal é a
 configuração do Scheduled Task do Antigravity, além da autenticação local do

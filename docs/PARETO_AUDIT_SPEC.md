@@ -2,8 +2,9 @@
 
 Status: fundação implementada; tarefas, calendário, financeiro, compras,
 inventário, anúncios e integrações Microsoft instrumentados; migration e seed
-aplicados no banco principal; validação visual e observabilidade externa
-pendentes.
+aplicados no banco principal; Sentry, Render e GitHub Actions ativos. Permanecem
+validação visual da página, definição de retenção/alertas técnicos e testes de
+integração adicionais.
 
 ## Objetivo
 
@@ -228,6 +229,6 @@ separadamente antes de tratar a suíte completa como verde.
 
 Também foram regenerados e verificados `openapi.json` e
 `frontend/src/generated/api-schema.d.ts`; o CI agora valida o contrato da API,
-a geração dos tipos e a cadeia de migrations em SQLite. Ainda não foram
-Ainda faltam configuração de retenção/alertas no provedor de logs e validação
-visual da página no ambiente principal.
+a geração dos tipos e a cadeia de migrations em SQLite. Permanecem pendentes a
+configuração/validação de retenção e alertas no provedor de logs técnicos e a
+validação visual da página no ambiente principal.

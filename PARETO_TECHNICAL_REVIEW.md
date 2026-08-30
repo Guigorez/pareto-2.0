@@ -4,6 +4,12 @@
 **Escopo:** monorepo completo, backend, frontend, banco, integrações, testes, CI/CD, documentação e opções de hospedagem.
 **Objetivo:** registrar o funcionamento atual, os principais riscos e as mudanças recomendadas antes de novas expansões.
 
+> Nota de atualização — 30/08/2026: este documento preserva o diagnóstico
+> técnico original. Os resultados de CI e contrato citados na seção 12 foram
+> complementados pelo adendo ao final daquela seção; recomendações de segurança,
+> tenancy, armazenamento e arquitetura continuam sendo roadmap, não tarefas
+> concluídas nesta rodada.
+
 > Este documento descreve o estado encontrado no worktree durante a revisão. O repositório já continha alterações modificadas e arquivos não rastreados; nenhuma dessas alterações foi incorporada, revertida ou reorganizada durante a análise.
 
 ## 1. Resumo executivo
@@ -412,6 +418,23 @@ Enquanto o volume for pequeno, o worker pode ser o agente local ou um processo a
 - Suite completa: 34 passaram, 2 falharam e 3 tiveram erro ambiental de permissão no diretório temporário.
 - Lint do frontend: não concluiu; ficou sem saída e foi interrompido.
 - Verificação do OpenAPI: falhou porque `openapi.json` está desatualizado.
+
+### Atualização posterior da validação
+
+Após esta revisão inicial, foram concluídas as correções e validações específicas
+das tarefas de auditoria e observabilidade:
+
+- `npm run lint` do frontend passou com 0 erros e 504 warnings dentro do limite
+  configurado; `npm run typecheck` também passou.
+- `openapi.json` e `frontend/src/generated/api-schema.d.ts` foram regenerados e
+  verificados com saída estável.
+- A validação focada de auditoria, autorização, migrations, inventário,
+  anúncios e compras passou com 22 testes.
+- O CI #19 e o `Pareto SRE Observer #9` terminaram com sucesso e estado
+  `healthy`.
+- A falha de `tests/test_sop_finance.py` em `total_import_cash` permanece
+  separada desta rodada e precisa de revisão própria antes de considerar a
+  suíte completa verde.
 
 ### Falhas de negócio identificadas
 

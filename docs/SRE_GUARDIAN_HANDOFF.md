@@ -278,9 +278,9 @@ timeout foi elevado para 60 segundos e a execução seguinte respondeu normalmen
   erros (504 warnings dentro do limite configurado) e `npm run typecheck` passou
   localmente. O CI #16 e o CI #17 passaram.
 - As actions do CI/SRE foram atualizadas no commit `61e366f` para versões atuais
-  com runtime Node.js 24. O CI #18 passou e o observador #8 terminou `healthy`,
-  sem annotations.
-- A rodada #8 confirmou `/health` com HTTP 200, Sentry sem grupos não
+  com runtime Node.js 24. O CI #18 e o CI #19 passaram; os observadores #8 e #9
+  terminaram `healthy`, sem annotations.
+- A rodada #9 confirmou `/health` com HTTP 200 em 317 ms, Sentry sem grupos não
   resolvidos e CI `success`.
 
 Os valores do token e da DSN não são documentados nem exibidos neste arquivo.
@@ -328,8 +328,13 @@ O PR da fundação já foi integrado à `main`. A primeira execução real do
 observador (`Run #4`) ocorreu automaticamente após a configuração dos secrets,
 gerou o artefato e terminou com sucesso. O workflow continua programado para
 rodar a cada quatro horas e após cada CI da `main`, sem consumir créditos de IA.
-Após a correção do CI e a atualização das actions, as rodadas #7 e #8 também
-terminaram com sucesso; a #8 ficou `healthy` em todas as verificações.
+Após a correção do CI e a atualização das actions, as rodadas #7, #8 e #9 também
+terminaram com sucesso; a #9 ficou `healthy` em todas as verificações.
+
+Execuções mais recentes:
+
+- [CI #19](https://github.com/Guigorez/pareto-2.0/actions/runs/33334491057);
+- [Pareto SRE Observer #9](https://github.com/Guigorez/pareto-2.0/actions/runs/33334630696).
 
 ## 8. Pendências restantes
 
@@ -337,8 +342,8 @@ terminaram com sucesso; a #8 ficou `healthy` em todas as verificações.
 
 Concluída na nuvem:
 
-1. CI #16, CI #17 e CI #18 terminaram verdes.
-2. Os observadores #7 e #8 terminaram com sucesso; o #8 ficou `healthy`.
+1. CI #16, CI #17, CI #18 e CI #19 terminaram verdes.
+2. Os observadores #7, #8 e #9 terminaram com sucesso; o #9 ficou `healthy`.
 3. O resumo e o artefato foram gerados; health, CI e Sentry ficaram `ok`.
 4. Nenhuma Issue `[SRE] Pareto incident inbox` foi aberta para estado saudável.
 5. O warning de runtime Node.js 20 foi removido com `61e366f`.
