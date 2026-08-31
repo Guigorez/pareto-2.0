@@ -1,0 +1,761 @@
+# Pareto — handoff completo para o próximo agente
+
+**Data do handoff:** 31 de agosto de 2026  
+**Repositório:** `https://github.com/Guigorez/pareto-2.0.git`  
+**Branch:** `main`  
+**Status:** fundação de autoridade e piloto de Tarefas implementados de forma aditiva; ainda em validação funcional e não pronto para produção.
+
+Este documento é o contexto operacional para continuar o trabalho em outro
+chat. Ele registra as decisões do usuário, o que já foi implementado, o que é
+apenas proposta e os pontos que não podem ser esquecidos.
+
+---
+
+## 1. Resumo executivo
+
+O Pareto é um ERP interno para uma empresa pequena, com poucas pessoas e
+várias equipes. A mesma pessoa pode atuar em mais de uma frente e, durante
+férias ou afastamentos, uma responsabilidade pode ser dividida entre várias
+pessoas. O problema central não é apenas cadastrar tarefas: é deixar claro
+quem pode executar, revisar, aprovar, delegar e cobrir cada tipo de trabalho.
+
+A direção de produto decidida pelo usuário é:
+
+```text
+Backend único
+    ├── Frontend web principal
+    └── Widget opcional para Windows/desktop
+```
+
+O widget nunca será outro sistema. Ele consumirá o mesmo backend, as mesmas
+regras de acesso e, idealmente, os mesmos endpoints de contexto do frontend.
+
+Kanban, To Do/Meu Dia, Calendário, Modo Foco e futuro widget são superfícies
+diferentes dos mesmos dados de trabalho. Não criar bancos de tarefas paralelos.
+
+O primeiro domínio escolhido para testar a nova autoridade foi Tarefas. Já
+existem:
+
+- Kanban com três visões: **Quadro**, **Tabela** e **Lista**;
+- boards, colunas e etiquetas;
+- distribuição para responsáveis e supervisor;
+- revisão/aprovação separada do status Kanban;
+- fila de supervisão;
+- Meu Dia, sessões de foco, calendário e histórico;
+- plano de foco com copiloto de IA;
+- contexto determinístico de tarefa;
+- associação opcional da tarefa a uma responsabilidade operacional;
+- administração de Pessoas, Times, Funções, Responsabilidades e Coberturas.
+
+O próximo agente deve entender que a base está funcional, mas o gate de
+validação real ainda não foi concluído.
+
+---
+
+## 2. Contexto de produto e origem da ideia
+
+O usuário viu uma referência de widget de produtividade com cronômetro,
+tarefas sempre visíveis e visão de progresso. A conclusão foi que, em uma
+empresa onde tudo é tratado como urgente, notificações sozinhas não resolvem:
+
+- liderança muda prioridades constantemente;
+- muitas notificações viram ruído;
+- um elemento persistente e mais invasivo pode proteger o compromisso atual;
+- o sistema deve mostrar o que está em foco, o que vem depois e o que está
+  bloqueado.
+
+Por isso, o Modo Foco não deve ficar restrito a um cronômetro. A intenção é
+destacar o trabalho protegido, apresentar a próxima ação e mostrar o caminho
+para concluir a atividade.
+
+O usuário pediu investigação do repositório LifeOS, de Daniel Miessler, como
+fonte de ideias para organizar contexto, prioridades, revisão e execução.
+Nenhum código do LifeOS foi incorporado diretamente. A extração conceitual foi:
+
+- contexto estruturado antes de chamar IA;
+- foco em resultado e próxima ação, não em acumular tarefas;
+- checklists e evidências verificáveis;
+- histórico e decisões como dados estruturados;
+- IA como copiloto que sugere, nunca como autoridade final.
+
+O usuário cogitou usar Gemini Flash 3.7. O código possui cliente LLM unificado
+que tenta `google/gemini-3.7-flash` via OpenRouter, com fallbacks, e
+`gemini-2.5-flash` na API direta do Google. A disponibilidade real e o custo
+devem ser verificados antes de tratar isso como contrato definitivo.
+
+---
+
+## 3. Contexto organizacional informado pelo usuário
+
+| Pessoa | Contexto informado |
+|---|---|
+| Andre | Financeiro; supervisor |
+| Bruno | CEO |
+| Caio | Procurement e Financeiro; às vezes Operação, especialmente etiquetas/logística |
+| Camila | Financeiro |
+| Carlos | Procurement e TI |
+| Diretoria | Gerência |
+| Fernando | Gerência; observa tudo; atua em Operação e Vendas |
+| Guilherme | Admin; Procurement e TI |
+| Rodrigo Cunha e Dantas | Mesma função operacional de Caio |
+| Welington | Operação, Marketing e Vendas |
+
+Equipes/domínios citados ao longo do desenho:
+
+- Marketing;
+- Operação/Logística;
+- Importação/Procurement;
+- Financeiro;
+- TI;
+- Vendas/Comercial;
+- Diretoria/Gerência como autoridade organizacional, não necessariamente como
+  fluxo operacional separado.
+
+Regra importante: há poucos funcionários, mas várias equipes. Não modelar o
+produto como se cada pessoa pertencesse a uma única equipe ou como se cada
+responsabilidade tivesse apenas um substituto. A ausência de uma pessoa deve
+permitir distribuir uma responsabilidade entre várias pessoas, com modo de
+compartilhar, substituir ou somente consultar.
+
+`guilherme.andrade@animoshop.com.br` deve permanecer administrador de
+contingência durante toda a migração.
+
+---
+
+## 4. Decisões de produto validadas
+
+### 4.1 Cliente e backend
+
+- O backend é a fonte única de verdade.
+- Frontend web e widget são clientes opcionais.
+- Uma ação validada no frontend precisa ser validada novamente no backend.
+- O widget não pode ampliar permissões nem ter lógica de autorização própria.
+
+### 4.2 Arquitetura de páginas
+
+```text
+Trabalho
+  ├── Kanban
+  ├── Meu Dia / To Do
+  ├── Calendário
+  ├── Histórico
+  ├── Modo Foco
+  └── Widget (cliente opcional)
+```
+
+O Kanban possui três visualizações dos mesmos dados:
+
+- Quadro: fluxo e gargalos;
+- Tabela: operação mais densa e edição rápida;
+- Lista: execução e leitura simples.
+
+O escopo **Geral** foi retirado do Kanban. O Kanban trabalha com equipes e
+tarefas privadas; visões consolidadas podem ficar no Meu Dia e Calendário.
+
+### 4.3 Visibilidade de tarefas
+
+| Tipo | Visualização | Alteração |
+|---|---|---|
+| Tarefa geral/equipe compartilhada | Pessoas autenticadas da empresa | Conforme capacidade efetiva |
+| Tarefa privada/pessoal | Somente o proprietário | Somente o proprietário |
+
+Não criar permissões técnicas separadas para “visualizar minhas próprias
+tarefas”. A pessoa deve sempre conseguir ver as próprias tarefas. Skeleton é
+somente carregamento; não usar skeleton para esconder autorização.
+
+### 4.4 Time, função e responsabilidade
+
+```text
+Time: onde o trabalho acontece
+Responsabilidade: qual unidade de trabalho precisa ser executada
+Função/autoridade: qual nível de poder a pessoa tem naquele time
+Pessoa: quem recebe a atribuição ou cobertura
+```
+
+Exemplo de negócio:
+
+```text
+Time: Financeiro
+Responsabilidade: Lançar movimentação financeira
+  Ver: sim
+  Criar/Editar: sim
+
+Responsabilidade: Adicionar planilha de ADS
+  Ver: sim
+  Criar/Editar: conforme capacidade
+
+Função/autoridade: Supervisão
+  Pode delegar, revisar, aprovar, pedir ajuste e acompanhar a execução
+```
+
+Distinção que deve ser preservada:
+
+- **Função profissional:** descrição do que a pessoa normalmente faz; ajuda
+  em organização, relatórios e IA. Não deve, sozinha, liberar acesso.
+- **Responsabilidade operacional:** unidade pequena de trabalho que pode ser
+  atribuída, compartilhada, coberta e ligada a uma tarefa. Agrupa capacidades.
+- **Papel empresarial:** pacote reutilizável de capacidades. Foi considerado
+  confuso para a experiência do usuário e foi escondido da nova interface.
+  `AccessRole` continua como ponte técnica enquanto existirem legados.
+- **Autoridade no time:** hoje representada por `authority_level` em
+  `organization_team_memberships`, com execução, supervisão, gerência ou
+  diretoria. Supervisão/gerência/diretoria geram `tasks.assign` e
+  `tasks.approve` naquele time.
+
+Na interface, preferir frases simples:
+
+```text
+Tarefas — Ver | Criar/Editar
+Lançamentos — Ver | Criar/Editar | Aprovar
+```
+
+Não mostrar slugs, identificadores técnicos, dropdowns de escopo confusos ou
+descrições obrigatórias no fluxo principal.
+
+---
+
+## 5. Fundação de autoridade implementada
+
+### 5.1 Entidades de organização
+
+Os modelos estão em `backend/app/modules/organization/models.py`:
+
+- `OrganizationFunction`: função profissional descritiva;
+- `AccessCapability`: catálogo de ações técnicas;
+- `AccessRole` e `AccessRoleCapability`: pacote legado/reutilizável;
+- `OrganizationTeamMembership`: pessoa ligada a time, incluindo
+  `authority_level` e janela de validade;
+- `UserFunctionAssignment`: função atribuída à pessoa;
+- `OperationalResponsibility`: unidade de trabalho, podendo ter time e função;
+- `ResponsibilityCapability`: capacidades exigidas por responsabilidade;
+- `UserResponsibilityAssignment`: responsabilidade atribuída à pessoa;
+- `UserAccessRoleAssignment`: atribuição de papel legado;
+- `CoveragePlan` e `CoverageAssignment`: coberturas temporárias;
+- `organization_audit_events`: auditoria de mudanças.
+
+### 5.2 Resolvedor efetivo
+
+`backend/app/modules/organization/access_service.py` combina:
+
+```text
+papéis legados
++ responsabilidades ativas
++ coberturas ativas
++ autoridade no time
++ janelas de início/fim
++ escopo do recurso
+```
+
+`backend/app/core/capability_guard.py` expõe `require_capability` e
+`require_capability_sync` para routers async e legados decidirem com o mesmo
+modelo. O backend nega por padrão quando a capacidade não está concedida.
+
+`backend/app/modules/organization/capabilities.py` mantém o catálogo explícito
+e `IMPLEMENTED_CAPABILITY_KEYS`. Uma capacidade pode existir no catálogo sem
+poder ser atribuída enquanto não houver verificação real no backend.
+
+O administrador legado continua compatível durante o rollout. O middleware
+reconhece superusuário, roles administrativas e o e-mail
+`guilherme.andrade@animoshop.com.br`.
+
+### 5.3 Interface de Administração
+
+Componente principal:
+
+`frontend/src/components/modules/config/OrganizationAccessSettings.tsx`
+
+Abas principais:
+
+- Pessoas;
+- Funções;
+- Responsabilidades;
+- Coberturas.
+
+`Papéis` foi retirado da experiência principal. `UsersAndTeamsSettings.tsx`
+virou uma reexportação de compatibilidade para `OrganizationAccessSettings`.
+
+A interface oculta slug, capability key e scope, mantendo-os somente no
+contrato interno.
+
+---
+
+## 6. Implementação de Tarefas
+
+### 6.1 Arquivos principais do backend
+
+- `backend/app/modules/tasks/models.py` — `Task`, `TaskBoard`, `BoardColumn`,
+  `TaskTag`, `TaskAssignee`, `CalendarEvent`;
+- `backend/app/modules/tasks/schemas.py` — contratos de tarefa, board,
+  coluna, etiqueta, usuário e responsabilidade;
+- `backend/app/modules/tasks/service.py` — CRUD, visibilidade, atribuição,
+  aprovação e responsabilidade;
+- `backend/app/modules/tasks/router.py` — tarefas, boards, colunas,
+  etiquetas, supervisores, responsáveis e fila de supervisão;
+- `backend/app/modules/tasks/focus_models.py` — plano diário, sessão, atividade
+  e plano de execução;
+- `backend/app/modules/tasks/focus_service.py` — Meu Dia, foco, calendário,
+  bloqueios, histórico e contexto;
+- `backend/app/modules/tasks/focus_router.py` — endpoints de foco, calendário,
+  contexto e plano;
+- `backend/app/modules/tasks/focus_copilot.py` — sugestão de plano pela IA.
+
+### 6.2 Rotas relevantes
+
+```text
+GET/POST        /api/v1/tasks/boards
+GET/POST/PUT/DEL /api/v1/tasks/tasks...
+POST            /api/v1/tasks/tasks/{task_id}/review
+POST            /api/v1/tasks/tasks/{task_id}/approval
+GET             /api/v1/tasks/supervisors?team_id=...
+GET             /api/v1/tasks/assignees?team_id=...
+GET             /api/v1/tasks/responsibilities?team_id=...
+GET/POST        /api/v1/tasks/tags
+GET             /api/v1/tasks/supervision-queue
+GET/POST/PUT/DEL /api/v1/tasks/events...
+GET/POST/PUT/DEL /api/v1/tasks/columns...
+
+GET/PUT         /api/v1/tasks/{task_id}/focus-plan
+POST            /api/v1/tasks/{task_id}/focus-plan/suggest
+GET             /api/v1/tasks/{task_id}/context
+GET             /api/v1/tasks/my-day
+POST/PUT/PATCH  /api/v1/tasks/my-day/items...
+POST            /api/v1/tasks/focus/start
+POST            /api/v1/tasks/focus/pause
+POST            /api/v1/tasks/focus/switch
+POST            /api/v1/tasks/focus/complete
+POST            /api/v1/tasks/{task_id}/block
+POST            /api/v1/tasks/{task_id}/unblock
+GET             /api/v1/tasks/{task_id}/activity
+GET             /api/v1/tasks/activity
+GET             /api/v1/tasks/calendar
+```
+
+### 6.3 Supervisão e distribuição
+
+Já implementado:
+
+- endpoints próprios para supervisores e responsáveis elegíveis;
+- filtragem por time;
+- seleção de uma ou várias pessoas no editor;
+- supervisor com role `supervisor`;
+- validação final no backend;
+- histórico/auditoria de alteração de responsáveis;
+- autoridade no time gerando capacidade de atribuir e aprovar;
+- fila de supervisão com itens acionáveis.
+
+A tabela `TaskAssignee` existe como modelo normalizado, mas o campo JSON
+`Task.assignees` continua como projeção de compatibilidade. A migração para
+consultas complexas de carga/cobertura ainda não terminou.
+
+### 6.4 Aprovação
+
+O estado de aprovação é separado do status Kanban:
+
+```text
+not_required → pending → approved
+                    ├── changes_requested
+                    └── reopened
+```
+
+O Kanban representa andamento. A aprovação representa decisão de supervisão.
+O histórico persiste autor, data e motivo.
+
+### 6.5 Responsabilidade na tarefa — último lote
+
+Migration:
+
+`backend/alembic/versions/20260831180000_add_task_responsibility.py`
+
+Adiciona `tasks.responsibility_id` como FK opcional para
+`operational_responsibilities.id`, com índice e downgrade reversível.
+
+Backend:
+
+- `TaskCreate` e `TaskUpdate` aceitam `responsibility_id`;
+- `GET /tasks/responsibilities` retorna responsabilidades ativas da empresa;
+- sem `team_id`, retorna todas as ativas;
+- com `team_id`, retorna gerais e específicas daquele time;
+- salvar valida empresa, atividade e compatibilidade com o time;
+- trocar responsabilidade gera `task_responsibility_changed`;
+- `task_to_response` devolve `responsibility_id`;
+- enviar `null` remove corretamente a associação.
+
+Frontend:
+
+- `fetchTaskResponsibilities` e `useTaskResponsibilities` foram criados;
+- editor mostra “Responsabilidade (Opcional)”;
+- mudar o time limpa a responsabilidade anterior;
+- pessoas sem poder de edição veem o campo desabilitado;
+- Quadro, Tabela e Lista exibem o nome de forma compacta;
+- nomes são resolvidos em `work-config.ts` usando consulta em cache.
+
+Contexto:
+
+- `GET /tasks/{task_id}/context` devolve responsabilidade com id, nome,
+  descrição, time e função;
+- responsabilidade ausente aparece em `missing_context`;
+- esse pacote é a base comum para Meu Dia, widget e IA.
+
+---
+
+## 7. Modo Foco, contexto e IA atuais
+
+O Modo Foco tem:
+
+- plano diário por pessoa/data;
+- até três compromissos em destaque;
+- iniciar, pausar, trocar e concluir foco;
+- bloqueio/desbloqueio;
+- plano de execução com objetivo, próxima ação, critérios e evidências;
+- histórico de atividade;
+- calendário unificado;
+- barra de foco global.
+
+O contexto determinístico de tarefa já compõe, de forma autorizada:
+
+```text
+título e descrição
+status e prioridade
+prazo
+time
+responsabilidade
+responsáveis e supervisor
+subtarefas
+plano de foco
+riscos derivados
+campos ausentes
+ações permitidas
+atividade recente
+```
+
+O endpoint é deliberadamente determinístico: não inventa dependências que não
+estão persistidas.
+
+O copiloto em `focus_copilot.py`:
+
+- pede somente uma sugestão de plano;
+- exige JSON;
+- limita objetivo, próxima ação, critérios e riscos;
+- não aceita evidências inventadas;
+- não salva automaticamente;
+- exige revisão humana antes de persistir;
+- não decide acesso, delegação ou aprovação.
+
+**Gap importante:** o copiloto ainda monta um contexto próprio e menor (título,
+descrição, status, prioridade, prazo, subtarefas e plano atual). Ele ainda não
+consome integralmente `GET /tasks/{task_id}/context`, portanto a IA ainda não
+recebe de forma consistente responsabilidade, equipe, supervisor, bloqueios,
+histórico e ações permitidas. Corrigir isso antes de ampliar prompt ou modelo.
+
+O cliente LLM está em:
+
+`backend/app/modules/guilhermina/core/llm_client.py`
+
+Ordem atual:
+
+1. OpenRouter: `google/gemini-3.7-flash`;
+2. OpenRouter: `google/gemini-2.5-flash`;
+3. OpenRouter: `openai/gpt-4o-mini`;
+4. API direta Google: `gemini-2.5-flash`.
+
+Chaves esperadas: `OPENROUTER_API_KEY` e/ou `GEMINI_API_KEY`. Sem chave, a
+rota responde indisponibilidade; isso é esperado e não deve quebrar o editor.
+
+---
+
+## 8. Proteção dos outros domínios
+
+O rollout de autoridade foi feito de forma aditiva. Não assumir que todo o
+Pareto já usa somente o novo modelo.
+
+Já receberam guards ou integração inicial, entre outros:
+
+- tarefas, boards, colunas, etiquetas e calendário;
+- aprovação e distribuição de tarefas;
+- financeiro: lançamentos, categorias, DRE, anexos, boleto, marketplaces e
+  LisaLog;
+- compras/importação: NCM/custos, pedidos/itens, operações, documentos,
+  notas, fábricas, catálogo, simulação, etiquetas e sincronização com S&OP;
+- inventário: movimentos, perfis, visibilidade, grupos, sincronização e RMA;
+- marketing: grupos ADS, gastos, CSV, reprocessamento e perfil de segurança;
+- vendas/planejamento: sincronização, metas, acompanhamento, S&OP, alvos e
+  exportação de compras;
+- ações de IA de análise com `ai.execute_analysis`.
+
+Ainda há endpoints e telas em RBAC legado. O mapa funcional completo está em:
+
+- `docs/PARETO_ACCESS_CAPABILITY_MAP.md`;
+- `docs/PARETO_OPERATION_AND_AUTHORITY_AUDIT.md`.
+
+Nunca marcar uma capacidade como pronta só porque ela existe no catálogo.
+`IMPLEMENTED_CAPABILITY_KEYS` deve acompanhar uma verificação efetiva no
+backend.
+
+---
+
+## 9. Histórico de commits relevantes
+
+Na branch `main`, antes do commit deste handoff, estavam estes commits:
+
+| Commit | Resultado |
+|---|---|
+| `a8b0093` | Fundação do resolvedor de autoridade, migrations iniciais, guards e arquitetura de navegação |
+| `d167279` | Proteção de mutações operacionais por capacidade |
+| `f55e061` | Proteção de sincronizações de marketing e vendas |
+| `eb9a3f5` | Proteção de planejamento de vendas e ações de IA |
+| `0fdc5e4` | Contexto determinístico de tarefas e primeiro corte do copiloto |
+| `c49a81f` | Simplificação da administração; Papel escondido da nova experiência |
+| `c4f8fc5` | Distribuição de tarefas para várias pessoas e supervisor |
+| `67db633` | Associação de tarefas a responsabilidades operacionais; migration `20260831180000` |
+| `54660d9` | Exibição da responsabilidade nas visões Quadro, Tabela e Lista |
+
+O commit deste documento será o próximo commit após `54660d9`.
+
+---
+
+## 10. Validações executadas
+
+Comandos que passaram no computador deste handoff:
+
+```text
+frontend: npm run api:types
+frontend: npm run typecheck
+frontend: npx eslint <arquivos alterados>
+backend: .\\backend\\.venv\\Scripts\\ruff.exe check <arquivos alterados>
+node: JSON.parse(openapi.json)
+git diff --check
+```
+
+Limitação conhecida: o executável Python de `backend/.venv` não inicia neste
+ambiente. Por isso, o pytest backend não pôde ser repetido neste lote. O
+próximo ambiente deve recriar/usar um Python funcional, aplicar as migrations e
+executar os testes direcionados antes de produção.
+
+Não foi feita validação visual automatizada com usuário real neste último
+lote. A validação manual recomendada está na seção seguinte.
+
+---
+
+## 11. O que ainda falta — ordem recomendada
+
+### 11.1 Imediato: publicação e banco
+
+1. Confirmar que os commits deste handoff estão em `origin/main`.
+2. Aplicar migrations em ambiente de teste, incluindo:
+   - `20260831120000_add_team_authority_level.py`;
+   - `20260831150000_add_task_approval_workflow.py`;
+   - `20260831180000_add_task_responsibility.py`.
+3. Verificar rollback da última migration.
+4. Confirmar que Guilherme continua administrador.
+
+### 11.2 Gate da Fase 3: teste real de Tarefas
+
+Executar com contas reais e registrar evidências:
+
+1. Pessoa de execução cria ou recebe uma tarefa.
+2. Supervisor do time redistribui para uma ou mais pessoas.
+3. Supervisor altera prioridade/prazo conforme o poder recebido.
+4. Execução conclui e envia para revisão.
+5. Supervisão solicita ajuste com motivo.
+6. Execução corrige e reenvia.
+7. Supervisão aprova.
+8. Histórico mostra autor, data, motivo e responsáveis em todas as etapas.
+9. Pessoa sem poder tenta aprovar e recebe `403`.
+10. Tarefa privada de outra pessoa responde como inexistente (`404`).
+
+Validação visual adicional:
+
+- criar tarefa com time e responsabilidade;
+- trocar o time e confirmar que a responsabilidade é limpa/filtrada;
+- reabrir e verificar o nome no Quadro, Tabela e Lista;
+- limpar para “Sem responsabilidade” e salvar;
+- abrir como somente leitura e verificar controles desabilitados;
+- abrir Meu Dia/Modo Foco e confirmar o campo no contexto.
+
+### 11.3 Fechamento da Fase 4: domínios
+
+Os guards iniciais existem, mas falta:
+
+- teste com usuários reais de cada domínio;
+- confirmar estados de consulta, bloqueado, `403`, `404`, `409` e `423`;
+- testar auditoria e rollback;
+- terminar endpoints ainda em RBAC legado;
+- revisar se nenhuma ação crítica aparece como disponível apenas por estar no
+  catálogo;
+- remover permissões legadas por domínio somente depois da migração.
+
+### 11.4 Fase 5: engenharia determinística antes de IA
+
+Construir, persistir e testar:
+
+- templates de checklist por responsabilidade;
+- caminhos de conclusão por tipo de trabalho;
+- dependências entre tarefas;
+- detecção de responsável ausente;
+- alertas de bloqueio e prazo;
+- fila de supervisão por risco e carga;
+- sugestão de redistribuição baseada em capacidade, cobertura e carga;
+- resumo de histórico por eventos estruturados;
+- regra contra autoaprovação;
+- explicação “por que posso/não posso fazer isso?”.
+
+Prioridade prática: primeiro resolver isso com regras e dados do Pareto; só
+depois pedir à IA para explicar, resumir ou sugerir.
+
+### 11.5 Fase 5: contexto de IA
+
+Refatorar `focus_copilot.py` para usar o mesmo pacote autorizado de contexto
+do endpoint determinístico. O payload mínimo deve conter:
+
+```text
+objetivo
+resultado esperado
+responsabilidade
+time
+responsável e supervisor
+prazo e prioridade
+status e bloqueios
+checklist
+dependências persistidas
+decisões anteriores
+próximas ações permitidas
+referências do módulo
+```
+
+A IA deve sugerir objetivo, próxima ação, checklist e riscos, indicar
+incerteza, respeitar limites, nunca aprovar/excluir/delegar sozinha e registrar
+modelo/provedor, versão do contexto e autoria da aplicação da sugestão.
+
+### 11.6 Fase 6: widget
+
+O widget só deve ser fechado depois do gate da Fase 5. Escopo inicial:
+
+- tarefa em foco;
+- até três compromissos do Meu Dia;
+- iniciar, pausar, trocar e concluir foco;
+- prazo e bloqueio;
+- próxima ação permitida;
+- abrir o recurso no Pareto;
+- indicador discreto de tarefa devolvida ou aguardando revisão.
+
+O cliente Windows deve reutilizar endpoints existentes, contexto, foco e
+autenticação, sem duplicar o resolvedor de acesso.
+
+---
+
+## 12. Dívida técnica e pontos de atenção
+
+1. **Status de tarefa:** comentários do modelo ainda mencionam `todo`, mas o
+   frontend usa `backlog`, `todo`, `in_progress`, `review` e `done`; `blocked`
+   é mapeado visualmente. Normalizar o contrato antes de implementar regras
+   avançadas.
+2. **Board de equipe:** o plano diz que boards devem ter time responsável,
+   mas `TaskBoard` ainda não possui `team_id`. Decidir e migrar antes de usar
+   board como escopo de autoridade.
+3. **Colunas:** `BoardColumn` não possui `board_id` explícito no modelo atual;
+   verificar se colunas são globais por empresa ou se devem pertencer a um
+   board.
+4. **Assignees:** `Task.assignees` é JSON legado; `TaskAssignee` existe, mas
+   consultas de carga, cobertura e relatórios ainda precisam ser normalizadas.
+5. **Nome da responsabilidade:** a tarefa armazena `responsibility_id`; as
+   visões carregam os nomes em consulta separada. Decidir no futuro se o
+   endpoint de tarefas deve devolver um objeto-responsabilidade já resolvido,
+   evitando ausência visual quando o catálogo estiver indisponível.
+6. **Copiloto duplicado:** a IA ainda não reutiliza integralmente o endpoint de
+   contexto. Corrigir antes de ampliar prompts.
+7. **Capacidades de visualização:** a regra fixa de tarefas compartilhadas foi
+   decidida pelo usuário. Não reintroduzir `tasks.view_own`, `tasks.view_team`
+   e `tasks.view_company` como campos obrigatórios na interface.
+8. **Escopo técnico:** `own`, `team`, `company` e `global` continuam no
+   backend, mas não devem reaparecer como dropdown confuso para usuários.
+9. **Admin de contingência:** não remover a compatibilidade administrativa de
+   Guilherme durante o rollout.
+10. **Privacidade:** tarefa privada de outra pessoa deve parecer inexistente;
+    não exibir título, projeto, responsabilidade ou anexos em erro de acesso.
+11. **Widget:** não iniciar como aplicativo separado com regras próprias. Ele
+    é uma superfície opcional sobre o mesmo backend.
+
+---
+
+## 13. Arquivos e comandos úteis
+
+Arquivos de decisão/documentação:
+
+- `docs/PARETO_HANDOFF_NEXT_AGENT.md` — este handoff;
+- `docs/PARETO_AUTHORITY_IMPLEMENTATION_PLAN.md` — plano por fases;
+- `docs/PARETO_OPERATION_AND_AUTHORITY_AUDIT.md` — auditoria de páginas e
+  operações;
+- `docs/PARETO_ACCESS_CAPABILITY_MAP.md` — mapa de ações, responsabilidades e
+  capacidades;
+- `docs/PARETO_FOCUS_SPEC.md` — especificação do Meu Dia, foco e calendário;
+- `docs/PARETO_ORGANIZATION_ACCESS_SPEC.md` — vocabulário e autoridade.
+
+Frontend de Trabalho:
+
+- `frontend/src/features/work-management/work-management-workspace.tsx`;
+- `frontend/src/features/work-management/kanban-board.tsx`;
+- `frontend/src/features/work-management/work-item-card.tsx`;
+- `frontend/src/features/work-management/work-table.tsx`;
+- `frontend/src/features/work-management/work-list.tsx`;
+- `frontend/src/features/work-management/work-item-editor.tsx`;
+- `frontend/src/features/work-management/my-day-workspace.tsx`;
+- `frontend/src/features/work-management/calendar-workspace.tsx`;
+- `frontend/src/features/work-management/focus-plan-editor.tsx`;
+- `frontend/src/features/work-management/widget-workspace.tsx`;
+- `frontend/src/features/work-management/use-work-items.ts`;
+- `frontend/src/features/work-management/use-my-day.ts`.
+
+Backend de Trabalho/Autoridade:
+
+- `backend/app/modules/tasks/service.py`;
+- `backend/app/modules/tasks/router.py`;
+- `backend/app/modules/tasks/focus_service.py`;
+- `backend/app/modules/tasks/focus_copilot.py`;
+- `backend/app/modules/tasks/focus_router.py`;
+- `backend/app/modules/organization/models.py`;
+- `backend/app/modules/organization/access_service.py`;
+- `backend/app/modules/organization/capabilities.py`;
+- `backend/app/core/capability_guard.py`;
+- `backend/app/core/dependencies.py`;
+- `backend/app/core/auth_middleware.py`.
+
+Contrato e banco:
+
+- `openapi.json`;
+- `frontend/src/generated/api-schema.d.ts`;
+- `backend/alembic/versions/20260831120000_add_team_authority_level.py`;
+- `backend/alembic/versions/20260831150000_add_task_approval_workflow.py`;
+- `backend/alembic/versions/20260831180000_add_task_responsibility.py`.
+
+Comandos de validação:
+
+```powershell
+Set-Location frontend
+npm run api:types
+npm run typecheck
+npx eslint src/features/work-management
+
+Set-Location ..
+.\\backend\\.venv\\Scripts\\ruff.exe check backend/app/modules/tasks backend/app/modules/organization backend/app/core/capability_guard.py
+node -e "JSON.parse(require('fs').readFileSync('openapi.json','utf8')); console.log('openapi json ok')"
+git diff --check
+```
+
+---
+
+## 14. Regra de continuidade
+
+Não reiniciar o projeto nem recriar a página antiga de tarefas. O Kanban/To Do
+atual é a base nova e deve continuar modular.
+
+Antes de adicionar mais IA, responder sempre:
+
+1. Existe uma regra determinística que resolve isso?
+2. O dado necessário está persistido e auditável?
+3. A ação está protegida no backend?
+4. O frontend mostra exatamente a decisão do backend?
+5. O widget poderá reutilizar o mesmo contrato?
+
+Quando uma decisão ainda não foi validada pelo usuário, documentar como
+proposta, sem tratá-la como regra consolidada.
+
