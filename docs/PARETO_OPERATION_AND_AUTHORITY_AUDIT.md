@@ -73,6 +73,9 @@ Hoje existem três sistemas parcialmente sobrepostos:
 - Operações & Logística iniciou a mesma migração: inventário, sincronização
   manual com o ERP e assistência técnica agora exigem capacidades específicas
   nas mutações;
+- Marketing/ADS iniciou a mesma migração: grupos, gastos, importação,
+  reprocessamento e perfil de segurança agora exigem capacidades específicas
+  nas mutações;
 - a maioria dos endpoints operacionais de Financeiro, Vendas, ADS, Inventário,
   Compras, Importação e Assistência exige autenticação e empresa válida, mas
   não verifica a permissão operacional específica.

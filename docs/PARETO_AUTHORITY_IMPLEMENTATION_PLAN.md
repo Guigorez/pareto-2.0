@@ -539,6 +539,11 @@ Superpoderes:
 
 Gate: consultar indicadores não concede editar gasto nem reprocessar histórico.
 
+Checkpoint executado: grupos ADS, gastos, importação CSV, reprocessamento de
+histórico e reconstrução do perfil de segurança agora passam por capacidades
+específicas no backend. A consulta permanece liberada separadamente; validação
+de interface e testes com usuários reais continuam pendentes.
+
 ### Lote 4E — Comercial e Planejamento Integrado
 
 Responsabilidades prioritárias:
