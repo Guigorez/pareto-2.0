@@ -1,4 +1,4 @@
-import type { WorkItem, WorkItemPriority, WorkItemScope, WorkItemStatus } from "./types"
+import type { TaskResponsibility, WorkItem, WorkItemPriority, WorkItemScope, WorkItemStatus } from "./types"
 
 export interface WorkflowColumn {
   id: Exclude<WorkItemStatus, "blocked">
@@ -83,6 +83,11 @@ export function isOverdue(item: WorkItem, now = new Date()): boolean {
   if (!item.due_date || item.status === "done") return false
   const due = new Date(`${item.due_date}T23:59:59`)
   return due.getTime() < now.getTime()
+}
+
+export function responsibilityName(item: WorkItem, definitions: TaskResponsibility[]): string | null {
+  if (item.responsibility_id == null) return null
+  return definitions.find((definition) => definition.id === item.responsibility_id)?.name ?? null
 }
 
 export function formatDueDate(value?: string): string {

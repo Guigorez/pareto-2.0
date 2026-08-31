@@ -32,7 +32,7 @@ import { KanbanBoard } from "./kanban-board"
 import { BoardCreator } from "./board-creator"
 import { TasksHeader } from "./tasks-header"
 import type { WorkFilters, WorkItem, WorkItemPriority, WorkItemScope, WorkItemStatus, WorkspaceView } from "./types"
-import { useMyWorkTeams, useSupervisionQueue, useUpdateWorkItem, useWorkItems, useWorkTags } from "./use-work-items"
+import { useMyWorkTeams, useSupervisionQueue, useTaskResponsibilities, useUpdateWorkItem, useWorkItems, useWorkTags } from "./use-work-items"
 import { WorkItemEditor } from "./work-item-editor"
 import { WorkList } from "./work-list"
 import { WorkTable } from "./work-table"
@@ -93,6 +93,7 @@ export default function WorkManagementWorkspace() {
   const accessQuery = useMyEffectiveAccess(Boolean(currentUser))
   const workItemsQuery = useWorkItems()
   const workTagsQuery = useWorkTags()
+  const responsibilitiesQuery = useTaskResponsibilities()
   const teamsQuery = useMyWorkTeams()
   const updateMutation = useUpdateWorkItem()
   const [view, setView] = useState<WorkspaceView>(() => (
@@ -139,6 +140,7 @@ export default function WorkManagementWorkspace() {
   )
   const items = useMemo(() => workItemsQuery.data ?? [], [workItemsQuery.data])
   const tagDefinitions = workTagsQuery.data ?? []
+  const responsibilityDefinitions = responsibilitiesQuery.data ?? []
   const availableTags = useMemo(() => {
     const tagsByKey = new Map<string, string>()
     items.forEach((item) => {
@@ -515,9 +517,9 @@ export default function WorkManagementWorkspace() {
         </div>
       ) : (
         <>
-          {view === "board" ? <KanbanBoard items={filteredItems} tagDefinitions={tagDefinitions} onCreate={openCreate} canCreate={canCreateTask} canMove={canEditItem} onOpen={openItem} onMove={moveItem} /> : null}
-          {view === "table" ? <WorkTable items={filteredItems} tagDefinitions={tagDefinitions} onOpen={openItem} onMove={moveItem} canMove={canEditItem} /> : null}
-          {view === "list" ? <WorkList items={filteredItems} tagDefinitions={tagDefinitions} onOpen={openItem} /> : null}
+          {view === "board" ? <KanbanBoard items={filteredItems} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} onCreate={openCreate} canCreate={canCreateTask} canMove={canEditItem} onOpen={openItem} onMove={moveItem} /> : null}
+          {view === "table" ? <WorkTable items={filteredItems} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} onOpen={openItem} onMove={moveItem} canMove={canEditItem} /> : null}
+          {view === "list" ? <WorkList items={filteredItems} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} onOpen={openItem} /> : null}
 
           {filteredItems.length === 0 && items.length > 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card py-16 text-center shadow-2xs">

@@ -28,13 +28,14 @@ import { GripVertical, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-import type { WorkItem, WorkItemStatus, WorkTag } from "./types"
+import type { TaskResponsibility, WorkItem, WorkItemStatus, WorkTag } from "./types"
 import { WorkItemCard, WorkItemCardView } from "./work-item-card"
 import { boardStatus, WORKFLOW_COLUMNS, type WorkflowColumn } from "./work-config"
 
 interface KanbanBoardProps {
   items: WorkItem[]
   tagDefinitions?: WorkTag[]
+  responsibilityDefinitions?: TaskResponsibility[]
   onCreate: (status: WorkItemStatus) => void
   canCreate?: boolean
   canMove?: (item: WorkItem) => boolean
@@ -46,13 +47,14 @@ interface KanbanColumnProps {
   column: WorkflowColumn
   items: WorkItem[]
   tagDefinitions?: WorkTag[]
+  responsibilityDefinitions?: TaskResponsibility[]
   onCreate: (status: WorkItemStatus) => void
   canCreate: boolean
   canMove: (item: WorkItem) => boolean
   onOpen: (item: WorkItem) => void
 }
 
-function KanbanColumn({ column, items, tagDefinitions = [], onCreate, canCreate, canMove, onOpen }: KanbanColumnProps) {
+function KanbanColumn({ column, items, tagDefinitions = [], responsibilityDefinitions = [], onCreate, canCreate, canMove, onOpen }: KanbanColumnProps) {
   const sortable = useSortable({
     id: column.id,
     data: { type: "column", status: column.id },
@@ -111,7 +113,7 @@ function KanbanColumn({ column, items, tagDefinitions = [], onCreate, canCreate,
       <div className="flex flex-1 flex-col gap-2">
         <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
           {items.map((item) => (
-            <WorkItemCard key={item.id} item={item} tagDefinitions={tagDefinitions} onOpen={onOpen} canMove={canMove(item)} />
+            <WorkItemCard key={item.id} item={item} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} onOpen={onOpen} canMove={canMove(item)} />
           ))}
         </SortableContext>
 
@@ -138,7 +140,7 @@ function KanbanColumn({ column, items, tagDefinitions = [], onCreate, canCreate,
   )
 }
 
-export function KanbanBoard({ items, tagDefinitions = [], onCreate, canCreate = true, canMove = () => true, onOpen, onMove }: KanbanBoardProps) {
+export function KanbanBoard({ items, tagDefinitions = [], responsibilityDefinitions = [], onCreate, canCreate = true, canMove = () => true, onOpen, onMove }: KanbanBoardProps) {
   const [columns, setColumns] = useState<WorkflowColumn[]>(WORKFLOW_COLUMNS)
   const [activeItem, setActiveItem] = useState<WorkItem | null>(null)
   const [activeColumn, setActiveColumn] = useState<WorkflowColumn | null>(null)
@@ -255,6 +257,7 @@ export function KanbanBoard({ items, tagDefinitions = [], onCreate, canCreate = 
                 column={column}
                 items={itemsByStatus.get(column.id) ?? []}
                 tagDefinitions={tagDefinitions}
+                responsibilityDefinitions={responsibilityDefinitions}
                 onCreate={onCreate}
                 canCreate={canCreate}
                 canMove={canMove}
@@ -267,7 +270,7 @@ export function KanbanBoard({ items, tagDefinitions = [], onCreate, canCreate = 
 
       {/* Overlay para drag de card */}
       <DragOverlay dropAnimation={null}>
-        {activeItem ? <WorkItemCardView item={activeItem} tagDefinitions={tagDefinitions} isOverlay /> : null}
+        {activeItem ? <WorkItemCardView item={activeItem} tagDefinitions={tagDefinitions} responsibilityDefinitions={responsibilityDefinitions} isOverlay /> : null}
       </DragOverlay>
     </DndContext>
   )

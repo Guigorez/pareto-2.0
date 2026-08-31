@@ -34,6 +34,8 @@ Já existe uma primeira implementação publicada, ainda em validação funciona
 - tarefas agora podem apontar para uma responsabilidade operacional ativa;
   o vínculo é validado pela empresa e pelo time, aparece no editor e integra o
   pacote determinístico usado pelo Meu Dia, widget e IA;
+- a responsabilidade vinculada também aparece de forma compacta nas visões
+  Quadro, Tabela e Lista, mantendo o contexto visível sem abrir o modal;
 - o primeiro lote da Fase 4 começou pelo Financeiro: lançamentos, categorias,
   DRE, anexos e leitura de boletos agora exigem capacidades explícitas no
   backend;
