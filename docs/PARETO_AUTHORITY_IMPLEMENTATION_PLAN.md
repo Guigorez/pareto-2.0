@@ -567,6 +567,12 @@ Superpoderes:
 
 Gate: S&OP possui versões e aprovação; a Nala trabalha somente sobre rascunho.
 
+Checkpoint executado: ressincronização de vendas, metas, registros de
+acompanhamento, abas/produtos do S&OP, alvos e exportação de compras agora
+exigem capacidades específicas. As análises continuam de consulta; ações de
+IA que forçam uma nova execução exigem `ai.execute_analysis`. Validação de
+interface e testes com usuários reais permanecem pendentes.
+
 ## 9. Fase 5 — Navegação e inteligência determinística
 
 ### 9.1 Aplicar a arquitetura de páginas

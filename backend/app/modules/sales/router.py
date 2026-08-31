@@ -8,6 +8,7 @@ import structlog
 
 from sqlmodel import Session, desc, select
 
+from app.core.capability_guard import require_capability_sync
 from app.core.dependencies import get_tenant_db_sync
 from app.modules.audit.service import audit_request_context, record_audit_event_sync
 from app.modules.sales.analytics_service import AnalyticsService
@@ -73,6 +74,7 @@ async def trigger_ads_agent(
     Aciona manualmente a análise da Guilhermina Megatron para um dia específico.
     Se a data não for fornecida, analisa o dia de ontem.
     """
+    require_capability_sync(request, session, "ai.execute_analysis", allow_any_active_team=True)
     raw_date = payload.date or payload.target_date
     if raw_date:
         try:
@@ -107,6 +109,7 @@ async def trigger_ads_agent_dispatch(
     """
     Aciona manualmente a análise da Guilhermina e envia para o WhatsApp.
     """
+    require_capability_sync(request, session, "ai.execute_analysis", allow_any_active_team=True)
     raw_date = payload.date or payload.target_date
     if raw_date:
         try:
@@ -345,6 +348,7 @@ async def sync_sales_bulk(
 
     Exemplo: POST /sales/sync/bulk?start_year=2024&end_year=2025
     """
+    require_capability_sync(request, session, "sales.sync", allow_any_active_team=True)
     if start_year > end_year:
         return {"error": "start_year deve ser menor ou igual a end_year"}
 
@@ -395,6 +399,7 @@ async def sync_sales(
 
     Dispara sincronização de vendas históricas em background.
     """
+    require_capability_sync(request, session, "sales.sync", allow_any_active_team=True)
     company = request.state.company
     company_id = company["id"]
     background_tasks.add_task(_sync_with_new_session, company_id, year)
@@ -712,6 +717,7 @@ def save_goal_by_month(
     session: Session = Depends(get_tenant_db_sync)
 ):
     """Salva ou atualiza metas para um mês."""
+    require_capability_sync(request, session, "sales.goals_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     products_data = data.get("products", [])
     status = data.get("status", "draft")
@@ -755,6 +761,7 @@ def delete_goal_by_month(
     session: Session = Depends(get_tenant_db_sync),
 ):
     """Remove metas de um mês específico."""
+    require_capability_sync(request, session, "sales.goals_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     before = GoalsService.get_goal_by_period(session, year, month, company_id)
     success = GoalsService.delete_goal(
@@ -807,6 +814,7 @@ def create_goal_activity_log(
     session: Session = Depends(get_tenant_db_sync)
 ):
     """Cria um registro manual ou nota no log de atividades de metas."""
+    require_capability_sync(request, session, "sales.goals_activity", allow_any_active_team=True)
     company_id = request.state.company["id"]
     period = f"{year:04d}-{month:02d}"
     
@@ -850,6 +858,8 @@ async def get_luneta_ai_insights_endpoint(
     session: Session = Depends(get_tenant_db_sync)
 ):
     """Gera ou recupera do cache o diagnóstico tático da Luneta via GuilherminaService."""
+    if force_refresh:
+        require_capability_sync(request, session, "ai.execute_analysis", allow_any_active_team=True)
     company_id = request.state.company["id"]
     from app.modules.guilhermina.service import GuilherminaService
     return await GuilherminaService.get_or_generate_luneta_report(

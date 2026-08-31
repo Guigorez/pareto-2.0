@@ -76,6 +76,9 @@ Hoje existem três sistemas parcialmente sobrepostos:
 - Marketing/ADS iniciou a mesma migração: grupos, gastos, importação,
   reprocessamento e perfil de segurança agora exigem capacidades específicas
   nas mutações;
+- Comercial e Planejamento Integrado iniciaram a mesma migração: sincronização
+  de vendas, metas, S&OP e exportação de compras agora exigem capacidades
+  específicas; análises continuam separadas das mutações;
 - a maioria dos endpoints operacionais de Financeiro, Vendas, ADS, Inventário,
   Compras, Importação e Assistência exige autenticação e empresa válida, mas
   não verifica a permissão operacional específica.
