@@ -396,21 +396,11 @@ da `main` estiver verde:
 
 ### Etapa C — GitHub CLI no computador principal
 
-1. Instalar GitHub CLI pelo site oficial: `https://cli.github.com/`.
-2. Executar:
+Concluída em 31 de agosto de 2026:
 
-   ```powershell
-   gh auth login
-   gh auth status
-   ```
-
-3. Confirmar acesso ao repositório:
-
-   ```powershell
-   gh repo view Guigorez/pareto-2.0
-   ```
-
-O `gh` é necessário para o Antigravity ler a Issue, comentar e abrir o draft PR.
+1. GitHub CLI autenticado com sucesso (`gh auth login`).
+2. Conta ativa: `Guigorez` com escopos `repo`, `read:org`, `gist`.
+3. Acesso ao repositório `Guigorez/pareto-2.0` verificado e confirmado.
 
 ### Etapa D — Jules (recomendado)
 
