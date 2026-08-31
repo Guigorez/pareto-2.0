@@ -1,6 +1,6 @@
 import api from "@/services/api"
 
-import type { WorkBoard, WorkBoardCreate, WorkItem, WorkItemActivity, WorkItemActivityFeed, WorkItemAssignee, WorkItemCreate, WorkItemUpdate, WorkTag, WorkTeam } from "./types"
+import type { TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemActivity, WorkItemActivityFeed, WorkItemAssignee, WorkItemCreate, WorkItemUpdate, WorkTag, WorkTeam } from "./types"
 
 export async function fetchWorkBoards(): Promise<WorkBoard[]> {
   const response = await api.get<WorkBoard[]>("/tasks/boards")
@@ -89,6 +89,13 @@ export async function fetchWorkSupervisors(teamId?: string): Promise<WorkItemAss
 
 export async function fetchTaskAssignees(teamId?: string): Promise<WorkItemAssignee[]> {
   const response = await api.get<WorkItemAssignee[]>("/tasks/assignees", {
+    params: teamId ? { team_id: teamId } : undefined,
+  })
+  return response.data
+}
+
+export async function fetchTaskResponsibilities(teamId?: string): Promise<TaskResponsibility[]> {
+  const response = await api.get<TaskResponsibility[]>("/tasks/responsibilities", {
     params: teamId ? { team_id: teamId } : undefined,
   })
   return response.data

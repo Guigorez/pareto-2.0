@@ -195,6 +195,7 @@ class TaskContextResponse(BaseModel):
     next_action: Optional[str] = None
     subtasks: List[dict] = Field(default_factory=list)
     assignees: List[dict] = Field(default_factory=list)
+    responsibility: Optional[dict] = None
     risks: List[TaskContextRisk] = Field(default_factory=list)
     missing_context: List[str] = Field(default_factory=list)
     next_actions: List[TaskContextAction] = Field(default_factory=list)

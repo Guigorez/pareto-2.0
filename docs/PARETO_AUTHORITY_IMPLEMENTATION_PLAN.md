@@ -31,6 +31,9 @@ Já existe uma primeira implementação publicada, ainda em validação funciona
   autoridades elegíveis naquele time, mantendo a validação final no salvamento;
 - a edição de tarefas oferece distribuição para uma ou mais pessoas elegíveis
   do time, com consulta própria de candidatos e bloqueio final no backend;
+- tarefas agora podem apontar para uma responsabilidade operacional ativa;
+  o vínculo é validado pela empresa e pelo time, aparece no editor e integra o
+  pacote determinístico usado pelo Meu Dia, widget e IA;
 - o primeiro lote da Fase 4 começou pelo Financeiro: lançamentos, categorias,
   DRE, anexos e leitura de boletos agora exigem capacidades explícitas no
   backend;

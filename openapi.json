@@ -16017,6 +16017,18 @@
             "title": "Assignees",
             "type": "array"
           },
+          "responsibility": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibility"
+          },
           "context_version": {
             "default": "1",
             "title": "Context Version",
@@ -16275,6 +16287,17 @@
             ],
             "title": "Team Id"
           },
+          "responsibility_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibility Id"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -16446,6 +16469,57 @@
           }
         },
         "title": "TaskFocusPlanUpdate",
+        "type": "object"
+      },
+      "TaskResponsibilitySchema": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "function_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TaskResponsibilitySchema",
         "type": "object"
       },
       "TaskResponse": {
@@ -16668,6 +16742,17 @@
               }
             ],
             "title": "Team Id"
+          },
+          "responsibility_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibility Id"
           },
           "title": {
             "title": "Title",
@@ -16918,6 +17003,17 @@
               }
             ],
             "title": "Team Id"
+          },
+          "responsibility_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibility Id"
           },
           "title": {
             "anyOf": [
@@ -31312,6 +31408,62 @@
           }
         },
         "summary": "List Task Assignees",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/responsibilities": {
+      "get": {
+        "description": "List active operational responsibilities for task context.",
+        "operationId": "list_task_responsibilities_api_v1_tasks_responsibilities_get",
+        "parameters": [
+          {
+            "description": "Filtra responsabilidades pelo time",
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtra responsabilidades pelo time",
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskResponsibilitySchema"
+                  },
+                  "title": "Response List Task Responsibilities Api V1 Tasks Responsibilities Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Task Responsibilities",
         "tags": [
           "Tasks"
         ]

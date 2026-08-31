@@ -15,6 +15,7 @@ from sqlmodel import select
 from app.core.time import utcnow
 from app.modules.organization.authorization import EffectiveAccess
 from app.modules.tasks.focus_models import TaskActivity
+from app.modules.organization.models import OperationalResponsibility
 from app.modules.tasks.models import BoardColumn, CalendarEvent, Task, TaskAssignee, TaskBoard, TaskTag
 from app.modules.tasks.schemas import (
     BoardCreate,
@@ -445,6 +446,41 @@ async def get_task_assignees(
     return [dict(row._mapping) for row in result.fetchall()]
 
 
+async def get_task_responsibilities(
+    db: AsyncSession,
+    company_id: int,
+    team_id: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Return active responsibility definitions usable by the task editor."""
+
+    statement = select(OperationalResponsibility).where(
+        OperationalResponsibility.company_id == company_id,
+        OperationalResponsibility.is_active.is_(True),
+    )
+    if team_id:
+        try:
+            team_number = int(team_id)
+        except (TypeError, ValueError):
+            return []
+        statement = statement.where(
+            or_(
+                OperationalResponsibility.team_id.is_(None),
+                OperationalResponsibility.team_id == team_number,
+            )
+        )
+    result = await db.execute(statement.order_by(OperationalResponsibility.name))
+    return [
+        {
+            "id": item.id,
+            "name": item.name,
+            "description": item.description,
+            "team_id": item.team_id,
+            "function_id": item.function_id,
+        }
+        for item in result.scalars().all()
+    ]
+
+
 async def get_task_tags(db: AsyncSession, company_id: int) -> List[TaskTag]:
     """List the active company's label definitions."""
     result = await db.execute(
@@ -636,6 +672,12 @@ async def create_task(
         owner_id = actor_id
 
     _validate_visibility(task_data.visibility_scope, owner_id, task_data.team_id)
+    await _validate_task_responsibility(
+        db,
+        task_data.responsibility_id,
+        company_id,
+        task_data.team_id,
+    )
 
     if organization_access is not None:
         target_scope = "own" if task_data.visibility_scope in {"personal", "private"} else (
@@ -697,6 +739,7 @@ async def create_task(
         visibility_scope=task_data.visibility_scope,
         owner_id=owner_id,
         team_id=task_data.team_id,
+        responsibility_id=task_data.responsibility_id,
         tags=serialize_json_field(normalize_tags(task_data.tags)),
         assignees=serialize_json_field([a.model_dump() for a in (task_data.assignees or [])]),
         subtasks=serialize_json_field([s.model_dump() for s in (task_data.subtasks or [])]),
@@ -763,10 +806,19 @@ async def update_task(
     old_scope = task.visibility_scope
     old_owner_id = task.owner_id
     old_team_id = task.team_id
+    old_responsibility_id = task.responsibility_id
     new_status = update_data.get('status', old_status)
+    next_team_id = update_data.get("team_id", old_team_id)
+    next_responsibility_id = update_data.get("responsibility_id", old_responsibility_id)
+    await _validate_task_responsibility(
+        db,
+        next_responsibility_id,
+        company_id,
+        next_team_id,
+    )
     
     # Update simple fields
-    for field in ['title', 'board_id', 'description', 'status', 'priority', 'start_date', 'due_date', 'project', 'visibility_scope', 'owner_id', 'team_id']:
+    for field in ['title', 'board_id', 'description', 'status', 'priority', 'start_date', 'due_date', 'project', 'visibility_scope', 'owner_id', 'team_id', 'responsibility_id']:
         if field in update_data:
             setattr(task, field, update_data[field])
 
@@ -840,6 +892,16 @@ async def update_task(
                 "from": {"scope": old_scope, "owner_id": old_owner_id, "team_id": old_team_id},
                 "to": {"scope": task.visibility_scope, "owner_id": task.owner_id, "team_id": task.team_id},
             }),
+        ))
+
+    if actor_id and task.id is not None and "responsibility_id" in update_data and task.responsibility_id != old_responsibility_id:
+        db.add(TaskActivity(
+            company_id=company_id,
+            task_id=task.id,
+            actor_id=actor_id,
+            event_type="task_responsibility_changed",
+            source_client="web",
+            payload=serialize_json_field({"from": old_responsibility_id, "to": task.responsibility_id}),
         ))
 
     if actor_id and task.id is not None and "assignees" in update_data:
@@ -1144,6 +1206,7 @@ def task_to_response(task: Task) -> dict:
         "visibility_scope": task.visibility_scope,
         "owner_id": task.owner_id,
         "team_id": task.team_id,
+        "responsibility_id": task.responsibility_id,
         "edit_lock_user_id": task.edit_lock_user_id,
         "edit_lock_at": task.edit_lock_at,
         "tags": deserialize_json_field(task.tags, []),
@@ -1157,10 +1220,34 @@ def task_to_response(task: Task) -> dict:
 def _validate_visibility(scope: str, owner_id: Optional[str], team_id: Optional[str]) -> None:
     if scope not in {"general", "team", "personal", "private"}:
         raise ValueError("invalid visibility scope")
-    if scope in {"personal", "private"} and not owner_id:
-        raise ValueError("owner_id is required for personal scope")
     if scope == "team" and not team_id:
         raise ValueError("team_id is required for team scope")
+    if scope in {"personal", "private"} and not owner_id:
+        raise ValueError("owner_id is required for personal scope")
+
+
+async def _validate_task_responsibility(
+    db: AsyncSession,
+    responsibility_id: Optional[int],
+    company_id: int,
+    team_id: Optional[str],
+) -> None:
+    """Ensure a task references an active responsibility in its company."""
+
+    if responsibility_id is None:
+        return
+    result = await db.execute(
+        select(OperationalResponsibility).where(
+            OperationalResponsibility.id == responsibility_id,
+            OperationalResponsibility.company_id == company_id,
+            OperationalResponsibility.is_active.is_(True),
+        )
+    )
+    responsibility = result.scalar_one_or_none()
+    if responsibility is None:
+        raise ValueError("Responsabilidade não encontrada na empresa atual.")
+    if responsibility.team_id is not None and str(responsibility.team_id) != str(team_id or ""):
+        raise ValueError("A responsabilidade selecionada pertence a outro time.")
 
 
 def _can_edit_task(

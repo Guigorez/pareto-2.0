@@ -77,6 +77,7 @@ class Task(SQLModel, table=True):
     visibility_scope: str = Field(default="general", index=True)  # general, team, personal
     owner_id: Optional[str] = Field(default=None, index=True, max_length=64)
     team_id: Optional[str] = Field(default=None, index=True, max_length=64)
+    responsibility_id: Optional[int] = Field(default=None, foreign_key="operational_responsibilities.id", index=True)
 
     # Edit lock (avoid concurrent edits)
     edit_lock_user_id: Optional[str] = Field(default=None, index=True, max_length=64)

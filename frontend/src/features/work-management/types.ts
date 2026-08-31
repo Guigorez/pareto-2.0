@@ -39,6 +39,14 @@ export interface WorkItemAssignee {
   role?: "primary" | "collaborator" | "supervisor"
 }
 
+export interface TaskResponsibility {
+  id: number
+  name: string
+  description?: string | null
+  team_id?: number | null
+  function_id?: number | null
+}
+
 export interface WorkItemSubtask {
   id: string
   title: string
@@ -65,6 +73,7 @@ export interface WorkItem {
   visibility_scope: WorkItemScope
   owner_id?: string
   team_id?: string
+  responsibility_id?: number | null
   edit_lock_user_id?: string
   edit_lock_at?: string
   tags: string[]
@@ -86,6 +95,7 @@ export interface WorkItemCreate {
   visibility_scope: WorkItemScope
   owner_id?: string
   team_id?: string
+  responsibility_id?: number | null
   tags?: string[]
   assignees?: WorkItemAssignee[]
   subtasks?: WorkItemSubtask[]

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.time import utcnow
+from app.modules.organization.models import OperationalResponsibility
 from app.modules.tasks import service as task_service
 from app.modules.tasks.focus_models import DailyPlan, DailyPlanItem, FocusSession, TaskActivity, TaskFocusPlan
 from app.modules.tasks.focus_schemas import TaskFocusPlanUpdate
@@ -204,6 +205,33 @@ def _context_assignees(task: Task) -> list[dict[str, Any]]:
             "role": item.get("role"),
         })
     return result[:25]
+
+
+async def _context_responsibility(
+    db: AsyncSession,
+    company_id: int,
+    task: Task,
+) -> Optional[dict[str, Any]]:
+    """Return the human-readable responsibility linked to a task."""
+
+    if task.responsibility_id is None:
+        return None
+    result = await db.execute(
+        select(OperationalResponsibility).where(
+            OperationalResponsibility.id == task.responsibility_id,
+            OperationalResponsibility.company_id == company_id,
+        )
+    )
+    responsibility = result.scalar_one_or_none()
+    if responsibility is None:
+        return None
+    return {
+        "id": responsibility.id,
+        "name": responsibility.name,
+        "description": responsibility.description,
+        "team_id": responsibility.team_id,
+        "function_id": responsibility.function_id,
+    }
 
 
 def _context_next_action(task: Task, focus_plan: Optional[TaskFocusPlan]) -> Optional[str]:
@@ -1077,6 +1105,7 @@ async def get_task_context(
     plan = await _get_focus_plan(db, company_id, task_id)
     subtasks = _context_subtasks(task)
     assignees = _context_assignees(task)
+    responsibility = await _context_responsibility(db, company_id, task)
     can_edit = _actor_can_edit(task, actor)
     can_approve = task_service._can_approve_task(  # noqa: SLF001 - shared task policy
         task,
@@ -1095,6 +1124,8 @@ async def get_task_context(
     missing_context: list[str] = []
     if not task.team_id:
         missing_context.append("team")
+    if not responsibility:
+        missing_context.append("responsibility")
     if not task.owner_id and not assignees:
         missing_context.append("responsible")
     if not task.due_date:
@@ -1176,6 +1207,7 @@ async def get_task_context(
         "next_action": _context_next_action(task, plan),
         "subtasks": subtasks,
         "assignees": assignees,
+        "responsibility": responsibility,
         "risks": _context_risks(task, now=now),
         "missing_context": missing_context,
         "next_actions": next_actions,

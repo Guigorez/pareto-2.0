@@ -20,6 +20,14 @@ class UserSchema(BaseModel):
     role: Optional[str] = None
 
 
+class TaskResponsibilitySchema(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    team_id: Optional[int] = None
+    function_id: Optional[int] = None
+
+
 class SubtaskSchema(BaseModel):
     id: str
     title: str
@@ -43,6 +51,7 @@ class TaskBase(BaseModel):
     visibility_scope: str = "general"  # general, team, personal
     owner_id: Optional[str] = None
     team_id: Optional[str] = None
+    responsibility_id: Optional[int] = None
     edit_lock_user_id: Optional[str] = None
     edit_lock_at: Optional[datetime] = None
     tags: List[str] = []
@@ -68,6 +77,7 @@ class TaskUpdate(BaseModel):
     visibility_scope: Optional[str] = None
     owner_id: Optional[str] = None
     team_id: Optional[str] = None
+    responsibility_id: Optional[int] = None
     edit_lock_user_id: Optional[str] = None
     edit_lock_at: Optional[datetime] = None
     tags: Optional[List[str]] = None

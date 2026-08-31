@@ -8,6 +8,7 @@ import {
   deleteWorkItem,
   fetchMyTeams,
   fetchTaskAssignees,
+  fetchTaskResponsibilities,
   fetchWorkSupervisors,
   fetchWorkTags,
   fetchWorkBoards,
@@ -22,7 +23,7 @@ import {
   decideWorkItemApproval,
   submitWorkItemReview,
 } from "./api"
-import type { WorkBoard, WorkBoardCreate, WorkItem, WorkItemCreate, WorkItemUpdate, WorkItemAssignee, WorkTag } from "./types"
+import type { TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemCreate, WorkItemUpdate, WorkItemAssignee, WorkTag } from "./types"
 
 const WORK_ITEMS_QUERY_KEY = ["work-items"] as const
 const WORK_BOARDS_QUERY_KEY = ["work-boards"] as const
@@ -111,6 +112,15 @@ export function useTaskAssignees(enabled = true, teamId?: string) {
   return useQuery<WorkItemAssignee[]>({
     queryKey: ["work-assignees", teamId ?? "all"],
     queryFn: () => fetchTaskAssignees(teamId),
+    enabled,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useTaskResponsibilities(enabled = true, teamId?: string) {
+  return useQuery<TaskResponsibility[]>({
+    queryKey: ["work-responsibilities", teamId ?? "all"],
+    queryFn: () => fetchTaskResponsibilities(teamId),
     enabled,
     staleTime: 5 * 60_000,
   })

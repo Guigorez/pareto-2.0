@@ -4164,6 +4164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/responsibilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task Responsibilities
+         * @description List active operational responsibilities for task context.
+         */
+        get: operations["list_task_responsibilities_api_v1_tasks_responsibilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/supervision-queue": {
         parameters: {
             query?: never;
@@ -10867,6 +10887,10 @@ export interface components {
             assignees?: {
                 [key: string]: unknown;
             }[];
+            /** Responsibility */
+            responsibility?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Context Version
              * @default 1
@@ -10959,6 +10983,8 @@ export interface components {
             tags: string[];
             /** Team Id */
             team_id?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: number | null;
             /** Title */
             title: string;
             /**
@@ -11012,6 +11038,19 @@ export interface components {
             objective?: string | null;
             /** Source */
             source?: ("manual" | "ai" | "imported") | null;
+        };
+        /** TaskResponsibilitySchema */
+        TaskResponsibilitySchema: {
+            /** Description */
+            description?: string | null;
+            /** Function Id */
+            function_id?: number | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Team Id */
+            team_id?: number | null;
         };
         /**
          * TaskResponse
@@ -11082,6 +11121,8 @@ export interface components {
             tags: string[];
             /** Team Id */
             team_id?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: number | null;
             /** Title */
             title: string;
             /**
@@ -11157,6 +11198,8 @@ export interface components {
             tags?: string[] | null;
             /** Team Id */
             team_id?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: number | null;
             /** Title */
             title?: string | null;
             /** Visibility Scope */
@@ -20228,6 +20271,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_task_responsibilities_api_v1_tasks_responsibilities_get: {
+        parameters: {
+            query?: {
+                /** @description Filtra responsabilidades pelo time */
+                team_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponsibilitySchema"][];
                 };
             };
             /** @description Validation Error */

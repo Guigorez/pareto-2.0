@@ -40,6 +40,7 @@ import {
   useDecideWorkItemApproval,
   useSubmitWorkItemReview,
   useTaskAssignees,
+  useTaskResponsibilities,
   useUnblockWorkItem,
   useUpdateWorkItem,
   useWorkItemActivity,
@@ -86,6 +87,7 @@ function activityLabel(eventType: string): string {
     task_approved: "Revisão aprovada",
     task_changes_requested: "Ajustes solicitados",
     task_reopened: "Revisão reaberta",
+    task_responsibility_changed: "Responsabilidade alterada",
     task_blocked: "Bloqueio registrado",
     task_unblocked: "Bloqueio removido",
     task_completed: "Entrega concluída",
@@ -138,6 +140,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const [priority, setPriority] = useState<WorkItemPriority>(item?.priority ?? "medium")
   const [scope, setScope] = useState<WorkItemScope>(initialEditorScope)
   const [teamId, setTeamId] = useState(item?.team_id ?? "")
+  const [responsibilityId, setResponsibilityId] = useState(item?.responsibility_id ? String(item.responsibility_id) : "")
   const assignmentGrants = accessQuery.data?.grants?.filter((grant) => grant.capability === "tasks.assign") ?? []
   const canAssignByScope = assignmentGrants.length === 0 || assignmentGrants.some((grant) =>
     grant.scope === "company" || (grant.scope === "team" && Boolean(teamId) && String(grant.team_id) === String(teamId)),
@@ -163,6 +166,8 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const supervisorsQuery = useWorkSupervisors(supervisorsEnabled, teamId || undefined)
   const supervisors = supervisorsQuery.data ?? []
   const assigneesQuery = useTaskAssignees(canAssign, teamId || undefined)
+  const responsibilitiesQuery = useTaskResponsibilities(Boolean(item || canEditItem), teamId || undefined)
+  const responsibilities = responsibilitiesQuery.data ?? []
   const assigneeOptions = (() => {
     const byId = new Map<string, WorkItemAssignee>()
     for (const assignee of assigneesQuery.data ?? []) byId.set(assignee.id, assignee)
@@ -256,6 +261,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       visibility_scope: scope,
       owner_id: scope === "personal" ? actorId : undefined,
       team_id: scope === "team" ? teamId : undefined,
+      responsibility_id: responsibilityId ? Number(responsibilityId) : null,
       tags,
       assignees: [...selectedAssignees, ...self, ...supervisorAssignee],
       subtasks: item?.subtasks ?? [],
@@ -535,9 +541,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
               onValueChange={(val) => {
                 if (val === "all") {
                   setTeamId("")
+                  setResponsibilityId("")
                   if (canUseGeneral) setScope("general")
                 } else {
                   setTeamId(val)
+                  setResponsibilityId("")
                   setScope("team")
                 }
               }}
@@ -556,6 +564,32 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             </Select>
           </div>
         ) : null}
+
+        {/* Responsabilidade operacional */}
+        <div className="space-y-1.5">
+          <Label className="text-xs font-medium text-foreground">Responsabilidade <span className="font-normal text-muted-foreground">(Opcional)</span></Label>
+          <Select
+            value={responsibilityId || "none"}
+            onValueChange={(value) => setResponsibilityId(value === "none" ? "" : value)}
+            disabled={isReadOnly || responsibilitiesQuery.isLoading}
+          >
+            <SelectTrigger className="h-9 w-full rounded-lg border border-border bg-card px-3 text-xs text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring/30">
+              <SelectValue placeholder="Sem responsabilidade" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sem responsabilidade</SelectItem>
+              {responsibilities.map((responsibility) => (
+                <SelectItem key={responsibility.id} value={String(responsibility.id)}>
+                  {responsibility.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-[11px] text-muted-foreground">
+            Identifica o trabalho executado e ajuda a distribuir ou cobrir a demanda.
+            {teamId ? " A lista combina responsabilidades do time e responsabilidades gerais." : " Selecione uma equipe para filtrar responsabilidades específicas."}
+          </p>
+        </div>
 
         {/* Prazo de Entrega */}
         <div className="space-y-1.5">

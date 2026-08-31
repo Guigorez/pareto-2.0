@@ -29,6 +29,7 @@ from app.modules.tasks.schemas import (
     TaskCreate,
     TaskApprovalDecision,
     TaskResponse,
+    TaskResponsibilitySchema,
     TaskTagCreate,
     TaskTagResponse,
     TaskUpdate,
@@ -185,6 +186,22 @@ async def list_task_assignees(
     if not allowed:
         raise HTTPException(status_code=403, detail="Permissão de distribuição necessária.")
     return await service.get_task_assignees(
+        db,
+        request.state.company["id"],
+        team_id=team_id,
+    )
+
+
+@router.get("/responsibilities", response_model=List[TaskResponsibilitySchema])
+async def list_task_responsibilities(
+    request: Request,
+    team_id: Optional[str] = Query(None, description="Filtra responsabilidades pelo time"),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """List active operational responsibilities for task context."""
+
+    await resolve_task_actor(request, db)
+    return await service.get_task_responsibilities(
         db,
         request.state.company["id"],
         team_id=team_id,
