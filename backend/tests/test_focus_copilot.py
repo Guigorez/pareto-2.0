@@ -1,4 +1,8 @@
+from datetime import date, timedelta
+
 from app.modules.tasks.focus_copilot import _normalize_suggestion
+from app.modules.tasks.focus_service import _context_next_action, _context_risks, _context_subtasks
+from app.modules.tasks.models import Task
 
 
 def test_copilot_normalizes_output_without_accepting_fabricated_evidence() -> None:
@@ -27,3 +31,21 @@ def test_copilot_normalizes_output_without_accepting_fabricated_evidence() -> No
     assert all(not item.completed for item in suggestion.completion_criteria)
     assert suggestion.evidence == []
     assert suggestion.risks == ["Aprovação externa"]
+
+
+def test_deterministic_task_context_flags_blocked_overdue_and_missing_owner() -> None:
+    task = Task(
+        company_id=1,
+        title="Conferir etiquetas",
+        status="blocked",
+        due_date=date.today() - timedelta(days=1),
+        subtasks='[{"id":"step-1","title":"Validar lote","completed":false}]',
+        assignees="[]",
+    )
+
+    subtasks = _context_subtasks(task)
+    risks = _context_risks(task, now=task.updated_at)
+
+    assert subtasks == [{"id": "step-1", "title": "Validar lote", "completed": False}]
+    assert {risk["code"] for risk in risks} == {"unassigned", "blocked", "overdue"}
+    assert _context_next_action(task, None) == "Validar lote"

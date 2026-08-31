@@ -159,6 +159,97 @@ def _default_next_action(task: Task) -> Optional[str]:
     return None
 
 
+def _context_action(
+    key: str,
+    label: str,
+    allowed: bool,
+    reason: Optional[str] = None,
+) -> dict[str, Any]:
+    return {
+        "key": key,
+        "label": label,
+        "allowed": bool(allowed),
+        "reason": reason,
+    }
+
+
+def _context_risk(code: str, label: str, severity: str) -> dict[str, str]:
+    return {"code": code, "label": label, "severity": severity}
+
+
+def _context_subtasks(task: Task) -> list[dict[str, Any]]:
+    """Return only the stable fields needed by clients and the copilot."""
+    result: list[dict[str, Any]] = []
+    for index, item in enumerate(task_service.deserialize_json_field(task.subtasks, [])):
+        if not isinstance(item, dict) or not str(item.get("title") or "").strip():
+            continue
+        result.append({
+            "id": str(item.get("id") or f"subtask-{index + 1}"),
+            "title": " ".join(str(item["title"]).split()),
+            "completed": bool(item.get("completed")),
+        })
+    return result[:50]
+
+
+def _context_assignees(task: Task) -> list[dict[str, Any]]:
+    """Normalize assignees without exposing arbitrary client JSON fields."""
+    result: list[dict[str, Any]] = []
+    for item in task_service.deserialize_json_field(task.assignees, []):
+        if not isinstance(item, dict) or not item.get("id"):
+            continue
+        result.append({
+            "id": str(item["id"]),
+            "name": " ".join(str(item.get("name") or "Usuário").split()),
+            "avatar": item.get("avatar"),
+            "role": item.get("role"),
+        })
+    return result[:25]
+
+
+def _context_next_action(task: Task, focus_plan: Optional[TaskFocusPlan]) -> Optional[str]:
+    if focus_plan and focus_plan.next_action:
+        return focus_plan.next_action
+    subtask = _default_next_action(task)
+    if subtask:
+        return subtask
+    if task.status == "blocked":
+        return "Remover o bloqueio ou registrar o impedimento."
+    if task.status == "todo":
+        return "Iniciar a execução da tarefa."
+    if task.status == "in_progress":
+        return "Atualizar o progresso ou concluir a entrega."
+    if task.approval_state == "pending":
+        return "Aguardar a decisão da supervisão."
+    if task.approval_state == "changes_requested":
+        return "Aplicar os ajustes solicitados e reenviar para revisão."
+    if task.status == "done":
+        return "Revisar a entrega e registrar evidência, se necessário."
+    return None
+
+
+def _context_risks(task: Task, *, now: datetime) -> list[dict[str, str]]:
+    risks: list[dict[str, str]] = []
+    assignees = _context_assignees(task)
+    if not task.owner_id and not assignees:
+        risks.append(_context_risk("unassigned", "Sem responsável definido", "warning"))
+    if task.status == "blocked":
+        risks.append(_context_risk("blocked", "Tarefa bloqueada", "critical"))
+    if task.approval_state == "changes_requested":
+        risks.append(_context_risk("changes_requested", "Aguardando correções", "warning"))
+    if task.due_date and task.status not in {"done", "canceled"}:
+        if task.due_date < now.date():
+            risks.append(_context_risk("overdue", "Prazo vencido", "critical"))
+        elif task.due_date <= now.date() + timedelta(days=2):
+            risks.append(_context_risk("due_soon", "Prazo próximo", "warning"))
+    if (
+        task.updated_at
+        and task.status not in {"done", "canceled"}
+        and task.updated_at < now - timedelta(days=3)
+    ):
+        risks.append(_context_risk("stale", "Sem atualização há mais de 3 dias", "info"))
+    return risks
+
+
 def _focus_plan_response(plan: TaskFocusPlan) -> dict:
     return {
         "id": plan.id,
@@ -964,6 +1055,132 @@ async def get_task_activity(
             "created_at": activity.created_at,
         })
     return activities
+
+
+async def get_task_context(
+    db: AsyncSession,
+    company_id: int,
+    actor: dict,
+    task_id: int,
+) -> dict[str, Any]:
+    """Build the compact deterministic context shared by every client.
+
+    This endpoint intentionally reads persisted state only. It does not call
+    an LLM, infer permissions from labels, or invent dependencies that the
+    task model does not store yet.
+    """
+    task = await _get_visible_task(db, company_id, task_id, actor)
+    if not task:
+        raise LookupError("Task not found")
+
+    now = utcnow()
+    plan = await _get_focus_plan(db, company_id, task_id)
+    subtasks = _context_subtasks(task)
+    assignees = _context_assignees(task)
+    can_edit = _actor_can_edit(task, actor)
+    can_approve = task_service._can_approve_task(  # noqa: SLF001 - shared task policy
+        task,
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        organization_access=actor.get("organization_access"),
+    )
+    can_supervise = task_service._can_supervise_task(  # noqa: SLF001 - shared task policy
+        task,
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        organization_access=actor.get("organization_access"),
+    )
+    terminal = task.status in {"done", "canceled"}
+
+    missing_context: list[str] = []
+    if not task.team_id:
+        missing_context.append("team")
+    if not task.owner_id and not assignees:
+        missing_context.append("responsible")
+    if not task.due_date:
+        missing_context.append("due_date")
+    if not plan:
+        missing_context.append("focus_plan")
+    if not subtasks:
+        missing_context.append("checklist")
+
+    next_actions = [
+        _context_action(
+            "start_focus",
+            "Iniciar foco",
+            can_edit and not terminal and task.status != "blocked",
+            "A tarefa está bloqueada ou encerrada." if terminal or task.status == "blocked" else (
+                None if can_edit else "Você não pode editar esta tarefa."
+            ),
+        ),
+        _context_action(
+            "edit_task",
+            "Editar tarefa",
+            can_edit,
+            None if can_edit else "Você não pode editar esta tarefa.",
+        ),
+        _context_action(
+            "submit_review",
+            "Enviar para revisão",
+            can_edit and task.approval_state not in {"pending", "approved"},
+            "A tarefa já está aguardando ou possui uma aprovação ativa."
+            if task.approval_state in {"pending", "approved"}
+            else (None if can_edit else "Você não pode alterar esta tarefa."),
+        ),
+        _context_action(
+            "assign_task",
+            "Delegar tarefa",
+            can_supervise,
+            None if can_supervise else "Autoridade de supervisão necessária.",
+        ),
+        _context_action(
+            "approve_review",
+            "Aprovar revisão",
+            can_approve and task.approval_state == "pending",
+            "Não há revisão pendente." if task.approval_state != "pending" else (
+                None if can_approve else "Autoridade de aprovação necessária."
+            ),
+        ),
+        _context_action(
+            "block_task",
+            "Bloquear tarefa",
+            can_edit and not terminal and task.status != "blocked",
+            "A tarefa está encerrada ou já bloqueada." if terminal or task.status == "blocked" else (
+                None if can_edit else "Você não pode editar esta tarefa."
+            ),
+        ),
+        _context_action(
+            "unblock_task",
+            "Desbloquear tarefa",
+            can_edit and task.status == "blocked",
+            "A tarefa não está bloqueada." if task.status != "blocked" else (
+                None if can_edit else "Você não pode editar esta tarefa."
+            ),
+        ),
+        _context_action(
+            "reopen_review",
+            "Reabrir entrega",
+            can_approve and task.approval_state == "approved",
+            "Somente uma entrega aprovada pode ser reaberta."
+            if task.approval_state != "approved" else (
+                None if can_approve else "Autoridade de aprovação necessária."
+            ),
+        ),
+    ]
+
+    return {
+        "context_version": "1",
+        "generated_at": now,
+        "task": task_service.task_to_response(task),
+        "focus_plan": _focus_plan_response(plan) if plan else None,
+        "next_action": _context_next_action(task, plan),
+        "subtasks": subtasks,
+        "assignees": assignees,
+        "risks": _context_risks(task, now=now),
+        "missing_context": missing_context,
+        "next_actions": next_actions,
+        "recent_activity": await get_task_activity(db, company_id, actor, task_id, limit=10),
+    }
 
 
 async def get_activity_feed(

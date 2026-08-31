@@ -168,6 +168,39 @@ class TaskActivityFeedResponse(TaskActivityResponse):
     task_title: str
 
 
+class TaskContextAction(BaseModel):
+    """One deterministic action the current actor may or may not perform."""
+
+    key: str
+    label: str
+    allowed: bool
+    reason: Optional[str] = None
+
+
+class TaskContextRisk(BaseModel):
+    """A risk flag derived from persisted task state, never from an LLM."""
+
+    code: str
+    label: str
+    severity: Literal["info", "warning", "critical"]
+
+
+class TaskContextResponse(BaseModel):
+    """Compact, authorization-aware context shared by web, widget and AI."""
+
+    context_version: str = "1"
+    generated_at: datetime
+    task: TaskResponse
+    focus_plan: Optional[TaskFocusPlanResponse] = None
+    next_action: Optional[str] = None
+    subtasks: List[dict] = Field(default_factory=list)
+    assignees: List[dict] = Field(default_factory=list)
+    risks: List[TaskContextRisk] = Field(default_factory=list)
+    missing_context: List[str] = Field(default_factory=list)
+    next_actions: List[TaskContextAction] = Field(default_factory=list)
+    recent_activity: List[TaskActivityResponse] = Field(default_factory=list)
+
+
 class UnifiedCalendarEntryResponse(BaseModel):
     """A task or event projected into the shared calendar timeline."""
 

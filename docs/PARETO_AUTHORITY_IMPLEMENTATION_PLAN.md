@@ -665,6 +665,12 @@ referências do módulo
 
 A IA recebe somente esse pacote, não a página inteira nem todo o histórico.
 
+Checkpoint executado: `GET /tasks/{task_id}/context` agora compõe um pacote
+compacto e autorizado com tarefa, plano de foco, subtarefas, responsáveis,
+riscos derivados, campos ausentes, ações permitidas e atividade recente. A
+resposta é determinística e não inventa dependências ainda não persistidas;
+web, widget e IA podem consumir exatamente a mesma fonte.
+
 ### 9.5 Gate de refinamento
 
 Antes do widget definitivo:

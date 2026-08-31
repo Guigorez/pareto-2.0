@@ -15971,6 +15971,159 @@
         "title": "TaskApprovalDecision",
         "type": "object"
       },
+      "TaskContextAction": {
+        "description": "One deterministic action the current actor may or may not perform.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "allowed"
+        ],
+        "title": "TaskContextAction",
+        "type": "object"
+      },
+      "TaskContextResponse": {
+        "description": "Compact, authorization-aware context shared by web, widget and AI.",
+        "properties": {
+          "assignees": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Assignees",
+            "type": "array"
+          },
+          "context_version": {
+            "default": "1",
+            "title": "Context Version",
+            "type": "string"
+          },
+          "focus_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskFocusPlanResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "missing_context": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Context",
+            "type": "array"
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Action"
+          },
+          "next_actions": {
+            "items": {
+              "$ref": "#/components/schemas/TaskContextAction"
+            },
+            "title": "Next Actions",
+            "type": "array"
+          },
+          "recent_activity": {
+            "items": {
+              "$ref": "#/components/schemas/TaskActivityResponse"
+            },
+            "title": "Recent Activity",
+            "type": "array"
+          },
+          "risks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskContextRisk"
+            },
+            "title": "Risks",
+            "type": "array"
+          },
+          "subtasks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Subtasks",
+            "type": "array"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskResponse"
+          }
+        },
+        "required": [
+          "generated_at",
+          "task"
+        ],
+        "title": "TaskContextResponse",
+        "type": "object"
+      },
+      "TaskContextRisk": {
+        "description": "A risk flag derived from persisted task state, never from an LLM.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "severity"
+        ],
+        "title": "TaskContextRisk",
+        "type": "object"
+      },
       "TaskCreate": {
         "description": "Schema for creating a new task.",
         "properties": {
@@ -31823,6 +31976,49 @@
           }
         },
         "summary": "Block Task",
+        "tags": [
+          "Tasks Focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/context": {
+      "get": {
+        "description": "Return the compact deterministic context for web, widget and AI.",
+        "operationId": "task_context_api_v1_tasks__task_id__context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskContextResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Task Context",
         "tags": [
           "Tasks Focus"
         ]

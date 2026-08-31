@@ -21,6 +21,7 @@ from app.modules.tasks.focus_schemas import (
     QuickCaptureCreate,
     TaskActivityResponse,
     TaskActivityFeedResponse,
+    TaskContextResponse,
     TaskFocusPlanResponse,
     TaskFocusPlanUpdate,
     UnifiedCalendarResponse,
@@ -432,6 +433,25 @@ async def task_activity(
             actor,
             task_id,
             limit,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/{task_id}/context", response_model=TaskContextResponse)
+async def task_context(
+    task_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    """Return the compact deterministic context for web, widget and AI."""
+    actor = await resolve_task_actor(request, db)
+    try:
+        return await focus_service.get_task_context(
+            db,
+            request.state.company["id"],
+            actor,
+            task_id,
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))

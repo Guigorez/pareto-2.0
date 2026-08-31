@@ -98,6 +98,10 @@ uma URL conhecida diretamente, a página tenta carregar normalmente. O
 interceptor de API registra o erro no console, mas não traduz `403` em um estado
 de produto compreensível.
 
+O contexto determinístico de uma tarefa passou a ter uma API própria. Ela
+resume apenas estado persistido e autorização efetiva, permitindo que o
+frontend, o widget e a IA usem o mesmo contrato sem duplicar regras.
+
 ### 3.2 Divergências já encontradas
 
 | Problema | Evidência | Efeito |
