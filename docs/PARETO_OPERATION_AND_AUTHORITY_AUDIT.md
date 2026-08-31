@@ -70,6 +70,9 @@ Hoje existem três sistemas parcialmente sobrepostos:
 - Suprimentos & Importação iniciou a mesma migração: NCM/custos, pedidos,
   operações, documentos, notas, fábricas, catálogo, simulação, etiquetas e
   sincronização S&OP agora exigem capacidades específicas nas mutações;
+- Operações & Logística iniciou a mesma migração: inventário, sincronização
+  manual com o ERP e assistência técnica agora exigem capacidades específicas
+  nas mutações;
 - a maioria dos endpoints operacionais de Financeiro, Vendas, ADS, Inventário,
   Compras, Importação e Assistência exige autenticação e empresa válida, mas
   não verifica a permissão operacional específica.

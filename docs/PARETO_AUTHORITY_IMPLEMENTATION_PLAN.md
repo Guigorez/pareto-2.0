@@ -512,6 +512,12 @@ Superpoderes:
 Gate: Expedição/Etiquetas e Custos LisaLog já são módulos visuais separados,
 mesmo que compartilhem serviços internos.
 
+Checkpoint executado: movimentos e perfis de inventário, visibilidade e grupos
+de produtos, sincronização manual com o ERP e assistência técnica já exigem
+capacidades explícitas nas mutações. A leitura continua separada da alteração;
+validação de interface e testes com usuários reais permanecem como fechamento
+do lote.
+
 ### Lote 4D — Marketing
 
 Responsabilidades prioritárias:
