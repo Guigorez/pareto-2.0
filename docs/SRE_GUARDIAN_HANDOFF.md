@@ -5,9 +5,10 @@ Atualizado em: 31 de agosto de 2026
 Status: fundação publicada na `main`; Sentry, GitHub Actions e Render ativados
 e validados em produção. A primeira rodada real do observador foi concluída com
 sucesso. O CI preexistente do frontend já foi corrigido na `main` e as rodadas
-seguintes confirmaram o estado `healthy`. O Jules já está conectado ao
-repositório, com Scheduled Task diária às `09:00 GMT-3` e branch
-`codex/jules-sync`; resta configurar a ponte local do Antigravity.
+seguintes confirmaram o estado `healthy`. O Jules está conectado ao
+repositório, com Scheduled Task diária programada para rodar após o checkpoint
+(ex.: `09:15` ou `09:30 GMT-3`) na branch `codex/jules-sync`; a ponte de checkpoint
+local do Antigravity roda às `09:00 GMT-3`.
 
 Branch de observação: `main`
 Branch de checkpoint corretivo: `codex/jules-sync`
@@ -396,21 +397,11 @@ da `main` estiver verde:
 
 ### Etapa C — GitHub CLI no computador principal
 
-1. Instalar GitHub CLI pelo site oficial: `https://cli.github.com/`.
-2. Executar:
+Concluída em 31 de agosto de 2026:
 
-   ```powershell
-   gh auth login
-   gh auth status
-   ```
-
-3. Confirmar acesso ao repositório:
-
-   ```powershell
-   gh repo view Guigorez/pareto-2.0
-   ```
-
-O `gh` é necessário para o Antigravity ler a Issue, comentar e abrir o draft PR.
+1. GitHub CLI autenticado com sucesso (`gh auth login`).
+2. Conta ativa: `Guigorez` com escopos `repo`, `read:org`, `gist`.
+3. Acesso ao repositório `Guigorez/pareto-2.0` verificado e confirmado.
 
 ### Etapa D — Jules (recomendado)
 
@@ -420,7 +411,7 @@ aceita uma branch específica do repositório. A fonte de trabalho será a branc
 
 1. **Concluído:** acessar `https://jules.google.com/` com a conta Google AI Pro.
 2. **Concluído:** conectar somente o repositório `Guigorez/pareto-2.0`.
-3. **Concluído:** criar a Scheduled Task diária para `09:00 GMT-3`.
+3. **Concluído:** criar a Scheduled Task diária para `09:15 GMT-3` (ou `09:30 GMT-3`), logo após o checkpoint das 09:00.
 4. **Concluído:** selecionar `codex/jules-sync` como branch de trabalho.
 5. **Concluído:** usar o prompt de `docs/jules/PARETO_SRE_SCHEDULE_PROMPT.md`.
 6. **Concluído:** publicar correções somente como branch/PR contra `main`; nunca
@@ -433,10 +424,9 @@ Jules nem criar API key para esse fluxo web.
 
 ### Etapa E — Antigravity 2.0 (alternativa local)
 
-Na configuração escolhida, o Antigravity será usado primeiro como ponte de
-checkpoint, não como agente corretivo principal. Configure-o no computador
-principal para rodar às `08:55 GMT-3`, cinco minutos antes do Jules, usando o
-script `scripts/jules_checkpoint.py --push --branch codex/jules-sync` e o prompt
+Na configuração escolhida, o Antigravity é usado como ponte de checkpoint diário,
+rodando às `09:00 GMT-3` (pouco antes do Jules), usando o script
+`scripts/jules_checkpoint.py --push --branch codex/jules-sync` e o prompt
 `docs/antigravity/PARETO_JULES_CHECKPOINT_PROMPT.md`.
 
 1. Confirmar que o projeto `Pareto` aponta para o repositório correto.

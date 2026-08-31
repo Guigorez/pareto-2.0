@@ -428,8 +428,14 @@ ações permitidas
 atividade recente
 ```
 
+O pacote agora também consulta checklist normalizado e dependências
+persistidas. Critérios obrigatórios pendentes e predecessoras que ainda não
+estão concluídas aparecem como risco/missing context e bloqueiam a conclusão
+determinística da tarefa.
+
 O endpoint é deliberadamente determinístico: não inventa dependências que não
-estão persistidas.
+estão persistidas. Checklist e dependências são compartilhados por Quadro,
+Meu Dia, Calendário, widget e IA através desse mesmo contrato.
 
 O copiloto em `focus_copilot.py`:
 
@@ -441,11 +447,10 @@ O copiloto em `focus_copilot.py`:
 - exige revisão humana antes de persistir;
 - não decide acesso, delegação ou aprovação.
 
-**Gap importante:** o copiloto ainda monta um contexto próprio e menor (título,
-descrição, status, prioridade, prazo, subtarefas e plano atual). Ele ainda não
-consome integralmente `GET /tasks/{task_id}/context`, portanto a IA ainda não
-recebe de forma consistente responsabilidade, equipe, supervisor, bloqueios,
-histórico e ações permitidas. Corrigir isso antes de ampliar prompt ou modelo.
+O copiloto consome o pacote integral de `GET /tasks/{task_id}/context`,
+incluindo responsabilidade, equipe, supervisão, bloqueios, checklist,
+dependências, histórico e ações permitidas. Continua sem autoridade para
+salvar, aprovar, excluir ou delegar.
 
 O cliente LLM está em:
 
@@ -521,15 +526,18 @@ Comandos que passaram no computador deste handoff:
 frontend: npm run api:types
 frontend: npm run typecheck
 frontend: npx eslint <arquivos alterados>
-backend: .\\backend\\.venv\\Scripts\\ruff.exe check <arquivos alterados>
+backend: uv run pytest -q (56 passed)
+backend: uv run ruff check app scripts tests
+backend: uv run python scripts/generate_openapi.py --check
+backend: uv run python scripts/check_routes.py (326 assinaturas)
 node: JSON.parse(openapi.json)
-git diff --check
 ```
 
-Limitação conhecida: o executável Python de `backend/.venv` não inicia neste
-ambiente. Por isso, o pytest backend não pôde ser repetido neste lote. O
-próximo ambiente deve recriar/usar um Python funcional, aplicar as migrations e
-executar os testes direcionados antes de produção.
+O primeiro corte do fluxo determinístico foi validado com a suíte completa,
+incluindo versionamento, arquivamento/restauração, aprovação, checklist,
+dependências, templates e bootstrap de migrations. O lint global do frontend
+continua com falhas preexistentes em telas SOP/sandbox não relacionadas; os
+arquivos alterados neste lote passam no ESLint direcionado.
 
 Não foi feita validação visual automatizada com usuário real neste último
 lote. A validação manual recomendada está na seção seguinte.
@@ -545,6 +553,10 @@ lote. A validação manual recomendada está na seção seguinte.
    - `20260831120000_add_team_authority_level.py`;
    - `20260831150000_add_task_approval_workflow.py`;
    - `20260831180000_add_task_responsibility.py`.
+   - `20260831200000_add_task_lifecycle_contract.py`;
+   - `20260831210000_add_task_approval_records.py`;
+   - `20260831220000_add_task_deterministic_workflow.py`;
+   - `20260831230000_add_task_checklist_templates.py`.
 3. Verificar rollback da última migration.
 4. Confirmar que Guilherme continua administrador.
 
@@ -598,6 +610,13 @@ Construir, persistir e testar:
 - resumo de histórico por eventos estruturados;
 - regra contra autoaprovação;
 - explicação “por que posso/não posso fazer isso?”.
+
+Checklist normalizado, dependências, detecção de bloqueio, gate de conclusão e
+templates por responsabilidade já têm o primeiro corte persistido e testado.
+Ao criar uma tarefa, o template ativo é copiado como instância independente;
+alterações posteriores no template não reescrevem tarefas existentes. A
+próxima fatia é validar o fluxo com contas reais e fechar a fila de supervisão,
+alertas de prazo e redistribuição baseada em carga.
 
 Prioridade prática: primeiro resolver isso com regras e dados do Pareto; só
 depois pedir à IA para explicar, resumir ou sugerir.

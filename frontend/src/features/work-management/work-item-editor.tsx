@@ -32,6 +32,7 @@ import { useUserContext } from "@/context/UserContext"
 import { useMyEffectiveAccess } from "@/hooks/use-organization"
 import { cn } from "@/lib/utils"
 import { FocusPlanEditor } from "./focus-plan-editor"
+import { TaskChecklistPanel } from "./task-checklist-panel"
 
 import {
   useBlockWorkItem,
@@ -44,6 +45,7 @@ import {
   useUnblockWorkItem,
   useUpdateWorkItem,
   useWorkItemActivity,
+  useWorkItemContext,
   useWorkSupervisors,
 } from "./use-work-items"
 import { useFocusPlan } from "./use-my-day"
@@ -112,16 +114,18 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const blockMutation = useBlockWorkItem()
   const unblockMutation = useUnblockWorkItem()
   const activityQuery = useWorkItemActivity(item?.id ?? null)
+  const contextQuery = useWorkItemContext(item?.id ?? null)
   const focusPlanQuery = useFocusPlan(item?.id ?? null)
   const actorId = currentUser?.db_id || currentUser?.id || ""
   const actorName = currentUser?.name || "Usuário"
   const actorAvatar = currentUser?.avatar
+  const contextActionAllowed = (key: string) => contextQuery.data?.allowed_actions.find((action) => action.key === key)?.allowed === true
   const canEditItem = Boolean(
     !item
       ? currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.create")
-      : currentUser?.is_superuser
-        || accessQuery.data?.capabilities.includes("tasks.edit")
-        || (item.visibility_scope === "personal" && item.owner_id === actorId),
+      : contextQuery.data
+        ? contextActionAllowed("edit_task")
+        : false,
   )
   const isReadOnly = Boolean(item && !canEditItem)
   const scopeOptions = allowedScopes?.length ? allowedScopes : ALL_SCOPE_OPTIONS
@@ -146,10 +150,14 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
     grant.scope === "company" || (grant.scope === "team" && Boolean(teamId) && String(grant.team_id) === String(teamId)),
   )
   const canAssign = Boolean(
-    canEditItem && (currentUser?.is_superuser || (accessQuery.data?.capabilities.includes("tasks.assign") && canAssignByScope)),
+    item
+      ? contextActionAllowed("assign_task")
+      : canEditItem && (currentUser?.is_superuser || (accessQuery.data?.capabilities.includes("tasks.assign") && canAssignByScope)),
   )
   const canApprove = Boolean(
-    currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.approve"),
+    item
+      ? contextActionAllowed("approve_review") || contextActionAllowed("reopen_review")
+      : currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.approve"),
   )
   const [dueDate, setDueDate] = useState(item?.due_date ?? "")
   const [assignedToMe, setAssignedToMe] = useState(
@@ -265,6 +273,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       tags,
       assignees: [...selectedAssignees, ...self, ...supervisorAssignee],
       subtasks: item?.subtasks ?? [],
+      expected_version: item?.version,
     }
 
     try {
@@ -282,10 +291,10 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   }
 
   const handleDelete = async () => {
-    if (!item || !window.confirm(`Excluir “${item.title}”? Esta ação não pode ser desfeita.`)) return
+    if (!item || !window.confirm(`Arquivar “${item.title}”? O histórico será preservado e poderá ser restaurado.`)) return
     try {
       await deleteMutation.mutateAsync(item.id)
-      toast.success("Trabalho excluído.")
+      toast.success("Trabalho arquivado.")
       onOpenChange(false)
     } catch {
       toast.error("Não foi possível excluir este trabalho.")
@@ -310,7 +319,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
     if (!item) return
     try {
       await unblockMutation.mutateAsync(item.id)
-      toast.success("Trabalho desbloqueado e devolvido para A fazer.")
+      toast.success("Trabalho desbloqueado e devolvido ao estado anterior.")
       onOpenChange(false)
     } catch {
       toast.error("Não foi possível remover o bloqueio.")
@@ -485,6 +494,8 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             )}
           </section>
         ) : null}
+
+        {item ? <TaskChecklistPanel taskId={item.id} expectedVersion={contextQuery.data?.task_version ?? item.version} canEdit={canEditItem} dependencies={contextQuery.data?.dependencies} /> : null}
 
         {/* Etapa & Prioridade */}
         <div className="grid grid-cols-2 gap-3.5">
@@ -795,7 +806,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
                   disabled={isReadOnly || unblockMutation.isPending}
                 >
                   {unblockMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <LockOpen className="size-3.5" />}
-                  Desbloquear e Devolver para A Fazer
+                  Desbloquear e devolver ao estado anterior
                 </Button>
               </div>
             ) : showBlockForm ? (
@@ -971,7 +982,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             onClick={handleDelete}
             disabled={deleteMutation.isPending}
           >
-            <Trash2 className="size-3.5" /> Excluir
+            <Trash2 className="size-3.5" /> Arquivar
           </Button>
         ) : <span />}
 

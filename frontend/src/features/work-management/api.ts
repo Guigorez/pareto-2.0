@@ -1,6 +1,6 @@
 import api from "@/services/api"
 
-import type { TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemActivity, WorkItemActivityFeed, WorkItemAssignee, WorkItemCreate, WorkItemUpdate, WorkTag, WorkTeam } from "./types"
+import type { TaskResponsibility, WorkBoard, WorkBoardCreate, WorkItem, WorkItemActivity, WorkItemActivityFeed, WorkItemAssignee, WorkItemChecklistItem, WorkItemContext, WorkItemCreate, WorkItemDependency, WorkItemUpdate, WorkTag, WorkTeam } from "./types"
 
 export async function fetchWorkBoards(): Promise<WorkBoard[]> {
   const response = await api.get<WorkBoard[]>("/tasks/boards")
@@ -35,6 +35,58 @@ export async function createWorkItem(payload: WorkItemCreate): Promise<WorkItem>
 export async function updateWorkItem(id: number, payload: WorkItemUpdate): Promise<WorkItem> {
   const response = await api.put<WorkItem>(`/tasks/tasks/${id}`, payload)
   return response.data
+}
+
+export async function fetchWorkItemContext(id: number): Promise<WorkItemContext> {
+  const response = await api.get<WorkItemContext>(`/tasks/${id}/context`)
+  return response.data
+}
+
+export async function fetchWorkItemChecklist(id: number): Promise<WorkItemChecklistItem[]> {
+  const response = await api.get<WorkItemChecklistItem[]>(`/tasks/tasks/${id}/checklist`)
+  return response.data
+}
+
+export async function addWorkItemChecklistItem(
+  id: number,
+  payload: { title: string; position?: number; required?: boolean; expected_version?: number },
+): Promise<WorkItemChecklistItem> {
+  const response = await api.post<WorkItemChecklistItem>(`/tasks/tasks/${id}/checklist`, payload)
+  return response.data
+}
+
+export async function updateWorkItemChecklistItem(
+  id: number,
+  itemId: number,
+  payload: Partial<Pick<WorkItemChecklistItem, "title" | "position" | "required" | "completed">> & { expected_version?: number },
+): Promise<WorkItemChecklistItem> {
+  const response = await api.patch<WorkItemChecklistItem>(`/tasks/tasks/${id}/checklist/${itemId}`, payload)
+  return response.data
+}
+
+export async function deleteWorkItemChecklistItem(id: number, itemId: number, expectedVersion?: number): Promise<void> {
+  await api.delete(`/tasks/tasks/${id}/checklist/${itemId}`, {
+    params: expectedVersion ? { expected_version: expectedVersion } : undefined,
+  })
+}
+
+export async function fetchWorkItemDependencies(id: number): Promise<WorkItemDependency[]> {
+  const response = await api.get<WorkItemDependency[]>(`/tasks/tasks/${id}/dependencies`)
+  return response.data
+}
+
+export async function addWorkItemDependency(
+  id: number,
+  payload: { depends_on_task_id: number; dependency_type?: "blocks"; expected_version?: number },
+): Promise<WorkItemDependency> {
+  const response = await api.post<WorkItemDependency>(`/tasks/tasks/${id}/dependencies`, payload)
+  return response.data
+}
+
+export async function deleteWorkItemDependency(id: number, dependencyId: number, expectedVersion?: number): Promise<void> {
+  await api.delete(`/tasks/tasks/${id}/dependencies/${dependencyId}`, {
+    params: expectedVersion ? { expected_version: expectedVersion } : undefined,
+  })
 }
 
 export async function submitWorkItemReview(id: number): Promise<WorkItem> {

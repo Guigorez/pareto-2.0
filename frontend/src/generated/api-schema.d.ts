@@ -2154,6 +2154,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organization/responsibilities/{responsibility_id}/checklist-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Responsibility Checklist Template
+         * @description Return the reusable checklist currently attached to a responsibility.
+         */
+        get: operations["get_responsibility_checklist_template_api_v1_organization_responsibilities__responsibility_id__checklist_template_get"];
+        /**
+         * Upsert Responsibility Checklist Template
+         * @description Create or replace a responsibility checklist with optimistic locking.
+         */
+        put: operations["upsert_responsibility_checklist_template_api_v1_organization_responsibilities__responsibility_id__checklist_template_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organization/roles": {
         parameters: {
             query?: never;
@@ -3828,6 +3852,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task Assignees
+         * @description List company users available for supervisory redistribution.
+         */
+        get: operations["list_task_assignees_api_v1_tasks_assignees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/boards": {
         parameters: {
             query?: never;
@@ -4144,26 +4188,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/assignees": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Task Assignees
-         * @description List company users available for supervisory redistribution.
-         */
-        get: operations["list_task_assignees_api_v1_tasks_assignees_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/tasks/responsibilities": {
         parameters: {
             query?: never;
@@ -4292,7 +4316,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Task
-         * @description Delete a task.
+         * @description Archive a task while preserving its history.
          */
         delete: operations["delete_task_api_v1_tasks_tasks__task_id__delete"];
         options?: never;
@@ -4320,6 +4344,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/tasks/{task_id}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task Checklist
+         * @description List the normalized completion criteria for a visible task.
+         */
+        get: operations["list_task_checklist_api_v1_tasks_tasks__task_id__checklist_get"];
+        put?: never;
+        /**
+         * Add Task Checklist Item
+         * @description Add a checklist criterion to a task.
+         */
+        post: operations["add_task_checklist_item_api_v1_tasks_tasks__task_id__checklist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/tasks/{task_id}/checklist/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Task Checklist Item
+         * @description Remove one checklist criterion without deleting the task.
+         */
+        delete: operations["remove_task_checklist_item_api_v1_tasks_tasks__task_id__checklist__item_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit Task Checklist Item
+         * @description Edit or complete one task checklist criterion.
+         */
+        patch: operations["edit_task_checklist_item_api_v1_tasks_tasks__task_id__checklist__item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/tasks/tasks/{task_id}/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task Dependencies
+         * @description List persisted prerequisites for a visible task.
+         */
+        get: operations["list_task_dependencies_api_v1_tasks_tasks__task_id__dependencies_get"];
+        put?: never;
+        /**
+         * Add Task Dependency
+         * @description Declare a prerequisite task that blocks completion.
+         */
+        post: operations["add_task_dependency_api_v1_tasks_tasks__task_id__dependencies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/tasks/{task_id}/dependencies/{dependency_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Task Dependency
+         * @description Remove a prerequisite relationship.
+         */
+        delete: operations["remove_task_dependency_api_v1_tasks_tasks__task_id__dependencies__dependency_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/tasks/{task_id}/lock": {
         parameters: {
             query?: never;
@@ -4334,6 +4450,26 @@ export interface paths {
          * @description Lock a task for editing by current user.
          */
         post: operations["lock_task_api_v1_tasks_tasks__task_id__lock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/tasks/{task_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Task
+         * @description Restore an archived task for the current actor.
+         */
+        post: operations["restore_task_api_v1_tasks_tasks__task_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10865,6 +11001,138 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * TaskChecklistItemCreate
+         * @description Create one normalized completion criterion.
+         */
+        TaskChecklistItemCreate: {
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Position */
+            position?: number | null;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Title */
+            title: string;
+        };
+        /** TaskChecklistItemResponse */
+        TaskChecklistItemResponse: {
+            /** Completed */
+            completed: boolean;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Completed By */
+            completed_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Required */
+            required: boolean;
+            /** Task Id */
+            task_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * TaskChecklistItemUpdate
+         * @description Edit or complete one normalized criterion.
+         */
+        TaskChecklistItemUpdate: {
+            /** Completed */
+            completed?: boolean | null;
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Position */
+            position?: number | null;
+            /** Required */
+            required?: boolean | null;
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * TaskChecklistTemplateItemInput
+         * @description One criterion supplied when managing a responsibility template.
+         */
+        TaskChecklistTemplateItemInput: {
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Title */
+            title: string;
+        };
+        /** TaskChecklistTemplateResponse */
+        TaskChecklistTemplateResponse: {
+            /** Company Id */
+            company_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Items */
+            items?: components["schemas"]["TaskChecklistTemplateItemInput"][];
+            /** Name */
+            name: string;
+            /** Responsibility Id */
+            responsibility_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by?: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * TaskChecklistTemplateUpsert
+         * @description Replace a responsibility's template atomically.
+         */
+        TaskChecklistTemplateUpsert: {
+            /** Description */
+            description?: string | null;
+            /** Expected Version */
+            expected_version?: number | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Items */
+            items?: components["schemas"]["TaskChecklistTemplateItemInput"][];
+            /** Name */
+            name: string;
+        };
+        /**
          * TaskContextAction
          * @description One deterministic action the current actor may or may not perform.
          */
@@ -10879,23 +11147,105 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * TaskContextApproval
+         * @description Versioned review state exposed without leaking another task scope.
+         */
+        TaskContextApproval: {
+            /** Decisions */
+            decisions?: {
+                [key: string]: unknown;
+            }[];
+            /** Latest Decision */
+            latest_decision?: {
+                [key: string]: unknown;
+            } | null;
+            /** Request Id */
+            request_id?: number | null;
+            /** Requested At */
+            requested_at?: string | null;
+            /** Requested By */
+            requested_by?: string | null;
+            /** State */
+            state: string;
+            /** Submitted Task Version */
+            submitted_task_version?: number | null;
+        };
+        /**
+         * TaskContextChecklistItem
+         * @description Normalized completion criterion included in deterministic context.
+         */
+        TaskContextChecklistItem: {
+            /**
+             * Completed
+             * @default false
+             */
+            completed: boolean;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Completed By */
+            completed_by?: string | null;
+            /** Id */
+            id?: number | null;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Title */
+            title: string;
+        };
+        /**
+         * TaskContextDependency
+         * @description Persisted prerequisite and the state that determines whether it blocks.
+         */
+        TaskContextDependency: {
+            /**
+             * Dependency Type
+             * @default blocks
+             */
+            dependency_type: string;
+            /** Depends On Task Id */
+            depends_on_task_id: number;
+            /** Id */
+            id?: number | null;
+            /**
+             * Is Satisfied
+             * @default false
+             */
+            is_satisfied: boolean;
+            /** Status */
+            status?: string | null;
+            /** Task Id */
+            task_id: number;
+            /** Title */
+            title?: string | null;
+        };
+        /**
          * TaskContextResponse
          * @description Compact, authorization-aware context shared by web, widget and AI.
          */
         TaskContextResponse: {
+            /** Allowed Actions */
+            allowed_actions?: components["schemas"]["TaskContextAction"][];
+            approval?: components["schemas"]["TaskContextApproval"] | null;
             /** Assignees */
             assignees?: {
                 [key: string]: unknown;
             }[];
-            /** Responsibility */
-            responsibility?: {
-                [key: string]: unknown;
-            } | null;
+            /** Checklist */
+            checklist?: components["schemas"]["TaskContextChecklistItem"][];
             /**
              * Context Version
-             * @default 1
+             * @default 3
              */
             context_version: string;
+            /** Dependencies */
+            dependencies?: components["schemas"]["TaskContextDependency"][];
             focus_plan?: components["schemas"]["TaskFocusPlanResponse"] | null;
             /**
              * Generated At
@@ -10910,6 +11260,10 @@ export interface components {
             next_actions?: components["schemas"]["TaskContextAction"][];
             /** Recent Activity */
             recent_activity?: components["schemas"]["TaskActivityResponse"][];
+            /** Responsibility */
+            responsibility?: {
+                [key: string]: unknown;
+            } | null;
             /** Risks */
             risks?: components["schemas"]["TaskContextRisk"][];
             /** Subtasks */
@@ -10917,6 +11271,8 @@ export interface components {
                 [key: string]: unknown;
             }[];
             task: components["schemas"]["TaskResponse"];
+            /** Task Version */
+            task_version: number;
         };
         /**
          * TaskContextRisk
@@ -10938,11 +11294,8 @@ export interface components {
          * @description Schema for creating a new task.
          */
         TaskCreate: {
-            /**
-             * Assignees
-             * @default []
-             */
-            assignees: components["schemas"]["UserSchema"][];
+            /** Assignees */
+            assignees?: components["schemas"]["UserSchema"][];
             /** Board Id */
             board_id?: number | null;
             /** Completed At */
@@ -10964,27 +11317,22 @@ export interface components {
             priority: string;
             /** Project */
             project?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: number | null;
             /** Start Date */
             start_date?: string | null;
             /**
              * Status
              * @default todo
+             * @enum {string}
              */
-            status: string;
-            /**
-             * Subtasks
-             * @default []
-             */
-            subtasks: components["schemas"]["SubtaskSchema"][];
-            /**
-             * Tags
-             * @default []
-             */
-            tags: string[];
+            status: "backlog" | "inbox" | "planned" | "todo" | "in_progress" | "review" | "blocked" | "done" | "canceled";
+            /** Subtasks */
+            subtasks?: components["schemas"]["SubtaskSchema"][];
+            /** Tags */
+            tags?: string[];
             /** Team Id */
             team_id?: string | null;
-            /** Responsibility Id */
-            responsibility_id?: number | null;
             /** Title */
             title: string;
             /**
@@ -10992,6 +11340,40 @@ export interface components {
              * @default general
              */
             visibility_scope: string;
+        };
+        /**
+         * TaskDependencyCreate
+         * @description Declare a task prerequisite.
+         */
+        TaskDependencyCreate: {
+            /**
+             * Dependency Type
+             * @default blocks
+             * @constant
+             */
+            dependency_type: "blocks";
+            /** Depends On Task Id */
+            depends_on_task_id: number;
+            /** Expected Version */
+            expected_version?: number | null;
+        };
+        /** TaskDependencyResponse */
+        TaskDependencyResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by?: string | null;
+            /** Dependency Type */
+            dependency_type: string;
+            /** Depends On Task Id */
+            depends_on_task_id: number;
+            /** Id */
+            id: number;
+            /** Task Id */
+            task_id: number;
         };
         /** TaskFocusPlanResponse */
         TaskFocusPlanResponse: {
@@ -11039,19 +11421,6 @@ export interface components {
             /** Source */
             source?: ("manual" | "ai" | "imported") | null;
         };
-        /** TaskResponsibilitySchema */
-        TaskResponsibilitySchema: {
-            /** Description */
-            description?: string | null;
-            /** Function Id */
-            function_id?: number | null;
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Team Id */
-            team_id?: number | null;
-        };
         /**
          * TaskResponse
          * @description Schema for task response.
@@ -11069,11 +11438,22 @@ export interface components {
             approval_requested_by?: string | null;
             /** Approval State */
             approval_state: string;
-            /**
-             * Assignees
-             * @default []
-             */
-            assignees: components["schemas"]["UserSchema"][];
+            /** Archive Reason */
+            archive_reason?: string | null;
+            /** Archived At */
+            archived_at?: string | null;
+            /** Archived By */
+            archived_by?: string | null;
+            /** Assignees */
+            assignees?: components["schemas"]["UserSchema"][];
+            /** Blocked At */
+            blocked_at?: string | null;
+            /** Blocked By */
+            blocked_by?: string | null;
+            /** Blocked From Status */
+            blocked_from_status?: string | null;
+            /** Blocked Reason */
+            blocked_reason?: string | null;
             /** Board Id */
             board_id?: number | null;
             /** Completed At */
@@ -11102,27 +11482,22 @@ export interface components {
             priority: string;
             /** Project */
             project?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: number | null;
             /** Start Date */
             start_date?: string | null;
             /**
              * Status
              * @default todo
+             * @enum {string}
              */
-            status: string;
-            /**
-             * Subtasks
-             * @default []
-             */
-            subtasks: components["schemas"]["SubtaskSchema"][];
-            /**
-             * Tags
-             * @default []
-             */
-            tags: string[];
+            status: "backlog" | "inbox" | "planned" | "todo" | "in_progress" | "review" | "blocked" | "done" | "canceled";
+            /** Subtasks */
+            subtasks?: components["schemas"]["SubtaskSchema"][];
+            /** Tags */
+            tags?: string[];
             /** Team Id */
             team_id?: string | null;
-            /** Responsibility Id */
-            responsibility_id?: number | null;
             /** Title */
             title: string;
             /**
@@ -11130,11 +11505,26 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Version */
+            version: number;
             /**
              * Visibility Scope
              * @default general
              */
             visibility_scope: string;
+        };
+        /** TaskResponsibilitySchema */
+        TaskResponsibilitySchema: {
+            /** Description */
+            description?: string | null;
+            /** Function Id */
+            function_id?: number | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Team Id */
+            team_id?: number | null;
         };
         /** TaskTagCreate */
         TaskTagCreate: {
@@ -11182,24 +11572,29 @@ export interface components {
             edit_lock_at?: string | null;
             /** Edit Lock User Id */
             edit_lock_user_id?: string | null;
+            /**
+             * Expected Version
+             * @description Versão lida pelo cliente antes da mutação.
+             */
+            expected_version?: number | null;
             /** Owner Id */
             owner_id?: string | null;
             /** Priority */
             priority?: string | null;
             /** Project */
             project?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: number | null;
             /** Start Date */
             start_date?: string | null;
             /** Status */
-            status?: string | null;
+            status?: ("backlog" | "inbox" | "planned" | "todo" | "in_progress" | "review" | "blocked" | "done" | "canceled") | null;
             /** Subtasks */
             subtasks?: components["schemas"]["SubtaskSchema"][] | null;
             /** Tags */
             tags?: string[] | null;
             /** Team Id */
             team_id?: string | null;
-            /** Responsibility Id */
-            responsibility_id?: number | null;
             /** Title */
             title?: string | null;
             /** Visibility Scope */
@@ -15613,6 +16008,72 @@ export interface operations {
             };
         };
     };
+    get_responsibility_checklist_template_api_v1_organization_responsibilities__responsibility_id__checklist_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                responsibility_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklistTemplateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_responsibility_checklist_template_api_v1_organization_responsibilities__responsibility_id__checklist_template_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                responsibility_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChecklistTemplateUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklistTemplateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_access_roles_api_v1_organization_roles_get: {
         parameters: {
             query?: never;
@@ -19478,6 +19939,38 @@ export interface operations {
             };
         };
     };
+    list_task_assignees_api_v1_tasks_assignees_get: {
+        parameters: {
+            query?: {
+                /** @description Filtra pessoas elegíveis pelo time */
+                team_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_boards_api_v1_tasks_boards_get: {
         parameters: {
             query?: never;
@@ -20252,38 +20745,6 @@ export interface operations {
             };
         };
     };
-    list_task_assignees_api_v1_tasks_assignees_get: {
-        parameters: {
-            query?: {
-                /** @description Filtra pessoas elegíveis pelo time */
-                team_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserSchema"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_task_responsibilities_api_v1_tasks_responsibilities_get: {
         parameters: {
             query?: {
@@ -20624,7 +21085,270 @@ export interface operations {
             };
         };
     };
+    list_task_checklist_api_v1_tasks_tasks__task_id__checklist_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklistItemResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_task_checklist_item_api_v1_tasks_tasks__task_id__checklist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChecklistItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklistItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_task_checklist_item_api_v1_tasks_tasks__task_id__checklist__item_id__delete: {
+        parameters: {
+            query?: {
+                expected_version?: number | null;
+            };
+            header?: never;
+            path: {
+                task_id: number;
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_task_checklist_item_api_v1_tasks_tasks__task_id__checklist__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChecklistItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChecklistItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_task_dependencies_api_v1_tasks_tasks__task_id__dependencies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDependencyResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_task_dependency_api_v1_tasks_tasks__task_id__dependencies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskDependencyCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDependencyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_task_dependency_api_v1_tasks_tasks__task_id__dependencies__dependency_id__delete: {
+        parameters: {
+            query?: {
+                expected_version?: number | null;
+            };
+            header?: never;
+            path: {
+                task_id: number;
+                dependency_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lock_task_api_v1_tasks_tasks__task_id__lock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_task_api_v1_tasks_tasks__task_id__restore_post: {
         parameters: {
             query?: never;
             header?: never;

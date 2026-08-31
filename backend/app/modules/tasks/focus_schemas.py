@@ -185,20 +185,61 @@ class TaskContextRisk(BaseModel):
     severity: Literal["info", "warning", "critical"]
 
 
+class TaskContextApproval(BaseModel):
+    """Versioned review state exposed without leaking another task scope."""
+
+    state: str
+    request_id: Optional[int] = None
+    requested_by: Optional[str] = None
+    requested_at: Optional[datetime] = None
+    submitted_task_version: Optional[int] = None
+    latest_decision: Optional[dict] = None
+    decisions: List[dict] = Field(default_factory=list)
+
+
+class TaskContextChecklistItem(BaseModel):
+    """Normalized completion criterion included in deterministic context."""
+
+    id: Optional[int] = None
+    title: str
+    position: int = 0
+    required: bool = True
+    completed: bool = False
+    completed_by: Optional[str] = None
+    completed_at: Optional[datetime] = None
+
+
+class TaskContextDependency(BaseModel):
+    """Persisted prerequisite and the state that determines whether it blocks."""
+
+    id: Optional[int] = None
+    task_id: int
+    depends_on_task_id: int
+    dependency_type: str = "blocks"
+    title: Optional[str] = None
+    status: Optional[str] = None
+    is_satisfied: bool = False
+
+
 class TaskContextResponse(BaseModel):
     """Compact, authorization-aware context shared by web, widget and AI."""
 
-    context_version: str = "1"
+    context_version: str = "3"
     generated_at: datetime
     task: TaskResponse
+    task_version: int
     focus_plan: Optional[TaskFocusPlanResponse] = None
     next_action: Optional[str] = None
     subtasks: List[dict] = Field(default_factory=list)
     assignees: List[dict] = Field(default_factory=list)
     responsibility: Optional[dict] = None
+    approval: Optional[TaskContextApproval] = None
+    checklist: List[TaskContextChecklistItem] = Field(default_factory=list)
+    dependencies: List[TaskContextDependency] = Field(default_factory=list)
     risks: List[TaskContextRisk] = Field(default_factory=list)
     missing_context: List[str] = Field(default_factory=list)
     next_actions: List[TaskContextAction] = Field(default_factory=list)
+    allowed_actions: List[TaskContextAction] = Field(default_factory=list)
     recent_activity: List[TaskActivityResponse] = Field(default_factory=list)
 
 

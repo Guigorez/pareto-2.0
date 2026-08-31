@@ -57,21 +57,21 @@ export const SOPTabBar = memo(function SOPTabBar({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between border-b border-border bg-card px-4 py-3 gap-3 shrink-0">
+      <div className="flex flex-wrap items-center justify-between border-b border-border bg-card/60 px-4 py-3 gap-3 shrink-0">
         
-        {/* Left Side: Family Tabs (Standard Pareto Segmented Tabs) */}
+        {/* Left Side: Family Tabs (Executive Segmented Tabs) */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center rounded-lg border border-border bg-muted/30 p-0.5 text-xs gap-0.5">
+          <div className="flex items-center rounded-xl border border-border bg-muted/40 p-1 text-xs gap-1 shadow-2xs">
             {sheets.map((sheet) => {
               const isActive = sheet.id === activeSheetId;
               return (
                 <div
                   key={sheet.id}
                   className={cn(
-                    "group relative flex items-center px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer select-none",
+                    "group relative flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer select-none",
                     isActive
-                      ? "bg-white dark:bg-zinc-800 text-foreground font-semibold shadow-2xs border border-border/80"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-transparent"
+                      ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
                   )}
                   onClick={() => onSelect(sheet.id)}
                   onDoubleClick={() => handleStartEdit(sheet)}
@@ -93,7 +93,7 @@ export const SOPTabBar = memo(function SOPTabBar({
                   <div className="ml-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                        <button className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer">
+                        <button className="p-0.5 rounded hover:bg-muted/30 text-inherit cursor-pointer">
                           <MoreVertical className="w-3 h-3" />
                         </button>
                       </DropdownMenuTrigger>
@@ -115,10 +115,10 @@ export const SOPTabBar = memo(function SOPTabBar({
           </div>
 
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={() => setIsCreateOpen(true)}
-            className="h-7 px-2 text-xs font-medium text-muted-foreground hover:text-foreground gap-1"
+            className="h-8 px-2.5 text-xs font-semibold bg-background border border-border hover:bg-muted/50 text-foreground gap-1.5 shadow-2xs rounded-lg cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Nova Família</span>
@@ -127,19 +127,19 @@ export const SOPTabBar = memo(function SOPTabBar({
 
         {/* Right Side: Search and Product Management */}
         <div className="flex items-center gap-2.5 flex-1 max-w-sm justify-end">
-          <div className="relative w-full max-w-[200px]">
+          <div className="relative w-full max-w-[220px]">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
             <Input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar SKU ou Produto..."
-              className="h-8 pl-8 pr-7 text-xs bg-muted/20 border-border focus-visible:ring-1"
+              className="h-8 pl-8 pr-7 text-xs bg-background border-border shadow-2xs focus-visible:ring-1"
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -150,7 +150,7 @@ export const SOPTabBar = memo(function SOPTabBar({
             <Button
               size="sm"
               onClick={onAddProduct}
-              className="h-8 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 shadow-2xs shrink-0 cursor-pointer"
+              className="h-8 px-3 text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-100 gap-1.5 shadow-2xs shrink-0 cursor-pointer rounded-lg"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Adicionar Produto</span>

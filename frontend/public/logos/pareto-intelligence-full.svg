@@ -1,0 +1,60 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 920 256"
+  role="img"
+  aria-labelledby="pareto-full-title pareto-full-description"
+>
+  <title id="pareto-full-title">Pareto</title>
+  <desc id="pareto-full-description">
+    Logo Pareto completa com símbolo de inteligência empresarial e assinatura vetorial.
+  </desc>
+
+  <!-- P: sistema de inteligência -->
+  <g>
+    <path
+      fill="none"
+      stroke="#18181B"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="28"
+      d="M60 222V34h80c47 0 78 28 78 70s-31 70-78 70H60"
+    />
+
+    <g fill="none" stroke="#18181B" stroke-linecap="round" stroke-width="7">
+      <path d="m106 78 42 26 36-25" />
+      <path d="m106 132 42-28 36 29" />
+    </g>
+
+    <circle cx="106" cy="78" r="9" fill="#18181B" />
+    <circle cx="184" cy="79" r="9" fill="#18181B" />
+    <circle cx="106" cy="132" r="9" fill="#18181B" />
+    <circle cx="184" cy="133" r="9" fill="#18181B" />
+    <path fill="#0A72EF" d="m148 85 19 19-19 19-19-19 19-19Z" />
+  </g>
+
+  <!-- ARETO: o símbolo acima funciona como a primeira letra -->
+  <g fill="#18181B">
+    <!-- A -->
+    <path
+      fill-rule="evenodd"
+      d="m326 68 55 120h-27l-11-26h-46l-11 26h-27l55-120h12Zm-6 39-14 34h28l-14-34Z"
+      clip-rule="evenodd"
+    />
+
+    <!-- R -->
+    <path d="M405 68h62c35 0 55 16 55 43 0 20-12 34-32 40l37 37h-35l-34-34h-27v34h-26V68Zm26 23v40h35c19 0 29-7 29-20s-10-20-29-20h-35Z" />
+
+    <!-- E -->
+    <path d="M550 68h91v23h-65v25h58v22h-58v27h67v23h-93V68Z" />
+
+    <!-- T -->
+    <path d="M662 68h112v24h-43v96h-26V92h-43V68Z" />
+
+    <!-- O -->
+    <path
+      fill-rule="evenodd"
+      d="M851 65c40 0 69 26 69 63s-29 63-69 63-69-26-69-63 29-63 69-63Zm0 24c-25 0-42 16-42 39s17 39 42 39 42-16 42-39-17-39-42-39Z"
+      clip-rule="evenodd"
+    />
+  </g>
+</svg>

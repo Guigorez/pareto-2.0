@@ -13,6 +13,7 @@ from typing import Any, Optional
 
 from sqlalchemy import and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import OperationalError
 from sqlmodel import select
 
 from app.core.time import utcnow
@@ -20,8 +21,9 @@ from app.modules.organization.models import OperationalResponsibility
 from app.modules.tasks import service as task_service
 from app.modules.tasks.focus_models import DailyPlan, DailyPlanItem, FocusSession, TaskActivity, TaskFocusPlan
 from app.modules.tasks.focus_schemas import TaskFocusPlanUpdate
-from app.modules.tasks.models import CalendarEvent, Task
+from app.modules.tasks.models import CalendarEvent, Task, TaskChecklistItem, TaskDependency
 from app.modules.tasks.schemas import TaskCreate
+from app.modules.tasks.workflow_models import ApprovalDecision
 
 MAX_NEXT_COMMITMENTS = 3
 HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -190,6 +192,100 @@ def _context_subtasks(task: Task) -> list[dict[str, Any]]:
             "completed": bool(item.get("completed")),
         })
     return result[:50]
+
+
+async def _context_checklist(
+    db: AsyncSession,
+    company_id: int,
+    task: Task,
+) -> list[dict[str, Any]]:
+    """Prefer normalized criteria and gracefully project legacy subtasks."""
+
+    items: list[TaskChecklistItem] = []
+    try:
+        result = await db.execute(
+            select(TaskChecklistItem)
+            .where(
+                TaskChecklistItem.company_id == company_id,
+                TaskChecklistItem.task_id == task.id,
+            )
+            .order_by(TaskChecklistItem.position, TaskChecklistItem.id)
+        )
+        items = list(result.scalars().all())
+    except OperationalError as exc:
+        if "task_checklist_items" not in str(exc).lower():
+            raise
+    if items:
+        return [
+            {
+                "id": item.id,
+                "title": item.title,
+                "position": item.position,
+                "required": item.required,
+                "completed": item.completed,
+                "completed_by": item.completed_by,
+                "completed_at": item.completed_at,
+            }
+            for item in items[:100]
+        ]
+    return [
+        {
+            "id": None,
+            "title": item["title"],
+            "position": index,
+            "required": True,
+            "completed": item["completed"],
+            "completed_by": None,
+            "completed_at": None,
+        }
+        for index, item in enumerate(_context_subtasks(task))
+    ][:100]
+
+
+async def _context_dependencies(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+    actor: dict,
+) -> list[dict[str, Any]]:
+    """Return only persisted prerequisites and their current satisfaction."""
+
+    pairs: list[tuple[TaskDependency, Task]] = []
+    try:
+        pairs = await task_service.get_task_dependencies(db, company_id, task_id) or []
+    except OperationalError as exc:
+        if "task_dependencies" not in str(exc).lower():
+            raise
+    return [
+        {
+            "id": dependency.id,
+            "task_id": dependency.task_id,
+            "depends_on_task_id": dependency.depends_on_task_id,
+            "dependency_type": dependency.dependency_type,
+            "title": prerequisite.title,
+            "status": prerequisite.status,
+            "is_satisfied": prerequisite.status == "done",
+        }
+        for dependency, prerequisite in pairs
+        if _actor_can_view(prerequisite, actor)
+    ]
+
+
+def _checklist_next_action(checklist: list[dict[str, Any]]) -> Optional[str]:
+    for item in checklist:
+        if item.get("required", True) and not item.get("completed") and item.get("title"):
+            return str(item["title"])
+    return None
+
+
+async def _assert_completion_ready(
+    db: AsyncSession,
+    company_id: int,
+    task_id: int,
+) -> None:
+    """Keep focus completion on the canonical task service gate."""
+
+    await task_service.assert_task_completion_ready(db, company_id, task_id)
 
 
 def _context_assignees(task: Task) -> list[dict[str, Any]]:
@@ -798,8 +894,10 @@ async def start_focus(
 
     old_status = task.status
     if task.status in {"todo", "planned", "inbox"}:
+        task_service.validate_task_transition(task.status, "in_progress")
         task.status = "in_progress"
         task.updated_at = now
+        task.version += 1
     session = FocusSession(
         company_id=company_id,
         user_id=actor["id"],
@@ -876,6 +974,7 @@ async def complete_focus(
         raise PermissionError("Você não pode concluir esta tarefa.")
     if task.status == "blocked":
         raise ValueError("Desbloqueie a tarefa antes de concluí-la.")
+    await _assert_completion_ready(db, company_id, task_id)
     focus_plan = await _get_focus_plan(db, company_id, task_id)
     if focus_plan:
         criteria = task_service.deserialize_json_field(focus_plan.completion_criteria, [])
@@ -887,9 +986,11 @@ async def complete_focus(
             raise ValueError("Verifique todos os critérios obrigatórios antes de concluir o foco.")
     now = utcnow()
     old_status = task.status
+    task_service.validate_task_transition(old_status, "done")
     task.status = "done"
     task.completed_at = now
     task.updated_at = now
+    task.version += 1
 
     active = await _active_session(db, company_id, actor["id"])
     if active and active.task_id == task_id:
@@ -942,8 +1043,14 @@ async def block_task(
 
     now = utcnow()
     old_status = task.status
+    task_service.validate_task_transition(old_status, "blocked")
     task.status = "blocked"
+    task.blocked_from_status = old_status
+    task.blocked_at = now
+    task.blocked_by = actor["id"]
+    task.blocked_reason = " ".join(reason.strip().split()) or None
     task.updated_at = now
+    task.version += 1
 
     sessions_result = await db.execute(
         select(FocusSession).where(
@@ -1011,8 +1118,17 @@ async def unblock_task(
         return task
 
     now = utcnow()
-    task.status = "todo"
+    restored_status = task.blocked_from_status or "todo"
+    if restored_status == "blocked" or restored_status not in task_service.TASK_STATUSES:
+        restored_status = "todo"
+    task_service.validate_task_transition("blocked", restored_status)
+    task.status = restored_status
+    task.blocked_from_status = None
+    task.blocked_at = None
+    task.blocked_by = None
+    task.blocked_reason = None
     task.updated_at = now
+    task.version += 1
     items_result = await db.execute(
         select(DailyPlanItem)
         .join(DailyPlan, DailyPlan.id == DailyPlanItem.daily_plan_id)
@@ -1033,7 +1149,7 @@ async def unblock_task(
         "task_unblocked",
         reason=reason,
         from_status="blocked",
-        to_status="todo",
+        to_status=restored_status,
     ))
     await db.flush()
     await db.refresh(task)
@@ -1085,6 +1201,41 @@ async def get_task_activity(
     return activities
 
 
+async def _context_approval(db: AsyncSession, task: Task) -> dict:
+    """Build the normalized approval projection for the task context."""
+    request = await task_service._get_approval_request(db, task)  # noqa: SLF001 - shared context projection
+    result = await db.execute(
+        select(ApprovalDecision)
+        .where(
+            ApprovalDecision.company_id == task.company_id,
+            ApprovalDecision.task_id == task.id,
+        )
+        .order_by(ApprovalDecision.created_at.desc(), ApprovalDecision.id.desc())
+        .limit(10)
+    )
+    decisions = [
+        {
+            "id": decision.id,
+            "request_id": decision.request_id,
+            "decision": decision.decision,
+            "decided_by": decision.decided_by,
+            "reason": decision.reason,
+            "evaluated_task_version": decision.evaluated_task_version,
+            "created_at": decision.created_at,
+        }
+        for decision in result.scalars().all()
+    ]
+    return {
+        "state": task.approval_state,
+        "request_id": request.id if request else None,
+        "requested_by": request.requested_by if request else task.approval_requested_by,
+        "requested_at": request.requested_at if request else task.approval_requested_at,
+        "submitted_task_version": request.submitted_task_version if request else None,
+        "latest_decision": decisions[0] if decisions else None,
+        "decisions": decisions,
+    }
+
+
 async def get_task_context(
     db: AsyncSession,
     company_id: int,
@@ -1094,8 +1245,8 @@ async def get_task_context(
     """Build the compact deterministic context shared by every client.
 
     This endpoint intentionally reads persisted state only. It does not call
-    an LLM, infer permissions from labels, or invent dependencies that the
-    task model does not store yet.
+    an LLM, infer permissions from labels, or invent dependencies that are
+    not persisted in the task database.
     """
     task = await _get_visible_task(db, company_id, task_id, actor)
     if not task:
@@ -1104,8 +1255,11 @@ async def get_task_context(
     now = utcnow()
     plan = await _get_focus_plan(db, company_id, task_id)
     subtasks = _context_subtasks(task)
+    checklist = await _context_checklist(db, company_id, task)
+    dependencies = await _context_dependencies(db, company_id, task_id, actor)
     assignees = _context_assignees(task)
     responsibility = await _context_responsibility(db, company_id, task)
+    approval = await _context_approval(db, task)
     can_edit = _actor_can_edit(task, actor)
     can_approve = task_service._can_approve_task(  # noqa: SLF001 - shared task policy
         task,
@@ -1120,6 +1274,8 @@ async def get_task_context(
         organization_access=actor.get("organization_access"),
     )
     terminal = task.status in {"done", "canceled"}
+    self_approval = approval.get("requested_by") == actor["id"]
+    can_approve = can_approve and not self_approval
 
     missing_context: list[str] = []
     if not task.team_id:
@@ -1132,8 +1288,26 @@ async def get_task_context(
         missing_context.append("due_date")
     if not plan:
         missing_context.append("focus_plan")
-    if not subtasks:
+    if not checklist:
         missing_context.append("checklist")
+    if any(not item.get("completed") for item in checklist if item.get("required", True)):
+        missing_context.append("incomplete_checklist")
+    if any(
+        not item.get("is_satisfied")
+        for item in dependencies
+        if item.get("dependency_type") == "blocks"
+    ):
+        missing_context.append("dependencies")
+
+    risks = _context_risks(task, now=now)
+    if any(not item.get("completed") for item in checklist if item.get("required", True)):
+        risks.append(_context_risk("incomplete_checklist", "Checklist obrigatório pendente", "warning"))
+    if any(
+        not item.get("is_satisfied")
+        for item in dependencies
+        if item.get("dependency_type") == "blocks"
+    ):
+        risks.append(_context_risk("blocked_by_dependency", "Aguardando tarefa predecessora", "critical"))
 
     next_actions = [
         _context_action(
@@ -1169,7 +1343,8 @@ async def get_task_context(
             "Aprovar revisão",
             can_approve and task.approval_state == "pending",
             "Não há revisão pendente." if task.approval_state != "pending" else (
-                None if can_approve else "Autoridade de aprovação necessária."
+                "A pessoa que enviou a entrega não pode aprová-la." if self_approval
+                else (None if can_approve else "Autoridade de aprovação necessária.")
             ),
         ),
         _context_action(
@@ -1200,17 +1375,22 @@ async def get_task_context(
     ]
 
     return {
-        "context_version": "1",
+        "context_version": "3",
         "generated_at": now,
         "task": task_service.task_to_response(task),
+        "task_version": task.version,
         "focus_plan": _focus_plan_response(plan) if plan else None,
-        "next_action": _context_next_action(task, plan),
+        "next_action": _checklist_next_action(checklist) or _context_next_action(task, plan),
         "subtasks": subtasks,
+        "checklist": checklist,
+        "dependencies": dependencies,
         "assignees": assignees,
         "responsibility": responsibility,
-        "risks": _context_risks(task, now=now),
+        "approval": approval,
+        "risks": risks,
         "missing_context": missing_context,
         "next_actions": next_actions,
+        "allowed_actions": next_actions,
         "recent_activity": await get_task_activity(db, company_id, actor, task_id, limit=10),
     }
 

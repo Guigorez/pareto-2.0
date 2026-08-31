@@ -42,81 +42,74 @@ export const SOPKPIStrip = memo(function SOPKPIStrip({ productsCount, monthsCoun
   const fmt = (val: number) => val.toLocaleString("pt-BR");
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 w-full shrink-0">
+    <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5 w-full items-stretch">
       {/* Card 1: Meta de Vendas Total */}
-      <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-            <Target className="w-3.5 h-3.5 text-blue-600" />
-            Meta de Vendas Total
-          </span>
-          <span className="text-[10px] font-semibold text-muted-foreground font-mono">
+      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4 shadow-2xs">
+        <div className="flex items-start justify-between gap-1 shrink-0 mb-2">
+          <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Meta de Vendas Total</span>
+          <span className="inline-flex items-center text-[10px] font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded-md border border-border">
             {monthsCount}m
           </span>
         </div>
-        <div className="p-4 flex-1 flex flex-col justify-between">
-          <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-            {fmt(totalTargets)}{" "}
-            <span className="text-xs font-normal text-muted-foreground font-sans">un</span>
+        <div className="flex-1 flex flex-col justify-between">
+          <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
+            {fmt(totalTargets)} <span className="text-sm font-normal text-muted-foreground">un</span>
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+          <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
             Média: {monthsCount > 0 ? fmt(Math.round(totalTargets / monthsCount)) : 0} un/mês
           </p>
         </div>
       </div>
 
       {/* Card 2: Compras Planejadas */}
-      <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-            <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
-            Compras Planejadas
+      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4 shadow-2xs">
+        <div className="flex items-start justify-between gap-1 shrink-0 mb-2">
+          <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Compras Planejadas</span>
+          <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40">
+            Reposição
           </span>
         </div>
-        <div className="p-4 flex-1 flex flex-col justify-between">
-          <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums text-emerald-600 dark:text-emerald-400">
-            {fmt(totalPurchases)}{" "}
-            <span className="text-xs font-normal text-muted-foreground font-sans">un</span>
+        <div className="flex-1 flex flex-col justify-between">
+          <div className="text-lg sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-display tabular-nums break-words">
+            {fmt(totalPurchases)} <span className="text-sm font-normal text-muted-foreground">un</span>
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+          <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
             Reposição projetada no período
           </p>
         </div>
       </div>
 
       {/* Card 3: Estoque Inicial Consolidado */}
-      <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-            <Boxes className="w-3.5 h-3.5 text-indigo-600" />
-            Estoque Inicial
+      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4 shadow-2xs">
+        <div className="flex items-start justify-between gap-1 shrink-0 mb-2">
+          <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Estoque Inicial</span>
+          <span className="inline-flex items-center text-[10px] font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 rounded-md border border-indigo-200/60 dark:border-indigo-800/40">
+            Base
           </span>
         </div>
-        <div className="p-4 flex-1 flex flex-col justify-between">
-          <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-            {fmt(totalInitialStock)}{" "}
-            <span className="text-xs font-normal text-muted-foreground font-sans">un</span>
+        <div className="flex-1 flex flex-col justify-between">
+          <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
+            {fmt(totalInitialStock)} <span className="text-sm font-normal text-muted-foreground">un</span>
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+          <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
             Final projetado: {fmt(totalProjectedFinalStock)} un
           </p>
         </div>
       </div>
 
       {/* Card 4: Sortimento & Ciclo */}
-      <div className="flex flex-col justify-between bg-card border border-border rounded-lg overflow-hidden shadow-2xs">
-        <div className="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-purple-600" />
-            Sortimento Ativo
+      <div className="flex flex-col justify-between bg-card border border-border rounded-xl p-4 shadow-2xs">
+        <div className="flex items-start justify-between gap-1 shrink-0 mb-2">
+          <span className="text-[11px] sm:text-xs leading-tight font-medium text-muted-foreground">Sortimento Ativo</span>
+          <span className="inline-flex items-center text-[10px] font-bold text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 px-1.5 py-0.5 rounded-md border border-purple-200/60 dark:border-purple-800/40">
+            Catálogo
           </span>
         </div>
-        <div className="p-4 flex-1 flex flex-col justify-between">
-          <div className="text-2xl font-bold tracking-tight text-foreground font-display tabular-nums">
-            {productsCount}{" "}
-            <span className="text-xs font-normal text-muted-foreground font-sans">produtos</span>
+        <div className="flex-1 flex flex-col justify-between">
+          <div className="text-lg sm:text-2xl font-bold tracking-tight text-foreground font-display tabular-nums break-words">
+            {productsCount} <span className="text-sm font-normal text-muted-foreground">produtos</span>
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+          <p className="text-[11px] text-muted-foreground mt-1.5 font-mono">
             Horizonte de {monthsCount} meses
           </p>
         </div>

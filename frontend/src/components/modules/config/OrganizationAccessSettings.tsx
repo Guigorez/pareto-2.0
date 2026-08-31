@@ -53,6 +53,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ResponsibilityChecklistTemplateEditor } from './ResponsibilityChecklistTemplateEditor'
 
 const authorityLevelLabels: Record<string, string> = {
   execution: 'Execução',
@@ -973,6 +974,7 @@ export function OrganizationAccessSettings() {
             {responsibilities.map((item) => (
               <Card key={item.id} className={cn(!item.is_active && 'opacity-60')}>
                 <CardContent className="p-4"><div className="flex items-center justify-between gap-3"><p className="font-semibold">{item.name}</p><Badge variant="secondary">{item.capability_ids.length} permissões</Badge></div><div className="mt-3 flex flex-wrap gap-1.5">{item.capability_ids.map((id) => { const capability = capabilityById.get(id); return <Badge key={id} variant="secondary" className="text-[10px]">{capability ? capabilityDisplayName(capability.key) : 'Capacidade indisponível'}</Badge> })}</div></CardContent>
+                <CardContent className="px-4 pb-4 pt-0"><ResponsibilityChecklistTemplateEditor responsibilityId={item.id} responsibilityName={item.name} /></CardContent>
               </Card>
             ))}
             {responsibilities.length === 0 && <Card className="md:col-span-2"><CardContent className="p-8 text-center text-xs text-muted-foreground">Nenhuma responsabilidade criada ainda.</CardContent></Card>}

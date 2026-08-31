@@ -27,7 +27,12 @@ from app.modules.tasks.schemas import (
     CalendarEventResponse,
     CalendarEventUpdate,
     TaskCreate,
+    TaskChecklistItemCreate,
+    TaskChecklistItemResponse,
+    TaskChecklistItemUpdate,
     TaskApprovalDecision,
+    TaskDependencyCreate,
+    TaskDependencyResponse,
     TaskResponse,
     TaskResponsibilitySchema,
     TaskTagCreate,
@@ -491,6 +496,10 @@ async def update_task(
         raise HTTPException(status_code=403, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(status_code=423, detail=str(exc))
+    except service.TaskVersionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except service.TaskWorkflowConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     if not task:
@@ -563,7 +572,7 @@ async def delete_task(
     request: Request,
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Delete a task."""
+    """Archive a task while preserving its history."""
     actor = await resolve_task_actor(request, db)
     task = await service.get_task_by_id(db, task_id, request.state.company["id"])
     task_title = task.title if task else None
@@ -589,7 +598,7 @@ async def delete_task(
     record_audit_event(
         db,
         company_id=request.state.company["id"],
-        action="task.deleted",
+        action="task.archived",
         entity_type="task",
         entity_id=task_id,
         entity_label_snapshot=task_title,
@@ -599,6 +608,320 @@ async def delete_task(
         },
         **_audit_request_context(request),
     )
+    return None
+
+
+@router.post("/tasks/{task_id}/restore")
+async def restore_task(
+    task_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Restore an archived task for the current actor."""
+    actor = await resolve_task_actor(request, db)
+    try:
+        task = await service.restore_task(
+            db,
+            task_id,
+            request.state.company["id"],
+            actor_id=actor["id"],
+            actor_team_id=None,
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=423, detail=str(exc))
+    if not task:
+        raise HTTPException(status_code=404, detail="Archived task not found")
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.restored",
+        entity_type="task",
+        entity_id=task.id,
+        entity_label_snapshot=task.title,
+        changes={"archived_at": None},
+        **_audit_request_context(request),
+    )
+    return service.task_to_response(task)
+
+
+@router.get("/tasks/{task_id}/checklist", response_model=List[TaskChecklistItemResponse])
+async def list_task_checklist(
+    task_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """List the normalized completion criteria for a visible task."""
+
+    actor = await resolve_task_actor(request, db)
+    task = await service.get_task_by_id(db, task_id, request.state.company["id"])
+    if not task or not service.can_view_task(
+        task,
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        actor_teams=actor["team_ids"],
+        actor_is_superuser=actor["is_superuser"],
+        organization_access=actor.get("organization_access"),
+    ):
+        raise HTTPException(status_code=404, detail="Task not found")
+    return await service.get_task_checklist(db, request.state.company["id"], task_id) or []
+
+
+@router.post(
+    "/tasks/{task_id}/checklist",
+    response_model=TaskChecklistItemResponse,
+    status_code=201,
+)
+async def add_task_checklist_item(
+    task_id: int,
+    item_data: TaskChecklistItemCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Add a checklist criterion to a task."""
+
+    actor = await resolve_task_actor(request, db)
+    try:
+        item = await service.create_task_checklist_item(
+            db,
+            request.state.company["id"],
+            task_id,
+            item_data,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=423, detail=str(exc))
+    except service.TaskVersionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except service.TaskWorkflowConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not item:
+        raise HTTPException(status_code=404, detail="Task not found")
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.checklist_item_added",
+        entity_type="task_checklist_item",
+        entity_id=item.id,
+        entity_label_snapshot=item.title,
+        changes={"task_id": task_id, "required": item.required},
+        **_audit_request_context(request),
+    )
+    return item
+
+
+@router.patch("/tasks/{task_id}/checklist/{item_id}", response_model=TaskChecklistItemResponse)
+async def edit_task_checklist_item(
+    task_id: int,
+    item_id: int,
+    item_data: TaskChecklistItemUpdate,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Edit or complete one task checklist criterion."""
+
+    actor = await resolve_task_actor(request, db)
+    try:
+        item = await service.update_task_checklist_item(
+            db,
+            request.state.company["id"],
+            task_id,
+            item_id,
+            item_data,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=423, detail=str(exc))
+    except service.TaskVersionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except service.TaskWorkflowConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not item:
+        raise HTTPException(status_code=404, detail="Checklist item not found")
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.checklist_item_updated",
+        entity_type="task_checklist_item",
+        entity_id=item.id,
+        entity_label_snapshot=item.title,
+        changes=item_data.model_dump(exclude_unset=True),
+        **_audit_request_context(request),
+    )
+    return item
+
+
+@router.delete("/tasks/{task_id}/checklist/{item_id}", status_code=204)
+async def remove_task_checklist_item(
+    task_id: int,
+    item_id: int,
+    request: Request,
+    expected_version: Optional[int] = Query(None, ge=1),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Remove one checklist criterion without deleting the task."""
+
+    actor = await resolve_task_actor(request, db)
+    try:
+        removed = await service.delete_task_checklist_item(
+            db,
+            request.state.company["id"],
+            task_id,
+            item_id,
+            expected_version=expected_version,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=423, detail=str(exc))
+    except service.TaskVersionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except service.TaskWorkflowConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    if not removed:
+        raise HTTPException(status_code=404, detail="Checklist item not found")
+    return None
+
+
+@router.get("/tasks/{task_id}/dependencies", response_model=List[TaskDependencyResponse])
+async def list_task_dependencies(
+    task_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """List persisted prerequisites for a visible task."""
+
+    actor = await resolve_task_actor(request, db)
+    task = await service.get_task_by_id(db, task_id, request.state.company["id"])
+    if not task or not service.can_view_task(
+        task,
+        actor_id=actor["id"],
+        actor_role=actor["role"],
+        actor_teams=actor["team_ids"],
+        actor_is_superuser=actor["is_superuser"],
+        organization_access=actor.get("organization_access"),
+    ):
+        raise HTTPException(status_code=404, detail="Task not found")
+    pairs = await service.get_task_dependencies(db, request.state.company["id"], task_id) or []
+    return [
+        dependency
+        for dependency, prerequisite in pairs
+        if service.can_view_task(
+            prerequisite,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            actor_is_superuser=actor["is_superuser"],
+            organization_access=actor.get("organization_access"),
+        )
+    ]
+
+
+@router.post(
+    "/tasks/{task_id}/dependencies",
+    response_model=TaskDependencyResponse,
+    status_code=201,
+)
+async def add_task_dependency(
+    task_id: int,
+    dependency_data: TaskDependencyCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Declare a prerequisite task that blocks completion."""
+
+    actor = await resolve_task_actor(request, db)
+    try:
+        dependency = await service.create_task_dependency(
+            db,
+            request.state.company["id"],
+            task_id,
+            dependency_data,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=423, detail=str(exc))
+    except service.TaskVersionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except service.TaskWorkflowConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not dependency:
+        raise HTTPException(status_code=404, detail="Task not found")
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.dependency_added",
+        entity_type="task_dependency",
+        entity_id=dependency.id,
+        entity_label_snapshot=str(dependency.depends_on_task_id),
+        changes={"task_id": task_id, "depends_on_task_id": dependency.depends_on_task_id},
+        **_audit_request_context(request),
+    )
+    return dependency
+
+
+@router.delete("/tasks/{task_id}/dependencies/{dependency_id}", status_code=204)
+async def remove_task_dependency(
+    task_id: int,
+    dependency_id: int,
+    request: Request,
+    expected_version: Optional[int] = Query(None, ge=1),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Remove a prerequisite relationship."""
+
+    actor = await resolve_task_actor(request, db)
+    try:
+        removed = await service.delete_task_dependency(
+            db,
+            request.state.company["id"],
+            task_id,
+            dependency_id,
+            expected_version=expected_version,
+            actor_id=actor["id"],
+            actor_role=actor["role"],
+            actor_teams=actor["team_ids"],
+            organization_access=actor.get("organization_access"),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=423, detail=str(exc))
+    except service.TaskVersionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except service.TaskWorkflowConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    if not removed:
+        raise HTTPException(status_code=404, detail="Dependency not found")
     return None
 
 

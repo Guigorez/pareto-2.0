@@ -74,7 +74,7 @@ const BRAND_SRC_MAP: Record<string, string> = {
   // Companies
   novoon: "/novooon-logo.png",
   animoshop: "/animoshop-logo.png",
-  pareto: "/images/logo-pareto.png",
+  pareto: "/logos/pareto-focus.svg",
 }
 
 export function getBrandLogoSrc(brand?: string | null): string {

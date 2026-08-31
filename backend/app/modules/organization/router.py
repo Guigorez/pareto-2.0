@@ -56,6 +56,12 @@ from app.modules.organization.schemas import (
     TeamMembershipCreate,
     TeamMembershipResponse,
 )
+from app.modules.tasks.models import TaskChecklistTemplate, TaskChecklistTemplateItem
+from app.modules.tasks.schemas import (
+    TaskChecklistTemplateItemInput,
+    TaskChecklistTemplateResponse,
+    TaskChecklistTemplateUpsert,
+)
 
 
 router = APIRouter()
@@ -802,6 +808,164 @@ async def update_responsibility(
             if capability_ids is not None
             else await _responsibility_capability_ids(db, responsibility.id)
         ),
+    )
+
+
+@router.get(
+    "/responsibilities/{responsibility_id}/checklist-template",
+    response_model=TaskChecklistTemplateResponse,
+)
+async def get_responsibility_checklist_template(
+    responsibility_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view")),
+):
+    """Return the reusable checklist currently attached to a responsibility."""
+
+    company_id = _company_id(request)
+    responsibility_result = await db.execute(
+        select(OperationalResponsibility).where(
+            OperationalResponsibility.id == responsibility_id,
+            OperationalResponsibility.company_id == company_id,
+        )
+    )
+    if responsibility_result.scalar_one_or_none() is None:
+        raise HTTPException(status_code=404, detail="Responsabilidade não encontrada.")
+
+    template_result = await db.execute(
+        select(TaskChecklistTemplate).where(
+            TaskChecklistTemplate.company_id == company_id,
+            TaskChecklistTemplate.responsibility_id == responsibility_id,
+        )
+    )
+    template = template_result.scalar_one_or_none()
+    if template is None:
+        raise HTTPException(status_code=404, detail="Template de checklist não encontrado.")
+    items_result = await db.execute(
+        select(TaskChecklistTemplateItem)
+        .where(TaskChecklistTemplateItem.template_id == template.id)
+        .order_by(TaskChecklistTemplateItem.position, TaskChecklistTemplateItem.id)
+    )
+    items = [
+        TaskChecklistTemplateItemInput(
+            title=item.title,
+            position=item.position,
+            required=item.required,
+        )
+        for item in items_result.scalars().all()
+    ]
+    return TaskChecklistTemplateResponse(**template.model_dump(), items=items)
+
+
+@router.put(
+    "/responsibilities/{responsibility_id}/checklist-template",
+    response_model=TaskChecklistTemplateResponse,
+)
+async def upsert_responsibility_checklist_template(
+    responsibility_id: int,
+    payload: TaskChecklistTemplateUpsert,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    actor: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_edit")),
+):
+    """Create or replace a responsibility checklist with optimistic locking."""
+
+    company_id = _company_id(request)
+    responsibility_result = await db.execute(
+        select(OperationalResponsibility).where(
+            OperationalResponsibility.id == responsibility_id,
+            OperationalResponsibility.company_id == company_id,
+        )
+    )
+    if responsibility_result.scalar_one_or_none() is None:
+        raise HTTPException(status_code=404, detail="Responsabilidade não encontrada.")
+
+    normalized_items = []
+    seen_positions: set[int] = set()
+    for index, item in enumerate(payload.items):
+        title = " ".join(item.title.split())
+        if not title:
+            raise HTTPException(status_code=422, detail="Itens do checklist devem ter título.")
+        position = item.position if item.position is not None else index
+        if position in seen_positions:
+            raise HTTPException(status_code=422, detail="As posições do checklist devem ser únicas.")
+        seen_positions.add(position)
+        normalized_items.append((title, position, item.required))
+
+    template_result = await db.execute(
+        select(TaskChecklistTemplate)
+        .where(
+            TaskChecklistTemplate.company_id == company_id,
+            TaskChecklistTemplate.responsibility_id == responsibility_id,
+        )
+        .with_for_update()
+    )
+    template = template_result.scalar_one_or_none()
+    if template is not None:
+        if payload.expected_version is not None and payload.expected_version != template.version:
+            raise HTTPException(status_code=409, detail="O template foi alterado por outra pessoa.")
+        template.version += 1
+        template.updated_by = str(actor["id"])
+        template.updated_at = utcnow()
+        template.name = payload.name.strip()
+        template.description = payload.description
+        template.is_active = payload.is_active
+        event_type = "task_checklist_template_updated"
+    else:
+        template = TaskChecklistTemplate(
+            company_id=company_id,
+            responsibility_id=responsibility_id,
+            name=payload.name.strip(),
+            description=payload.description,
+            is_active=payload.is_active,
+            created_by=str(actor["id"]),
+            updated_by=str(actor["id"]),
+        )
+        db.add(template)
+        try:
+            await db.flush()
+        except IntegrityError as exc:
+            await db.rollback()
+            raise HTTPException(status_code=409, detail="O template desta responsabilidade já existe.") from exc
+        event_type = "task_checklist_template_created"
+
+    await db.execute(
+        delete(TaskChecklistTemplateItem).where(
+            TaskChecklistTemplateItem.template_id == template.id
+        )
+    )
+    for title, position, required in normalized_items:
+        db.add(
+            TaskChecklistTemplateItem(
+                template_id=template.id,
+                title=title,
+                position=position,
+                required=required,
+            )
+        )
+    await db.flush()
+    await _write_audit(
+        db,
+        company_id=company_id,
+        actor_user_id=actor["id"],
+        event_type=event_type,
+        resource_type="task_checklist_template",
+        resource_id=str(template.id),
+        after_state=payload.model_dump_json(exclude_none=True),
+    )
+    await db.commit()
+    await db.refresh(template)
+    return TaskChecklistTemplateResponse(
+        **template.model_dump(),
+        items=[
+            TaskChecklistTemplateItemInput(
+                title=title,
+                position=position,
+                required=required,
+            )
+            for title, position, required in normalized_items
+        ],
     )
 
 

@@ -188,6 +188,7 @@ def register_sqlmodel_metadata() -> None:
     import app.modules.sales.models  # noqa: F401
     import app.modules.tasks.focus_models  # noqa: F401
     import app.modules.tasks.models  # noqa: F401
+    import app.modules.tasks.workflow_models  # noqa: F401
     import app.modules.organization.models  # noqa: F401
     import app.modules.audit.models  # noqa: F401
 

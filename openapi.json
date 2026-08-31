@@ -15971,6 +15971,360 @@
         "title": "TaskApprovalDecision",
         "type": "object"
       },
+      "TaskChecklistItemCreate": {
+        "description": "Create one normalized completion criterion.",
+        "properties": {
+          "expected_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "required": {
+            "default": true,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "TaskChecklistItemCreate",
+        "type": "object"
+      },
+      "TaskChecklistItemResponse": {
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "completed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed By"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "title",
+          "position",
+          "required",
+          "completed",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskChecklistItemResponse",
+        "type": "object"
+      },
+      "TaskChecklistItemUpdate": {
+        "description": "Edit or complete one normalized criterion.",
+        "properties": {
+          "completed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "TaskChecklistItemUpdate",
+        "type": "object"
+      },
+      "TaskChecklistTemplateItemInput": {
+        "description": "One criterion supplied when managing a responsibility template.",
+        "properties": {
+          "position": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "required": {
+            "default": true,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "TaskChecklistTemplateItemInput",
+        "type": "object"
+      },
+      "TaskChecklistTemplateResponse": {
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskChecklistTemplateItemInput"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "responsibility_id": {
+            "title": "Responsibility Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "responsibility_id",
+          "name",
+          "version",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TaskChecklistTemplateResponse",
+        "type": "object"
+      },
+      "TaskChecklistTemplateUpsert": {
+        "description": "Replace a responsibility's template atomically.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskChecklistTemplateItemInput"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TaskChecklistTemplateUpsert",
+        "type": "object"
+      },
       "TaskContextAction": {
         "description": "One deterministic action the current actor may or may not perform.",
         "properties": {
@@ -16006,18 +16360,18 @@
         "title": "TaskContextAction",
         "type": "object"
       },
-      "TaskContextResponse": {
-        "description": "Compact, authorization-aware context shared by web, widget and AI.",
+      "TaskContextApproval": {
+        "description": "Versioned review state exposed without leaking another task scope.",
         "properties": {
-          "assignees": {
+          "decisions": {
             "items": {
               "additionalProperties": true,
               "type": "object"
             },
-            "title": "Assignees",
+            "title": "Decisions",
             "type": "array"
           },
-          "responsibility": {
+          "latest_decision": {
             "anyOf": [
               {
                 "additionalProperties": true,
@@ -16027,12 +16381,235 @@
                 "type": "null"
               }
             ],
-            "title": "Responsibility"
+            "title": "Latest Decision"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "submitted_task_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted Task Version"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "TaskContextApproval",
+        "type": "object"
+      },
+      "TaskContextChecklistItem": {
+        "description": "Normalized completion criterion included in deterministic context.",
+        "properties": {
+          "completed": {
+            "default": false,
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "completed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed By"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "position": {
+            "default": 0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "required": {
+            "default": true,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "TaskContextChecklistItem",
+        "type": "object"
+      },
+      "TaskContextDependency": {
+        "description": "Persisted prerequisite and the state that determines whether it blocks.",
+        "properties": {
+          "dependency_type": {
+            "default": "blocks",
+            "title": "Dependency Type",
+            "type": "string"
+          },
+          "depends_on_task_id": {
+            "title": "Depends On Task Id",
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "is_satisfied": {
+            "default": false,
+            "title": "Is Satisfied",
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "task_id",
+          "depends_on_task_id"
+        ],
+        "title": "TaskContextDependency",
+        "type": "object"
+      },
+      "TaskContextResponse": {
+        "description": "Compact, authorization-aware context shared by web, widget and AI.",
+        "properties": {
+          "allowed_actions": {
+            "items": {
+              "$ref": "#/components/schemas/TaskContextAction"
+            },
+            "title": "Allowed Actions",
+            "type": "array"
+          },
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskContextApproval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignees": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Assignees",
+            "type": "array"
+          },
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/TaskContextChecklistItem"
+            },
+            "title": "Checklist",
+            "type": "array"
           },
           "context_version": {
-            "default": "1",
+            "default": "3",
             "title": "Context Version",
             "type": "string"
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/TaskContextDependency"
+            },
+            "title": "Dependencies",
+            "type": "array"
           },
           "focus_plan": {
             "anyOf": [
@@ -16081,6 +16658,18 @@
             "title": "Recent Activity",
             "type": "array"
           },
+          "responsibility": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibility"
+          },
           "risks": {
             "items": {
               "$ref": "#/components/schemas/TaskContextRisk"
@@ -16098,11 +16687,16 @@
           },
           "task": {
             "$ref": "#/components/schemas/TaskResponse"
+          },
+          "task_version": {
+            "title": "Task Version",
+            "type": "integer"
           }
         },
         "required": [
           "generated_at",
-          "task"
+          "task",
+          "task_version"
         ],
         "title": "TaskContextResponse",
         "type": "object"
@@ -16140,7 +16734,6 @@
         "description": "Schema for creating a new task.",
         "properties": {
           "assignees": {
-            "default": [],
             "items": {
               "$ref": "#/components/schemas/UserSchema"
             },
@@ -16243,6 +16836,17 @@
             ],
             "title": "Project"
           },
+          "responsibility_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibility Id"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -16257,11 +16861,21 @@
           },
           "status": {
             "default": "todo",
+            "enum": [
+              "backlog",
+              "inbox",
+              "planned",
+              "todo",
+              "in_progress",
+              "review",
+              "blocked",
+              "done",
+              "canceled"
+            ],
             "title": "Status",
             "type": "string"
           },
           "subtasks": {
-            "default": [],
             "items": {
               "$ref": "#/components/schemas/SubtaskSchema"
             },
@@ -16269,7 +16883,6 @@
             "type": "array"
           },
           "tags": {
-            "default": [],
             "items": {
               "type": "string"
             },
@@ -16287,17 +16900,6 @@
             ],
             "title": "Team Id"
           },
-          "responsibility_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Responsibility Id"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -16312,6 +16914,84 @@
           "title"
         ],
         "title": "TaskCreate",
+        "type": "object"
+      },
+      "TaskDependencyCreate": {
+        "description": "Declare a task prerequisite.",
+        "properties": {
+          "dependency_type": {
+            "const": "blocks",
+            "default": "blocks",
+            "title": "Dependency Type",
+            "type": "string"
+          },
+          "depends_on_task_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Depends On Task Id",
+            "type": "integer"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version"
+          }
+        },
+        "required": [
+          "depends_on_task_id"
+        ],
+        "title": "TaskDependencyCreate",
+        "type": "object"
+      },
+      "TaskDependencyResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "dependency_type": {
+            "title": "Dependency Type",
+            "type": "string"
+          },
+          "depends_on_task_id": {
+            "title": "Depends On Task Id",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "depends_on_task_id",
+          "dependency_type",
+          "created_at"
+        ],
+        "title": "TaskDependencyResponse",
         "type": "object"
       },
       "TaskFocusPlanResponse": {
@@ -16471,57 +17151,6 @@
         "title": "TaskFocusPlanUpdate",
         "type": "object"
       },
-      "TaskResponsibilitySchema": {
-        "properties": {
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "function_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Function Id"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "team_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Team Id"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "TaskResponsibilitySchema",
-        "type": "object"
-      },
       "TaskResponse": {
         "description": "Schema for task response.",
         "properties": {
@@ -16586,13 +17215,91 @@
             "title": "Approval State",
             "type": "string"
           },
+          "archive_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Reason"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "archived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived By"
+          },
           "assignees": {
-            "default": [],
             "items": {
               "$ref": "#/components/schemas/UserSchema"
             },
             "title": "Assignees",
             "type": "array"
+          },
+          "blocked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked At"
+          },
+          "blocked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked By"
+          },
+          "blocked_from_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked From Status"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
           },
           "board_id": {
             "anyOf": [
@@ -16699,6 +17406,17 @@
             ],
             "title": "Project"
           },
+          "responsibility_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibility Id"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -16713,11 +17431,21 @@
           },
           "status": {
             "default": "todo",
+            "enum": [
+              "backlog",
+              "inbox",
+              "planned",
+              "todo",
+              "in_progress",
+              "review",
+              "blocked",
+              "done",
+              "canceled"
+            ],
             "title": "Status",
             "type": "string"
           },
           "subtasks": {
-            "default": [],
             "items": {
               "$ref": "#/components/schemas/SubtaskSchema"
             },
@@ -16725,7 +17453,6 @@
             "type": "array"
           },
           "tags": {
-            "default": [],
             "items": {
               "type": "string"
             },
@@ -16743,17 +17470,6 @@
             ],
             "title": "Team Id"
           },
-          "responsibility_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Responsibility Id"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -16762,6 +17478,10 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           },
           "visibility_scope": {
             "default": "general",
@@ -16773,10 +17493,62 @@
           "title",
           "id",
           "approval_state",
+          "version",
           "created_at",
           "updated_at"
         ],
         "title": "TaskResponse",
+        "type": "object"
+      },
+      "TaskResponsibilitySchema": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "function_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Function Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TaskResponsibilitySchema",
         "type": "object"
       },
       "TaskTagCreate": {
@@ -16909,6 +17681,19 @@
             ],
             "title": "Edit Lock User Id"
           },
+          "expected_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Versão lida pelo cliente antes da mutação.",
+            "title": "Expected Version"
+          },
           "owner_id": {
             "anyOf": [
               {
@@ -16942,6 +17727,17 @@
             ],
             "title": "Project"
           },
+          "responsibility_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsibility Id"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -16957,6 +17753,17 @@
           "status": {
             "anyOf": [
               {
+                "enum": [
+                  "backlog",
+                  "inbox",
+                  "planned",
+                  "todo",
+                  "in_progress",
+                  "review",
+                  "blocked",
+                  "done",
+                  "canceled"
+                ],
                 "type": "string"
               },
               {
@@ -17003,17 +17810,6 @@
               }
             ],
             "title": "Team Id"
-          },
-          "responsibility_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Responsibility Id"
           },
           "title": {
             "anyOf": [
@@ -24358,6 +25154,100 @@
         ]
       }
     },
+    "/api/v1/organization/responsibilities/{responsibility_id}/checklist-template": {
+      "get": {
+        "description": "Return the reusable checklist currently attached to a responsibility.",
+        "operationId": "get_responsibility_checklist_template_api_v1_organization_responsibilities__responsibility_id__checklist_template_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "responsibility_id",
+            "required": true,
+            "schema": {
+              "title": "Responsibility Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskChecklistTemplateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Responsibility Checklist Template",
+        "tags": [
+          "Organization & Access"
+        ]
+      },
+      "put": {
+        "description": "Create or replace a responsibility checklist with optimistic locking.",
+        "operationId": "upsert_responsibility_checklist_template_api_v1_organization_responsibilities__responsibility_id__checklist_template_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "responsibility_id",
+            "required": true,
+            "schema": {
+              "title": "Responsibility Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskChecklistTemplateUpsert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskChecklistTemplateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Responsibility Checklist Template",
+        "tags": [
+          "Organization & Access"
+        ]
+      }
+    },
     "/api/v1/organization/roles": {
       "get": {
         "operationId": "list_access_roles_api_v1_organization_roles_get",
@@ -30179,6 +31069,62 @@
         ]
       }
     },
+    "/api/v1/tasks/assignees": {
+      "get": {
+        "description": "List company users available for supervisory redistribution.",
+        "operationId": "list_task_assignees_api_v1_tasks_assignees_get",
+        "parameters": [
+          {
+            "description": "Filtra pessoas elegíveis pelo time",
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtra pessoas elegíveis pelo time",
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserSchema"
+                  },
+                  "title": "Response List Task Assignees Api V1 Tasks Assignees Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Task Assignees",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/tasks/boards": {
       "get": {
         "description": "List boards available in the current company.",
@@ -31357,62 +32303,6 @@
         ]
       }
     },
-    "/api/v1/tasks/assignees": {
-      "get": {
-        "description": "List company users available for supervisory redistribution.",
-        "operationId": "list_task_assignees_api_v1_tasks_assignees_get",
-        "parameters": [
-          {
-            "description": "Filtra pessoas elegíveis pelo time",
-            "in": "query",
-            "name": "team_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Filtra pessoas elegíveis pelo time",
-              "title": "Team Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/UserSchema"
-                  },
-                  "title": "Response List Task Assignees Api V1 Tasks Assignees Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Task Assignees",
-        "tags": [
-          "Tasks"
-        ]
-      }
-    },
     "/api/v1/tasks/responsibilities": {
       "get": {
         "description": "List active operational responsibilities for task context.",
@@ -31779,7 +32669,7 @@
     },
     "/api/v1/tasks/tasks/{task_id}": {
       "delete": {
-        "description": "Delete a task.",
+        "description": "Archive a task while preserving its history.",
         "operationId": "delete_task_api_v1_tasks_tasks__task_id__delete",
         "parameters": [
           {
@@ -31954,6 +32844,386 @@
         ]
       }
     },
+    "/api/v1/tasks/tasks/{task_id}/checklist": {
+      "get": {
+        "description": "List the normalized completion criteria for a visible task.",
+        "operationId": "list_task_checklist_api_v1_tasks_tasks__task_id__checklist_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskChecklistItemResponse"
+                  },
+                  "title": "Response List Task Checklist Api V1 Tasks Tasks  Task Id  Checklist Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Task Checklist",
+        "tags": [
+          "Tasks"
+        ]
+      },
+      "post": {
+        "description": "Add a checklist criterion to a task.",
+        "operationId": "add_task_checklist_item_api_v1_tasks_tasks__task_id__checklist_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskChecklistItemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskChecklistItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Task Checklist Item",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/tasks/{task_id}/checklist/{item_id}": {
+      "delete": {
+        "description": "Remove one checklist criterion without deleting the task.",
+        "operationId": "remove_task_checklist_item_api_v1_tasks_tasks__task_id__checklist__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Version"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Task Checklist Item",
+        "tags": [
+          "Tasks"
+        ]
+      },
+      "patch": {
+        "description": "Edit or complete one task checklist criterion.",
+        "operationId": "edit_task_checklist_item_api_v1_tasks_tasks__task_id__checklist__item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskChecklistItemUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskChecklistItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Task Checklist Item",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/tasks/{task_id}/dependencies": {
+      "get": {
+        "description": "List persisted prerequisites for a visible task.",
+        "operationId": "list_task_dependencies_api_v1_tasks_tasks__task_id__dependencies_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskDependencyResponse"
+                  },
+                  "title": "Response List Task Dependencies Api V1 Tasks Tasks  Task Id  Dependencies Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Task Dependencies",
+        "tags": [
+          "Tasks"
+        ]
+      },
+      "post": {
+        "description": "Declare a prerequisite task that blocks completion.",
+        "operationId": "add_task_dependency_api_v1_tasks_tasks__task_id__dependencies_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskDependencyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDependencyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Task Dependency",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/tasks/{task_id}/dependencies/{dependency_id}": {
+      "delete": {
+        "description": "Remove a prerequisite relationship.",
+        "operationId": "remove_task_dependency_api_v1_tasks_tasks__task_id__dependencies__dependency_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dependency_id",
+            "required": true,
+            "schema": {
+              "title": "Dependency Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Version"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Task Dependency",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/tasks/tasks/{task_id}/lock": {
       "post": {
         "description": "Lock a task for editing by current user.",
@@ -31990,6 +33260,47 @@
           }
         },
         "summary": "Lock Task",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/tasks/{task_id}/restore": {
+      "post": {
+        "description": "Restore an archived task for the current actor.",
+        "operationId": "restore_task_api_v1_tasks_tasks__task_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Task",
         "tags": [
           "Tasks"
         ]

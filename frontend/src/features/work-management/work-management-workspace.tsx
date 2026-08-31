@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useUserContext } from "@/context/UserContext"
-import { useMyEffectiveAccess } from "@/hooks/use-organization"
+import { useMyEffectiveAccess, type AccessGrant } from "@/hooks/use-organization"
 import { cn } from "@/lib/utils"
 
 import { KanbanBoard } from "./kanban-board"
@@ -56,6 +56,21 @@ const PRIORITY_ORDER: Record<WorkItemPriority, number> = {
   high: 1,
   medium: 2,
   low: 3,
+}
+
+function hasScopedTaskCapability(
+  item: WorkItem,
+  capability: string,
+  grants: AccessGrant[],
+  actorIds: Set<string>,
+): boolean {
+  if (item.visibility_scope === "personal" && item.owner_id && actorIds.has(item.owner_id)) {
+    return capability === "tasks.edit"
+  }
+  return grants.some((grant) => (
+    grant.capability === capability
+      && (grant.scope === "company" || (grant.scope === "team" && Boolean(item.team_id) && String(grant.team_id) === String(item.team_id)))
+  ))
 }
 
 const VIEW_OPTIONS: Array<{ id: WorkspaceView; label: string; icon: typeof Kanban }> = [
@@ -135,8 +150,7 @@ export default function WorkManagementWorkspace() {
   )
   const canEditItem = (item: WorkItem) => Boolean(
     currentUser?.is_superuser
-      || capabilitySet.has("tasks.edit")
-      || (item.visibility_scope === "personal" && item.owner_id && actorIds.has(item.owner_id)),
+      || hasScopedTaskCapability(item, "tasks.edit", accessQuery.data?.grants ?? [], actorIds),
   )
   const items = useMemo(() => workItemsQuery.data ?? [], [workItemsQuery.data])
   const tagDefinitions = workTagsQuery.data ?? []
@@ -204,7 +218,7 @@ export default function WorkManagementWorkspace() {
       return
     }
     updateMutation.mutate(
-      { id: item.id, payload: { status } },
+      { id: item.id, payload: { status, expected_version: item.version } },
       { onError: () => toast.error("Não foi possível mover o trabalho. A alteração foi revertida.") },
     )
   }

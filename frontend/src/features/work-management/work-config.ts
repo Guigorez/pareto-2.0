@@ -1,7 +1,9 @@
 import type { TaskResponsibility, WorkItem, WorkItemPriority, WorkItemScope, WorkItemStatus } from "./types"
 
+export type BoardWorkItemStatus = Exclude<WorkItemStatus, "blocked" | "inbox" | "planned" | "canceled">
+
 export interface WorkflowColumn {
-  id: Exclude<WorkItemStatus, "blocked">
+  id: BoardWorkItemStatus
   label: string
   description: string
   dotClassName: string
@@ -75,8 +77,12 @@ export const SCOPE_META: Record<WorkItemScope, { label: string; shortLabel: stri
   personal: { label: "Privado e individual", shortLabel: "Privado" },
 }
 
-export function boardStatus(status: WorkItemStatus): Exclude<WorkItemStatus, "blocked"> {
-  return status === "blocked" ? "in_progress" : status
+export function boardStatus(status: WorkItemStatus): BoardWorkItemStatus {
+  if (status === "blocked") return "in_progress"
+  if (status === "inbox") return "backlog"
+  if (status === "planned") return "todo"
+  if (status === "canceled") return "backlog"
+  return status
 }
 
 export function isOverdue(item: WorkItem, now = new Date()): boolean {

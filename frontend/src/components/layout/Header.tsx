@@ -2,13 +2,12 @@
 
 import { useState, useEffect } from "react"
 import { useSidebar } from "@/providers/SidebarProvider"
-import { useCommandPalette } from "@/providers/CommandPaletteProvider"
 import { useUserContext } from "@/context/UserContext"
 import { cn } from "@/lib/utils"
 import { 
-  Search, 
   PanelLeftClose, 
   PanelLeftOpen, 
+  ChevronsUpDown,
   User, 
   LogOut, 
   Settings, 
@@ -28,10 +27,16 @@ import {
 } from "@/components/ui/dropdown-menu"
 import Link from "next/link"
 
+const getCompanyLogo = (slugOrName?: string) => {
+  const name = slugOrName?.toLowerCase() || '';
+  if (name.includes('animo')) return '/animoshop-logo.png';
+  if (name.includes('novoon')) return '/novooon-logo.png';
+  return '/novooon-logo.png';
+};
+
 export function Header() {
   const { isCollapsed, toggleSidebar, setMobileOpen } = useSidebar()
-  const { open: openCommandPalette } = useCommandPalette()
-  const { currentUser, logout } = useUserContext()
+  const { currentUser, logout, companies, activeCompany, handleCompanySwitch } = useUserContext()
   const [isScrolled, setIsScrolled] = useState(false)
 
   useEffect(() => {
@@ -52,8 +57,8 @@ export function Header() {
           : "bg-card rounded-t-xl"
       )}
     >
-      {/* Left side: Sidebar Toggle + Divider + Search Bar */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      {/* Left side: Sidebar Toggle + Company Selector */}
+      <div className="flex items-center gap-2 sm:gap-2.5">
         {/* Toggle Button for Desktop */}
         <button
           type="button"
@@ -79,21 +84,39 @@ export function Header() {
           <PanelLeftOpen className="h-4 w-4" />
         </button>
 
-        <div className="hidden sm:block h-4 w-px bg-border/60" />
-
-        {/* Search Bar Trigger */}
-        <button
-          type="button"
-          aria-label="Abrir busca"
-          onClick={openCommandPalette}
-          className="flex min-w-0 flex-1 sm:flex-none items-center gap-2.5 px-3 py-2.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/40 text-muted-foreground hover:text-foreground text-sm transition-colors w-auto sm:w-64 md:w-80 text-left group"
-        >
-          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-foreground transition-colors" />
-          <span className="flex-1 text-sm truncate font-normal">Buscar...</span>
-          <kbd className="pointer-events-none hidden sm:inline-flex h-4.5 select-none items-center gap-1 rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100">
-            <span className="text-[10px]">⌘</span>K
-          </kbd>
-        </button>
+        {/* Company Selector */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              className="flex items-center gap-2 rounded-lg hover:bg-muted/60 px-2 py-1.5 text-left border border-transparent hover:border-border/50 transition-all cursor-pointer group"
+              aria-label="Selecionar organização"
+            >
+              <Avatar className="w-5 h-5 rounded-full shrink-0">
+                <AvatarImage src={getCompanyLogo(activeCompany?.slug || activeCompany?.name)} />
+                <AvatarFallback className="rounded-full text-[10px]">CO</AvatarFallback>
+              </Avatar>
+              <span className="text-[13px] font-semibold truncate text-foreground leading-tight max-w-[140px] sm:max-w-[200px]">
+                {activeCompany ? (activeCompany.trading_name || activeCompany.name) : "Organização"}
+              </span>
+              <ChevronsUpDown className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground shrink-0" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-[200px]">
+            {companies?.map((company) => (
+              <DropdownMenuItem
+                key={company.id}
+                onClick={() => handleCompanySwitch(company.slug)}
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <Avatar className="w-5 h-5 rounded-full">
+                  <AvatarImage src={getCompanyLogo(company.slug || company.name)} />
+                  <AvatarFallback className="rounded-full text-[10px]">CO</AvatarFallback>
+                </Avatar>
+                <span className="truncate text-[13px]">{company.trading_name || company.name}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* Right side: Live Market Indicators + Actions + Sandbox + Notifications + Customizer + User */}

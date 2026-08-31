@@ -36,7 +36,7 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
 
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("20260831150000",)
+        assert version == ("20260831230000",)
         unique_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sale_items')").fetchall()
@@ -63,6 +63,12 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             "task_boards",
             "task_tags",
             "task_focus_plans",
+            "task_approval_requests",
+            "task_approval_decisions",
+            "task_checklist_items",
+            "task_dependencies",
+            "task_checklist_templates",
+            "task_checklist_template_items",
             "microsoft_integrations",
         } <= tables
         task_columns = {
@@ -70,6 +76,7 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             for row in connection.execute("PRAGMA table_info('tasks')").fetchall()
         }
         assert "board_id" in task_columns
+        assert "responsibility_id" in task_columns
         membership_columns = {
             row[1]
             for row in connection.execute(
@@ -84,6 +91,16 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             "approval_decided_by",
             "approval_decided_at",
             "approval_reason",
+        } <= task_columns
+        assert {
+            "version",
+            "archived_at",
+            "archived_by",
+            "archive_reason",
+            "blocked_from_status",
+            "blocked_at",
+            "blocked_by",
+            "blocked_reason",
         } <= task_columns
 
 
@@ -150,7 +167,7 @@ def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> Non
     assert result.returncode == 0, result.stderr or result.stdout
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
-        assert version == ("20260831150000",)
+        assert version == ("20260831230000",)
         sales_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sales')").fetchall()
