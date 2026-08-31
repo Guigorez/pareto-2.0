@@ -87,6 +87,13 @@ export async function fetchWorkSupervisors(teamId?: string): Promise<WorkItemAss
   return response.data
 }
 
+export async function fetchTaskAssignees(teamId?: string): Promise<WorkItemAssignee[]> {
+  const response = await api.get<WorkItemAssignee[]>("/tasks/assignees", {
+    params: teamId ? { team_id: teamId } : undefined,
+  })
+  return response.data
+}
+
 export async function fetchSupervisionQueue(): Promise<WorkItem[]> {
   const response = await api.get<WorkItem[]>("/tasks/supervision-queue")
   return response.data

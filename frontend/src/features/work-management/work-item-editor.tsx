@@ -39,6 +39,7 @@ import {
   useDeleteWorkItem,
   useDecideWorkItemApproval,
   useSubmitWorkItemReview,
+  useTaskAssignees,
   useUnblockWorkItem,
   useUpdateWorkItem,
   useWorkItemActivity,
@@ -121,12 +122,6 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
         || (item.visibility_scope === "personal" && item.owner_id === actorId),
   )
   const isReadOnly = Boolean(item && !canEditItem)
-  const canAssign = Boolean(
-    canEditItem && (currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.assign")),
-  )
-  const canApprove = Boolean(
-    currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.approve"),
-  )
   const scopeOptions = allowedScopes?.length ? allowedScopes : ALL_SCOPE_OPTIONS
   const requestedScope = item?.visibility_scope ?? initialScope
   const initialEditorScope = scopeOptions.includes(requestedScope)
@@ -143,6 +138,16 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const [priority, setPriority] = useState<WorkItemPriority>(item?.priority ?? "medium")
   const [scope, setScope] = useState<WorkItemScope>(initialEditorScope)
   const [teamId, setTeamId] = useState(item?.team_id ?? "")
+  const assignmentGrants = accessQuery.data?.grants?.filter((grant) => grant.capability === "tasks.assign") ?? []
+  const canAssignByScope = assignmentGrants.length === 0 || assignmentGrants.some((grant) =>
+    grant.scope === "company" || (grant.scope === "team" && Boolean(teamId) && String(grant.team_id) === String(teamId)),
+  )
+  const canAssign = Boolean(
+    canEditItem && (currentUser?.is_superuser || (accessQuery.data?.capabilities.includes("tasks.assign") && canAssignByScope)),
+  )
+  const canApprove = Boolean(
+    currentUser?.is_superuser || accessQuery.data?.capabilities.includes("tasks.approve"),
+  )
   const [dueDate, setDueDate] = useState(item?.due_date ?? "")
   const [assignedToMe, setAssignedToMe] = useState(
     item ? item.assignees.some((assignee) => assignee.id === actorId) : true,
@@ -150,8 +155,25 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
   const [supervisorId, setSupervisorId] = useState(
     item?.assignees.find((assignee) => assignee.role === "supervisor")?.id ?? "",
   )
+  const [assignedUserIds, setAssignedUserIds] = useState<string[]>(
+    item?.assignees
+      .filter((assignee) => assignee.role !== "supervisor" && assignee.id !== actorId)
+      .map((assignee) => assignee.id) ?? [],
+  )
   const supervisorsQuery = useWorkSupervisors(supervisorsEnabled, teamId || undefined)
   const supervisors = supervisorsQuery.data ?? []
+  const assigneesQuery = useTaskAssignees(canAssign, teamId || undefined)
+  const assigneeOptions = (() => {
+    const byId = new Map<string, WorkItemAssignee>()
+    for (const assignee of assigneesQuery.data ?? []) byId.set(assignee.id, assignee)
+    for (const assignee of item?.assignees ?? []) {
+      if (assignee.role !== "supervisor" && assignee.id !== actorId && !byId.has(assignee.id)) {
+        byId.set(assignee.id, assignee)
+      }
+    }
+    return [...byId.values()]
+  })()
+  const otherAssigneeOptions = assigneeOptions.filter((assignee) => assignee.id !== actorId)
   const [tags, setTags] = useState(item?.tags ?? [])
   const [tagInput, setTagInput] = useState("")
   const [showBlockForm, setShowBlockForm] = useState(false)
@@ -208,12 +230,11 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       return
     }
 
-    const existingOthers = (item?.assignees ?? []).filter(
-      (assignee) => assignee.id !== actorId && assignee.id !== supervisorId && assignee.role !== "supervisor",
-    )
     const self: WorkItemAssignee[] = assignedToMe && actorId
       ? [{ id: actorId, name: actorName, avatar: actorAvatar, role: "primary" }]
       : []
+    const selectedAssignees = assigneeOptions.filter((assignee) => assignedUserIds.includes(assignee.id))
+      .map((assignee) => ({ ...assignee, role: assignee.role === "supervisor" ? "collaborator" : (assignee.role ?? "collaborator") }))
     const selectedSupervisor = supervisorId
       ? supervisors.find((supervisor) => supervisor.id === supervisorId)
         ?? item?.assignees.find((assignee) => assignee.id === supervisorId && assignee.role === "supervisor")
@@ -236,7 +257,7 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
       owner_id: scope === "personal" ? actorId : undefined,
       team_id: scope === "team" ? teamId : undefined,
       tags,
-      assignees: [...existingOthers, ...self, ...supervisorAssignee],
+      assignees: [...selectedAssignees, ...self, ...supervisorAssignee],
       subtasks: item?.subtasks ?? [],
     }
 
@@ -644,6 +665,42 @@ function EditorForm({ item, boardId, initialStatus, initialScope, allowedScopes,
             <span className="block text-[11px] text-muted-foreground">Define você como responsável direto pela entrega desta demanda.</span>
           </div>
         </label>
+
+        {/* Distribuição para outras pessoas: somente supervisão autorizada */}
+        {canAssign ? (
+          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+            <div>
+              <p className="text-xs font-semibold text-foreground">Distribuir para</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Escolha uma ou mais pessoas do time para executar esta demanda.</p>
+            </div>
+            {assigneesQuery.isLoading ? (
+              <p className="flex items-center gap-2 text-[11px] text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Carregando pessoas elegíveis...</p>
+            ) : otherAssigneeOptions.length > 0 ? (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {otherAssigneeOptions.map((assignee) => (
+                  <label key={assignee.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-border/70 px-3 py-2 text-xs transition-colors hover:bg-muted/25">
+                    <Checkbox
+                      checked={assignedUserIds.includes(assignee.id)}
+                      onCheckedChange={(checked) => setAssignedUserIds((current) => checked === true ? [...new Set([...current, assignee.id])] : current.filter((id) => id !== assignee.id))}
+                    />
+                    <span className="min-w-0 truncate">{assignee.name}</span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-md border border-dashed border-border p-3 text-[11px] text-muted-foreground">Nenhuma outra pessoa elegível foi encontrada para este time.</p>
+            )}
+            <p className="text-[11px] text-muted-foreground">A distribuição exige autoridade de supervisão e fica registrada no histórico.</p>
+          </div>
+        ) : item?.assignees.some((assignee) => assignee.id !== actorId && assignee.role !== "supervisor") ? (
+          <div className="space-y-2 rounded-lg border border-border bg-muted/15 p-3">
+            <p className="text-xs font-semibold text-foreground">Responsáveis adicionais</p>
+            <div className="flex flex-wrap gap-1.5">
+              {item.assignees.filter((assignee) => assignee.id !== actorId && assignee.role !== "supervisor").map((assignee) => <span key={assignee.id} className="rounded-md border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground">{assignee.name}</span>)}
+            </div>
+            <p className="text-[11px] text-muted-foreground">Você pode acompanhar a demanda, mas não tem autoridade para redistribuí-la.</p>
+          </div>
+        ) : null}
 
         {/* Supervisor opcional */}
         <div className="space-y-1.5">

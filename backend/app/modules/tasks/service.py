@@ -370,6 +370,81 @@ async def get_supervisors(
     return [dict(row._mapping) for row in result.fetchall()]
 
 
+async def get_task_assignees(
+    db: AsyncSession,
+    company_id: int,
+    team_id: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Return active company users eligible to receive shared work.
+
+    The task editor must not depend on the settings-only members endpoint.
+    Candidates are resolved from the same company/team membership tables used
+    by task authorization, while the final assignment check remains in the
+    create/update service methods.
+    """
+
+    result = await db.execute(
+        text(
+            """
+            SELECT DISTINCT
+              u.id,
+              COALESCE(NULLIF(u.name, ''), NULLIF(u.email, ''), 'Pessoa') AS name,
+              u.image AS avatar,
+              'collaborator' AS role
+            FROM "user" AS u
+            WHERE (
+              EXISTS (
+                SELECT 1
+                FROM user_companies AS uc
+                WHERE uc.user_id = u.id
+                  AND uc.company_id = :company_id
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM organization_team_memberships AS otm_company
+                WHERE otm_company.user_id = u.id
+                  AND otm_company.company_id = :company_id
+                  AND otm_company.is_active = TRUE
+                  AND (otm_company.starts_at IS NULL OR otm_company.starts_at <= CURRENT_TIMESTAMP)
+                  AND (otm_company.ends_at IS NULL OR otm_company.ends_at > CURRENT_TIMESTAMP)
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM team_members AS tm_company
+                JOIN team_companies AS tc_company ON tc_company.team_id = tm_company.team_id
+                WHERE tm_company.user_id = u.id
+                  AND tc_company.company_id = :company_id
+              )
+            )
+            AND (
+              :team_id IS NULL
+              OR EXISTS (
+                SELECT 1
+                FROM organization_team_memberships AS otm_team
+                WHERE otm_team.user_id = u.id
+                  AND otm_team.company_id = :company_id
+                  AND CAST(otm_team.team_id AS TEXT) = :team_id
+                  AND otm_team.is_active = TRUE
+                  AND (otm_team.starts_at IS NULL OR otm_team.starts_at <= CURRENT_TIMESTAMP)
+                  AND (otm_team.ends_at IS NULL OR otm_team.ends_at > CURRENT_TIMESTAMP)
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM team_members AS tm_team
+                JOIN team_companies AS tc_team ON tc_team.team_id = tm_team.team_id
+                WHERE tm_team.user_id = u.id
+                  AND CAST(tm_team.team_id AS TEXT) = :team_id
+                  AND tc_team.company_id = :company_id
+              )
+            )
+            ORDER BY lower(COALESCE(NULLIF(u.name, ''), NULLIF(u.email, ''), 'Pessoa'))
+            """
+        ),
+        {"company_id": company_id, "team_id": str(team_id) if team_id else None},
+    )
+    return [dict(row._mapping) for row in result.fetchall()]
+
+
 async def get_task_tags(db: AsyncSession, company_id: int) -> List[TaskTag]:
     """List the active company's label definitions."""
     result = await db.execute(

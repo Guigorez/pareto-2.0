@@ -6,8 +6,7 @@ Data: 31 de agosto de 2026
 
 ## Estado atual
 
-Já existe uma primeira implementação local, ainda não consolidada nem
-publicada:
+Já existe uma primeira implementação publicada, ainda em validação funcional:
 
 - `authority_level` foi adicionado ao vínculo de pessoa com time;
 - a migration aditiva `20260831120000_add_team_authority_level.py` foi criada;
@@ -30,6 +29,8 @@ publicada:
   visões Quadro, Tabela e Lista;
 - a seleção de supervisor aceita o time da demanda e retorna somente
   autoridades elegíveis naquele time, mantendo a validação final no salvamento;
+- a edição de tarefas oferece distribuição para uma ou mais pessoas elegíveis
+  do time, com consulta própria de candidatos e bloqueio final no backend;
 - o primeiro lote da Fase 4 começou pelo Financeiro: lançamentos, categorias,
   DRE, anexos e leitura de boletos agora exigem capacidades explícitas no
   backend;

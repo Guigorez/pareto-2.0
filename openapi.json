@@ -31261,6 +31261,62 @@
         ]
       }
     },
+    "/api/v1/tasks/assignees": {
+      "get": {
+        "description": "List company users available for supervisory redistribution.",
+        "operationId": "list_task_assignees_api_v1_tasks_assignees_get",
+        "parameters": [
+          {
+            "description": "Filtra pessoas elegíveis pelo time",
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtra pessoas elegíveis pelo time",
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserSchema"
+                  },
+                  "title": "Response List Task Assignees Api V1 Tasks Assignees Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Task Assignees",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/tasks/supervision-queue": {
       "get": {
         "description": "List actionable shared work for the authenticated supervisor.",

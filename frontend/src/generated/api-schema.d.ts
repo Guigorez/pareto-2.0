@@ -4144,6 +4144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Task Assignees
+         * @description List company users available for supervisory redistribution.
+         */
+        get: operations["list_task_assignees_api_v1_tasks_assignees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/supervision-queue": {
         parameters: {
             query?: never;
@@ -4368,6 +4388,26 @@ export interface paths {
         put?: never;
         /** Block Task */
         post: operations["block_task_api_v1_tasks__task_id__block_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Context
+         * @description Return the compact deterministic context for web, widget and AI.
+         */
+        get: operations["task_context_api_v1_tasks__task_id__context_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10803,6 +10843,71 @@ export interface components {
             decision: "approve" | "changes_requested" | "reopen";
             /** Reason */
             reason?: string | null;
+        };
+        /**
+         * TaskContextAction
+         * @description One deterministic action the current actor may or may not perform.
+         */
+        TaskContextAction: {
+            /** Allowed */
+            allowed: boolean;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * TaskContextResponse
+         * @description Compact, authorization-aware context shared by web, widget and AI.
+         */
+        TaskContextResponse: {
+            /** Assignees */
+            assignees?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Context Version
+             * @default 1
+             */
+            context_version: string;
+            focus_plan?: components["schemas"]["TaskFocusPlanResponse"] | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Missing Context */
+            missing_context?: string[];
+            /** Next Action */
+            next_action?: string | null;
+            /** Next Actions */
+            next_actions?: components["schemas"]["TaskContextAction"][];
+            /** Recent Activity */
+            recent_activity?: components["schemas"]["TaskActivityResponse"][];
+            /** Risks */
+            risks?: components["schemas"]["TaskContextRisk"][];
+            /** Subtasks */
+            subtasks?: {
+                [key: string]: unknown;
+            }[];
+            task: components["schemas"]["TaskResponse"];
+        };
+        /**
+         * TaskContextRisk
+         * @description A risk flag derived from persisted task state, never from an LLM.
+         */
+        TaskContextRisk: {
+            /** Code */
+            code: string;
+            /** Label */
+            label: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
         };
         /**
          * TaskCreate
@@ -20104,6 +20209,38 @@ export interface operations {
             };
         };
     };
+    list_task_assignees_api_v1_tasks_assignees_get: {
+        parameters: {
+            query?: {
+                /** @description Filtra pessoas elegíveis pelo time */
+                team_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSchema"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_supervision_queue_api_v1_tasks_supervision_queue_get: {
         parameters: {
             query?: never;
@@ -20560,6 +20697,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_context_api_v1_tasks__task_id__context_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskContextResponse"];
                 };
             };
             /** @description Validation Error */

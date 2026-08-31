@@ -154,6 +154,43 @@ async def list_supervisors(
     return await service.get_supervisors(db, request.state.company["id"], team_id=team_id)
 
 
+@router.get("/assignees", response_model=List[UserSchema])
+async def list_task_assignees(
+    request: Request,
+    team_id: Optional[str] = Query(None, description="Filtra pessoas elegíveis pelo time"),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """List company users available for supervisory redistribution."""
+
+    actor = await resolve_task_actor(request, db)
+    access = actor.get("organization_access")
+    is_admin = actor["role"] in {"admin", "administrator", "administrador"} or actor["is_superuser"]
+    allowed = bool(
+        is_admin
+        or (
+            access
+            and (
+                access.allows("tasks.assign", target_scope="company")
+                or (
+                    team_id
+                    and access.allows(
+                        "tasks.assign",
+                        target_scope="team",
+                        target_team_id=team_id,
+                    )
+                )
+            )
+        )
+    )
+    if not allowed:
+        raise HTTPException(status_code=403, detail="Permissão de distribuição necessária.")
+    return await service.get_task_assignees(
+        db,
+        request.state.company["id"],
+        team_id=team_id,
+    )
+
+
 @router.get("/supervision-queue", response_model=List[TaskResponse])
 async def list_supervision_queue(
     request: Request,

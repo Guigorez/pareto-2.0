@@ -7,6 +7,7 @@ import {
   createWorkItem,
   deleteWorkItem,
   fetchMyTeams,
+  fetchTaskAssignees,
   fetchWorkSupervisors,
   fetchWorkTags,
   fetchWorkBoards,
@@ -101,6 +102,15 @@ export function useWorkSupervisors(enabled = true, teamId?: string) {
   return useQuery<WorkItemAssignee[]>({
     queryKey: ["work-supervisors", teamId ?? "all"],
     queryFn: () => fetchWorkSupervisors(teamId),
+    enabled,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useTaskAssignees(enabled = true, teamId?: string) {
+  return useQuery<WorkItemAssignee[]>({
+    queryKey: ["work-assignees", teamId ?? "all"],
+    queryFn: () => fetchTaskAssignees(teamId),
     enabled,
     staleTime: 5 * 60_000,
   })
